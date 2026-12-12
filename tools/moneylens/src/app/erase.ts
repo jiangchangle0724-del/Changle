@@ -1,7 +1,5 @@
 /**
- * Erasing the vault, as the app asks for it: at once with the vault open, in seven days without it, and calling that
- * off (the server's side is src/server/erase.ts; assessment 1.11). Plain functions over `Ask`, as door.ts. What the
- * server says is taken whole or not at all, as in devices.ts: a date that is not one is trouble, not a date.
+ * Erase an open vault immediately, or inspect and cancel a pending erasure. Reject malformed dates.
  */
 import { isId } from "../core/ids";
 import { troubleOf, type Trouble } from "./devices";
@@ -44,18 +42,6 @@ export async function eraseNow(ask: Ask, vault: string): Promise<"ok" | "gone" |
   if (answer?.status === 423) return "locked";
   if (answer?.status === 409) return "another";
   return troubleOf(answer);
-}
-
-/** Asks for the vault to be erased in seven days. The answer is the erasing, the one asked for before if there was one. */
-export async function eraseLater(ask: Ask, vault: string): Promise<{ ok: true; pending: Pending } | { ok: false; why: "gone" | "another" | Trouble }> {
-  const answer = await ask("vault/erase-later", { vault });
-  if (answer?.status === 200 && answer.json.ok === true) {
-    const pending = pendingOf(answer.json.erasing);
-    return pending ? { ok: true, pending } : { ok: false, why: "server" };
-  }
-  if (answer?.status === 404 && answer.json.why === "no-vault") return { ok: false, why: "gone" };
-  if (answer?.status === 409) return { ok: false, why: "another" };
-  return { ok: false, why: troubleOf(answer) };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { request } from "./accounthelp";
 /**
  * Agreeing before use (CON-1 to CON-6; assessment 1.22): the texts in legal/ against the hashes the server knows
  * (src/core/consent.ts), what the texts must and must not say, and the server's records (src/server/consent.ts,
@@ -9,10 +10,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { agree, consents, textHash } from "../src/app/consent";
-import { draft, keep, standing, type Ask } from "../src/app/door";
+import { draftAccount, keep, standing, type Ask } from "../src/app/door";
 import { CONSENT_ITEMS, CONSENT_LANGS, CURRENT, HASHES, REQUIRED, type ConsentItem, type ConsentLang } from "../src/core/consent";
 import { newId } from "../src/core/ids";
-import { ACTIONS, act, proofsIn, signIn } from "../src/server/account";
+import { ACTIONS, signIn } from "../src/server/account";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { sqlite } from "./sqlremote";
@@ -31,8 +32,7 @@ function server(cfg = asked) {
     assert.equal(signIn(db, { account: A, session: newId(), hash, label: "Safari on iPhone", owner: false }, now++, cfg.gate), "ok");
     return async (action, body = {}) => {
       const bytes = new TextEncoder().encode(JSON.stringify(body));
-      const proofs = await proofsIn(action, bytes);
-      const answer = proofs ? act(db, { account: A, hash, action, body: bytes, proofs }, now++, cfg) : { status: 400, json: { ok: false, why: "bad-request" } };
+      const answer = await request(db, { account: A, hash, action, body: bytes }, now++, cfg);
       return { status: answer.status, json: JSON.parse(JSON.stringify(answer.json ?? {})) as Record<string, unknown> };
     };
   };
@@ -96,17 +96,15 @@ test("a vault is not made before everything is agreed to; then it is, and the re
   const s = server();
   const phone = await s.device();
   assert.deepEqual(await standing(phone), { at: "no-vault", consent: [...CONSENT_ITEMS], closing: null });
-  const made = await draft("seven tidal marmots in a canoe");
-  assert.ok(made.ok);
-  assert.equal(await keep(phone, made.draft), "consent");
+  assert.equal(await keep(phone, await draftAccount()), "consent");
   assert.equal((await phone("vault"))?.json.vault, null);
   // two of the five, in English: the other three are still asked for
   const two = all("en").filter((one) => one.item === "terms" || one.item === "privacy");
   assert.deepEqual(await agree(phone, two, "en", "abc123def456"), { ok: true, needed: ["disclaimers", "import", "eligibility"] });
-  assert.equal(await keep(phone, made.draft), "consent");
+  assert.equal(await keep(phone, await draftAccount()), "consent");
   // the rest, in Chinese
   assert.deepEqual(await agree(phone, all("zh").filter((one) => !two.some((was) => was.item === one.item)), "zh", "abc123def456"), { ok: true, needed: [] });
-  assert.equal(await keep(phone, made.draft), "ok");
+  assert.equal(await keep(phone, await draftAccount()), "ok");
   const stands = await standing(phone);
   assert.ok(stands.at === "vault" && stands.consent.length === 0);
   // each line: the account, the item, the version, the hash of what was shown, the language, "agreed", the app's version
@@ -187,18 +185,17 @@ test("erasing the vault leaves what was agreed to; a server set not to ask asks 
   const s = server();
   const phone = await s.device();
   assert.ok((await agree(phone, all("en"), "en", "v1")).ok);
-  const made = await draft("seven tidal marmots in a canoe");
-  assert.ok(made.ok && (await keep(phone, made.draft)) === "ok");
-  assert.equal((await phone("vault/erase", { vault: made.draft.vault.id, confirm: "erase" }))?.status, 200);
+  const made = await draftAccount();
+  assert.ok((await keep(phone, made)) === "ok");
+  assert.equal((await phone("vault/erase", { vault: made.vault.id, confirm: "erase" }))?.status, 200);
   assert.deepEqual(await standing(phone), { at: "no-vault", consent: [], closing: null });
   assert.equal(s.rows().length, 5);
   // with CONSENT "off", nothing is asked and a vault is made at once; what is agreed to is still recorded
   const plain = server(configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, CONSENT: "off" })!);
   const laptop = await plain.device();
   assert.deepEqual(await standing(laptop), { at: "no-vault", consent: [], closing: null });
-  const other = await draft("seven tidal marmots in a canoe");
-  assert.ok(other.ok);
-  assert.equal(await keep(laptop, other.draft), "ok");
+  const other = await draftAccount();
+  assert.equal(await keep(laptop, other), "ok");
   assert.ok((await agree(laptop, all("zh"), "zh", "v1")).ok);
   assert.equal(plain.rows().length, 5);
 });

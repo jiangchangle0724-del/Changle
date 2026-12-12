@@ -49,7 +49,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { newId } from "../core/ids";
 import { LIMITS } from "../vault/protocol";
-import { ACTIONS, accountOf, act, heldElsewhere, prepareAccountKey, proofsIn, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
+import { ACTIONS, accountOf, act, heldElsewhere, prepareAccountKey, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
 import { mailSent, mailToSend, mailWaiting, type Facts, type What } from "./mail";
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
@@ -424,17 +424,13 @@ export class VaultDO extends DurableObject<Env> {
         else {
           const body = new Uint8Array(await request.arrayBuffer());
           const fits = body.length <= (action === "sync/push" ? PUSH_MAX : SMALL);
-          // (a proof the body carries is hashed here, since hashing waits: `act` is given the hash)
-          const proofs = fits ? await proofsIn(action, body) : [];
-          // From here to the answer nothing waits: the session is checked again, and the thing is done.
           if (!fits) answer = { status: 413, json: { ok: false, why: "too-big" } };
-          else if (!proofs) answer = { status: 400, json: { ok: false, why: "bad-request" } };
           else {
             // (MoneyLens closing: the time everything goes, as the registry has it, is what every signed-in screen is told: ADM-5)
             const told = config.closing !== null && action === "vault" ? { ...config, closing: await this.closingAt(config.closing) } : config;
             const accountKey = await prepareAccountKey(db, { account, action, body }, () => this.serverKey());
             const waited = mailWaiting(db);
-            answer = act(db, { account, hash, action, body, proofs, accountKey }, Date.now(), told);
+            answer = act(db, { account, hash, action, body, accountKey }, Date.now(), told);
             queued = mailWaiting(db) > waited;
           }
           // An erasing asked for wakes this object every hour, and when it is due (account.ts, `nextWake`). An alarm

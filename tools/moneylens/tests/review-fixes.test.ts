@@ -1,15 +1,17 @@
+import { askErase } from "../src/server/erase";
+import { request, accountWays } from "./accounthelp";
 /**
  * C14 review (the fixes for the import page's review and the third look at erasing), at 69e78eb1: the reviewer's own
  * tests, not the author's. The reviewer is Claude Sonnet 5.5, a model other than the author's (Claude Opus 5.5), on the
  * owner's word of 28 November 2026 (docs/moneylens/reviews/import-fixes.md says so).
  *
- * Five places, as the card names them: the right proof looked at before a due erasing is done; the object's alarm
+ * The remaining checks cover the object's alarm
  * while the gate keeps the account out (`wakeErase`); the marks of column names (`headerMark`); saving when this
  * device's copy cannot be written; PDF.js's loader, in every order of start, end and "up".
  *
  * Tests marked `todo` show a finding of the review and fail while it stands. The others pin what the review checked and
  * found right. Two tests read the source of a screen (marked so): the screens are Preact components that Node cannot
- * draw, and the browser check is not mine to run. Every id, name, number and proof here is invented (SEC-12).
+ * draw, and the browser check is not mine to run. Every id, name, number and account here is invented (SEC-12).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -19,7 +21,7 @@ import { readAnyCsv, readCsvAs } from "../src/core/anycsv";
 import { headerMark } from "../src/core/marks";
 import type { CsvLayout } from "../src/core/model";
 import { afterSaving } from "../src/app/saving";
-import { act, proofsIn, signEveryoneOut, signIn, wakeErase, type Answer } from "../src/server/account";
+import { act, signEveryoneOut, signIn, wakeErase, type Answer } from "../src/server/account";
 import type { Db } from "../src/server/chunks";
 import { ERASE_DELAY, pendingErase } from "../src/server/erase";
 import { configOf, type Gate } from "../src/server/gate";
@@ -43,15 +45,12 @@ const src = (path: string): string => readFileSync(new URL(`../${path}`, import.
 // ---------------------------------------------------------------------------------------------
 
 type Store3 = ReturnType<typeof sqlite>;
-const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });
-type Way = ReturnType<typeof way>;
 
 const askerFor =
   (db: Store3, hash: string, config = cfg) =>
   async (action: string, when: number, body: unknown = {}): Promise<Answer> => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));
-    const proofs = await proofsIn(action, bytes);
-    return proofs ? act(db, { account: A, hash, action, body: bytes, proofs }, when, config) : { status: 400, json: { ok: false, why: "bad-request" } };
+    return await request(db, { account: A, hash, action, body: bytes }, when, config);
   };
 async function device(db: Store3, at: number, label = "Firefox on Linux") {
   const hash = (await hashOf(newToken()))!;
@@ -62,88 +61,21 @@ async function device(db: Store3, at: number, label = "Firefox on Linux") {
 const count = (db: Store3, table: string): number => Number((db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).all()[0] as { n: number }).n);
 function push(db: Store3, hash: string, vault: string, at: number, fill: number): number {
   const blobs = Array.from({ length: 3 }, () => new Uint8Array(64).fill(fill));
-  return act(db, { account: A, hash, action: "sync/push", body: packPush(vault, blobs.map((blob) => ({ id: newId(), base: 0, blob }))), proofs: [] }, at, cfg).status;
+  return act(db, { account: A, hash, action: "sync/push", body: packPush(vault, blobs.map((blob) => ({ id: newId(), base: 0, blob }))) }, at, cfg).status;
 }
-/** A vault made by its maker, who then locks it, with chunks in it; a stranger (a session that never showed a proof) asks for it to be erased in seven days. */
+/** A vault made by its maker, who then locks it, with chunks in it; a stranger (a session that never opened the vault) asks for it to be erased in seven days. */
 async function asked(db: Store3 = sqlite()) {
   const maker = await device(db, T0, "Safari on iPhone");
   const vault = newId();
-  const ways: Way[] = [way(vault, "passphrase"), way(vault, "recovery")];
+  const ways = accountWays();
   assert.equal((await maker.ask("vault/start", T0 + 1, { vault, ways })).status, 200);
   assert.equal(push(db, maker.hash, vault, T0 + 2, 0x5a), 200);
   assert.equal((await maker.ask("vault/lock", T0 + 3)).status, 200);
   const stranger = await device(db, T0 + 10);
-  assert.equal((await stranger.ask("vault/erase-later", T0 + 11, { vault })).status, 200);
+  askErase(db, vault, stranger.session, T0 + 11);
   return { db, maker, stranger, vault, ways, due: pendingErase(db)!.due };
 }
-const unlock = (who: { ask: ReturnType<typeof askerFor> }, at: number, w: Way) => who.ask("vault/unlock", at, { id: w.wrapper.id, proof: w.proof });
 const stands = (db: Store3): { vault: number; chunks: number; erasing: boolean } => ({ vault: count(db, "vault"), chunks: count(db, "chunks"), erasing: pendingErase(db) !== null });
-
-// ---------------------------------------------------------------------------------------------
-// 1. A right proof is looked at before a due erasing is done
-// ---------------------------------------------------------------------------------------------
-
-test("a due erasing that was not yet done: only a right proof of a way in calls it off; a wrong proof, a proof for no way, a proof that cannot be hashed, a locked session's press and any other request find the vault gone", async () => {
-  const late = (due: number) => due + 5000;
-  const cases: { name: string; run: (c: Awaited<ReturnType<typeof asked>>, holder: Awaited<ReturnType<typeof device>>) => Promise<Answer>; saved: boolean }[] = [
-    { name: "right proof of the passphrase", run: (c, h) => unlock(h, late(c.due), c.ways[0]!), saved: true },
-    { name: "right proof of the recovery code", run: (c, h) => unlock(h, late(c.due), c.ways[1]!), saved: true },
-    { name: "wrong proof for a real way", run: (c, h) => h.ask("vault/unlock", late(c.due), { id: c.ways[0]!.wrapper.id, proof: newToken() }), saved: false },
-    { name: "right proof of one way sent against the other way's id", run: (c, h) => h.ask("vault/unlock", late(c.due), { id: c.ways[1]!.wrapper.id, proof: c.ways[0]!.proof }), saved: false },
-    { name: "proof for a way that is not there", run: (c, h) => h.ask("vault/unlock", late(c.due), { id: newId(), proof: newToken() }), saved: false },
-    { name: "an id that is not an id", run: (c, h) => h.ask("vault/unlock", late(c.due), { id: { a: 1 }, proof: c.ways[0]!.proof }), saved: false },
-    { name: "a locked session pressing 'call it off'", run: (c, h) => h.ask("vault/erase-cancel", late(c.due), { vault: c.vault }), saved: false },
-    { name: "another signed-in session reading the vault", run: (_c, h) => h.ask("vault", late(_c.due)), saved: false },
-    { name: "another signed-in session asking again", run: (c, h) => h.ask("vault/erase-later", late(c.due), { vault: c.vault }), saved: false },
-  ];
-  for (const one of cases) {
-    const c = await asked();
-    const holder = await device(c.db, c.due - 5000, "Safari on iPhone");
-    await one.run(c, holder);
-    const now = stands(c.db);
-    if (one.saved) assert.deepEqual(now, { vault: 1, chunks: 3, erasing: false }, one.name);
-    else assert.deepEqual(now, { vault: 0, chunks: 0, erasing: false }, one.name);
-  }
-});
-
-test("order of two requests at the due time: a right proof first calls it off and a wrong one after changes nothing; a wrong one first, and the right one finds no vault", async () => {
-  for (const order of ["right-first", "wrong-first"] as const) {
-    const c = await asked();
-    const holder = await device(c.db, c.due - 5000, "Safari on iPhone");
-    const wrong = { id: c.ways[0]!.wrapper.id, proof: newToken() };
-    const first = order === "right-first" ? await unlock(holder, c.due + 1, c.ways[0]!) : await holder.ask("vault/unlock", c.due + 1, wrong);
-    const second = order === "right-first" ? await holder.ask("vault/unlock", c.due + 2, wrong) : await unlock(holder, c.due + 2, c.ways[0]!);
-    if (order === "right-first") assert.deepEqual([first.status, second.status, stands(c.db).vault], [200, 422, 1]);
-    else assert.deepEqual([first.status, second.status, stands(c.db).vault], [404, 404, 0]);
-  }
-});
-
-test("turned-away proofs do not erase, and do not save: ten wrong proofs from a stranger just before the due time push it past the hour that follows, and the holder's right proof inside that hour is turned away with the vault still there", async () => {
-  const c = await asked();
-  const holder = await device(c.db, c.due - 5 * MINUTE, "Safari on iPhone");
-  const stranger = await device(c.db, c.due - 4 * MINUTE - 1000);
-  for (let i = 0; i < 10; i++) await stranger.ask("vault/unlock", c.due - 4 * MINUTE + i, { id: c.ways[0]!.wrapper.id, proof: newToken() });
-  assert.ok(pendingErase(c.db)!.due >= c.due + 50 * MINUTE + ERASE_DELAY - 10 * MINUTE, "the hold was not applied");
-  const turned = await unlock(holder, c.due + 5000, c.ways[0]!);
-  assert.deepEqual([turned.status, stands(c.db).vault, stands(c.db).erasing], [429, 1, true]);
-  // an hour on, the right proof calls it off
-  const holder2 = await device(c.db, c.due + 60 * MINUTE, "Safari on iPhone");
-  const later = await unlock(holder2, c.due + 61 * MINUTE, c.ways[0]!);
-  assert.deepEqual([later.status, stands(c.db).vault, stands(c.db).erasing], [200, 1, false]);
-});
-
-test("the alarm after a right proof: the alarm that was set for the old due time wakes, finds nothing pending, and sets nothing", async () => {
-  const c = await asked();
-  const holder = await device(c.db, c.due - 5000, "Safari on iPhone");
-  assert.equal((await unlock(holder, c.due + 1000, c.ways[0]!)).status, 200);
-  assert.equal(wakeErase(c.db, c.due + 2000, cfg.gate), null);
-  assert.deepEqual(stands(c.db), { vault: 1, chunks: 3, erasing: false });
-});
-
-// ---------------------------------------------------------------------------------------------
-// 2. wakeErase and the object's alarm
-// ---------------------------------------------------------------------------------------------
-
 type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; setAlarm(at: number): Promise<void>; getAlarm(): Promise<number | null> };
 type VaultObject = { fetch(request: Request): Promise<Response>; alarm(): Promise<void> };
 const classes = workerModule() as Promise<{ VaultDO: new (ctx: { storage: Storage }, env: object) => VaultObject }>;
@@ -218,7 +150,8 @@ test("while the gate keeps the account out: one write an hour, no line in the ev
   assert.equal(wakeErase(c.db, at - 2 * HOUR + ERASE_DELAY, cfg.gate), at - HOUR + ERASE_DELAY);
   // called off: the alarm that was set wakes once more, and sets nothing
   const holder = await device(c.db, at + 1, "Safari on iPhone");
-  assert.equal((await unlock(holder, at + 2, c.ways[0]!)).status, 200);
+  assert.equal((await holder.ask("vault/open", at + 2, { vault: c.vault })).status, 200);
+  assert.equal((await holder.ask("vault/erase-cancel", at + 3, { vault: c.vault })).status, 200);
   assert.equal(wakeErase(c.db, back!, shut), null);
 });
 
@@ -240,11 +173,12 @@ test("an alarm that is lost or early is harmless: woken before the due time it s
     const o = await object();
     const maker = await device(o.db, clock.at, "Safari on iPhone");
     const vault = newId();
-    assert.equal((await o.send(maker.hash, "vault/start", { vault, ways: [way(vault, "passphrase"), way(vault, "recovery")] })).status, 200);
+    assert.equal((await maker.ask("vault/start", clock.at, { vault, ways: accountWays() })).status, 200);
     assert.equal((await o.send(maker.hash, "vault/lock")).status, 200);
     clock.at += 10;
     const stranger = await device(o.db, clock.at);
-    assert.equal((await o.send(stranger.hash, "vault/erase-later", { vault })).status, 200);
+    askErase(o.db, vault, stranger.session, clock.at);
+  assert.equal((await o.send(stranger.hash, "vault")).status, 200);
     const due = pendingErase(o.db)!.due;
     const first = clock.at + HOUR;
     assert.deepEqual(o.alarms, [first]);
@@ -269,11 +203,12 @@ test("finding 1 (fixed: the object wakes every hour while an erasing is pending)
     const o = await object();
     const maker = await device(o.db, clock.at, "Safari on iPhone");
     const vault = newId();
-    assert.equal((await o.send(maker.hash, "vault/start", { vault, ways: [way(vault, "passphrase"), way(vault, "recovery")] })).status, 200);
+    assert.equal((await maker.ask("vault/start", clock.at, { vault, ways: accountWays() })).status, 200);
     assert.equal((await o.send(maker.hash, "vault/lock")).status, 200);
     clock.at += 10;
     const stranger = await device(o.db, clock.at);
-    assert.equal((await o.send(stranger.hash, "vault/erase-later", { vault })).status, 200);
+    askErase(o.db, vault, stranger.session, clock.at);
+  assert.equal((await o.send(stranger.hash, "vault")).status, 200);
     const due = pendingErase(o.db)!.due;
     // the alarms the object sets, fired at their times as the platform does, up to a time
     const runUntil = async (until: number): Promise<void> => {

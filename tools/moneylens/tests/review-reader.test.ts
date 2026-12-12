@@ -1,3 +1,5 @@
+import { askErase } from "../src/server/erase";
+import { request, accountWays } from "./accounthelp";
 /**
  * C15 review (the hourly wake while an erasing is pending, the readers' worker, what is said after saving, the marks
  * of old layouts), at 92c0b3b2: the reviewer's own tests, not the author's. The reviewer is Claude Sonnet 5.5, a model
@@ -6,7 +8,7 @@
  *
  * Written from the rules and from a model of "kept out" apart from the code's own, not from the author's tests. Tests
  * marked `todo` show a finding of the review and fail while it stands; the rest pin what the review checked and
- * found right (or, where marked "pins", what is true and left as it is). Every id, name, number and proof here is
+ * found right (or, where marked "pins", what is true and left as it is). Every id, name, number and account here is
  * invented (SEC-12).
  */
 import assert from "node:assert/strict";
@@ -19,7 +21,7 @@ import { readAnyCsv, readCsvAs } from "../src/core/anycsv";
 import { newId } from "../src/core/ids";
 import { headerMark, shown } from "../src/core/marks";
 import type { CsvLayout } from "../src/core/model";
-import { act, proofsIn, signIn, wakeErase, type Answer } from "../src/server/account";
+import { signIn, wakeErase, type Answer } from "../src/server/account";
 import { ERASE_DELAY, pendingErase } from "../src/server/erase";
 import { configOf, type Gate } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
@@ -42,7 +44,6 @@ const src = (path: string): string => readFileSync(new URL(`../${path}`, import.
 // ---------------------------------------------------------------------------------------------
 
 type Db = ReturnType<typeof sqlite>;
-const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });
 const count = (db: Db, table: string): number => Number((db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).all()[0] as { n: number }).n);
 
 async function device(db: Db, at: number, label = "Firefox on Linux") {
@@ -51,20 +52,20 @@ async function device(db: Db, at: number, label = "Firefox on Linux") {
   assert.equal(signIn(db, { account: A, session, hash, label, owner: false }, at, cfg.gate), "ok");
   const ask = async (action: string, when: number, body: unknown = {}): Promise<Answer> => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));
-    const proofs = await proofsIn(action, bytes);
-    return proofs ? act(db, { account: A, hash, action, body: bytes, proofs }, when, cfg) : { status: 400, json: { ok: false, why: "bad-request" } };
+    return await request(db, { account: A, hash, action, body: bytes }, when, cfg);
   };
   return { session, hash, ask };
 }
 
-/** A vault made by one session, locked, and an erasing asked for by another that never showed a proof. */
+/** A vault made by one session, locked, and an erasing asked for by another that never opened the vault. */
 async function asked(db: Db = sqlite()) {
   const maker = await device(db, T0, "Safari on iPhone");
   const vault = newId();
-  assert.equal((await maker.ask("vault/start", T0 + 1, { vault, ways: [way(vault, "passphrase"), way(vault, "recovery")] })).status, 200);
+  assert.equal((await maker.ask("vault/start", T0 + 1, { vault, ways: accountWays() })).status, 200);
   assert.equal((await maker.ask("vault/lock", T0 + 2)).status, 200);
   const stranger = await device(db, T0 + 10);
-  const made = await stranger.ask("vault/erase-later", T0 + 11, { vault });
+  askErase(db, vault, stranger.session, T0 + 11);
+  const made = await stranger.ask("vault", T0 + 11);
   assert.equal(made.status, 200);
   return { db, maker, stranger, vault, due: pendingErase(db)!.due, wake: made.wake! };
 }
@@ -183,11 +184,12 @@ async function askedThroughObject(clock: { at: number }) {
   const o = await object();
   const maker = await device(o.db, clock.at, "Safari on iPhone");
   const vault = newId();
-  assert.equal((await o.send(maker.hash, "vault/start", { vault, ways: [way(vault, "passphrase"), way(vault, "recovery")] })).status, 200);
+  assert.equal((await maker.ask("vault/start", clock.at, { vault, ways: accountWays() })).status, 200);
   assert.equal((await o.send(maker.hash, "vault/lock")).status, 200);
   clock.at += 10;
   const stranger = await device(o.db, clock.at);
-  assert.equal((await o.send(stranger.hash, "vault/erase-later", { vault })).status, 200);
+  askErase(o.db, vault, stranger.session, clock.at);
+  assert.equal((await o.send(stranger.hash, "vault")).status, 200);
   return { o, maker, stranger, vault, due: pendingErase(o.db)!.due };
 }
 

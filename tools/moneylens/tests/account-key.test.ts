@@ -1,11 +1,11 @@
 // All records, accounts and secrets in these tests are invented. Keys are generated per run, never fixtures.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draft, draftAccount, keep, open, standing, type Ask } from "../src/app/door";
+import { draftAccount, keep, open, standing, type Ask } from "../src/app/door";
 import { newId } from "../src/core/ids";
-import { act, prepareAccountKey, proofsIn, signIn, type Asked } from "../src/server/account";
+import { act, prepareAccountKey, signIn, type Asked } from "../src/server/account";
 import { vaultHeld } from "../src/server/chunks";
-import { pendingErase } from "../src/server/erase";
+import { askErase, pendingErase } from "../src/server/erase";
 import { configOf } from "../src/server/gate";
 import { registryTables, serverKey } from "../src/server/registry";
 import { endSession, hashOf, newToken } from "../src/server/sessions";
@@ -33,7 +33,7 @@ async function fixture(actsPerDay = 300) {
     assert.equal(signIn(db, { account, session, hash, label: "Invented device", owner: false }, T, config.gate), "ok");
     const prepare = async (action: string, body: unknown = {}): Promise<Asked> => {
       const asked = { account, hash, action, body: bytesOf(body) };
-      return { ...asked, proofs: (await proofsIn(action, asked.body)) ?? undefined, accountKey: await prepareAccountKey(db, asked, async () => key) };
+      return { ...asked, accountKey: await prepareAccountKey(db, asked, async () => key) };
     };
     const send = async (action: string, body: unknown = {}, now = T + 1) => act(db, await prepare(action, body), now, config);
     const ask: Ask = async (action, body = {}) => {
@@ -108,7 +108,7 @@ test("D1′: opening unlocks only the asking session, counts daily writes, and n
   const made = await draftAccount();
   assert.equal(await keep(maker.ask, made), "ok");
   assert.equal((await other.send("vault/erase", { vault: made.vault.id })).status, 423);
-  assert.equal((await other.send("vault/erase-later", { vault: made.vault.id })).status, 200);
+  askErase(f.db, made.vault.id, other.session, T + 1);
   const pending = pendingErase(f.db);
   assert.equal((await other.send("vault/open", { vault: made.vault.id })).status, 200);
   assert.deepEqual(pendingErase(f.db), pending);
@@ -147,21 +147,9 @@ test("D1′: erased and replaced vaults cannot release a prepared key; due erasi
   assert.equal((await d.send("vault/start", { vault: made.vault.id, ways: [{ kind: "account", key: encoded(fresh) }] })).status, 200);
   assert.equal(act(f.db, prepared, T + 3, f.config).status, 409);
   const nowPrepared = await d.prepare("vault/open", { vault: made.vault.id });
-  await d.send("vault/erase-later", { vault: made.vault.id });
+  askErase(f.db, made.vault.id, d.session, T + 3);
   f.db.sql.exec("UPDATE erasing SET due = ?", T + 4);
   assert.equal(act(f.db, nowPrepared, T + 5, f.config).status, 404);
-});
-
-test("D1′: a signed-in session may erase a legacy vault without opening it; no account key is released", async () => {
-  const f = await fixture(), maker = await f.device(), other = await f.device();
-  const old = await draft("invented copper kettles under summer trees");
-  assert.ok(old.ok);
-  assert.equal(await keep(maker.ask, old.draft), "ok");
-  const vault = old.draft.vault.id;
-  assert.deepEqual((await other.send("vault/open", { vault })).json, { ok: false, why: "old-vault" });
-  assert.equal((await other.send("vault/erase", { vault })).status, 200);
-  assert.equal(vaultHeld(f.db), null);
-  assert.equal(f.db.sql.exec("SELECT kind FROM events ORDER BY n DESC LIMIT 1").toArray()[0]!.kind, "vault-erased");
 });
 
 test("D1′: device creation, sync and reopening through the server preserve records and nonexportable keys", async () => {

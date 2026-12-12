@@ -1,3 +1,4 @@
+import { accountWays } from "./accounthelp";
 /**
  * C9 independent review, second reviewer (tests of the reviewer, not of the author).
  *
@@ -16,8 +17,7 @@
  *
  * Brought to the door's head (C10, 342bbbb3) by the reviewer of C10. Only what that branch's four
  * changes force was changed: the harness binds two limiters that always say yes (`TRADES`,
- * `ASKS`); `vault/start` is sent with its two ways in (`waysFor`, as tests/shell.test.ts makes
- * them); the push limit is four bytes longer; and the owner's gate now has its list, so the test
+ * `ASKS`); `vault/start` now sends one account way; the push limit is four bytes longer; and the owner gate has its list, so the test
  * that pinned a made-up id reaching an object in owner mode now pins that it does not. The two
  * `todo` tests (findings 1 and 3) are plain tests: both findings are resolved at this head, and the
  * finding 3 test now goes through the Worker and the object instead of restating a constant.
@@ -80,7 +80,7 @@ function sqlite() {
 type Store = ReturnType<typeof sqlite>;
 type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; getAlarm(): Promise<number | null>; setAlarm(at: number): Promise<void> };
 type Vault = { signIn(made: SignIn & { stamp: string }): Promise<string>; signEveryoneOut(): void; erase(): Promise<void>; fetch(request: Request): Promise<Response> };
-type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void>; closingAt(): number | null };
+type Registry = { serverKey(): Uint8Array; note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void>; closingAt(): number | null };
 type Internal = { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void>; count(): Promise<number> };
 type Shell = {
   default: { fetch(request: Request, env: object): Promise<Response> };
@@ -115,6 +115,8 @@ runInNewContext(output, {
   Response,
   URL,
   crypto,
+  atob,
+  btoa,
   Date,
   // Test failures must never print request text, cookies, codes or tokens.
   console: { error() {}, log() {} },
@@ -198,6 +200,7 @@ function harness(settings: Settings = {}) {
           async closingAt() {
             return registry.closingAt();
           },
+          serverKey: async () => registry.serverKey(),
           async stampNow() {
             const read = registry.stampNow();
             await pass("stampNow");
@@ -333,11 +336,11 @@ function harness(settings: Settings = {}) {
 }
 type Harness = ReturnType<typeof harness>;
 const statusOf = async (h: Harness, cookie: string) => (cookie ? (await h.send("/api/vault", cookie)).status : 0);
-/** C10: a `vault/start` body, with the vault's two ways in as a device hands them over (the server does not look inside them). */
+/** Account vault created with a fresh, invented key. */
 const startBody = (vault: string) =>
   JSON.stringify({
     vault,
-    ways: (["passphrase", "recovery"] as const).map((kind) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() })),
+    ways: accountWays(),
   });
 
 // =============================================================================================
