@@ -367,7 +367,8 @@ test("销售报表: the total counts up against the stretch before, a bar a stre
   await expect(merchant.locator(".rep-goods li")).toHaveCount(1);
   await expect(merchant.locator(".rep-goods li")).toContainText("卖出 3 袋 · 2 单");
   const [file] = await Promise.all([merchant.waitForEvent("download"), merchant.getByRole("button", { name: "导出商品销量" }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^商品销量 \d{4}-\d{2}-\d{2}\.csv$/);
+  // (some browsers save spaces in a file's name as underscores)
+  expect(file.suggestedFilename()).toMatch(/^商品销量[ _]\d{4}-\d{2}-\d{2}\.csv$/);
   const text = await readFile(await file.path(), "utf8");
   expect(text).toMatch(/^\uFEFF商品,单位,卖出,单数,金额\r\n五常大米[^,]*,袋,3,2,114\.00\r\n$/);
   const [sales] = await Promise.all([merchant.waitForEvent("download"), merchant.getByRole("button", { name: "导出每一段的销售" }).click()]);
