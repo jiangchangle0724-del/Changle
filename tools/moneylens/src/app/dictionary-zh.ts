@@ -6,7 +6,6 @@
  * so those show in English. Public knowledge only; nothing is looked up when the app runs.
  */
 export const ZH_NAMES: Readonly<Record<string, string>> = {
-  "2000 Supermarket": "2000超市",
   "85°C Bakery Cafe": "85度C",
   "88 Supermarket": "88超市",
   "Account Fee": "账户费",
@@ -263,6 +262,7 @@ export const ZH_NAMES: Readonly<Record<string, string>> = {
   "Sun Life": "永明人寿",
   "Sun Sui Wah": "新瑞华",
   "Sungiven Foods": "元初食品",
+  "Supermarket 2000": "超市2000",
   "Swarovski": "施华洛世奇",
   "T&T Supermarket": "大统华",
   "Taobao": "淘宝",
