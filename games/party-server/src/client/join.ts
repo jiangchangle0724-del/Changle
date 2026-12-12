@@ -717,7 +717,8 @@ function myResults(r: Results): HTMLElement {
     const today = new Date();
     const two = (n: number) => String(n).padStart(2, "0");
     const t = r.teams;
-    box.append(shareButton({
+    // (not for the metronome: a timing test, not a dance)
+    if (r.routineId !== METRONOME_ID) box.append(shareButton({
       zh: getLang() === "zh",
       dance: dn,
       difficulty: difficultyName(r.difficulty),

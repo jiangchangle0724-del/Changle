@@ -9,6 +9,18 @@ const teams = ["#ff6170", beat] as const;
 const fonts = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif';
 type Winner = 0 | 1 | null;
 
+/** A rounded rectangle's path, also where the canvas has no roundRect (iOS before 16, older WebViews). */
+function rounded(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  if (typeof c.roundRect === "function") return c.roundRect(x, y, w, h, r);
+  r = Math.min(r, w / 2, h / 2);
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
 export function drawCard(t: CardText, { winner = null }: { winner?: Winner } = {}): HTMLCanvasElement {
   const canvas = el("canvas");
   canvas.width = 1080;
@@ -31,7 +43,7 @@ export function drawCard(t: CardText, { winner = null }: { winner?: Winner } = {
 
   function box(x: number, y: number, w: number, h: number, radius: number, fill?: string, border?: string) {
     c.beginPath();
-    c.roundRect(x, y, w, h, radius);
+    rounded(c, x, y, w, h, radius);
     if (fill) {
       c.fillStyle = fill;
       c.fill();
@@ -43,7 +55,7 @@ export function drawCard(t: CardText, { winner = null }: { winner?: Winner } = {
     }
   }
   c.beginPath();
-  c.roundRect(36, 36, 1008, 1368, 48);
+  rounded(c, 36, 36, 1008, 1368, 48);
   c.lineWidth = 2;
   c.strokeStyle = line;
   c.stroke();
@@ -107,14 +119,17 @@ export function drawCard(t: CardText, { winner = null }: { winner?: Winner } = {
   t.lines.forEach((s, i) => label(s, 900 + i * 50, 34, 400, muted));
   if (t.team) {
     const color = winner === null ? line : teams[winner];
-    box(84, 1030, 912, 100, 28, panel, color);
+    // (with this player's team, a second line inside the panel)
+    const h = t.teamMine ? 124 : 100;
+    box(84, 1024, 912, h, 28, panel, color);
     const outcome = fit(t.team.outcome, 40, 900, 380);
     const left = c.measureText(outcome).width;
     const score = fit(t.team.score, 34, 400, 860 - left);
     const x = 540 - (left + 24 + c.measureText(score).width) / 2;
-    label(outcome, 1092, 40, 900, winner === null ? muted : color, x, "left", left);
-    label(score, 1092, 34, 400, ink, x + left + 24, "left", 860 - left);
-    if (t.teamMine) label(t.teamMine, 1170, 28, 400, muted, 540, "center", 440);
+    const y = t.teamMine ? 1074 : 1086;
+    label(outcome, y, 40, 900, winner === null ? muted : color, x, "left", left);
+    label(score, y, 34, 400, ink, x + left + 24, "left", 860 - left);
+    if (t.teamMine) label(t.teamMine, 1122, 28, 400, muted, 540, "center", 860);
   }
 
   const qr = qrcode(0, "M");
