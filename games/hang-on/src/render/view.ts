@@ -51,7 +51,7 @@ export interface NoodleView {
 }
 
 export interface PropView {
-  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder';
+  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder' | 'flour';
   w: number;
   h: number;
   x: number;
@@ -107,6 +107,10 @@ export interface SimView {
   tideY?: number | null;
   /** 会塌的台子（A12）：按关卡里写了 crumble 的台子的顺序，until 是哪一秒塌（没人碰过是 Infinity），gone 是塌了还没长回来。 */
   readonly crumbleState?: readonly { until: number; gone: boolean }[];
+  /** C30: revealed rects and flour availability come from the host. */
+  hiddenRevealed?: readonly boolean[];
+  flour?: readonly { prop: number; burst: boolean }[];
+  propReturns?: readonly number[];
   /** 最新生效的检查点，没有是 -1。 */
   checkpoint: number;
   players: PlayerView[];
