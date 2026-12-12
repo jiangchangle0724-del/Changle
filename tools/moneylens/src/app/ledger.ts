@@ -19,7 +19,7 @@
  * cut down to what may be kept (card numbers to four digits, no name, no address).
  */
 import { aliasOrder, CATEGORIES, classify, type Alias, type Book, type Category, type Classified, type Rule } from "../core/classify";
-import { looksLikeMove, pairMoves } from "../core/transfers";
+import { looksLikeMove, pairMoves, type Pairing } from "../core/transfers";
 import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isId, newId } from "../core/ids";
@@ -223,18 +223,42 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
  * rule or merchant files as something other than a move. Only lines worded like a move are looked at: a pair is
  * written when both sides are, so nothing else could be one, and years of other lines are never classified here. */
 function pairSavedMoves(store: Store): void {
-  const open = Object.fromEntries(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
-  const book = bookOf(store);
-  const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
-  const free = txns(store).filter((t) => {
-    if (t.pair !== undefined || t.unpaired || t.splits?.length || !open[t.account] || !looksLikeMove(t)) return false;
-    const filed = classify(t, book);
-    const theirs = filed.source === "user" || filed.source === "rule" || filed.source === "alias";
-    return !theirs || kinds.get(filed.category ?? "") === "transfer";
-  });
+  const { free, open } = movable(store, true);
   for (const move of pairMoves(free, open)) {
     if (!move.sure) continue;
     if (!store.change(move.out, { pair: move.in }).ok) continue;
     if (!store.change(move.in, { pair: move.out }).ok) store.change(move.out, { pair: undefined });
   }
+}
+
+/**
+ * The lines a move may be found among (`pairMoves`): of open accounts, neither paired nor kept apart, not cut into
+ * parts, and not filed by the person's own choice, rule or merchant as anything but a move (CLS-1). `worded`: only those
+ * worded like a move (`pairSavedMoves`, which pairs only when both are); otherwise also those of an amount some worded
+ * line has (`unsureMoves`). Only these are classified: years of other lines are not.
+ */
+function movable(store: Store, worded: boolean): { free: Txn[]; open: Record<string, Account> } {
+  const open = Object.fromEntries(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
+  const lines = txns(store).filter((t) => t.pair === undefined && !t.unpaired && !t.splits?.length && open[t.account]);
+  const key = (t: Txn) => `${open[t.account]!.currency}|${Math.abs(t.amount)}`;
+  const amounts = new Set(lines.filter((t) => looksLikeMove(t)).map(key));
+  const book = bookOf(store);
+  const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
+  const free = lines.filter((t) => {
+    if (worded ? !looksLikeMove(t) : !amounts.has(key(t))) return false;
+    const filed = classify(t, book);
+    const theirs = filed.source === "user" || filed.source === "rule" || filed.source === "alias";
+    return !theirs || kinds.get(filed.category ?? "") === "transfer";
+  });
+  return { free, open };
+}
+
+/**
+ * Two lines that could be one move, where only one reads like one (`pairMoves`, not `sure`): money out of one account and
+ * the same amount into another a few days apart. Never paired by a guess; the person is asked (App.tsx, `UnsureMoves`).
+ * Each line in one at most, the closest days first. Lines both worded like a move are paired at each import instead.
+ */
+export function unsureMoves(store: Store): Pairing[] {
+  const { free, open } = movable(store, false);
+  return pairMoves(free, open).filter((pair) => !pair.sure);
 }

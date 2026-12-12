@@ -1444,6 +1444,35 @@ try {
   await page.getByText("在自己的账户之间转出 $73.21、转入 $73.21，不算收入和支出。").waitFor();
   await back(page);
   await title(page, "保险库打开了").waitFor();
+  // Two that could be one move, but only one side reads like one (a transfer out, a plain deposit the next day): never
+  // paired by a guess; the home asks, and "same money" pairs them.
+  assert.equal(await page.locator(".unsure-moves").count(), 0);
+  for (const incoming of [false, true]) {
+    const lines = incoming
+      ? `<STMTTRN><TRNTYPE>DEP<DTPOSTED>20260715<TRNAMT>41.07<FITID>maybe-in<NAME>INVENTED DEPOSIT</STMTTRN>`
+      : `<STMTTRN><TRNTYPE>XFER<DTPOSTED>20260714<TRNAMT>-41.07<FITID>maybe-out<NAME>INVENTED TRANSFER</STMTTRN>`;
+    const statement = bankV1({ lines }).replaceAll("202610", "202607");
+    const savings = statement.replace("CHECKING", "SAVINGS").replace(CHEQUING_NUMBER, SAVINGS_NUMBER);
+    await page.getByRole("button", { name: "导入账单" }).click();
+    await page.setInputFiles("#statement-file", file("maybe.ofx", incoming ? savings : statement));
+    await page.getByRole("button", { name: "存进保险库（1 笔）" }).click();
+    await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+    await page.getByRole("button", { name: "好了" }).click();
+    await title(page, "保险库打开了").waitFor();
+  }
+  const unsure = page.locator(".unsure-moves");
+  await unsure.getByRole("heading", { name: "这两笔是同一笔钱吗？", exact: true }).waitFor();
+  await unsure.getByText("-$41.07", { exact: false }).waitFor();
+  await unsure.getByText("$41.07", { exact: false }).first().waitFor();
+  await screen(page, "unsure-move");
+  await unsure.getByRole("button", { name: "是同一笔钱", exact: true }).click();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  assert.equal(await page.locator(".unsure-moves").count(), 0);
+  await place(page, "看板");
+  await overviewMonth.selectOption("2026-07");
+  await page.getByText("在自己的账户之间转出 $41.07、转入 $41.07，不算收入和支出。").waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
 
   // English automatically reopens the same records too.
   await page.getByRole("button", { name: "English", exact: true }).click();
