@@ -1126,6 +1126,16 @@ label.btn {
 /* the account and the search in one toolbar row: their names are read out, not shown (the field says what it holds) */
 /* on a phone the account and the way to add a line share a row, and the search has the next to itself; from 640px
    all three are one row */
+/* renaming the account chosen in the transactions, or putting it into another (Ledger.tsx, AccountTools) */
+.account-tools {
+  display: grid;
+  gap: var(--space-3);
+}
+.account-tools-row > input,
+.account-tools-row > select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
 .ledger-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
