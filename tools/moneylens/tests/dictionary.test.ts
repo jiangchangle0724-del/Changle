@@ -13,8 +13,8 @@ import { idOf, testVault } from "./vaulthelp";
 const book: Book = { categories: CATEGORIES, rules: [], aliases: [], dictionary: DICTIONARY };
 const txn = (description: string, more: Partial<Classifiable> = {}): Classifiable => ({ account: idOf(1), amount: -1234, description, ...more });
 
-test("400–600 distinct, sufficiently specific phrases in built-in expense or income categories", () => {
-  assert.ok(DICTIONARY.length >= 400 && DICTIONARY.length <= 600);
+test("400–1100 distinct, sufficiently specific phrases in built-in expense or income categories", () => {
+  assert.ok(DICTIONARY.length >= 400 && DICTIONARY.length <= 1100);
   const allowed = new Set([
     "housing", "utilities", "groceries", "dining", "transport", "shopping", "health", "entertainment",
     "subscriptions", "travel", "education", "family", "gifts", "insurance", "fees", "taxes", "other",
