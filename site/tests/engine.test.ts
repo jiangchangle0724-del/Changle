@@ -41,7 +41,7 @@ import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/s
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
-import { DARES, limitsOf, promptText, SECRETS, TRUTHS } from "../src/data/truthDare";
+import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
@@ -494,9 +494,13 @@ test("truth: each heat deals only its own cards", () => {
     ok(new Set(list.map((p) => p.zh)).size === list.length && new Set(list.map((p) => p.en)).size === list.length, `no two ${name} alike`);
     ok(count(list, 1) >= least && count(list, 2) >= least && count(list, 3) >= hottest, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy, ${count(list, 3)} extreme`);
   }
-  // 特辣: whoever gets touched is willing, and nobody outside the table is pulled in
+  // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
   for (const p of DARES.filter((d) => d.heat === 3)) {
-    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) ok(/愿意/.test(p.zh), `an extreme dare that touches asks for someone willing (${p.zh})`);
+    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) {
+      ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
+      ok(/左边|对面|旁边|在座|大家悄悄/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
+      ok(saysNo(p.zh) || /不愿意|摇头|不想就|大家悄悄/.test(p.zh), `and what happens if they'd rather not (${p.zh})`);
+    }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
   ok(![...TRUTHS, ...DARES, ...SECRETS].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
