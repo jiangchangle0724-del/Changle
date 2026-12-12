@@ -5,7 +5,7 @@ import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, barAngleAt, classicBar, ty
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { degreesApart, leanAndSide, leanOf, upOf, useTilt } from "../sensors";
-import { FALL_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
+import { BOW_DEG, FALL_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
 
 /** How long you hold the lean before it counts. */
 export const HOLD_MS = 1200;
@@ -15,6 +15,34 @@ export type Sway = { bar: LimboBar; startAt: number; clock: () => number };
 
 /** One phone's clock, for a moving bar that only this phone shows. */
 export const phoneClock = () => performance.now();
+
+/**
+ * Online, the last bar of a game ends it at once: the champion took over the screen while the last
+ * one out was still on the way down. The stage stays up this long first, so everyone sees the fall.
+ */
+export const LINGER_MS = 2600;
+
+/**
+ * True for LINGER_MS after a room's game ends in front of you (a bar played, then `end`), so the
+ * stage can stay up a moment; false for an ended game you only arrive at. The change is seen while
+ * rendering, not in an effect: an effect would let the champion page show for one frame first and
+ * take the 3D stage down and up again.
+ */
+export function useLinger(phase: string) {
+  const seen = useRef({ phase, until: 0 });
+  if (seen.current.phase !== phase) {
+    const played = seen.current.phase === "go" || seen.current.phase === "result";
+    seen.current = { phase, until: phase === "end" && played ? performance.now() + LINGER_MS : 0 };
+  }
+  const until = seen.current.until;
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!until) return;
+    const id = window.setTimeout(() => redraw((k) => k + 1), Math.max(0, until - performance.now()) + 20);
+    return () => window.clearTimeout(id);
+  }, [until]);
+  return until > performance.now();
+}
 
 const barY = (angle: number) => 40 + (angle / 90) * 150;
 
@@ -195,7 +223,7 @@ export function useStanding(watching: boolean, who: string) {
   }, [watching, who]);
   useEffect(() => {
     if (!watching || !tilt) return;
-    const steady = watch.current.add(leanOf(tilt.beta), performance.now());
+    const steady = watch.current.add(leanOf(tilt.beta), performance.now(), tilt.beta > 90 + BOW_DEG);
     if (steady === null) return;
     const now = standingOf(known.current[who], steady);
     if (now === known.current[who]) return;
