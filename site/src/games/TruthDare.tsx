@@ -6,7 +6,7 @@ import { pick } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
-import { DARES, heatFor, limitsOf, promptText, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
+import { DARES, heatFor, limitsOf, promptText, SAY_NO, saysNo, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -420,8 +420,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       </p>
       <p>
         {zh
-          ? "尺度：温和、辣、特辣，每档只抽自己这档的题。特辣更狠：碰到谁都要那个人愿意，不愿意就换人或认罚。"
-          : "Heat: mild, spicy or extreme, and each deals only its own cards. Extreme goes further: anyone a dare touches has to be willing; if they aren't, it moves on or you take the penalty."}
+          ? "尺度：温和、辣、特辣，每档只抽自己这档的题，特辣更狠。要碰到别人的大冒险会点明是对面、左边还是旁边的人；TA 不想，就问左边下一个，都不想你认罚。"
+          : "Heat: mild, spicy or extreme, and each deals only its own cards; extreme goes further. A dare that touches someone names them by seat: across from you, on your left or next to you. If they say no, ask the next person on your left; if nobody's in, you take the penalty."}
       </p>
       <p>
         {zh
@@ -553,6 +553,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               >
                 <div className="prompt-card">
                   <p className="prompt-text">{own ? own.text : tr(card)}</p>
+                  {kind === "dare" && saysNo(own ? own.text : (card?.zh ?? "")) && <p className="prompt-note">{tr(SAY_NO)}</p>}
                 </div>
               </Cloche>
             </TruthReveal>

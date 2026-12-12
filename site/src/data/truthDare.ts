@@ -9,13 +9,15 @@ export type Prompt = T & { heat: Heat; custom?: T };
  * word for word: a WeChat Moments post in Chinese can be a social post in English. A phone shows
  * one language, its own. Mild deals only mild cards and spicy only spicy ones (the wheel of fate
  * deals the mild ones too, so no mild card mentions drinking or the next person's pick). A dare
- * that touches someone else asks for someone willing (挑一个愿意的人). A time in a dare ("20 秒" /
+ * that touches someone names who, by seat: across from you, on your left or next to you (对面、
+ * 左边、旁边; Steve, 2026-12-12: "willing" was too hard to pin down). The card says underneath that
+ * they can say no, and then it moves to the next person on the left (SAY_NO). A time in a dare ("20 秒" /
  * "20 seconds") puts a countdown under it, so both languages name the same time
  * (tests/duration.test.ts), and no truth names one.
  *
  * 特辣 (extreme, heat 3, 2026-12-02): bolder than spicy, still nothing anyone at the table would be
- * hurt by. Whoever gets touched is willing and can say no; a no moves the dare on or puts the penalty
- * on the one doing it, never on the one who said no. No private parts, nobody undressed past one
+ * hurt by. Whoever a dare touches can say no; a no moves the dare to the next person on the left or
+ * puts the penalty on the one doing it, never on the one who said no. No private parts, nobody undressed past one
  * layer, nothing about how sex goes, no ages, nobody who isn't at the table (no calls or messages
  * to them), no public posts, nothing that mocks looks, bodies, who someone loves or where they come
  * from. Each card asks something none of the spicy ones already does.
@@ -224,10 +226,10 @@ export const TRUTHS: Prompt[] = [
 export const DARES: Prompt[] = [
   mild("接下来一分钟，说什么都得唱出来。", "For the next minute, sing everything you say."),
   mild("模仿在座一个人，直到有人猜出是谁。", "Do an impression of someone here until somebody guesses who it is."),
-  mild("挑一个愿意的人，给 TA 捏肩一分钟。", "Give a one-minute shoulder rub to someone who's up for it."),
+  mild("给左边的人捏肩一分钟。", "Give the person on your left a one-minute shoulder rub."),
   mild("跳 15 秒舞，不许笑。", "Dance for 15 seconds without cracking a smile."),
   mild("用方言或外语讲一个笑话。", "Tell a joke in another language or dialect."),
-  mild("和一个愿意的人交换一件衣服或配饰，到下一轮为止。", "Swap a piece of clothing or an accessory with someone who's up for it until the next round."),
+  mild("和对面的人交换一件衣服或配饰，到下一轮为止。", "Swap a piece of clothing or an accessory with the person across from you until the next round."),
   mild("面无表情地念完一段绕口令。", "Get through a tongue twister with a completely straight face."),
   mild("让大家给你改一个微信昵称，保留到明天。", "Let everyone pick a new display name for you. Keep it until tomorrow."),
   mild("做 10 个俯卧撑，大家一起数。", "Do 10 push-ups while everyone counts."),
@@ -279,18 +281,18 @@ export const DARES: Prompt[] = [
   mild("用 30 秒说服大家，你是最理想的约会对象。", "You've got 30 seconds to convince everyone you're the ultimate catch."),
 
   spicy("挑一个人，看着 TA 的眼睛说一句情话。", "Pick someone, look them in the eye, and say something romantic."),
-  spicy("挑一个愿意的人，坐在 TA 腿上，直到下一轮。", "Pick someone who's up for it and sit on their lap until the next round."),
-  spicy("挑一个愿意的人，亲一下 TA 的脸。", "Pick someone who's game and kiss them on the cheek."),
-  spicy("挑一个人亲嘴，要两个人都愿意；对方不肯，就换一个人或者认罚。", "Kiss someone on the lips, if you're both up for it. If they say no, pick someone else or take the penalty."),
+  spicy("坐在左边的人腿上，直到下一轮。", "Sit on the lap of the person on your left until the next round."),
+  spicy("亲一下旁边那个人的脸颊。", "Kiss the person next to you on the cheek."),
+  spicy("和对面的人亲一下嘴，两个人都点头才算。", "Kiss the person across from you on the lips, if you both say yes."),
   spicy("对左边的人说土味情话，直到 TA 笑出来。", "Hit the person on your left with cheesy pickup lines until they crack up."),
   spicy("跳 20 秒你最性感的舞。", "Do your sexiest dance for 20 seconds."),
-  spicy("挑一个愿意的人，给 TA 跳一段 30 秒的大腿舞。", "Pick someone who's up for it and give them a 30-second lap dance."),
+  spicy("给对面的人跳一段 30 秒的大腿舞。", "Give the person across from you a 30-second lap dance."),
   spicy("邀请一个人跳 30 秒慢舞。", "Ask someone for a 30-second slow dance."),
   spicy("自己拿着手机，从最新的照片往前划一分钟，大家围观，不许跳过。", "Scroll back through your own camera roll for one minute while everyone watches. No skipping."),
-  spicy("挑一个愿意的人，喂 TA 吃一口东西，全程对视。", "Pick someone who's up for it and feed them a bite of something, holding eye contact the whole time."),
+  spicy("喂左边的人吃一口东西，全程对视。", "Feed the person on your left a bite of something, holding eye contact the whole time."),
   spicy("给前任发一条：“睡了吗？”", "Text an ex: “u up?”"),
   spicy("发一条朋友圈：“求脱单，要求如下”，写上三条，今晚不许删。", "Post to your story: “Looking for love. Must-haves:” and list three. It stays up all night."),
-  spicy("大家选一个愿意的人，你给 TA 一个 10 秒的拥抱。", "Everyone picks someone who's up for it. Give them a 10-second hug."),
+  spicy("给旁边的人一个 10 秒的拥抱。", "Give the person next to you a 10-second hug."),
   spicy("用最撩人的声音，念出你最近的一条聊天记录。", "Read your last text out loud in your most seductive voice."),
   spicy("当着大家的面，给你暗恋过的人最新的动态点个赞。", "Like the latest post from someone you've had a crush on. Right now, in front of everyone."),
   spicy("对着在座一个人，跳一段动物求偶舞。", "Do an animal mating dance for someone here."),
@@ -298,83 +300,83 @@ export const DARES: Prompt[] = [
   spicy("给在座每个人打个约会分，满分十分。", "Rate everyone here as a date, out of ten."),
   spicy("打开你最常用的社交软件，让大家看你的搜索记录。", "Open your most-used social app and show everyone your recent searches."),
   spicy("不说名字，用三句话夸在座一个人最有魅力的地方，让大家猜是谁。", "Describe what's attractive about someone here in three sentences, no names. Everyone guesses who."),
-  spicy("挑一个愿意的人，和 TA 十指相扣，直到下一轮。", "Pick someone who's up for it and hold hands, fingers laced, until the next round."),
+  spicy("和左边的人十指相扣，直到下一轮。", "Hold hands with the person on your left, fingers laced, until the next round."),
   spicy("你说三个名字，左边的人挑一个，用你的手机给 TA 发“我喜欢你很久了”。", "Name three people. The person on your left picks one and texts them from your phone: “I've liked you for ages.”"),
   spicy("扭着胯，写出你暗恋对象的名字缩写。", "Spell out your crush's initials with your hips."),
-  spicy("挑一个愿意的人，贴着 TA 的耳朵慢慢数到十，要多撩有多撩。", "Pick someone who's up for it and slowly count to ten in their ear, as seductively as you can."),
+  spicy("贴着对面那个人的耳朵慢慢数到十，要多撩有多撩。", "Slowly count to ten in the ear of the person across from you, as seductively as you can."),
   spicy("给大家看你最近一次发给别人的自拍，说出发给了谁。", "Show everyone the last selfie you sent someone, and say who got it."),
   spicy("给最近和你最暧昧的人发一句“想你了”。", "Text whoever you've been flirting with lately: “thinking about you.”"),
   spicy("用最勾人的眼神盯着一个人 10 秒，不许笑。", "Give someone your most seductive stare for 10 seconds. No laughing."),
-  spicy("挑一个愿意的人，用嘴传一张纸巾，不许用手。", "Pick someone who's game and pass a napkin mouth to mouth. No hands."),
-  spicy("挑一个愿意的人，你们用情侣的语气聊一分钟。", "Pick someone who's up for it and talk to each other like a couple for one minute."),
-  spicy("挑一个愿意的人，温柔地给 TA 按摩手 30 秒。", "Pick someone who's up for it and give them a gentle 30-second hand massage."),
-  spicy("闭上眼，大家选一个愿意的人来牵你的手，猜是谁。", "Close your eyes. Everyone picks someone who's up for it to hold your hand. Guess who."),
-  spicy("大家投票谁和你最配，TA 愿意的话，拍张情侣照设成锁屏，今晚不许换。", "Everyone votes for your best match here. If they're game, take a couple selfie. It's your lock screen tonight."),
+  spicy("和旁边的人用嘴传一张纸巾，不许用手。", "Pass a napkin mouth to mouth with the person next to you. No hands."),
+  spicy("和对面的人用情侣的语气聊一分钟。", "Talk to the person across from you like a couple for one minute."),
+  spicy("温柔地给左边的人按摩手 30 秒。", "Give the person on your left a gentle 30-second hand massage."),
+  spicy("闭上眼，大家悄悄选一个人来牵你的手，猜是谁。", "Close your eyes while the table quietly picks someone to hold your hand. Guess who."),
+  spicy("大家投票谁和你最配，TA 同意的话，拍张情侣照设成锁屏，今晚不许换。", "Everyone votes for your best match here. If they say yes, take a couple selfie. It's your lock screen tonight."),
   spicy("现在拍一张你最性感的自拍，给大家看。", "Take your sexiest selfie right now and show everyone."),
-  spicy("挑一个愿意的人，和 TA 交换上衣，穿到游戏结束。", "Pick someone who's up for it and swap shirts. Wear theirs until the game's over."),
-  spicy("挑一个愿意的人，让 TA 用手指在你背上写一个词，你来猜。", "Have someone who's up for it trace a word on your back with their finger. Guess the word."),
+  spicy("和旁边的人交换上衣，穿到游戏结束。", "Swap tops with the person next to you and wear theirs until the game's over."),
+  spicy("让左边的人用手指在你背上写一个词，你来猜。", "Have the person on your left trace a word on your back with their finger. Guess the word."),
   spicy("用一句话把一个人夸到脸红，不许说“好看”。", "Make someone blush with one compliment. You can't say “hot” or “pretty.”"),
   spicy("用最撩的语气，对在座每个人说一句“晚安”。", "Say “good night” to everyone here in your most seductive voice."),
   spicy("用自己的手，演一段偶像剧里的吻戏。", "Act out a dramatic movie kiss with your own hand."),
-  spicy("挑一个愿意的人，和 TA 额头贴额头，坚持 15 秒不笑。", "Pick someone who's up for it and press foreheads for 15 seconds without laughing."),
-  spicy("挑一个愿意的人，和 TA 喝交杯酒。", "Pick someone who's up for it, link arms and drink together like newlyweds.", {
-    zh: "挑一个愿意的人挽着手臂，像新人一样对 TA 说一句誓言。",
-    en: "Pick someone who's up for it, link arms like newlyweds and say a vow to them.",
+  spicy("和对面的人额头贴额头，坚持 15 秒不笑。", "Press foreheads with the person across from you for 15 seconds without laughing."),
+  spicy("和旁边的人喝交杯酒。", "Link arms with the person next to you and drink together like newlyweds.", {
+    zh: "和旁边的人挽着手臂，像新人一样对 TA 说一句誓言。",
+    en: "Link arms with the person next to you like newlyweds and say a vow to them.",
   }),
   spicy("给大家看你手机里暗恋对象的备注名。", "Show everyone what your crush is saved as in your phone."),
-  spicy("挑一个愿意的人搭戏，演第一次约会结束、在门口道晚安的那一幕。", "Pick someone who's up for it and act out the goodnight at the door after a perfect first date."),
+  spicy("和左边的人搭戏，演第一次约会结束、在门口道晚安的那一幕。", "With the person on your left, act out the goodnight at the door after a perfect first date."),
   spicy("选一个人，把你一直想对 TA 说却没说的话说出来。", "Pick someone and tell them something you've always wanted to say but never have."),
   spicy("让大家看你和最近暧昧对象的最后五条聊天。", "Show everyone your last five messages with whoever you've been flirting with."),
   spicy("坐到你觉得在座最好看的人旁边，待到游戏结束。", "Move next to the best-looking person here and stay there until the game's over."),
-  spicy("挑一个愿意的人，给 TA 来个壁咚，再说一句霸道总裁的台词。", "Pick someone who's up for it. Hand on the wall, K-drama style, and give them your smoothest line."),
+  spicy("给对面的人来个壁咚，再说一句霸道总裁的台词。", "Hand on the wall, K-drama style: corner the person across from you and give them your smoothest line."),
   spicy("慢动作脱掉外套或卫衣，演成脱衣舞，只脱这一件。", "Take off your jacket or hoodie in slow motion, striptease-style. Just that one layer."),
-  spicy("挑一个愿意的人，摆出《泰坦尼克号》船头的经典姿势，坚持 10 秒。", "Pick someone who's up for it and do the Titanic “I'm flying” pose together for 10 seconds."),
+  spicy("从背后抱着旁边的人，摆出《泰坦尼克号》船头的经典姿势，坚持 10 秒。", "Hold the person next to you from behind and strike the Titanic “I'm flying” pose for 10 seconds."),
   spicy("大家指定一个人，你用一句话约 TA，TA 当场答应或拒绝。", "Everyone picks someone. Ask them out in one line. They say yes or no on the spot."),
 
-  // 特辣 (extreme): whoever gets touched is willing; a no moves it on or puts the penalty on the one doing it
+  // 特辣 (extreme): whoever a dare touches is named by seat; a no moves it left, and only the one who drew it pays
   extreme("从你左边开始数，找到第一个单身的人，亲一下 TA 的脸颊。TA 不愿意就接着往左找下一个单身的；一个都没有，你认罚。", "Count to your left to the first single person and kiss their cheek. If they'd rather not, keep going left to the next single person; if nobody's up for it, take the penalty."),
-  extreme("挑一个愿意的人，在你脸上亲一个口红印（没有口红就用笔画一个），留到游戏结束。", "Have someone who's up for it kiss a lipstick mark onto your cheek (no lipstick? draw one) and keep it till the game ends."),
-  extreme("公主抱一个愿意的人走五步。没把握就别挑人，直接认罚。", "Carry someone who's up for it five steps, bridal style. Not sure you can? Take the penalty before you pick anyone."),
-  extreme("和一个愿意的人玩百奇游戏：一根百奇（或者薯条）两人各咬一头往中间吃。TA 随时可以松口，不罚；你先松口，你认罚。", "Play the Pocky game with someone who's up for it: each of you bites one end of a Pocky stick (or a fry) and eats toward the middle. They can let go any time, no penalty. If you let go first, you take it."),
-  extreme("闭上眼，在座谁愿意都可以亲你的脸颊一下，也可以不亲。睁眼猜有几个人亲了，猜错认罚，正确答案大家保密。", "Close your eyes. Anyone who wants to can kiss your cheek, or not. Open your eyes and guess how many did. Guess wrong and take the penalty; nobody tells you the real number."),
+  extreme("让左边的人在你脸上亲一个口红印（没有口红就用笔画一个），留到游戏结束。", "Have the person on your left kiss a lipstick mark onto your cheek (no lipstick? draw one) and keep it till the game ends."),
+  extreme("公主抱对面的人走五步。没把握就直接认罚。", "Carry the person across from you five steps, bridal style. Not sure you can? Take the penalty instead."),
+  extreme("和旁边的人玩百奇游戏：一根百奇（或者薯条）两人各咬一头往中间吃。TA 随时可以松口，不罚；你先松口，你认罚。", "Play the Pocky game with the person next to you: each of you bites one end of a Pocky stick (or a fry) and eats toward the middle. They can let go any time, no penalty. If you let go first, you take it."),
+  extreme("闭上眼，在座的人想亲就亲你的脸颊一下，不想就不亲。睁眼猜有几个人亲了，猜错认罚，正确答案大家保密。", "Close your eyes. Anyone who wants to can kiss your cheek, or not. Open your eyes and guess how many did. Guess wrong and take the penalty; nobody tells you the real number."),
   extreme("用最撩的声音对右边的人说“今晚别走了”，TA 必须接一句。", "In your most seductive voice, tell the person on your right “Stay tonight.” They have to answer."),
-  extreme("让一个愿意的人用两根手指按住你脖子侧边，数一数你十秒心跳几下，然后报出数字。", "Have someone who's up for it press two fingers to the side of your neck, count your pulse for ten seconds and say the number."),
-  extreme("背起一个愿意的人，做五个深蹲。没把握就别挑人，直接认罚。", "Give someone who's up for it a piggyback and do five squats. Not sure you can? Take the penalty before you pick anyone."),
-  extreme("和一个愿意的人只用嘴传一块冰，来回三次，掉了你认罚。", "Pass an ice cube mouth to mouth with someone who's up for it, three times back and forth. Drop it and you take the penalty."),
-  extreme("用嘴喂一个愿意的人吃一颗葡萄（或者一颗软糖）。", "Feed someone who's up for it a grape (or a gummy) with your mouth."),
-  extreme("只用嘴，把一个愿意的人手腕上的皮筋（或者手链）取下来，套到你自己手腕上。", "Mouth only: get the hair tie (or bracelet) off the wrist of someone who's up for it and onto your own."),
-  extreme("挑一个愿意的人，对着 TA 的脖子轻轻吹气十秒。TA 笑了你赢，没笑你认罚。", "Pick someone who's up for it and blow softly on their neck for ten seconds. If they laugh, you win; if not, take the penalty."),
-  extreme("让一个愿意的人躺下，你撑在 TA 上方，脸对脸做十秒平板支撑。撑不住就往旁边倒，认罚。", "Have someone who's up for it lie down, then hold a plank above them, face to face, for ten seconds. Starting to drop? Roll aside and take the penalty."),
-  extreme("在手腕内侧放一颗糖（或者一点奶油），让一个愿意的人不用手吃掉，全程看着你的眼睛。", "Put a candy (or a dab of whipped cream) on your inner wrist. Someone who's up for it eats it off, no hands, eyes on yours the whole time."),
-  extreme("闭上眼，大家挑一个愿意的人站到你面前，你只能摸 TA 的脸来猜是谁，猜错认罚。", "Close your eyes while the table picks someone who's up for it to stand in front of you. Guess who it is by touching only their face; guess wrong and take the penalty."),
-  extreme("和一个愿意的人搭戏演一段吻戏：各说一句台词，两个人慢慢靠近，鼻尖贴鼻尖，坚持十秒。", "Act out a kiss scene with someone who's up for it: say a line each, lean in slowly and hold it nose to nose for ten seconds."),
-  extreme("在座每个愿意的人你都要亲一下，亲哪儿由 TA 指：脸颊、额头或者手背。TA 摇头就跳过。", "Kiss everyone here who's up for it, wherever they point: cheek, forehead or the back of the hand. A head shake means skip them."),
-  extreme("让一个愿意的人闻一下你的脖子（或者手腕），然后只能用最撩的词形容你的味道。", "Let someone who's up for it smell your neck (or wrist), then describe your scent in the most flattering words they can."),
-  extreme("闭上眼，让一个愿意的人用一根手指从你的额头慢慢划到下巴，你不许笑，笑了认罚。", "Close your eyes while someone who's up for it slowly traces one finger from your forehead down to your chin. Laugh and you take the penalty."),
-  extreme("贴着一个愿意的人的耳朵，小声说出你今晚最想和 TA 做的一件事（说得出口的那种），TA 决定要不要公开。", "Pick someone who's up for it and whisper the one thing you'd most like to do with them tonight (something you could say out loud). They decide whether the table hears it."),
-  extreme("挑一个愿意的人，用笔在你的锁骨（或者手臂）上签 TA 的名字，留到游戏结束。", "Have someone who's up for it sign their name on your collarbone (or your arm) in pen, and keep it till the game ends."),
-  extreme("三十秒内，想办法让一个愿意的人脸红：可以说话、可以靠近，就是不许碰到。TA 没脸红，你认罚。", "You have thirty seconds to make someone who's up for it blush: talk, lean in, just no touching. If they don't blush, you take the penalty."),
-  extreme("大家给你选一个愿意的人，由 TA 决定你要对 TA 做什么：抱一下、亲一下脸颊，或者牵手一轮。你不许讨价还价。", "The table picks someone who's up for it, and they choose what you do: a hug, a kiss on the cheek, or holding hands for a round. No haggling."),
-  extreme("给一个愿意的人写一张欠条：欠 TA 一个吻（脸颊或者手背），游戏结束前 TA 随时可以来讨。", "Write an IOU to someone who's up for it: you owe them one kiss (cheek or back of the hand), and they can cash it in any time before the game ends."),
-  extreme("和一个愿意的人猜拳，三局两胜。你输了，就回答 TA 问的任何一个问题，不想答就认罚。", "Play rock-paper-scissors with someone who's up for it, best two out of three. Lose, and you answer any one question they ask, or take the penalty."),
-  extreme("和一个愿意的人比对视，谁先眨眼谁输，输的人被赢的人亲一下脸颊。", "Have a staring contest with someone who's up for it. First to blink loses, and the winner kisses the loser on the cheek."),
+  extreme("让对面的人用两根手指按住你脖子侧边，数一数你十秒心跳几下，然后报出数字。", "Have the person across from you press two fingers to the side of your neck, count your pulse for ten seconds and say the number."),
+  extreme("背起左边的人，做五个深蹲。没把握就直接认罚。", "Give the person on your left a piggyback and do five squats. Not sure you can? Take the penalty instead."),
+  extreme("和对面的人只用嘴传一块冰，来回三次，掉了你认罚。", "Pass an ice cube mouth to mouth with the person across from you, three times back and forth. Drop it and you take the penalty."),
+  extreme("用嘴喂旁边的人吃一颗葡萄（或者一颗软糖）。", "Feed the person next to you a grape (or a gummy) with your mouth."),
+  extreme("只用嘴，从左边第一个戴着皮筋（或者手链）的人手腕上把它取下来，套到你自己手腕上。", "Mouth only: take the hair tie (or bracelet) off the wrist of the first person on your left who's wearing one, and get it onto your own."),
+  extreme("对着旁边的人的脖子轻轻吹气十秒。TA 笑了你赢，没笑你认罚。", "Blow softly on the neck of the person next to you for ten seconds. If they laugh, you win; if not, take the penalty."),
+  extreme("让对面的人躺下，你撑在 TA 上方，脸对脸做十秒平板支撑。撑不住就往旁边倒，认罚。", "Have the person across from you lie down, then hold a plank above them, face to face, for ten seconds. Starting to drop? Roll aside and take the penalty."),
+  extreme("在手腕内侧放一颗糖（或者一点奶油），让左边的人不用手吃掉，全程看着你的眼睛。", "Put a candy (or a dab of whipped cream) on your inner wrist. The person on your left eats it off, no hands, eyes on yours the whole time."),
+  extreme("闭上眼，大家悄悄挑一个人站到你面前，你只能摸 TA 的脸来猜是谁，猜错认罚。", "Close your eyes while the table quietly picks someone to stand in front of you. Guess who it is by touching only their face; guess wrong and take the penalty."),
+  extreme("和旁边的人搭戏演一段吻戏：各说一句台词，两个人慢慢靠近，鼻尖贴鼻尖，坚持十秒。", "Act out a kiss scene with the person next to you: say a line each, lean in slowly and hold it nose to nose for ten seconds."),
+  extreme("在座每个人你都要亲一下，亲哪儿由 TA 指：脸颊、额头或者手背。TA 摇头就跳过。", "Kiss everyone here, wherever they point: cheek, forehead or the back of the hand. A head shake means skip them."),
+  extreme("让对面的人闻一下你的脖子（或者手腕），然后只能用最撩的词形容你的味道。", "Let the person across from you smell your neck (or wrist), then describe your scent in the most flattering words they can."),
+  extreme("闭上眼，让左边的人用一根手指从你的额头慢慢划到下巴，你不许笑，笑了认罚。", "Close your eyes while the person on your left slowly traces one finger from your forehead down to your chin. Laugh and you take the penalty."),
+  extreme("贴着旁边的人的耳朵，小声说出你今晚最想和 TA 做的一件事（说得出口的那种），TA 决定要不要公开。", "Whisper in the ear of the person next to you the one thing you'd most like to do with them tonight (something you could say out loud). They decide whether the table hears it."),
+  extreme("让对面的人用笔在你的锁骨（或者手臂）上签 TA 的名字，留到游戏结束。", "Have the person across from you sign their name on your collarbone (or your arm) in pen, and keep it till the game ends."),
+  extreme("三十秒内，想办法让对面的人脸红：可以说话、可以靠近，就是不许碰到。TA 没脸红，你认罚。", "You have thirty seconds to make the person across from you blush: talk, lean in, just no touching. If they don't blush, you take the penalty."),
+  extreme("左边的人决定你要对 TA 做什么：抱一下、亲一下脸颊，或者牵手一轮。你不许讨价还价。", "The person on your left chooses what you do to them: a hug, a kiss on the cheek, or holding hands for a round. No haggling."),
+  extreme("给对面的人写一张欠条：欠 TA 一个吻（脸颊或者手背），游戏结束前 TA 随时可以来讨。", "Write an IOU to the person across from you: you owe them one kiss (cheek or back of the hand), and they can cash it in any time before the game ends."),
+  extreme("和旁边的人猜拳，三局两胜。你输了，就回答 TA 问的任何一个问题，不想答就认罚。", "Play rock-paper-scissors with the person next to you, best two out of three. Lose, and you answer any one question they ask, or take the penalty."),
+  extreme("和左边的人比对视，谁先眨眼谁输，输的人被赢的人亲一下脸颊。", "Have a staring contest with the person on your left. First to blink loses, and the winner kisses the loser on the cheek."),
   extreme("在座每个人用一个词形容你撩人的样子，你只能点头。", "Everyone gives one word for what you're like when you flirt. You just nod."),
-  extreme("和一个愿意的人演一段“分手多年后街头重逢”的戏，一分钟，或者等大家喊停。", "With someone who's up for it, act out running into each other years after a breakup. One minute, or until the table calls it."),
-  extreme("给一个愿意的人涂一次口红（或者润唇膏），涂出界你认罚。", "Put lipstick (or lip balm) on someone who's up for it. Go outside the lines and you take the penalty."),
+  extreme("和对面的人演一段“分手多年后街头重逢”的戏，一分钟，或者等大家喊停。", "With the person across from you, act out running into each other years after a breakup. One minute, or until the table calls it."),
+  extreme("给旁边的人涂一次口红（或者润唇膏），涂出界你认罚。", "Put lipstick (or lip balm) on the person next to you. Go outside the lines and you take the penalty."),
   extreme("演一遍你喝醉以后（或者假装喝醉）撩人的样子，三十秒。", "Show everyone how you flirt when you're drunk (or how you would). Thirty seconds."),
-  extreme("抱住一个愿意的人，一直抱到下一次瓶子停下来。", "Hold someone who's up for it in a hug until the bottle next stops spinning."),
+  extreme("抱住左边的人，一直抱到下一次瓶子停下来。", "Hug the person on your left and don't let go until the bottle next stops spinning."),
   // 特辣, second batch (2026-12-12)
-  extreme("让一个愿意的人亲一下你的脖子，或者只是假装亲，由 TA 决定。", "Let someone who's up for it kiss your neck, or just pretend to. Their call."),
-  extreme("和一个愿意的人跳十秒探戈，最后把 TA 往后放倒做个下腰。没把握就别挑人，直接认罚。", "Tango with someone who's up for it for ten seconds and finish by dipping them. Not sure you can? Take the penalty before you pick anyone."),
-  extreme("牵起一个愿意的人的手，用最慢的速度从指尖一路吻到手腕，到手腕为止。", "Take the hand of someone who's up for it and kiss your way from their fingertips to their wrist, as slowly as you can. The wrist is where it stops."),
+  extreme("让对面的人亲一下你的脖子，或者只是假装亲，由 TA 决定。", "Let the person across from you kiss your neck, or just pretend to. Their call."),
+  extreme("和旁边的人跳十秒探戈，最后把 TA 往后放倒做个下腰。没把握就直接认罚。", "Tango with the person next to you for ten seconds and finish by dipping them. Not sure you can? Take the penalty instead."),
+  extreme("牵起左边的人的手，用最慢的速度从指尖一路吻到手腕，到手腕为止。", "Take the hand of the person on your left and kiss your way from their fingertips to their wrist, as slowly as you can. The wrist is where it stops."),
   extreme("大家当面用桌上吃的东西（不放饮料）给你调一勺“黑暗料理”，你一口吃掉。先说你对什么过敏、不吃什么，每样你都能喊停。", "Right in front of you, the table mixes a spoonful of “mystery food” from the food here (no drinks), and you eat it in one go. Name your allergies and what you don't eat first; you can veto anything."),
-  extreme("挑一个愿意的人，用最慢、最撩的方式解开 TA 外套（或者袖口）上的一颗扣子，再扣好，全程看着 TA。", "Pick someone who's up for it and, as slowly and seductively as you can, undo one button on their jacket (or cuff), then do it back up, eyes on theirs the whole time."),
-  extreme("和一个愿意的人背对背站好，大家问三个关于你们俩的问题（比如“谁更会撩”），你们同时指答案；对不上一题，你认罚。", "Stand back to back with someone who's up for it. The table asks three questions about you two (like “Who's the bigger flirt?”) and you both point at once. One mismatch and you take the penalty."),
-  extreme("让一个愿意的人轻轻咬一下你的耳垂（戴耳环先摘），然后老实说心动了没有。", "Let someone who's up for it give your earlobe a gentle bite (earrings out first), then admit whether your heart skipped."),
+  extreme("用最慢、最撩的方式，解开对面的人外套（或者袖口）上的一颗扣子，再扣好，全程看着 TA。", "As slowly and seductively as you can, undo one button on the jacket (or cuff) of the person across from you, then do it back up, eyes on theirs the whole time."),
+  extreme("和旁边的人背对背站好，大家问三个关于你们俩的问题（比如“谁更会撩”），你们同时指答案；对不上一题，你认罚。", "Stand back to back with the person next to you. The table asks three questions about you two (like “Who's the bigger flirt?”) and you both point at once. One mismatch and you take the penalty."),
+  extreme("让左边的人轻轻咬一下你的耳垂（戴耳环先摘），然后老实说心动了没有。", "Let the person on your left give your earlobe a gentle bite (earrings out first), then admit whether your heart skipped."),
   extreme("当着大家，演一段你被甩时的样子，演到有人心疼你为止，最多一分钟。", "Act out what you were like when you got dumped, until someone here feels sorry for you. One minute, max."),
-  extreme("让一个愿意的人把一块冰从你后背的衣领放进去，你不许出声，出声了你认罚。", "Let someone who's up for it drop an ice cube down the back of your collar. Not a sound; make one and you take the penalty."),
-  extreme("用你最诚恳的语气，对一个愿意的人说“我们分手吧”，TA 有三十秒挽留你，你心软了就认罚。", "In your most sincere voice, tell someone who's up for it “I think we should break up.” They get thirty seconds to win you back; cave and you take the penalty."),
-  extreme("让一个愿意的人握住你的手腕当“测谎仪”，大家问你三个关于感情的问题（不问床上的细节）。TA 判你说谎两次，或者你有一题不答，你认罚。", "Someone who's up for it holds your wrist as your “lie detector” while the table asks three questions about your love life (nothing about what happens in bed). Get called a liar twice, or skip a question, and you take the penalty."),
+  extreme("让对面的人把一块冰从你后背的衣领放进去，你不许出声，出声了你认罚。", "Let the person across from you drop an ice cube down the back of your collar. Not a sound; make one and you take the penalty."),
+  extreme("用你最诚恳的语气，对旁边的人说“我们分手吧”，TA 有三十秒挽留你，你心软了就认罚。", "In your most sincere voice, tell the person next to you “I think we should break up.” They get thirty seconds to win you back; cave and you take the penalty."),
+  extreme("让左边的人握住你的手腕当“测谎仪”，大家问你三个关于感情的问题（不问床上的细节）。TA 判你说谎两次，或者你有一题不答，你认罚。", "The person on your left holds your wrist as your “lie detector” while the table asks three questions about your love life (nothing about what happens in bed). Get called a liar twice, or skip a question, and you take the penalty."),
 ];
 
 /**
@@ -498,8 +500,10 @@ export function heatFor(table: Heat, limits: readonly Limit[]): Heat {
   return table;
 }
 
-/** A dare that touches someone else asks for someone willing; a slow dance and drawing on an arm do too. */
-const TOUCH = /愿意|慢舞|手臂上画|拥抱|亲一下|牵手|按摩|坐在.{0,4}腿上|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
+/** A dare that touches someone: kisses, hugs, hands, laps, lips, necks and ears, feeding, carrying, a
+ * slow dance or a tango. The cards name who by seat (2026-12-12), so it reads the touch itself. */
+const TOUCH =
+  /慢舞|探戈|拥抱|抱(?!怨|歉)|(?<!飞)吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐在.{0,6}腿上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上画|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
 /** Showing, reading out or sending something from your phone. */
 const PHONE = /手机|相册|微信|朋友圈|通讯录|锁屏|自拍|聊天|社交软件|搜索记录|表情包|发一[条句]|发消息|给[^，。]{0,10}打电话|语音|备注|动态|网购|\b(phone|text|selfie|camera roll|photos?|instagram|wechat|screen time|post)\b/i;
 /** A truth only uses the phone when it says to show it or read from it. */
@@ -507,6 +511,17 @@ const SHOW = /给大家看|念出来|打开/;
 /** Love lives: exes, crushes, dates, kisses, flirting and what goes with them. */
 const LOVE =
   /前任|初恋|初吻|暗恋|恋爱|感情|爱情|爱你|爱上|约会|相亲|上床|上过床|床上|一张床|被甩|想要一个人|吃[^，。？]{0,8}醋|亲爱的|一夜情|难追|追到手|有对象|下一任|分手|犯一次错|偷偷看你|梦到过你|单独待|单身|口红印|吻|表白|情话|情诗|情侣|对象|伴侣|现任|下一任|亲热|亲你|亲过|亲谁|亲上|亲嘴|亲一下|接吻|吻|一夜情|暧昧|劈.?腿|出轨|吊着|主动追|贴身|看不到的地方|困在电梯|海王|性感|撩|勾人|心动|下头|有感觉|过夜|第一次|白月光|备胎|开放式|越界|在一起|分手|复合|喜欢过|喜欢你|求婚|脱单|交友软件|网友|搭讪|下手|不该有的想法|梦到|腿上|一起回家|身材|穿什么|亲密|溜走|魅力|求偶|大腿舞|脱衣|壁咚|脸红|最好看|结婚|捧花|约 TA|\b(ex|exes|crush|date|dating|kiss|flirt|sexy|romance|romantic|relationship|hook up|one-night|in love)\b/i;
+
+/** Under a dare that touches someone it names by seat: they can say no, and then it moves left. */
+export const SAY_NO: T = {
+  zh: "TA 不想，就问左边下一个；都不想，你认罚。",
+  en: "If they say no, ask the next person on your left. Nobody? Take the penalty.",
+};
+const SEAT = /左边|右边|对面|旁边|\b(left|right|across|next to)\b/i;
+/** Whether a dare shows SAY_NO: it touches someone it names by seat, and doesn't say itself what a no does. */
+export function saysNo(text: string): boolean {
+  return TOUCH.test(text) && SEAT.test(text) && !/不愿意|摇头|不想就/.test(text);
+}
 
 /** Which limits a card runs into. Built-in cards are read in Chinese; the table's own in whatever it wrote. */
 export function limitsOf(text: string, kind: "truth" | "dare" | "secret"): Limit[] {

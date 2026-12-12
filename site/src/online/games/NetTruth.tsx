@@ -3,7 +3,7 @@ import { Dices, Ear, Flame, MessageCircleQuestionMark, PenLine, RefreshCw, Shiel
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cloche } from "../../components/Cloche";
 import { DareTimer } from "../../components/DareTimer";
-import type { Limit } from "../../data/truthDare";
+import { SAY_NO, saysNo, type Limit } from "../../data/truthDare";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { UI } from "../../i18n";
@@ -167,8 +167,8 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       </p>
       <p>
         {zh
-          ? "尺度由主持人定：温和、辣、特辣，每档只抽自己这档的题。特辣更狠：碰到谁都要那个人愿意，不愿意就换人或认罚。"
-          : "The host sets the heat: mild, spicy or extreme, and each deals only its own cards. Extreme goes further: anyone a dare touches has to be willing; if they aren't, it moves on or you take the penalty."}
+          ? "尺度由主持人定：温和、辣、特辣，每档只抽自己这档的题，特辣更狠。要碰到别人的大冒险会点明是对面、左边还是旁边的人；TA 不想，就问左边下一个，都不想你认罚。"
+          : "The host sets the heat: mild, spicy or extreme, and each deals only its own cards; extreme goes further. A dare that touches someone names them by seat: across from you, on your left or next to you. If they say no, ask the next person on your left; if nobody's in, you take the penalty."}
       </p>
       <p>
         {zh
@@ -345,6 +345,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                     <Cloche open={lid} onOpen={() => setLid(true)}>
                       <div className="prompt-card">
                         <p className="prompt-text">{v.own ? v.prompt.zh : tr(v.prompt)}</p>
+                        {v.kind === "dare" && saysNo(v.prompt.zh) && <p className="prompt-note">{tr(SAY_NO)}</p>}
                       </div>
                     </Cloche>
                   </TruthReveal>
