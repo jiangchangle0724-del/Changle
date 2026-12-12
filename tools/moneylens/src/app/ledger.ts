@@ -19,6 +19,7 @@
  * cut down to what may be kept (card numbers to four digits, no name, no address).
  */
 import { aliasOrder, CATEGORIES, classify, type Alias, type Book, type Category, type Classified, type Rule } from "../core/classify";
+import { pairMoves } from "../core/transfers";
 import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isId, newId } from "../core/ids";
@@ -68,6 +69,10 @@ export function bookOf(store: Store): Book {
     dictionary: DICTIONARY,
     hints: HINTS,
     // (the credit cards kept, closed or not: a card's own line for a payment it received is told on them)
+    pairedAccount: (id) => {
+      const account = store.get(id)?.account;
+      return typeof account === "string" ? account : undefined;
+    },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
   };
 }
@@ -208,5 +213,17 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     added.push(r.value.id);
   }
   if (typeof choice.account === "string" && choice.layout) store.change(account.id, { layout: choice.layout as Json });
+  pairSavedMoves(store);
   return { ok: true, account: account.id, importId, added: taken.length, skipped: shown.rows.length - taken.length };
+}
+
+/** Only after the whole import succeeded. A record at the size limit can refuse a link:
+ * keep the import, but never leave the other half pointing at it alone. */
+function pairSavedMoves(store: Store): void {
+  const open = Object.fromEntries(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
+  for (const move of pairMoves(txns(store), open)) {
+    if (!move.sure) continue;
+    if (!store.change(move.out, { pair: move.in }).ok) continue;
+    if (!store.change(move.in, { pair: move.out }).ok) store.change(move.out, { pair: undefined });
+  }
 }

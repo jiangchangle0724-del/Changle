@@ -244,6 +244,18 @@ const changeStep = (store: Store, id: string, fields: Record<string, Json | unde
   const before = Object.fromEntries(Object.keys(fields).map((key) => [key, was[key]]));
   return { run: () => store.change(id, fields), undo: () => { store.change(id, before); } };
 };
+/** Reject a move, or undo that rejection while both lines are still free. */
+export function setUnpaired(store: Store, id: string, other: string, reject: boolean): Whole {
+  const steps: Step[] = [];
+  for (const [line, partner] of [[id, other], [other, id]] as const) {
+    const txn = store.get(line);
+    if (!txn || store.kind(line) !== "txn" || line === partner) return { ok: false, why: "invalid" };
+    if (reject ? txn.pair !== partner : txn.pair !== undefined || !txn.unpaired || txn.splits !== undefined) return { ok: false, why: "invalid" };
+    steps.push(changeStep(store, line, { pair: reject ? undefined : partner, unpaired: reject ? true : undefined }));
+  }
+  return whole(steps);
+}
+
 function removal(store: Store, removed: Txn[], records: ImportRecord[], eraseRecords = false): Whole {
   const ids = new Set(removed.map((t) => t.id));
   const pairs = txns(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));

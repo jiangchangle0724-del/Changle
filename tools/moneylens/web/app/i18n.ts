@@ -621,6 +621,8 @@ const STRINGS = {
   ledgerNote: { zh: "备注", en: "Note" },
   ledgerNoteSave: { zh: "存备注", en: "Save note" },
   ledgerSplit: { zh: "拆分", en: "Split" },
+  ledgerUnpair: { zh: "这两笔不是同一次转账", en: "These are two separate transactions" },
+  ledgerUnpaired: { zh: "两笔已分开，以后也不会自动配对。", en: "Separated. Neither transaction will be paired automatically again." },
   ledgerUnsplit: { zh: "不拆分了", en: "Don't split" },
   ledgerPart: { zh: "第 {n} 份", en: "Part {n}" },
   ledgerAddPart: { zh: "再加一份", en: "Add a part" },

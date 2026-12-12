@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOOK, accounts, bookOf, groupOf, imports, preview, save, txns } from "../src/app/ledger";
-import type { ParsedStatement } from "../src/core/model";
+import { overviewOf } from "../src/app/overview";
+import { choose, removeImport, removeTwice, setUnpaired, shownOf } from "../src/app/transactions";
+import type { AccountKind, ParsedLine, ParsedStatement } from "../src/core/model";
 import { readStatementFile } from "../src/core/read";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
@@ -153,4 +155,68 @@ test("records that are not what their kind says are left out, not trusted", asyn
   const statement = { ...statementOf(bankV1()), account: { currency: "USD" } };
   const shown = preview(store, statement, idOf(1));
   assert.deepEqual(save(store, shown, { account: idOf(1) }, when), { ok: false, why: "wrong-account" });
+});
+
+// C40: invented statements for moves between accounts.
+const move = (amount: number, posted = "2026-08-10", description = "Invented transfer") => ({ amount, posted, description });
+function importMoves(store: Store, kind: AccountKind, ...lines: ParsedLine[]) {
+  const shown = preview(store, { parser: "invented", account: { kind, currency: "CAD" }, lines, unread: 0, warnings: [] });
+  const saved = save(store, shown, { account: { name: "Invented " + kind, kind } });
+  assert.ok(saved.ok);
+  return txns(store, saved.account)[0]!;
+}
+
+for (const incomingFirst of [true, false]) test("sure moves appear only after both imports, incoming first: " + incomingFirst, async () => {
+  const { store } = await fresh();
+  const incoming = () => importMoves(store, "savings", move(7321));
+  const outgoing = () => importMoves(store, "chequing", move(-7321));
+  const first = incomingFirst ? incoming() : outgoing();
+  assert.equal(first.pair, undefined);
+  const second = incomingFirst ? outgoing() : incoming();
+  assert.equal(second.pair, first.id);
+  assert.equal(store.get(first.id)?.pair, second.id);
+  const { income, spending, movedIn, movedOut } = overviewOf(store, { today: "2026-08-31" }).currencies[0]!.totals;
+  assert.deepEqual([income, spending, movedIn, movedOut], [0, 0, 7321, 7321]);
+  assert.equal(shownOf(store, first.id)?.classified.category, "transfer");
+  assert.ok(removeImport(store, first.importId!).ok);
+  assert.equal(store.get(second.id)?.pair, undefined);
+});
+
+test("closest day wins once, a later statement cannot steal a pair and one clue is insufficient", async () => {
+  const { store } = await fresh();
+  importMoves(store, "savings", move(100, "2026-08-06"), move(100, "2026-08-11"), move(200, "2026-08-10", "Invented shop"));
+  importMoves(store, "chequing", move(-100), move(-200));
+  importMoves(store, "savings", move(100));
+  assert.deepEqual(txns(store).filter((t) => t.pair).map((t) => t.posted).sort(), ["2026-08-10", "2026-08-11"]);
+});
+
+test("card on either side, manual choice, separation, undo and future imports", async () => {
+  const { store } = await fresh();
+  const a = importMoves(store, "credit", move(100));
+  const b = importMoves(store, "chequing", move(-100));
+  for (const line of [a, b]) assert.equal(shownOf(store, line.id)?.classified.category, "card-payment");
+  assert.ok(choose(store, b.id, "groceries").ok);
+  assert.equal(shownOf(store, b.id)?.classified.category, "groceries");
+  assert.ok(setUnpaired(store, a.id, b.id, true).ok);
+  assert.ok(setUnpaired(store, a.id, b.id, false).ok);
+  assert.equal(store.get(a.id)?.pair, b.id);
+  assert.equal(store.get(b.id)?.pair, a.id);
+  assert.equal(store.get(b.id)?.unpaired, undefined);
+  assert.ok(setUnpaired(store, b.id, a.id, true).ok);
+  importMoves(store, "savings", move(100), move(-100));
+  assert.ok(txns(store).every((t) => !t.pair));
+  for (const line of [a, b]) assert.equal(store.get(line.id)?.unpaired, true);
+});
+
+test("removing an imported copy frees its partner", async () => {
+  const { store } = await fresh();
+  const a = importMoves(store, "savings", move(100));
+  const b = importMoves(store, "chequing", move(-100));
+  // An earlier import from another device arrives after pairing.
+  const earlier = idOf(901);
+  assert.ok(store.add("import", BOOK, { ...store.get(b.importId!)!, id: earlier, at: "2026-01-01T00:00:00Z" }).ok);
+  assert.ok(store.add("txn", groupOf(b.account), { ...move(-100), id: idOf(902), account: b.account, importId: earlier }).ok);
+  assert.equal(store.get(a.id)?.pair, b.id);
+  assert.ok(removeTwice(store, [b.id]).ok);
+  assert.equal(store.get(a.id)?.pair, undefined);
 });
