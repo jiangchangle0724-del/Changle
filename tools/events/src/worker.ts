@@ -9,6 +9,8 @@
 //                        last went and what the last runs published (also on workers.dev, for GitHub)
 //   GET /go/weekly       this weekend's picks as pictures for WeChat and Xiaohongshu (src/weekly.ts), drawn
 //                        with the events' pictures through /go/img/<slug>
+//   GET /go/pic/<name>   a listed event's picture made smaller for the pages, 800 wide as a WebP
+//                        (src/pictures.ts), where its own site has no smaller one to ask for
 //   GET /go/s/<slug>,…   a saved list (想去) as a page, to send to a friend (src/page.ts renderPlan)
 //   GET /go/e/<slug>     one event's own page, what a shared link opens; /go/e/<slug>,….ics its calendar
 //                        file, or the saved list's (src/share.ts, src/page.ts)
@@ -35,6 +37,7 @@ import { filterEvents, readQuery } from "./query";
 import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
 import { ensureSchema } from "./schema";
 import { CALENDAR_PATH, calendarOf, EVENT_PATH, PLAN_PATH } from "./share";
+import { PIC_PATH, smallerPicture } from "./pictures";
 import { pictureOf, renderWeekly } from "./weekly";
 import { LEAFLET_CSS, LEAFLET_JS, LEAFLET_VERSION } from "./vendor/leaflet";
 import { SOURCE_BY_ID, SOURCES } from "./sources";
@@ -237,6 +240,9 @@ async function get(req: Request, env: Env, url: URL, path: string, live: boolean
     return html(renderWeekly(await published(env, live), pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), "public, max-age=300");
   const pic = /^\/go\/img\/([0-9a-z]{1,7})$/.exec(path);
   if (pic) return pictureOf(await published(env, live), pic[1]);
+  // a listed event's picture made smaller, for the pages (src/pictures.ts)
+  const small = PIC_PATH.exec(path);
+  if (small) return smallerPicture(await published(env, live), small[1], req.headers.get("via"));
   // one event's own page (a shared link), and the calendar file of one or of the saved list (src/share.ts)
   const one = EVENT_PATH.exec(path);
   if (one) {

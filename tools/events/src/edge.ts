@@ -14,7 +14,7 @@ import type { Lang } from "./labels";
 
 /** What the pages read from the address (src/page.ts readView, pickLang). */
 const PAGE_PARAMS = ["area", "cat", "day", "price", "q", "view"] as const;
-const PICTURE_PATH = /^\/go\/img\/[0-9a-z]{1,7}$/;
+const PICTURE_PATH = /^\/go\/(?:img\/[0-9a-z]{1,7}|pic\/[0-9a-z]{2,14})$/;
 
 /**
  * The key a GET for `path` is kept under, or null for what isn't kept: the owner's pages, the
