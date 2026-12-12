@@ -25,13 +25,16 @@ Steve pays for several other AIs so each chat can hand work off and spend fewer 
 `AGENTS.md` by themselves. Hand off big, well-bounded chunks; a small edit is cheaper done directly,
 since writing the task and checking the answer cost tokens too.
 
+Steve, 2026-12-12: use Codex, DeepSeek, 豆包 and WorkBuddy more. Antigravity only when nothing else
+will do. Any AI not listed here: ask Steve first whether to use it.
+
 * **Codex** (ChatGPT): code work with clear edges: a bug, tests, a small feature, a refactor. Write a
   card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,
   when it's done; one card, one branch, one PR), then run it in the ChatGPT app's Codex, which opens
   the PR itself.
 * **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): reading the
   whole repository or a long log at once, research with Google Search, pictures and music, in the
-  Antigravity app.
+  Antigravity app. Last resort only (Steve, 2026-12-12).
 * **DeepSeek**: cheap, and strong at reasoning and code: game rules, scoring and matching, a second
   opinion on a change, cheap bulk Chinese text. The DeepSeek Harness app, or chat.deepseek.com.
 * **Kimi** and **豆包 (Doubao)**: long Chinese writing, Chinese web research, batches of Chinese
@@ -61,8 +64,8 @@ it has to be open and the computer awake and unlocked. Checked 2026-12-02:
 * Anything another AI makes is checked before it's merged, like any change: CI green, the brief
   updated.
 * The non-author review MoneyLens asks for (sign-in, sessions, encryption, sync, permissions) can
-  come from Codex or Antigravity: give them the diff and what to look for, and post their answer on
-  the PR.
+  come from Codex or DeepSeek (Antigravity as a last resort): give them the diff and what to look
+  for, and post their answer on the PR.
 * No keys, secrets or tokens go to any AI, and no real people's data (emails, phone numbers,
   messages, MoneyLens's financial data): use made-up examples.
 
