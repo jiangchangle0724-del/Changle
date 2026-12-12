@@ -3214,7 +3214,9 @@ test("limbo: lean much too far and you go over backwards: out, and no deepest le
   v = t.view<V<"limbo">>("p1");
   ok(v.phase === "end" && v.winner === "p1" && v.out.includes("p0") && v.out.includes("p2") && v.fell?.join() === "p0", "the bar is settled: both out, p1 wins, and who fell still shows");
   t.advance(700);
-  ok(t.pens().some((p) => p.who.includes("p0") && p.who.includes("p2")), "both drink");
+  ok(!t.pens().some((p) => p.who.includes("p0")), "no drink card yet: it waits until the one going over has hit the floor, so every phone sees it");
+  t.advance(900);
+  ok(t.pens().some((p) => p.who.includes("p0") && p.who.includes("p2")), "then both drink");
 
   // nobody under: the one who fell can't take the bar with the lean that felled them
   const u = setup(3);
