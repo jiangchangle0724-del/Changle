@@ -24,5 +24,7 @@ export const IconPalette = () =>
 
 /** 商家发券: a ticket, its tear dashed. */
 /** 顾客名单: two people. */
+/** 销售报表: bars rising */
+export const IconChart = () => svg(20, <path d="M4 20h16M7 16.5V11M12 16.5V6.5M17 16.5v-3.5" />, 2.2);
 export const IconPeople = () => svg(20, <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5a6 6 0 0 1 12 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6 6 0 0 1 3 5.3" />, 2);
 export const IconTicket = () => svg(20, <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4zM14.5 6.5v1.5M14.5 11.25v1.5M14.5 16v1.5" />, 2);

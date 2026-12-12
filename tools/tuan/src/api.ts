@@ -15,6 +15,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Report, ReportGood } from "./engine/report";
 import type { SlotDay } from "./engine/slots";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
@@ -317,6 +318,15 @@ export interface Customer {
   /** 顾客备注和标签: the shop's own word about them (src/engine/customers.ts) */
   note: string;
   tags: string[];
+}
+
+/** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */
+export interface ReportPage {
+  name: string;
+  report: Report;
+  /** the goods sold in the report's periods, the most money first (REPORT_GOODS at most) */
+  goods: ReportGood[];
+  now: number;
 }
 
 /** 顾客名单, for the shop's people: its customers (the latest first, CUSTOMERS_SHOWN at most), how many in all and how many came back. */
