@@ -509,6 +509,12 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   script asks for that, once, if the lighter one doesn't come; `imageUrl` stays the picture as it
   came. The first highlight is asked for at once (`fetchpriority="high"`): it's what a phone paints
   largest. No picture goes through this Worker but the weekly pictures' (`/go/img/`, lighter too).
+  `GET /go/pic/<name>` (12 December 2026, `smallerPicture`; the pages don't ask it yet): a listed
+  event's picture 800 wide as a WebP, resized by Cloudflare on this Worker's own request for it
+  (`cf.image`), kept a week; `<name>` is two hashes of the picture's address (`picKey`). Only a
+  picture on the list with no smaller one of its host's own (`throughUs`), only that size; 404 when
+  Cloudflare didn't resize it (no `cf-resized` header, or an `err=` in it), with the reason in
+  `x-go-pic`.
   Kept at the edge (`src/edge.ts`, 10 December): a GET for the page, an event's page, a list's, the
   weekly pictures', the form, the API's list and calendar files, answered 200 and keepable, is kept
   in Cloudflare's cache where it was asked (the Cache API) for its `max-age` (five minutes; a
