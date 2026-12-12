@@ -1,3 +1,4 @@
+import { request, accountWays, oldFailure } from "./accounthelp";
 /**
  * The devices that are signed in and what has happened, as the app reads them (src/app/devices.ts):
  * first against the server's own code (account.ts, on Node's SQLite), so that what the one sends
@@ -11,7 +12,7 @@ import test from "node:test";
 import { KINDS, deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Line, type Listing } from "../src/app/devices";
 import type { Ask } from "../src/app/door";
 import { newId } from "../src/core/ids";
-import { act, proofsIn, signIn } from "../src/server/account";
+import { act, signIn } from "../src/server/account";
 import { configOf } from "../src/server/gate";
 import { labelOf } from "../src/server/request";
 import { hashOf, newToken } from "../src/server/sessions";
@@ -22,7 +23,7 @@ const T0 = Date.UTC(2026, 10, 27, 22, 0, 0);
 // (QUOTA_ACTS_PER_DAY raised: some tests here open the vault or export many times in a day, to see the log held to its number)
 const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_ACTS_PER_DAY: "10000" })!;
 
-/** One person's database, and devices that ask it the way a browser does: through JSON, with the proofs hashed first. */
+/** One person's database, and devices that ask it the way a browser does: through JSON. */
 function server() {
   const db = sqlite();
   let now = T0;
@@ -34,15 +35,13 @@ function server() {
     const ask: Ask = async (action, body = {}) => {
       asked.push([action, body]);
       const bytes = new TextEncoder().encode(JSON.stringify(body));
-      const proofs = await proofsIn(action, bytes);
-      const answer = proofs ? act(db, { account: A, hash, action, body: bytes, proofs }, now++, cfg) : { status: 400, json: { ok: false, why: "bad-request" } };
+      const answer = await request(db, { account: A, hash, action, body: bytes }, now++, cfg);
       return { status: answer.status, json: JSON.parse(JSON.stringify(answer.json ?? {})) as Record<string, unknown> };
     };
     return { ask, id };
   };
   return { db, device, asked, later: (ms: number) => (now += ms) };
 }
-const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });
 
 const canned =
   (answers: Record<string, { status: number; json?: Record<string, unknown> } | null>, asked: [string, unknown][] = []): Ask =>
@@ -64,7 +63,7 @@ const good = (over: { sessions?: unknown; events?: unknown; wrong?: unknown; vau
   });
 
 test("against the server's own code: who is signed in, who holds the vault open, what happened, and a wrong try at the passphrase", async () => {
-  const { device: signInOn, asked } = server();
+  const { device: signInOn, db, asked } = server();
   const mine = await signInOn("Safari on iPhone");
   const theirs = await signInOn("Chrome on Windows");
   // two devices, the one seen last first; neither holds anything open, for there is no vault
@@ -85,10 +84,8 @@ test("against the server's own code: who is signed in, who holds the vault open,
 
   // this device makes a vault: it holds it open, and the list says so
   const vault = newId();
-  const [byPassphrase, byRecovery] = [way(vault, "passphrase"), way(vault, "recovery")];
-  assert.equal((await mine.ask("vault/start", { vault, ways: [byPassphrase, byRecovery] }))!.status, 200);
-  // the other one guesses at the passphrase, and misses
-  assert.equal((await theirs.ask("vault/unlock", { id: byPassphrase.wrapper.id, proof: newToken() }))!.status, 422);
+  assert.equal((await mine.ask("vault/start", { vault, ways: accountWays() }))!.status, 200);
+  oldFailure(db, theirs.id, T0 + 4);
   const second = await listing(mine.ask);
   assert.ok(second.ok);
   // (this device made the vault: it holds it open, and has opened it; a wrong try is neither)
@@ -98,7 +95,7 @@ test("against the server's own code: who is signed in, who holds the vault open,
   const locked = await listing(mine.ask);
   assert.ok(locked.ok);
   assert.deepEqual(Object.fromEntries(locked.devices.map((one) => [one.id, [one.unlocked, one.opened]])), { [mine.id]: [false, true], [theirs.id]: [false, false] });
-  assert.equal((await mine.ask("vault/unlock", { id: byPassphrase.wrapper.id, proof: byPassphrase.proof }))!.status, 200);
+  assert.equal((await mine.ask("vault/open", { vault }))!.status, 200);
   assert.equal(second.wrong, 1);
   // the miss stands apart from everything else, and is known to be that device's
   assert.deepEqual(wrongOf(second.lines).map((one) => [one.kind, one.session]), [["unlock-failed", theirs.id]]);
@@ -472,7 +469,7 @@ test("vault/exported: only a session with the vault open, with what was exported
   const owner = await s.device("Safari on iPhone");
   const other = await s.device("Chrome on Windows");
   const vault = newId();
-  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  const ways = accountWays();
   const exportLines = (): number => (s.db.raw.prepare("SELECT COUNT(*) AS n FROM events WHERE kind LIKE 'exported%'").all()[0] as { n: number }).n;
 
   // before a vault exists, or from a session that has not opened it: refused, and nothing is written
@@ -482,9 +479,9 @@ test("vault/exported: only a session with the vault open, with what was exported
   // a session that locked: refused too
   assert.equal((await owner.ask("vault/lock", {}))!.status, 200);
   assert.equal((await owner.ask("vault/exported", { what: "settings" }))!.status, 423);
-  assert.equal((await owner.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof }))!.status, 200);
+  assert.equal((await owner.ask("vault/open", { vault }))!.status, 200);
   // no session: refused
-  assert.equal(act(s.db, { account: A, hash: (await hashOf(newToken()))!, action: "vault/exported", body: new TextEncoder().encode('{"what":"transactions"}'), proofs: [] }, T0 + 1000, cfg).status, 401);
+  assert.equal(act(s.db, { account: A, hash: (await hashOf(newToken()))!, action: "vault/exported", body: new TextEncoder().encode('{"what":"transactions"}') }, T0 + 1000, cfg).status, 401);
   // anything but what was exported, from a session with the vault open: refused
   for (const body of [{}, { what: "other" }, { what: 123 }, { what: "transactions", file: "a.csv" }, { what: "settings", count: 5 }, [], null, "transactions"]) {
     assert.equal((await owner.ask("vault/exported", body as Record<string, unknown>))!.status, 400, JSON.stringify(body));
@@ -502,7 +499,7 @@ test("vault/exported: only a session with the vault open, with what was exported
   ]);
 
   // another sign-in's export is shown apart, whatever came after it, by its name after it has signed out
-  assert.equal((await other.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof }))!.status, 200);
+  assert.equal((await other.ask("vault/open", { vault }))!.status, 200);
   assert.equal((await other.ask("vault/exported", { what: "transactions" }))!.status, 200);
   assert.equal((await other.ask("session/end", {}))!.status, 200);
   for (let i = 0; i < 60; i++) {

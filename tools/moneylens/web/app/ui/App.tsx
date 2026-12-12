@@ -17,7 +17,7 @@ import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 import { Devices } from "./Devices";
-import { EraseNow, ErasingNotice, OldVault } from "./Erase";
+import { EraseNow, ErasingNotice } from "./Erase";
 import { ClosingNoNew, ClosingNotice } from "./Closing";
 import { Import } from "./Import";
 import { Ledger } from "./Ledger";
@@ -36,10 +36,9 @@ type View =
   | { at: "signed-out"; note?: Key }
   | { at: "trouble"; why: "offline" | "server" | "busy" }
   | { at: "new"; note?: Key }
-  | { at: "old"; vault: string }
   | { at: "open"; vault: OpenVault; note?: Key }
   /** What the account has still to agree to (CON-1, 1.22), before making a vault or, for one already made, opening it. */
-  | { at: "consent"; needed: ConsentItem[]; then: { at: "new" } | { at: "account"; vault: string } | { at: "old"; vault: string } };
+  | { at: "consent"; needed: ConsentItem[]; then: { at: "new" } | { at: "account"; vault: string } };
 
 const ENTERED: Partial<Record<Entered, Key>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
 
@@ -59,7 +58,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
   if (stands.at === "no-vault" || stands.at === "vault") closing(stands.closing);
   if (stands.at === "trouble") return stands;
   if (stands.at === "signed-out") return { at: "signed-out", note: stands.why === "not-admitted" ? "outNotAdmitted" : stands.why === "closed" ? "outClosed" : undefined };
-  const then = stands.at === "no-vault" ? ({ at: "new" } as const) : stands.kinds.includes("account") ? ({ at: "account", vault: stands.vault } as const) : ({ at: "old", vault: stands.vault } as const);
+  const then = stands.at === "no-vault" ? ({ at: "new" } as const) : ({ at: "account", vault: stands.vault } as const);
   // (while MoneyLens is closing no vault is begun, so there is nothing to agree to before one: ADM-5)
   if (stands.at === "no-vault" && stands.closing !== null) return { at: "new" };
   if (stands.consent.length > 0) return { at: "consent", needed: stands.consent, then };
@@ -71,7 +70,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "old", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -226,10 +225,9 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "trouble" && <Trouble why={view.why} again={start} />}
         {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at !== "new"} done={() => (setConsentTicks([]), start())} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} ticked={consentTicks} setTicked={setConsentTicks} />}
         {/* (MoneyLens closing: every signed-in screen says so, and how to export first; no new vault is begun: ADM-5) */}
-        {!over && closing !== null && (view.at === "old" || view.at === "open" || view.at === "consent") && <ClosingNotice at={closing} open={view.at === "open"} exportData={() => lay("privacy")} />}
+        {!over && closing !== null && (view.at === "open" || view.at === "consent") && <ClosingNotice at={closing} open={view.at === "open"} exportData={() => lay("privacy")} />}
         {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
         {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => setView({ at: "open", vault })} again={start} signedOut={signedOut} signOut={signOut} />}
-        {!over && view.at === "old" && <OldVault ask={ask} vault={view.vault} erased={startOver} elsewhere={startOver} signedOut={signedOut} out={<SignOut signOut={signOut} quiet />} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
         {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} review={review} />}
       </main>
@@ -440,7 +438,7 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
         {t("homeTitle")}
       </Title>
       {note && <Note tone="done">{t(note)}</Note>}
-      <ErasingNotice ask={ask} vault={vault.id} open signedOut={signedOut} startOver={gone} />
+      <ErasingNotice ask={ask} vault={vault.id} signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (
         <SyncLine sync="working" />
       ) : sync === "done" ? (

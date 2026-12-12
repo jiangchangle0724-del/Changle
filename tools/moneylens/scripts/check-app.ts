@@ -8,13 +8,11 @@ import { partsOf } from "../src/app/devices";
 import { labelOf } from "../src/server/request";
 import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
-import { draft } from "../src/app/door";
 import { bankV1, cardV2 } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 
 const PORT = 8802;
 const ACCOUNT = "utestaaaa1";
-const PASSPHRASE = "seven tidal marmots in a canoe";
 // Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
 // went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
 // file of everything, a chequing account and a card in one.
@@ -116,7 +114,6 @@ const keepChunk = `new Promise((done, failed) => {
 
 try {
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
   // Each step the page takes in the browser's history, and each "back" it hears, kept in the page (the last 200), so
   // that a step that goes where it should not can be said when it does (the erase screen's export, below).
   await context.addInitScript(`(() => {
@@ -419,33 +416,6 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   assert.notEqual((await standing(page)).vault, firstVault);
   await until(page, "history.state === null", "erasing left no history step");
-
-  // Make a legacy vault through the retained old API, not through secret screens. Sign-in alone can erase it.
-  const currentVault = (await standing(page)).vault;
-  const post = (action: string, body: unknown) => page.evaluate(async ({ action, body }) => {
-    const response = await fetch(`/api/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return { status: response.status, body: await response.json() };
-  }, { action, body });
-  assert.equal((await post("vault/erase", { vault: currentVault })).status, 200);
-  const legacy = await draft(PASSPHRASE);
-  assert.ok(legacy.ok);
-  assert.equal((await post("vault/start", { vault: legacy.draft.vault.id, ways: legacy.draft.ways })).status, 200);
-  await post("vault/lock", {});
-  await page.reload();
-  await title(page, "这个保险库使用旧口令").waitFor();
-  await noSecrets(page);
-  assert.ok(await page.getByRole("button", { name: "现在清空", exact: true }).isDisabled());
-  await screen(page, "old-vault");
-  await page.getByRole("button", { name: "English", exact: true }).click();
-  await title(page, "This vault uses a passphrase").waitFor();
-  await screen(page, "old-vault-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
-  await page.getByLabel("输入「清空」确认", { exact: true }).fill("清空");
-  await page.getByRole("button", { name: "现在清空", exact: true }).click();
-  await title(page, "保险库打开了").waitFor();
-  await page.getByText("已同步", { exact: true }).waitFor();
-  assert.notEqual((await standing(page)).vault, legacy.draft.vault.id);
-  await screen(page, "new-after-legacy-erase");
 
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
@@ -1543,8 +1513,8 @@ try {
   // ---- nothing was asked of anyone but this origin, and of the main site for the one hop of each sign-in (T-8)
   const elsewhere = asked.filter((line) => !line.includes(` ${ORIGIN}/`) && !/^GET https:\/\/main\.changle\.test\/tools\/finance\?handoff=[A-Za-z0-9_-]{43}$/.test(line));
   assert.deepEqual(elsewhere, [], "the page asked somewhere else");
-  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), a wrong passphrase (422), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), the requests cut off on purpose, and the worker from a blob refused by the policy's own line for workers (without it, a worker falls back to script-src, which would refuse it too)
-  const expected = [/status of 401 \(/, /status of 422 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/, /Creating a worker from 'blob:[^']*' violates the following Content Security Policy directive: "worker-src 'self'"/];
+  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), the requests cut off on purpose, and the worker from a blob refused by the policy's own line for workers (without it, a worker falls back to script-src, which would refuse it too)
+  const expected = [/status of 401 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/, /Creating a worker from 'blob:[^']*' violates the following Content Security Policy directive: "worker-src 'self'"/];
   assert.deepEqual(errors.filter((line) => !expected.some((known) => known.test(line))), []);
 
 

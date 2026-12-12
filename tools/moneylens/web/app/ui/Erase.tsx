@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Failed } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
@@ -6,7 +5,7 @@ import { eraseNow, erasing, keepVault, type Pending } from "../../../src/app/era
 import type { ExportKind } from "../../../src/app/exports";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { t, type Key } from "../i18n";
-import { Head, Title, Note, dateText, sentences, useLang } from "./common";
+import { Head, Note, dateText, sentences, useLang } from "./common";
 import { ExportButtons, makeExport, Stored } from "./Privacy";
 import { openRoom, roomRemote, type Room } from "./room";
 
@@ -50,15 +49,8 @@ function PendingNote({ pending }: { pending: Pending }) {
   );
 }
 
-/**
- * The notice on a screen of a signed-in device while an erasing is asked for. `open`: this device has `vault` open,
- * and can call it off here. Asked of the server when the screen comes up, and again whenever `stamp` changes (the
- * screen asking for the passphrase, after each try: an erasing can be put off meanwhile), so that it says how things
- * stand now. A question that is not answered shows nothing: the screen around it says what it can. `turnedAway`: every
- * proof is being turned away just now, which the person is told puts the erasing off. `startOver`: the vault is gone,
- * or another is there now, and the page asks again where things stand.
- */
-export function ErasingNotice({ ask, vault, open, signedOut, startOver, stamp = 0 }: { ask: Ask; vault: string; open: boolean; signedOut: () => void; startOver: () => void; stamp?: number }) {
+/** An open vault can still have a pending erasure. Refresh its status when the vault changes. */
+export function ErasingNotice({ ask, vault, signedOut, startOver }: { ask: Ask; vault: string; signedOut: () => void; startOver: () => void; stamp?: number }) {
   useLang();
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,7 +67,7 @@ export function ErasingNotice({ ask, vault, open, signedOut, startOver, stamp = 
       if (got.ok) setPending(got.pending);
       else if (got.why === "signed-out") ends.current.signedOut();
     })();
-  }, [ask, stamp]);
+  }, [ask, vault]);
 
   const keep = async (): Promise<void> => {
     if (busy) return;
@@ -98,13 +90,9 @@ export function ErasingNotice({ ask, vault, open, signedOut, startOver, stamp = 
   return (
     <div class="erasing">
       <PendingNote pending={pending} />
-      {open ? (
-        <button type="button" class="btn btn-quiet" onClick={() => void keep()} disabled={busy}>
-          {t(busy ? "erasingKeeping" : "erasingKeep")}
-        </button>
-      ) : (
-        <p class="hint">{t(pending.here ? "erasingOpenHint" : "erasingIfNotYou")}</p>
-      )}
+      <button type="button" class="btn btn-quiet" onClick={() => void keep()} disabled={busy}>
+        {t(busy ? "erasingKeeping" : "erasingKeep")}
+      </button>
       {said && <Note tone={said.tone}>{t(said.key)}</Note>}
     </div>
   );
@@ -115,7 +103,7 @@ export function ErasingNotice({ ask, vault, open, signedOut, startOver, stamp = 
  * everything. `erased`: it is gone (erased now, or there was none any more). `elsewhere`: the account holds another
  * vault now, and the page has to start over to say so.
  */
-export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut, out }: { ask: Ask; vault: string; open?: OpenVault; back?: () => void; out?: ComponentChildren; erased: () => void; elsewhere: () => void; signedOut: () => void }) {
+export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut }: { ask: Ask; vault: string; open: OpenVault; back: () => void; erased: () => void; elsewhere: () => void; signedOut: () => void }) {
   useLang();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -129,7 +117,6 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut,
     let held: Room | null = null;
     void (async () => {
       try {
-        if (!open) return;
         const opened = await openRoom(open);
         if (opened === "taken") return;
         if (!alive.current) return opened.release();
@@ -168,8 +155,8 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut,
 
   return (
     <form class="hero" onSubmit={submit} noValidate>
-      {back ? <Head back={back}>{t("eraseTitle")}</Head> : <Title>{t("oldTitle")}</Title>}
-      <p class="lead">{t(open ? "eraseLead" : "oldLead")}</p>
+      <Head back={back}>{t("eraseTitle")}</Head>
+      <p class="lead">{t("eraseLead")}</p>
       <p class="hint">{t("eraseAfter")}</p>
       {room && <section class="panel privacy-section erase-what" aria-labelledby="erase-what">
         <h2 class="sub" id="erase-what">{t("eraseWhat")}</h2>
@@ -193,13 +180,6 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut,
       <button type="submit" class="btn btn-danger btn-lg btn-block" disabled={!ready || busy}>
         {t(busy ? "erasingNow" : "eraseNow")}
       </button>
-      {out}
     </form>
   );
-}
-
-
-/** An old vault has no account way. The signed-in owner can erase it with the same typed confirmation. */
-export function OldVault({ ask, vault, erased, elsewhere, signedOut, out }: { ask: Ask; vault: string; erased: () => void; elsewhere: () => void; signedOut: () => void; out: ComponentChildren }) {
-  return <EraseNow ask={ask} vault={vault} erased={erased} elsewhere={elsewhere} signedOut={signedOut} out={out} />;
 }

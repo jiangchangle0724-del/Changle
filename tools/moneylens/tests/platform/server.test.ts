@@ -18,13 +18,11 @@ import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import http from "node:http";
 import { join } from "node:path";
 import test, { after, before } from "node:test";
-import { deviceOf, endDevice, endOthers, listing, restOf, wrongOf, type Listing } from "../../src/app/devices";
+import { endDevice, endOthers, listing, restOf, type Listing } from "../../src/app/devices";
 import type { Ask } from "../../src/app/door";
 import { base64url, newId } from "../../src/core/ids";
 import { HEAD_MAX, packPush, unpackPulled, unpackPushed } from "../../src/server/wire";
-import { createVault, unlock, type Secret, type Wrapper } from "../../src/vault/crypto";
 import { MemoryCache } from "../../src/vault/memory";
-import { isProofParams, newProof, proofOf } from "../../src/vault/proof";
 import { LIMITS, Store } from "../../src/vault/sync";
 import { HttpRemote } from "../../src/web/remote";
 import { testVault } from "../vaulthelp";
@@ -103,26 +101,11 @@ async function signInAs(server: Server, account: string, more: { master?: boolea
   return { jar, answer };
 }
 
-/** A way in to show a proof for: its id, and the proof. */
-type Key = { id: string; proof: string };
-/** The ways in of the vaults these tests started, by vault, for the tests that come back to one with another session. */
-const KEYS = new Map<string, { passphrase: Key; recovery: Key }>();
-const token = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)));
-
-/**
- * Starts a vault with two ways in, as a device does. What is inside a wrapper and a proof's parameters is the
- * device's business and is not looked at by the server (tests/ways.test.ts); the last test of this section does it
- * with real ones.
- */
 async function beginVault(server: Server, jar: Jar, vault: string): Promise<Response> {
-  const one = (kind: "passphrase" | "recovery") => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: token() });
-  const [passphrase, recovery] = [one("passphrase"), one("recovery")];
-  const answer = await send(server, "/api/vault/start", JSON.stringify({ vault, ways: [passphrase, recovery] }), jar);
-  if (answer.status === 200 && !KEYS.has(vault)) KEYS.set(vault, { passphrase: { id: passphrase.wrapper.id, proof: passphrase.proof }, recovery: { id: recovery.wrapper.id, proof: recovery.proof } });
-  return answer;
+  const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
+  return send(server, "/api/vault/start", JSON.stringify({ vault, ways: [{ kind: "account", key }] }), jar);
 }
-/** Shows a vault's passphrase proof for this session, as a device that was not the one to make the vault does. */
-const unlockAs = (server: Server, jar: Jar, vault: string): Promise<Response> => send(server, "/api/vault/unlock", JSON.stringify(KEYS.get(vault)!.passphrase), jar);
+const unlockAs = (server: Server, jar: Jar, vault: string): Promise<Response> => send(server, "/api/vault/open", JSON.stringify({ vault }), jar);
 
 /** The device's own way to the server (web/remote.ts), with this jar's cookies. */
 const remoteFor = (server: Server, jar: Jar): HttpRemote =>
@@ -272,9 +255,6 @@ test("two people: each gets their own, through every route, and neither the othe
   const [vaultA, vaultB] = [newId(), newId()];
   assert.equal((await beginVault(server, a.jar, vaultA)).status, 200);
   assert.equal((await beginVault(server, b.jar, vaultB)).status, 200);
-  // A shows B's proof for B's way in: A's own database is asked, which has no such way in
-  assert.deepEqual(await said(await send(server, "/api/vault/unlock", JSON.stringify(KEYS.get(vaultB)!.passphrase), a.jar)), [404, "no-way"]);
-  assert.deepEqual(await said(await send(server, "/api/vault/way", JSON.stringify({ id: KEYS.get(vaultB)!.passphrase.id }), a.jar)), [404, "no-way"]);
   const blob = (fill: number): Uint8Array => new Uint8Array(100).fill(fill);
   const [chunkA, chunkB] = [newId(), newId()];
   const push = async (jar: Jar, vault: string, id: string, fill: number): Promise<unknown> => unpackPushed(new Uint8Array(await (await send(server, "/api/sync/push", packPush(vault, [{ id, base: 0, blob: blob(fill) }]), jar)).arrayBuffer()));
@@ -367,61 +347,16 @@ test("devices sync through it, and what it stores holds none of what they wrote 
   }
 });
 
-test("a second device opens the vault: the parameters, its proof, the wrapper, the key (VAULT-7, threat 1)", async () => {
+test("devices report opened and locked sessions and can end other sessions", async () => {
   const account = "utestdoor9";
   const open = await start(8793, { GATE: "list", ALLOWED_ACCOUNTS: account });
   try {
-    const passphrase = "seven tidal marmots in a canoe";
     const [phone, laptop] = [await signInAs(open, account), await signInAs(open, account)];
-    // The phone makes the vault: a key, its two wrappers, a proof for each, and the recovery code, which only the person keeps.
-    const created = await createVault(passphrase);
-    assert.ok(created.ok);
-    const secrets: Secret[] = [
-      { kind: "passphrase", passphrase },
-      { kind: "recovery", code: created.recoveryCode },
-    ];
-    const ways = await Promise.all(created.wrappers.map(async (wrapper, i) => ({ wrapper, ...(await newProof(created.vault.id, secrets[i]!))! })));
-    assert.equal((await send(open, "/api/vault/start", JSON.stringify({ vault: created.vault.id, ways }), phone.jar)).status, 200);
-    const store = await Store.open(created.vault, new MemoryCache());
-    assert.deepEqual(store.add("txn", "t/2026-11", { id: newId(), description: `${MARKER} kept`, amount: -1250, posted: "2026-11-20" }), { ok: true });
-    assert.ok((await store.sync(remoteFor(open, phone.jar))).ok);
-
-    // The laptop knows the passphrase and nothing else. What it is given before it proves that: which vault, which ways in, and a salt.
-    const seen = (await (await send(open, "/api/vault", "{}", laptop.jar)).json()) as { vault: string; unlocked: boolean; ways: { id: string; kind: string }[] };
-    assert.deepEqual([seen.vault, seen.unlocked, seen.ways.map((w) => w.kind).sort()], [created.vault.id, false, ["passphrase", "recovery"]]);
-    const asked = (await (await send(open, "/api/vault/way", JSON.stringify({ kind: "passphrase" }), laptop.jar)).json()) as { id: string; params: unknown };
-    assert.ok(isProofParams(asked.params));
-    assert.equal(JSON.stringify([seen, asked]).includes(created.wrappers[0].wrapped), false);
-    // what is no proof at all goes no further, and is not counted as a guess
-    assert.deepEqual(await said(await send(open, "/api/vault/unlock", JSON.stringify({ id: asked.id, proof: "short" }), laptop.jar)), [400, "bad-request"]);
-    assert.deepEqual(await said(await send(open, "/api/vault/unlock", JSON.stringify({ id: asked.id }), laptop.jar)), [400, "bad-request"]);
-    // a wrong passphrase makes a proof like any other, and the server says no; nothing is handed over
-    const wrong = await send(open, "/api/vault/unlock", JSON.stringify({ id: asked.id, proof: await proofOf(seen.vault, asked.params, { kind: "passphrase", passphrase: "seven tidal marmots in a kayak" }) }), laptop.jar);
-    assert.deepEqual([wrong.status, await wrong.json()], [422, { ok: false, why: "wrong-secret", left: 9 }]);
-    // the right one: the wrapper comes back as the phone made it, and it opens under the passphrase
-    const right = await send(open, "/api/vault/unlock", JSON.stringify({ id: asked.id, proof: await proofOf(seen.vault, asked.params, secrets[0]!) }), laptop.jar);
-    assert.equal(right.status, 200);
-    const { wrapper } = (await right.json()) as { wrapper: Wrapper };
-    assert.deepEqual(wrapper, created.wrappers[0]);
-    const opened = await unlock(wrapper, secrets[0]!, seen.vault);
-    assert.ok(opened.ok);
-    const mirror = await Store.open(opened.vault, new MemoryCache());
-    assert.ok((await mirror.sync(remoteFor(open, laptop.jar))).ok);
-    assert.deepEqual(mirror.list("txn").map((t) => (t as unknown as { description: string }).description), [`${MARKER} kept`]);
-
-    // A third device has only the recovery code: the same steps, by the other way in.
+    const vault = newId();
+    assert.equal((await beginVault(open, phone.jar, vault)).status, 200);
+    assert.equal((await unlockAs(open, laptop.jar, vault)).status, 200);
     const tablet = await signInAs(open, account);
-    const other = (await (await send(open, "/api/vault/way", JSON.stringify({ kind: "recovery" }), tablet.jar)).json()) as { id: string; params: unknown };
-    assert.ok(isProofParams(other.params));
-    const byCode = await send(open, "/api/vault/unlock", JSON.stringify({ id: other.id, proof: await proofOf(seen.vault, other.params, secrets[1]!) }), tablet.jar);
-    assert.equal(byCode.status, 200);
-    assert.ok((await unlock(((await byCode.json()) as { wrapper: Wrapper }).wrapper, secrets[1]!, seen.vault)).ok);
-    // the log has all of it, newest first, and no word of what was shown
-    const events = ((await (await send(open, "/api/events", "{}", tablet.jar)).json()) as { events: { kind: string }[] }).events.map((e) => e.kind);
-    assert.deepEqual(events, ["unlocked", "sign-in", "unlocked", "unlock-failed", "vault-started", "sign-in", "sign-in"]);
-
-    // What their owner is shown of all this, read the way the page reads it (src/app/devices.ts): three devices,
-    // each holding the vault open; and the wrong passphrase, apart from the rest and known to be the laptop's.
+    assert.equal((await unlockAs(open, tablet.jar, vault)).status, 200);
     const askAs =
       (jar: Jar): Ask =>
       async (action, body = {}) => {
@@ -431,13 +366,8 @@ test("a second device opens the vault: the parameters, its proof, the wrapper, t
     const shown = await listing(askAs(tablet.jar));
     assert.ok(shown.ok);
     assert.deepEqual(shown.devices.map((one) => [one.here, one.unlocked, one.opened]).sort(), [[false, true, true], [false, true, true], [true, true, true]]);
-    assert.equal(shown.wrong, 1);
-    const [missed] = wrongOf(shown.lines);
     const laptopHere = (await listing(askAs(laptop.jar))) as Extract<Listing, { ok: true }>;
     const laptopId = laptopHere.devices.find((one) => one.here)!.id;
-    assert.deepEqual([wrongOf(shown.lines).length, missed!.session, missed!.here], [1, laptopId, false]);
-    assert.deepEqual(deviceOf(missed!, shown.devices), { at: "listed", label: "Browser" });
-    assert.deepEqual(wrongOf(laptopHere.lines).map((one) => one.here), [true]);
     // the laptop locks: it is signed in still, counts as holding nothing open, and is still said to have opened the vault
     assert.equal((await send(open, "/api/vault/lock", "{}", laptop.jar)).status, 200);
     const locked = (await listing(askAs(tablet.jar))) as Extract<Listing, { ok: true }>;
@@ -448,13 +378,11 @@ test("a second device opens the vault: the parameters, its proof, the wrapper, t
     const seenByFourth = (await listing(askAs(fourth.jar))) as Extract<Listing, { ok: true }>;
     assert.deepEqual(seenByFourth.devices.filter((one) => one.here).map((one) => [one.unlocked, one.opened]), [[false, false]]);
     assert.equal((await send(open, "/api/session/end", "{}", fourth.jar)).status, 200);
-    // the tablet signs the laptop out: it is in no list any more, its wrong try is still shown, and it can ask nothing
+    // the tablet signs the laptop out: it is in no list any more and it can ask nothing
     assert.equal(await endDevice(askAs(tablet.jar), laptopId), "ok");
     assert.equal(await endDevice(askAs(tablet.jar), laptopId), "gone");
     const after = (await listing(askAs(tablet.jar))) as Extract<Listing, { ok: true }>;
-    assert.deepEqual([after.devices.length, after.devices.some((one) => one.id === laptopId), after.wrong], [2, false, 1]);
-    // (by the name its line kept, since the review of the erasing, finding 4: here, the label of a request that says nothing of itself)
-    assert.deepEqual(deviceOf(wrongOf(after.lines)[0]!, after.devices), { at: "gone", label: "Browser" });
+    assert.deepEqual([after.devices.length, after.devices.some((one) => one.id === laptopId), after.wrong], [2, false, 0]);
     assert.deepEqual(await listing(askAs(new Map(laptop.jar))), { ok: false, why: "signed-out" });
     // and all the others at once: the phone goes, the tablet stays
     assert.deepEqual(await endOthers(askAs(tablet.jar)), { ok: true, ended: 1 });
@@ -563,28 +491,17 @@ test("the accounts service says an email changed, or an account is gone (ARCH-9,
   }
 });
 
-test("the accounts service says the main site kept an account out: an erasing asked for falls due seven days after it (accounts-requests.md, item 5)", async () => {
+test("accountHeld validates notices and never initiates erasure or signs devices out", async () => {
   const account = "utestheld7";
   const open = await start(8805, { GATE: "list", ALLOWED_ACCOUNTS: account });
   try {
     const held = async (id: string, until: string): Promise<number> => (await fetch(`${open.base}/test/held?id=${encodeURIComponent(id)}&until=${encodeURIComponent(until)}`)).status;
-    const dueOf = async (jar: Jar): Promise<number> => ((await (await send(open, "/api/vault", "{}", jar)).json()) as { erasing: { due: number } }).erasing.due;
     const [phone, laptop] = [await signInAs(open, account), await signInAs(open, account)];
     const vault = newId();
     assert.equal((await beginVault(open, phone.jar, vault)).status, 200);
-    // the laptop, which has not opened the vault, asks for it to be erased: due in seven days
-    const asked = await send(open, "/api/vault/erase-later", JSON.stringify({ vault }), laptop.jar);
-    assert.equal(asked.status, 200);
-    const due = ((await asked.json()) as { erasing: { due: number } }).erasing.due;
-    // kept out at the main site for an hour (its sign-in codes used up): due seven days after that hour
     const until = Date.now() + 3_600_000;
     assert.equal(await held(account, String(until)), 200);
-    assert.equal(await dueOf(laptop.jar), until + 7 * 24 * 3_600_000);
-    assert.ok(until + 7 * 24 * 3_600_000 > due);
-    // told again, or of a time long past: no change
-    assert.equal(await held(account, String(until)), 200);
-    assert.equal(await held(account, "0"), 200);
-    assert.equal(await dueOf(phone.jar), until + 7 * 24 * 3_600_000);
+    assert.equal((await (await send(open, "/api/vault", "{}", laptop.jar)).json() as { erasing: unknown }).erasing, null);
     // an account never here: done without complaint; what is no account or no time: thrown back, for the caller to try again
     assert.equal(await held("utestnever8", String(until)), 200);
     assert.deepEqual([await held("not an account", String(until)), await held(account, "-1"), await held(account, "soon")], [500, 500, 500]);
@@ -944,6 +861,13 @@ test("D1′ on the platform: account isolation, encrypted storage, restart, eras
   try {
     const owner = await signInAs(run, accountA), other = await signInAs(run, accountA), foreign = await signInAs(run, accountB);
     const call = (action: string, jar: Jar, body: unknown = { vault }) => send(run, `/api/${action}`, JSON.stringify(body), jar);
+    const unknown = await said(await call("vault/unknown", owner.jar));
+    assert.equal(unknown[0], 404);
+    for (const action of ["way", "unlock", "replace", "add", "remove", "erase-later"]) {
+      assert.deepEqual(await said(await call("vault/" + action, owner.jar)), unknown, action);
+    }
+    const legacy = ["passphrase", "recovery"].map((kind) => ({ wrapper: { id: newId(), vault, kind }, params: { kind }, proof: base64url(crypto.getRandomValues(new Uint8Array(32))) }));
+    assert.deepEqual(await said(await call("vault/start", owner.jar, { vault, ways: legacy })), [400, "bad-request"]);
     assert.equal((await call("vault/start", owner.jar, { vault, ways: [{ kind: "account", key }] })).status, 200);
     assert.deepEqual(await said(await call("vault/open", new Map())), [401, "signed-out"]);
     assert.deepEqual(await said(await call("vault/open", foreign.jar)), [404, "no-vault"]);
@@ -955,10 +879,7 @@ test("D1′ on the platform: account isolation, encrypted storage, restart, eras
     const ways = (await (await call("vault", owner.jar, {})).json() as { ways: object[] }).ways;
     assert.equal(ways.length, 1);
     assert.deepEqual(Object.keys(ways[0]!).sort(), ["id", "kind", "made"]);
-    assert.equal((await call("vault/erase-later", owner.jar)).status, 200);
-    const pending = (await (await call("vault", owner.jar, {})).json() as { erasing: unknown }).erasing;
     assert.deepEqual(await (await call("vault/open", other.jar)).json(), { ok: true, key });
-    assert.deepEqual((await (await call("vault", owner.jar, {})).json() as { erasing: unknown }).erasing, pending);
     // Stopping flushes every Registry/vault file. No vault key spelling may be present in any of them.
     await run.stop();
     const files: string[] = [];
@@ -974,14 +895,10 @@ test("D1′ on the platform: account isolation, encrypted storage, restart, eras
     assert.deepEqual(await (await call("vault/open", owner.jar)).json(), { ok: true, key });
     assert.equal((await call("vault/erase", owner.jar)).status, 200);
     assert.deepEqual(await said(await call("vault/open", other.jar)), [404, "no-vault"]);
-    assert.equal((await beginVault(run, owner.jar, newId())).status, 200);
-    const old = (await (await call("vault", other.jar, {})).json() as { vault: string }).vault;
-    assert.deepEqual(await said(await call("vault/open", other.jar, { vault: old })), [409, "old-vault"]);
-    assert.equal((await call("vault/erase", other.jar, { vault: old })).status, 200);
     const next = newId();
     assert.equal((await call("vault/start", owner.jar, { vault: next, ways: [{ kind: "account", key }] })).status, 200);
     // Successful starts, opens and erases share the independent day's count, even across a reset.
-    for (let i = 0; i < 42; i++) assert.deepEqual(await (await call("vault/open", other.jar, { vault: next })).json(), { ok: true, key });
+    for (let i = 0; i < 44; i++) assert.deepEqual(await (await call("vault/open", other.jar, { vault: next })).json(), { ok: true, key });
     assert.deepEqual(await said(await call("vault/open", other.jar, { vault: next })), [429, "slow-down"]);
   } finally {
     raw.fill(0);

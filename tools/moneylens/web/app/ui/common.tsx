@@ -20,24 +20,6 @@ const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4) => (
 );
 export const IconBack = () => svg(20, <path d="M14.5 5.5L8 12l6.5 6.5" />);
 export const IconCheck = () => svg(18, <path d="M5 12.5l4.5 4.5L19 7.5" />, 3);
-export const IconCopy = () =>
-  svg(
-    18,
-    <>
-      <rect x="9" y="9" width="11" height="11" rx="2.5" />
-      <path d="M5.5 14.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8A1.5 1.5 0 0 1 14.5 5v.5" />
-    </>,
-    2,
-  );
-export const IconLock = () =>
-  svg(
-    18,
-    <>
-      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
-      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
-    </>,
-    2,
-  );
 /** The vault open: the lock's shackle up. */
 export const IconOpen = () =>
   svg(
@@ -110,10 +92,7 @@ export function dateText(at: number): string {
   return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
 }
 
-/**
- * A device's name in the page's language: the list of devices' and a passkey's. The server sends a few fixed words
- * ("Chrome on Windows"), and a passkey keeps the same; anything else is shown as it came, as text.
- */
+/** Translate recognized device labels and display any other label as received. */
 export function named(label: string): string {
   const parts = partsOf(label);
   if (!parts) return label;
@@ -151,55 +130,6 @@ export function Note({ tone = "plain", quiet = false, children }: { tone?: "plai
       {tone === "done" ? <IconCheck /> : tone !== "plain" && <IconWarn />}
       <span>{children}</span>
     </p>
-  );
-}
-
-/** Puts `text` on the clipboard: the browser's own way, or else the old one (an in-app browser often has only that). */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // (fall through to the old way)
-  }
-  try {
-    const field = document.createElement("textarea");
-    field.value = text;
-    field.setAttribute("readonly", "");
-    field.className = "copy-scratch";
-    document.body.appendChild(field);
-    field.select();
-    field.setSelectionRange(0, text.length);
-    const done = document.execCommand("copy");
-    field.remove();
-    return done;
-  } catch {
-    return false;
-  }
-}
-
-/** Copies `text`. Where the browser will not, it says so, and shows the text in a field to copy by hand. */
-export function CopyButton({ text }: { text: string }) {
-  useLang();
-  const [state, setState] = useState<"idle" | "done" | "manual">("idle");
-  useEffect(() => {
-    if (state !== "done") return;
-    const timer = setTimeout(() => setState("idle"), 2000);
-    return () => clearTimeout(timer);
-  }, [state]);
-  return (
-    <div class="copy">
-      <button type="button" class="btn btn-quiet" onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
-        {state === "done" ? <IconCheck /> : <IconCopy />}
-        <span aria-live="polite">{t(state === "done" ? "copied" : "copy")}</span>
-      </button>
-      {state === "manual" && (
-        <label class="copy-manual">
-          <span>{t("copyByHand")}</span>
-          <input type="text" readOnly value={text} onFocus={(event) => event.currentTarget.select()} />
-        </label>
-      )}
-    </div>
   );
 }
 

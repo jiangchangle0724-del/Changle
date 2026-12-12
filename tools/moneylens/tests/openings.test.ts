@@ -1,3 +1,4 @@
+import { request, accountWays, oldFailure } from "./accounthelp";
 /**
  * The review of the erasing, finding 4 (docs/moneylens/reviews/erase.md): an opening of the vault by another device
  * stays in sight, and in the log, however much the owner uses the vault himself; and every line keeps the label of its
@@ -9,7 +10,7 @@ import test from "node:test";
 import { deviceOf, listing, openedBy } from "../src/app/devices";
 import type { Ask } from "../src/app/door";
 import { newId } from "../src/core/ids";
-import { act, proofsIn, signEveryoneOut, signIn, type Answer } from "../src/server/account";
+import { act, signEveryoneOut, signIn, type Answer } from "../src/server/account";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { sqlite } from "./sqlremote";
@@ -25,17 +26,15 @@ const OPENINGS_KEPT = 8 * 366;
 const OPENED_SHOWN = 8 * 30;
 
 type Store = ReturnType<typeof sqlite>;
-const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });
 
-/** A session of the account, asking as the object asks `act` (the proofs hashed first), and as the app asks (`tab`). */
+/** A session of the account, asking as the object asks `act`, and as the app asks (`tab`). */
 async function device(db: Store, at: number, label: string) {
   const hash = (await hashOf(newToken()))!;
   const session = newId();
   assert.equal(signIn(db, { account: A, session, hash, label, owner: false }, at, cfg.gate), "ok");
   const ask = async (action: string, when: number, body: unknown = {}): Promise<Answer> => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));
-    const proofs = await proofsIn(action, bytes);
-    return proofs ? act(db, { account: A, hash, action, body: bytes, proofs }, when, cfg) : { status: 400, json: { ok: false, why: "bad-request" } };
+    return await request(db, { account: A, hash, action, body: bytes }, when, cfg);
   };
   const tab = (clock: { now: number }): Ask => async (action, body = {}) => {
     const answer = await ask(action, clock.now++, body);
@@ -47,7 +46,7 @@ async function device(db: Store, at: number, label: string) {
 async function withVault(db: Store) {
   const owner = await device(db, T0, "Safari on iPhone");
   const vault = newId();
-  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  const ways = accountWays();
   assert.equal((await owner.ask("vault/start", T0 + 1, { vault, ways })).status, 200);
   return { owner, vault, ways };
 }
@@ -62,10 +61,10 @@ type Shown = { at: number; kind: string; here: boolean; session: string | null; 
 
 test("each line keeps the label of the device it is about, so that the device is named after it has signed out; a line about no device keeps none", async () => {
   const db = sqlite();
-  const { owner, ways } = await withVault(db);
+  const { owner, vault } = await withVault(db);
   const intruder = await device(db, T0 + HOUR, "Chrome on Windows");
-  assert.equal((await intruder.ask("vault/unlock", T0 + HOUR + 1, { id: ways[0]!.wrapper.id, proof: newToken() })).status, 422);
-  assert.equal((await intruder.ask("vault/unlock", T0 + HOUR + 2, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
+  oldFailure(db, intruder.session, T0 + HOUR + 1);
+  assert.equal((await intruder.ask("vault/open", T0 + HOUR + 2, { vault })).status, 200);
   assert.equal((await intruder.ask("session/end", T0 + HOUR + 3)).status, 200);
   // what the server keeps: each line about a session, that session's label
   assert.deepEqual(
@@ -133,7 +132,7 @@ test("a database made before lines kept their label: the label is added where it
 
 test("openings are kept to a number of their own, eight a day for the twelve months: the next one lets go of the oldest, and of nothing else", async () => {
   const db = sqlite();
-  const { ways } = await withVault(db);
+  const { vault } = await withVault(db);
   // two days' worth of a year's openings by many sessions, and six hundred sign-outs
   fill(db, "unlocked", OPENINGS_KEPT, T0 + HOUR);
   fill(db, "sign-out", 600, T0 + HOUR);
@@ -141,25 +140,25 @@ test("openings are kept to a number of their own, eight a day for the twelve mon
   assert.equal(oldest(), T0 + HOUR);
   // one more opening: as many are kept as before, the oldest gone; the sign-outs stay as they were
   const opener = await device(db, T0 + 300 * DAY, "Safari on iPhone");
-  assert.equal((await opener.ask("vault/unlock", T0 + 300 * DAY + 1, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
+  assert.equal((await opener.ask("vault/open", T0 + 300 * DAY + 1, { vault })).status, 200);
   assert.deepEqual([count(db, "kind = 'unlocked'"), oldest(), count(db, "kind = 'sign-out'")], [OPENINGS_KEPT, T0 + HOUR + 60_000, 600]);
   // every other kind is still held to five hundred
   assert.equal((await opener.ask("session/end", T0 + 300 * DAY + 2)).status, 200);
   assert.deepEqual([count(db, "kind = 'sign-out'"), count(db, "kind = 'unlocked'")], [500, OPENINGS_KEPT]);
   // and twelve months still hold for openings: those older than a year (366 days) before the newest line go
   const later = await device(db, T0 + 367 * DAY, "Safari on iPhone");
-  assert.equal((await later.ask("vault/unlock", T0 + 367 * DAY + 1, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
+  assert.equal((await later.ask("vault/open", T0 + 367 * DAY + 1, { vault })).status, 200);
   assert.equal(oldest(), T0 + DAY + 60_000);
 });
 
 test("the openings by other sessions shown apart are the newest 240, whatever came after them; the asking session's own is not among them, and takes none of their places", async () => {
   const db = sqlite();
-  const { ways } = await withVault(db);
+  const { vault } = await withVault(db);
   // three hundred openings by other sessions, then the session that looks opens the vault twenty times (one line, at its
   // latest), then a hundred sign-outs
   fill(db, "unlocked", 300, T0 + 2 * HOUR, () => [newId(), "Chrome on Windows"]);
   const looking = await device(db, T0 + DAY, "Safari on iPhone");
-  for (let i = 1; i <= 20; i++) assert.equal((await looking.ask("vault/unlock", T0 + DAY + i, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
+  for (let i = 1; i <= 20; i++) assert.equal((await looking.ask("vault/open", T0 + DAY + i, { vault })).status, 200);
   fill(db, "sign-out", 100, T0 + DAY + 100);
   const shown = (await looking.ask("events", T0 + DAY + 10 * 60_000)).json!.events as Shown[];
   const others = shown.filter((line) => line.kind === "unlocked" && !line.here);
@@ -184,19 +183,18 @@ test("the openings by other sessions shown apart are the newest 240, whatever ca
   ]);
 });
 
-test("a session that opens the vault over and over is one line, at its latest opening: however often it shows the passphrase, it pushes no other session's opening out of sight (the second-model review of finding 4)", async () => {
+test("a session that opens the vault over and over is one line, at its latest opening: however often it opens the vault, it pushes no other session's opening out of sight (the second-model review of finding 4)", async () => {
   const db = sqlite();
-  const { ways } = await withVault(db);
-  const proof = { id: ways[0]!.wrapper.id, proof: ways[0]!.proof };
+  const { vault } = await withVault(db);
   // another device opens the vault once
   const other = await device(db, T0 + HOUR, "Chrome on Windows");
-  assert.equal((await other.ask("vault/unlock", T0 + HOUR + 1, proof)).status, 200);
-  // a session that says it is the owner's phone shows the passphrase three hundred times in a minute, locking between
+  assert.equal((await other.ask("vault/open", T0 + HOUR + 1, { vault })).status, 200);
+  // a session that says it is the owner's phone opens the vault three hundred times in a minute, locking between
   // some of them: as many as one address may send
   const flood = await device(db, T0 + HOUR + 2, "Safari on iPhone");
   for (let i = 0; i < 300; i++) {
     if (i % 3 === 0) assert.equal((await flood.ask("vault/lock", T0 + HOUR + 3 + 2 * i)).status, 200);
-    assert.equal((await flood.ask("vault/unlock", T0 + HOUR + 4 + 2 * i, proof)).status, 200);
+    assert.equal((await flood.ask("vault/open", T0 + HOUR + 4 + 2 * i, { vault })).status, 200);
   }
   const last = T0 + HOUR + 4 + 2 * 299;
   assert.deepEqual(
