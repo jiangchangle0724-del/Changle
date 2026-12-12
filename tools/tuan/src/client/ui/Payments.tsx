@@ -285,7 +285,9 @@ function whyOf(match: Match, notice: Notice, order: PayOrder | undefined): strin
             ? t("reconLookNoAmount")
             : match.why === "name"
               ? t("reconLookName")
-              : t("reconLookOnly")) + together
+              : match.why === "mixed"
+                ? t("reconLookMixed")
+                : t("reconLookOnly")) + together
       );
     case "already":
       return t("reconAlready");
