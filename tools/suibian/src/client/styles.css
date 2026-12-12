@@ -521,6 +521,68 @@ select {
   display: flex;
   gap: var(--space-2);
 }
+
+/* The one-line start: a line to type, a button, then what it understood as small chips. */
+.say {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.say .field > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-gel-ink);
+}
+.say .field > span:first-child svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.say-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.say-row input {
+  flex: 1;
+  min-width: 0;
+}
+.say-row .btn {
+  flex: none;
+}
+.say-got {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.say-got li {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel) 14%, var(--color-surface));
+  color: var(--color-gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: blip-in var(--dur-emphasis) var(--ease-pop) backwards;
+  animation-delay: calc(var(--i, 0) * var(--dur-exit) / 2);
+}
+.say-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.say-note svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-success);
+}
+/* A field the line filled in hops once. */
+.field[data-anim="lit"] { animation: lit var(--dur-emphasis) var(--ease-pop); }
+@keyframes lit { 0%, 100% { transform: none; } 35% { transform: translateY(calc(-1 * var(--space-1))); } }
 .joinrow input {
   flex: 1;
   min-width: 0;
@@ -2430,6 +2492,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
 
 @media (prefers-reduced-motion: reduce) {
   .radar.sweeping .radar-beam { animation: none; opacity: 0; }
+  .say-got li, .field[data-anim="lit"] { animation: none; }
   .duel-pair .duel-card, .duel-pair .duel-vs { animation: fade var(--dur-enter) var(--ease-out) backwards !important; transition: opacity var(--dur-enter) var(--ease-out); }
   .duel-card.mine { transform: none; }
   [data-anim], .member[data-anim="join"] .avatar::after, .diners[data-anim] .diner, .diners[data-anim] > .small,

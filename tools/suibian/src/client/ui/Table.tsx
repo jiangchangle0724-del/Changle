@@ -3,7 +3,7 @@ import { Check, Copy, Navigation, Share2, TriangleAlert, X } from "lucide-preact
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { CUISINES, OCCASIONS, RANGES, TOP_COUNT, type Limits, type MoodPick, type OccasionId, type RangeId } from "../../engine";
+import { CUISINES, OCCASIONS, RANGES, TOP_COUNT, type CuisineId, type Limits, type MoodPick, type OccasionId, type RangeId } from "../../engine";
 import { PATHS, groupState, leafText, setAll, type Group, type Leaf, type PathId, type Picks } from "../paths";
 import { TIMING, type CardView, type RoomView } from "../../room/protocol";
 import { t, tx, type Key } from "../i18n";
@@ -17,6 +17,7 @@ import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
 import { AVATAR_GELS } from "./colors";
 import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, Segmented, Steps, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
+import { takeLikes } from "./SayIt";
 import { Duel, DuelOffer } from "./Duel";
 import { PlaceCard, price } from "./PlaceCard";
 import { RangePicker } from "./RangePicker";
@@ -318,6 +319,16 @@ const PATH_EMOJI: Record<PathId, string> = { cuisine: "🥢 🍣 🍝", dish: "�
 function Mood({ v }: { v: RoomView }) {
   const [picks, setPicks] = useState<Picks>(v.you.mood);
   const [path, setPath] = useState<PathId | null>(Object.keys(v.you.mood).length ? "cuisine" : null);
+  // Foods this phone asked for in the one-line start: liked already in its first round.
+  useEffect(() => {
+    if (v.round !== 1 || Object.keys(v.you.mood).length) return;
+    const likes = takeLikes().filter((c): c is CuisineId => c in CUISINES);
+    if (!likes.length) return;
+    const p = setAll({}, likes, "like");
+    setPicks(p);
+    setPath("cuisine");
+    push(p, false);
+  }, []);
   const [open, setOpen] = useState<string | null>(null);
   useBackCloses(open !== null, () => setOpen(null));
   const done = v.members.find((m) => m.id === v.you.id)?.done ?? false;
