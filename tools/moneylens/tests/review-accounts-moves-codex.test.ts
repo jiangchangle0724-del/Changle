@@ -2,14 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { overviewOf } from "../src/app/overview";
-import { syncLedger, reconcileRelationships } from "../src/app/relationships";
+import { openLedger, reconcileRelationships } from "../src/app/relationships";
 import { classify } from "../src/core/classify";
 import { accounts, bookOf, BOOK, groupOf, imports, preview, save, txns, unsureMoves } from "../src/app/ledger";
 import { answerMove, choose, joinAccounts, renameAccount } from "../src/app/transactions";
 import { whose } from "../src/app/whose";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
-import { Store } from "../src/vault/sync";
+import type { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
 function file(last4: string, amount: number, description: string, institution = ""): ParsedStatement {
@@ -23,7 +23,7 @@ function add(s: Store, f: ParsedStatement) {
 }
 async function setup() {
   const vault = await testVault();
-  const s = await Store.open(vault, new MemoryCache());
+  const s = await openLedger(vault, new MemoryCache());
   const a = add(s, file("1111", -500, "TRANSFER TO LAKE"));
   const b = add(s, file("2222", 500, "DEPOSIT"));
   return { vault, s, a, b };
@@ -31,9 +31,9 @@ async function setup() {
 async function devices() {
   const base = await setup();
   const remote = new MemoryRemote(base.vault.id);
-  const other = await Store.open(base.vault, new MemoryCache());
+  const other = await openLedger(base.vault, new MemoryCache());
   async function sync() {
-    for (const device of [base.s, other, base.s]) assert.ok((await syncLedger(device, remote)).ok);
+    for (const device of [base.s, other, base.s]) assert.ok((await device.sync(remote)).ok);
   }
   await sync();
   return { ...base, other, sync };
@@ -228,7 +228,7 @@ test("a second CSV layout stays recognisable", { todo: "accepted, C45" }, async 
 // Count date accesses separately so the regression check does not depend on CPU speed.
 test("20,000 lines: repeated amounts should not scan every distant date", async t => {
   for (const repeated of [false, true]) {
-    const s = await Store.open(await testVault(), new MemoryCache());
+    const s = await openLedger(await testVault(), new MemoryCache());
     for (const n of [1, 2]) {
       const account = idOf(n);
       assert.ok(s.add("account", BOOK, { id: account, name: "Lake " + n, currency: "CAD", kind: "savings" }).ok);

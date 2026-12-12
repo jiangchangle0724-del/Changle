@@ -1,4 +1,3 @@
-import { syncLedger } from "../../../src/app/relationships";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { consents, type Given } from "../../../src/app/consent";
 import { askOver, type Ask } from "../../../src/app/door";
@@ -75,7 +74,7 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await syncLedger(store, remote);
+        synced = await store.sync(remote);
       } catch {
         synced = null;
       }

@@ -1,5 +1,5 @@
 import type { Value } from "../vault/records";
-import type { Store, Remote } from "../vault/sync";
+import { Store } from "../vault/sync";
 
 export function reciprocal(store: Store, id: string, partner: string): boolean {
   return partner !== id && store.kind(partner) === "txn" && store.get(partner)?.pair === id;
@@ -60,12 +60,19 @@ export function reconcileRelationships(store: Store): boolean {
   return changed;
 }
 
-/** Send repairs through the normal encrypted store. A failed sync can still have received edits. */
-export async function syncLedger(store: Store, remote: Remote) {
-  for (;;) {
-    const result = await store.sync(remote);
-    if (!reconcileRelationships(store)) return result;
-    await store.flush();
-    if (!result.ok) return result;
-  }
+/** Attach the app's reconciliation at the vault boundary so every screen uses the same sync path. */
+export async function openLedger(...args: Parameters<typeof Store.open>): Promise<Store> {
+  const store = await Store.open(...args);
+  if (reconcileRelationships(store)) await store.flush();
+  const sync = store.sync.bind(store);
+  store.sync = async remote => {
+    // A failed sync can still have received edits. Keep repairs locally until the next attempt.
+    for (;;) {
+      const result = await sync(remote);
+      if (!reconcileRelationships(store)) return result;
+      await store.flush();
+      if (!result.ok) return result;
+    }
+  };
+  return store;
 }

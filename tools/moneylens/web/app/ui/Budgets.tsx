@@ -1,4 +1,3 @@
-import { syncLedger } from "../../../src/app/relationships";
 // Monthly amounts, edited under their category row. Vault lifetime follows Ledger.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { budgetsOf, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
@@ -47,7 +46,7 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await syncLedger(store, remote);
+        synced = await store.sync(remote);
       } catch {
         synced = null;
       }

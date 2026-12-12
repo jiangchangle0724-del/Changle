@@ -1,4 +1,3 @@
-import { syncLedger } from "../../../src/app/relationships";
 // A year on one page (C31): read-only, like the overview it is reached from. Only its export changes the vault: the
 // record that an export was made (C26), which syncs like the rest. The page prints as its tables alone.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -115,7 +114,7 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await syncLedger(store, remote);
+        synced = await store.sync(remote);
       } catch {
         synced = null;
       }

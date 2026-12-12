@@ -1,4 +1,3 @@
-import { syncLedger } from "../../../src/app/relationships";
 // The transactions screen (流水), laid over the open vault: the vault's transactions, newest first, searched; each with
 // its category and where that came from (CLS-2); a category chosen for one with one press (CLS-1), and given back to
 // the rules; a rule made from one, shown first for what it would change, and taken back (UX-6); a note. What it does
@@ -71,7 +70,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await syncLedger(store, remote);
+        synced = await store.sync(remote);
       } catch {
         synced = null;
       }

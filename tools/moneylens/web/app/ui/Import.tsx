@@ -1,4 +1,3 @@
-import { syncLedger } from "../../../src/app/relationships";
 // Importing a statement (IMP-1 to IMP-6, ACC-2, ACC-3): file first, with its account suggested from its contents.
 // What the file leaves open is asked about the data, then the
 // preview, which saves nothing; then saving, sealed, and sending it to the server. What each step asks of the readers is
@@ -108,7 +107,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
         if (opened === "taken") return setRoom("taken");
         held = opened;
         const remote = roomRemote();
-        await syncLedger(opened.store, remote);
+        await opened.store.sync(remote);
         if (!alive.current) return;
         if (remote.signedOut !== null) return ends.current.signedOut();
         if (remote.locked) return ends.current.locked();
@@ -288,7 +287,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
     }
     let synced: Synced | null;
     try {
-      synced = await syncLedger(store, remote);
+      synced = await store.sync(remote);
     } catch {
       synced = null;
     }
