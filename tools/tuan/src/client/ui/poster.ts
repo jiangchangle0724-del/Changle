@@ -104,6 +104,20 @@ function picture(id: string): Promise<HTMLImageElement | null> {
 }
 
 /** The poster, as a PNG. */
+/**
+ * The address the code holds: the poster's, saying where it was found (`from=poster`, which the
+ * site counts as where a visit came from); the foot shows it plain.
+ */
+export function scanned(link: string): string {
+  try {
+    const url = new URL(link);
+    url.searchParams.set("from", "poster");
+    return url.toString();
+  } catch {
+    return link;
+  }
+}
+
 export async function drawPoster(parts: PosterParts): Promise<Blob> {
   const c = look();
   const display = (weight: number, size: number) => `${weight} ${size}px ${c.display}`;
@@ -202,7 +216,7 @@ export async function drawPoster(parts: PosterParts): Promise<Blob> {
 
   // the code to scan, at the foot: ink on paper whatever the page's colours, as scanners want it,
   // on a card with a hairline round it
-  const qr = encode(parts.link, { ecc: "M", border: 0 });
+  const qr = encode(scanned(parts.link), { ecc: "M", border: 0 });
   const box = QR;
   const bx = W - PAD - box;
   const by = footTop;

@@ -22,6 +22,9 @@ export const SESSION = {
   /** the phone-in-a-browser tests: one for each browser, which share a database too */
   askerChromium: "test-session-asker-chromium",
   askerWebkit: "test-session-asker-webkit00",
+  /** 卖出第一单: each runs one shop of its own, made by the phone-in-a-browser test of each browser */
+  firstChromium: "test-session-first-chromium",
+  firstWebkit: "test-session-first-webkit00",
   /** a session the rooms server has never heard of */
   nobody: "test-session-nobody-000000",
   /** the rooms server can't answer for this one (503) */
@@ -35,7 +38,7 @@ export const ACCOUNTS: Record<string, { id: string; name: string; email: string;
   [SESSION.helper]: { id: "uhelper1", name: "小陈", email: "helper@example.com", master: false },
   [SESSION.helper2]: { id: "uhelper2", name: "小周", email: "helper2@example.com", master: false },
   ...Object.fromEntries(
-    (["asker1", "asker2", "asker3", "asker4", "asker5", "asker6", "askerChromium", "askerWebkit"] as const).map((name) => [SESSION[name], { id: `u${name}`, name: `店主 ${name.slice(5)}`, email: `${name.toLowerCase()}@example.com`, master: false }]),
+    (["asker1", "asker2", "asker3", "asker4", "asker5", "asker6", "askerChromium", "askerWebkit", "firstChromium", "firstWebkit"] as const).map((name) => [SESSION[name], { id: `u${name}`, name: `店主 ${name.slice(5)}`, email: `${name.toLowerCase()}@example.com`, master: false }]),
   ),
   [SESSION.down]: "down",
 };

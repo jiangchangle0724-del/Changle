@@ -721,6 +721,8 @@ export interface MyShop {
   role: MemberRole;
   /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
   dressed: boolean;
+  /** 卖出第一单: when its first order came in (null: none yet, a helper's view, or before this was kept) */
+  firstAt: number | null;
   offers: MyOffer[];
   /** how it's doing: today, the last seven days, what's waiting, what sells best (src/engine/pulse.ts) */
   pulse: Pulse;

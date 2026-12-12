@@ -43,6 +43,7 @@ import m0040 from "../../migrations/0040_refunded.sql";
 import m0041 from "../../migrations/0041_opens.sql";
 import m0042 from "../../migrations/0042_helpers.sql";
 import m0043 from "../../migrations/0043_here.sql";
+import m0044 from "../../migrations/0044_first.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -89,6 +90,7 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0041_opens", m0041],
   ["0042_helpers", m0042],
   ["0043_here", m0043],
+  ["0044_first", m0044],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";". (No ";" inside a string or a comment in these files.) */
