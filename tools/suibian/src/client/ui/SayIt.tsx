@@ -1,14 +1,13 @@
-// The one-line start (Steve, 2026-12-12: 要 smart): someone says how they want to eat, Claude reads
-// it on the server, and the page fills in its own choices, which stay editable.
+// The one-line start: Claude when available, local rules otherwise; choices stay editable.
 import { Check, Sparkles } from "lucide-preact";
 import { useState } from "preact/hooks";
-import { INTENT_MAX, type Intent } from "../../engine";
+import { INTENT_MAX, cleanIntent, readLine, type Intent } from "../../engine";
 import { t } from "../i18n";
 import { api } from "../net";
 import { Btn, Message } from "./common";
 
 /** `fill` applies what was understood and says it back in words (none: nothing it could use). */
-export function SayIt({ fill }: { fill: (i: Intent) => string[] }) {
+export function SayIt({ fill, ai }: { fill: (i: Intent) => string[]; ai: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ error: boolean; text: string } | null>(null);
@@ -19,13 +18,14 @@ export function SayIt({ fill }: { fill: (i: Intent) => string[] }) {
     setBusy(true);
     setNote(null);
     setGot([]);
-    const res = await api<{ intent?: Intent; error?: string }>("/api/intent", { method: "POST", body: JSON.stringify({ text: line }) });
+    const res = ai ? await api<{ intent?: unknown }>("/api/intent", { method: "POST", body: JSON.stringify({ text: line }) }) : null;
+    const answer = res?.data?.intent;
+    const intent = res?.ok && answer && typeof answer === "object" && !Array.isArray(answer)
+      ? cleanIntent(answer) : readLine(line, Date.now());
     setBusy(false);
-    if (!res.ok || !res.data.intent) {
-      return setNote({ error: true, text: res.data.error === "quota" ? t("sayQuota") : res.status === 0 ? t("offline") : t("sayMissed") });
-    }
-    const words = fill(res.data.intent);
+    const words = fill(intent);
     setGot(words);
+    if (!words.length && res?.status === 429) return setNote({ error: true, text: t("sayQuota") });
     setNote({ error: false, text: words.length ? t("sayDone") : t("sayNothing") });
   };
   return (

@@ -122,7 +122,7 @@ export function Home({ go }: { go: (path: string) => void }) {
           </>
         ) : (
           <>
-            {me?.ai && <SayIt fill={fill} />}
+            <SayIt fill={fill} ai={!!me?.ai} />
             <div class="field" data-say="occasion">
               <span>{t("occasion")}</span>
               <OccasionPicker value={occasion} onChange={setOccasion} />

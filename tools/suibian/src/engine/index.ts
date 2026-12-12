@@ -10,3 +10,4 @@ export * from "./tips";
 export * from "./dishes";
 export * from "./occasion";
 export * from "./intent";
+export * from "./intent-local";
