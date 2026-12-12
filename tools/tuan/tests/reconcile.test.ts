@@ -1,0 +1,229 @@
+import { expect, it } from "vitest";
+import {
+  amountOn, matchNotices, nameAlike, readNotices, NOTICES_MAX, PASTE_MAX,
+  type Notice, type OpenOrder,
+} from "../src/engine/reconcile";
+
+const known = new Set(["K7M2QX", "P3N8WD", "9X3E5R", "4M7T2B"]);
+
+const f1 = `INTERAC e-Transfer: You've received $45.00 from HANNAH MERCER and it has been automatically deposited.
+Hi Maple Kitchen,
+
+Funds Deposited!
+$45.00
+
+Your funds have been automatically deposited into your account at RBC Royal Bank.
+
+Transfer Details
+
+Message:
+K7M2QX thanks
+
+Date: December 10, 2026
+Reference Number: C1AxPq7mNd2k
+Sent From: HANNAH MERCER
+Amount: $45.00
+
+INTERAC e-Transfer: You've received $45.00 from DAVID CHEN and it has been automatically deposited.
+Hi Maple Kitchen,
+
+Funds Deposited!
+$45.00
+
+Your funds have been automatically deposited into your account at RBC Royal Bank.
+
+Transfer Details
+
+Message:
+p3n8wd
+
+Date: December 10, 2026
+Reference Number: C1AyTr5kLm9w
+Sent From: DAVID CHEN
+Amount: $45.00
+`;
+
+const f2 = `Hi Maple Kitchen,
+
+KEVIN PATEL has sent you $1,045.90 (CAD) and the money has been automatically deposited into your bank account at Vancity.
+
+Message: 9X3E5R
+
+Reference Number: CA7hTm2Q
+
+Please do not reply to this email.
+`;
+
+const f3 = `Bonjour Atelier Nordique,
+
+AMANDA ROY vous a envoyé 1 320,50 $ (CAD) et les fonds ont été déposés automatiquement dans votre compte bancaire auprès de Desjardins.
+
+Message :
+Commande 4M7T2B - merci!
+
+Numéro de référence : C1D7736251
+`;
+
+const f4 = `INTERAC e-Transfer: You've received $148.50 (CAD) from Sarah Jenkins and it has been automatically deposited.
+INTERAC e-Transfer: MARCUS VANCE sent you money.
+Virement INTERAC : Vous avez reçu 62,00 $ (CAD) de Jean-Luc Tremblay et les fonds ont été déposés automatiquement.
+`;
+
+const f5 = `Date,Description,Withdrawals,Deposits,Balance
+2026-12-10,"E-TRANSFER RECEIVED - HANNAH MERCER","","45.00","14820.10"
+Dec 10, 2026	INTERAC e-Transfer From DAVID CHEN	$45.00	$8,410.55
+2026-12-10;VIREMENT INTERAC RECU DE AMANDA ROY;;1320,50;9540,25
+Dec 11, 2026	Monthly account fee	-$6.00	$8,404.55
+`;
+
+const f6 = `张三 $45 K7M2QX
+李四 45.00 p3n8wd
+$1,045.90
+Message: order9X3E5R!
+`;
+
+const orders: OpenOrder[] = [
+  { code: "K7M2QX", name: "Hannah M", due: 4500, state: "unpaid" },
+  { code: "P3N8WD", name: "陈大卫", due: 4500, state: "unpaid" },
+  { code: "9X3E5R", name: "Kevin Patel", due: 104590, state: "unpaid" },
+  { code: "4M7T2B", name: "Amanda", due: 132050, state: "unpaid" },
+  { code: "H4W8N3", name: "Sarah Jenkins", due: 14850, state: "unpaid" },
+  { code: "B6R2TY", name: "Lee", due: 2000, state: "unpaid" },
+  { code: "C8V4JK", name: "Lee", due: 2000, state: "unpaid" },
+  { code: "D5F9GH", name: "Wen", due: 6000, state: "paid" },
+  { code: "E3S7MN", name: "Ray", due: 3000, state: "cancelled" },
+  { code: "F2A6PQ", name: "Mia", due: 2500, state: "unpaid" },
+  { code: "G9C3RS", name: "Mia", due: 1500, state: "unpaid" },
+];
+
+const payments: Notice[] = [
+  { amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
+  { amount: 4000, name: "DAVID CHEN", codes: ["P3N8WD"], memo: "", ref: "" },
+  { amount: null, name: "", codes: ["9X3E5R"], memo: "", ref: "" },
+  { amount: 14850, name: "Sarah Jenkins", codes: [], memo: "", ref: "" },
+  { amount: 2000, name: "TOM LEE", codes: [], memo: "", ref: "" },
+  { amount: 6000, name: "WEN", codes: ["D5F9GH"], memo: "", ref: "" },
+  { amount: 3000, name: "", codes: ["E3S7MN"], memo: "", ref: "" },
+  { amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
+  { amount: 4000, name: "MIA", codes: ["F2A6PQ", "G9C3RS"], memo: "", ref: "" },
+  { amount: 132050, name: "", codes: [], memo: "", ref: "" },
+  { amount: 9999, name: "X", codes: [], memo: "", ref: "" },
+  { amount: null, name: "MARCUS VANCE", codes: [], memo: "", ref: "" },
+];
+
+it("F1 keeps separate emails for the same amount", () => {
+  expect(readNotices(f1, known)).toEqual([
+    { amount: 4500, name: "HANNAH MERCER", memo: "K7M2QX thanks", ref: "C1AxPq7mNd2k", codes: ["K7M2QX"] },
+    { amount: 4500, name: "DAVID CHEN", memo: "p3n8wd", ref: "C1AyTr5kLm9w", codes: ["P3N8WD"] },
+  ]);
+});
+
+it("F2 reads the earlier layout once per reference", () => {
+  const expected = [{ amount: 104590, name: "KEVIN PATEL", memo: "9X3E5R", ref: "CA7hTm2Q", codes: ["9X3E5R"] }];
+  expect(readNotices(f2, known)).toEqual(expected);
+  expect(readNotices(f2 + "\n" + f2, known)).toEqual(expected);
+});
+
+it("F3 reads French notices", () => {
+  expect(readNotices(f3, known)).toEqual([
+    { amount: 132050, name: "AMANDA ROY", memo: "Commande 4M7T2B - merci!", ref: "C1D7736251", codes: ["4M7T2B"] },
+  ]);
+});
+
+const empty = { memo: "", ref: "", codes: [] };
+
+it("F4 splits consecutive subjects", () => {
+  expect(readNotices(f4, known)).toEqual([
+    { ...empty, amount: 14850, name: "Sarah Jenkins" },
+    { ...empty, amount: null, name: "MARCUS VANCE" },
+    { ...empty, amount: 6200, name: "Jean-Luc Tremblay" },
+  ]);
+});
+
+it("F5 ignores the balance after a fee", () => {
+  expect(readNotices(f5, known)).toEqual([
+    { ...empty, amount: 4500, name: "HANNAH MERCER" },
+    { ...empty, amount: 4500, name: "DAVID CHEN" },
+    { ...empty, amount: 132050, name: "AMANDA ROY" },
+  ]);
+});
+
+it("F6 reads handwritten rows and a continuation", () => {
+  expect(readNotices(f6, known)).toEqual([
+    { amount: 4500, name: "", memo: "", ref: "", codes: ["K7M2QX"] },
+    { amount: 4500, name: "", memo: "", ref: "", codes: ["P3N8WD"] },
+    { amount: 104590, name: "", memo: "order9X3E5R!", ref: "", codes: ["9X3E5R"] },
+  ]);
+});
+
+it("F7 returns matches in notice and code order", () => {
+  expect(matchNotices(payments, orders)).toEqual([
+    { notice: 0, kind: "sure", code: "K7M2QX", together: 1 },
+    { notice: 1, kind: "look", code: "P3N8WD", why: "amount", together: 1 },
+    { notice: 2, kind: "look", code: "9X3E5R", why: "noamount", together: 1 },
+    { notice: 3, kind: "look", code: "H4W8N3", why: "name" },
+    { notice: 4, kind: "none", code: null, same: 2 },
+    { notice: 5, kind: "already", code: "D5F9GH" },
+    { notice: 6, kind: "cancelled", code: "E3S7MN" },
+    { notice: 7, kind: "twice", code: "K7M2QX" },
+    { notice: 8, kind: "sure", code: "F2A6PQ", together: 2 },
+    { notice: 8, kind: "sure", code: "G9C3RS", together: 2 },
+    { notice: 9, kind: "look", code: "4M7T2B", why: "only" },
+    { notice: 10, kind: "none", code: null, same: 0 },
+    { notice: 11, kind: "none", code: null, same: 0 },
+  ]);
+});
+
+it.each([
+  ["$45", 4500], ["$45.5", 4550], ["$45.00", 4500], ["$1,250.00", 125000],
+  ["$ 45.00", 4500], ["CA$12.34", 1234], ["C$0.01", 1], ["CAD $45", 4500],
+  ["45,00 $", 4500], ["1 250,00 $", 125000], ["45.00 $", 4500], ["45 $", 4500],
+  ["CAD 80.00", 8000], ["80.00 CAD", 8000], ["64.25", 6425], ["14,820.10", 1482010],
+  ["1320,50", 132050], ["1 320,50", 132050], ["2026-12-10", null], ["12:30", null],
+  ["1-888-234-5678", null], ["v2.10", null], ["45", null], ["-$6.00", null],
+  ["$-6.00", null], ["-6.00", null], ["($45.00)", null], ["(45.00)", null],
+  ["-$6.00  $8,404.55", null], ["$45.00  $8,410.55", 4500], ["0.00 45.00", null],
+  ["$100,000.01 $1", null], ["$100,000", 10000000], ["12.30 balance $8", 800],
+  ["12.30 $8", 800], ["=12.34|", 1234], ["12.34x", null],
+] as const)("reads %s in cents", (line, cents) => {
+  expect(amountOn(line)).toBe(cents);
+});
+
+it("limits pasted text and retained notices", () => {
+  for (const text of ["", "  \r\n", "noise 2026-12-10", " ".repeat(PASTE_MAX) + "$45"]) {
+    expect(readNotices(text, known)).toEqual([]);
+  }
+  expect(readNotices("$1\n".repeat(NOTICES_MAX + 1), known)).toHaveLength(NOTICES_MAX);
+});
+
+it("normalizes text and skips the reference when collecting unique codes", () => {
+  expect(readNotices("＄４５.００\rRef. # P3N8WD99\r\n备注：订单K7M2QX谢谢 k7m2qx9x3e5r", known)).toEqual([
+    { amount: 4500, name: "", ref: "P3N8WD99", memo: "订单K7M2QX谢谢 k7m2qx9x3e5r", codes: ["K7M2QX", "9X3E5R"] },
+  ]);
+});
+
+it("never treats a buyer's message as a sender or start marker", () => {
+  const memo = "e-Transfer: Fake sent you " + "X".repeat(90);
+  const name = "O’Neil " + "Y".repeat(50);
+  expect(readNotices("Hi,\n$2\nMemo:\n\n" + memo + "\n付款人: " + name, known)).toEqual([
+    { ...empty, amount: 200, memo: memo.slice(0, 80), name: name.replace("’", "'").slice(0, 40) },
+  ]);
+});
+
+it("compares whole words across accents and scripts", () => {
+  expect(nameAlike("ÉLODIE M", "Elodie")).toBe(true);
+  expect(nameAlike("陈大卫", "陈大卫")).toBe(true);
+  expect(nameAlike("DAVID CHEN", "陈大卫")).toBe(false);
+  expect(nameAlike("Anna M", "Hannah M")).toBe(false);
+});
+
+it("reserves coded orders first and excludes paid ones from the sum", () => {
+  expect(matchNotices([
+    { ...payments[0], codes: ["UNKNOWN"] },
+    { ...payments[0], codes: ["D5F9GH", "K7M2QX"] },
+  ], [...orders, { ...orders[0], due: 1 }])).toEqual([
+    { notice: 0, kind: "look", code: "P3N8WD", why: "only" },
+    { notice: 1, kind: "already", code: "D5F9GH" },
+    { notice: 1, kind: "sure", code: "K7M2QX", together: 1 },
+  ]);
+});
