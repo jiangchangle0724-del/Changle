@@ -9,7 +9,7 @@
  * expense each (几张小票, Receipts.tsx) or this one's photos. A receipt read that looks like one
  * already recorded says so in place of the line under the amount (twins.ts).
  */
-import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
+import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, CopyPlus, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
@@ -23,7 +23,7 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";
 import { fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
-import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, type Draft, type How } from "./draft";
+import { abroad, amountOf, blankDraft, draftLike, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, type Draft, type How } from "./draft";
 import { currencyName, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
 import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "./lines";
@@ -51,6 +51,10 @@ type Props = {
   editing?: Expense;
   /** for a new one, who paid to start with (谁该付下一笔: whoever owes the most); you when there is none */
   payer?: string;
+  /** for a new one, the expense it starts as a copy of (再记一笔), spent today */
+  like?: Expense;
+  /** while changing one: 再记一笔, a new expense like it (the same as sliding its row aside) */
+  onAgain?: (e: Expense) => void;
   lang: Lang;
   onClose: () => void;
   onSaved: (id: string) => void;
@@ -72,11 +76,11 @@ function TodaysRates({ onChange }: { onChange: (fx: FxState) => void }) {
   return null;
 }
 
-export function AddExpense({ ledger, me, editing, payer, lang, onClose, onSaved, onDeleted, onSeveral }: Props) {
+export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, onSaved, onDeleted, onAgain, onSeveral }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
-  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : blankDraft(ledger, me, Date.now(), payer)));
+  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : blankDraft(ledger, me, Date.now(), payer)));
   const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(null);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
@@ -417,6 +421,7 @@ export function AddExpense({ ledger, me, editing, payer, lang, onClose, onSaved,
                 <ChevronDown aria-hidden="true" />
               </Button>
             </span>
+            {editing && onAgain && <Button tone="icon" icon={CopyPlus} label={say(lang, "again")} onClick={() => onAgain(editing)} />}
             {editing && (
               <Button
                 tone="icon"
