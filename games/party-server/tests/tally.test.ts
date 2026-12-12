@@ -183,7 +183,7 @@ describe("分两队比赛, from the beats", () => {
     addBeats(s, "bob", "Bob", 12, [0, 0, null, null], 32, "easy");
     assert.deepEqual(dancedOf(s, "easy"), [
       { id: "ann", score: 100, hitRate: 1, seenRate: 1 },
-      { id: "bob", score: 13, hitRate: 0.125, seenRate: 0.25 },
+      { id: "bob", score: 50, hitRate: 0.5, seenRate: 0.25 }, // (from when he came in)
     ]);
     // over the whole dance: Ann stopped sending halfway (she left), and still counts from the start
     assert.deepEqual(dancedOf(s, "easy", 32)[0], { id: "ann", score: 50, hitRate: 0.5, seenRate: 1 });

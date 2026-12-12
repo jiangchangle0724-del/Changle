@@ -924,6 +924,21 @@ describe("分两队比赛", () => {
     assert.equal(s.d.danceTeams, undefined, "cleared once the dance is over");
   });
 
+  it("a team its last dancer left gets someone from the other, between dances (not the host)", () => {
+    const { s, clock } = ready();
+    s.connect(CAT, "Cat");
+    s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });
+    assert.deepEqual(s.d.teams, { "ann-000001": 0, "bob-000002": 1, "cat-000003": 0 });
+    s.disconnect(BOB);
+    clock.advance(PLAYER_GRACE_MS + 1);
+    s.tick();
+    assert.deepEqual(s.d.teams, { "ann-000001": 0, "cat-000003": 1 }, "Cat crosses over to Blue");
+    // the host moving someone isn't undone
+    s.handle(ANN, { t: "act", action: { type: "TEAM_SWAP", playerId: "ann-000001" } });
+    s.connect({ role: "player", playerId: "dan-000004" }, "Dan");
+    assert.deepEqual(s.d.teams, { "ann-000001": 1, "cat-000003": 1, "dan-000004": 0 });
+  });
+
   it("not for the metronome (a timing test, not a dance): no teams' bar, nothing about them in its results", () => {
     const { s, clock } = ready();
     s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });

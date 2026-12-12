@@ -131,8 +131,9 @@ export function floorOf(s: Scores, difficulty: Difficulty, all = false): Floor {
 
 /**
  * Each dancer's dance over the first `through` beats (default: the newest beat anyone has sent), as
- * 分两队比赛 needs it (teams.ts): the score the screens would show for those beats, the share hit,
- * and the share of them since the phone came in.
+ * 分两队比赛 needs it (teams.ts): the score for those beats since their phone came in (someone who
+ * came in late isn't marked down for the beats before), the share of them hit, and the share of
+ * the beats they were there for.
  */
 export function dancedOf(s: Scores, difficulty: Difficulty, through?: number): Danced[] {
   const rows = Object.entries(s.offs);
@@ -142,8 +143,8 @@ export function dancedOf(s: Scores, difficulty: Difficulty, through?: number): D
   for (const [id, row] of rows) {
     const beats: BeatScore[] = [];
     // the first beat their phone sent: the dance from there on is what they were there for. Someone
-    // who came in near the end doesn't count for their team; someone who left early still does,
-    // with the beats they missed (leaving can't help a team)
+    // who came in after the middle doesn't count for their team (teams.ts TEAM_MIN_SEEN); someone
+    // who left early still does, with the beats they missed (leaving can't help a team)
     let first = -1;
     for (let b = 0; b < n; b++) {
       const o = row[b];
@@ -152,7 +153,7 @@ export function dancedOf(s: Scores, difficulty: Difficulty, through?: number): D
       beats.push({ beat: b, moved: off !== null, offsetMs: off, hit: isHit(o, difficulty) });
     }
     if (first < 0) continue;
-    const sum = summarize(beats, difficulty);
+    const sum = summarize(beats.slice(first), difficulty);
     out.push({ id, score: sum.participation, hitRate: sum.hitRate, seenRate: (n - first) / n });
   }
   return out;

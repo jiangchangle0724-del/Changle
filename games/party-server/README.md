@@ -120,12 +120,14 @@ instead, `site/src/party/dj/`.)
 - **分两队比赛, the team battle** (Steve, 12-12): the host turns it on between dances, in a song's
   sheet or under the players (`TEAMS`), and everyone is dealt into 红队 Red and 蓝队 Blue, as even as
   can be (`src/server/teams.ts`, Codex's card C9: Red has the extra dancer; someone new joins the
-  smaller team, someone gone leaves theirs). The host can deal them again shuffled
+  smaller team, someone gone leaves theirs, and between dances a team its last dancer left gets
+  the last to come in on the other, not the host). The host can deal them again shuffled
   (`TEAMS_SHUFFLE`, the tally starts again), move someone across (`TEAM_SWAP`, ⇄ on their name) or
   turn it off; not while a dance plays. A team's score is the average of its dancers' (so 2 against
-  3 is fair), over those there for at least half the dance since their phone came in (someone who
-  leaves early still counts, with the beats they missed: leaving can't help a team); level scores
-  go to the team that hit more of its beats, then a draw. The phones show their team by their name;
+  3 is fair), over those there for at least half the dance, each from when their phone came in
+  (someone who came in late isn't marked down for the beats before; someone who leaves early, even
+  for good, still counts, with the beats they missed: leaving can't help a team); level scores go
+  to the team that hit more of its beats, then a draw. (Codex and Gemini reviewed the rules.) The phones show their team by their name;
   the TV colours each team's little dancers (warm for Red, cool for Blue), shows a tug-of-war bar of
   the two scores so far while the dance plays (over the beats every phone dancing has sent: a bar
   on its way doesn't dip it), and with the results who won (红队赢了！), the two scores and the dances
@@ -260,7 +262,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams: 148 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams: 150 tests
 npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```

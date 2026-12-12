@@ -9,7 +9,7 @@ import { METRONOME_ID, TEST_ROUTINE } from "../shared/catalog";
 import { MAX_BEATS_PER_MSG, REST_AFTER_MS, SONG_SYNC_MS, WATER_EVERY, type ClientMsg, type HostAction, type Lang, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
 import { buildShow, introOf, phraseStart, type Anchors, type Show } from "../shared/show";
 import { addBeats, clearFrom, emptyScores, floorOf, learnedShift, liveTeams, resultsOf, type Scores } from "./tally";
-import { dealTeams, joinTeam, leaveTeam, swapTeam, type Teams } from "./teams";
+import { dealTeams, joinTeam, leaveTeam, swapTeam, teamSizes, type Teams } from "./teams";
 
 /** A speaker page that drops gets this long to come back before the room goes back to the lobby. */
 export const SPEAKER_GRACE_MS = 8_000;
@@ -771,12 +771,31 @@ export class Session {
     let t = this.d.teams;
     const phase = this.d.state.phase;
     const playing = phase === "learning" || phase === "dancing";
+    // (a dance was on until now: this is its end)
+    const ended = !playing && !!this.d.danceTeams;
     if (!t || !playing) delete this.d.danceTeams;
     if (!t) return;
     if (playing) this.d.danceTeams = { ...(this.d.danceTeams ?? {}), ...t };
     const here = new Set(this.d.state.players.map((p) => p.id));
-    for (const id of Object.keys(t)) if (!here.has(id)) t = leaveTeam(t, id);
+    let left = false;
+    for (const id of Object.keys(t)) {
+      if (here.has(id)) continue;
+      t = leaveTeam(t, id);
+      left = true;
+    }
     for (const id of here) if (!Object.hasOwn(t, id)) t = joinTeam(t, id);
+    // between dances, a team its last dancer left (now, or in the dance just over) gets someone from
+    // the other, so the next dance is a contest: the last to come in on it, not the host when there's
+    // anyone else
+    if (!playing && (left || ended)) {
+      const [red, blue] = teamSizes(t);
+      if (Math.min(red, blue) === 0 && Math.max(red, blue) >= 2) {
+        const big = red > blue ? 0 : 1;
+        const mates = this.d.state.players.filter((p) => t![p.id] === big);
+        const mover = [...mates].reverse().find((p) => !p.isHost) ?? mates.at(-1);
+        if (mover) t = swapTeam(t, mover.id);
+      }
+    }
     this.d.teams = t;
     if (playing) this.d.danceTeams = { ...this.d.danceTeams, ...t };
   }
