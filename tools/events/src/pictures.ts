@@ -33,10 +33,11 @@ export function lighter(url: string): string {
 
 /**
  * An <img>'s `src` (and, when a lighter one is asked for, `data-full`: the picture as it came, to
- * fall back on), escaped by `esc`.
+ * fall back on), escaped by `esc`: its host's own smaller one, else ours (/go/pic), else, for one
+ * light already or not another site's, the picture itself.
  */
 export function imgSrc(url: string, esc: (s: string) => string): string {
-  const light = lighter(url);
+  const light = throughUs(url) ? `/go/pic/${picKey(url)}` : lighter(url);
   return light === url ? `src="${esc(url)}"` : `src="${esc(light)}" data-full="${esc(url)}"`;
 }
 
