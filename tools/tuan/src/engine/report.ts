@@ -1,0 +1,147 @@
+import { amountText } from "./money";
+import { vancouverDay, vancouverTime } from "./time";
+import type { How, Unit } from "./types";
+
+export type ReportBy = "day" | "week" | "month";
+/** How many periods a report shows: 30 days, 12 weeks, 12 months. The one now is the last. */
+export const REPORT_SPAN: Record<ReportBy, number> = { day: 30, week: 12, month: 12 };
+
+/** What one Vancouver day's orders come to, for one way of getting them: as the server adds them up. A day with no orders has no row. */
+export interface ReportDay {
+  /** "2026-12-12" */
+  day: string;
+  how: How;
+  /** orders that stand (not cancelled), and the cents they come to */
+  orders: number;
+  sales: number;
+  /** cents of those marked paid */
+  paid: number;
+  /** cents deals took off, cents given back for problems, cents of delivery fees (all three are already counted in `sales`) */
+  off: number;
+  refunded: number;
+  fee: number;
+  /** orders cancelled */
+  cancelled: number;
+}
+
+export interface ReportPeriod {
+  /** its first day: the day itself, the week's Monday, the month's first ("2026-12-12", "2026-12-07", "2026-12-01") */
+  day: string;
+  sales: number;
+  orders: number;
+}
+
+export interface Report {
+  by: ReportBy;
+  /** oldest first, REPORT_SPAN[by] of them, the one now last; a period with no orders is there with zeros */
+  periods: ReportPeriod[];
+  /** the periods together */
+  total: { sales: number; orders: number; paid: number; off: number; refunded: number; fee: number; cancelled: number };
+  /** the same number of periods just before them */
+  before: { sales: number; orders: number };
+  how: Record<How, { sales: number; orders: number }>;
+}
+
+/** One of the goods sold in the report's periods, as the server adds it up. */
+export interface ReportGood {
+  name: string;
+  unit: Unit;
+  /** how much was sold, in thousandths of the unit (what the scale said, where it was weighed) */
+  qty: number;
+  /** how many orders had it */
+  orders: number;
+  /** cents, before deals and what was given back */
+  amount: number;
+}
+
+/** The words the files are written in. */
+export interface ReportWords {
+  /** 4 column names: period, orders, sales, average */
+  periods: readonly string[];
+  /** 5 column names: item, unit, sold, orders, comes to */
+  goods: readonly string[];
+  unit: Record<Unit, string>;
+}
+
+function shift(start: string, by: ReportBy, count: number): string {
+  const [year, month, day] = start.split("-").map(Number);
+  const time = by === "month"
+    ? Date.UTC(year, month - 1 + count, 1)
+    : Date.UTC(year, month - 1, day + count * (by === "week" ? 7 : 1));
+  return new Date(time).toISOString().slice(0, 10);
+}
+
+export function periodOf(day: string, by: ReportBy): string {
+  if (by === "day") return day;
+  if (by === "month") return day.slice(0, 7) + "-01";
+  const daysSinceMonday = (new Date(day).getUTCDay() + 6) % 7;
+  return shift(day, "day", -daysSinceMonday);
+}
+
+function startOf(by: ReportBy, now: number, spans: number): string {
+  return shift(periodOf(vancouverDay(now), by), by, 1 - spans * REPORT_SPAN[by]);
+}
+
+export const reportFrom = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 1), 0);
+export const reportSince = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 2), 0);
+
+export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number): Report {
+  const today = vancouverDay(now);
+  const first = startOf(by, now, 1);
+  const since = startOf(by, now, 2);
+  const periods = Array.from({ length: REPORT_SPAN[by] }, (_, i) => ({
+    day: shift(first, by, i), sales: 0, orders: 0,
+  }));
+  const byDay = new Map(periods.map(period => [period.day, period]));
+  const total = { sales: 0, orders: 0, paid: 0, off: 0, refunded: 0, fee: 0, cancelled: 0 };
+  const before = { sales: 0, orders: 0 };
+  const how = { pickup: { sales: 0, orders: 0 }, delivery: { sales: 0, orders: 0 } };
+
+  for (const row of days) {
+    if (row.day < since || row.day > today) continue;
+    if (row.day < first) {
+      before.sales += row.sales;
+      before.orders += row.orders;
+      continue;
+    }
+    const period = byDay.get(periodOf(row.day, by))!;
+    for (const sum of [period, total, how[row.how]]) {
+      sum.sales += row.sales;
+      sum.orders += row.orders;
+    }
+    total.paid += row.paid;
+    total.off += row.off;
+    total.refunded += row.refunded;
+    total.fee += row.fee;
+    total.cancelled += row.cancelled;
+  }
+  return { by, periods, total, before, how };
+}
+
+export const averageOf = (sales: number, orders: number): number => orders ? Math.round(sales / orders) : 0;
+export const changeOf = (sales: number, before: number): number | null =>
+  before ? Math.round(((sales - before) / before) * 100) : null;
+
+const money = (cents: number): string => (cents / 100).toFixed(2);
+const text = (value: string): string => /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+
+function field(value: string): string {
+  return /[,"\n\r]|^ | $/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+function csv(headers: readonly string[], rows: string[][]): string {
+  return "\uFEFF" + [headers, ...rows].map(row => row.map(field).join(",")).join("\r\n") + "\r\n";
+}
+
+export function periodsCsv(report: Report, words: ReportWords): string {
+  return csv(words.periods, report.periods.map(({ day, orders, sales }) => [
+    report.by === "month" ? day.slice(0, 7) : day,
+    String(orders), money(sales), money(averageOf(sales, orders)),
+  ]));
+}
+
+export function goodsCsv(goods: readonly ReportGood[], words: ReportWords): string {
+  return csv(words.goods, goods.map(good => [
+    text(good.name), words.unit[good.unit], amountText(good.qty), String(good.orders), money(good.amount),
+  ]));
+}
