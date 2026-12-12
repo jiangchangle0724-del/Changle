@@ -22,9 +22,10 @@ const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "ov
 /**
  * `review`: the review of a month gone by (Review.tsx), offered when the month shown is one. `spent`: a category's lines
  * of the month shown, opened from its line of "where the money went" (the transactions screen, Ledger.tsx). `at`: the
- * month shown first (none: the latest), so that coming back from those lines finds the month left.
+ * month shown first (none: the latest), and `chosen`, told each month the person picks: so that coming back from a
+ * screen laid over this one (those lines, a review) finds the month they left.
  */
-export function Overview({ vault, at, back, report, review, spent, locked, gone, signedOut }: { vault: OpenVault; at?: string; back: () => void; report: () => void; review?: (month: string) => void; spent?: (share: SharePick) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Overview({ vault, at, chosen, back, report, review, spent, locked, gone, signedOut }: { vault: OpenVault; at?: string; chosen?: (month: string) => void; back: () => void; report: () => void; review?: (month: string) => void; spent?: (share: SharePick) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -91,7 +92,7 @@ export function Overview({ vault, at, back, report, review, spent, locked, gone,
     {view.month === null ? <p class="lead">{t("overviewEmpty")}</p> : <>
       {/* (the month, chosen from the list or stepped through one at a time, in the order of time whatever the list's) */}
       <div class="overview-head">
-      <PeriodPick id="overview-month" label="overviewMonth" value={view.month} periods={view.months} text={monthText} choose={setMonth} before="overviewMonthBefore" after="overviewMonthAfter" />
+      <PeriodPick id="overview-month" label="overviewMonth" value={view.month} periods={view.months} text={monthText} choose={(m) => (setMonth(m), chosen?.(m))} before="overviewMonthBefore" after="overviewMonthAfter" />
       <div class="row overview-ways">
         <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
         {review && view.month < monthOf(todayHere()) && <button type="button" class="btn btn-quiet" onClick={() => review(view.month!)}>{t("reviewOpen", { month: monthName(view.month) })}</button>}

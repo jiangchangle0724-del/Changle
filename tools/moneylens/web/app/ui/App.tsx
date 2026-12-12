@@ -137,7 +137,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // (and the card it was opened from in the wallet, which its screen keeps at its head: Wallet.tsx)
   const [ledgerCard, setLedgerCard] = useState<Lifted | null>(null);
   // (or the category of the overview's "where the money went" it was opened from, only its lines; and the month the
-  // overview showed, which it shows again when the person comes back to it)
+  // person chose on the overview, which it shows again when they come back to it from a screen laid over it)
   const [ledgerShare, setLedgerShare] = useState<SharePick | null>(null);
   const [overviewMonth, setOverviewMonth] = useState<string | undefined>(undefined);
   const lay = useCallback((what: Laid) => {
@@ -222,7 +222,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} back={unlay} report={() => lay("report")} review={review} spent={(share) => moveTo(() => (setLedgerAccount(null), setLedgerCard(null), setLedgerShare(share), setOverviewMonth(share.month), lay("ledger")))} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={setOverviewMonth} back={unlay} report={() => lay("report")} review={review} spent={(share) => moveTo(() => (setLedgerAccount(null), setLedgerCard(null), setLedgerShare(share), lay("ledger")))} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} />}

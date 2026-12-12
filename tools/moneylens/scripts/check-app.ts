@@ -1229,6 +1229,9 @@ try {
   await screen(page, "review");
   await page.getByRole("button", { name: "好了", exact: true }).click();
   await title(page, "看板").waitFor();
+  assert.equal(await overviewMonth.inputValue(), "2026-10", "coming back from the review, the overview forgot its month");
+  await overviewMonth.selectOption("2026-11");
+  await page.getByRole("button", { name: /的小结$/ }).waitFor({ state: "detached" });
   assert.equal(await page.getByRole("button", { name: /的小结$/ }).count(), 0, "the month still going offers a review");
   assert.equal(times("sync/push"), beforeOverview, "reading a month's review must not change any records");
   // ---- C31: the year's report, from the overview's button. Its figures are the overview's, month by month.
