@@ -12,6 +12,7 @@ import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { SONGS } from "../shared/songs";
 import type { HostAction, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runEnd, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
+import { shareButton } from "./share";
 import { starsOf } from "../shared/stars";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
@@ -382,6 +383,11 @@ function render() {
       render();
     };
     box.append(again);
+    if (fatal.key === "ended" || fatal.key === "noRoom") {
+      const start = el("a", "btn", tr("自己开一局一起跳", "Start your own Dance Along"));
+      start.href = "/g/dance-along?from=qr";
+      box.append(start);
+    }
     app.append(box);
     return;
   }
@@ -708,6 +714,28 @@ function myResults(r: Results): HTMLElement {
     if (mine.length) box.append(el("p", "my-award", `${tr("你拿到：", "You won: ")}${mine.map(awardName).join(" · ")}`));
     box.append(el("p", "lead", tr(`连着踩准最多 ${me.bestStreak} 拍`, `Your best run: ${me.bestStreak} beats on the beat`)));
     if (r.golds) box.append(el("p", "my-gold", tr(`金色动作跳中 ${me.gold} / ${r.golds}`, `Gold moves: ${me.gold} of ${r.golds}`)));
+    const today = new Date();
+    const two = (n: number) => String(n).padStart(2, "0");
+    const t = r.teams;
+    // (not for the metronome: a timing test, not a dance)
+    if (r.routineId !== METRONOME_ID) box.append(shareButton({
+      zh: getLang() === "zh",
+      dance: dn,
+      difficulty: difficultyName(r.difficulty),
+      easy: r.difficulty === "easy",
+      name: me.name,
+      score: me.participation,
+      bestStreak: me.bestStreak,
+      gold: me.gold,
+      golds: r.golds,
+      awards: mine.map(awardName),
+      team: t ? {
+        outcome: teamOutcome(t),
+        score: `${teamName(0)} ${teamPoints(t.scores[0])} : ${teamPoints(t.scores[1])} ${teamName(1)}`,
+        mine: t.of[myId] === undefined ? null : teamName(t.of[myId]),
+      } : null,
+      date: `${today.getFullYear()}-${two(today.getMonth() + 1)}-${two(today.getDate())}`,
+    }, t?.winner ?? null));
   }
   return box;
 }
