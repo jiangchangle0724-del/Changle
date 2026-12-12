@@ -675,7 +675,7 @@ main{padding-bottom:calc(var(--space-12) + var(--space-12))}
 .pl-list>li{padding:var(--space-3) 0;border-bottom:1px solid var(--line-soft)}
 .pl-name{margin:0;font-weight:600}
 .pl-where{margin:var(--space-1) 0 0;color:var(--haze);font-size:var(--text-sm)}
-.pl-where a,.pl-list ul a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--gel)}
+.pl-where a,.pl-list ul a{display:inline-flex;align-items:center;min-height:var(--tap);min-width:var(--tap);color:var(--gel)}
 .pl-list ul{list-style:none;margin:0;padding:0}
 .pl-list ul a{color:var(--moon);text-decoration:none}
 @media (prefers-reduced-motion:reduce){.mapcard{animation:none}}

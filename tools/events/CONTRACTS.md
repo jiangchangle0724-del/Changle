@@ -166,7 +166,12 @@ block, score 80 or more), otherwise its name, then the name alone, then an addre
 building of OpenStreetMap's Nominatim (ODbL; one request a second, our user agent, bounded to the
 region; not a town, a road or a room). An answer counts only inside the region and in the venue's
 own area when that's known (a point in no area only for the Langley area, which reaches into the
-Fraser Valley). `geo_by` 'bc', 'osm' or 'none' (asked again after 30 days), `geo_at`. A published
+Fraser Valley). Before either is asked, a few places they don't find by the sources' name are
+written down (`KNOWN_PLACES` in `src/geo.ts`, 12 December 2026: Library Square Pub, Numbers Cabaret,
+the Shipyards and its Pipe Shop, the Ferry Building Gallery, New Westminster's city hall,
+Metrotown, the Greater Vancouver Zoo, SFU's West Gym), each from the two geocoders' answers for its
+own name or street, and taken only where it fits as an answer would. `geo_by` 'bc', 'osm', 'known'
+or 'none' (asked again after 30 days; migration 0016 asked them all again once), `geo_at`. A published
 event carries `lat`/`lon` when its place has them and they're inside the region (a merged event
 takes another listing's when it has none); `/go/api/status` counts `places` (used, located,
 notFound). On 3 December's list: 160 of 174 places found (131 by street, 29 by name).
