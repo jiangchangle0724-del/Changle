@@ -24,7 +24,16 @@ export type HostAction =
   /** Stop: from the results, or in the middle of anything. */
   | { type: "BACK_TO_LOBBY" }
   | { type: "END_ROOM" }
-  | { type: "KICK"; playerId: string };
+  | { type: "KICK"; playerId: string }
+  /** 分两队比赛, on or off (between dances): on deals everyone into Red and Blue, as even as can be. */
+  | { type: "TEAMS"; on: boolean }
+  /** Deal the teams again, shuffled (and the dances won start again). */
+  | { type: "TEAMS_SHUFFLE" }
+  /** Move someone to the other team. */
+  | { type: "TEAM_SWAP"; playerId: string };
+
+/** 分两队比赛: 0 is 红队 (Red), 1 is 蓝队 (Blue). */
+export type Team = 0 | 1;
 
 export type ClientMsg =
   /** Anyone: answered at once with a pong. Phones use its speakerAt, the speaker its serverAt. */
@@ -86,9 +95,10 @@ export type ServerMsg =
   /**
    * calibrated: this room has measured its TV's delay (校准). learned: it has learned it from how
    * everyone danced instead. lang: the host's phone's language, which the TV speaks (it has no
-   * buttons of its own); absent until the host's phone has said.
+   * buttons of its own); absent until the host's phone has said. teams: 分两队比赛 is on, and who is
+   * on which team; teamWins: the dances [Red, Blue] have won since the teams were dealt.
    */
-  | { t: "state"; state: RoomState; routine: RoutineInfo | null; results: Results | null; calibrated?: boolean; learned?: boolean; lang?: Lang }
+  | { t: "state"; state: RoomState; routine: RoutineInfo | null; results: Results | null; calibrated?: boolean; learned?: boolean; lang?: Lang; teams?: Record<string, Team>; teamWins?: [number, number] }
   /** serverAt: the room's clock when the ping came in; speakerAt: the speaker's then (null: no speaker yet). */
   | { t: "pong"; id: number; serverAt: number; speakerAt: number | null }
   | { t: "tap"; at: number; playerId: string }
@@ -149,6 +159,24 @@ export interface Floor {
   dancers: number;
   /** each dancer's last 8 beats: the share hit, 0 to 1 */
   levels: Record<string, number>;
+  /** 分两队比赛: [Red, Blue]'s scores so far, 0 to 100 (null: nobody on it dancing) */
+  teams?: [number | null, number | null];
+}
+
+/** 分两队比赛: how a dance came out (server/teams.ts's teamScore). */
+export interface TeamsResult {
+  /** who danced for which team (the players of these results) */
+  of: Record<string, Team>;
+  /** [Red, Blue], 0 to 100 with one decimal: the average of the team's dancers; null: nobody counted */
+  scores: [number | null, number | null];
+  /** how many dancers counted for each (those there for at least half the dance) */
+  counted: [number, number];
+  /** null: a draw, or a team nobody counted on */
+  winner: Team | null;
+  /** score: the higher score. timing: level, so the team that hit more beats. draw. none: no contest. */
+  by: "score" | "timing" | "draw" | "none";
+  /** the dances each has won since the teams were dealt, this one too */
+  wins: [number, number];
 }
 
 export interface PlayerResult {
@@ -183,6 +211,8 @@ export interface Results {
   together: number;
   /** the dance's gold moves (show.ts isGoldBeat; none in the metronome) */
   golds: number;
+  /** 分两队比赛, when it's on */
+  teams?: TeamsResult;
   /**
    * What the TV and the phones say with these results, the room looking after its dancers: have
    * some water (every WATER_EVERY dances it finishes), or rest a few minutes (once REST_AFTER_MS

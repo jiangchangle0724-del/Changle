@@ -13,11 +13,12 @@
 // an iPhone or in Safari one more on the video, the first time (YouTube's player wants its own).
 import qrcode from "qrcode-generator";
 import { calibrateFromTaps, type CalibrationResult, type RoomState } from "../../../party-base/src/index";
-import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
+import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
 import { starsOf } from "../shared/stars";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
 import { goldOk } from "../shared/taps";
 import { SONGS, type Song } from "../shared/songs";
+import { METRONOME_ID } from "../shared/catalog";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
 import { anyGl, canCoach, doingAt, glowOf } from "./coach/index";
 import { Crowd, PLAYER_COLORS, RATED, type Dancer } from "./coach/crowd";
@@ -28,7 +29,7 @@ import { CoachStage } from "./coach/stage";
 import { Synth, playBeat } from "./synth";
 import { Tube, tapFirst } from "./tube";
 import { tuneFor } from "./tunes";
-import { allPerfectText, awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, highlightText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
+import { allPerfectText, awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, highlightText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList, teamName, teamOutcome, teamPoints, teamWhy, teamWinsLine } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
 const CAL_CLICKS = 8;
@@ -48,6 +49,29 @@ let state: RoomState | null = null;
 let routine: RoutineInfo | null = null;
 let results: Results | null = null;
 let floor: Floor | null = null;
+/** 分两队比赛, when the host has it on: who is on which team, and the dances each has won. */
+let teams: Record<string, Team> | null = null;
+let teamWins: [number, number] = [0, 0];
+/** Each team's dancers on the floor: Red's in warm colours, Blue's in cool ones. */
+const TEAM_SHADES = [
+  ["#ff6170", "#ff9f5a", "#ff7aa8", "#ffb38a"],
+  ["#7ad7ff", "#8fb7ff", "#5ef0d8", "#b49bff"],
+] as const;
+/** The players as the floor and the lists show them: with teams, Red's then Blue's (as they joined within each). */
+function lineUp(): { p: RoomState["players"][number]; color: string; team: Team | undefined }[] {
+  const all = state?.players ?? [];
+  if (!teams) return all.map((p, i) => ({ p, color: PLAYER_COLORS[i % PLAYER_COLORS.length]!, team: undefined }));
+  const out: { p: RoomState["players"][number]; color: string; team: Team | undefined }[] = [];
+  for (const t of [0, 1] as const) {
+    let k = 0;
+    for (const p of all) if (teams[p.id] === t) out.push({ p, color: TEAM_SHADES[t][k++ % TEAM_SHADES[t].length]!, team: t });
+  }
+  // (someone the teams haven't caught up with yet)
+  all.forEach((p, i) => {
+    if (teams![p.id] === undefined) out.push({ p, color: PLAYER_COLORS[i % PLAYER_COLORS.length]!, team: undefined });
+  });
+  return out;
+}
 let syncRtt: number | null = null;
 let fatal: Extract<ServerMsg, { t: "fatal" }> | null = null;
 let rejoining = false;
@@ -365,6 +389,8 @@ function onMsg(m: ServerMsg) {
       state = m.state;
       routine = m.routine;
       results = m.results;
+      teams = m.teams ?? null;
+      teamWins = m.teamWins ?? [0, 0];
       calibrated = m.calibrated === true;
       learned = m.learned === true;
       rejoining = false;
@@ -577,6 +603,10 @@ const parts: {
   progress?: HTMLElement;
   floorBar?: HTMLElement;
   floorText?: HTMLElement;
+  /** 分两队比赛's bar: each side's words, and Red's share of the track */
+  teamRed?: HTMLElement;
+  teamBlue?: HTMLElement;
+  teamFill?: HTMLElement;
   /** the coach between dances, below the players (frameLobby) */
   lobby?: HTMLElement;
 } = {};
@@ -644,6 +674,8 @@ function render() {
   }
   parts.status = el("p", "status");
   stage.append(parts.status);
+  // 分两队比赛: said above the players in the lobby, with the dances each team has won (the results say it themselves)
+  if (parts.players && teams && state?.phase === "lobby") stage.append(el("p", "teams-line", `${tr("分两队比赛", "Team battle")} · ${teamWinsLine(teamWins)}`));
   if (parts.players) stage.append(parts.players);
   // between dances: the coach standing by below the players, where there's room for it
   const lc = !run && (state?.phase === "lobby" || state?.phase === "results") ? lobbyCoachStage() : null;
@@ -837,6 +869,17 @@ function coach(): HTMLElement {
     main.append(words, parts.count);
   }
   const fl = el("div", "floor");
+  // 分两队比赛: the two teams' scores so far, pulling against each other (not for the metronome: a timing test)
+  if (teams && routine?.routineId !== METRONOME_ID) {
+    const tb = el("div", "team-bar");
+    parts.teamRed = el("span", "team-bar-side t0");
+    parts.teamBlue = el("span", "team-bar-side t1");
+    parts.teamFill = el("i");
+    const track = el("div", "team-bar-track");
+    track.append(parts.teamFill);
+    tb.append(parts.teamRed, track, parts.teamBlue);
+    fl.append(tb);
+  }
   parts.floorBar = el("div", "floor-bar");
   parts.floorBar.append(el("i"));
   parts.floorText = el("span", "floor-text");
@@ -856,6 +899,17 @@ function resultsCard(r: Results): HTMLElement {
   if (dn) box.append(el("p", "coach-dance", `${dn} · ${difficultyName(r.difficulty)}`));
   // every few dances: have some water, or a rest
   if (r.remind) box.append(remindBox(r.remind));
+  // 分两队比赛: who won this dance, the two scores, and the dances each has won
+  if (r.teams && r.players.length) {
+    const t = r.teams;
+    const card = el("div", `team-result${t.winner !== null ? ` t${t.winner}` : ""}`);
+    card.append(el("p", "team-result-title", teamOutcome(t)));
+    const sc = el("p", "team-result-score");
+    sc.append(el("span", "t0", `${teamName(0)} ${teamPoints(t.scores[0])}`), el("span", "team-result-vs", ":"), el("span", "t1", `${teamPoints(t.scores[1])} ${teamName(1)}`));
+    card.append(sc);
+    card.append(el("p", "team-result-why", `${teamWhy(t)} · ${tr("到现在", "So far")} ${teamWinsLine(t.wins)}`));
+    box.append(card);
+  }
   if (!r.players.length) {
     box.append(el("p", "lead", tr("这一首没有人跟着动手机。下一首拿着手机跳，或者开摄像头跳，就能上榜。", "No phone moved this time. Dance with your phone in hand, or with its camera on, to get on the board.")));
     return box;
@@ -882,7 +936,9 @@ function resultsCard(r: Results): HTMLElement {
   starsShown = key;
   const list = el("ol", `stars${ranked ? " is-ranked" : ""}${fresh ? "" : " is-seen"}`);
   let step = 0;
-  for (const p of ranked ? [...r.players].sort((a, b) => b.participation - a.participation) : r.players) {
+  // (分两队比赛, unranked: Red's dancers together, then Blue's)
+  const side = (id: string) => r.teams?.of[id] ?? 2;
+  for (const p of ranked ? [...r.players].sort((a, b) => b.participation - a.participation) : r.teams ? [...r.players].sort((a, b) => side(a.id) - side(b.id)) : r.players) {
     const { stars, superstar } = starsOf(p.participation);
     const li = el("li", "star-row");
     const marks = el("span", "star-marks");
@@ -899,7 +955,10 @@ function resultsCard(r: Results): HTMLElement {
       }
       marks.append(star);
     }
-    li.append(el("span", "star-name", p.name), marks);
+    const who = el("span", "star-name", p.name);
+    const mine = r.teams?.of[p.id];
+    if (mine !== undefined) who.classList.add(`t${mine}`);
+    li.append(who, marks);
     if (ranked) li.append(el("span", "star-score", String(p.participation)));
     if (superstar) {
       const badge = el("span", "star-badge", tr("超级巨星", "SUPERSTAR"));
@@ -941,9 +1000,12 @@ function renderStatus() {
   if (parts.players && state) {
     const now = performance.now();
     const levels = state.phase === "dancing" ? (floor?.levels ?? {}) : {};
+    // 分两队比赛: each team's name before its dancers
+    const tag = (t: Team) => el("li", `team-tag t${t}`, teamName(t));
+    let at: Team | undefined;
     parts.players.replaceChildren(
-      ...state.players.map((p) => {
-        const li = el("li", (heres.get(p.id) ?? 0) > now ? "player here" : "player", p.name);
+      ...lineUp().flatMap(({ p, team }) => {
+        const li = el("li", `${(heres.get(p.id) ?? 0) > now ? "player here" : "player"}${team !== undefined ? ` t${team}` : ""}`, p.name);
         if (p.isHost) li.append(el("span", "host", tr("主人", "host")));
         const lv = levels[p.id];
         if (lv !== undefined) {
@@ -953,9 +1015,19 @@ function renderStatus() {
           meter.append(fill);
           li.append(meter);
         }
-        return li;
+        if (team === undefined || team === at) return [li];
+        at = team;
+        return [tag(team), li];
       }),
     );
+  }
+  if (parts.teamRed && parts.teamBlue && parts.teamFill) {
+    const [a, b] = floor?.teams ?? [null, null];
+    parts.teamRed.textContent = `${teamName(0)} ${a === null ? "–" : Math.round(a)}`;
+    parts.teamBlue.textContent = `${b === null ? "–" : Math.round(b)} ${teamName(1)}`;
+    // Red's share of the two: level in the middle (and before anyone has a score)
+    const share = a === null || b === null || a + b <= 0 ? 0.5 : Math.min(0.9, Math.max(0.1, 0.5 + (a - b) / 40));
+    parts.teamFill.style.width = `${(share * 100).toFixed(1)}%`;
   }
   if (parts.floorBar && parts.floorText) {
     const f = floor;
@@ -1116,7 +1188,7 @@ function frameCrowd(now: number) {
   const b = spot ? playing.run[spot.i]! : null;
   const { doing, p: pos } = b && spot ? doingAt(b, spot.frac) : { doing: { kind: "idle" } as const, p: 0 };
   const local = performance.now();
-  const list: Dancer[] = state.players.map((pl, i) => {
+  const list: Dancer[] = lineUp().map(({ p: pl, color }) => {
     const pu = pulses.get(pl.id);
     // up at once, down slowly
     if (pu) {
@@ -1127,7 +1199,7 @@ function frameCrowd(now: number) {
     return {
       id: pl.id,
       name: pl.name,
-      color: PLAYER_COLORS[i % PLAYER_COLORS.length]!,
+      color,
       e: pu?.shown ?? 0,
       at: Math.max(pu?.at ?? -1e9, live?.at ?? -1e9),
       hitAt: pu?.hitAt ?? 0,

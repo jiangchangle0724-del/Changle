@@ -4,11 +4,12 @@
 // are), the beats the phones send while it is danced, and what to tell whom. Pure: no sockets, no
 // storage, no real clock (the room's clock is passed in), so the tests drive it directly.
 // src/server/worker.ts is the Durable Object around it.
-import { createRoom, reduce, RoomError, type RoomEvent, type RoomState } from "../../../party-base/src/index";
-import { TEST_ROUTINE } from "../shared/catalog";
+import { createRoom, reduce, RoomError, type Difficulty, type RoomEvent, type RoomState } from "../../../party-base/src/index";
+import { METRONOME_ID, TEST_ROUTINE } from "../shared/catalog";
 import { MAX_BEATS_PER_MSG, REST_AFTER_MS, SONG_SYNC_MS, WATER_EVERY, type ClientMsg, type HostAction, type Lang, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
 import { buildShow, introOf, phraseStart, type Anchors, type Show } from "../shared/show";
-import { addBeats, clearFrom, emptyScores, floorOf, learnedShift, resultsOf, type Scores } from "./tally";
+import { addBeats, clearFrom, emptyScores, floorOf, learnedShift, liveTeams, resultsOf, type Scores } from "./tally";
+import { dealTeams, joinTeam, leaveTeam, swapTeam, type Teams } from "./teams";
 
 /** A speaker page that drops gets this long to come back before the room goes back to the lobby. */
 export const SPEAKER_GRACE_MS = 8_000;
@@ -81,6 +82,10 @@ export interface SessionData {
    * starts this again. Absent: no dance since.
    */
   restFrom?: number | null;
+  /** 分两队比赛 is on: who is on which team (teams.ts). Kept up with who is in the room (apply). */
+  teams?: Teams;
+  /** The dances [Red, Blue] have won since the teams were dealt. */
+  teamWins?: [number, number];
 }
 
 export type Role = "speaker" | "player";
@@ -99,7 +104,7 @@ export function validPlayerId(id: string): boolean {
   return /^[A-Za-z0-9_-]{8,64}$/.test(id) && !(id in Object.prototype);
 }
 
-const HOST_ACTIONS = new Set(["START_CALIBRATION", "SKIP_CALIBRATION", "START_LEARNING", "START_DANCING", "RESTART_SECTION", "FINISH_NOW", "PAUSE", "RESUME", "BACK_TO_LOBBY", "END_ROOM", "KICK"]);
+const HOST_ACTIONS = new Set(["START_CALIBRATION", "SKIP_CALIBRATION", "START_LEARNING", "START_DANCING", "RESTART_SECTION", "FINISH_NOW", "PAUSE", "RESUME", "BACK_TO_LOBBY", "END_ROOM", "KICK", "TEAMS", "TEAMS_SHUFFLE", "TEAM_SWAP"]);
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
 export class Session {
@@ -146,7 +151,7 @@ export class Session {
       this.d.speakerGoneAt = null;
       if (!this.d.state.speakerConnected) this.apply({ type: "SPEAKER_CONNECTED", at: this.speakerNow() });
       // (a speaker page reloaded mid-dance: the floor so far)
-      if (this.d.state.phase === "dancing" && this.d.state.difficulty) this.out.push({ to: "speaker", msg: { t: "floor", ...floorOf(this.scores, this.d.state.difficulty) } });
+      if (this.d.state.phase === "dancing" && this.d.state.difficulty) this.out.push({ to: "speaker", msg: this.floorMsg(this.d.state.difficulty) });
       return;
     }
     if (!from.playerId || !validPlayerId(from.playerId)) return;
@@ -408,7 +413,51 @@ export class Session {
     if (list.length && f + list.length - 1 <= heard + 1) took = addBeats(this.scores, player.id, player.name, f, list, r.totalBeats, st.difficulty) || took;
     if (!took) return;
     this.scored = true;
-    this.out.push({ to: "speaker", msg: { t: "floor", ...floorOf(this.scores, st.difficulty) } });
+    this.out.push({ to: "speaker", msg: this.floorMsg(st.difficulty) });
+  }
+
+  /** The floor so far, for the TV: with 分两队比赛 on, the two teams' scores too. */
+  private floorMsg(difficulty: Difficulty): ServerMsg {
+    const teams = this.teamsFor();
+    return { t: "floor", ...floorOf(this.scores, difficulty), ...(teams ? { teams: liveTeams(this.scores, difficulty, teams) } : {}) };
+  }
+
+  /** 分两队比赛's teams for the routine being danced: not the metronome (a timing test, not a dance). */
+  private teamsFor(): Teams | undefined {
+    return this.d.routine?.routineId === METRONOME_ID ? undefined : this.d.teams;
+  }
+
+  /**
+   * 分两队比赛, the host's: on or off, the teams dealt again, someone moved across. Between dances
+   * only (the lobby, the results): nobody changes sides in the middle of one.
+   */
+  private teamsAct(from: From, a: Extract<HostAction, { type: "TEAMS" | "TEAMS_SHUFFLE" | "TEAM_SWAP" }>): void {
+    const by = from.playerId!;
+    if (!this.isHost(by)) return this.send(from, { t: "error", code: "not_host", message: `player ${by} is not the host` });
+    const phase = this.d.state.phase;
+    if (phase !== "lobby" && phase !== "results") return this.send(from, { t: "error", code: "bad_phase", message: `teams change between dances, not while ${phase}` });
+    const order = this.d.state.players.map((p) => p.id);
+    if (a.type === "TEAMS") {
+      if (a.on === true) {
+        if (this.d.teams) return;
+        this.d.teams = dealTeams(order);
+        this.d.teamWins = [0, 0];
+      } else {
+        if (!this.d.teams) return;
+        delete this.d.teams;
+        delete this.d.teamWins;
+      }
+    } else if (!this.d.teams) return;
+    else if (a.type === "TEAMS_SHUFFLE") {
+      this.d.teams = dealTeams(order, Math.random);
+      this.d.teamWins = [0, 0];
+    } else {
+      const id = String(a.playerId);
+      if (!Object.hasOwn(this.d.teams, id)) return;
+      this.d.teams = swapTeam(this.d.teams, id);
+    }
+    this.changed = true;
+    this.out.push({ to: "all", msg: this.stateMsg() });
   }
 
   private act(from: From, a: HostAction): void {
@@ -468,7 +517,7 @@ export class Session {
           if (fromBeat > 0) {
             clearFrom(this.scores, fromBeat);
             this.scored = true;
-            if (this.d.state.difficulty) this.out.push({ to: "speaker", msg: { t: "floor", ...floorOf(this.scores, this.d.state.difficulty) } });
+            if (this.d.state.difficulty) this.out.push({ to: "speaker", msg: this.floorMsg(this.d.state.difficulty) });
           } else this.resetScores();
         } else {
           this.d.routine = r;
@@ -523,6 +572,11 @@ export class Session {
       }
       case "SKIP_CALIBRATION":
         this.apply({ type: "SKIP_CALIBRATION", at, byPlayerId: by }, from);
+        return;
+      case "TEAMS":
+      case "TEAMS_SHUFFLE":
+      case "TEAM_SWAP":
+        this.teamsAct(from, a);
         return;
       case "KICK":
         if (this.apply({ type: "KICK", at, byPlayerId: by, playerId: String(a.playerId) }, from)) {
@@ -620,7 +674,16 @@ export class Session {
   stateMsg(): ServerMsg {
     const host = this.d.state.players.find((p) => p.isHost);
     const lang = host ? this.d.langs?.[host.id] : undefined;
-    return { t: "state", state: this.d.state, routine: this.d.routine, results: this.d.results, ...(this.d.calibrated ? { calibrated: true } : {}), ...(this.d.learned ? { learned: true } : {}), ...(lang ? { lang } : {}) };
+    return {
+      t: "state",
+      state: this.d.state,
+      routine: this.d.routine,
+      results: this.d.results,
+      ...(this.d.calibrated ? { calibrated: true } : {}),
+      ...(this.d.learned ? { learned: true } : {}),
+      ...(lang ? { lang } : {}),
+      ...(this.d.teams ? { teams: this.d.teams, teamWins: this.d.teamWins ?? [0, 0] } : {}),
+    };
   }
 
   /** The routine the room is on, as a show. */
@@ -648,14 +711,24 @@ export class Session {
     const r = this.d.routine;
     const now = this.speakerNow();
     this.d.finishAt = null;
-    const results = r && st.difficulty ? resultsOf(this.scores, st.players.map((p) => p.id), r.routineId, st.difficulty, r.totalBeats) : null;
+    let results = r && st.difficulty ? resultsOf(this.scores, st.players.map((p) => p.id), r.routineId, st.difficulty, r.totalBeats, this.teamsFor()) : null;
+    // 分两队比赛: the dance the winner has won goes on its tally
+    const wins: [number, number] = [...(this.d.teamWins ?? [0, 0])];
+    if (results?.teams) {
+      if (results.teams.winner !== null) wins[results.teams.winner]++;
+      results = { ...results, teams: { ...results.teams, wins } };
+    }
     // (only with results to say it with)
     const danced = (this.d.danced ?? 0) + (results ? 1 : 0);
     const rest = !!results && this.d.restFrom != null && now - this.d.restFrom >= REST_AFTER_MS;
     const remind = !results ? null : rest ? "rest" : danced % WATER_EVERY === 0 ? "water" : null;
     this.d.results = results && remind ? { ...results, remind } : results;
+    // (before the state goes out with the results: it carries the tally too)
+    const wonBefore = this.d.teamWins;
+    if (results?.teams && this.d.teams) this.d.teamWins = wins;
     if (!this.apply({ type: "FINISH", at: now })) {
       this.d.results = null;
+      this.d.teamWins = wonBefore;
       return;
     }
     this.d.danced = danced;
@@ -681,6 +754,16 @@ export class Session {
     if (!this.apply({ type: "DELAY_LEARNED", at: this.speakerNow(), audioOffsetMs: next })) this.d.learned = was;
   }
 
+  /** 分两队比赛 keeps up with the room: someone new goes onto the smaller team, someone gone is off theirs. */
+  private keepTeams(): void {
+    let t = this.d.teams;
+    if (!t) return;
+    const here = new Set(this.d.state.players.map((p) => p.id));
+    for (const id of Object.keys(t)) if (!here.has(id)) t = leaveTeam(t, id);
+    for (const id of here) if (!Object.hasOwn(t, id)) t = joinTeam(t, id);
+    this.d.teams = t;
+  }
+
   private resetScores(): void {
     if (!Object.keys(this.scores.offs).length) return;
     this.scores = emptyScores();
@@ -699,6 +782,7 @@ export class Session {
   private apply(ev: RoomEvent, from?: From): boolean {
     try {
       this.d.state = reduce(this.d.state, ev);
+      this.keepTeams();
       this.changed = true;
       this.out.push({ to: "all", msg: this.stateMsg() });
       return true;

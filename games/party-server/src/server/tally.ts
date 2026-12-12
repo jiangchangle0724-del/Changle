@@ -6,6 +6,7 @@ import { METRONOME_ID } from "../shared/catalog";
 import { COMBO_FULL, COMBO_QUORUM, type Floor, type PlayerResult, type Results } from "../shared/protocol";
 import { isGoldBeat } from "../shared/show";
 import { goldHit } from "../shared/taps";
+import { teamScore, type Danced, type Teams } from "./teams";
 
 /** A beat a phone hasn't sent (not yet, or its player wasn't dancing then). */
 export const UNSEEN = 9999;
@@ -133,7 +134,53 @@ export function floorOf(s: Scores, difficulty: Difficulty, all = false): Floor {
  * dancers who have left since come after), each through party-base's summarize() over the whole
  * dance (a beat not sent is a beat not moved), the three awards, and the floor's numbers.
  */
-export function resultsOf(s: Scores, order: readonly string[], routineId: string, difficulty: Difficulty, total: number): Results {
+/**
+ * Each dancer's dance over the first `through` beats (default: the newest beat anyone has sent), as
+ * 分两队比赛 needs it (teams.ts): the score the screens would show for those beats, the share hit,
+ * and the share of them since the phone came in.
+ */
+export function dancedOf(s: Scores, difficulty: Difficulty, through?: number): Danced[] {
+  const rows = Object.entries(s.offs);
+  const n = through ?? Math.max(0, ...rows.map(([, row]) => seenThrough(row)));
+  if (n <= 0) return [];
+  const out: Danced[] = [];
+  for (const [id, row] of rows) {
+    const beats: BeatScore[] = [];
+    // the first beat their phone sent: the dance from there on is what they were there for. Someone
+    // who came in near the end doesn't count for their team; someone who left early still does,
+    // with the beats they missed (leaving can't help a team)
+    let first = -1;
+    for (let b = 0; b < n; b++) {
+      const o = row[b];
+      if (first < 0 && seen(o)) first = b;
+      const off = seen(o) ? o : null;
+      beats.push({ beat: b, moved: off !== null, offsetMs: off, hit: isHit(o, difficulty) });
+    }
+    if (first < 0) continue;
+    const sum = summarize(beats, difficulty);
+    out.push({ id, score: sum.participation, hitRate: sum.hitRate, seenRate: (n - first) / n });
+  }
+  return out;
+}
+
+/**
+ * One past the last beat every phone dancing now has sent (as the floor's streak counts them): a
+ * bar still on its way doesn't count as beats missed.
+ */
+function settledThrough(s: Scores): number {
+  const through = Object.values(s.offs).map(seenThrough);
+  const newest = Math.max(0, ...through);
+  const active = through.filter((t) => t > 0 && t >= newest - LAG_BEATS);
+  return active.length ? Math.min(...active) : 0;
+}
+
+/** 分两队比赛 while the dance goes on: [Red, Blue]'s scores so far, for the TV's bar. */
+export function liveTeams(s: Scores, difficulty: Difficulty, teams: Teams): [number | null, number | null] {
+  const through = settledThrough(s);
+  return through > 0 ? teamScore(dancedOf(s, difficulty, through), teams).scores : [null, null];
+}
+
+export function resultsOf(s: Scores, order: readonly string[], routineId: string, difficulty: Difficulty, total: number, teams?: Teams): Results {
   const ids = [...order.filter((id) => Object.hasOwn(s.offs, id)), ...Object.keys(s.offs).filter((id) => !order.includes(id))];
   const players: PlayerResult[] = [];
   const moved: number[] = [];
@@ -174,7 +221,16 @@ export function resultsOf(s: Scores, order: readonly string[], routineId: string
     bursts: floor.bursts,
     together: players.length ? Math.round((100 * players.reduce((a, p) => a + p.movedRate, 0)) / players.length) : 0,
     golds: golds.length,
+    ...(teams ? { teams: teamsOf(s, players, difficulty, total, teams) } : {}),
   };
+}
+
+/** 分两队比赛's outcome (the dances won are the room's to add: wins starts at none). */
+function teamsOf(s: Scores, players: readonly PlayerResult[], difficulty: Difficulty, total: number, teams: Teams): NonNullable<Results["teams"]> {
+  const of: Teams = {};
+  for (const p of players) if (Object.hasOwn(teams, p.id)) of[p.id] = teams[p.id]!;
+  const t = teamScore(dancedOf(s, difficulty, total), teams);
+  return { of, scores: t.scores, counted: t.counted, winner: t.winner, by: t.by, wins: [0, 0] };
 }
 
 /**
