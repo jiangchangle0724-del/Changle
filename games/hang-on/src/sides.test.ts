@@ -16,7 +16,7 @@ describe('难度', () => {
     expect(ids(0)).toEqual(['table-01', 'table-02', 'table-03', 'table-04', 'table-05', 'bonus-01']);
     expect(ids(1)).toEqual(['van-07', 'van-08', 'van-09', 'van-11', 'van-12']);
     expect(ids(2)[0]).toBe('table-14');
-    expect(ids(2).at(-1)).toBe('van-24');
+    expect(ids(2).at(-1)).toBe('van-208');
     expect(levelsFor('climb', 0).length + levelsFor('climb', 1).length + levelsFor('climb', 2).length).toBe(SOLO_LEVELS.length);
     for (const l of SOLO_LEVELS) expect(levelsFor('climb', tierOfLevel(l))).toContain(l);
     for (const l of LEVELS.filter(isScene)) expect(tierOfLevel(l)).toBe(l.tier);

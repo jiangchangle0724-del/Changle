@@ -28,6 +28,7 @@ import { Particles } from './fx';
 import { Terrain } from './terrain';
 import { drawMechanics } from './mechanics';
 import { drawFogAndRings, drawGrillsAndBells } from './mechanics-b';
+import { drawChaseBarrel } from './chase-barrel';
 import { fadePhoneControls, phoneCameraAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
 export interface Camera {
@@ -636,6 +637,10 @@ export class Stage {
     const f = scrollFrame(sim.level, sim.time);
     const sc = sim.level.scroll;
     if (!f || !sc) return;
+    if (sim.level.id === 'house-220' && sc.dir === 'right') {
+      drawChaseBarrel(g, f.x, sim.level.h, sim.level.spawn.y, this.reduced);
+      return;
+    }
     const c = SCROLL_COLORS[this.world_ as keyof typeof SCROLL_COLORS] ?? SCROLL_COLORS.van;
     const t = this.reduced ? 0 : this.t;
     const up = sc.dir === 'up';
