@@ -147,6 +147,11 @@ const S = {
   // Round 1's rules as two chips (Steve, 2026-12-02); 细分 on each group says the rest.
   rule1Like: ["「想吃」往前排，「不想」往后排", "Yes moves it up, No moves it down"],
   rule1Ban: ["不选就是都行", "Skip what you don't mind"],
+  stepsLabel: ["进度", "Progress"],
+  stepGather: ["等人", "Gather"],
+  stepCravings: ["口味", "Cravings"],
+  stepPick: ["挑店", "Pick"],
+  stepEat: ["开吃", "Eat"],
   pickYes: ["想吃", "Yes"],
   pickNo: ["不想", "No"],
   pickYesFor: ["想吃：{name}", "Yes: {name}"],
