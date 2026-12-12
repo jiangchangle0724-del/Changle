@@ -14,6 +14,18 @@ const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
 const row = (page: Page, text: string) => page.locator(".row-btn", { hasText: text });
 const ID = /\/tuan\/my\/t\/([a-z0-9]{8})$/;
+/** 开团三步: a new group buy is written a step at a time: on to the next, or to one by its name. */
+const nextStep = (page: Page) => page.locator(".dock").getByRole("button", { name: "下一步" }).click();
+const toStep = (page: Page, name: "商品" | "时间和取货" | "发布") => page.getByRole("list", { name: "开团三步" }).getByRole("button", { name }).click();
+/** Put a new one up from its last step; its page opens on sending it to the group chats, which is closed here. */
+async function putUp(page: Page) {
+  await toStep(page, "发布");
+  await page.locator(".dock").getByRole("button", { name: "开始接单" }).click();
+  await expect(page).toHaveURL(ID);
+  await expect(page.getByRole("dialog")).toContainText("开团了！发到群里吧");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
 
 test.afterEach(putAway);
 
@@ -31,13 +43,17 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   // nothing to start from: this shop has had no group buy
   await expect(page.getByRole("button", { name: /照上一团/ })).toHaveCount(0);
 
-  // what's missing is said, one thing at a time
-  const open = page.getByRole("button", { name: "开始接单" });
-  await open.click();
+  // three steps, the first lit; what's missing is said, one thing at a time, before the next step
+  const steps = page.getByRole("list", { name: "开团三步" });
+  await expect(steps.getByRole("button")).toHaveText(["1商品", "2时间和取货", "3发布"]);
+  await expect(steps.getByRole("button", { name: "商品" })).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("button", { name: "开始接单" }), "not before the last step").toHaveCount(0);
+  await fits(page, "a new group buy's first step");
+  await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("先写团名。");
   await field(page, "title").fill("本周大米团 · 周五到货");
   await field(page, "note").fill("周三晚上截单，周五送货或自提。");
-  await open.click();
+  await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("至少要有一样商品。");
 
   // an item sold by the bag: a name and a price are needed, and the price has to be money
@@ -83,7 +99,11 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await done(page).click();
   await expect(row(page, "手切羊肉片")).toContainText("$16.99 / 磅 · 蛋肉 · 一箱 30");
 
-  await open.click();
+  // the second: when it closes, and where the goods are picked up or brought
+  await nextStep(page);
+  await expect(steps.getByRole("button", { name: "时间和取货" })).toHaveAttribute("aria-current", "step");
+  await expect(steps.getByRole("button", { name: "商品" })).toHaveAttribute("data-done", "");
+  await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("至少要有一个自提点或者送货区。");
   await page.getByRole("button", { name: "加自提点" }).click();
   await field(page, "point-name").fill("温哥华西区");
@@ -102,26 +122,42 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await field(page, "rule-hours").fill("每天 6–9pm");
   await done(page).click();
   await expect(row(page, "列治文")).toContainText("运费 $5.00 · 满 $68.00 免运费 · 每天 6–9pm");
-  await expect(page.getByText("商品 2 样 · 自提点 1 个 · 送货区 1 个")).toBeVisible();
 
   // a form this long isn't lost to a phone call: what was typed is still here after the page is opened again
   await page.reload();
   await expect(page.getByText("上次没填完的还在。")).toBeVisible();
   await expect(field(page, "title")).toHaveValue("本周大米团 · 周五到货");
-  await expect(page.locator(".row-btn")).toHaveCount(4);
+  await expect(page.locator(".row-btn")).toHaveCount(2);
+  await toStep(page, "时间和取货");
+  await expect(page.locator(".row-btn")).toHaveCount(2);
 
   // a closing time that has passed is no closing time; left alone it's a week from now, at eight in the evening in Vancouver
   const closes = await field(page, "closes").inputValue();
   expect(closes).toMatch(/T20:00$/);
   await field(page, "closes").fill(toField(Date.now() - DAY));
-  await open.click();
+  await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("截单时间要在现在以后、90 天以内。");
   await field(page, "closes").fill(closes);
-  await field(page, "roster").selectOption("anon");
+  await nextStep(page);
 
-  await open.click();
+  // the last: one look at what it comes to, each line back to its step; what's optional folded away
+  await expect(steps.getByRole("button", { name: "发布" })).toHaveAttribute("aria-current", "step");
+  await expect(page.locator(".row-btn").first()).toContainText("本周大米团 · 周五到货商品 2 样");
+  await expect(page.locator(".row-btn").nth(1)).toContainText("截单自提点 1 个 · 送货区 1 个");
+  await expect(field(page, "roster")).toBeHidden();
+  await page.getByText("更多设置（选填）：满减、优惠码、接龙名单").click();
+  await field(page, "roster").selectOption("anon");
+  await fits(page, "a new group buy's last step");
+  await page.locator(".dock").getByRole("button", { name: "开始接单" }).click();
   await expect(page).toHaveURL(ID);
   const id = ID.exec(page.url())![1];
+  // up: its page opens on sending it to the group chats, the text, the poster and the link
+  const sendOn = page.getByRole("dialog");
+  await expect(sendOn).toContainText("开团了！发到群里吧");
+  await expect(sendOn.getByRole("button")).toContainText(["复制接龙文案", "生成海报", "复制链接"]);
+  await fits(page, "a group buy just put up, to send on");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".hero h1")).toHaveText("本周大米团 · 周五到货");
   await expect(page.locator(".state")).toContainText("接单中");
   await expect(page.locator(".state")).toContainText("20:00");
@@ -146,7 +182,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(page.getByText("上次没填完的还在。")).toHaveCount(0);
   await page.getByRole("button", { name: "照上一团「本周大米团 · 周五到货」来" }).click();
   await expect(field(page, "title")).toHaveValue("本周大米团 · 周五到货");
-  await expect(page.locator(".row-btn")).toHaveCount(4);
+  await expect(page.locator(".row-btn")).toHaveCount(2);
   // …and what was begun can be thrown away
   await page.reload();
   await page.getByRole("button", { name: "清空重来" }).click();
@@ -162,9 +198,13 @@ test("the next one starts from the last: a week on, a few words changed, kept as
   await page.getByRole("link", { name: "再开一团" }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/my/new/${slug}\\?from=${id}$`));
   await expect(field(page, "title")).toHaveValue("本周大米团 · 周五到货");
-  await expect(page.getByText("商品 5 样 · 自提点 3 个 · 送货区 3 个")).toBeVisible();
+  await expect(page.locator(".row-btn")).toHaveCount(5);
   // the same day of the week and time of day, the first that is ahead
+  await toStep(page, "时间和取货");
   await expect(field(page, "closes")).toHaveValue(toField(before.offer.closesAt + 7 * DAY));
+  await toStep(page, "发布");
+  await expect(page.locator(".row-btn").nth(1)).toContainText("自提点 3 个 · 送货区 3 个");
+  await toStep(page, "商品");
 
   await field(page, "title").fill("下周大米团 · 周五到货");
   // a price goes up, one thing isn't sold this time, and the lamb moves to the top
@@ -187,11 +227,14 @@ test("the next one starts from the last: a week on, a few words changed, kept as
   await done(page).click();
   await expect(page.locator(".row-btn strong").first()).toHaveText("手切羊肉片");
   // delivery to Burnaby stops
+  await toStep(page, "时间和取货");
   await page.locator(".row-btn", { hasText: "本拿比" }).last().click();
   await expect(page.locator(".sheet h2")).toHaveText("改送货区");
   await expect(field(page, "rule-min")).toHaveValue("98");
   await page.locator(".sheet").getByRole("button", { name: "删掉" }).click();
-  await expect(page.getByText("商品 4 样 · 自提点 3 个 · 送货区 2 个")).toBeVisible();
+  await toStep(page, "发布");
+  await expect(page.locator(".row-btn").first()).toContainText("商品 4 样");
+  await expect(page.locator(".row-btn").nth(1)).toContainText("自提点 3 个 · 送货区 2 个");
 
   // kept as a draft: its merchant's alone
   await page.getByRole("button", { name: "存成草稿，先不接单" }).click();
@@ -1270,11 +1313,11 @@ test("a good in a few kinds: the merchant writes one option, then the next from 
   await expect(page.locator(".row-btn")).toHaveCount(2);
   await expect(row(page, "淡水珍珠项链 · 40cm")).toContainText("$58.00");
   await expect(row(page, "淡水珍珠项链 · 45cm")).toContainText("$62.00");
+  await nextStep(page);
   await page.getByRole("button", { name: "加自提点" }).click();
   await field(page, "point-name").fill("本拿比工作室");
   await done(page).click();
-  await page.getByRole("button", { name: "开始接单" }).click();
-  await expect(page).toHaveURL(ID);
+  await putUp(page);
   const id = ID.exec(page.url())?.[1] ?? "";
 
   // a buyer: one good, its kinds to choose from, the cart naming the one chosen
@@ -1302,6 +1345,7 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
   await field(page, "item-name").fill("淡水珍珠项链");
   await field(page, "item-price").fill("58");
   await done(page).click();
+  await nextStep(page);
   await page.getByRole("button", { name: "加自提点" }).click();
   await field(page, "point-name").fill("本拿比工作室");
   await done(page).click();
@@ -1313,8 +1357,7 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
   await field(page, "rule-hours").fill("下单后 3 天内寄出");
   await done(page).click();
   await expect(row(page, "邮寄 · 全加拿大")).toContainText("$15.00");
-  await page.getByRole("button", { name: "开始接单" }).click();
-  await expect(page).toHaveURL(ID);
+  await putUp(page);
   const id = ID.exec(page.url())?.[1] ?? "";
 
   const buyer = await phone(browser);

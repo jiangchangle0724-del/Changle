@@ -859,6 +859,24 @@ sums (应收, 已收款, with 已退回 said beside them; `Summary.refunded`), t
 shop's 生意 numbers and its morning mail (on the order's own day), what a customer has spent (顾客名单),
 the export (a 退回 column before 应收), and the buyer's own page (商家已退回) and list.
 
+## 开团三步
+
+A new group buy is written a step at a time, as the plan's bar asks ("a grandmother who can't use a
+computer can open one", Claude doc「温村好物 升级与赚钱方案」; Steve's "继续", 2026-12-12,
+`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page with
+every part of it there.
+
+- **The steps**, across the top, each a tap away, the one being written lit and those before it
+  ticked: 商品 (its name, a note, the goods, or the last one to start from), 时间和取货 (when it
+  opens and closes, pickup points, delivery and post, 预约时间), 发布 (one look at what it comes to,
+  each line back to its step; the deals, codes and who's in folded under 更多设置, none of it
+  needed; 存成草稿 too).
+- **The thumb's button** stays at the bottom (下一步, 上一步, then 开始接单 or 发布预告). 下一步 says
+  the first thing missing in this step or one before it and stays; the server's reasons for refusing
+  (`STEP_OF`) take the page to their step.
+- **Put up**, its page opens on sending it on (`/tuan/my/t/<id>?new`, which the address then
+  loses): 「开团了！发到群里吧」 with the group-chat text to copy, the poster and the link.
+
 ## 定时开团和开团提醒
 
 A group buy can be put up ahead and open by itself (Steve's "继续", 2026-12-10, as a drop on Shopify

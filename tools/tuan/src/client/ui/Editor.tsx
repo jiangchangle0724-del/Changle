@@ -858,6 +858,47 @@ function Rows<T>({ list, what, more, photo, empty, add, full, onOpen }: { list: 
   );
 }
 
+/** 开团三步: a new group buy is written a step at a time (the goods; when and where; one last look and put it up). */
+type Step = 1 | 2 | 3;
+/** The step each of the server's reasons for refusing a group buy belongs to (whyNot's codes). */
+const STEP_OF: Partial<Record<string, Step>> = { title: 1, items: 1, item: 1, sold: 1, closes: 2, opens: 2, places: 2, place: 2, slots: 2, deal: 3 };
+const STEP_WORDS: Record<Step, Key> = { 1: "wizGoodsStep", 2: "wizTimeStep", 3: "wizSendStep" };
+
+/** A part of the page with its title; or, folded away (`folded`), behind one line saying what's in it. */
+function MaybeFolded({ folded, title, more, children }: { folded: boolean; title: string; more: string; children: ComponentChildren }) {
+  return folded ? (
+    <details class="panel wiz-more">
+      <summary>{more}</summary>
+      <div class="stack">{children}</div>
+    </details>
+  ) : (
+    <section class="panel">
+      <div class="stack">
+        <h2 class="panel-title">{title}</h2>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Where a new one stands: its three steps across the top, the one being written lit, those before it ticked; each a tap away. */
+function StepBar({ step, onGo }: { step: Step; onGo: (to: Step) => void }) {
+  return (
+    <ol class="wiz" aria-label={t("wizLabel")}>
+      {([1, 2, 3] as const).map((n) => (
+        <li key={n}>
+          <button type="button" class="wiz-step" aria-current={n === step ? "step" : undefined} data-done={n < step ? "" : undefined} onClick={() => onGo(n)}>
+            <span class="wiz-n" aria-hidden="true">
+              {n < step ? <IconCheck size={14} /> : n}
+            </span>
+            <span class="wiz-word">{t(STEP_WORDS[n])}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Why it didn't go, in words. */
 function whyNot(e: unknown, draft: Draft): string {
   if (!(e instanceof ApiFail)) return t("editErrFailed");
@@ -920,6 +961,19 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const loaded = useRef(false);
+  // 开团三步: a new one is written a step at a time; one put up already (or a draft) is one page, every part of it there
+  const guided = fresh;
+  const [step, setStep] = useState<Step>(1);
+  const saidAt = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (guided && said) saidAt.current?.scrollIntoView({ block: "center" });
+  }, [said]);
+  /** To a step: its top, and nothing said about another. */
+  function go(to: Step) {
+    setStep(to);
+    setSaid(null);
+    scrollTo(0, 0);
+  }
 
   async function load() {
     if (!session()) return setTrouble("signin");
@@ -989,9 +1043,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     return (fromField(tomorrow) ?? 0) < (fromField(closes) ?? 0) ? tomorrow : toField(Math.ceil((now + 30 * 60_000) / 3_600_000) * 3_600_000);
   }
 
-  async function send(open: boolean) {
-    if (!draft || !shop) return;
-    const now = Date.now();
+  /** What would go: the group buy as the server takes it, or the first thing missing, in the steps' order, with its step. */
+  function check(draft: Draft, now: number, open: boolean): { problem: [Step, string] } | { doc: object } {
     // left as it was read, it goes back exactly as it was (it may have passed)
     const closesAt = closedAt !== null && draft.closes === toField(closedAt) ? closedAt : fromField(draft.closes);
     const ahead = closesAt !== null && (closesAt === closedAt || (closesAt > now && closesAt <= now + OPEN_FOR_MAX_MS));
@@ -1000,8 +1053,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     const timed = mayTime(now);
     const opensAt = !timed ? openedAt : !draft.opens ? null : openedAt !== null && draft.opens === toField(openedAt) ? openedAt : fromField(draft.opens);
     const opensOk = !timed || !draft.opens || (opensAt !== null && opensAt > now && closesAt !== null && opensAt < closesAt);
-    const problem = !draft.title.trim() ? t("editErrTitle") : !ahead ? t("editErrCloses") : !opensOk ? t("editErrOpens") : draft.items.length === 0 ? t("editErrItems") : draft.points.length + draft.rules.length === 0 ? t("editErrPlaces") : slots === "bad" ? t("editErrSlots") : null;
-    if (problem || closesAt === null) return setSaid(problem);
+    const problem: [Step, Key] | null = !draft.title.trim() ? [1, "editErrTitle"] : draft.items.length === 0 ? [1, "editErrItems"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
+    if (problem || closesAt === null || slots === "bad") return { problem: problem ? [problem[0], t(problem[1])] : [2, t("editErrCloses")] };
     const doc = {
       title: draft.title.trim(),
       note: draft.note,
@@ -1015,16 +1068,42 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       deals: draft.deals,
       slots,
     };
+    return { doc };
+  }
+
+  /** 下一步: on, once nothing this step (or one before it) needs is missing. */
+  function next() {
+    if (!draft) return;
+    const checked = check(draft, Date.now(), true);
+    if ("problem" in checked && checked.problem[0] <= step) {
+      if (checked.problem[0] !== step) go(checked.problem[0]);
+      return setSaid(checked.problem[1]);
+    }
+    go((step + 1) as Step);
+  }
+
+  async function send(open: boolean) {
+    if (!draft || !shop) return;
+    const checked = check(draft, Date.now(), open);
+    if ("problem" in checked) {
+      if (guided && checked.problem[0] !== step) go(checked.problem[0]);
+      return setSaid(checked.problem[1]);
+    }
     setBusy(true);
     setSaid(null);
     try {
-      const id = offerId ? (await saveMyDoc(offerId, doc)).offer.id : (await startOffer(shop.slug, doc)).id;
+      const id = offerId ? (await saveMyDoc(offerId, checked.doc)).offer.id : (await startOffer(shop.slug, checked.doc)).id;
       if (!offerId) dropDraft(shop.slug);
-      location.assign(`${BASE}/my/t/${id}`);
+      // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
+      location.assign(`${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
     } catch (e) {
       const why = troubleOf(e);
       if (shutOut(why)) setTrouble(why);
-      else setSaid(whyNot(e, draft));
+      else {
+        const at = e instanceof ApiFail ? STEP_OF[e.code] : undefined;
+        if (guided && at && at !== step) go(at);
+        setSaid(whyNot(e, draft));
+      }
       setBusy(false);
     }
   }
@@ -1063,8 +1142,19 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   const sections = draft ? [...new Set(draft.items.map((item) => item.section).filter(Boolean))] : [];
+  const shows = (n: Step) => !guided || step === n;
+  // 接龙名单: with the closing time on the one page; while starting one, folded away with the deals
+  const rosterField = draft && (
+    <Field label={t("roster")} hint={t("editRosterHint")}>
+      <select name="roster" value={draft.roster} onChange={(event) => setDraft({ ...draft, roster: event.currentTarget.value as Roster })}>
+        <option value="names">{t("editRosterNames")}</option>
+        <option value="anon">{t("editRosterAnon")}</option>
+        <option value="off">{t("editRosterOff")}</option>
+      </select>
+    </Field>
+  );
   return (
-    <div class="page page-grouped">
+    <div class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
         <a class="bar-back" href={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my`}>
           <IconBack />
@@ -1089,6 +1179,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <p class="loading">{t("loading")}</p>
       ) : (
         <>
+          {guided && <StepBar step={step} onGo={go} />}
+
+          {shows(1) && (
+          <>
           {fresh && last && !from && draft.items.length === 0 && (
             <section class="panel">
               <div class="stack">
@@ -1110,7 +1204,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
           <section class="panel">
             <div class="stack">
-              <h2 class="panel-title">{t(store ? "storeStep1" : "editStep1")}</h2>
+              {/* (a step at a time, the bar above says where: the name needs no heading of its own) */}
+              {!guided && <h2 class="panel-title">{t(store ? "storeStep1" : "editStep1")}</h2>}
               {!store && (
               <Field label={t("editTitle")}>
                 <input type="text" name="title" maxLength={TITLE_MAX} autocomplete="off" placeholder={t("editTitleHint")} value={draft.title} onInput={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
@@ -1124,7 +1219,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
           <section class="panel">
             <div class="stack">
-              <h2 class="panel-title">{t("editStep2")}</h2>
+              <h2 class="panel-title">{t(guided ? "wizGoodsStep" : "editStep2")}</h2>
               <Rows
                 list={draft.items}
                 what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
@@ -1143,10 +1238,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               )}
             </div>
           </section>
+          </>
+          )}
+
+          {shows(2) && (
+          <>
 
           <section class="panel">
             <div class="stack">
-              <h2 class="panel-title">{t(store ? "storeStep3" : "editStep3")}</h2>
+              <h2 class="panel-title">{t(store ? "storeStep3" : guided ? "wizWhenPanel" : "editStep3")}</h2>
               {/* 定时开团: put up now, taking orders from a set time (src/engine/opens.ts); once it has opened, the time stays */}
               {!store && mayTime(Date.now()) && (
                 <>
@@ -1198,24 +1298,47 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 <IconPlus size={18} />
                 {t("editAddPost")}
               </button>
-              {!store && (
-                <Field label={t("roster")} hint={t("editRosterHint")}>
-                  <select name="roster" value={draft.roster} onChange={(event) => setDraft({ ...draft, roster: event.currentTarget.value as Roster })}>
-                    <option value="names">{t("editRosterNames")}</option>
-                    <option value="anon">{t("editRosterAnon")}</option>
-                    <option value="off">{t("editRosterOff")}</option>
-                  </select>
-                </Field>
-              )}
+              {!store && !guided && rosterField}
             </div>
           </section>
 
           <SlotsPanel on={draft.slotsOn ?? false} plan={planOf(draft)} onChange={(on, plan) => setDraft({ ...draft, slotsOn: on, slotPlan: plan })} />
+          </>
+          )}
 
-          {/* 满减 and codes (src/engine/deals.ts) */}
-          <section class="panel">
-            <div class="stack">
-              <h2 class="panel-title">{t("editDeals")}</h2>
+          {/* 开团三步, the last: one look at what it comes to, each line back to its step */}
+          {guided && step === 3 && (
+            <section class="panel">
+              <div class="stack">
+                <h2 class="panel-title">{t("wizCheck")}</h2>
+                <ul class="mine">
+                  <li>
+                    <button type="button" class="row-btn" onClick={() => go(1)}>
+                      <span class="mine-what">
+                        <strong>{draft.title.trim() || t("wizNoTitle")}</strong>
+                        <span class="hint">{t("wizGoods", { n: draft.items.length })}</span>
+                      </span>
+                      <IconNext />
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="row-btn" onClick={() => go(2)}>
+                      <span class="mine-what">
+                        <strong>{[draft.opens && fromField(draft.opens) !== null ? t("wizOpens", { when: whenText(fromField(draft.opens)!) }) : "", fromField(draft.closes) !== null ? t("wizCloses", { when: whenText(fromField(draft.closes)!) }) : t("wizNoCloses")].filter(Boolean).join(" · ")}</strong>
+                        <span class="hint">{t("wizWays", { p: draft.points.length, r: draft.rules.length })}</span>
+                      </span>
+                      <IconNext />
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </section>
+          )}
+
+          {/* 满减 and codes (src/engine/deals.ts); while starting one, folded away with who's in: none of it is needed */}
+          {shows(3) && (
+          <MaybeFolded folded={guided} title={t("editDeals")} more={t("wizMore")}>
+              {!store && guided && rosterField}
               <p class="hint">{t("editDealsAbout")}</p>
               <Rows
                 list={draft.deals}
@@ -1234,9 +1357,40 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 <IconPlus size={18} />
                 {t("editAddCode")}
               </button>
-            </div>
-          </section>
+          </MaybeFolded>
+          )}
 
+          {guided ? (
+            <>
+              {said && (
+                <p class="problem" role="alert" ref={saidAt}>
+                  {said}
+                </p>
+              )}
+              {step === 3 && (
+                <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void send(false)}>
+                  {t("editKeepDraft")}
+                </button>
+              )}
+              {/* the one thing to do next, under the thumb */}
+              <div class="dock">
+                {step > 1 && (
+                  <button type="button" class="btn btn-quiet" onClick={() => go((step - 1) as Step)}>
+                    {t("wizBack")}
+                  </button>
+                )}
+                {step < 3 ? (
+                  <button type="button" class="btn btn-primary grow" onClick={next}>
+                    {t("wizNext")}
+                  </button>
+                ) : (
+                  <button type="button" class="btn btn-primary grow" disabled={busy} onClick={() => void send(true)}>
+                    {t(draft.opens ? "editAnnounce" : "openDraft")}
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
           <section class="panel">
             <div class="stack">
               <p class="hint">{t("editSummary", { n: draft.items.length, p: draft.points.length, r: draft.rules.length })}</p>
@@ -1261,6 +1415,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               )}
             </div>
           </section>
+          )}
 
           {sheet?.kind === "item" && shop && (
             <ItemSheet
