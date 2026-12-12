@@ -30,7 +30,7 @@ import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "
 import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, type Detail } from "./ops";
 import { CATEGORIES, type Category } from "./categories";
 import { guessed } from "./kinds";
-import { Bar, Face, KIND_ICONS, Keypad } from "./parts";
+import { Bar, Face, KIND_ICONS, Keypad, useSwipeDelete } from "./parts";
 import { megabytes, TROUBLE_WORD, WARN_AT } from "./photos";
 import { PhotoButton, PhotoPicker, PhotosSheet } from "./Photos";
 import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
@@ -270,6 +270,9 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
     });
   };
 
+  // a swipe across the amount deletes its last digit, as a calculator's does
+  const swipe = useSwipeDelete(() => type("back"));
+
   // Today's rates are asked for while the currency is being picked, the rate looked at, or a rate
   // waited for; an expense in the currency and at the rate of the last one asks for nothing.
   const wantsRates = sheet === "currency" || sheet === "rate" || draft.asking;
@@ -437,7 +440,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
         }
       />
       <div className="split-add-main">
-        <div className={`split-add-amount${comes ? " is-abroad" : sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`}>
+        <div className={`split-add-amount${comes ? " is-abroad" : sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`} {...swipe}>
           <output
             className={`split-figure ${sizeClass(shown)}${draft.text ? "" : " is-empty"}${justRead && fresh ? " is-just-read" : ""}`}
             aria-label={say(lang, "amount")}
