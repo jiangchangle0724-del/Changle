@@ -212,15 +212,13 @@ export const TRUTHS: Prompt[] = [
   extreme("要是在座的人能随便翻你手机里的一个 App，你最怕哪个？为什么？", "If everyone here could go through one app on your phone, which would you dread most, and why?"),
   extreme("你有没有差一点出轨过？最后是什么拦住了你？", "Have you ever come close to cheating? What stopped you?"),
   extreme("你在感情里做过最渣的一件事是什么？对方到现在知道吗？", "What's the worst thing you've ever done to someone you were seeing, and do they know to this day?"),
-  extreme("和人过夜以后，第二天早上最尴尬的一次是什么样？", "What's the most awkward morning after you've ever had?"),
+  extreme("你和人过夜以后，第二天早上最尴尬的一次是什么样？", "What's the most awkward morning after you've ever had?"),
   extreme("你最想对前任说、却一直没说出口的话是什么？现在说。", "What have you always wanted to say to an ex but never did? Say it now."),
   extreme("你偷过最贵的东西是什么？现在还在你手上吗？", "What's the most expensive thing you've ever stolen, and do you still have it?"),
   extreme("你追一个人花过最多的钱是多少？最后追到手了吗？", "What's the most money you've spent chasing someone, and did you get them in the end?"),
   extreme("你经历过最难看的一次分手是什么样？", "What's the ugliest breakup you've ever been through?"),
   extreme("你有没有为了一个暗恋的人，和好朋友闹翻过？", "Have you ever fallen out with a close friend over someone you had a crush on?"),
   extreme("你最想对在座谁说一声对不起？为什么？", "Who here do you most owe an apology, and what for?"),
-  extreme("你有没有为了得到一样东西，讨好过一个你受不了的人？", "Have you ever sucked up to someone you couldn't stand to get something you wanted?"),
-  extreme("你做过最虚荣的一件事是什么？", "What's the vainest thing you've ever done?"),
 ];
 
 export const DARES: Prompt[] = [
@@ -376,8 +374,7 @@ export const DARES: Prompt[] = [
   extreme("当着大家，演一段你被甩时的样子，演到有人心疼你为止，最多一分钟。", "Act out what you were like when you got dumped, until someone here feels sorry for you. One minute, max."),
   extreme("让一个愿意的人把一块冰从你后背的衣领放进去，你不许出声，出声了你认罚。", "Let someone who's up for it drop an ice cube down the back of your collar. Not a sound; make one and you take the penalty."),
   extreme("用你最诚恳的语气，对一个愿意的人说“我们分手吧”，TA 有三十秒挽留你，你心软了就认罚。", "In your most sincere voice, tell someone who's up for it “I think we should break up.” They get thirty seconds to win you back; cave and you take the penalty."),
-  extreme("找一个愿意的人跟你搭戏，把你最近一次心动的场面演出来：在哪儿、说了什么、你心里怎么想的，一分钟。", "With someone who's up for it as your scene partner, act out the last time your heart skipped for someone: where you were, what was said, what went through your head. One minute."),
-  extreme("让一个愿意的人握住你的手腕当“测谎仪”，大家问你三个关于感情的问题。TA 判你说谎两次，你认罚。", "Someone who's up for it holds your wrist as your “lie detector” while the table asks you three questions about your love life. If they call you a liar twice, you take the penalty."),
+  extreme("让一个愿意的人握住你的手腕当“测谎仪”，大家问你三个关于感情的问题（不问床上的细节）。TA 判你说谎两次，或者你有一题不答，你认罚。", "Someone who's up for it holds your wrist as your “lie detector” while the table asks three questions about your love life (nothing about what happens in bed). Get called a liar twice, or skip a question, and you take the penalty."),
 ];
 
 /**
@@ -483,7 +480,6 @@ export const SECRETS: Prompt[] = [
   extreme("在座你最可能和谁躲进洗手间亲上？", "Who here are you most likely to end up making out with in the bathroom?"),
   extreme("在座谁最可能和你亲热完，第二天装作不认识你？", "Who here is most likely to hook up with you and act like they don't know you the next day?"),
   extreme("在座谁最可能成为你下一个暧昧对象？", "Who here is most likely to be your next situationship?"),
-  extreme("在座谁最可能让你做出今晚会后悔的事？", "Who here is most likely to get you to do something tonight you'll regret?"),
 ];
 
 /**
