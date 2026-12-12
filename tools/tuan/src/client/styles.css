@@ -6760,7 +6760,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .pay-match {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
   min-height: var(--tap);
   margin: 0;
@@ -6777,7 +6777,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-size: var(--text-sm);
 }
 .pay-why-ok {
-  color: var(--gel-ink);
+  color: color-mix(in oklab, var(--color-success) 50%, var(--color-text));
   font-weight: 700;
 }
 .pay-done {
@@ -6806,6 +6806,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .here-done {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: var(--space-3);
 }
@@ -6857,6 +6858,9 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .order-here {
   display: inline-flex;
+  align-self: flex-start;
+  justify-self: start;
+  width: fit-content;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
@@ -6893,11 +6897,12 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .rep-change {
   font-weight: 800;
 }
+/* (deepened toward the text color: the light theme's green and red are too pale to read as words) */
 .rep-up {
-  color: var(--color-success);
+  color: color-mix(in oklab, var(--color-success) 50%, var(--color-text));
 }
 .rep-down {
-  color: var(--color-danger);
+  color: color-mix(in oklab, var(--color-danger) 75%, var(--color-text));
 }
 .rep-nums {
   display: grid;
