@@ -36,6 +36,7 @@ import {
   useBlindLock,
   useFollow,
   useLean,
+  useLinger,
   usePose,
   useStanding,
   variantSteps,
@@ -69,6 +70,15 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const iFell = fell.includes(me);
   const locked = v.locked.includes(me);
   const open = useReached(v.phase === "go" ? v.startAt : null);
+  // the game's last bar ends it at once: the stage stays up a moment first (LINGER_MS), and after a
+  // bar it still shows everyone who played it, the ones out on the floor where they went down, not
+  // shrinking away (they leave when the next bar starts)
+  const lingering = useLinger(v.phase);
+  const afterBar = v.phase === "result" || lingering;
+  const inRound = useRef<string[]>([]);
+  useEffect(() => {
+    if (v.phase === "go") inRound.current = v.alive;
+  }, [v.phase, v.alive]);
   // a moving bar stops before the round ends: then whoever kept up says so
   const moveEnd = v.startAt + bar.moveMs;
   const stopped = useReached(v.phase === "go" && moving ? moveEnd : null);
@@ -239,31 +249,31 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const passWord = moving ? (zh ? "跟住了" : "Kept up") : zh ? "过了" : "Under";
   const failWord = moving ? (zh ? "跟丢了" : "Lost it") : zh ? "没过" : "Missed";
   const fellWord = zh ? "摔了" : "Fell";
-  const showBar = v.phase === "go" || v.phase === "result";
+  const showBar = v.phase === "go" || afterBar;
+  const onStage = (afterBar && inRound.current.length ? inRound.current : v.alive).filter((id) => seat(id));
   // between bars the scene already shows the next bar's angle, and its variant isn't drawn yet:
   // the slant, the sway and the variant's name are for the bar being played
   const live = v.phase === "go";
-  // the players on the stage: everyone still in, this phone's own player leaning as it reads them,
-  // the others as their phones last said (blind lean shows the target, never anyone's own angle)
-  const figures: StageFigure[] = v.alive
-    .filter((id) => seat(id))
-    .map((id) => {
-      const st = status(id);
-      const mine = id === me && trying;
-      return {
-        id,
-        color: seatColor(seat(id)!),
-        name: id === me ? (zh ? "你" : "You") : nameOf(id),
-        pose: st === "pass" ? "pass" : st === "fail" || st === "out" ? (fell.includes(id) ? "fall" : "fail") : v.phase === "go" && open ? "lean" : "idle",
-        lean: mine ? liveLean : !blind && v.phase === "go" && open ? v.leans?.[id] : undefined,
-        side: mine && kind === "tilt" ? pose.side : undefined,
-      };
-    });
+  // the players on the stage: everyone still in (after a bar, everyone who played it, where they
+  // stood), this phone's own player leaning as it reads them, the others as their phones last said
+  // (blind lean shows the target, never anyone's own angle)
+  const figures: StageFigure[] = onStage.map((id) => {
+    const st = status(id);
+    const mine = id === me && trying;
+    return {
+      id,
+      color: seatColor(seat(id)!),
+      name: id === me ? (zh ? "你" : "You") : nameOf(id),
+      pose: st === "pass" ? "pass" : st === "fail" || st === "out" ? (fell.includes(id) ? "fall" : "fail") : v.phase === "go" && open ? "lean" : "idle",
+      lean: mine ? liveLean : !blind && v.phase === "go" && open ? v.leans?.[id] : undefined,
+      side: mine && kind === "tilt" ? pose.side : undefined,
+    };
+  });
 
   return (
     <NetFrame title={GAME_BY_ID.limbo.name} rules={rules} onLeave={onLeave}>
       <div className="lb">
-        {v.phase !== "end" && (
+        {(v.phase !== "end" || lingering) && (
           <LimboStage
             angle={v.angle}
             level={v.level}
@@ -274,7 +284,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
               showBar && (
                 <Lineup
                   lean={v.angle}
-                  items={v.alive.filter((id) => seat(id)).map((id) => {
+                  items={onStage.map((id) => {
                     const st = status(id);
                     return { seat: seat(id)!, pose: st === "pass" ? "pass" : st === "fail" || st === "out" ? "fail" : v.phase === "go" && open ? "lean" : "idle" };
                   })}
@@ -283,9 +293,9 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
             }
           />
         )}
-        {v.phase !== "end" && (v.phase !== "ready" || !blind) && (
+        {(v.phase !== "end" || lingering) && (v.phase !== "ready" || !blind) && (
           <p className="lb-level">
-            {(!blind || v.phase === "result") && <strong className="tabular">{v.angle}°</strong>}
+            {(!blind || afterBar) && <strong className="tabular">{v.angle}°</strong>}
             {blind ? (zh ? ` 盲仰第 ${v.level + 1} 轮` : ` Blind round ${v.level + 1}`) : zh ? ` 第 ${v.level + 1} 杆` : ` Bar ${v.level + 1}`}
             {tag && live && <span className="lb-tag">{tag}</span>}
           </p>
@@ -411,11 +421,11 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           <Waiting>{v.out.includes(me) ? (zh ? "你出局了，看大家仰" : "You're out. Watch the others lean.") : zh ? "这局你当观众，看大家仰" : "You're watching this game. See how they lean."}</Waiting>
         )}
 
-        {(v.phase === "go" || v.phase === "result") && (
+        {(v.phase === "go" || afterBar) && (
           <ul className="lb-people">
             {order([...v.alive, ...v.out.filter((id) => !v.alive.includes(id))]).map((id) => {
               const st = status(id);
-              const shown = blind && v.phase === "result" && (v.alive.includes(id) || v.locks[id] !== undefined);
+              const shown = blind && afterBar && (v.alive.includes(id) || v.locks[id] !== undefined);
               return (
                 <li key={id} className={`lb-person is-${st}`}>
                   <SeatFace seat={seat(id)} size={36} />
@@ -450,7 +460,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           </p>
         )}
 
-        {v.phase === "end" && (
+        {v.phase === "end" && !lingering && (
           <div className="fz-result">
             <p className="fz-result-title">{blind ? (zh ? "最有手感的人" : "The best feel for angles") : zh ? "林波之王" : "Limbo champion"}</p>
             {v.winner && (

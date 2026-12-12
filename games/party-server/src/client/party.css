@@ -1829,6 +1829,41 @@ body.has-tube .screen > .join-card {
   }
 }
 
+/* The saved card lives outside #app so room updates leave it open. */
+.share-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 100dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: center;
+}
+.share-card::backdrop {
+  background: rgba(6, 5, 18, 0.72);
+}
+.share-card img {
+  width: auto;
+  max-width: 100%;
+  max-height: 66vh;
+  justify-self: center;
+  min-width: 0;
+  border-radius: 16px;
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+.share-actions {
+  display: flex;
+  gap: 10px;
+}
+.share-actions .btn {
+  flex: 1;
+  min-height: 48px;
+}
+
 /* a short TV (an iPad sideways, a 1280×720 screen, a laptop): the results tighter, so they fit
    without scrolling (nobody scrolls a TV). Last in the file: it overrides the rules above */
 @media (min-width: 761px) and (min-height: 521px) and (max-height: 820px) {

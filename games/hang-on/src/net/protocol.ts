@@ -115,6 +115,11 @@ export interface PadStatus {
  * 数字都压成短数组省流量，编码和拼回去在 `src/net/snap.ts`。只在直连通道上可以丢；丢了下一张补上。
  */
 export interface Snap {
+  /** C30: revealed rectangle indices and [prop, burst] flour pairs (host-owned). */
+  hr?: number[];
+  fl?: number[];
+  /** C30 return revisions: changed props teleport rather than interpolate through the grill. */
+  pr?: number[];
   /** 序号，只增不减；旧的丢掉。 */
   n: number;
   /** 涨潮（A12）的水面 y，这关有涨潮才有。 */

@@ -81,7 +81,7 @@ export function useWhere(say: (msg: string) => void): Where {
 export function WhereFields({ w }: { w: Where }) {
   return (
     <>
-      <label class="field">
+      <label class="field" data-say="where">
         <span>{t("where")}</span>
         <span class="select-field">
         <select value={w.hood} onChange={(e) => w.pick((e.target as HTMLSelectElement).value)}>
@@ -95,7 +95,7 @@ export function WhereFields({ w }: { w: Where }) {
         <ChevronDown aria-hidden="true" />
         </span>
       </label>
-      <div class="field">
+      <div class="field" data-say="range">
         <span>{t("range")}</span>
         <RangePicker value={w.range} onChange={w.setRange} />
       </div>

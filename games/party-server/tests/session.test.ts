@@ -849,6 +849,18 @@ describe("room codes", () => {
 
 describe("分两队比赛", () => {
   const CAT: From = { role: "player", playerId: "cat-000003" };
+  const DAN: From = { role: "player", playerId: "dan-000004" };
+
+  /** Ann, Bob and Cat dealt into teams in the lobby (Red, Blue, Red), then the dance danced. */
+  function teamsDancing() {
+    const r = ready();
+    r.s.connect(CAT, "Cat");
+    r.s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });
+    r.s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: "square-easy" } });
+    r.s.handle(ANN, { t: "act", action: { type: "START_DANCING" } });
+    r.s.flush();
+    return { ...r, room: (t: number) => t + 995_000, start: r.s.d.state.routineStartAt! };
+  }
 
   it("the host turns it on between dances: everyone dealt into Red and Blue, the pages told", () => {
     const { s } = ready();
@@ -933,10 +945,37 @@ describe("分两队比赛", () => {
     clock.advance(PLAYER_GRACE_MS + 1);
     s.tick();
     assert.deepEqual(s.d.teams, { "ann-000001": 0, "cat-000003": 1 }, "Cat crosses over to Blue");
-    // the host moving someone isn't undone
+    // the host can't move the only one on a team across (nobody to play against)
     s.handle(ANN, { t: "act", action: { type: "TEAM_SWAP", playerId: "ann-000001" } });
-    s.connect({ role: "player", playerId: "dan-000004" }, "Dan");
-    assert.deepEqual(s.d.teams, { "ann-000001": 1, "cat-000003": 1, "dan-000004": 0 });
+    assert.equal(last(s.flush().out, "error")?.code, "team_empty");
+    s.connect(DAN, "Dan");
+    assert.deepEqual(s.d.teams, { "ann-000001": 0, "cat-000003": 1, "dan-000004": 0 });
+  });
+
+  it("back in the middle of a dance after their seat had gone: the same team, counted from when they first came in", () => {
+    const { s, clock, room, start } = teamsDancing();
+    assert.deepEqual({ ...s.d.teams }, { "ann-000001": 0, "bob-000002": 1, "cat-000003": 0 });
+    assert.deepEqual({ ...s.d.danceArrive }, { "ann-000001": 0, "bob-000002": 0, "cat-000003": 0 }, "there from the start");
+    clock.advance(room(start + 8 * BEAT) - clock.now);
+    s.disconnect(CAT);
+    clock.advance(PLAYER_GRACE_MS + 1);
+    s.tick();
+    // Dan comes in at beat 80 (to Red: level), then Cat is back: Red, as she danced, not the smaller Blue
+    s.connect(DAN, "Dan");
+    s.connect(CAT, "Cat");
+    assert.equal(s.d.teams!["cat-000003"], 0);
+    assert.equal(s.d.danceArrive!["cat-000003"], 0, "her first coming in");
+    assert.equal(s.d.danceArrive!["dan-000004"], 80);
+  });
+
+  it("这一段再来 from the first 8-count: the TV's team bar starts again at once", () => {
+    const { s, clock, room, start } = teamsDancing();
+    clock.advance(room(start + 4.5 * BEAT) - clock.now);
+    s.handle(ANN, { t: "beats", from: 0, offs: [0, 0, 0, 0] });
+    s.flush();
+    s.handle(ANN, { t: "act", action: { type: "RESTART_SECTION" } });
+    assert.equal(s.d.routine?.fromBeat, 0);
+    assert.deepEqual(last(s.flush().out, "floor")?.teams, [null, null]);
   });
 
   it("not for the metronome (a timing test, not a dance): no teams' bar, nothing about them in its results", () => {

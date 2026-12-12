@@ -27,6 +27,7 @@ import { FrameWatch } from './framewatch';
 import { Particles } from './fx';
 import { Terrain } from './terrain';
 import { drawMechanics } from './mechanics';
+import { drawFogAndRings, drawGrillsAndBells } from './mechanics-b';
 import { fadePhoneControls, phoneCameraAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
 export interface Camera {
@@ -109,6 +110,7 @@ export class Stage {
   private readonly scrollG = new Graphics();
   private readonly propsG = new Graphics();
   private readonly mechanicsG = new Graphics();
+  private readonly fogG = new Graphics();
   /** 红包（A9b）。 */
   private readonly envG = new Graphics();
   /** 外卖无人机（A9c）。 */
@@ -181,7 +183,7 @@ export class Stage {
       this.screenFx.cap = 60;
     }
     this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.trailsG, this.playersC, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
-    this.root.addChild(this.screenFx.view, this.world, this.vignette, this.flash);
+    this.root.addChild(this.screenFx.view, this.world, this.vignette, this.flash, this.fogG);
     app.stage.addChild(this.root);
   }
 
@@ -376,6 +378,12 @@ export class Stage {
   handleEvents(sim: SimView, events: readonly SimEvent[]): void {
     for (const ev of events) {
       switch (ev.type) {
+        case 'flour':
+          if (ev.phase === 'burst') this.fx.burst({ x: ev.x, y: ev.y, n: this.reduced ? 9 : 22, texture: 'puff', colors: [0xfffcf3, 0xffffff], speed: [50, 210], life: [0.6, 1.1], size: [20, 45], grow: 2.6, alpha: 0.75, drag: 2 });
+          break;
+        case 'grill':
+          this.fx.burst({ x: ev.x, y: ev.y, n: this.reduced ? 6 : 14, texture: 'star', colors: [0xffd166, 0xffffff, 0xff8e48], speed: [90, 260], life: [0.15, 0.4], size: [4, 10], gravity: 500, spin: 8 });
+          break;
         case 'grab': {
           const p = sim.players[ev.player];
           this.dumplings[ev.player]?.onGrab({ x: ev.x, y: ev.y }, p?.body ?? { x: ev.x, y: ev.y });
@@ -828,6 +836,7 @@ export class Stage {
     this.drawShadows(sim);
     this.drawRopes(sim);
     drawMechanics(this.mechanicsG, sim, this.reduced);
+    drawGrillsAndBells(this.mechanicsG, sim, this.reduced);
     this.drawTrails(sim);
     this.syncPlayers(sim);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖
@@ -839,6 +848,7 @@ export class Stage {
     this.fx.update(dt);
     this.screenFx.update(dt);
     this.dark?.update(sim, this.world, dt);
+    drawFogAndRings(this.fogG, sim, this.W, this.H, p => this.world.toGlobal(p), this.world.scale.x, this.reduced);
     this.app.renderer.render(this.app.stage);
   }
 
@@ -923,6 +933,13 @@ export class Stage {
         if (!k?.used) this.drawKey(g, prop.x, prop.y, prop.angle, w, !k?.found);
       } else if (prop.kind === 'lantern') {
         this.drawLantern(g, prop.x, prop.y, prop.angle, w, h);
+      } else if (prop.kind === 'flour') {
+        if (sim.flour?.some(f => f.prop === index && f.burst)) return;
+        g.poly(pts).fill(0xfff8e8).stroke({ color: 0x9a8268, width: 2.5, join: 'round' });
+        const top = [corner(-w / 2, -h / 2 + 3), corner(w / 2, -h / 2 + 3)].flat();
+        g.moveTo(top[0]!, top[1]!).lineTo(top[2]!, top[3]!).stroke({ color: 0xbfa88b, width: 4 });
+        g.circle(prop.x, prop.y + 2, 6).fill(0xdcc7a5);
+        for (const dx of [-3, 0, 3]) g.moveTo(prop.x + dx, prop.y - 2).lineTo(prop.x + dx, prop.y + 6).stroke({ color: 0xfffbf2, width: 1.5 });
       } else if (prop.kind === 'boulder') {
         this.drawBoulder(g, prop.x, prop.y, prop.angle, w / 2);
       } else {
@@ -1212,7 +1229,7 @@ export class Stage {
       if (x >= x0 && x <= x1 && top >= y && top < best) best = top;
     };
     const level = sim.level;
-    for (const r of level.rects) if (r.until === undefined || sim.time < r.until) take(r.y, r.x, r.x + r.w);
+    for (const [i, r] of level.rects.entries()) if ((!r.hidden || sim.hiddenRevealed?.[i]) && (r.until === undefined || sim.time < r.until)) take(r.y, r.x, r.x + r.w);
     for (const m of level.movers ?? []) {
       if (m.deadly || (m.until !== undefined && sim.time >= m.until)) continue;
       const at = moverAt(m, sim.time);
@@ -1220,7 +1237,8 @@ export class Stage {
     }
     for (const f of sim.fadings) if (f.on) take(f.y, f.x, f.x + f.w);
     for (const s of sim.springs) take(s.y, s.x, s.x + s.w);
-    for (const prop of sim.props) {
+    for (const [i, prop] of sim.props.entries()) {
+      if (prop.kind === 'flour' && sim.flour?.some(f => f.prop === i && f.burst)) continue;
       const c = Math.cos(prop.angle);
       if (Math.abs(c) < 0.3) continue;
       const lx = (x - prop.x) / c;

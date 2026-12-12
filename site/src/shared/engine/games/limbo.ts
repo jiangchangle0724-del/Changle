@@ -199,6 +199,13 @@ function startLevel(s: S, api: Api) {
   api.timer("end", s.endsAt);
 }
 
+/**
+ * How long a drink card for these players waits (ms). Every phone shows it, over the stage, so for
+ * someone who went over backwards it waits until they have hit the floor (figure.ts: a teeter of
+ * 0.22 s and a drop of 0.42 s, then the bounce and the dust) and the table has seen it.
+ */
+const cardAfter = (s: S, pids: string[]) => (pids.some((pid) => s.fell?.includes(pid)) ? 1500 : 600);
+
 /** The line on a penalty for these players, who didn't get under: all of them over backwards, or not. */
 const missed = (s: S, pids: string[]) => (pids.length && pids.every((pid) => s.fell?.includes(pid)) ? t("林波舞：仰过头，摔了", "Limbo: leaned too far and fell") : t("林波舞：没过去", "Limbo: didn't make it under"));
 
@@ -224,7 +231,7 @@ function settle(s: S, api: Api) {
     s.phase = "end";
     s.winner = winners[0] ?? null;
     const losers = failed.filter((pid) => !winners.includes(pid));
-    if (losers.length) api.penalty(losers, "sip", missed(s, losers), { delay: 600 });
+    if (losers.length) api.penalty(losers, "sip", missed(s, losers), { delay: cardAfter(s, losers) });
     api.fx("win", s.winner ?? undefined);
     return;
   }
@@ -232,7 +239,7 @@ function settle(s: S, api: Api) {
     s.alive = s.alive.filter((pid) => !failed.includes(pid));
     s.out.push(...failed);
     api.fx("out", failed[0]);
-    api.penalty(failed, "sip", missed(s, failed), { delay: 600 });
+    api.penalty(failed, "sip", missed(s, failed), { delay: cardAfter(s, failed) });
   } else if (atFloor(s.level, s.mode) && s.alive.length > 1 && barOf(s).kind === "moving") {
     // Everyone kept up: compare control, once every phone has sent a measured gap.
     if (s.alive.every((pid) => s.gap?.[pid] !== undefined)) {
