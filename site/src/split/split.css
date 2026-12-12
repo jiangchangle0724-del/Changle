@@ -1115,6 +1115,7 @@
   position: relative;
 }
 .split-claim-tap {
+  position: relative;
   display: grid;
   gap: var(--space-2);
   width: 100%;
@@ -1519,6 +1520,8 @@
   gap: var(--space-1);
   margin: var(--space-6) 0 var(--space-4);
   text-align: center;
+  /* (a swipe across it deletes a digit, parts.tsx: across is the page's, and up and down, and two fingers, the browser's) */
+  touch-action: pan-y pinch-zoom;
 }
 /* The currency the amount is typed in sits in the bar's corner: a quiet pill with the arrow of
    something that opens. Beside the bin (an expense being changed) the two share the corner, and
@@ -2347,6 +2350,7 @@ label.split-field:focus-within {
   max-height: calc(4 * (var(--tap-crowded) + var(--space-2)) + 3 * var(--space-2));
 }
 .split-key {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: var(--tap);
@@ -2388,6 +2392,16 @@ label.split-field:focus-within {
 .split-key.is-plus {
   grid-area: plus;
   color: var(--gel);
+}
+/* an iPhone's tick (parts.tsx, Tick): a label over the whole button, the switch it flips out of sight */
+.split-tick {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: inherit;
+}
+.split-tick input {
+  display: none;
 }
 /* amounts being added up, under what they come to: the + keeps its spaces, the line its one line */
 .split-add-sum {
