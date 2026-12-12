@@ -19,6 +19,7 @@ import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
+import { HerePanel, mayHere } from "./Here";
 import { ReviewPanel } from "./Reviews";
 import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, IconClock, IconShare, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
@@ -367,6 +368,9 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           )}
         </section>
       )}
+
+      {/* 我到了: at the pickup point, one tap rings the shop's phones */}
+      {mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
 
       {/* picking it up: a code the merchant scans with their phone's camera, which opens this order on their page */}
       {!gone && !order.picked && order.how === "pickup" && (

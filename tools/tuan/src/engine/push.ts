@@ -198,6 +198,18 @@ export function issueMessage(lang: PushLang, book: OfferBook, order: Order, issu
   };
 }
 
+/** 我到了, to a merchant's phone: "顾客到了 · 本周大米团", "第 8 单 王小美 · 白色车，停在门口"; a tap opens the group buy's orders with that one ready to hand over. */
+export function hereMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {
+  const zh = lang === "zh";
+  const note = (order.hereNote ?? "").replace(/\s+/g, " ");
+  return {
+    t: `${zh ? "顾客到了" : "A buyer is here"} · ${offerName(book, zh)}`,
+    b: `${zh ? `第 ${order.seq} 单 ${order.name}` : `No. ${order.seq} ${order.name}`}${note ? ` · ${note}` : ""}`,
+    u: `/tuan/my/t/${book.offer.id}?pick=${order.code}`,
+    g: `here-${order.code}`,
+  };
+}
+
 /** 订单有问题, to its buyer's phone: the shop answered ("商家回复了你反馈的问题", its words or what it gave back under it); a tap opens the order. */
 export function issueAnswerMessage(lang: PushLang, book: OfferBook, order: Order, issue: Pick<Issue, "reply" | "refund" | "closed">): PushMessage {
   const zh = lang === "zh";
