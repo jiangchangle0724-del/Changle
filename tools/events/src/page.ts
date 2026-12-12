@@ -1009,8 +1009,10 @@ const SHARE_SCRIPT =
 /** A link preview's picture when the event has none of its own: the site's. */
 const OG_DEFAULT = "https://changle.ca/og/default.png";
 
-/** What a page says of itself when it isn't the list: an event's own page (renderEventPage). */
+/** A page's search and link-preview metadata; indexing is opt-in. */
 export interface Head {
+  index?: boolean;
+  alternates?: [hreflang: string, href: string][];
   /** The tab's title, and the link preview's. */
   title?: string;
   description?: string;
@@ -1034,7 +1036,8 @@ export function shell(lang: Lang, langLink: string, body: string, today = "", he
   const preview = head.url
     ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="${head.image ? "summary_large_image" : "summary"}">`
     : "";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(lang)}${preview}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>${APP_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  const alternates = (head.alternates ?? []).map(([lang, url]) => `<link rel="alternate" hreflang="${esc(lang)}" href="${esc(url)}">`).join("");
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${head.index ? "" : '<meta name="robots" content="noindex">'}<meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(lang)}${preview}${alternates}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>${APP_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
 }
 
 /**
@@ -1058,6 +1061,24 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const today = vanParts(now).date;
   const v = readView(params, pub, lang, now);
   const first = readView(new URLSearchParams(), pub, lang, now).day;
+  const index = !v.cat && !v.area && !v.price && !v.q && !v.map && (v.weekend || v.day === first);
+  // The hub's title counts the two weeks' events, as its words say ("这两周"); the weekend's, that view's.
+  const searchHead = (count: number, dates?: string): Head => {
+    if (!index) return {};
+    const base = `https://changle.ca/go/${v.weekend ? "?day=weekend" : ""}`;
+    const address = (lang: Lang) => `${base}${v.weekend ? "&" : "?"}lang=${lang}`;
+    return {
+      index: true,
+      url: address(lang),
+      alternates: [["zh", address("zh")], ["en", address("en")], ["x-default", base]],
+      title: v.weekend
+        ? zh ? `温哥华这周末去哪玩：${count} 个活动 · 玩什么` : `Things to do in Vancouver this weekend: ${count} events · What's On`
+        : zh ? `大温这两周去哪玩：${count} 个活动 · 玩什么` : `Things to do in Greater Vancouver: ${count} events · What's On`,
+      description: v.weekend
+        ? zh ? `这个周末（${dates ?? ""}）大温的演唱会、市集、展览、亲子活动，按时间排好，每天早上更新。` : `This weekend (${dates ?? ""}) around Greater Vancouver: concerts, markets, shows and family days, in order, updated every morning.`
+        : zh ? "温哥华、列治文、本拿比……演唱会、市集、展览、亲子，每天早上更新，中英双语，免费看。" : "Concerts, markets, shows, family days and more across Vancouver, Richmond, Burnaby and beyond, updated every morning, free.",
+    };
+  };
   const L = (p: Pair) => (zh ? p[0] : p[1]);
   const g = vanParts(Date.parse(pub.generatedAt));
   const updated = `${shortDate(g.date, lang)} ${clock(`${g.date}T${two(g.hour)}:${two(g.minute)}`, lang)}`;
@@ -1169,7 +1190,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     const wkBody = mine.length
       ? `${highlights(mine, shared, a, lang)}${ongoingRow(before, shared, a, lang)}${sections}`
       : `<p class="empty">${zh ? "这个周末没有符合的活动。" : "Nothing matches this weekend."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
-    return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${wkHead}${wkBody}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today);
+    return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${wkHead}${wkBody}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today, searchHead(mine.length, span));
   }
   const folded = running.length
     ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map(item).join("")}</ol></details>`
@@ -1188,7 +1209,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
-  return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today);
+  return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today, searchHead(pub.events.length));
 }
 
 /**

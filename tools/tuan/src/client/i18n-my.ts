@@ -414,6 +414,7 @@ export const MY_STRINGS = {
   reconLookAmount: { zh: "金额不一样：到账 {got}，订单 {due}", en: "Amounts differ: {got} came in, the order is {due}" },
   reconLookNoAmount: { zh: "没看到金额，按订单号对上", en: "No amount seen, matched by its code" },
   reconLookName: { zh: "没写订单号，按金额和名字对上", en: "No code, matched by amount and name" },
+  reconLookMixed: { zh: "这笔还提到已付、已取消或已对上的单，看一眼", en: "Also names an order that's paid, cancelled or matched; take a look" },
   reconLookOnly: { zh: "没写订单号，只有这一单金额一样", en: "No code, and it's the only order of this amount" },
   reconTogether: { zh: "一笔付了 {n} 单", en: "one payment for {n} orders" },
   reconAlready: { zh: "这单已经标过收款", en: "Already marked paid" },
