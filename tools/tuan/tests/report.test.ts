@@ -1,0 +1,98 @@
+import { expect, it } from "vitest";
+import {
+  averageOf, changeOf, goodsCsv, periodOf, periodsCsv, reportFrom, reportOf, reportSince,
+  type ReportDay, type ReportWords,
+} from "../src/engine/report";
+import { vancouverTime } from "../src/engine/time";
+
+const now = vancouverTime("2026-12-12", 13);
+const zero = { sales: 0, orders: 0 };
+const empty = { ...zero, paid: 0, off: 0, refunded: 0, fee: 0, cancelled: 0 };
+
+it.each([
+  ["day", 30, "2026-11-13", "2026-12-12", "2026-10-14"],
+  ["week", 12, "2026-09-21", "2026-12-07", "2026-06-29"],
+  ["month", 12, "2026-01-01", "2026-12-01", "2025-01-01"],
+] as const)("fills an empty %s report and finds both midnights", (by, count, first, last, since) => {
+  expect(periodOf("2026-12-12", by)).toBe(last);
+  expect(reportFrom(by, now)).toBe(vancouverTime(first, 0));
+  expect(reportSince(by, now)).toBe(vancouverTime(since, 0));
+  const report = reportOf([], by, now);
+  expect(report.periods).toHaveLength(count);
+  expect(report.periods[0].day).toBe(first);
+  expect(report.periods.at(-1)?.day).toBe(last);
+  for (const period of report.periods) expect(period).toMatchObject(zero);
+  expect(report.total).toEqual(empty);
+  expect(report.before).toEqual(zero);
+  expect(report.how).toEqual({ pickup: zero, delivery: zero });
+});
+
+it("changes weeks at Vancouver midnight on Monday", () => {
+  const monday = vancouverTime("2026-03-02", 0);
+  expect(periodOf("2026-03-01", "week")).toBe("2026-02-23");
+  expect(reportOf([], "week", monday - 1).periods.at(-1)?.day).toBe("2026-02-23");
+  expect(reportOf([], "week", monday).periods.at(-1)?.day).toBe("2026-03-02");
+});
+
+it("counts calendar months across New Year and days through leap day", () => {
+  const months = reportOf([], "month", vancouverTime("2027-01-01", 0)).periods;
+  expect(months[0].day).toBe("2026-02-01");
+  expect(months.at(-1)?.day).toBe("2027-01-01");
+  const days = reportOf([], "day", vancouverTime("2028-02-29", 23)).periods;
+  expect(days).toHaveLength(30);
+  expect(days[0].day).toBe("2028-01-31");
+  expect(days.at(-1)?.day).toBe("2028-02-29");
+});
+
+const row = (day: string): ReportDay => ({
+  day, how: "pickup", sales: 101, orders: 2, paid: 80, off: 5, refunded: 3, fee: 0, cancelled: 1,
+});
+
+it("separates the previous stretch and ignores older days and tomorrow", () => {
+  const report = reportOf([
+    row("2026-12-12"), { ...row("2026-12-12"), how: "delivery", sales: 205, fee: 25 },
+    row("2026-12-07"), row("2026-09-21"), row("2026-09-20"), row("2026-06-29"),
+    row("2026-06-28"), row("2026-12-13"),
+  ], "week", now);
+  expect(report.periods[0]).toEqual({ day: "2026-09-21", sales: 101, orders: 2 });
+  expect(report.periods.at(-1)).toEqual({ day: "2026-12-07", sales: 407, orders: 6 });
+  expect(report.total).toEqual({ sales: 508, orders: 8, paid: 320, off: 20, refunded: 12, fee: 25, cancelled: 4 });
+  expect(report.how).toEqual({ pickup: { sales: 303, orders: 6 }, delivery: { sales: 205, orders: 2 } });
+  expect(report.before).toEqual({ sales: 202, orders: 4 });
+});
+
+it("rounds averages and percentage changes only for display", () => {
+  expect(averageOf(101, 2)).toBe(51);
+  expect(averageOf(0, 0)).toBe(0);
+  expect(changeOf(10, 0)).toBeNull();
+  expect(changeOf(9, 8)).toBe(13);
+  expect(changeOf(7, 8)).toBe(-12);
+});
+
+const words: ReportWords = {
+  periods: ["period", "orders", "sales", "average"],
+  goods: ["item", "unit", "sold", "orders", "amount"],
+  unit: { each: "件", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅" },
+};
+
+it("writes every month in order, including empty months", () => {
+  const lines = periodsCsv(reportOf([row("2026-12-12")], "month", now), words).split("\r\n");
+  expect(lines).toHaveLength(14);
+  expect(lines[0]).toBe("\uFEFFperiod,orders,sales,average");
+  expect(lines[1]).toBe("2026-01,0,0.00,0.00");
+  expect(lines[12]).toBe("2026-12,2,1.01,0.51");
+  expect(lines[13]).toBe("");
+  expect(periodsCsv(reportOf([], "week", now), words)).toContain("2026-12-07,0,0.00,0.00\r\n");
+});
+
+it("quotes fields and protects spreadsheet formulas without changing goods order", () => {
+  const good = { unit: "bag", qty: 2000, orders: 1, amount: 305 } as const;
+  expect(goodsCsv([
+    { ...good, name: 'Tea, "A"', unit: "lb", qty: 1500 },
+    { ...good, name: "=1+2" }, { ...good, name: " a\nb " },
+  ], words)).toBe('\uFEFFitem,unit,sold,orders,amount\r\n"Tea, ""A""",磅,1.5,1,3.05\r\n' +
+    "'=1+2,袋,2,1,3.05\r\n\" a\nb \",袋,2,1,3.05\r\n");
+  for (const prefix of ["+", "-", "@", "\t", "\r"]) {
+    expect(goodsCsv([{ ...good, name: prefix + "x" }], words)).toContain("'" + prefix + "x");
+  }
+});
