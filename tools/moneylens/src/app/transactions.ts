@@ -21,7 +21,7 @@ import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, groupOf, imports, madeAt, txns } from "./ledger";
+import { accounts, BOOK, bookOf, groupOf, imports, madeAt, txns, unsureMoves } from "./ledger";
 
 /** A transaction as the screen shows it: with its account, and its category and where that came from. */
 export type Shown = { txn: Txn; account: Account; classified: Classified };
@@ -245,6 +245,16 @@ const changeStep = (store: Store, id: string, fields: Record<string, Json | unde
   const before = Object.fromEntries(Object.keys(fields).map((key) => [key, was[key]]));
   return { run: () => store.change(id, fields), undo: () => { store.change(id, before); } };
 };
+/**
+ * The person's answer to two lines `unsureMoves` offers. Yes: one move, each keeps the other's id (as `pairSavedMoves`
+ * writes them). No: neither is offered or paired again (`unpaired`, as "these are two separate transactions" leaves
+ * them). Only a pair offered now: one already answered, or no longer free, is `invalid`.
+ */
+export function answerMove(store: Store, out: string, into: string, same: boolean): Whole {
+  if (!unsureMoves(store).some((pair) => pair.out === out && pair.in === into)) return { ok: false, why: "invalid" };
+  return whole(same ? [changeStep(store, out, { pair: into }), changeStep(store, into, { pair: out })] : [changeStep(store, out, { unpaired: true }), changeStep(store, into, { unpaired: true })]);
+}
+
 /** Reject a move, or undo that rejection while both lines are still free. */
 export function setUnpaired(store: Store, id: string, other: string, reject: boolean): Whole {
   const steps: Step[] = [];
