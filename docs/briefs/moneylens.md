@@ -121,7 +121,7 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
-- 2026-12-12（Steve：「控制电脑随意调用你需要的模型」）：**C40 上线**（#1375，Codex 写、Claude 审）：导入后自己账户之间的转账两头配对，两头都不算收入和支出；Claude 加了一条：你自己分过类、拆分过或者有规则管着的那一笔，不会被自动配走（CLS-1）。**C39**（#1376，Codex 写、Claude 做 SEC-9 审查，`docs/moneylens/reviews/c39-retire-secrets-claude.md`）：口令、恢复码、通行密钥的代码全删了，服务器只认登录那把钥匙；补了 `tests/golden-format.test.ts` 守住已存数据的格式；评估 0.41（1.25）。**C41 第一步**（#1386）：Gemini 用 Google 搜了 548 个本地商家，Claude 逐条核过留 444 个（`docs/codex-tasks/moneylens/C41-merchants.jsonl`，删掉的和理由在 `C41-left-out.jsonl`）；第二步本该给 Codex，但它的额度到 12-19 才恢复，Claude 用脚本自己加进词典。
+- 2026-12-12（Steve：「控制电脑随意调用你需要的模型」）：**C40 上线**（#1375，Codex 写、Claude 审）：导入后自己账户之间的转账两头配对，两头都不算收入和支出；Claude 加了一条：你自己分过类、拆分过或者有规则管着的那一笔，不会被自动配走（CLS-1）。**C39**（#1376，Codex 写、Claude 做 SEC-9 审查，`docs/moneylens/reviews/c39-retire-secrets-claude.md`）：口令、恢复码、通行密钥的代码全删了，服务器只认登录那把钥匙；补了 `tests/golden-format.test.ts` 守住已存数据的格式；评估 0.41（1.25）。**C41 第一步**（#1386）：Gemini 用 Google 搜了 548 个本地商家，Claude 逐条核过留 444 个（`docs/codex-tasks/moneylens/C41-merchants.jsonl`，删掉的和理由在 `C41-left-out.jsonl`）；**第二步上线**（#1391）：Codex 的额度到 12-19 才恢复，Claude 用脚本从名单生成，词典多了 464 条写法（444 家，带撇号的另加一种写法）、121 个中文名，测试一条没删。
 
 Phase 1（在编出来的数据上把东西搭起来）进行中；2026-11-18 开工。Phase 0 的决定只剩 D3（Phase 3 前定）。
 
@@ -496,3 +496,5 @@ Phase 1（合成数据上搭）：
   - C40 的审查：Claude 改了两处后合并（PR 上有记录）。C39 的审查：通过，补了数据格式的固定测试、README 和注释；合并 main 时 `check-app.ts` 一行 import 冲突。
   - C41：Gemini（Google 搜索）分四批给了 548 条，自己核了前三批（删 55，留回 CoCo 都可），Claude 再删 53（人名当店名、和公园局撞名的「CITY OF … PARK」、存款里也出现的 SERVICE CANADA、单独的 ALIPAY/WECHAT PAY、对不上的写法），改了几处写法（TRUEDAN、OOMOMO、SHARETEA），汇款类算「其他支出」，中文名只留商家自己用的。
   - #1269 服务器那一半的第二眼：Gemini 网页读不到仓库（安全策略挡了取文件，「导入代码」菜单在后台标签打不开）；C39 合并后把 main 上的文件地址交给它读。
+  - 合并顺序：C40（#1375）→ C41 名单（#1386）→ C39（#1376，并 main 两次，第二次是别的对话合并后 README 一行冲突）→ C41 词典（#1391）。都由 Cloudflare 自动部署。
+  - #1269 服务器那一半的第二眼还是没做成：Gemini 网页说它没有读网址的工具（老实说读不到，没编）；在后台标签里复制粘贴不生效；电脑控制被另一个 Claude 对话占着。等电脑空出来交给 Antigravity（它能在本机读整个仓库）。
