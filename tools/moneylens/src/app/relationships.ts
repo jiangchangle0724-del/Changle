@@ -20,14 +20,20 @@ export function layoutsOf(own: unknown, from: readonly (Value | undefined)[]): J
   const found: Json[] = [];
   for (const value of from) {
     for (const layout of [value?.layout, ...(Array.isArray(value?.layouts) ? value.layouts : [])]) {
-      // (a layout, whole: one that is not, is left behind)
-      if (typeof layout !== "object" || layout === null || Array.isArray(layout) || !sameLayout(layout, layout as unknown as CsvLayout)) continue;
-      const shape = layout as unknown as CsvLayout;
-      if (sameLayout(own, shape) || found.some((seen) => sameLayout(seen, shape))) continue;
-      found.push(layout);
+      if (!isLayout(layout)) continue; // (one that is not a layout, whole, is left behind)
+      if (sameLayout(own, layout) || found.some((seen) => sameLayout(seen, layout))) continue;
+      found.push(layout as unknown as Json);
     }
   }
   return found.length ? found : undefined;
+}
+
+/** Is it a CSV layout `whose` can compare: its delimiter, width, header, and as many column names as its width? */
+function isLayout(value: unknown): value is CsvLayout {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const { delimiter, width, header, names } = value as Record<string, unknown>;
+  return typeof delimiter === "string" && typeof width === "number" && typeof header === "boolean"
+    && Array.isArray(names) && names.length === width && names.every((name) => typeof name === "string");
 }
 
 /** Resolve the whole graph before writing. A path entering a cycle never participates in its election. */

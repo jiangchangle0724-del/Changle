@@ -358,7 +358,8 @@ function moveInto(store: Store, keep: string, others: readonly string[]): Whole 
   // (the layout a CSV was read with stays known, when only one of the others had it; every other one, in `layouts`)
   const layout = store.get(keep)?.layout === undefined ? others.map((id) => store.get(id)?.layout).find((kept) => kept !== undefined) : undefined;
   if (layout !== undefined) steps.push(changeStep(store, keep, { layout }));
-  const layouts = layoutsOf(layout ?? store.get(keep)?.layout, [store.get(keep), ...others.map((id) => store.get(id))]);
+  // (the others in the order of their ids, as the reconciling pass takes them: the same list on every device)
+  const layouts = layoutsOf(layout ?? store.get(keep)?.layout, [store.get(keep), ...[...others].sort().map((id) => store.get(id))]);
   if (JSON.stringify(layouts ?? []) !== JSON.stringify(store.get(keep)?.layouts ?? [])) steps.push(changeStep(store, keep, { layouts }));
   const kept = store.get(keep);
   const had = new Set(numbers(kept).filter((n) => n !== kept?.last4));
