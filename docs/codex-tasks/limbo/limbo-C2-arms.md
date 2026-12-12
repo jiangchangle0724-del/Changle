@@ -73,3 +73,18 @@ the inner arms come in, the end figures' outer arms stay out. Put the pictures i
 The commands pass and their output is in the PR, and `docs/briefs/limbo.md` (「定过的事」: the arms rule
 and why; 「还剩什么」 and 「没管的」: take out 一排人张开的手臂互相穿过, keep a line that five or more
 still touch) and `docs/status/limbo.md` (one line) are updated.
+
+## Clarification (2026-12-12, after the first run stopped)
+
+All the way in (tuck 1) still touches for three and four in a row: the figures face 24° off the row
+(`FACE`), so leaning back moves a body toward its right-hand neighbour, and 0.5 m apart or less a tucked
+hand or forearm grazes the neighbour's hip or chest (measured: 0.2 to 0.7 cm at every lean for three,
+0.1 to 0.4 cm for four; for two, 15.5 cm or more). That is accepted: the spacing and the row stay as they
+are, and grazing is far better than an arm through a head. So:
+
+- Measure each arm's room across the figures' own sideways axis (perpendicular to `FACE`), not along
+  world x: side by side, two figures are about 0.91 times the slot gap apart that way.
+- Tests: n = 2: at least 1 cm at every lean and every frame of a pass, as written above. n = 3 and 4: at
+  each lean print the closest, no failure, but every arm that faces a neighbour there must be all the way
+  in (tuck 1, the most it can do). n ≥ 5: print only.
+- The rest as written above; say in the brief that three or more still graze.
