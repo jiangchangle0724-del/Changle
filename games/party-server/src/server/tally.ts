@@ -130,11 +130,6 @@ export function floorOf(s: Scores, difficulty: Difficulty, all = false): Floor {
 }
 
 /**
- * The results of a dance: everyone who sent a beat (`order`: the room's players as they joined;
- * dancers who have left since come after), each through party-base's summarize() over the whole
- * dance (a beat not sent is a beat not moved), the three awards, and the floor's numbers.
- */
-/**
  * Each dancer's dance over the first `through` beats (default: the newest beat anyone has sent), as
  * 分两队比赛 needs it (teams.ts): the score the screens would show for those beats, the share hit,
  * and the share of them since the phone came in.
@@ -180,6 +175,11 @@ export function liveTeams(s: Scores, difficulty: Difficulty, teams: Teams): [num
   return through > 0 ? teamScore(dancedOf(s, difficulty, through), teams).scores : [null, null];
 }
 
+/**
+ * The results of a dance: everyone who sent a beat (`order`: the room's players as they joined;
+ * dancers who have left since come after), each through party-base's summarize() over the whole
+ * dance (a beat not sent is a beat not moved), the three awards, and the floor's numbers.
+ */
 export function resultsOf(s: Scores, order: readonly string[], routineId: string, difficulty: Difficulty, total: number, teams?: Teams): Results {
   const ids = [...order.filter((id) => Object.hasOwn(s.offs, id)), ...Object.keys(s.offs).filter((id) => !order.includes(id))];
   const players: PlayerResult[] = [];
