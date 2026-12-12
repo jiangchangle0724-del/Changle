@@ -214,7 +214,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 
 // ---------- orders ----------
 
-const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id, ref, invited_by, refunded";
+const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id, ref, invited_by, refunded, here_at, here_note";
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual";
 
 const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual) });
@@ -251,6 +251,8 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   giftId: textOrNull(r.gift_id),
   ref: text(r.ref ?? ""),
   invitedBy: textOrNull(r.invited_by),
+  hereAt: numOrNull(r.here_at),
+  hereNote: text(r.here_note ?? ""),
 });
 
 function withLines(orders: Row[], lines: Row[]): Order[] {
@@ -819,6 +821,12 @@ export async function markOrder(db: D1Database, order: Order, mark: { status?: "
     .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, track = ?7, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
     .bind(order.code, order.rev, mark.status ?? order.status, mark.paidAt === undefined ? order.paidAt : mark.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track)
     .run();
+  return done.meta.changes === 1;
+}
+
+/** 我到了: its buyer is at the pickup point, with the line they added. Not a change to the order itself (its rev stays): false when it was cancelled or handed over meanwhile. */
+export async function markHere(db: D1Database, code: string, note: string, now: number): Promise<boolean> {
+  const done = await db.prepare("UPDATE orders SET here_at = ?, here_note = ? WHERE code = ? AND status != 'cancelled' AND picked_at IS NULL AND how = 'pickup'").bind(now, note, code).run();
   return done.meta.changes === 1;
 }
 

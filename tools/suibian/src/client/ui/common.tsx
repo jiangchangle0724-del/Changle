@@ -147,6 +147,24 @@ export function TopBar({ title, vars = {}, home, back, tools, noBack, right, lar
   );
 }
 
+/**
+ * Where the table is, in four steps a child can read at a glance (Steve, 2026-12-12: 简单视觉化流程):
+ * the ones behind it ticked, the one it's on filled. It pops once when the table moves on.
+ */
+export function Steps({ at }: { at: number }) {
+  const names = ["stepGather", "stepCravings", "stepPick", "stepEat"] as const;
+  return (
+    <ol class="steps" aria-label={t("stepsLabel")}>
+      {names.map((k, i) => (
+        <li key={k} class={i < at ? "done" : i === at ? "now" : undefined} aria-current={i === at ? "step" : undefined}>
+          <span class="dot" aria-hidden="true">{i < at ? <Check /> : i + 1}</span>
+          <span class="name">{t(k)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Reserve exactly the space the fixed dock needs, including wrapped English status lines. */
 export function Dock({ children, status }: { children: ComponentChildren; status?: ComponentChildren }) {
   const dock = useRef<HTMLElement>(null);

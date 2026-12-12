@@ -31,6 +31,7 @@
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
 //   POST /tuan/api/orders/<code>/issue        订单有问题: its buyer says what went wrong (x-tail; { kind, items, words, photos }), once, within two weeks of having it (src/engine/issue.ts)
 //   POST /tuan/api/orders/<code>/issue/photos a picture of what went wrong (x-tail), before the problem goes in
+//   POST /tuan/api/orders/<code>/here         我到了: a pickup's buyer is at the pickup point (x-tail; { note }: how to find them), and its shop's phones ring (src/engine/here.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
 //   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
@@ -70,6 +71,7 @@ import { readInviteTerms } from "../engine/invite";
 import { announcedNow, readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
+import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
@@ -83,7 +85,7 @@ import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { actedMessage, byDay, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
@@ -116,6 +118,7 @@ import {
   keepPhoto,
   loadBook,
   markNoticed,
+  markHere,
   markOrder,
   membersOf,
   offerHead,
@@ -1010,6 +1013,37 @@ async function issueMine(req: Request, env: Env, ctx: ExecutionContext | undefin
   await stepped(db, found.order.code, "issue", null, now, issue.kind);
   await afterwards(ctx, tellIssue(env, found.book, found.order, issue, now));
   return json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage, 201);
+}
+
+/**
+ * 我到了: a pickup's buyer is at the pickup point (src/engine/here.ts), with a line on how to find
+ * them if they like. The phones of the shop's people that asked to be told ring at once, helpers'
+ * too; pressed again within two minutes with the same line, they aren't rung again. The order's page again.
+ */
+async function hereMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, CODE_BODY_MAX);
+  if (!input) return refuse("bad");
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const why = hereShut(found.order);
+  if (why) return refuse(why);
+  const note = cleanLine(input.note ?? "", HERE_NOTE_MAX) ?? "";
+  const rings = hereRings(found.order, note, now);
+  if (!(await markHere(db, found.order.code, note, now))) return refuse("busy");
+  const fresh = await reread(db, found.order);
+  if (!fresh) return refuse("notfound");
+  if (rings) {
+    await stepped(db, fresh.order.code, "here", null, now, note);
+    await afterwards(ctx, tellHere(env, fresh.book, fresh.order, now));
+  }
+  return json((await withOwn(db, fresh.book, fresh.order, now)) satisfies OrderPage);
+}
+
+/** 我到了: the phones of a shop's people that asked to be told ring, helpers' too (handing over is theirs as well). */
+async function tellHere(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: hereMessage(sub.lang, book, order) })), now, true);
 }
 
 /** 订单有问题: the phones of a shop's people that asked to be told hear of a problem. */
@@ -1989,6 +2023,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "answers" && post) return answerMine(req, db, b, now);
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
+    if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
     if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }

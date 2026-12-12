@@ -944,6 +944,26 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
 
+## 我到了
+
+A pickup's buyer, at the pickup point, says so with one tap, as a ride app's "I'm here" (Steve's
+"继续", 2026-12-12: `src/engine/here.ts`, `orders.here_at` and `here_note`, `0043_here.sql`).
+
+- **The buyer** (`ui/Here.tsx` on the order's page): the panel shows once the goods can be picked up
+  (a group buy's goods are in; an order from a shop's own goods is confirmed), or while a time it
+  booked is near (two hours either side); never for a delivery, a cancelled order or one in their
+  hands. One big button, and a line on how to find them if they like (40 characters). Pressed, it
+  says the shop knows, how long ago, and lets them say it again after two minutes.
+- **The shop** (`POST /tuan/api/orders/<code>/here`, with the phone's last four as ever): the phones
+  of its people that asked to be told ring at once, helpers' too (`urgency: high`), with who it is and
+  their line; a tap opens the group buy's orders at that order's pickup sheet. Pressed again within
+  two minutes with the same line, nothing rings (the line is kept either way). A step goes in the
+  order's timeline (订单动态) each time it rings.
+- **The list** (`ui/MyOffer.tsx`): a buyer who said so in the last three hours and isn't handed over
+  yet goes to the top, the one who came first first, ringed in green, with how long they've waited
+  and their line; the open page says so with a sound when one comes. Handed over, the order goes back
+  to its place.
+
 ## 订单动态
 
 As Shopify's order timeline (Steve's "继续", 2026-12-10; `src/engine/timeline.ts`, `order_steps`,

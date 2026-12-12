@@ -49,18 +49,15 @@ review by someone who did not write them before merging** (SEC-9).
 
 | File | What it does |
 | --- | --- |
-| `crypto.ts` | The vault key, its wrappers (passphrase, recovery code, passkey), sealing and opening chunks (VAULT-1 to VAULT-3, VAULT-7) |
-| `recovery.ts` | The recovery code: 160 random bits a person can copy by hand, with a check for slips |
-| `passphrase.ts` | How a passphrase is normalized before it makes a key, and the floor it has to clear (VAULT-7). The floor errs both ways on purpose; how often, measured, is in the assessment (1.4) |
+| `crypto.ts` | Sealing and opening chunks with the vault key (VAULT-1 to VAULT-3). The key is made on the device (`draftAccount` in `src/app/door.ts`) and kept by the server sealed with its own key: the account way, D1′ (`docs/moneylens/account-key.md`, `src/server/ways.ts`) |
 | `records.ts` | What is inside a chunk of records, and how two copies of one chunk are merged, record by record and field by field (VAULT-4) |
 | `sync.ts` | `Store`: every record in memory while the vault is open, packed into sealed chunks; the cache on the device and the server as the store sees them; receiving, merging and sending (VAULT-4) |
 | `memory.ts` | A server and a cache in memory. The server is the rule book for the real one, which is not written yet, and what the demo will run on |
 
-`tests/golden.ts` is a vault made once and stored. **Never regenerate it.** If it stops opening,
-the change that broke it would lock real users out of their vaults: the stored format and the
-passphrase normalization can only change with a new version that still reads the old one. (Its
-passphrase wrapper was made a second time before this code was first merged; the file's header
-says why. That was the last time.)
+`tests/golden-format.test.ts` keeps a chunk and an account way made once from invented keys (12 December 2026).
+**Never make them again.** If one stops opening, the change that broke it would lock real users out of their vaults:
+a stored format changes only with a new version that still reads the old one. (It replaces `tests/golden.ts`, a vault
+made with a passphrase, which went with passphrases in C39.)
 
 ## The server's side, so far
 
@@ -104,35 +101,23 @@ knows of every database there is. In `VaultDO.signIn` nothing that waits may com
 `signInHere` has asked the registry; and a method that does a notice's work on an object counts
 it first (`this.noticed++`) and only then does the work (`tests/objects.test.ts`).
 
-`ways.ts` is the ways into a vault as the server keeps them: each wrapper, with what a device
-has to show to be given it. For whoever writes the screens, opening a vault is four requests
-(assessment 1.9):
+`ways.ts` is the way into a vault as the server keeps it: since D1′ (`docs/moneylens/account-key.md`) one, the
+account's, which is the vault key sealed with the server's own key, bound to the account and the vault. The
+passphrase, the recovery code and passkeys were taken out in C39 (12 December 2026); older records still name them
+(devices and records), and the `ways` table keeps its columns. For whoever writes the screens:
 
 ```ts
-const { vault, ways, unlocked } = await post("vault");                 // which vault, which ways in; nothing to open anything with
-const { id, params } = await post("vault/way", { kind: "passphrase" }); // the proof's parameters: check them (isProofParams)
-const proof = await proofOf(vault, params, { kind: "passphrase", passphrase });
-const answer = await post("vault/unlock", { id, proof });               // 200 { wrapper } | 422 wrong-secret { left } | 429 too-many { again }
-const opened = await unlock(answer.wrapper, { kind: "passphrase", passphrase }, vault);
+const { vault, ways, unlocked } = await post("vault"); // which vault, and its way in (kind "account"); nothing to open it with
+const { key } = await post("vault/open", { vault });  // 200 { key } | 404 no-vault | 409 another-vault
 ```
 
-- Making a vault: `createVault(passphrase)`, a `newProof` for each of its two wrappers with that
-  wrapper's secret, then `vault/start` with `{ vault, ways: [{ wrapper, params, proof }, …] }`.
-  The session that made it is unlocked.
-- Passkeys (assessment 1.21): `vault` lists each one with its `credential` and `label`. To open
-  with one, ask the browser for any of them (`askPasskey` in `src/app/passkey.ts`, PRF input
-  `prfInput(vault)`), then `vault/way` with `{ id }` (a passkey is never asked for by kind) and the
-  four steps above with `{ kind: "passkey", prf }`. `vault/add` and `vault/remove` take the proof
-  of the passphrase or of the recovery code, never a passkey's (`proveFor`, `passkeyWay`, `add`
-  and `removePasskey` in `src/app/door.ts`). The server does not check WebAuthn's signature:
-  nothing rests on it.
-- 422 with `left` is a wrong passphrase: say how many tries are left when it is three or fewer.
-  429 with `again` (milliseconds) means wait; say until when. A wrapper that came back and does
-  not open is not a wrong passphrase: the stored ways in were changed (`unlock` says why).
-- Sync answers 423 until the session has unlocked: `HttpRemote.locked`. Ask for the passphrase.
+- Making a vault: `draftAccount()` and `keep` in `src/app/door.ts`, which is `vault/start` with
+  `{ vault, ways: [{ kind: "account", key }] }`. The server seals the key before anything else is done and keeps only
+  that; the session that made it has the vault open. Before the first vault, what is to be agreed to comes first
+  (428 `consent`, CON-1).
+- Sync answers 423 until the session has opened the vault: `HttpRemote.locked`. Open it again (`vault/open`).
 - When the vault locks (fifteen idle minutes, VAULT-3, or the person locks it): drop the key
-  and the wrapper from memory, and tell the server (`vault/lock`). Never keep a wrapper in
-  storage: a wrapper on the device is what the server's count keeps away from guessing.
+  from memory, and tell the server (`vault/lock`). Never keep the key in storage.
 - `sessions` answers each signed-in device with `unlocked` and `opened`. `unlocked` is the
   session's own word that it holds the vault open, and a session is a browser: any of its pages
   can say it locked while another holds the key. `opened` is what the server knows: the
@@ -211,12 +196,10 @@ is back in the app's script (the browser check looks).
 | File | What it does |
 | --- | --- |
 | `web/app/index.html`, `main.tsx` | The one page, and its start |
-| `web/app/ui/App.tsx` | The screens: signed out, a new vault, the recovery code, opening, the open vault and its accounts |
-| `web/app/ui/Devices.tsx` | The devices that are signed in, wrong tries at the passphrase apart from everything else, and what has happened; signing another device out |
-| `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), starting over (without it: erased in seven days), and the notice every signed-in screen shows meanwhile |
+| `web/app/ui/App.tsx` | The screens: signed out, agreeing first, a new vault, the open vault and its accounts |
+| `web/app/ui/Devices.tsx` | The devices that are signed in, what has happened (older records can name a wrong passphrase, shown apart), and signing another device out |
+| `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), and the notice shown while an erasing asked for before C39 still waits |
 | `web/app/ui/Consent.tsx` | Before first use: the five things agreed to, each a box of its own, the documents a tap away, "not for me" for whoever is not in BC or under 19 (CON-1 to CON-6). The texts are `legal/*.md` (drafts for counsel, English authoritative), taken in whole by the build (`web/app/legal.ts`); their hashes are `src/core/consent.ts`, checked against the files by `tests/consent.test.ts`; the record is `src/server/consent.ts`, and `vault/start` waits for it where `CONSENT` is "required" (wrangler.jsonc; assessment 1.22) |
-| `web/app/ui/Passkeys.tsx` | Passkeys, from Privacy and data with the vault open: the list, adding one (the passphrase or the code first, then the passkey on a second tap) and taking one away; opening with one is on the opening screen (`App.tsx`). `src/app/passkey.ts` is what the browser is asked; `addWay` and `removeWay` in `src/server/ways.ts` (assessment 1.21) |
-| `web/app/ui/Secrets.tsx` | A new passphrase or a new recovery code, from Privacy and data with the vault open: either secret typed again stands for the other; a new code is shown before it is sent (`prepareReplace` and `replace` in `src/app/door.ts`, `replaceWay` in `src/server/ways.ts`; assessment 1.20) |
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`) |
 | `web/app/ui/Import.tsx` | Importing a statement: the account, the file, what it leaves open, the columns of a table two readings fit, the preview, saving and sending |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |

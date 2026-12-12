@@ -11,6 +11,7 @@ import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
+import { hereFirst, waitingHere } from "../../engine/here";
 import type { Step } from "../../engine/timeline";
 import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
@@ -88,6 +89,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [see, setSee] = useState<{ code: string; text: string } | null>(null);
   /** the orders there were at the last look (null before the first) */
   const known = useRef<Set<string> | null>(null);
+  // 我到了: when each order's buyer last said they were at the pickup point, as last read (a later one rings)
+  const hereSeen = useRef<Map<string, number> | null>(null);
   const skew = useRef(0);
   const shown = useRef(false);
   useSoundReady();
@@ -115,6 +118,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       const was = known.current;
       const fresh = was ? got.orders.filter((order) => !was.has(order.code) && order.status !== "cancelled").map((order) => order.code) : [];
       known.current = new Set(got.orders.map((order) => order.code));
+      // 我到了: buyers who came to the pickup point since the last reading, the first of them said
+      const seen = hereSeen.current;
+      const arrived = seen ? got.orders.filter((order) => waitingHere(order, got.now) && (order.hereAt ?? 0) > (seen.get(order.code) ?? 0)) : [];
+      hereSeen.current = new Map(got.orders.map((order) => [order.code, order.hereAt ?? 0]));
       setPage(got);
       setTrouble(null);
       if (fresh.length) {
@@ -123,6 +130,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         setToast(text);
         setSee({ code: fresh[0], text });
         ding(fresh.length);
+      } else if (arrived.length) {
+        const text = t("hereToast", { n: arrived[0].seq, name: arrived[0].name });
+        setToast(text);
+        setSee({ code: arrived[0].code, text });
+        ding(1);
       }
     } catch (e) {
       const why = troubleOf(e);
@@ -287,6 +299,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onWeigh={() => setWeighing(order.code)}
       onCancel={helper ? undefined : () => setCancelling(order.code)}
       came={came.has(order.code)}
+      here={waitingHere(order, now) ? { at: order.hereAt ?? now, note: order.hereNote ?? "" } : null}
+      now={now}
       pick={
         bulk && order.status !== "cancelled"
           ? {
@@ -313,7 +327,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         ? order.status === "cancelled"
         : order.status !== "cancelled" && (filter === "all" || (filter === "new" && order.status === "new") || (filter === "unpaid" && order.paidAt === null) || (filter === "unpicked" && order.pickedAt === null))) &&
     (!place || placeKey(order) === place);
-  const listed = page.orders.filter(passes);
+  // (我到了: buyers waiting at the pickup point first, who came first at the top)
+  const listed = hereFirst(page.orders.filter(passes), now);
   // 预约时间: orders that booked a time, the list by time, and the next time still to come with orders to hand over
   const timed = page.orders.some((order) => order.slotAt != null);
   const grouped = timed && (byTime ?? true);
@@ -601,7 +616,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                   </h3>
                   <span class="home-count">{group.orders.length}</span>
                 </li>,
-                ...group.orders.map(cardOf),
+                ...hereFirst(group.orders, now).map(cardOf),
               ])}
             </ul>
           ) : (
@@ -1005,6 +1020,8 @@ function OrderCard({
   onWeigh,
   onCancel,
   came,
+  here,
+  now,
 }: {
   order: Order;
   place: string;
@@ -1037,11 +1054,14 @@ function OrderCard({
   onCancel?: () => void;
   /** it came in while the page was open (ringed until it's confirmed) */
   came: boolean;
+  /** 我到了: its buyer is waiting at the pickup point: since when, and the line they added; or null */
+  here: { at: number; note: string } | null;
+  now: number;
 }) {
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
   return (
-    <li id={`order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}`} data-came={came && order.status === "new" ? "" : undefined}>
+    <li id={`order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}${here ? " order-waiting" : ""}`} data-came={came && order.status === "new" ? "" : undefined}>
       <div class={pick ? "order-head order-head-pick" : "order-head"}>
         {pick && (
           <label class="cust-pick order-pick">
@@ -1054,6 +1074,12 @@ function OrderCard({
         <span class="order-n">{order.seq}</span>
         <div class="order-who">
           <strong>{order.name}</strong>
+          {here && (
+            <span class="order-here">
+              <span class="here-dot" aria-hidden="true" />
+              {now - here.at < 60_000 ? t("hereBadgeJust") : t("hereBadge", { n: Math.floor((now - here.at) / 60_000) })}
+            </span>
+          )}
           {repeat > 0 && <span class="order-again">{t("repeatBuyer", { n: repeat + 1 })}</span>}
           {joined && <span class="order-again">{t("joinedBy", { name: joined })}</span>}
           {brought > 0 && <span class="order-again">{t("brought", { n: brought })}</span>}
@@ -1073,6 +1099,8 @@ function OrderCard({
         </div>
         <span class={`chip${gone ? " chip-bad" : order.status === "confirmed" ? " chip-good" : " chip-new"}`}>{t(gone ? "statusCancelled" : order.status === "confirmed" ? "doneConfirm" : "statFresh")}</span>
       </div>
+      {/* 我到了: how its buyer said to find them */}
+      {here?.note && <p class="order-here-note">{here.note}</p>}
 
       <div class="row">
         <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: order.name, phone: phoneText(order.phone) })}>
@@ -1223,6 +1251,8 @@ function stepWords(step: Step, post: boolean): string {
       return t("stepSettled", { name });
     case "reviewed":
       return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: step.note }) : t("stepReviewedPlain");
+    case "here":
+      return step.note ? t("stepHereNote", { note: step.note }) : t("stepHere");
   }
 }
 

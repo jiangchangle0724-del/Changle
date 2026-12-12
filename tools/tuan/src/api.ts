@@ -648,13 +648,15 @@ export interface BuyerOrder {
   lines: (OrderLine & { amount: number })[];
   /** 预约时间: the time booked, or null */
   slot: { at: number; end: number } | null;
+  /** 我到了 (src/engine/here.ts): when its buyer said they were at the pickup point, or null */
+  here: number | null;
   /** 拼单: its public name, for the link that invites friends */
   ref?: string;
 }
 
 export interface OrderPage {
   order: BuyerOrder;
-  offer: { id: string; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
+  offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "invite">;
   point: PickupPoint | null;
   rule: DeliveryRule | null;
