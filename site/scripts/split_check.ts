@@ -789,9 +789,9 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.locator(".split-photo-tile img").waitFor();
     await shot("16d-photos");
     await page.locator(".split-photo-tile").first().click();
-    await page.locator(".split-photo-whole img").waitFor();
+    await page.locator(".split-view img").waitFor();
     await shot("16e-photo-whole");
-    const whole = (await page.locator(".split-photo-whole img").evaluate((img) => [(img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight])) as number[];
+    const whole = (await page.locator(".split-view img").evaluate((img) => [(img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight])) as number[];
     ok(whole.join("x") === "1200x1600", `${lang} ${width}x${height}: a camera's photo of a receipt goes 1600 on its long side (${whole.join("x")})`);
     await page.keyboard.press("Escape");
     await page.locator(".split-photo-tile").first().waitFor();
@@ -1370,6 +1370,163 @@ const amounts = async (page: Page) => (await page.locator(".split-row-amount").a
 
 // ---------- photos: receipt photos, part of behave (and alone: `photos`) ----------
 /** Receipt photos: made smaller and kept on the server, on a friend's phone too; taken off, changed back; what can't go, and why. */
+/**
+ * The viewer (PhotoView.tsx), on an expense with ten photos and their sheet open: a photo opens whole
+ * above the sheet; two taps zoom in about where they land and two more go back; two fingers zoom and
+ * the photo stays under them; zoomed, one finger moves it, rubber past its edge, settling inside; a
+ * swipe across goes to the next photo, the first one won't go back past itself; a swipe down closes
+ * it (the sheet under it never moved), and the focus is on its tile again; Esc closes it; axe; with
+ * less motion two taps zoom at once.
+ */
+async function photoView(pa: Page) {
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const f = await fingers(pa);
+  const view = async () => (await pa.evaluate(`(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector(".split-view-content")).transform); return { s: m.a, x: m.e, y: m.f }; })()`)) as { s: number; x: number; y: number };
+  const near = (a: number, b: number, by = 1.5) => Math.abs(a - b) <= by;
+  const said = () => pa.locator(".split-view-bar > span").textContent();
+  const tap = async (x: number, y: number) => {
+    await f.down(0, x, y);
+    await nap(30);
+    await f.up(0);
+  };
+  const drag = async (id: number, from: [number, number], to: [number, number], steps = 6, ms = 16) => {
+    await f.down(id, ...from);
+    for (let i = 1; i <= steps; i++) {
+      await nap(ms);
+      await f.move(id, from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+    }
+  };
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  await nap(400);
+  const fr = (await pa.locator(".split-view-frame").boundingBox())!;
+  const [cx, cy] = [fr.x + fr.width / 2, fr.y + fr.height / 2];
+  const v0 = await view();
+  ok(near(v0.s, 1, 0.001) && near(v0.x, 0) && near(v0.y, 0) && (await said()) === "1 / 10" && (await pa.locator("dialog.split-view[open]").count()) === 1, `a tile opens its photo whole, above the sheet, fitted (${JSON.stringify(v0)}), 1 / 10`);
+
+  // two taps: 2.5 times, the point under the finger stays put; two more: back
+  await tap(cx + 40, cy + 40);
+  await nap(80);
+  await tap(cx + 40, cy + 40);
+  await nap(900);
+  let v = await view();
+  ok(near(v.s, 2.5, 0.01) && near(v.x, -60, 2) && near(v.y, -60, 2), `two taps 40px right of and below the middle: zoomed 2.5 times about them (${v.s.toFixed(2)}, ${v.x.toFixed(1)}, ${v.y.toFixed(1)})`);
+  await tap(cx, cy);
+  await nap(80);
+  await tap(cx, cy);
+  await nap(900);
+  v = await view();
+  ok(near(v.s, 1, 0.01) && near(v.x, 0) && near(v.y, 0), `two taps again: fitted again (${v.s.toFixed(2)})`);
+  await tap(cx, cy);
+  await nap(500);
+  ok(near((await view()).s, 1, 0.001), "one tap alone: nothing");
+
+  // two fingers: from 60px apart to 180px, three times as big, and still 3 once they lift
+  await f.down(0, cx - 30, cy);
+  await f.down(1, cx + 30, cy);
+  for (let i = 1; i <= 6; i++) {
+    await nap(16);
+    await f.move(0, cx - 30 - i * 10, cy);
+    await f.move(1, cx + 30 + i * 10, cy);
+  }
+  await nap(50);
+  const pinched = await view();
+  await f.up(1);
+  await f.up(0);
+  await nap(900);
+  v = await view();
+  ok(near(pinched.s, 3, 0.05) && near(v.s, pinched.s, 0.02) && near(v.x, 0, 3) && near(v.y, 0, 3), `two fingers spread three times as far: three times as big under them (${pinched.s.toFixed(2)}), and so it stays (${v.s.toFixed(2)})`);
+
+  // zoomed, one finger moves it; past its edge, less than the finger; let go, at its edge
+  await drag(0, [cx, cy], [cx - 100, cy]);
+  await nap(50);
+  const moved = await view();
+  await f.up(0);
+  await nap(900);
+  ok(near(moved.x, v.x - 100, 3), `zoomed, a finger 100px left moves it 100px (${(moved.x - v.x).toFixed(1)})`);
+  // (twice 360px to the right: the second goes past its edge)
+  await drag(0, [cx - 180, cy], [cx + 180, cy], 10, 16);
+  await f.up(0);
+  await nap(1000);
+  const before = await view();
+  // (its edge: how much wider the photo, at this size, is than the frame, each side)
+  const edge = (before.s * ((await pa.locator(".split-view img").evaluate((i) => parseFloat((i as HTMLImageElement).style.width))) as number) - fr.width) / 2;
+  await drag(0, [cx - 180, cy], [cx + 180, cy], 10, 16);
+  await nap(50);
+  const over = await view();
+  await f.up(0);
+  await nap(1000);
+  const back = await view();
+  ok(before.x + 360 > edge + 20 && over.x > edge && over.x < before.x + 340 && near(back.x, edge, 2), `dragged past its edge (${edge.toFixed(0)}), it goes on less than the finger (${over.x.toFixed(0)}, not ${(before.x + 360).toFixed(0)}); let go, at its edge (${back.x.toFixed(1)})`);
+
+  // two fingers pinched together past fitted: let go, fitted
+  await f.down(0, cx - 90, cy);
+  await f.down(1, cx + 90, cy);
+  for (let i = 1; i <= 8; i++) {
+    await nap(16);
+    await f.move(0, cx - 90 + i * 10, cy);
+    await f.move(1, cx + 90 - i * 10, cy);
+  }
+  await nap(50);
+  const small = await view();
+  await f.up(1);
+  await f.up(0);
+  await nap(1000);
+  v = await view();
+  ok(small.s < 1 && small.s > 0.5 && near(v.s, 1, 0.01) && near(v.x, 0) && near(v.y, 0), `pinched smaller than fitted, it gives a little (${small.s.toFixed(2)}); let go, fitted again`);
+
+  // across: the next photo; the first one goes no further back
+  await drag(0, [cx + 100, cy], [cx - 60, cy], 3, 16);
+  await f.up(0);
+  await nap(900);
+  ok((await said()) === "2 / 10" && near((await view()).x, 0), `thrown left: the second photo, in the middle (${await said()})`);
+  await drag(0, [cx - 100, cy], [cx + 60, cy], 3, 16);
+  await f.up(0);
+  await nap(900);
+  ok((await said()) === "1 / 10", `thrown right: the first again (${await said()})`);
+  await drag(0, [cx - 100, cy], [cx + 100, cy], 8, 16);
+  await nap(50);
+  const held = await view();
+  await f.up(0);
+  await nap(900);
+  ok((await said()) === "1 / 10" && held.x > 0 && held.x < 100 && near((await view()).x, 0), `the first one, dragged right 200px: it gives less (${held.x.toFixed(0)}), and stays`);
+
+  // down: it closes; the sheet under it never moved; the focus is on its tile
+  await drag(0, [cx, cy - 100], [cx, cy + 150], 6, 16);
+  await nap(50);
+  const going = await view();
+  await f.up(0);
+  await nap(1000);
+  const tile = (await pa.evaluate(`document.activeElement === document.querySelector("dialog[open] .split-photo-tile")`)) as boolean;
+  const sheet = (await pa.evaluate(`(() => { const d = document.querySelector("dialog.ui-sheet[open]"); return d && !d.classList.contains("split-sheet-held") && getComputedStyle(d).translate === "none"; })()`)) as boolean;
+  ok(going.y > 100 && going.s < 1 && (await pa.locator("dialog.split-view[open]").count()) === 0 && tile && sheet, `pulled down it follows (${going.y.toFixed(0)}px, ${going.s.toFixed(2)}), let go it closes; the sheet under it didn't move, and the focus is on the photo's tile`);
+
+  // Esc closes it; axe on it
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  await nap(400);
+  await pa.screenshot({ path: join(out, "photo-view-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).include(".split-view").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((x) => x.nodes.map((n) => `${x.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `a photo whole: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await pa.keyboard.press("Escape");
+  await nap(500);
+  ok((await pa.locator("dialog.split-view[open]").count()) === 0 && (await pa.locator("dialog.ui-sheet[open]").count()) === 1, "Esc closes the photo, and only the photo");
+
+  // with less motion: two taps zoom at once
+  await pa.emulateMedia({ reducedMotion: "reduce" });
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  await nap(400);
+  await tap(cx, cy);
+  await nap(80);
+  await tap(cx, cy);
+  await nap(40);
+  ok(near((await view()).s, 2.5, 0.01), `with less motion, two taps: zoomed at once (${(await view()).s.toFixed(2)})`);
+  await pa.keyboard.press("Escape");
+  await nap(400);
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 async function photos() {
   const until = async (check: () => Promise<boolean>, ms = 10_000) => {
     for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) if (await check()) return true;
@@ -1585,12 +1742,13 @@ async function photos() {
   await pa.locator(".split-photo-button").click();
   await sheetNote(pa).filter({ hasText: t("photoMax") }).waitFor();
   ok((await pa.locator("dialog[open] .split-photos-foot .ui-button").count()) === 0 && (await pa.locator("dialog[open] .split-photo-tile").count()) === 10, "ten on an expense: the sheet says that is the most, and has no button for more");
+  await photoView(pa);
   // the back button: the photo, then the sheet, then 记一笔, each closed in turn
   await pa.locator("dialog[open] .split-photo-tile").first().click();
-  await pa.locator(".split-photo-whole img").waitFor();
+  await pa.locator(".split-view img").waitFor();
   await pa.goBack();
   await pa.locator("dialog[open] .split-photo-tile").first().waitFor();
-  ok((await pa.locator(".split-photo-whole img").isVisible()) === false, "back on a photo seen whole: the sheet of photos again");
+  ok((await pa.locator(".split-view img").isVisible()) === false, "back on a photo seen whole: the sheet of photos again");
   await pa.goBack();
   await closed(pa);
   ok(await pa.locator(".split-keys").isVisible(), "back again: the sheet closes, 记一笔 stays");
