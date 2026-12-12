@@ -205,6 +205,22 @@ export const TRUTHS: Prompt[] = [
   extreme("你有没有假装喜欢过一个人？为了什么？", "Have you ever faked being into someone? What for?"),
   extreme("你吃过最大的一次醋，是因为谁、为了什么？", "When were you the most jealous you've ever been, and over who?"),
   extreme("你在约会时说过最假的一句话是什么？", "What's the fakest thing you've ever said on a date?"),
+  // 特辣, second batch (2026-12-12)
+  extreme("说一件你做过、到现在只有一个人知道的事。", "Tell us something you did that only one person knows about."),
+  extreme("你有没有在约会的时候，心里一直在想另一个人？想的是谁？", "Have you ever been on a date while thinking about someone else the whole time? Who was it?"),
+  extreme("你偷偷嫉妒过在座的谁？嫉妒 TA 什么？", "Who here have you secretly been jealous of, and what for?"),
+  extreme("要是在座的人能随便翻你手机里的一个 App，你最怕哪个？为什么？", "If everyone here could go through one app on your phone, which would you dread most, and why?"),
+  extreme("你有没有差一点出轨过？最后是什么拦住了你？", "Have you ever come close to cheating? What stopped you?"),
+  extreme("你在感情里做过最渣的一件事是什么？对方到现在知道吗？", "What's the worst thing you've ever done to someone you were seeing, and do they know to this day?"),
+  extreme("和人过夜以后，第二天早上最尴尬的一次是什么样？", "What's the most awkward morning after you've ever had?"),
+  extreme("你最想对前任说、却一直没说出口的话是什么？现在说。", "What have you always wanted to say to an ex but never did? Say it now."),
+  extreme("你偷过最贵的东西是什么？现在还在你手上吗？", "What's the most expensive thing you've ever stolen, and do you still have it?"),
+  extreme("你追一个人花过最多的钱是多少？最后追到手了吗？", "What's the most money you've spent chasing someone, and did you get them in the end?"),
+  extreme("你经历过最难看的一次分手是什么样？", "What's the ugliest breakup you've ever been through?"),
+  extreme("你有没有为了一个暗恋的人，和好朋友闹翻过？", "Have you ever fallen out with a close friend over someone you had a crush on?"),
+  extreme("你最想对在座谁说一声对不起？为什么？", "Who here do you most owe an apology, and what for?"),
+  extreme("你有没有为了得到一样东西，讨好过一个你受不了的人？", "Have you ever sucked up to someone you couldn't stand to get something you wanted?"),
+  extreme("你做过最虚荣的一件事是什么？", "What's the vainest thing you've ever done?"),
 ];
 
 export const DARES: Prompt[] = [
@@ -349,6 +365,19 @@ export const DARES: Prompt[] = [
   extreme("给一个愿意的人涂一次口红（或者润唇膏），涂出界你认罚。", "Put lipstick (or lip balm) on someone who's up for it. Go outside the lines and you take the penalty."),
   extreme("演一遍你喝醉以后（或者假装喝醉）撩人的样子，三十秒。", "Show everyone how you flirt when you're drunk (or how you would). Thirty seconds."),
   extreme("抱住一个愿意的人，一直抱到下一次瓶子停下来。", "Hold someone who's up for it in a hug until the bottle next stops spinning."),
+  // 特辣, second batch (2026-12-12)
+  extreme("让一个愿意的人亲一下你的脖子，或者只是假装亲，由 TA 决定。", "Let someone who's up for it kiss your neck, or just pretend to. Their call."),
+  extreme("和一个愿意的人跳十秒探戈，最后把 TA 往后放倒做个下腰。没把握就别挑人，直接认罚。", "Tango with someone who's up for it for ten seconds and finish by dipping them. Not sure you can? Take the penalty before you pick anyone."),
+  extreme("牵起一个愿意的人的手，用最慢的速度从指尖一路吻到手腕，到手腕为止。", "Take the hand of someone who's up for it and kiss your way from their fingertips to their wrist, as slowly as you can. The wrist is where it stops."),
+  extreme("大家当面用桌上吃的东西（不放饮料）给你调一勺“黑暗料理”，你一口吃掉。先说你对什么过敏、不吃什么，每样你都能喊停。", "Right in front of you, the table mixes a spoonful of “mystery food” from the food here (no drinks), and you eat it in one go. Name your allergies and what you don't eat first; you can veto anything."),
+  extreme("挑一个愿意的人，用最慢、最撩的方式解开 TA 外套（或者袖口）上的一颗扣子，再扣好，全程看着 TA。", "Pick someone who's up for it and, as slowly and seductively as you can, undo one button on their jacket (or cuff), then do it back up, eyes on theirs the whole time."),
+  extreme("和一个愿意的人背对背站好，大家问三个关于你们俩的问题（比如“谁更会撩”），你们同时指答案；对不上一题，你认罚。", "Stand back to back with someone who's up for it. The table asks three questions about you two (like “Who's the bigger flirt?”) and you both point at once. One mismatch and you take the penalty."),
+  extreme("让一个愿意的人轻轻咬一下你的耳垂（戴耳环先摘），然后老实说心动了没有。", "Let someone who's up for it give your earlobe a gentle bite (earrings out first), then admit whether your heart skipped."),
+  extreme("当着大家，演一段你被甩时的样子，演到有人心疼你为止，最多一分钟。", "Act out what you were like when you got dumped, until someone here feels sorry for you. One minute, max."),
+  extreme("让一个愿意的人把一块冰从你后背的衣领放进去，你不许出声，出声了你认罚。", "Let someone who's up for it drop an ice cube down the back of your collar. Not a sound; make one and you take the penalty."),
+  extreme("用你最诚恳的语气，对一个愿意的人说“我们分手吧”，TA 有三十秒挽留你，你心软了就认罚。", "In your most sincere voice, tell someone who's up for it “I think we should break up.” They get thirty seconds to win you back; cave and you take the penalty."),
+  extreme("找一个愿意的人跟你搭戏，把你最近一次心动的场面演出来：在哪儿、说了什么、你心里怎么想的，一分钟。", "With someone who's up for it as your scene partner, act out the last time your heart skipped for someone: where you were, what was said, what went through your head. One minute."),
+  extreme("让一个愿意的人握住你的手腕当“测谎仪”，大家问你三个关于感情的问题。TA 判你说谎两次，你认罚。", "Someone who's up for it holds your wrist as your “lie detector” while the table asks you three questions about your love life. If they call you a liar twice, you take the penalty."),
 ];
 
 /**
@@ -446,6 +475,15 @@ export const SECRETS: Prompt[] = [
   extreme("在座谁最可能让你今晚心动到睡不着？", "Who here is most likely to keep you up tonight?"),
   extreme("在座谁最可能梦到过和你亲热？", "Who here has most likely dreamed about hooking up with you?"),
   extreme("在座谁最可能已经在心里给你打过分？", "Who here has most likely already rated you in their head?"),
+  // 特辣, second batch (2026-12-12)
+  extreme("在座谁最可能在这局结束后和你单独待着？", "Who here is most likely to stay behind with you once the game's over?"),
+  extreme("在座谁最能让你在感情里破例？", "Who here could make you break your own dating rules?"),
+  extreme("在座谁的嘴唇看起来最适合接吻？", "Who here has the most kissable lips?"),
+  extreme("在座你最愿意当谁的备胎？", "Who here would you happily be a backup for?"),
+  extreme("在座你最可能和谁躲进洗手间亲上？", "Who here are you most likely to end up making out with in the bathroom?"),
+  extreme("在座谁最可能和你亲热完，第二天装作不认识你？", "Who here is most likely to hook up with you and act like they don't know you the next day?"),
+  extreme("在座谁最可能成为你下一个暧昧对象？", "Who here is most likely to be your next situationship?"),
+  extreme("在座谁最可能让你做出今晚会后悔的事？", "Who here is most likely to get you to do something tonight you'll regret?"),
 ];
 
 /**
