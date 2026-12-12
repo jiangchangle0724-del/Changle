@@ -99,6 +99,8 @@ export type Book = {
   hints?: readonly Hint[];
   /** The ids of the user's credit card accounts: what tells a payment to a card (step 5). Left out, none is told. */
   cards?: ReadonlySet<string>;
+  /** Resolve the other leg by transaction id for a kept move. */
+  pairedAccount?: (id: string) => string | undefined;
   /** Has the user turned AI suggestions on? Off, a stored suggestion is not used. */
   ai?: boolean;
 };
@@ -208,7 +210,11 @@ export function classify(t: Classifiable, book: Book): Classified {
   const merchant = alias?.name ?? entry?.name;
   const named = merchant ? { merchant } : {};
   if (t.category !== undefined && known.has(t.category)) return { category: t.category, source: "user", ...named };
-  if (t.pair !== undefined) return { category: t.pairKind === "card-payment" ? CARD_PAYMENT : TRANSFER, source: "pair", by: t.pair, ...named };
+  if (t.pair !== undefined) {
+    const other = book.pairedAccount?.(t.pair);
+    const card = other === undefined ? t.pairKind === "card-payment" : book.cards?.has(t.account) || book.cards?.has(other);
+    return { category: card ? CARD_PAYMENT : TRANSFER, source: "pair", by: t.pair, ...named };
+  }
   for (const rule of book.rules) {
     if (known.has(rule.category) && ruleMatches(rule, t, hay)) return { category: rule.category, source: "rule", by: rule.id, ...named };
   }
