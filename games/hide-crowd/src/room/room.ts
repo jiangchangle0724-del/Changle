@@ -12,7 +12,7 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   SCORE_TO_WIN,
-  SIMULATION_STEP_MS,
+  INPUT_STALE_MS,
   STALLS,
   advanceMatch,
   characterForOwner,
@@ -49,8 +49,6 @@ import type { AvatarView, ClientMsg, EventView, Lang, Role, RoomInfo, RoomView, 
 const ROOM_TTL_MS = 3 * 60 * 60_000;
 /** a room nobody ever came into is let go sooner */
 const EMPTY_TTL_MS = 30 * 60_000;
-/** a held stick is resent at least every 150 ms; older than this, the body brakes */
-const INPUT_STALE_MS = SIMULATION_STEP_MS * 5;
 /** How long a room opened from a changle.ca table keeps the host role for the table's host. */
 export const HOST_HOLD = 90_000;
 /** How long a host who drops off (a reload, a tunnel) stays the host. */

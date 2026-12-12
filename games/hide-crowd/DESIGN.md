@@ -874,7 +874,16 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 * **A round fetches about 0.6 MB of art**: the people (once) and one 3D set (only the arena being
   played); the floor is drawn on the phone. The lobby's three pictures are 42 KB.
 * **The frame-rate budget** (`renderQuality.ts`) measures every second and lowers the pixel density
-  (2.25, 1.6, 1.15) when frames run slow; real-time shadows are off. Each person is one skinned body
+  (2.25, 1.6, 1.15) when frames run slow, and with it the key light's shadow map; at the lowest the
+  shadows are redrawn every other frame and the big screen's glow goes. Each quality also has a pixel
+  budget (2.2, 1.5 and 1 million pixels): a bigger picture is drawn at a lower density and scaled up,
+  the words over it staying sharp. Measured on Steve's computer (2026-12-12, built-in laptop
+  graphics, the big screen's page): about 6 ms a frame and 6 ms more for every million pixels, so a
+  density cap alone never helped a big screen (its density is 1): a 4K television ran at about 17
+  frames a second, an ultrawide monitor at 30, at the lowest quality. A step up taken straight back
+  within six seconds doubles the wait before the next try (5 up to 80 s), so a screen on the edge
+  settles instead of going up and down with a hitch each time. The big screen asks for the
+  computer's stronger graphics chip where it has one (`high-performance`). Each person is one skinned body
   (about 2,600 faces, 23 bones, skinned on the graphics chip) with their hair, bag and eyes in it: one
   draw each, so a whole round is about 36 to 62 draws (it was 101 to 115; the night market, with its
   lights and stalls, is the most). `?fps=1` on a room's address shows
@@ -894,15 +903,29 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   hundredths): about 2 KB a frame, compressed on the way (the WebSocket's permessage-deflate).
 * **Between frames, nothing waits for the network** (Steve, 2026-12-04: lag and stutter with
   several phones; `src/client/predict.ts`). Frames come unevenly over the air, so each is placed by
-  when the room made it (`Room.tsx`: its clock less the quickest frame's trip), not when it came, and
-  every body moves on from it at the speed it had (`coast`, at most 200 ms): a late frame no longer
-  stops the crowd and then jumps it. A phone's own body is drawn a round trip further on, by the
-  stick as it actually moved since the room last heard it (`ahead`, the room's own steering, at most
-  350 ms): it starts, stops and turns with the thumb, not a round trip later. The round trip is the
-  quickest of the last six pings (one every 2 s, answered by the room without waking it,
-  `setWebSocketAutoResponse`). A punch winds up on its own phone at once and the room's frames take
-  over when they come; a stick that moves after a quiet moment goes out at once, not on the next
-  50 ms beat. `?fps=1` shows the round trip and how late the latest frames came (往返, 晚到).
+  when the room made it (`clock.ts`: the room's clock less the quickest frame's trip of the last two
+  seconds; when that quickest frame drops out, the reading slips 10 ms a second, never in one go),
+  not when it came, and every body moves on from it at the speed it had (`coast`, at most 200 ms): a
+  late frame no longer stops the crowd and then jumps it. A phone's own body is drawn a round trip
+  further on (`ahead`): the room's own 50 ms steps replayed on the room's beat, each by the stick
+  this phone had sent by the step's end (a stick the room stopped hearing for 250 ms let go, as the
+  room lets it go), and only the step under way by the stick as it is; at most 350 ms on from the
+  frame, then the body waits for the next. It starts, stops and turns with the thumb, not a round
+  trip later, and lands where the room will have it (in the tests, within 0.06 of the floor's 100
+  units, where it was within 0.65). The picture carries every body on at its speed between frames and
+  eases only what the next frame corrects, so a body walking steadily is drawn where it is, not an
+  easing's length behind; after a long gap (back from the background) everyone is put straight where
+  they are. A passer-by walking off at a round's end goes on past the floor's side, out of the
+  picture (it was held at the edge, walking on the spot). The line (`net.ts`): one ping at a time
+  every 2 s (answered by the room without waking it, `setWebSocketAutoResponse`), the round trip the
+  quickest of the last six and measured afresh on every new line; an open line that brings nothing
+  for 6.5 s while the page is shown is given up and opened again; the room's no (4004) is final.
+  The stick counts as sent only when it went out, and goes out again when the line is back; any
+  tilt of it is resent every 150 ms; the controls come up and go with it let go. A punch winds up on
+  its own phone at once only when the room will take it (ready, not knocked down, the line up), and
+  the room's frames take over when they come. `?fps=1` shows the round trip and how late the latest
+  frames came (往返, 晚到). A second opinion on all this came from GPT (2026-12-12, the brief has what
+  was taken and what wasn't).
 
 ## What a design change has to keep
 

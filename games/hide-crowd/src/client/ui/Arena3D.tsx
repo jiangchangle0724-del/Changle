@@ -10,7 +10,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, type FloorBox, type ScreenMargins } from "../camera";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
-import { ahead, AHEAD_MS, coast, COAST_MS } from "../predict";
+import { drawn } from "../predict";
 import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PUNCH_WINDUP_MS, STALLS, stallAt } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
@@ -161,6 +161,8 @@ interface Palette {
 }
 
 const MAX_CHARACTERS = 26;
+/** a frame this long after the last (back from the background, a long stall): every body is put straight where it is */
+const SNAP_AFTER_MS = 400;
 // (the rules' floor in scene units, SCENE_PER_WORLD, is the people's too: people.ts)
 const sceneX = (x: number) => (x - ARENA.width / 2) * SCENE_PER_WORLD;
 const sceneZ = (y: number) => (y - ARENA.height / 2) * SCENE_PER_WORLD;
@@ -1056,13 +1058,16 @@ export function Arena3D(props: Props) {
     let resizeObserver: ResizeObserver | undefined;
     let lost = false;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
+      // (a big screen is plugged in: where a computer has a stronger graphics chip, it's asked for)
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: props.bigScreen ? "high-performance" : "low-power" });
     } catch {
       setSupported(false);
       return;
     }
     let qualityState = { ...INITIAL_RENDER_QUALITY };
-    renderer.setPixelRatio(pixelRatioForQuality(window.devicePixelRatio || 1, qualityState.level));
+    /** the picture's density: the device's, within the quality's cap and its pixel budget for this canvas */
+    const density = () => pixelRatioForQuality(window.devicePixelRatio || 1, qualityState.level, canvas.clientWidth, canvas.clientHeight);
+    renderer.setPixelRatio(density());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -1384,6 +1389,8 @@ export function Arena3D(props: Props) {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (width < 1 || height < 1) return;
+      // (the pixel budget goes by the canvas's size: a bigger picture is drawn at a lower density)
+      renderer.setPixelRatio(density());
       renderer.setSize(width, height, false);
       if (composer) {
         // (never more than a 1080p picture through the glow: a 4K screen's would be a quarter of a
@@ -1438,11 +1445,13 @@ export function Arena3D(props: Props) {
     const ownPose = (pose: Pose, now: number): Pose => {
       const at = punchAt.current;
       if (!at || punchShown === at) return pose;
+      // (knocked down meanwhile, the room's frame shows it: the punch is over, and isn't wound up again after)
       if (pose === "windup" || pose === "punch" || pose === "stunned") {
         punchShown = at;
         return pose;
       }
-      return (pose === "idle" || pose === "walk") && now - at < PUNCH_WINDUP_MS + lead.current + 150 ? "windup" : pose;
+      // (from a dance or a blend too: the rules take a punch from any of them)
+      return now - at < PUNCH_WINDUP_MS + lead.current + 150 ? "windup" : pose;
     };
     // what each body's face and head react to (people.ts): the bangs of the last moment or so, the
     // fireworks overhead, the horn or the gong to watch. Worked out from where a body is, the same for all.
@@ -1480,6 +1489,9 @@ export function Arena3D(props: Props) {
       const workStartedAt = performance.now();
       const frameMs = previous ? time - previous : 16;
       const delta = Math.min(50, frameMs);
+      // back from the background, or after a long stall: every body is put straight where it is, where
+      // it used to slide there across the floor for half a second (a second opinion from GPT, 2026-12-12)
+      const snap = !previous || frameMs > SNAP_AFTER_MS;
       previous = time;
       if (fpsStartedAt === 0) fpsStartedAt = time;
       fpsSamples++;
@@ -1492,7 +1504,6 @@ export function Arena3D(props: Props) {
         const previousQuality = qualityState.level;
         qualityState = observeRenderQuality(qualityState, p95);
         if (qualityState.level !== previousQuality) {
-          renderer.setPixelRatio(pixelRatioForQuality(window.devicePixelRatio || 1, qualityState.level));
           sizeShadows(qualityState.level);
           // (the glow goes when the big screen's chip can't keep up, and comes back when it can)
           glowing = qualityState.level !== "efficient";
@@ -1640,9 +1651,9 @@ export function Arena3D(props: Props) {
       // everyone else moves on from the latest frame at the speed they had, and this phone's body on by
       // its stick, a round trip further (predict.ts); a replay plays its own frames as they come
       const wallNow = Date.now();
-      const sinceFrame = Math.max(0, wallNow - receivedAt.current);
-      const coastMs = replay ? 0 : Math.min(COAST_MS, sinceFrame);
-      const aheadMs = Math.min(AHEAD_MS, sinceFrame + lead.current);
+      // (a body is carried on at its speed between frames, and only what the next frame corrects is
+      // eased: a body walking steadily is drawn where it is, not an easing's length behind it)
+      const carry = reduced || frozen ? 0 : ((delta * pace) / 1000) * SCENE_PER_WORLD;
       const clock = reduced ? 0 : time / 1000;
       let localVisual: Visual | undefined;
       let winnerVisual: Visual | undefined;
@@ -1657,29 +1668,21 @@ export function Arena3D(props: Props) {
           if (people[index]) people[index].root.visible = false;
           continue;
         }
-        let worldX = avatar.x;
-        let worldY = avatar.y;
-        let velocityX = avatar.vx;
-        let velocityY = avatar.vy;
+        // (no guessing ahead while stunned, the rules ignore the stick then, nor once the round is over,
+        // nor in a replay)
+        const mine = !!avatar.me && !replay;
+        const on = drawn(avatar, mine, avatar.p === "stunned" || over || !!replay, receivedAt.current, wallNow, lead.current, maxSpeed.current, drift.current);
+        const worldX = on.x;
+        const worldY = on.y;
+        const velocityX = on.vx;
+        const velocityY = on.vy;
         let facing = avatar.f;
         let pose = avatar.p;
-        // (no guessing ahead while stunned, the rules ignore the stick then, nor once the round is over)
-        if (avatar.me && avatar.p !== "stunned" && !over && !replay) {
-          const on = ahead(avatar, aheadMs, wallNow, maxSpeed.current, drift.current);
-          worldX = on.x;
-          worldY = on.y;
-          velocityX = on.vx;
-          velocityY = on.vy;
+        if (mine && !over) {
           // (it faces the way it goes now, as the rules will turn it, not the way the room last saw)
-          if (Math.hypot(on.vx, on.vy) > 0.65) facing = Math.atan2(on.vy, on.vx);
+          if (avatar.p !== "stunned" && Math.hypot(on.vx, on.vy) > 0.65) facing = Math.atan2(on.vy, on.vx);
           pose = ownPose(avatar.p, wallNow);
-        } else if (coastMs > 0 && avatar.p !== "stunned" && !over) {
-          const on = coast(avatar, coastMs);
-          worldX = on.x;
-          worldY = on.y;
         }
-        worldX = Math.max(ARENA.marginX, Math.min(ARENA.width - ARENA.marginX, worldX));
-        worldY = Math.max(ARENA.marginY, Math.min(ARENA.height - ARENA.marginY, worldY));
         const targetX = sceneX(worldX);
         const targetZ = sceneZ(worldY);
         // how fast the legs go: over the floor under the feet (the transit hall's walkway carries everyone on
@@ -1696,6 +1699,13 @@ export function Arena3D(props: Props) {
           pose,
           poseStartedAt: time
         });
+        if (snap) {
+          visual.x = targetX;
+          visual.z = targetZ;
+        } else {
+          visual.x += on.cx * carry;
+          visual.z += on.cy * carry;
+        }
         const aheadX = targetX - visual.x;
         const aheadZ = targetZ - visual.z;
         visual.x += aheadX * ease;
@@ -1719,7 +1729,7 @@ export function Arena3D(props: Props) {
         const yaw = visual.push ?? Math.PI / 2 - facing;
         const angularDelta = Math.atan2(Math.sin(yaw - visual.facing), Math.cos(yaw - visual.facing));
         const turning = reduced ? 0 : angularDelta * (1 - Math.exp(-delta / (visual.push === null ? 82 : 40)));
-        if (!reduced) visual.facing += turning;
+        if (!reduced && !snap) visual.facing += turning;
         else visual.facing = yaw;
         const accelerating = delta > 0 ? (targetSpeed - visual.speed) / (delta / 1000) : 0;
         visual.speed += (targetSpeed - visual.speed) * (reduced ? 1 : 1 - Math.exp(-delta / 90));
@@ -1886,8 +1896,8 @@ export function Arena3D(props: Props) {
       effects.update(time, delta * pace, camera, reduced);
       ruleMarks.sea?.update(time, reduced);
       steam?.update(time, camera, reduced);
-      // (a phone that can't keep up draws the shadows every other frame: nobody sees them lag a frame)
-      if (!props.bigScreen && qualityState.level === "efficient") {
+      // (a screen that can't keep up draws the shadows every other frame: nobody sees them lag a frame)
+      if (qualityState.level === "efficient") {
         renderer.shadowMap.autoUpdate = false;
         renderer.shadowMap.needsUpdate = (shadowFrames++ & 1) === 0;
       } else renderer.shadowMap.autoUpdate = true;
