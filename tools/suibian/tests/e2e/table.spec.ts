@@ -765,3 +765,42 @@ test("对决 for two: the best places face off; the same pick goes through, a sp
   await expect(friend.page.getByText("今天就吃这家！")).toBeVisible();
   expect([...me.errors, ...friend.errors]).toEqual([]);
 });
+
+test("one line fills in the home page, and its foods start round 1", async ({ browser, request }) => {
+  // Without a Claude key the box stays hidden and the server says it's off.
+  const off = await request.post("/eat/api/intent", { data: { text: "周六晚上火锅" } });
+  expect(off.status()).toBe(503);
+  expect(await off.json()).toEqual({ error: "off" });
+
+  // With one (stood in for here: no key in tests), the line comes back as choices.
+  const me = await phone(browser, "say");
+  const page = me.page;
+  await page.route("**/eat/api/me", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), ai: true } });
+  });
+  let asked = "";
+  await page.route("**/eat/api/intent", async (route) => {
+    asked = (route.request().postDataJSON() as { text: string }).text;
+    await route.fulfill({ json: { intent: { occasion: "friends", day: 1, minutes: 19 * 60, hood: "Richmond Centre / Aberdeen", range: "drive10", likes: ["hotpot"] } } });
+  });
+  await page.request.post("/eat/api/test/login", { data: { sub: "say-1", name: "小李" } });
+  await page.goto("/eat/");
+  const line = page.getByRole("textbox", { name: "一句话开桌" });
+  await line.fill("明天晚上七点和朋友去列治文吃火锅，开车十分钟内");
+  await page.getByRole("button", { name: "帮我填" }).click();
+  expect(asked).toBe("明天晚上七点和朋友去列治文吃火锅，开车十分钟内");
+  await expect(page.locator(".say-got li")).toHaveText(["朋友聚会", "明天 19:00", "列治文 Richmond Centre / 时代坊", "开车 10 分钟", "火锅"]);
+  await expect(page.locator("[data-occasion=friends]")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-say=where] select")).toHaveValue("Richmond Centre / Aberdeen");
+  await expect(page.getByRole("button", { name: "开车 10 分钟" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "开一桌" }).click();
+  await expect(page).toHaveURL(/\/eat\/r\/\d{4}$/);
+  await page.locator(".diet .btn.primary").click();
+  await expect(page.locator(".settings .whenrow span")).toHaveText(["🍻 场景：朋友聚会", "🕒 什么时候吃：明天 19:00"]);
+  // Round 1 opens on the cuisines with hot pot already liked.
+  await page.getByRole("button", { name: "开始！" }).click();
+  await expect(page.locator("[data-group=chinese]")).toHaveClass(/some/);
+  expect(me.errors).toEqual([]);
+});
