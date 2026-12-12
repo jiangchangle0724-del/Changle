@@ -16,8 +16,8 @@ export const TRAIL_MS = 100;
 /** A finger that hasn't moved for this long had stopped: letting go then is a put-down, not a throw. */
 export const REST_MS = 60;
 
-/** Let go at this speed or more, it was thrown: it goes that way from wherever it was. */
-export const FLICK = 0.5;
+/** Let go at this speed or more, it was thrown: it goes that way from wherever it was (vaul's drawers use the same). */
+export const FLICK = 0.4;
 
 /**
  * A finger's recent path. `add` each place it's seen at; `speed(now)` is how fast it's going when
