@@ -1,8 +1,9 @@
 /** The small pieces 两清's screens share: the top bar, a figure that rolls to its new value, copying, the keypad. */
 import { BedDouble, Car, ChevronLeft, Delete, Plus, Shapes, ShoppingBag, ShoppingCart, Ticket, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import type { Category } from "./categories";
+import { axis } from "./gesture";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
@@ -235,7 +236,7 @@ const SWIPE_MS = 700;
 /**
  * Across the amount, either way, deletes its last digit, as a phone's calculator does (delete is
  * still on the keypad). Not from the screen's left edge, and a mouse that swiped presses nothing
- * it let go of. Spread its handlers on the amount's block.
+ * it let go of. Spread what it gives on the amount's block (its ref too).
  */
 export function useSwipeDelete(onDelete: () => void) {
   const swiped = useRef(0);
@@ -244,11 +245,30 @@ export function useSwipeDelete(onDelete: () => void) {
   // (the swipe is followed to wherever it ends, on the amount or past it; gone with the page)
   const unhook = useRef<(() => void) | null>(null);
   useEffect(() => () => unhook.current?.(), []);
+  // A finger going across is ours, and the page is held still under it: a browser that took the
+  // throw as its own (Chrome does, though the amount doesn't scroll that way) would swallow the next
+  // tap, the way a tap only stops a page still sliding (as on a row, SwipeRow.tsx).
+  const across = useRef(false);
+  const ref = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const hold = (e: TouchEvent) => {
+      if (across.current && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => el.removeEventListener("touchmove", hold);
+  }, []);
   return {
+    ref,
     onPointerDown: (e: React.PointerEvent) => {
       unhook.current?.();
       if (!e.isPrimary || e.button !== 0 || e.clientX <= EDGE) return;
       const from = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
+      let way: "x" | "y" | null = null;
+      const move = (m: PointerEvent) => {
+        if (m.pointerId !== from.id || way) return;
+        way = axis(m.clientX - from.x, m.clientY - from.y);
+        across.current = way === "x";
+      };
       const end = (u: PointerEvent) => {
         if (u.pointerId !== from.id) return;
         unhook.current?.();
@@ -259,11 +279,14 @@ export function useSwipeDelete(onDelete: () => void) {
         haptic();
         del.current();
       };
+      window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", end, true);
       window.addEventListener("pointercancel", end, true);
       unhook.current = () => {
+        window.removeEventListener("pointermove", move, true);
         window.removeEventListener("pointerup", end, true);
         window.removeEventListener("pointercancel", end, true);
+        across.current = false;
         unhook.current = null;
       };
     },

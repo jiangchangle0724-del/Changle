@@ -5498,12 +5498,30 @@ async function keysing() {
   const amt = (await pa.locator(".split-add-amount output").boundingBox())!;
   const ay = amt.y + amt.height / 2;
   const was = await shown();
-  await f.down(0, 260, ay);
-  await f.move(0, 220, ay + 2);
-  await f.move(0, 180, ay + 4);
+  // (followed a little way, then thrown: what a thumb does)
+  await f.down(0, 300, ay);
+  for (let i = 1; i <= 5; i++) {
+    await f.move(0, 300 - i * 12, ay + i);
+    await wait(16);
+  }
+  await f.move(0, 200, ay + 6);
+  await f.move(0, 140, ay + 7);
   await f.up(0);
   await wait(100);
   ok((await shown()) === was.slice(0, -1), `a swipe across the amount, right to left: its last digit gone (${was} → ${await shown()})`);
+  // right after that throw, a tap on 谁付的 opens its sheet: a browser that took the throw as its own would swallow this tap
+  // (the amount holds the page still while a finger goes across, so it doesn't)
+  const field = (await pa.locator("button.split-field").first().boundingBox())!;
+  await f.down(0, field.x + field.width / 2, field.y + field.height / 2);
+  await wait(40);
+  await f.up(0);
+  await wait(500);
+  const sheets = await pa.locator("dialog.ui-sheet[open]").count();
+  ok(sheets === 1, `...and the very next tap, on 谁付的, opens its sheet (${sheets} open)`);
+  if (sheets) {
+    await pa.keyboard.press("Escape");
+    await wait(600);
+  }
   const was2 = await shown();
   await f.down(0, 140, ay);
   await f.move(0, 190, ay);
