@@ -21,7 +21,9 @@ the commands and the settings.
 ## Other AIs
 
 Steve pays for several other AIs so each chat can hand work off and spend fewer Claude tokens
-(2026-11-28). Use them freely, without asking. They read this file too: Codex and Antigravity load
+(2026-11-28). Use them freely, without asking. Steve, 2026-12-12: use Codex, DeepSeek, WorkBuddy and
+豆包 more; ask him before bringing in an AI that isn't listed here; Antigravity only when nothing
+else can do the job. They read this file too: Codex and Antigravity load
 `AGENTS.md` by themselves. Hand off big, well-bounded chunks; a small edit is cheaper done directly,
 since writing the task and checking the answer cost tokens too.
 
@@ -29,15 +31,15 @@ since writing the task and checking the answer cost tokens too.
   card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,
   when it's done; one card, one branch, one PR), then run it in the ChatGPT app's Codex, which opens
   the PR itself.
-* **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): reading the
-  whole repository or a long log at once, research with Google Search, pictures and music, in the
-  Antigravity app.
+* **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): only when
+  nothing else can do the job (Steve, 2026-12-12). It reads the whole repository or a long log at
+  once, researches with Google Search, makes pictures and music, in the Antigravity app.
 * **DeepSeek**: cheap, and strong at reasoning and code: game rules, scoring and matching, a second
   opinion on a change, cheap bulk Chinese text. The DeepSeek Harness app, or chat.deepseek.com.
 * **Kimi** and **豆包 (Doubao)**: long Chinese writing, Chinese web research, batches of Chinese
   material (question cards, song lists); 豆包 also draws. Their apps, or kimi.com and doubao.com.
 * **WorkBuddy** (runs the same Opus model as Claude): when Claude's quota runs out, hand it the
-  chat's brief and status file to carry on.
+  chat's brief and status file to carry on; and, like the others, a well-bounded task of its own.
 
 They run on Steve's Windows computer. Claude reaches them through the Claude desktop app there, so
 it has to be open and the computer awake and unlocked. Checked 2026-12-02:
@@ -51,7 +53,9 @@ it has to be open and the computer awake and unlocked. Checked 2026-12-02:
   button, because screenshots cost more tokens than they save. Computer use takes over Steve's screen
   while it works, and one chat drives it at a time, so call `computer_release_lock` when done.
 * **Their websites**: through Claude in Chrome when it's connected (often it isn't), or through the
-  Claude desktop app's own browser, where Steve signs in to each site once.
+  Claude desktop app's own browser, where Steve signs in to each site once. On 2026-12-12 Codex
+  (chatgpt.com/codex) worked there; DeepSeek and 豆包 weren't signed in (豆包's site asks to sign in
+  from outside China), so use their apps or ask Steve to sign in.
 * **Not their command lines**: computer use may click a terminal but never type in one, and Claude's
   shell on that computer (`device_bash`) is Linux, which can't run Windows programs. So `codex` and
   `agy` are out of reach; use the ChatGPT and Antigravity apps.
@@ -61,7 +65,7 @@ it has to be open and the computer awake and unlocked. Checked 2026-12-02:
 * Anything another AI makes is checked before it's merged, like any change: CI green, the brief
   updated.
 * The non-author review MoneyLens asks for (sign-in, sessions, encryption, sync, permissions) can
-  come from Codex or Antigravity: give them the diff and what to look for, and post their answer on
+  come from Codex or DeepSeek: give them the diff and what to look for, and post their answer on
   the PR.
 * No keys, secrets or tokens go to any AI, and no real people's data (emails, phone numbers,
   messages, MoneyLens's financial data): use made-up examples.
