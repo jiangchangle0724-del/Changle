@@ -1,0 +1,106 @@
+{"phrase": "PAYTM CANADA", "by": "Gemini", "why": "Paytm Canada 已停止消费者端账单缴费服务"}
+{"phrase": "YIFANG TAIWAN FRUIT TEA", "by": "Gemini", "why": "与已有清单中的 Yi Fang 重复"}
+{"phrase": "SWEET MEMORY", "by": "Gemini", "why": "常见英文词组合，易误伤，且大温门店已更名/结业"}
+{"phrase": "SHABU SHABU", "by": "Gemini", "why": "通用日式涮涮锅品类词，极易误伤其他日本餐厅"}
+{"phrase": "SILVER TOWER", "by": "Gemini", "why": "常见英文词，账单写法无把握"}
+{"phrase": "KANADYA", "by": "Gemini", "why": "拼写错误（实际为 Kanadell），账单无此写法"}
+{"phrase": "GYUDON", "by": "Gemini", "why": "日语“牛丼”通用词，且吉野家在大温无门店"}
+{"phrase": "SUZUYAS", "by": "Gemini", "why": "拼写不准（Suzuya），且易与人名/其他店混淆"}
+{"phrase": "IZUMIYA", "by": "Gemini", "why": "大温已无 Izumiya 独立连锁超市（列治文店早已结业）"}
+{"phrase": "CURSOR", "by": "Gemini", "why": "常见英文词，易误伤其他消费"}
+{"phrase": "PROTON", "by": "Gemini", "why": "常见英文词，账单通常为 PROTON AG 或 PROTONMAIL"}
+{"phrase": "LIME", "by": "Gemini", "why": "常见英文词（青柠/餐馆常用词），极易误伤餐饮消费"}
+{"phrase": "SEASPAN FERRIES", "by": "Gemini", "why": "仅限商业货运渡轮，个人信用卡不会消费"}
+{"phrase": "SKYTRAIN", "by": "Gemini", "why": "账单统一显示为 TRANSLINK 或 COMPASS，不会单独显示 SKYTRAIN"}
+{"phrase": "VALUE LONG TERM", "by": "Gemini", "why": "通用英文词组，易误伤"}
+{"phrase": "FLO EV CHARGING", "by": "Gemini", "why": "过短含常见词 FLO，账单多为 FLO SERVICES 或 ADDENERGIE"}
+{"phrase": "Canco", "by": "Gemini", "why": "非全大写，且为常见短词易误伤"}
+{"phrase": "CITY OF VANCOUVER", "by": "Gemini", "why": "市政府既收地税又收水费、停车票、康乐中心费用，分类跨度大拿不准"}
+{"phrase": "CITY OF BURNABY", "by": "Gemini", "why": "市政府既收地税又收水费及康乐费用，分类拿不准"}
+{"phrase": "CITY OF RICHMOND", "by": "Gemini", "why": "市政府既收地税又收水费及康乐费用，分类拿不准"}
+{"phrase": "CITY OF SURREY", "by": "Gemini", "why": "市政府既收地税又收水费及康乐费用，分类拿不准"}
+{"phrase": "CITY OF COQUITLAM", "by": "Gemini", "why": "市政府既收地税又收水费及康乐费用，分类拿不准"}
+{"phrase": "CITY OF PORT COQUITLAM", "by": "Gemini", "why": "市政府既收地税又收水费及康乐费用，分类拿不准"}
+{"phrase": "CITY OF PORT MOODY", "by": "Gemini", "why": "市政府既收地税又收水费及康乐费用，分类拿不准"}
+{"phrase": "CITY OF NEW WESTMINSTER", "by": "Gemini", "why": "市政府既收地税又收电费水费，分类拿不准"}
+{"phrase": "CITY OF NORTH VANCOUVER", "by": "Gemini", "why": "市政府既收地税又收水费，分类拿不准"}
+{"phrase": "DISTRICT OF NORTH VAN", "by": "Gemini", "why": "区政府既收地税又收水费，分类拿不准"}
+{"phrase": "DISTRICT OF WEST VAN", "by": "Gemini", "why": "区政府既收地税又收水费，分类拿不准"}
+{"phrase": "CITY OF DELTA", "by": "Gemini", "why": "市政府既收地税又收水费，分类拿不准"}
+{"phrase": "TOWNSHIP OF LANGLEY", "by": "Gemini", "why": "镇政府既收地税又收水费，分类拿不准"}
+{"phrase": "CITY OF LANGLEY", "by": "Gemini", "why": "市政府既收地税又收水费，分类拿不准"}
+{"phrase": "CITY OF WHITE ROCK", "by": "Gemini", "why": "市政府既收地税又收水费，分类拿不准"}
+{"phrase": "CITY OF MAPLE RIDGE", "by": "Gemini", "why": "市政府既收地税又收水费，分类拿不准"}
+{"phrase": "CITY OF ABBOTSFORD", "by": "Gemini", "why": "市政府既收地税又收水费，分类拿不准"}
+{"phrase": "MSP BC", "by": "Gemini", "why": "BC 省已取消个人 MSP 保费，仅剩国际学生健康费，账单写法无把握"}
+{"phrase": "BUILDUM", "by": "Gemini", "why": "拼写错误（实际为 Buildium），账单无此写法"}
+{"phrase": "PRIMUS", "by": "Gemini", "why": "常见英文词，账单写法无把握"}
+{"phrase": "STEVE NASH", "by": "Gemini", "why": "品牌已全线更名为 Fitness World，不再以 Steve Nash 入账"}
+{"phrase": "UBC", "by": "Gemini", "why": "只有 3 个字母（少于 4 个字母要求），且易与缩写冲突"}
+{"phrase": "TEASPOON", "by": "Gemini", "why": "常见英文词（茶匙），大温几乎无门店，易误伤"}
+{"phrase": "DESSERT HOUSE", "by": "Gemini", "why": "通用英文词组，账单无此稳定写法"}
+{"phrase": "TOP GUN J&C", "by": "Gemini", "why": "账单写法无把握（常简写为 TOP GUN RESTAURANT）"}
+{"phrase": "HOKKAIDO RAMEN", "by": "Gemini", "why": "与已有清单中的 Santouka 重复"}
+{"phrase": "ASIA MARKET", "by": "Gemini", "why": "过于宽泛的常见词组，易误伤多家同名小店"}
+{"phrase": "SUN GIVEN FOODS", "by": "Gemini", "why": "与已有清单中的 Sungiven Foods 重复"}
+{"phrase": "FRENCH MADE BAKING", "by": "Gemini", "why": "温哥华店已结业"}
+{"phrase": "DYNAMITE", "by": "Gemini", "why": "常见英文词，易误伤"}
+{"phrase": "MANGO", "by": "Gemini", "why": "常见英文词（芒果），极易误伤餐饮或杂货消费"}
+{"phrase": "COLES", "by": "Gemini", "why": "常见英文人名/姓氏，且易与澳大利亚超市或同名店混淆"}
+{"phrase": "INDIGO", "by": "Gemini", "why": "与已有清单中的 Indigo Books / Indigo Parking 重复"}
+{"phrase": "HARD ROCK CASINO", "by": "Gemini", "why": "高贵林店已更名为 Great Canadian Casino Vancouver"}
+{"phrase": "NORDSTROM", "by": "Gemini", "why": "已全线退出加拿大市场并关闭所有大温门店"}
+{"phrase": "SAKS FIFTH AVENUE", "by": "Gemini", "why": "大温无门店，且已退出加拿大主要业务"}
+{"phrase": "WATERMANIA", "by": "Gemini", "why": "属列治文市政府康乐设施，账单显示为 CITY OF RICHMOND，不会单独出现 WATERMANIA"}
+{"phrase": "COSTCO GAS", "by": "Claude", "why": "in the dictionary already"}
+{"phrase": "CANADA REVENUE AGENCY", "by": "Claude", "why": "in the dictionary already"}
+{"phrase": "SQUARE ONE INSURANCE", "by": "Claude", "why": "in the dictionary already (Square One)"}
+{"phrase": "CHAPTERS", "by": "Claude", "why": "in the dictionary already"}
+{"phrase": "AWS", "by": "Claude", "why": "under four letters"}
+{"phrase": "PHO 37", "by": "Claude", "why": "under four letters"}
+{"phrase": "CB2", "by": "Claude", "why": "under four letters"}
+{"phrase": "PAYBYPHONE VANCOUVER", "by": "Claude", "why": "PAYBYPHONE already files it the same"}
+{"phrase": "KOODO PREPAID", "by": "Claude", "why": "KOODO already files it the same"}
+{"phrase": "FIDO PREPAID", "by": "Claude", "why": "FIDO already files it the same"}
+{"phrase": "TELUS PREPAID", "by": "Claude", "why": "TELUS already files it the same"}
+{"phrase": "ANTHROPIC *CLAUDE", "by": "Claude", "why": "ANTHROPIC already files it the same"}
+{"phrase": "LONDON DRUGS PHARM", "by": "Claude", "why": "statement wording unsure"}
+{"phrase": "MINAMI", "by": "Claude", "why": "a Japanese given name and surname: a transfer to a person by it would be filed as the restaurant"}
+{"phrase": "MIKU", "by": "Claude", "why": "a Japanese given name"}
+{"phrase": "TSUJITA", "by": "Claude", "why": "a Japanese surname, and no Vancouver shop found"}
+{"phrase": "PINK PEARL", "by": "Claude", "why": "closed"}
+{"phrase": "SHU DALIAO", "by": "Claude", "why": "the wording does not match the name given (Shu Daxia)"}
+{"phrase": "SHAANXI NOODLE", "by": "Claude", "why": "the wording does not match the name given (Xi'an Cuisine)"}
+{"phrase": "KENSINGTON SQUARE", "by": "Claude", "why": "a shopping centre, not one supermarket"}
+{"phrase": "WOORI MARKET", "by": "Claude", "why": "the wording does not match the name given (Woori Trading)"}
+{"phrase": "THOMAS HAAS", "by": "Claude", "why": "a person's full name"}
+{"phrase": "MONARCH DENTAL", "by": "Claude", "why": "no Greater Vancouver clinic found"}
+{"phrase": "MONARCH PEDIATRIC", "by": "Claude", "why": "no Greater Vancouver clinic found"}
+{"phrase": "ALTADENTAL", "by": "Claude", "why": "the wording does not match the name given (Altima Dental), an Ontario chain"}
+{"phrase": "WELLNESS PHARMACY", "by": "Claude", "why": "too general; PHARMACY already files it"}
+{"phrase": "EQUINOX", "by": "Claude", "why": "a common word on its own"}
+{"phrase": "ALDERGROVE CREDIT", "by": "Claude", "why": "a credit union: would file its loans and transfers as insurance"}
+{"phrase": "HARRY ROSEN", "by": "Claude", "why": "a person's full name"}
+{"phrase": "CRA-ARC", "by": "Claude", "why": "overlaps the dictionary's benefits from the CRA, which are money in"}
+{"phrase": "CITY OF VANCOUVER PARK", "by": "Claude", "why": "would catch the Park Board (recreation) as parking"}
+{"phrase": "CITY OF BURNABY PARK", "by": "Claude", "why": "would catch Parks and Recreation as parking"}
+{"phrase": "CITY OF RICHMOND PARK", "by": "Claude", "why": "would catch Parks and Recreation as parking"}
+{"phrase": "SURF INTERNET", "by": "Claude", "why": "no BC provider found"}
+{"phrase": "SERVICE CANADA", "by": "Claude", "why": "also on benefit payments, which are money in"}
+{"phrase": "EXIT CANADA", "by": "Claude", "why": "statement wording unsure"}
+{"phrase": "BOSTON PIZZA", "by": "Claude", "why": "in the dictionary already"}
+{"phrase": "MONTANA'S", "by": "Claude", "why": "statement wording unsure, and no shop in BC found"}
+{"phrase": "KELSEY'S", "by": "Claude", "why": "a given name; no shop in BC found"}
+{"phrase": "JACK ASTOR'S", "by": "Claude", "why": "a person's name; no shop in BC found"}
+{"phrase": "BAILEY NELSON", "by": "Claude", "why": "a person's full name"}
+{"phrase": "OLLIE QUINN", "by": "Claude", "why": "a person's full name"}
+{"phrase": "SAVE-ON-FOODS PHARM", "by": "Claude", "why": "statement wording unsure"}
+{"phrase": "ALIPAY", "by": "Claude", "why": "any purchase paid with Alipay: says nothing of what was bought"}
+{"phrase": "TENPAY", "by": "Claude", "why": "any purchase paid with WeChat Pay"}
+{"phrase": "WECHAT PAY", "by": "Claude", "why": "any purchase paid with WeChat Pay"}
+{"phrase": "STEVE MADDEN", "by": "Claude", "why": "a person's full name"}
+{"phrase": "ATMOSPHERE", "by": "Claude", "why": "a common word on its own"}
+{"phrase": "MICHAEL KORS", "by": "Claude", "why": "a person's full name"}
+{"phrase": "KATE SPADE", "by": "Claude", "why": "a person's full name"}
+{"phrase": "TORY BURCH", "by": "Claude", "why": "a person's full name"}
+{"phrase": "BOSS HUGO BOSS", "by": "Claude", "why": "not how it appears; HUGO BOSS is a person's name"}
