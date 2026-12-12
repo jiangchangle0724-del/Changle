@@ -12,15 +12,16 @@ import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { Budgets } from "./Budgets";
 import { Goals } from "./Goals";
+import { RulesNames } from "./RulesNames";
 import { Report } from "./Report";
 import { Dashboard } from "./Dashboard";
 import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 
-const LAID = ["import", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "report", "more"] as const;
+const LAID = ["import", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
-const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "overview", "report", "privacy"];
+const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "rules", "overview", "report", "privacy"];
 type Laid = typeof LAID[number];
 const laidOf = (): Laid | null => LAID.includes(history.state?.moneylensDemo) ? history.state.moneylensDemo as Laid : null;
 /** How many of the demo's steps the browser stands on (its navigation's home goes back over them all). */
@@ -70,6 +71,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} />
         : laid === "goals" ? <Goals {...props} />
+        : laid === "rules" ? <RulesNames {...props} />
         : laid === "report" ? <Report {...props} />
         : laid === "review" ? <Review {...props} month={month} />
         : laid === "overview" ? <Overview {...props} report={() => lay("report")} review={(m) => (setMonth(m), lay("review"))} />
