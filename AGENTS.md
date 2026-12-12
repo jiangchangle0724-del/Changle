@@ -25,19 +25,24 @@ Steve pays for several other AIs so each chat can hand work off and spend fewer 
 `AGENTS.md` by themselves. Hand off big, well-bounded chunks; a small edit is cheaper done directly,
 since writing the task and checking the answer cost tokens too.
 
+Which first (Steve, 2026-12-12): Codex and DeepSeek work again; use them, WorkBuddy and 豆包 as much
+as the job allows. Antigravity only when nothing else can do it. Ask Steve before bringing in an AI
+that isn't listed here.
+
 * **Codex** (ChatGPT): code work with clear edges: a bug, tests, a small feature, a refactor. Write a
   card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,
   when it's done; one card, one branch, one PR), then run it in the ChatGPT app's Codex, which opens
   the PR itself.
 * **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): reading the
   whole repository or a long log at once, research with Google Search, pictures and music, in the
-  Antigravity app.
+  Antigravity app. The last resort since 2026-12-12: its quota runs out, and Codex draws pictures
+  too (every 戏精大赏 backdrop is Codex's).
 * **DeepSeek**: cheap, and strong at reasoning and code: game rules, scoring and matching, a second
   opinion on a change, cheap bulk Chinese text. The DeepSeek Harness app, or chat.deepseek.com.
 * **Kimi** and **豆包 (Doubao)**: long Chinese writing, Chinese web research, batches of Chinese
   material (question cards, song lists); 豆包 also draws. Their apps, or kimi.com and doubao.com.
-* **WorkBuddy** (runs the same Opus model as Claude): when Claude's quota runs out, hand it the
-  chat's brief and status file to carry on.
+* **WorkBuddy** (runs the same Opus model as Claude): whole jobs, like Codex's cards, and when
+  Claude's quota runs out, the chat's brief and status file to carry on.
 
 They run on Steve's Windows computer. Claude reaches them through the Claude desktop app there, so
 it has to be open and the computer awake and unlocked. Checked 2026-12-02:

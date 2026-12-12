@@ -480,7 +480,7 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   through it; sixteen more to tick in. The page draws the pictures itself (canvas, 1080×1440, 3:4,
   the site's colours read from its tokens): a cover with the best-ranked four with pictures (words
   under each photo: a poster's own words fought them on it), pages of four, and a last one with a QR
-  code to `/go/?day=weekend` (`QR_WEEKEND`, made with python-qrcode and read back with OpenCV; for
+  code to `/go/?day=weekend&from=qr` (`QR_WEEKEND`; `from=qr` since 12 December, for the site's product record, made with python-qrcode and read back with OpenCV; for
   WeChat: Xiaohongshu may not take a QR code, so it's the last). Each shows as a picture to
   long-press and save (`-webkit-touch-callout` allowed on them only); "全部存到相册" shares the
   files where the phone can. A picture that didn't come shows its kind. Ticking picks in or out

@@ -10,7 +10,7 @@ import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1414,6 +1414,75 @@ describe("邀请有礼", () => {
     const batch = await post<BulkMoved>(`/my/offers/${at.id}/orders`, { do: "picked", codes: [mine.code, friend] }, { session: SESSION.leader });
     expect(batch.data).toEqual({ done: 2, passed: 0 });
     expect(await gifts([{ code: mine.code, tail: "0196" }])).toMatchObject([{ off: 500, invite: true }]);
+  });
+});
+
+describe("收款对账 (the bank's notices matched to orders on the phone)", () => {
+  it("gives a shop's people, helpers too, its recent orders with what each comes to and where it stands; nobody else", async () => {
+    const at = await start();
+    const paid = (await place(at, [["五常大米", 1000]])).data.order;
+    const open = (await place(at, [["五常大米", 2000]], { name: "Leo", phone: "778 555 0199" })).data.order;
+    const gone = (await place(at, [["五常大米", 1000]])).data.order;
+    expect((await move(paid.code, { do: "paid", on: true })).status).toBe(200);
+    expect((await move(gone.code, { do: "cancel" })).status).toBe(200);
+    expect(said(await get(`/my/shops/${at.slug}/payments`))).toBe("401 signin");
+    expect(said(await get(`/my/shops/${at.slug}/payments`, { session: SESSION.visitor }))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/nobody-here/payments`, { session: SESSION.leader }))).toBe("404 notfound");
+    const got = await get<PaymentsPage>(`/my/shops/${at.slug}/payments`, { session: SESSION.leader });
+    expect(got.status).toBe(200);
+    expect(got.data.name).toBe("大米团（测试）");
+    const byCode = new Map(got.data.orders.map((one) => [one.code, one]));
+    expect(byCode.get(paid.code)).toMatchObject({ offerId: at.id, title: "本周大米团 · 周五到货", seq: paid.seq, name: paid.name, due: 3800, state: "paid" });
+    expect(byCode.get(open.code)).toMatchObject({ name: "Leo", due: 7600, state: "unpaid" });
+    expect(byCode.get(gone.code)).toMatchObject({ state: "cancelled" });
+    // (the newest first)
+    expect(got.data.orders.map((one) => one.code).slice(0, 3)).toEqual([gone.code, open.code, paid.code]);
+    // a helper marks orders paid too: they may read it
+    expect((await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: "helper@example.com" }, { session: SESSION.leader })).status).toBe(200);
+    expect((await get<PaymentsPage>(`/my/shops/${at.slug}/payments`, { session: SESSION.helper })).status).toBe(200);
+  });
+});
+
+describe("销售报表 (a shop's sales a day, week or month at a time)", () => {
+  it("adds up a shop's orders by Vancouver day in the database: the stretches, the one before, pickup against delivery, the goods; for those who run it", async () => {
+    const at = await start();
+    const DAY_MS = 86_400_000;
+    const a = (await place(at, [["五常大米", 1000]])).data.order;
+    const b = (await place(at, [["五常大米", 2000]], { name: "Leo", phone: "778 555 0199", how: "delivery", ruleId: at.rule("列治文"), address: "8888 No. 3 Rd, Richmond" })).data.order;
+    const gone = (await place(at, [["五常大米", 1000]])).data.order;
+    const lastWeek = (await place(at, [["五常大米", 1000]])).data.order;
+    const longAgo = (await place(at, [["五常大米", 3000]])).data.order;
+    expect((await move(gone.code, { do: "cancel" })).status).toBe(200);
+    expect((await move(a.code, { do: "paid", on: true })).status).toBe(200);
+    const now = Date.now();
+    await env.DB.prepare("UPDATE orders SET created_at = ? WHERE code = ?").bind(now - 7 * DAY_MS, lastWeek.code).run();
+    await env.DB.prepare("UPDATE orders SET created_at = ? WHERE code = ?").bind(now - 100 * DAY_MS, longAgo.code).run();
+
+    expect(said(await get(`/my/shops/${at.slug}/report`))).toBe("401 signin");
+    expect(said(await get(`/my/shops/${at.slug}/report`, { session: SESSION.visitor }))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/${at.slug}/report?by=year`, { session: SESSION.leader }))).toBe("400 bad");
+    const got = await get<ReportPage>(`/my/shops/${at.slug}/report?by=week`, { session: SESSION.leader });
+    expect(got.status).toBe(200);
+    const { report, goods } = got.data;
+    expect(report.by).toBe("week");
+    expect(report.periods).toHaveLength(12);
+    const due = (code: string) => (code === b.code ? b : code === a.code ? a : lastWeek).goods + (code === b.code ? b.fee : 0);
+    expect(report.periods[11]).toMatchObject({ orders: 2, sales: due(a.code) + due(b.code) });
+    expect(report.periods[10]).toMatchObject({ orders: 1, sales: lastWeek.goods });
+    expect(report.total).toMatchObject({ orders: 3, sales: due(a.code) + due(b.code) + lastWeek.goods, paid: a.goods, cancelled: 1, fee: b.fee });
+    expect(report.before).toEqual({ orders: 1, sales: longAgo.goods });
+    expect(report.how.delivery).toEqual({ orders: 1, sales: due(b.code) });
+    expect(report.how.pickup).toEqual({ orders: 2, sales: a.goods + lastWeek.goods });
+    // the goods of the report's twelve weeks: the one from 100 days ago and the cancelled one aren't in it
+    expect(goods).toEqual([{ name: b.lines[0].name, unit: b.lines[0].unit, qty: 4000, orders: 3, amount: a.goods + b.goods + lastWeek.goods }]);
+    // by day: today's two, the stretch before (30 to 60 days back) empty
+    const days = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=day`, { session: SESSION.leader })).data.report;
+    expect(days.periods).toHaveLength(30);
+    expect(days.periods[29].orders).toBe(2);
+    expect(days.before).toEqual({ orders: 0, sales: 0 });
+    // its numbers aren't a helper's
+    expect((await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: "helper@example.com" }, { session: SESSION.leader })).status).toBe(200);
+    expect(said(await get(`/my/shops/${at.slug}/report`, { session: SESSION.helper }))).toBe("403 forbidden");
   });
 });
 

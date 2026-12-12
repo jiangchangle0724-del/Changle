@@ -38,7 +38,7 @@ export function sameLayout(kept: unknown, layout: Pick<CsvLayout, "delimiter" | 
 export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayout): Whose {
   // Same account shape ledger accepts, without importing ledger (this module's kind heuristic also runs in the
   // readers' worker, which must not gain any runtime dependency on the vault or on the page).
-  const all = store.list("account").filter((value) => (value.kind === "chequing" || value.kind === "savings" || value.kind === "credit")
+  const all = store.list("account").filter((value) => !value.mergedInto && (value.kind === "chequing" || value.kind === "savings" || value.kind === "credit")
     && typeof value.currency === "string" && typeof value.name === "string") as unknown as Account[];
   const open = all.filter((account) => !account.closed);
   if (statement.account.last4) {

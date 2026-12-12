@@ -6,8 +6,9 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
+import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
+import type { ReportDay, ReportGood } from "../engine/report";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
@@ -423,6 +424,58 @@ const BUYERS_OF = `SELECT o.phone_key, COUNT(*) AS n, MAX(o.created_at) AS last 
  * orders their links brought (拼单); and the shop's coupons they hold,
  * good and unused. And how many customers there are, and how many came back.
  */
+/** 收款对账: a shop's orders since `since`, the newest first, `limit` at most, as matching a payment needs them. */
+export async function payOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<PayOrder[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS due, o.created_at
+       FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
+    )
+    .bind(shopId, since, limit)
+    .all<Row>();
+  return results.map((r) => ({
+    code: text(r.code),
+    offerId: text(r.offer_id),
+    title: r.kind === "store" ? "" : text(r.title),
+    seq: num(r.seq),
+    name: text(r.name),
+    due: num(r.due),
+    state: r.status === "cancelled" ? "cancelled" : r.paid_at === null ? "unpaid" : "paid",
+    createdAt: num(r.created_at),
+  }));
+}
+
+/** 销售报表: a shop's orders since `since` added up a Vancouver day (UTC-7) and a way of getting them at a time, as src/engine/report.ts takes them. */
+export async function reportDaysOf(db: D1Database, shopId: string, since: number): Promise<ReportDay[]> {
+  const due = "MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)";
+  const standing = "o.status != 'cancelled'";
+  const { results } = await db
+    .prepare(
+      `SELECT date((o.created_at - 25200000) / 1000, 'unixepoch') AS day, o.how,
+              SUM(CASE WHEN ${standing} THEN 1 ELSE 0 END) AS orders, SUM(CASE WHEN ${standing} THEN ${due} ELSE 0 END) AS sales,
+              SUM(CASE WHEN ${standing} AND o.paid_at IS NOT NULL THEN ${due} ELSE 0 END) AS paid, SUM(CASE WHEN ${standing} THEN o.off ELSE 0 END) AS off,
+              SUM(CASE WHEN ${standing} THEN o.refunded ELSE 0 END) AS refunded, SUM(CASE WHEN ${standing} THEN o.fee ELSE 0 END) AS fee,
+              SUM(CASE WHEN ${standing} THEN 0 ELSE 1 END) AS cancelled
+       FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? GROUP BY day, o.how`,
+    )
+    .bind(shopId, since)
+    .all<Row>();
+  return results.map((r) => ({ day: text(r.day), how: r.how === "delivery" ? "delivery" : "pickup", orders: num(r.orders), sales: num(r.sales), paid: num(r.paid), off: num(r.off), refunded: num(r.refunded), fee: num(r.fee), cancelled: num(r.cancelled) }));
+}
+
+/** 销售报表: the goods sold since `since` in a shop's orders that stand, each name and unit once: how much (what the scale said where weighed), in how many orders, and what it came to before deals; the most money first. */
+export async function reportGoodsOf(db: D1Database, shopId: string, since: number, limit: number): Promise<ReportGood[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT l.name, l.unit, SUM(COALESCE(l.actual, l.qty)) AS qty, COUNT(DISTINCT o.code) AS orders, SUM(CAST(ROUND(l.price * COALESCE(l.actual, l.qty) / 1000.0) AS INTEGER)) AS amount
+       FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code
+       WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name, l.unit ORDER BY amount DESC, l.name LIMIT ?`,
+    )
+    .bind(shopId, since, limit)
+    .all<Row>();
+  return results.map((r) => ({ name: text(r.name), unit: r.unit as Unit, qty: num(r.qty), orders: num(r.orders), amount: num(r.amount) }));
+}
+
 export async function customersOf(db: D1Database, shopId: string, now: number, limit: number): Promise<{ customers: Customer[]; total: number; again: number; tags: { tag: string; n: number }[] }> {
   const [rows, counts, brought, held, kept] = await db.batch<Row>([
     db

@@ -9,6 +9,14 @@ import type { Value } from "../src/vault/records";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
+/** The other side of a move, in an account not kept here: since C45 a pair counts only when both lines name each other. */
+const OTHER = idOf(4242);
+const otherSide = (store: Store, of: Txn, id: string): Txn => {
+  assert.ok(store.add("txn", groupOf(OTHER), { id, account: OTHER, posted: of.posted, amount: -of.amount, description: "INVENTED OTHER SIDE", pair: of.id } as unknown as Value).ok);
+  return of;
+};
+
+
 const A = idOf(1), B = idOf(2), TODAY = "2026-11-10";
 async function fixture() {
   const store = await Store.open(await testVault(), new MemoryCache());
@@ -134,8 +142,8 @@ test("closed or missing accounts and paired or transfer-category moves contribut
   for (const month of ["08", "09", "10", "11"]) {
     line(`2026-${month}-01`, -50000, { account: B, category: "dining", description: "Invented Closed Club" });
     line(`2026-${month}-01`, 900000, { account: idOf(99), category: "pay" });
-    line(`2026-${month}-01`, -20000, { pair: idOf(999), category: "dining", description: "Invented Paired Club" });
-    line(`2026-${month}-01`, 30000, { pair: idOf(998), category: "pay" });
+    otherSide(store, line(`2026-${month}-01`, -20000, { pair: idOf(2000 + Number(month)), category: "dining", description: "Invented Paired Club" }), idOf(2000 + Number(month)));
+    otherSide(store, line(`2026-${month}-01`, 30000, { pair: idOf(2100 + Number(month)), category: "pay" }), idOf(2100 + Number(month)));
     line(`2026-${month}-01`, -40000, { category: "investing", description: "Invented Transfer Club" });
     line(`2026-${month}-01`, 20000, { category: "transfer" });
   }

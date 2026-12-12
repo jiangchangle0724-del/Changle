@@ -12,6 +12,14 @@ import type { Value } from "../src/vault/records";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
+/** The other side of a move, in an account not kept here: since C45 a pair counts only when both lines name each other. */
+const OTHER = idOf(4242);
+const otherSide = (store: Store, of: Txn, id: string): Txn => {
+  assert.ok(store.add("txn", groupOf(OTHER), { id, account: OTHER, posted: of.posted, amount: -of.amount, description: "INVENTED OTHER SIDE", pair: of.id } as unknown as Value).ok);
+  return of;
+};
+
+
 const A = idOf(1), B = idOf(2), C = idOf(3), D = idOf(4);
 async function vault() {
   const store = await Store.open(await testVault(), new MemoryCache());
@@ -96,8 +104,8 @@ test("a split counts by its parts, a refund lowers its category, and moves are n
   line("2026-05-03", 200, { category: "shopping" }); // a refund
   line("2026-04-04", -2500, { category: "transfer" });
   line("2026-04-05", -800, { category: "card-payment" });
-  line("2026-04-06", 4000, { pair: idOf(900) });
-  line("2026-04-07", -700, { pair: idOf(901), splits: [{ amount: -700, category: "dining" }] }); // a move, split or not
+  otherSide(store, line("2026-04-06", 4000, { pair: idOf(900) }), idOf(900));
+  otherSide(store, line("2026-04-07", -700, { pair: idOf(901), splits: [{ amount: -700, category: "dining" }] }), idOf(901)); // a move, split or not
   const c = one(reportOf(store, "2026"));
   assert.deepEqual(c.spendingRows, [
     { category: "groceries", months: at(4, 600), total: 600 },

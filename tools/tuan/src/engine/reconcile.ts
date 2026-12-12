@@ -3,6 +3,8 @@ import { ORDER_LENGTH } from "./ids";
 /** The pasted text is cut at this many characters, and at most this many notices are read out of it. */
 export const PASTE_MAX = 60_000;
 export const NOTICES_MAX = 200;
+/** A line is read this far: no line of a notice is longer, and a paste with no line breaks can't keep the phone busy. */
+export const LINE_MAX = 1_000;
 
 /** One payment notice read out of the pasted text. */
 export interface Notice {
@@ -29,7 +31,7 @@ export interface OpenOrder {
 }
 
 export type MatchKind = "sure" | "look" | "already" | "cancelled" | "twice" | "none";
-export type LookWhy = "amount" | "noamount" | "name" | "only";
+export type LookWhy = "amount" | "noamount" | "name" | "only" | "mixed";
 
 export interface Match {
   kind: MatchKind;
@@ -45,25 +47,48 @@ export interface Match {
   same?: number;
 }
 
-// Search marked amounts first. Keep the decimal digits separate from the dollars.
-const marked = /(?:\$|\bCAD\b)\s*-?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d|\.\d)|(?<![\d.])(\d{1,3}(?:[ ,]\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(?:\$(?!\d)|CAD\b(?!\s*\d))/i;
-const bare = /(?<![^ \t,;"'(|=:])-?(\d{1,3}(?:[ ,]\d{3})+|\d+)[.,](\d{2})(?=$|[ \t,;"')|])/;
+const excluded = /(?:\b(?:balance|bal|available|avail|solde|disponible|fees?|frais|charge)|余额|可用|手续费|费用)[\s:=.]*$/i;
+const front = /(?:(?:\bCAD\s*|CA|C)?\$|\bCAD)\s*-?\s*$/i;
+const rear = /^\s*(?:\$|CAD\b)(?!\s*-?\s*\d)/i;
+
+// Keep outgoing money distinct from a line with no money, so it can start a discarded row.
+function moneyOn(line: string): number | null | "out" {
+  const numbers = /(\d{1,3}(?:[ ,]\d{3})+|\d+)(?:[.,](\d{1,2}))?/g;
+  let bare: number | null | "out" | undefined;
+  // Hide entire dates, times and phone numbers before deciding which side of CAD to use.
+  const text = line.replace(/\d+(?:[-/:]\d+)+/g, "#");
+  for (const m of text.matchAll(numbers)) {
+    const left = text.slice(0, m.index);
+    const right = text.slice(m.index + m[0].length);
+    // (more of the same number goes on: a digit, a point and digits, or a comma and digits after a
+    // number with no decimals yet; a comma after decimals is the next column, "45.00,1234.56")
+    if (/[\d.]$/.test(left) || /^(?:\d|\.\d)/.test(right) || (!m[2] && /^,\d/.test(right))) continue;
+    const prefix = front.exec(left)?.[0] ?? "";
+    const suffix = prefix ? "" : rear.exec(right)?.[0] ?? "";
+    const before = left.slice(0, left.length - prefix.length);
+    const after = right.slice(suffix.length);
+    const negative = prefix.includes("-") || before.endsWith("-") ||
+      (before.trimEnd().endsWith("(") && after.trimStart().startsWith(")"));
+    const context = before.replace(/-$/, "");
+    if (excluded.test(before)) continue;
+    const cents = Number(m[1].replace(/[ ,]/g, "") + (m[2] ?? "").padEnd(2, "0"));
+    const value = negative ? "out" : cents > 0 && cents <= 10_000_000 ? cents : null;
+    if (prefix || suffix) return value;
+    if (bare === undefined && m[2]?.length === 2 &&
+        /(?:^|[ \t,;"'(|=:])$/.test(context) && /^(?:$|[ \t,;"')|])/.test(after)) {
+      bare = value;
+    }
+  }
+  return bare ?? null;
+}
 
 export function amountOn(line: string): number | null {
-  const m = marked.exec(line) ?? bare.exec(line);
-  if (!m) return null;
-  const before = line.slice(0, m.index).trimEnd();
-  const after = line.slice(m.index + m[0].length).trimStart();
-  const prefix = m[0].startsWith("$") ? before.replace(/(?:CAD|CA|C)$/i, "").trimEnd() : before;
-  if (m[0].includes("-") || prefix.endsWith("-") ||
-      (prefix.endsWith("(") && after.startsWith(")"))) return null;
-  const dollars = (m[1] ?? m[3]).replace(/[ ,]/g, "");
-  const cents = Number(dollars + (m[2] ?? m[4] ?? "").padEnd(2, "0"));
-  return cents > 0 && cents <= 10_000_000 ? cents : null;
+  const money = moneyOn(line);
+  return money === "out" ? null : money;
 }
 
 const message = /^(?:message|memo|note|备注|留言)\s*:\s*(.*)$/i;
-const reference = /\b(?:reference number|reference|ref|numéro de référence)[.#:\s]+([a-z0-9]{6,})/i;
+const reference = /\b(?:reference number|reference|ref|numéro de référence)[.#:\s]+([a-z0-9][a-z0-9-]{4,}[a-z0-9])/gi;
 
 function marker(line: string) {
   if (/e-transfer *:|virement interac *:/i.test(line)) return "subject";
@@ -94,36 +119,55 @@ function sender(line: string): string {
 export function readNotices(text: string, known: ReadonlySet<string>): Notice[] {
   const tidy = text.slice(0, PASTE_MAX).normalize("NFKC").replace(/[’‘]/g, "'");
   let pending = false;
-  const lines = tidy.split(/\r\n?|\n/).map(s => s.trim()).filter(Boolean).map(line => {
+  const lines = tidy.split(/\r\n?|\n/).map(s => s.slice(0, LINE_MAX).trim()).filter(Boolean).map(line => {
     const label = message.exec(line)?.[1];
     const isMessage = pending || label !== undefined;
     pending = label === "";
-    return { line, label, isMessage, start: isMessage ? "" : marker(line), amount: amountOn(line) };
+    return {
+      line, label, start: isMessage ? "" : marker(line),
+      name: isMessage ? "" : sender(line),
+      amount: isMessage ? null : moneyOn(line),
+    };
   });
   const email = lines.some(row => row.start);
-  const groups: (typeof lines)[] = [];
+  const groups: { rows: typeof lines; amounts: Set<number>; name: string }[] = [];
   const seen = new Set<string>();
+  let group: (typeof groups)[number] | undefined;
+  let pastSentence = false;
   for (const row of lines) {
-    // An empty marker records that the body has begun.
-    const split = email
-      ? !groups.length || (row.start && (seen.has("") || seen.has(row.start)))
-      : row.amount !== null;
-    if (split) {
-      groups.push([]);
-      seen.clear();
+    const { start, amount, name } = row;
+    if (!email && amount === "out") {
+      // Ignore this row and its continuations until another deposit starts.
+      group = undefined;
+      continue;
     }
-    seen.add(row.start);
-    groups.at(-1)?.push(row);
+    const differentAmount = group && typeof amount === "number" &&
+      group.amounts.size > 0 && !group.amounts.has(amount);
+    const differentName = name && group?.name && !nameAlike(group.name, name);
+    const split = email
+      ? !group || (start && (seen.has(start) || pastSentence || differentAmount || differentName))
+      : amount !== null;
+    if (split) {
+      group = { rows: [], amounts: new Set(), name: "" };
+      groups.push(group);
+      seen.clear();
+      pastSentence = false;
+    }
+    if (!group) continue;
+    if (start) seen.add(start);
+    else if (seen.has("sentence")) pastSentence = true;
+    if (typeof amount === "number") group.amounts.add(amount);
+    group.name ||= name;
+    group.rows.push(row);
   }
 
   const notices: Notice[] = [];
   const refs = new Set<string>();
-  for (const group of groups) {
+  for (const { rows: group, amounts, name } of groups) {
     const codes = new Set<string>();
-    const notice: Notice = { amount: null, name: "", memo: "", ref: "", codes: [] };
+    const amount = amounts.size === 1 ? [...amounts][0] : null;
+    const notice: Notice = { amount, name, memo: "", ref: "", codes: [] };
     for (const [i, row] of group.entries()) {
-      notice.amount ??= row.amount;
-      if (!row.isMessage && !notice.name) notice.name = sender(row.line);
       if (row.label !== undefined && !notice.memo) {
         notice.memo = (row.label || group[i + 1]?.line || "").slice(0, 80);
       }
@@ -178,6 +222,7 @@ export function matchNotices(notices: readonly Notice[], orders: readonly OpenOr
       if (state === "paid") return { ...base, kind: "already" };
       if (state === "cancelled") return { ...base, kind: "cancelled" };
       if (!unclaimed.delete(order)) return { ...base, kind: "twice" };
+      if (amount === total && named.length > together) return { ...base, kind: "look", together, why: "mixed" };
       if (amount === total) return { ...base, kind: "sure", together };
       return { ...base, kind: "look", together, why: amount === null ? "noamount" : "amount" };
     });

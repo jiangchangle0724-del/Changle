@@ -15,6 +15,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Report, ReportGood } from "./engine/report";
 import type { SlotDay } from "./engine/slots";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
@@ -317,6 +318,36 @@ export interface Customer {
   /** 顾客备注和标签: the shop's own word about them (src/engine/customers.ts) */
   note: string;
   tags: string[];
+}
+
+/** 收款对账: one of a shop's recent orders, as matching a payment needs it (src/engine/reconcile.ts). */
+export interface PayOrder {
+  code: string;
+  offerId: string;
+  /** its group buy's title ("" for the shop's own goods) */
+  title: string;
+  seq: number;
+  name: string;
+  /** cents it comes to */
+  due: number;
+  state: "unpaid" | "paid" | "cancelled";
+  createdAt: number;
+}
+
+/** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
+export interface PaymentsPage {
+  name: string;
+  orders: PayOrder[];
+  now: number;
+}
+
+/** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */
+export interface ReportPage {
+  name: string;
+  report: Report;
+  /** the goods sold in the report's periods, the most money first (REPORT_GOODS at most) */
+  goods: ReportGood[];
+  now: number;
 }
 
 /** 顾客名单, for the shop's people: its customers (the latest first, CUSTOMERS_SHOWN at most), how many in all and how many came back. */

@@ -29,6 +29,12 @@ export const DRAIN = 2;
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 
+/** Moving bar: accumulate degrees × time and measured time; a tick with no reading counts as neither. */
+export function followGapAfter(was: { sum: number; ms: number }, lean: number | undefined, at: number, dt: number) {
+  if (lean === undefined || dt <= 0) return was;
+  return { sum: was.sum + Math.abs(lean - at) * dt, ms: was.ms + dt };
+}
+
 /**
  * A bar at 90, the phone flat, is reached from here: the reading stops at 90, so nobody can lean
  * past that bar to be sure of it, and a phone lying a hair short of level would show 90° on the
@@ -60,6 +66,13 @@ const STAND_LIMIT = 25;
 /** Standing is a reading that stays within STEADY_DEG for STEADY_MS. */
 const STEADY_MS = 400;
 const STEADY_DEG = 3;
+/**
+ * Tipped forward more than this past upright (the phone's top toward the floor, deviceorientation's
+ * beta over 90 + BOW_DEG) is a bow. A bow reads 0° of lean, and as the lowest steady reading it would
+ * count as standing straight for the rest of the game and take nothing off: one bow in a count-in, and
+ * a sloping chest kept its head start. (DeepSeek's second opinion, 2026-12-12.)
+ */
+export const BOW_DEG = 3;
 
 /**
  * The lean that counts, for a phone that reads `standing` on its player standing straight (0 when
@@ -74,14 +87,19 @@ export function leanFrom(raw: number, standing: number) {
 }
 
 /**
- * Watches the readings of a count-in for someone standing still. `add` takes each reading (the lean
- * and the time in ms) and gives back the lean of the steady stretch that reading completes, or null
- * when the last STEADY_MS weren't steady (or were too far back to be standing).
+ * Watches the readings of a count-in for someone standing still. `add` takes each reading (the lean,
+ * the time in ms, and whether the phone is bowed forward: see BOW_DEG) and gives back the lean of the
+ * steady stretch that reading completes, or null when the last STEADY_MS weren't steady (or were too
+ * far back to be standing). A bow is never standing, and a stretch starts again after it.
  */
 export function standingWatch() {
   const win: { t: number; lean: number }[] = [];
   return {
-    add(lean: number, t: number): number | null {
+    add(lean: number, t: number, bowed = false): number | null {
+      if (bowed) {
+        win.length = 0;
+        return null;
+      }
       win.push({ t, lean });
       while (t - win[0].t > STEADY_MS) win.shift();
       // (a whole window's worth: the readings come every 50 ms or so, so the oldest left is nearly STEADY_MS old)

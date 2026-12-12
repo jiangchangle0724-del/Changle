@@ -5,7 +5,7 @@
 (跟一单 · Count Me In's cards are in [`tuan/`](tuan/README.md).)
 (MoneyLens's cards are in [`moneylens/`](moneylens/README.md).)
 (命运转盘 · Wheel of Fate's cards are in [`wheel/`](wheel/wheel-C1-streaks.md).)
-(藏在人群里 · Hide in the Crowd's cards are in [`hide-crowd/`](hide-crowd/hc-C1-rooms-under-stress.md).)
+(藏在人群里 · Hide in the Crowd's cards are in `hide-crowd/`: [the rooms under stress](hide-crowd/hc-C1-rooms-under-stress.md), [passers-by throw punches too](hide-crowd/hc-C2-passers-by-punch.md).)
 
 One card, one branch, one PR. Each card names the only files to change, the saved inputs
 (fixtures, already in the repo), the output type, the test file, the command and when it's done.

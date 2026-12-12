@@ -20,7 +20,7 @@ import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
-import { IconBox, IconChat, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
+import { IconBox, IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { GiftSheet } from "./Gifts";
 import { OwnerPanel } from "./Owner";
@@ -476,6 +476,12 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
           ))}
         </p>
       )}
+      {/* 收款对账: marking orders paid is a helper's too */}
+      <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
+        <IconCoins />
+        <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
+        <IconNext size={16} />
+      </a>
       {offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (
@@ -570,6 +576,22 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
           <span>{t("giftTile")}</span>
           <IconNext size={16} />
         </button>
+      )}
+      {/* 收款对账: the bank's notices pasted, matched to its orders, marked paid together */}
+      {!asked && shop.status !== "pending" && (
+        <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
+          <IconCoins />
+          <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
+          <IconNext size={16} />
+        </a>
+      )}
+      {/* 销售报表: a day, a week or a month at a time, and what sold */}
+      {!asked && shop.status !== "pending" && (
+        <a class="how-chip report-chip" href={`${BASE}/my/s/${shop.slug}/report`}>
+          <IconChart />
+          <span>{t("reportTile")}</span>
+          <IconNext size={16} />
+        </a>
       )}
       {/* 顾客名单: each customer once, to find, call, and send some a coupon */}
       {!asked && shop.status !== "pending" && (

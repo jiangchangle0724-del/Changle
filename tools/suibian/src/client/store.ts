@@ -12,6 +12,8 @@ export interface Me {
   user: { name: string } | null;
   loginEnabled: boolean;
   demo: boolean;
+  /** The one-line start is on (the server has a Claude key). */
+  ai?: boolean;
   card: Limits | null;
   /** The last table, to ask how it was. */
   last: { code: string; name: string; at: number; rated?: boolean } | null;
