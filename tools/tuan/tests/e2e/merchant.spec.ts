@@ -278,6 +278,13 @@ test("收款对账: the bank's emails pasted on the phone are matched to orders 
   await expect(leoBox).not.toBeChecked();
   await expect(rows.nth(2).locator(".pay-why")).toHaveText("没有金额对得上的订单");
   await fits(merchant, "payments matched to orders");
+  // other words pasted: what was read from the old ones goes, ticks with it, until matched again
+  await merchant.locator('textarea[name="paste"]').fill(`${pasted}\n`);
+  await expect(rows).toHaveCount(0);
+  await expect(merchant.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
+  await merchant.getByRole("button", { name: "对一对" }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0).getByRole("checkbox", { name: `标记第 ${lin.seq} 单 小林 已收款` })).toBeChecked();
   await leoBox.check();
   await merchant.getByRole("button", { name: "标记已收款（2 单）" }).click();
   await expect(merchant.locator(".toast")).toHaveText("已标记 2 单已收款");
