@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOOK, accounts, bookOf, groupOf, imports, preview, save, txns } from "../src/app/ledger";
 import { overviewOf } from "../src/app/overview";
-import { choose, removeImport, removeTwice, setUnpaired, shownOf } from "../src/app/transactions";
+import { choose, makeRule, offerRule, removeImport, removeTwice, setUnpaired, shownOf, splitLine } from "../src/app/transactions";
 import type { AccountKind, ParsedLine, ParsedStatement } from "../src/core/model";
 import { readStatementFile } from "../src/core/read";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
@@ -219,4 +219,45 @@ test("removing an imported copy frees its partner", async () => {
   assert.equal(store.get(a.id)?.pair, b.id);
   assert.ok(removeTwice(store, [b.id]).ok);
   assert.equal(store.get(a.id)?.pair, undefined);
+});
+
+// The review of C40 (Claude, 2026-12-12): a guess never overrides what the person said (CLS-1). A line already
+// paired stays a move in the totals whatever it is filed as (tests/overview.test.ts): the ledger says so (whyUserPair).
+test("a line the person has spoken for is not paired by a guess", async () => {
+  const totalsOf = (store: Store) => overviewOf(store, { today: "2026-08-31" }).currencies[0]!.totals;
+  {
+    // their own choice
+    const { store } = await fresh();
+    const rent = importMoves(store, "chequing", move(-100));
+    assert.ok(choose(store, rent.id, "housing").ok);
+    importMoves(store, "savings", move(100));
+    assert.ok(txns(store).every((t) => t.pair === undefined));
+    assert.deepEqual([totalsOf(store).spending, totalsOf(store).movedOut], [100, 0]);
+  }
+  {
+    // cut into parts of their own
+    const { store } = await fresh();
+    const cut = importMoves(store, "chequing", move(-100));
+    assert.ok(splitLine(store, cut.id, [{ category: "groceries", amount: -60 }, { category: "shopping", amount: -40 }]).ok);
+    importMoves(store, "savings", move(100));
+    assert.ok(txns(store).every((t) => t.pair === undefined));
+    assert.deepEqual(totalsOf(store).byCategory, { groceries: 60, shopping: 40 });
+  }
+  {
+    // their own rule
+    const { store } = await fresh();
+    importMoves(store, "chequing", move(-100, "2026-08-10", "Invented transfer Hollyhock"));
+    assert.ok(makeRule(store, offerRule(store, "HOLLYHOCK", "housing")!.rule).ok);
+    importMoves(store, "savings", move(100));
+    assert.ok(txns(store).every((t) => t.pair === undefined));
+  }
+  {
+    // said to be a move by hand: the other side is still found
+    const { store } = await fresh();
+    const out = importMoves(store, "chequing", move(-100));
+    assert.ok(choose(store, out.id, "transfer").ok);
+    const into = importMoves(store, "savings", move(100));
+    assert.equal(store.get(out.id)?.pair, into.id);
+    assert.deepEqual([totalsOf(store).income, totalsOf(store).spending, totalsOf(store).movedIn, totalsOf(store).movedOut], [0, 0, 100, 100]);
+  }
 });

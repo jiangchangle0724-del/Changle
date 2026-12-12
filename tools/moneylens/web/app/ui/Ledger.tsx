@@ -355,7 +355,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
       {open && (
         <div class="editor" id={panel}>
           {txn.importId === undefined && <p class="hint">{t("whyEntered")}</p>}
-          <p class="hint">{txn.splits?.length ? t("whySplit") : why(classified, store)}</p>
+          <p class="hint">{txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store)}</p>
           <NameLine txn={txn} store={store} did={did} made={made} />
           {!txn.splits?.length && <fieldset class="choices">
             <legend class="field-label">{t("ledgerCategory")}</legend>

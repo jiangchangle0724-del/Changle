@@ -19,7 +19,7 @@
  * cut down to what may be kept (card numbers to four digits, no name, no address).
  */
 import { aliasOrder, CATEGORIES, classify, type Alias, type Book, type Category, type Classified, type Rule } from "../core/classify";
-import { pairMoves } from "../core/transfers";
+import { looksLikeMove, pairMoves } from "../core/transfers";
 import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isId, newId } from "../core/ids";
@@ -218,10 +218,21 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
 }
 
 /** Only after the whole import succeeded. A record at the size limit can refuse a link:
- * keep the import, but never leave the other half pointing at it alone. */
+ * keep the import, but never leave the other half pointing at it alone.
+ * A line the person has spoken for is left as they filed it (CLS-1): one cut into parts, or one their own choice,
+ * rule or merchant files as something other than a move. Only lines worded like a move are looked at: a pair is
+ * written when both sides are, so nothing else could be one, and years of other lines are never classified here. */
 function pairSavedMoves(store: Store): void {
   const open = Object.fromEntries(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
-  for (const move of pairMoves(txns(store), open)) {
+  const book = bookOf(store);
+  const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
+  const free = txns(store).filter((t) => {
+    if (t.pair !== undefined || t.unpaired || t.splits?.length || !open[t.account] || !looksLikeMove(t)) return false;
+    const filed = classify(t, book);
+    const theirs = filed.source === "user" || filed.source === "rule" || filed.source === "alias";
+    return !theirs || kinds.get(filed.category ?? "") === "transfer";
+  });
+  for (const move of pairMoves(free, open)) {
     if (!move.sure) continue;
     if (!store.change(move.out, { pair: move.in }).ok) continue;
     if (!store.change(move.in, { pair: move.out }).ok) store.change(move.out, { pair: undefined });
