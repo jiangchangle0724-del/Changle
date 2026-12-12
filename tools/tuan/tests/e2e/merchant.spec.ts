@@ -252,6 +252,89 @@ test("the link to share, closing a group buy and opening it again, and a draft",
   expect((await offerOf(request, draft.id)).offer.state).toBe("open");
 });
 
+test("收款对账: the bank's emails pasted on the phone are matched to orders by code and amount, the sure ones ticked, and marked paid together", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  const lin = (await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]])).order;
+  const leo = (await order(request, id, { name: "Leo Chen", phone: "604-555-0177" }, [["五常大米", 2000]])).order;
+  const mail = (amount: string, from: string, ref: string, message: string | null) =>
+    [`INTERAC e-Transfer: You've received $${amount} from ${from} and it has been automatically deposited.`, "Hi Maple Kitchen,", "", "Funds Deposited!", `$${amount}`, "", ...(message ? ["Message:", message, ""] : []), `Reference Number: ${ref}`, `Sent From: ${from}`, `Amount: $${amount}`, ""].join("\n");
+  const pasted = [mail("38.00", "LIN XIAO", "C1AxPq7mNd2k", `${lin.code.toLowerCase()} 谢谢`), mail("76.00", "LEO CHEN", "C1AyTr5kLm9w", null), mail("12.00", "SAM WU", "C1AzQq3kLm2p", null)].join("\n");
+
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  await merchant.locator(".pay-chip").first().waitFor();
+  await merchant.goto(`/tuan/my/s/${slug}/pay`);
+  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） · 收款对账");
+  await merchant.locator('textarea[name="paste"]').fill(pasted);
+  await merchant.getByRole("button", { name: "对一对" }).click();
+  await expect(merchant.locator(".pay-counts")).toHaveText(/对上 1 笔\s*要看一眼 1 笔\s*没对上 1 笔/);
+  const rows = merchant.locator(".pay-row");
+  await expect(rows).toHaveCount(3);
+  // by its code and amount: ticked already; by amount and name: to check, not ticked
+  await expect(rows.nth(0)).toContainText("LIN XIAO 付了 $38.00");
+  await expect(rows.nth(0).getByRole("checkbox", { name: `标记第 ${lin.seq} 单 小林 已收款` })).toBeChecked();
+  await expect(rows.nth(1).locator(".pay-why")).toHaveText("没写订单号，按金额和名字对上");
+  const leoBox = rows.nth(1).getByRole("checkbox", { name: `标记第 ${leo.seq} 单 Leo Chen 已收款` });
+  await expect(leoBox).not.toBeChecked();
+  await expect(rows.nth(2).locator(".pay-why")).toHaveText("没有金额对得上的订单");
+  await fits(merchant, "payments matched to orders");
+  await leoBox.check();
+  await merchant.getByRole("button", { name: "标记已收款（2 单）" }).click();
+  await expect(merchant.locator(".toast")).toHaveText("已标记 2 单已收款");
+  await expect(rows.nth(0).locator(".pay-why")).toHaveText("这单已经标过收款");
+  await expect(rows.nth(1).locator(".pay-why")).toHaveText("这单已经标过收款");
+  await expect(merchant.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
+  const page = await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json();
+  expect(page.orders.filter((one: { code: string; paidAt: number | null }) => [lin.code, leo.code].includes(one.code) && one.paidAt !== null)).toHaveLength(2);
+});
+
+test("我到了: at the pickup point the buyer taps once, and the shop's list puts their order on top with how long they've waited and how to find them", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const first = await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
+  const placed = await order(request, id, { name: "小周", phone: "604-555-0177" }, [["五常大米", 1000]]);
+  const code = placed.order.code;
+  // no button while the goods aren't in
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/o/${code}`);
+  await buyer.fill('input[name="tail"]', "0177");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  await expect(buyer.locator(".stage-title")).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "我到了" })).toHaveCount(0);
+  expect((await request.post(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader), data: { do: "arrived", note: "" } })).status()).toBe(200);
+  await buyer.reload();
+  await buyer.locator('input[name="here-note"]').fill("白色车，停在门口");
+  await fits(buyer, "an order at its pickup point");
+  await buyer.getByRole("button", { name: "我到了" }).click();
+  const said = buyer.locator(".here-done");
+  await expect(said.locator("strong")).toHaveText("商家已收到：你到了");
+  await expect(said).toContainText("刚刚");
+  await expect(said.getByRole("button", { name: "再提醒一次" })).toBeDisabled();
+
+  // the shop's list: that order first, ringed in green, how long and the line
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${id}`);
+  const top = merchant.locator(".orders > li").first();
+  await expect(top).toHaveId(`order-${code}`);
+  await expect(top).toHaveClass(/order-waiting/);
+  await expect(top.locator(".order-here")).toHaveText("刚到");
+  await expect(top.locator(".order-here-note")).toHaveText("白色车，停在门口");
+  await fits(merchant, "a buyer waiting at the pickup point");
+  // its timeline says so
+  await top.getByRole("button", { name: "订单动态" }).click();
+  await expect(merchant.getByRole("dialog")).toContainText("顾客到了取货点：白色车，停在门口");
+  await merchant.keyboard.press("Escape");
+
+  // handed over: back in its place, and the buyer's button is gone
+  expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).status()).toBe(200);
+  await merchant.reload();
+  await expect(merchant.locator(".orders > li").first()).toHaveId(`order-${first.order.code}`);
+  await expect(merchant.locator(".order-waiting")).toHaveCount(0);
+  await buyer.reload();
+  await expect(buyer.locator(".stage-title")).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "我到了" })).toHaveCount(0);
+  await expect(buyer.locator(".here-done")).toHaveCount(0);
+});
+
 test("销售报表: the total counts up against the stretch before, a bar a stretch to tap, the goods that sold, and both as spreadsheets", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);

@@ -141,7 +141,7 @@ test("a request with a session is counted before it reaches the object, and over
   assert.deepEqual(within.asked, [`ASKS {"key":"${FROM}"}`, `object ${A} /sessions`]);
 
   const over = await served(OPEN, { asks: "over" });
-  for (const action of ["sessions", "vault", "vault/unlock", "sync/pull", "events", "session/end"]) assert.deepEqual(await over.post(`/api/${action}`, { Cookie: session(A) }), [429, "slow-down", []], action);
+  for (const action of ["sessions", "vault", "vault/open", "sync/pull", "events", "session/end"]) assert.deepEqual(await over.post(`/api/${action}`, { Cookie: session(A) }), [429, "slow-down", []], action);
   assert.deepEqual(over.asked, Array.from({ length: 6 }, () => `ASKS {"key":"${FROM}"}`));
   // (told to slow down, the session's cookie is not taken away: the session is as good as it was)
   // the other count has no say here
@@ -183,7 +183,7 @@ test("an account id that is not on the list goes no further than the Worker, wit
   ] as Record<string, string>[]) {
     const { asked, post } = await served(vars);
     for (const made of [B, "umadeup0001", "umadeup0002", "uzzzzzzzzzzzz"]) {
-      for (const action of ["sessions", "vault", "sync/pull", "vault/unlock"]) {
+      for (const action of ["sessions", "vault", "sync/pull", "vault/open"]) {
         const [status, why, cookies] = await post(`/api/${action}`, { Cookie: session(made) });
         assert.deepEqual([status, why], [403, "not-admitted"], `${JSON.stringify(vars)} ${made} ${action}`);
         // (and the cookie it came with is taken away)

@@ -9,7 +9,7 @@
  * device) or that the account is not let in. Then `signedOut` holds the status, until a call is
  * answered again, and the screen sends the person to sign in. And one more: the server saying
  * this session has not shown that it can open the vault (it locked, or never unlocked: sync is
- * for unlocked sessions only). Then `locked` is true, and the screen asks for the passphrase.
+ * for unlocked sessions only). Then `locked` is true, and the screen opens the vault again (`vault/open`).
  */
 import { packPush, unpackPulled, unpackPushed } from "../server/wire";
 import type { Pulled, Pushed, Remote, Write } from "../vault/protocol";

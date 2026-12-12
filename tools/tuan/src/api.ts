@@ -320,6 +320,27 @@ export interface Customer {
   tags: string[];
 }
 
+/** 收款对账: one of a shop's recent orders, as matching a payment needs it (src/engine/reconcile.ts). */
+export interface PayOrder {
+  code: string;
+  offerId: string;
+  /** its group buy's title ("" for the shop's own goods) */
+  title: string;
+  seq: number;
+  name: string;
+  /** cents it comes to */
+  due: number;
+  state: "unpaid" | "paid" | "cancelled";
+  createdAt: number;
+}
+
+/** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
+export interface PaymentsPage {
+  name: string;
+  orders: PayOrder[];
+  now: number;
+}
+
 /** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */
 export interface ReportPage {
   name: string;
@@ -637,13 +658,15 @@ export interface BuyerOrder {
   lines: (OrderLine & { amount: number })[];
   /** 预约时间: the time booked, or null */
   slot: { at: number; end: number } | null;
+  /** 我到了 (src/engine/here.ts): when its buyer said they were at the pickup point, or null */
+  here: number | null;
   /** 拼单: its public name, for the link that invites friends */
   ref?: string;
 }
 
 export interface OrderPage {
   order: BuyerOrder;
-  offer: { id: string; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
+  offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "invite">;
   point: PickupPoint | null;
   rule: DeliveryRule | null;

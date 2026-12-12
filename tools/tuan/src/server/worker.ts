@@ -31,6 +31,7 @@
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
 //   POST /tuan/api/orders/<code>/issue        订单有问题: its buyer says what went wrong (x-tail; { kind, items, words, photos }), once, within two weeks of having it (src/engine/issue.ts)
 //   POST /tuan/api/orders/<code>/issue/photos a picture of what went wrong (x-tail), before the problem goes in
+//   POST /tuan/api/orders/<code>/here         我到了: a pickup's buyer is at the pickup point (x-tail; { note }: how to find them), and its shop's phones ring (src/engine/here.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
 //   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
@@ -45,6 +46,7 @@
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
+//   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
 //   POST /tuan/api/my/shops/<slug>/customers/<number> 顾客备注和标签: a customer's { note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
 //   POST /tuan/api/my/questions/<id>          answer one ({ answer }, "" takes it away), or hide it ({ hidden }); /my/answers/<id> hides an answer
@@ -70,10 +72,11 @@ import { readInviteTerms } from "../engine/invite";
 import { announcedNow, readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
+import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -83,7 +86,7 @@ import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { actedMessage, byDay, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
@@ -117,6 +120,7 @@ import {
   keepPhoto,
   loadBook,
   markNoticed,
+  markHere,
   markOrder,
   membersOf,
   offerHead,
@@ -187,6 +191,7 @@ import {
   customersOf,
   reportDaysOf,
   reportGoodsOf,
+  payOrdersOf,
   isCustomer,
   setCustomerNote,
   notesOfOffer,
@@ -553,6 +558,9 @@ async function sendMyGifts(req: Request, db: D1Database, who: Who, slug: string,
 const CUSTOMERS_SHOWN = 500;
 /** 销售报表: the goods listed, at most. */
 const REPORT_GOODS = 50;
+/** 收款对账: how far back, and how many, of a shop's orders a payment is matched against. */
+const PAY_DAYS = 90;
+const PAY_ORDERS_MAX = 3000;
 
 /** 顾客备注和标签: a customer's note and tags, by their number's last ten digits; only a number with an order at the shop. */
 async function noteCustomer(req: Request, db: D1Database, who: Who, slug: string, key: string, now: number): Promise<Response> {
@@ -605,6 +613,18 @@ async function myCustomers(db: D1Database, who: Who, slug: string, now: number):
   if (!shop) return refuse("notfound");
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
   return json({ name: shop.name, ...(await customersOf(db, shop.id, now, CUSTOMERS_SHOWN)) } satisfies CustomersPage);
+}
+
+/**
+ * 收款对账: a shop's orders of the last PAY_DAYS days, as matching bank notices against them needs
+ * (src/engine/reconcile.ts): its people, helpers too, since marking orders paid is theirs as well.
+ * The notices themselves are read on the phone and never sent here.
+ */
+async function myPayments(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await roleAt(db, who, shop.id))) return refuse("forbidden");
+  return json({ name: shop.name, orders: await payOrdersOf(db, shop.id, now - PAY_DAYS * 86_400_000, PAY_ORDERS_MAX), now } satisfies PaymentsPage);
 }
 
 /**
@@ -1014,6 +1034,37 @@ async function issueMine(req: Request, env: Env, ctx: ExecutionContext | undefin
   await stepped(db, found.order.code, "issue", null, now, issue.kind);
   await afterwards(ctx, tellIssue(env, found.book, found.order, issue, now));
   return json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage, 201);
+}
+
+/**
+ * 我到了: a pickup's buyer is at the pickup point (src/engine/here.ts), with a line on how to find
+ * them if they like. The phones of the shop's people that asked to be told ring at once, helpers'
+ * too; pressed again within two minutes with the same line, they aren't rung again. The order's page again.
+ */
+async function hereMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, CODE_BODY_MAX);
+  if (!input) return refuse("bad");
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const why = hereShut(found.order);
+  if (why) return refuse(why);
+  const note = cleanLine(input.note ?? "", HERE_NOTE_MAX) ?? "";
+  const rings = hereRings(found.order, note, now);
+  if (!(await markHere(db, found.order.code, note, now))) return refuse("busy");
+  const fresh = await reread(db, found.order);
+  if (!fresh) return refuse("notfound");
+  if (rings) {
+    await stepped(db, fresh.order.code, "here", null, now, note);
+    await afterwards(ctx, tellHere(env, fresh.book, fresh.order, now));
+  }
+  return json((await withOwn(db, fresh.book, fresh.order, now)) satisfies OrderPage);
+}
+
+/** 我到了: the phones of a shop's people that asked to be told ring, helpers' too (handing over is theirs as well). */
+async function tellHere(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: hereMessage(sub.lang, book, order) })), now, true);
 }
 
 /** 订单有问题: the phones of a shop's people that asked to be told hear of a problem. */
@@ -1993,6 +2044,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "answers" && post) return answerMine(req, db, b, now);
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
+    if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
     if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }
@@ -2030,6 +2082,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "reviews" && get) return myReviews(db, who, c);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "payments" && get) return myPayments(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "questions" && get) return myQuestions(db, who, c);
     if (n === 3 && (b === "questions" || b === "answers") && QUESTION_ID_RE.test(c ?? "") && post) return moveAsked(req, db, who, b === "questions" ? "question" : "answer", c, now);
     if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && /^\d{10}$/.test(parts[4] ?? "") && post) return noteCustomer(req, db, who, c, parts[4], now);

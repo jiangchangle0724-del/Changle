@@ -1,3 +1,4 @@
+import { request, accountWays, oldFailure } from "./accounthelp";
 /**
  * C11 independent review (the devices' screen, at 8c4988d1): the reviewer's own tests, not the author's.
  *
@@ -7,14 +8,14 @@
  * and whether an afternoon of noise can hide wrong tries from what is shown.
  *
  * Tests marked `todo` show a finding of docs/moneylens/reviews/devices.md and fail while it stands. The others pin
- * what the review checked and found right. Every id, label, passphrase and proof here is invented.
+ * what the review checked and found right. Every id and label here is invented.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
 import { listing, outcomeOf, wrongOf, type Listing } from "../src/app/devices";
-import { draft, keep, lock, open, type Ask } from "../src/app/door";
+import { draftAccount, keep, lock, open, type Ask } from "../src/app/door";
 import { newId } from "../src/core/ids";
-import { act, proofsIn, signIn } from "../src/server/account";
+import { signIn } from "../src/server/account";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { sqlite } from "./sqlremote";
@@ -24,7 +25,6 @@ const OTHER = "uinventedother2";
 const T0 = Date.UTC(2026, 10, 28, 9, 0, 0);
 const MINUTE = 60_000;
 const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: `${OWNER},${OTHER}` })!;
-const PASSPHRASE = "nine patient otters weigh lanterns";
 
 /** One account's database. `browser()` signs a browser in; `tab()` of a browser is another page with the same cookie. */
 function server(account = OWNER) {
@@ -36,15 +36,13 @@ function server(account = OWNER) {
     assert.equal(signIn(db, { account, session: id, hash, label, owner: false }, now++, cfg.gate), "ok");
     const tab = (): Ask => async (action, body = {}) => {
       const bytes = new TextEncoder().encode(JSON.stringify(body));
-      const proofs = await proofsIn(action, bytes);
-      const answer = proofs ? act(db, { account, hash, action, body: bytes, proofs }, now++, cfg) : { status: 400, json: { ok: false, why: "bad-request" } };
+      const answer = await request(db, { account, hash, action, body: bytes }, now++, cfg);
       return { status: answer.status, json: JSON.parse(JSON.stringify(answer.json ?? {})) as Record<string, unknown> };
     };
     return { id, hash, tab, ask: tab() };
   };
   return { db, browser, later: (ms: number) => (now += ms), at: () => now };
 }
-const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });
 
 // ---------------------------------------------------------------------------------------------
 // The obligations of reviews/door.md, as the page reads them
@@ -54,11 +52,11 @@ test("wrong tries stay on the screen after an afternoon of noise, with their cou
   const s = server();
   const owner = await s.browser("Safari on iPhone");
   const vault = newId();
-  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  const ways = accountWays();
   assert.equal((await owner.ask("vault/start", { vault, ways }))!.status, 200);
   // someone with the mailbox: three wrong tries, then sign-ins and sign-outs under the dozen an hour, for five hours
   const guesser = await s.browser("Chrome on Windows");
-  for (let i = 0; i < 3; i++) assert.equal((await guesser.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: newToken() }))!.status, 422);
+  for (let i = 0; i < 3; i++) oldFailure(s.db, guesser.id, s.at() + i);
   for (let i = 0; i < 55; i++) {
     s.later(6 * MINUTE);
     const b = await s.browser("Chrome on Windows");
@@ -83,10 +81,10 @@ test("ending a device drops its unlocking in the same request, and the list says
   const s = server();
   const owner = await s.browser();
   const vault = newId();
-  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  const ways = accountWays();
   await owner.ask("vault/start", { vault, ways });
   const other = await s.browser("Edge on Windows");
-  assert.equal((await other.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof }))!.status, 200);
+  assert.equal((await other.ask("vault/open", { vault }))!.status, 200);
   const before = await listing(owner.ask);
   assert.ok(before.ok && before.devices.find((d) => d.id === other.id)!.unlocked);
   assert.equal((await owner.ask("sessions/end", { id: other.id }))!.status, 200);
@@ -99,7 +97,7 @@ test("one account's screen shows nothing of another account's", async () => {
   const theirs = server(OTHER);
   const me = await mine.browser();
   const them = await theirs.browser("Opera on Android");
-  await them.ask("vault/unlock", { id: newId(), proof: newToken() });
+  await them.ask("vault/open", { vault: newId() });
   const read = await listing(me.ask);
   assert.ok(read.ok);
   assert.deepEqual(read.devices.map((d) => d.id), [me.id]);
@@ -113,14 +111,13 @@ test("one account's screen shows nothing of another account's", async () => {
 test("finding 1 (resolved at 636efca8): a second tab that locks leaves its browser listed as having opened the vault, which the server knows whatever the browser says", async () => {
   const s = server();
   const owner = await s.browser("Chrome on Mac");
-  const made = await draft(PASSPHRASE);
-  assert.ok(made.ok);
-  assert.equal(await keep(owner.ask, made.draft), "ok");
+  const made = await draftAccount();
+  assert.equal(await keep(owner.ask, made), "ok");
   // a second browser, with two tabs: both open the vault
   const laptop = await s.browser("Firefox on Windows");
   const [one, two] = [laptop.tab(), laptop.tab()];
-  const inOne = await open(one, made.draft.vault.id, { kind: "passphrase", passphrase: PASSPHRASE });
-  const inTwo = await open(two, made.draft.vault.id, { kind: "passphrase", passphrase: PASSPHRASE });
+  const inOne = await open(one, made.vault.id);
+  const inTwo = await open(two, made.vault.id);
   assert.ok(inOne.ok && inTwo.ok);
   // the second tab is closed, or its fifteen minutes run out: it tells the server, as App.tsx does
   await lock(two, true);
@@ -157,7 +154,7 @@ test("second look: the note of having opened is made on a database that was made
   const s = server();
   const owner = await s.browser();
   const vault = newId();
-  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  const ways = accountWays();
   assert.equal((await owner.ask("vault/start", { vault, ways }))!.status, 200);
   // a database from before the table: it is not there, and the maker is unlocked
   s.db.raw.exec("DROP TABLE opened");
@@ -167,7 +164,7 @@ test("second look: the note of having opened is made on a database that was made
   for (let i = 0; i < 20; i++) {
     s.later(6 * MINUTE);
     const b = await s.browser("Edge on Windows");
-    assert.equal((await b.ask("vault/unlock", { id: ways[i % 2]!.wrapper.id, proof: ways[i % 2]!.proof }))!.status, 200);
+    assert.equal((await b.ask("vault/open", { vault }))!.status, 200);
     if (i % 2) await b.ask("session/end", {});
     await owner.ask("vault", {});
   }
@@ -176,7 +173,7 @@ test("second look: the note of having opened is made on a database that was made
   assert.ok(noted <= live + 1, `${noted} notes for ${live} sessions`);
   // nothing a session may do goes by the note: one that opened and locked reads nothing
   const b = await s.browser("Opera on Android");
-  await b.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof });
+  await b.ask("vault/open", { vault });
   await b.ask("vault/lock", {});
   assert.equal((await b.ask("sync/pull", { vault, since: 0 }))!.status, 423);
 });
@@ -185,11 +182,11 @@ test("finding 3 (resolved at C12, 9bffa8cc): a device that opened the vault and 
   const s = server();
   const owner = await s.browser("Safari on iPhone");
   const vault = newId();
-  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  const ways = accountWays();
   await owner.ask("vault/start", { vault, ways });
-  // someone who knows the passphrase opens the vault, signs out, then signs in and out under the dozen an hour
+  // a signed-in user opens the vault, signs out, then signs in and out under the dozen an hour
   const intruder = await s.browser("Chrome on Windows");
-  assert.equal((await intruder.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof }))!.status, 200);
+  assert.equal((await intruder.ask("vault/open", { vault }))!.status, 200);
   await intruder.ask("session/end", {});
   for (let i = 0; i < 55; i++) {
     s.later(6 * MINUTE);

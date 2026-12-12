@@ -892,6 +892,29 @@ or 淘宝's 预售: `src/engine/opens.ts`, `offers.opens_at`, `0041_opens.sql`).
   app is on its home screen). In WeChat, which can do neither, the page says to open it in a browser.
 - **上新提醒** says one put up ahead as that: "你收藏的店有新团预告 · … · 12月12日 周六 10:00 开团".
 
+## 收款对账
+
+A shop's people, helpers too, paste what the bank sent for the e-Transfers that came in, and each
+payment is matched to an order (Steve's "继续", 2026-12-12: `src/engine/reconcile.ts`, written by
+Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
+
+- **What's pasted** is read on the phone and never sent anywhere: the deposit emails (today's layout
+  and the earlier one, English or French), their subject lines, rows copied from online banking or a
+  CSV, or lines typed by hand. Each notice gives an amount, who sent it, their message, the bank's
+  reference (the same email pasted twice counts once) and the shop's order codes found in it.
+- **Matching** (`matchNotices`): by the codes first (one payment may pay several orders: it's sure
+  when the amount is what they come to together; otherwise it's one to check, and said why), then by
+  the amount, and the name where several orders share it. A paid order says so, a cancelled one says
+  the money may need to go back, a second payment for one order says it may be paid twice, and one
+  that can't be told apart says how many orders share its amount.
+- **The page** ticks the sure ones and leaves the ones to check unticked; one button marks the
+  ticked ones paid, a group buy at a time through the bulk move (`POST /tuan/api/my/offers/<id>/orders`,
+  so their buyers' phones are told and each step names who did it), and each turns to 已标过收款
+  where it is. The orders come from `GET /tuan/api/my/shops/<slug>/payments`: the shop's orders of
+  the last 90 days (3000 at most), what each comes to and where it stands.
+- **The way in**: a tile on the merchant's home for each shop, with how many orders wait to be paid
+  (a helper's home too), and a link beside 批量操作 on a group buy's orders while some are unpaid.
+
 ## 销售报表
 
 What came in a day, a week or a month at a time, as a shop admin's sales report (Steve's "继续",
@@ -939,6 +962,26 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
 - The site's owner saving a shop again (its accounts are replaced by the ones given) leaves its
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
+
+## 我到了
+
+A pickup's buyer, at the pickup point, says so with one tap, as a ride app's "I'm here" (Steve's
+"继续", 2026-12-12: `src/engine/here.ts`, `orders.here_at` and `here_note`, `0043_here.sql`).
+
+- **The buyer** (`ui/Here.tsx` on the order's page): the panel shows once the goods can be picked up
+  (a group buy's goods are in; an order from a shop's own goods is confirmed), or while a time it
+  booked is near (two hours either side); never for a delivery, a cancelled order or one in their
+  hands. One big button, and a line on how to find them if they like (40 characters). Pressed, it
+  says the shop knows, how long ago, and lets them say it again after two minutes.
+- **The shop** (`POST /tuan/api/orders/<code>/here`, with the phone's last four as ever): the phones
+  of its people that asked to be told ring at once, helpers' too (`urgency: high`), with who it is and
+  their line; a tap opens the group buy's orders at that order's pickup sheet. Pressed again within
+  two minutes with the same line, nothing rings (the line is kept either way). A step goes in the
+  order's timeline (订单动态) each time it rings.
+- **The list** (`ui/MyOffer.tsx`): a buyer who said so in the last three hours and isn't handed over
+  yet goes to the top, the one who came first first, ringed in green, with how long they've waited
+  and their line; the open page says so with a sound when one comes. Handed over, the order goes back
+  to its place.
 
 ## 订单动态
 

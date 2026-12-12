@@ -19,7 +19,7 @@ import { pendingOf, type Pending } from "./erase";
  * holding the vault open, which is the device's own word (it stops when any page of that browser says it locked).
  * `opened`: it has opened the vault since it signed in, which the server knows whatever the device says since.
  * `before`: it had opened the vault before the passphrase or the recovery code was last changed, and has not since: it
- * had the key, and it was not changed for it (account.ts, `vault/replace`).
+ * had the key, and it was not changed for it.
  */
 export type Device = { id: string; label: string; made: number; seen: number; here: boolean; unlocked: boolean; opened: boolean; before: boolean };
 

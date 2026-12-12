@@ -3539,6 +3539,7 @@ button.setup-step:active {
 .desk-chip,
 .gift-chip,
 .cust-chip,
+.pay-chip,
 .report-chip,
 .ask-chip {
   margin-top: var(--space-2);
@@ -6688,6 +6689,192 @@ html[data-step="back"]::view-transition-new(apply-step) {
   background: color-mix(in oklab, var(--type-tool) 20%, var(--color-surface));
   color: var(--color-text);
   font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* 收款对账 (src/client/ui/Payments.tsx): what was pasted, then each payment with the orders it matched:
+   a green strip for the ones that agree, amber for the ones to check, grey for the rest */
+.pay-private {
+  margin: 0;
+}
+.pay-example summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  color: var(--gel-ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+.pay-example pre {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+  white-space: pre-wrap;
+}
+.pay-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.pay-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-row {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  overflow: hidden;
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.pay-row::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  left: -2px;
+  width: 6px;
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.pay-row-sure::before {
+  background: var(--color-success);
+}
+.pay-row-look::before {
+  background: var(--color-warning);
+}
+.pay-who {
+  display: grid;
+  gap: var(--space-1);
+}
+.pay-match {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--color-line-soft);
+}
+.pay-match-words {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.pay-why {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.pay-why-ok {
+  color: var(--gel-ink);
+  font-weight: 700;
+}
+.pay-done {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-paper);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pay-match-done .pay-done {
+    animation: done-pop var(--dur-emphasis) var(--ease-pop) both;
+  }
+}
+
+/* 我到了 (src/engine/here.ts): the buyer's button at the pickup point, big and easy to hit; once
+   pressed, a green dot that pings out (once, and only without reduced motion) beside what was said */
+.here-btn {
+  min-height: calc(var(--tap) + var(--space-3));
+  font-size: var(--text-lg);
+  gap: var(--space-2);
+}
+.here-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.here-said {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+}
+.here-dot {
+  position: relative;
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+}
+.here-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .here-done[data-pinged] .here-dot::after {
+    animation: here-ping calc(var(--dur-emphasis) * 3) var(--ease-out) 3;
+  }
+  .order-waiting .here-dot::after {
+    animation: here-ping calc(var(--dur-emphasis) * 3) var(--ease-out) infinite;
+  }
+}
+@keyframes here-ping {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+/* …and on the shop's list: the waiting buyer's card ringed in green at the top, how long they've waited, and their line */
+.order-waiting {
+  box-shadow: inset 0 0 0 2px var(--color-success);
+}
+.order-waiting::before {
+  background: var(--color-success);
+}
+.order-here {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-success) 18%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.order-here .here-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+}
+.order-here-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-success) 10%, var(--color-surface));
   font-weight: 700;
 }
 

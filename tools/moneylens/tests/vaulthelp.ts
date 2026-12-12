@@ -9,7 +9,7 @@ export function idOf(n: number): string {
   return base64url(bytes);
 }
 
-/** An open vault with a key of its own, without the slow passphrase step. The key cannot be exported, as in the app. */
+/** An open vault with a key of its own, for invented records. The key cannot be exported, as in the app. */
 export async function testVault(): Promise<OpenVault> {
   return { id: newId(), key: await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) };
 }

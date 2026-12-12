@@ -170,6 +170,13 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.goto(`/tuan/my/t/${soon.id}/edit`);
   await expect(page.locator('input[name="opens"]')).toBeVisible();
   await scan("the editor, with an opening time");
+  // 收款对账: a notice pasted and matched
+  await page.goto(`/tuan/my/s/${at.slug}/pay`);
+  await scan("matching payments, empty");
+  await page.locator('textarea[name="paste"]').fill(`INTERAC e-Transfer: You've received $38.00 from JANE DOE and it has been automatically deposited.\nMessage: nothing\nReference Number: C1AxPq7mNd2k`);
+  await page.getByRole("button", { name: "对一对" }).click();
+  await expect(page.locator(".pay-row")).toHaveCount(1);
+  await scan("payments matched to orders");
   // 销售报表
   await page.goto(`/tuan/my/s/${at.slug}/report`);
   await expect(page.locator(".rep-bar")).toHaveCount(12);

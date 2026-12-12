@@ -227,3 +227,23 @@ it("reserves coded orders first and excludes paid ones from the sum", () => {
     { notice: 1, kind: "sure", code: "K7M2QX", together: 1 },
   ]);
 });
+
+it("counts a minus only right against the money, not a dash set apart in a description", () => {
+  expect(amountOn("INTERAC E-TRANSFER RECEIVED - $45.00")).toBe(4500);
+  expect(amountOn("2026-12-10 - 45.00")).toBe(4500);
+  expect(amountOn("Monthly fee -$6.00 $8,404.55")).toBeNull();
+  expect(amountOn("fee $-6.00")).toBeNull();
+  expect(amountOn("fee -CA$6.00")).toBeNull();
+  expect(amountOn("refund ( $45.00 )")).toBeNull();
+});
+
+it("reads a line only so far, so a paste without line breaks stays quick", () => {
+  const known = new Set(["K7M2QX"]);
+  const long = `from ${"x from ".repeat(20_000)}`;
+  const started = Date.now();
+  const [notice, ...more] = readNotices(`$45.00 K7M2QX ${long}`, known);
+  expect(more).toEqual([]);
+  expect(notice).toMatchObject({ amount: 4500, codes: ["K7M2QX"] });
+  expect(notice.name.length).toBeLessThanOrEqual(40);
+  expect(Date.now() - started).toBeLessThan(1_000);
+});

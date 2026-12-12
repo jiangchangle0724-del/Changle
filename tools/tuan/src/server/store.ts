@@ -6,7 +6,7 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
+import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { ReportDay, ReportGood } from "../engine/report";
 import type { Edit, Used } from "../engine/edit";
@@ -215,7 +215,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 
 // ---------- orders ----------
 
-const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id, ref, invited_by, refunded";
+const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id, ref, invited_by, refunded, here_at, here_note";
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual";
 
 const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual) });
@@ -252,6 +252,8 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   giftId: textOrNull(r.gift_id),
   ref: text(r.ref ?? ""),
   invitedBy: textOrNull(r.invited_by),
+  hereAt: numOrNull(r.here_at),
+  hereNote: text(r.here_note ?? ""),
 });
 
 function withLines(orders: Row[], lines: Row[]): Order[] {
@@ -422,6 +424,27 @@ const BUYERS_OF = `SELECT o.phone_key, COUNT(*) AS n, MAX(o.created_at) AS last 
  * orders their links brought (拼单); and the shop's coupons they hold,
  * good and unused. And how many customers there are, and how many came back.
  */
+/** 收款对账: a shop's orders since `since`, the newest first, `limit` at most, as matching a payment needs them. */
+export async function payOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<PayOrder[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS due, o.created_at
+       FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
+    )
+    .bind(shopId, since, limit)
+    .all<Row>();
+  return results.map((r) => ({
+    code: text(r.code),
+    offerId: text(r.offer_id),
+    title: r.kind === "store" ? "" : text(r.title),
+    seq: num(r.seq),
+    name: text(r.name),
+    due: num(r.due),
+    state: r.status === "cancelled" ? "cancelled" : r.paid_at === null ? "unpaid" : "paid",
+    createdAt: num(r.created_at),
+  }));
+}
+
 /** 销售报表: a shop's orders since `since` added up a Vancouver day (UTC-7) and a way of getting them at a time, as src/engine/report.ts takes them. */
 export async function reportDaysOf(db: D1Database, shopId: string, since: number): Promise<ReportDay[]> {
   const due = "MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)";
@@ -830,6 +853,12 @@ export async function markOrder(db: D1Database, order: Order, mark: { status?: "
     .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, track = ?7, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
     .bind(order.code, order.rev, mark.status ?? order.status, mark.paidAt === undefined ? order.paidAt : mark.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track)
     .run();
+  return done.meta.changes === 1;
+}
+
+/** 我到了: its buyer is at the pickup point, with the line they added. Not a change to the order itself (its rev stays): false when it was cancelled or handed over meanwhile. */
+export async function markHere(db: D1Database, code: string, note: string, now: number): Promise<boolean> {
+  const done = await db.prepare("UPDATE orders SET here_at = ?, here_note = ? WHERE code = ? AND status != 'cancelled' AND picked_at IS NULL AND how = 'pickup'").bind(now, note, code).run();
   return done.meta.changes === 1;
 }
 

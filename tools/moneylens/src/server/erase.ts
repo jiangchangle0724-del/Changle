@@ -1,26 +1,12 @@
 /**
  * Erasing a vault (VAULT-5, VAULT-7; assessment 1.11).
  *
- * Two ways. A session that has the vault open (it has shown a right proof, ways.ts) may erase it
- * at once: it could read all of it, and may let it go. Any other signed-in session may ask for it
- * to be erased after seven days. That is the way back for someone who has lost both the
- * passphrase and the recovery code, and for an owner whose mailbox someone else used to make a
- * vault first. In those seven days every signed-in device is shown that the vault will be erased,
- * when, and from which device it was asked; and a right proof calls it off, as does a session
- * that has the vault open. Calling off needs a way in so that whoever holds the mailbox alone
- * cannot keep a real reset from happening; whoever knows a way in could read the vault anyway.
- *
- * The seven days are seven days in which nothing was done to keep out whoever holds a way in.
- * Whoever holds only the mailbox can do that much: fill the count of wrong proofs, so that every
- * proof is turned away (ways.ts); fill the count of sign-ins, push sessions out with new ones, or
- * sign them out (account.ts, sessions.ts). Each of those, while an erasing is asked for, puts it
- * off until seven days after the last of it (`holdErase`; the review of this slice, finding 1).
- * So someone who keeps the holder of a way in out can put an erasing off for as long as they
- * keep at it, and cannot, by anything done here, bring one about that the holder could have
- * stopped. What the main site does to keep someone out is not seen here (assessment 1.11, limits).
+ * An open session can erase immediately or cancel an existing scheduled erasure.
+ * Account holds, sign-in limits and session changes can postpone an existing deadline.
+ * The alarm and the next request both settle due erasures.
  *
  * What erasing lets go of is the vault and everything that goes with it: its chunks and its row
- * (chunks.ts), its ways in, the wrong tries counted against them, and which sessions hold it open
+ * (chunks.ts), its account way, and which sessions hold it open
  * or have opened it (ways.ts), and the erasing that was asked for. Never the account, its
  * sessions or its events: the line that says the vault was erased is one of them. And never what
  * the vault wrote on its last day: a vault made the same day goes on from that count, so that
@@ -70,8 +56,7 @@ export function askErase(db: Db, vault: string, session: string, now: number): {
 }
 
 /**
- * Puts off the erasing asked for, if there is one, until seven days after `until`: someone was kept from showing a
- * proof or from staying signed in until then (above). Never brings one on. True: it was put off.
+ * Postpones an existing deadline until seven days after the hold ends. Never brings it forward.
  */
 export function holdErase(db: Db, until: number): boolean {
   // (the due time it would write must read back as one: a hold that cannot be written is thrown back, the row untouched)

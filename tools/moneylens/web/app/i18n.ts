@@ -180,19 +180,10 @@ const STRINGS = {
 
   // ---------- making and opening account vaults ----------
   accountMaking: { zh: "登录后就能打开你的账，不用另记口令。", en: "Your sign-in opens your records. There is no extra passphrase to remember." },
-  oldTitle: { zh: "这个保险库使用旧口令", en: "This vault uses a passphrase" },
-  oldLead: { zh: "这个保险库是用口令建的。现在的版本用 changle.ca 登录打开保险库，打不开这个旧保险库。你可以现在清空它，再建一个新的。清空会删除里面存的账；之后可以重新导入银行导出的账单。", en: "This vault was made with a passphrase. This version opens vaults with your changle.ca sign-in, so it cannot open this old vault. You can erase it now and make a new one. Erasing deletes the records stored in it; you can then import your statements again." },
   savedPending: { zh: "存在这台设备上了，还没送到服务器（{why}），下次打开会再送。", en: "Saved on this device, not yet on the server ({why}). It is sent next time." },
   savedQuota: { zh: "今天能写进服务器的次数用完了（今天清空过的保险库用掉的也算在内）。这份账单先存在这台设备上，明天会送到服务器。", en: "Today's writes to the server are used up (a vault erased today counts toward them). The statement is saved on this device and goes to the server tomorrow." },
   savedFull: { zh: "保险库满了，这份账单只存在这台设备上，送不到服务器。", en: "The vault is full: the statement is saved on this device only, and can't go to the server." },
   newTitle: { zh: "正在建保险库", en: "Creating your vault" },
-  mismatch: { zh: "两次输的不一样。", en: "The two don't match." },
-
-  copy: { zh: "复制", en: "Copy" },
-  copied: { zh: "复制好了", en: "Copied" },
-  copyByHand: { zh: "这台设备不让网页复制。按住下面这行，全选再复制。", en: "This device won't let a page copy. Press and hold the line below, select all, then copy." },
-
-  // ---------- opening a vault ----------
 
   // ---------- the vault, open ----------
   homeTitle: { zh: "保险库打开了", en: "Your vault is open" },
@@ -310,7 +301,7 @@ const STRINGS = {
   erasingKeeping: { zh: "正在取消", en: "Calling it off" },
   erasingKept: { zh: "好，不清空了。", en: "Done. It won't be erased." },
   erasingKeepLocked: { zh: "请重新打开保险库后再取消清空。", en: "Open the vault again before cancelling the erasing." },
-  erasingHolds: { zh: "期间试错的次数到了上限、登录的次数到了上限、新登录把别的设备挤下线、一台设备让别的设备退出，或者 changle.ca 那边挡住了这个账号（比如验证码用完、手机被退出），7 天都会重新算。", en: "Meanwhile, if wrong tries or sign-ins reach their limit, a new sign-in pushes another device out, one device signs others out, or changle.ca keeps this account out (its codes used up, its phones signed out), the 7 days start again." },
+  erasingHolds: { zh: "期间登录的次数到了上限、新登录把别的设备挤下线、一台设备让别的设备退出，或者 changle.ca 那边挡住了这个账号（比如验证码用完、手机被退出），7 天都会重新算。", en: "Meanwhile, if sign-ins reach their limit, a new sign-in pushes another device out, one device signs others out, or changle.ca keeps this account out (its codes used up, its phones signed out), the 7 days start again." },
   erasingPutOff: { zh: "原定 {was} 清空；期间有人被挡在门外，所以往后推了。", en: "It was to be erased on {was}; someone was kept out meanwhile, so it moved back." },
   navImport: { zh: "导入账单", en: "Import" },
   importTitle: { zh: "导入账单", en: "Import a statement" },

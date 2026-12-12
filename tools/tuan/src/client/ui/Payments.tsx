@@ -1,0 +1,299 @@
+// 收款对账 (Steve's "继续", 2026-12-12; /tuan/my/s/<shop>/pay), for a shop's people, helpers too: they
+// paste what the bank sent for the e-Transfers that came in (the emails, their subject lines, or rows
+// from online banking), and each payment is matched to an order by the code its buyer put in the
+// message and by the amount (src/engine/reconcile.ts). The ones that agree are ticked already, the
+// ones to check are said why, and one button marks the ticked ones paid, a group buy at a time, the
+// way the bulk move on a group buy's orders does (their buyers' phones told). The pasted text is read
+// on the phone and never sent anywhere. Only the merchant's pages download it.
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { PaymentsPage, PayOrder } from "../../api";
+import { BASE } from "../../base";
+import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from "../../engine/reconcile";
+import { ApiFail, getMyPayments, moveOrders, session } from "../api";
+import { t } from "../i18n";
+import { IconBack, IconCheck, money, Toast, useLang, useTitle } from "./common";
+import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+
+/** The most codes one bulk move takes (the server's own limit). */
+const BULK_MAX = 200;
+
+/** What to paste, made up, the way a bank's email reads (the bank's own words are English or French). */
+const EXAMPLE = `INTERAC e-Transfer: You've received $45.00 from JANE DOE and it has been automatically deposited.
+Hi Maple Kitchen,
+
+Funds Deposited!
+$45.00
+
+Message:
+K7M2QX
+
+Reference Number: C1AxPq7mNd2k
+Sent From: JANE DOE
+Amount: $45.00`;
+
+/** A payment notice with what it matched. */
+interface Found {
+  notice: Notice;
+  matches: Match[];
+}
+
+export function Payments({ slug }: { slug: string }) {
+  useLang();
+  useTitle(t("reconTitle"));
+  const [page, setPage] = useState<PaymentsPage | null>(null);
+  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const [text, setText] = useState("");
+  // what was matched (null: nothing yet), and the orders ticked to mark paid
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set());
+  const [example, setExample] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  // (just marked: the orders that turned paid, which tick themselves)
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
+
+  async function load(): Promise<PaymentsPage | null> {
+    if (!session()) {
+      setTrouble("signin");
+      return null;
+    }
+    try {
+      const got = await getMyPayments(slug);
+      setPage(got);
+      setTrouble(null);
+      return got;
+    } catch (e) {
+      setTrouble(troubleOf(e));
+      return null;
+    }
+  }
+  useEffect(() => {
+    void load();
+    return onReturn(() => void load());
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const byCode = useMemo(() => new Map((page?.orders ?? []).map((order) => [order.code, order])), [page]);
+
+  /** The text read against these orders: each notice with its matches; the ones that agree ticked. */
+  function match(orders: readonly PayOrder[], pasted: string): void {
+    const notices = readNotices(pasted, new Set(orders.map((order) => order.code)));
+    const matches = matchNotices(notices, orders);
+    const list: Found[] = notices.map((notice, at) => ({ notice, matches: matches.filter((one) => one.notice === at) }));
+    setFound(list);
+    setChosen(new Set(matches.filter((one) => one.kind === "sure" && one.code).map((one) => one.code!)));
+    setMarked(new Set());
+  }
+
+  async function mark() {
+    if (!page || !chosen.size) return;
+    setBusy(true);
+    // a group buy at a time, as many as one move takes
+    const byOffer = new Map<string, string[]>();
+    for (const code of chosen) {
+      const order = byCode.get(code);
+      if (!order) continue;
+      byOffer.set(order.offerId, [...(byOffer.get(order.offerId) ?? []), code]);
+    }
+    let done = 0;
+    let passed = 0;
+    let failed = false;
+    for (const [offerId, codes] of byOffer) {
+      for (let at = 0; at < codes.length; at += BULK_MAX) {
+        try {
+          const moved = await moveOrders(offerId, "paid", codes.slice(at, at + BULK_MAX));
+          done += moved.done;
+          passed += moved.passed;
+        } catch (e) {
+          failed = true;
+          if (e instanceof ApiFail && e.code === "signin") setTrouble("signin");
+        }
+      }
+    }
+    // the ones that turned paid say so where they are (matched again from scratch, one found by its
+    // amount alone would find no unpaid order of that amount any more)
+    const was = new Set(chosen);
+    const got = await load();
+    if (got) {
+      const paid = new Set([...was].filter((code) => got.orders.find((one) => one.code === code)?.state === "paid"));
+      setMarked(paid);
+      setFound((list) => list && list.map((one) => ({ ...one, matches: one.matches.map((m): Match => (m.code && paid.has(m.code) ? { ...m, kind: "already" } : m)) })));
+      setChosen(new Set([...was].filter((code) => !paid.has(code))));
+    }
+    setToast(failed && !done ? t("failed") : passed || failed ? t("reconMarkedSome", { n: done, m: chosen.size - done }) : t("reconMarked", { n: done }));
+    setBusy(false);
+  }
+
+  const counts = found && {
+    sure: found.filter((one) => one.matches.some((m) => m.kind === "sure")).length,
+    look: found.filter((one) => one.matches.some((m) => m.kind === "look")).length,
+    none: found.filter((one) => one.matches.every((m) => m.kind === "none")).length,
+  };
+
+  return (
+    <div class={chosen.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
+      <header class="bar">
+        <a class="bar-back" href={`${BASE}/my`}>
+          <IconBack />
+          {t("myTitle")}
+        </a>
+      </header>
+      <section class="hero">
+        <h1>{page ? t("reconOf", { shop: page.name }) : t("reconTitle")}</h1>
+        <p>{t("reconLead")}</p>
+      </section>
+      {trouble ? (
+        <TroublePanel trouble={trouble} onRetry={() => void load()} />
+      ) : !page ? (
+        <p class="loading">{t("loading")}</p>
+      ) : (
+        <>
+          <section class="panel">
+            <label class="field">
+              <span class="field-label">{t("reconPaste")}</span>
+              <textarea name="paste" rows={found ? 4 : 8} maxLength={PASTE_MAX} spellcheck={false} autocomplete="off" placeholder={t("reconPasteHint")} value={text} onInput={(event) => setText(event.currentTarget.value)} />
+            </label>
+            <p class="hint pay-private">{t("reconPrivate")}</p>
+            <div class="row">
+              <button type="button" class="btn btn-primary grow" disabled={!text.trim() || busy} onClick={() => match(page.orders, text)}>
+                {t("reconGo")}
+              </button>
+              {found && (
+                <button
+                  type="button"
+                  class="btn btn-quiet"
+                  onClick={() => {
+                    setText("");
+                    setFound(null);
+                    setChosen(new Set());
+                    setMarked(new Set());
+                  }}
+                >
+                  {t("reconAgain")}
+                </button>
+              )}
+            </div>
+            {!found && (
+              <details class="pay-example" open={example} onToggle={(event) => setExample(event.currentTarget.open)}>
+                <summary>{t("reconExample")}</summary>
+                <p class="hint">{t("reconExampleLine")}</p>
+                <pre>{EXAMPLE}</pre>
+              </details>
+            )}
+          </section>
+
+          {found && counts && (
+            <section class="panel" aria-live="polite">
+              {found.length === 0 ? (
+                <p class="hint">{t("reconNone")}</p>
+              ) : (
+                <>
+                  <p class="pay-counts">
+                    <span class="chip chip-good">{t("reconCountSure", { n: counts.sure })}</span>
+                    {counts.look > 0 && <span class="chip chip-new">{t("reconCountLook", { n: counts.look })}</span>}
+                    {counts.none > 0 && <span class="chip">{t("reconCountNone", { n: counts.none })}</span>}
+                  </p>
+                  <ul class="pay-list">
+                    {found.map((one, at) => (
+                      <NoticeRow key={at} found={one} byCode={byCode} chosen={chosen} marked={marked} onPick={(code, on) => setChosen((had) => {
+                        const next = new Set(had);
+                        if (on) next.add(code);
+                        else next.delete(code);
+                        return next;
+                      })} />
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
+        </>
+      )}
+      {chosen.size > 0 && (
+        <div class="dock">
+          <button type="button" class="btn btn-primary grow" disabled={busy} onClick={() => void mark()}>
+            {t("reconMark", { n: chosen.size })}
+          </button>
+        </div>
+      )}
+      <Toast text={toast} />
+    </div>
+  );
+}
+
+/** One payment: who paid what and their message, then each order it matched with a tick, or why it needs a look. */
+function NoticeRow({ found, byCode, chosen, marked, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; marked: ReadonlySet<string>; onPick: (code: string, on: boolean) => void }) {
+  const { notice, matches } = found;
+  const sure = matches.some((one) => one.kind === "sure");
+  const look = matches.some((one) => one.kind === "look");
+  return (
+    <li class={`pay-row${sure ? " pay-row-sure" : look ? " pay-row-look" : ""}`}>
+      <div class="pay-who">
+        <strong>{t("reconFrom", { name: notice.name || t("reconNoName"), amount: notice.amount === null ? t("reconNoAmount") : money(notice.amount) })}</strong>
+        {notice.memo && <span class="hint">{t("reconMemo", { memo: notice.memo })}</span>}
+      </div>
+      {matches.map((one, at) => {
+        const order = one.code ? byCode.get(one.code) : undefined;
+        const line = order ? t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") }) : null;
+        if ((one.kind === "sure" || one.kind === "look") && order) {
+          return (
+            <label key={at} class="pay-match cust-pick">
+              <input type="checkbox" checked={chosen.has(order.code)} aria-label={t("reconPickLabel", { n: order.seq, name: order.name })} onChange={(event) => onPick(order.code, event.currentTarget.checked)} />
+              <span class="tick" aria-hidden="true">
+                <IconCheck size={14} />
+              </span>
+              <span class="pay-match-words">
+                <span>{line}</span>
+                <span class={one.kind === "sure" ? "pay-why pay-why-ok" : "pay-why"}>{whyOf(one, notice, order)}</span>
+              </span>
+            </label>
+          );
+        }
+        return (
+          <p key={at} class={`pay-match${order && marked.has(order.code) ? " pay-match-done" : ""}`}>
+            {order && marked.has(order.code) && (
+              <span class="pay-done" aria-hidden="true">
+                <IconCheck size={14} />
+              </span>
+            )}
+            <span class="pay-match-words">
+              {line && <span>{line}</span>}
+              <span class="pay-why">{whyOf(one, notice, order)}</span>
+            </span>
+          </p>
+        );
+      })}
+    </li>
+  );
+}
+
+/** Why a match is what it is, in a line. */
+function whyOf(match: Match, notice: Notice, order: PayOrder | undefined): string {
+  const together = match.together && match.together > 1 ? ` · ${t("reconTogether", { n: match.together })}` : "";
+  switch (match.kind) {
+    case "sure":
+      return t("reconSure") + together;
+    case "look":
+      return (
+        (match.why === "amount" && order && notice.amount !== null
+          ? t("reconLookAmount", { got: money(notice.amount), due: money(order.due) })
+          : match.why === "noamount"
+            ? t("reconLookNoAmount")
+            : match.why === "name"
+              ? t("reconLookName")
+              : t("reconLookOnly")) + together
+      );
+    case "already":
+      return t("reconAlready");
+    case "cancelled":
+      return t("reconCancelled");
+    case "twice":
+      return t("reconTwice");
+    case "none":
+      return notice.amount === null ? t("reconNoneNoAmount") : match.same ? t("reconNoneSame", { n: match.same }) : t("reconNoneZero");
+  }
+}
