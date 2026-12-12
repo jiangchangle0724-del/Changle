@@ -281,6 +281,11 @@ async function answer(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   if (path === "/go/api/submit" && req.method === "POST") return submitted(req, env, ctx);
   if (path.startsWith("/go/api/admin/")) return admin(req, env, path, ctx);
   if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "method not allowed" }, 405);
+  // The bare address moves to /go/ (12 December 2026). Cloudflare sends "changle.ca/go?…" to the
+  // site, not here (a route takes no query string: wrangler.jsonc), and WeChat adds "?from=…" to a
+  // page's address when it's passed on from its own menu: 玩什么 opened at /go and passed on opened
+  // as the site's home page for the friend. Passed on from /go/, it opens 玩什么 (changle.ca/go/*).
+  if (url.pathname === "/go") return new Response(null, { status: 301, headers: { location: `/go/${url.search}`, "cache-control": "public, max-age=86400" } });
   // what everyone gets the same is kept at the edge for its five minutes (src/edge.ts); a test
   // (no context) keeps nothing from one request to the next
   const key = ctx && req.method === "GET" ? edgeKey(url, path, pickLang(url.searchParams, req.headers.get("accept-language"))) : null;
