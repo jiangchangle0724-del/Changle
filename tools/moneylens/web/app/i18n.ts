@@ -420,7 +420,7 @@ const STRINGS = {
   previewSave: { zh: "存进保险库（{n} 笔）", en: "Save into the vault ({n})" },
   previewNothing: { zh: "没有新的交易要存。", en: "There's nothing new to save." },
   previewCancel: { zh: "不存了", en: "Don't save" },
-  saveChangedAccount: { zh: "原账户已关闭、合并或变更。请重新核对账户和预览。", en: "The account was closed, merged or changed. Check the account and preview again." },
+  saveChangedAccount: { zh: "那个账户刚被关掉、并走或者改过了。下面重新看了一遍，存之前再核对一下。", en: "That account was just closed, merged or changed. This is the file looked at again: check it before saving." },
   saveWrongAccount: { zh: "这份账单的货币和这个账户的不一样。", en: "The statement's currency isn't this account's." },
   saveTooBig: { zh: "文件里有一项太长，存不进保险库。", en: "Something in the file is too long to be kept in the vault." },
   saveAgain: { zh: "账户变了，请重新选一次。", en: "The account changed. Please choose again." },
