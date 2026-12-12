@@ -3,6 +3,8 @@ import { ORDER_LENGTH } from "./ids";
 /** The pasted text is cut at this many characters, and at most this many notices are read out of it. */
 export const PASTE_MAX = 60_000;
 export const NOTICES_MAX = 200;
+/** A line is read this far: no line of a notice is longer, and a paste with no line breaks can't keep the phone busy. */
+export const LINE_MAX = 1_000;
 
 /** One payment notice read out of the pasted text. */
 export interface Notice {
@@ -52,11 +54,12 @@ const bare = /(?<![^ \t,;"'(|=:])-?(\d{1,3}(?:[ ,]\d{3})+|\d+)[.,](\d{2})(?=$|[ 
 export function amountOn(line: string): number | null {
   const m = marked.exec(line) ?? bare.exec(line);
   if (!m) return null;
-  const before = line.slice(0, m.index).trimEnd();
+  const before = line.slice(0, m.index);
   const after = line.slice(m.index + m[0].length).trimStart();
-  const prefix = m[0].startsWith("$") ? before.replace(/(?:CAD|CA|C)$/i, "").trimEnd() : before;
+  // (a minus right against the money, "-$6.00", "-CA$6.00"; not a dash set apart in a description, "RECEIVED - $45.00")
+  const prefix = m[0].startsWith("$") ? before.replace(/(?:CAD|CA|C)$/i, "") : before;
   if (m[0].includes("-") || prefix.endsWith("-") ||
-      (prefix.endsWith("(") && after.startsWith(")"))) return null;
+      (prefix.trimEnd().endsWith("(") && after.startsWith(")"))) return null;
   const dollars = (m[1] ?? m[3]).replace(/[ ,]/g, "");
   const cents = Number(dollars + (m[2] ?? m[4] ?? "").padEnd(2, "0"));
   return cents > 0 && cents <= 10_000_000 ? cents : null;
@@ -94,7 +97,7 @@ function sender(line: string): string {
 export function readNotices(text: string, known: ReadonlySet<string>): Notice[] {
   const tidy = text.slice(0, PASTE_MAX).normalize("NFKC").replace(/[’‘]/g, "'");
   let pending = false;
-  const lines = tidy.split(/\r\n?|\n/).map(s => s.trim()).filter(Boolean).map(line => {
+  const lines = tidy.split(/\r\n?|\n/).map(s => s.slice(0, LINE_MAX).trim()).filter(Boolean).map(line => {
     const label = message.exec(line)?.[1];
     const isMessage = pending || label !== undefined;
     pending = label === "";

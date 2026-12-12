@@ -559,6 +559,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               ) : (
                 <>
                   <span class="hint">{t("bulkOrdersHint")}</span>
+                  {/* 收款对账: the bank's notices, matched to orders across the shop */}
+                  {count.unpaid > 0 && page.shop.status !== "pending" && (
+                    <a class="link-btn" href={`${BASE}/my/s/${page.shop.slug}/pay`}>
+                      {t("reconTile")}
+                    </a>
+                  )}
                   <button type="button" class="link-btn" onClick={() => setBulk(true)}>
                     {t("bulkStart")}
                   </button>

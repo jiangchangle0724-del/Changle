@@ -892,6 +892,29 @@ or 淘宝's 预售: `src/engine/opens.ts`, `offers.opens_at`, `0041_opens.sql`).
   app is on its home screen). In WeChat, which can do neither, the page says to open it in a browser.
 - **上新提醒** says one put up ahead as that: "你收藏的店有新团预告 · … · 12月12日 周六 10:00 开团".
 
+## 收款对账
+
+A shop's people, helpers too, paste what the bank sent for the e-Transfers that came in, and each
+payment is matched to an order (Steve's "继续", 2026-12-12: `src/engine/reconcile.ts`, written by
+Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
+
+- **What's pasted** is read on the phone and never sent anywhere: the deposit emails (today's layout
+  and the earlier one, English or French), their subject lines, rows copied from online banking or a
+  CSV, or lines typed by hand. Each notice gives an amount, who sent it, their message, the bank's
+  reference (the same email pasted twice counts once) and the shop's order codes found in it.
+- **Matching** (`matchNotices`): by the codes first (one payment may pay several orders: it's sure
+  when the amount is what they come to together; otherwise it's one to check, and said why), then by
+  the amount, and the name where several orders share it. A paid order says so, a cancelled one says
+  the money may need to go back, a second payment for one order says it may be paid twice, and one
+  that can't be told apart says how many orders share its amount.
+- **The page** ticks the sure ones and leaves the ones to check unticked; one button marks the
+  ticked ones paid, a group buy at a time through the bulk move (`POST /tuan/api/my/offers/<id>/orders`,
+  so their buyers' phones are told and each step names who did it), and each turns to 已标过收款
+  where it is. The orders come from `GET /tuan/api/my/shops/<slug>/payments`: the shop's orders of
+  the last 90 days (3000 at most), what each comes to and where it stands.
+- **The way in**: a tile on the merchant's home for each shop, with how many orders wait to be paid
+  (a helper's home too), and a link beside 批量操作 on a group buy's orders while some are unpaid.
+
 ## 店员账号
 
 A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's staff accounts:

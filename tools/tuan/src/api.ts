@@ -319,6 +319,27 @@ export interface Customer {
   tags: string[];
 }
 
+/** 收款对账: one of a shop's recent orders, as matching a payment needs it (src/engine/reconcile.ts). */
+export interface PayOrder {
+  code: string;
+  offerId: string;
+  /** its group buy's title ("" for the shop's own goods) */
+  title: string;
+  seq: number;
+  name: string;
+  /** cents it comes to */
+  due: number;
+  state: "unpaid" | "paid" | "cancelled";
+  createdAt: number;
+}
+
+/** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
+export interface PaymentsPage {
+  name: string;
+  orders: PayOrder[];
+  now: number;
+}
+
 /** 顾客名单, for the shop's people: its customers (the latest first, CUSTOMERS_SHOWN at most), how many in all and how many came back. */
 export interface CustomersPage {
   /** the shop's name */
