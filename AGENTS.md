@@ -23,15 +23,17 @@ the commands and the settings.
 Steve pays for several other AIs so each chat can hand work off and spend fewer Claude tokens
 (2026-11-28). Use them freely, without asking. They read this file too: Codex and Antigravity load
 `AGENTS.md` by themselves. Hand off big, well-bounded chunks; a small edit is cheaper done directly,
-since writing the task and checking the answer cost tokens too.
+since writing the task and checking the answer cost tokens too. Steve, 2026-12-12: use Codex,
+DeepSeek, WorkBuddy and 豆包 a lot; Antigravity only when none of the others can do the job; and ask
+him before using an AI that isn't listed here.
 
 * **Codex** (ChatGPT): code work with clear edges: a bug, tests, a small feature, a refactor. Write a
   card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,
   when it's done; one card, one branch, one PR), then run it in the ChatGPT app's Codex, which opens
   the PR itself.
-* **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): reading the
-  whole repository or a long log at once, research with Google Search, pictures and music, in the
-  Antigravity app.
+* **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): the last resort
+  (Steve, 2026-12-12), for what none of the others can do: reading the whole repository or a long log
+  at once, research with Google Search, pictures and music, in the Antigravity app.
 * **DeepSeek**: cheap, and strong at reasoning and code: game rules, scoring and matching, a second
   opinion on a change, cheap bulk Chinese text. The DeepSeek Harness app, or chat.deepseek.com.
 * **Kimi** and **豆包 (Doubao)**: long Chinese writing, Chinese web research, batches of Chinese
