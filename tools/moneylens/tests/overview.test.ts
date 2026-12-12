@@ -10,6 +10,14 @@ import type { Value } from "../src/vault/records";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
+/** The other side of a move, in an account not kept here: since C45 a pair counts only when both lines name each other. */
+const OTHER = idOf(4242);
+const otherSide = (store: Store, of: Txn, id: string): Txn => {
+  assert.ok(store.add("txn", groupOf(OTHER), { id, account: OTHER, posted: of.posted, amount: -of.amount, description: "INVENTED OTHER SIDE", pair: of.id } as unknown as Value).ok);
+  return of;
+};
+
+
 const A = idOf(1), B = idOf(2), TODAY = "2026-11-28";
 async function vault() {
   const store = await Store.open(await testVault(), new MemoryCache());
@@ -75,8 +83,8 @@ test("moves and transfer categories are excluded, refunds lower categories, spli
   line("2026-10-04", 1200, { category: "fees", splits: [{ category: "pay", amount: 1000 }, { category: null, amount: 200 }] });
   line("2026-10-05", -50); line("2026-10-05", 30);
   line("2026-10-05", 70, { category: "interest" }); line("2026-10-05", -20, { category: "interest" });
-  line("2026-10-06", -9000, { pair: idOf(777), category: "shopping", splits: [{ category: "shopping", amount: -9000 }] });
-  line("2026-10-06", 8000, { pair: idOf(778), category: "pay" });
+  otherSide(store, line("2026-10-06", -9000, { pair: idOf(777), category: "shopping", splits: [{ category: "shopping", amount: -9000 }] }), idOf(777));
+  otherSide(store, line("2026-10-06", 8000, { pair: idOf(778), category: "pay" }), idOf(778));
   line("2026-10-07", -7000, { category: "investing" });
   line("2026-10-07", 6000, { category: "transfer" });
   const c = read(store).currencies[0]!;
@@ -142,7 +150,7 @@ test("recurring uses aliases or guessed merchants, whole splits, own currencies,
     line(`2026-${m}-01`, -2000, { description: "POS INVENTED ZEBRA #1234" });
     line(`2026-${m}-01`, -2000, { description: "INVENTED ALPHA" });
     line(`2026-${m}-01`, -700, { account: B, description: "INVENTED ORBIT" });
-    line(`2026-${m}-01`, -9900, { description: "INVENTED PAIRED", pair: idOf(888) });
+    otherSide(store, line(`2026-${m}-01`, -9900, { description: "INVENTED PAIRED", pair: idOf(2200 + Number(m)) }), idOf(2200 + Number(m)));
     line(`2026-${m}-01`, -8800, { description: "INVENTED MOVE", category: "investing" });
     line(`2026-${m}-01`, 5000, { description: "INVENTED POSITIVE" });
   }
@@ -208,7 +216,7 @@ test("matchesSearch preserves listed's case, accents, punctuation, substrings, w
 test("a paired line is never a charge that comes back, even when the person chose an expense category for it (review)", async () => {
   const { store, line } = await vault();
   // a monthly move to the person's own savings, which they put under "housing" by hand: the pair still makes it a move
-  for (const m of ["08", "09", "10", "11"]) line(`2026-${m}-05`, -50000, { description: "INVENTED TRANSFER TO SAVINGS", pair: idOf(900 + Number(m)), category: "housing" });
+  for (const m of ["08", "09", "10", "11"]) otherSide(store, line(`2026-${m}-05`, -50000, { description: "INVENTED TRANSFER TO SAVINGS", pair: idOf(900 + Number(m)), category: "housing" }), idOf(900 + Number(m)));
   const c = read(store, "2026-11").currencies[0]!;
   assert.deepEqual(c.recurring, []);
   assert.equal(c.recurringYearly, 0);
