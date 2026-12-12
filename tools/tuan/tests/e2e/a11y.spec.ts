@@ -170,6 +170,13 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.goto(`/tuan/my/t/${soon.id}/edit`);
   await expect(page.locator('input[name="opens"]')).toBeVisible();
   await scan("the editor, with an opening time");
+  // 收款对账: a notice pasted and matched
+  await page.goto(`/tuan/my/s/${at.slug}/pay`);
+  await scan("matching payments, empty");
+  await page.locator('textarea[name="paste"]').fill(`INTERAC e-Transfer: You've received $38.00 from JANE DOE and it has been automatically deposited.\nMessage: nothing\nReference Number: C1AxPq7mNd2k`);
+  await page.getByRole("button", { name: "对一对" }).click();
+  await expect(page.locator(".pay-row")).toHaveCount(1);
+  await scan("payments matched to orders");
   // 店员账号: the shop's helpers, under its details; and the shop as a helper sees it (each engine's helper is an account of its own)
   const helping = browserName === "webkit" ? { session: SESSION.helper2, email: "helper2@example.com" } : { session: SESSION.helper, email: "helper@example.com" };
   expect((await request.post(`/tuan/api/my/shops/${at.slug}/helpers`, { headers: as(SESSION.leader), data: { do: "add", email: helping.email } })).ok()).toBe(true);

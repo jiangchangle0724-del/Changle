@@ -6,7 +6,7 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
+import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -421,6 +421,27 @@ const BUYERS_OF = `SELECT o.phone_key, COUNT(*) AS n, MAX(o.created_at) AS last 
  * orders their links brought (拼单); and the shop's coupons they hold,
  * good and unused. And how many customers there are, and how many came back.
  */
+/** 收款对账: a shop's orders since `since`, the newest first, `limit` at most, as matching a payment needs them. */
+export async function payOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<PayOrder[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS due, o.created_at
+       FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
+    )
+    .bind(shopId, since, limit)
+    .all<Row>();
+  return results.map((r) => ({
+    code: text(r.code),
+    offerId: text(r.offer_id),
+    title: r.kind === "store" ? "" : text(r.title),
+    seq: num(r.seq),
+    name: text(r.name),
+    due: num(r.due),
+    state: r.status === "cancelled" ? "cancelled" : r.paid_at === null ? "unpaid" : "paid",
+    createdAt: num(r.created_at),
+  }));
+}
+
 export async function customersOf(db: D1Database, shopId: string, now: number, limit: number): Promise<{ customers: Customer[]; total: number; again: number; tags: { tag: string; n: number }[] }> {
   const [rows, counts, brought, held, kept] = await db.batch<Row>([
     db

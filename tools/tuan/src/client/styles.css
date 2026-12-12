@@ -3539,6 +3539,7 @@ button.setup-step:active {
 .desk-chip,
 .gift-chip,
 .cust-chip,
+.pay-chip,
 .ask-chip {
   margin-top: var(--space-2);
 }
@@ -6688,4 +6689,109 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: 700;
+}
+
+/* 收款对账 (src/client/ui/Payments.tsx): what was pasted, then each payment with the orders it matched:
+   a green strip for the ones that agree, amber for the ones to check, grey for the rest */
+.pay-private {
+  margin: 0;
+}
+.pay-example summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  color: var(--gel-ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+.pay-example pre {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+  white-space: pre-wrap;
+}
+.pay-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.pay-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pay-row {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  overflow: hidden;
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.pay-row::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  left: -2px;
+  width: 6px;
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.pay-row-sure::before {
+  background: var(--color-success);
+}
+.pay-row-look::before {
+  background: var(--color-warning);
+}
+.pay-who {
+  display: grid;
+  gap: var(--space-1);
+}
+.pay-match {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--color-line-soft);
+}
+.pay-match-words {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.pay-why {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.pay-why-ok {
+  color: var(--gel-ink);
+  font-weight: 700;
+}
+.pay-done {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-paper);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pay-match-done .pay-done {
+    animation: done-pop var(--dur-emphasis) var(--ease-pop) both;
+  }
 }
