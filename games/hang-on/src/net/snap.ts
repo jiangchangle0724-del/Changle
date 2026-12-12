@@ -32,7 +32,7 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 /** 物件的种类在快照里的号（按位置）：0 跷跷板、1 箱子、2 金元宝、3 托盘、4 钥匙、5 灯笼。 */
 // 推大石头（11-26）的 boulder 加在最后（已经在用的号不动）
-const PROP_KINDS: PropView['kind'][] = ['seesaw', 'crate', 'ingot', 'tray', 'key', 'lantern', 'boulder'];
+const PROP_KINDS: PropView['kind'][] = ['seesaw', 'crate', 'ingot', 'tray', 'key', 'lantern', 'boulder', 'flour'];
 
 /** 事件里的坐标、速度也只要一位小数。 */
 function slim(ev: SimEvent): SimEvent {
@@ -88,6 +88,9 @@ export function encodeSnap(sim: SimView, n: number, events?: { k: number; list: 
   const ic = sim.players.flatMap((p, i) => p.arms.flatMap((a, k) => (a.grip?.max !== undefined ? [i, k, r1(a.grip.max)] : [])));
   if (ic.length) snap.ic = ic;
   if (sim.keys?.length) snap.ky = sim.keys.flatMap((k) => [k.prop, (k.found ? 1 : 0) + (k.used ? 2 : 0)]);
+  if (sim.hiddenRevealed?.length) snap.hr = sim.hiddenRevealed.flatMap((on, i) => on ? [i] : []);
+  if (sim.flour?.length) snap.fl = sim.flour.flatMap((f) => [f.prop, f.burst ? 1 : 0]);
+  if (sim.propReturns?.length) snap.pr = Array.from({ length: sim.props.length }, (_, i) => sim.propReturns?.[i] ?? 0);
   if (sim.lamps?.length) snap.lm = sim.lamps.reduce((m, l, k) => (l.on ? m | (1 << k) : m), 0);
   if (sim.levers?.length) snap.lr = sim.levers.reduce((m, l, k) => (l.on ? m | (1 << k) : m), 0);
   if (sim.drone) snap.dr = [r1(sim.drone.x), r1(sim.drone.y), Math.max(0, DRONE_PHASES.indexOf(sim.drone.phase))];
@@ -138,6 +141,8 @@ function newPlayer(id: number): PlayerView {
 
 /** 别的手机：拿快照拼出来的局面，结构和 Sim 一样，Stage 直接画。 */
 export class RemoteSim implements SimView {
+  hiddenRevealed: boolean[] = [];
+  flour: { prop: number; burst: boolean }[] = [];
   level: Level;
   time = 0;
   won = false;
@@ -230,6 +235,15 @@ export class RemoteSim implements SimView {
       }
     }
     this.to = next;
+    if (!shape && s.pr) {
+      let offset = s.p.length * PACKED_PLAYER + s.r.reduce((sum, r) => sum + r.length, 0);
+      s.o.forEach((_, i) => {
+        if ((s.pr?.[i] ?? 0) !== (this.snap?.pr?.[i] ?? 0)) {
+          for (let k = offset; k < offset + 3; k++) this.from[k] = this.cur[k] = next[k]!;
+        }
+        offset += 3;
+      });
+    }
     this.dur = this.lastAt ? Math.max(30, Math.min(200, now - this.lastAt)) : 50;
     this.lastAt = now;
     this.t0 = now;
@@ -429,6 +443,9 @@ export class RemoteSim implements SimView {
       this.rain = { left: s.rn[0] ?? 0, caught: s.rn.slice(1), drops };
     } else this.rain = null;
     this.tray = s.ty ? { prop: s.ty[0], spilled: s.ty[1] === 1 } : null;
+    const revealed = new Set(s.hr ?? []);
+    this.hiddenRevealed = this.level.rects.some((r) => r.hidden) ? this.level.rects.map((r, i) => !r.hidden || revealed.has(i)) : [];
+    this.flour = Array.from({ length: Math.floor((s.fl?.length ?? 0) / 2) }, (_, i) => ({ prop: s.fl![i * 2]!, burst: s.fl![i * 2 + 1] === 1 }));
     const ky = s.ky ?? [];
     this.keys = Array.from({ length: Math.floor(ky.length / 2) }, (_, k) => ({ prop: ky[k * 2] ?? 0, found: ((ky[k * 2 + 1] ?? 0) & 1) !== 0, used: ((ky[k * 2 + 1] ?? 0) & 2) !== 0 }));
     const lm = s.lm ?? 0;

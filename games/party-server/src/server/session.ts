@@ -11,6 +11,9 @@ import { buildShow, introOf, phraseStart, type Anchors, type Show } from "../sha
 import { addBeats, clearFrom, emptyScores, floorOf, learnedShift, liveTeams, resultsOf, type Scores } from "./tally";
 import { dealTeams, joinTeam, leaveTeam, swapTeam, teamSizes, type Teams } from "./teams";
 
+/** Each dancer's first beat of the dance being danced (0: there from the start), for 分两队比赛. */
+export type Arrivals = Record<string, number>;
+
 /** A speaker page that drops gets this long to come back before the room goes back to the lobby. */
 export const SPEAKER_GRACE_MS = 8_000;
 /** A phone that drops (screen locked, bad Wi-Fi) keeps its seat this long. */
@@ -91,6 +94,12 @@ export interface SessionData {
    * count for their team's score (leaving can't lift a team). Cleared between dances.
    */
   danceTeams?: Teams;
+  /**
+   * When each player came into the dance being danced, its beat (0: there before it started): a
+   * team counts a dancer from there, not from their first move (sitting out the start can't help a
+   * team). Cleared between dances.
+   */
+  danceArrive?: Arrivals;
 }
 
 export type Role = "speaker" | "player";
@@ -424,7 +433,7 @@ export class Session {
   /** The floor so far, for the TV: with 分两队比赛 on, the two teams' scores too. */
   private floorMsg(difficulty: Difficulty): ServerMsg {
     const teams = this.teamsFor();
-    return { t: "floor", ...floorOf(this.scores, difficulty), ...(teams ? { teams: liveTeams(this.scores, difficulty, teams) } : {}) };
+    return { t: "floor", ...floorOf(this.scores, difficulty), ...(teams ? { teams: liveTeams(this.scores, difficulty, teams, this.d.danceArrive) } : {}) };
   }
 
   /**
@@ -463,6 +472,9 @@ export class Session {
     } else {
       const id = String(a.playerId);
       if (!Object.hasOwn(this.d.teams, id)) return;
+      // (not the last one on a team, with two or more in the room: there'd be nobody to play against)
+      const sizes = teamSizes(this.d.teams);
+      if (sizes[this.d.teams[id]!] === 1 && sizes[0] + sizes[1] >= 2) return this.send(from, { t: "error", code: "team_empty", message: "a team can't be left with nobody" });
       this.d.teams = swapTeam(this.d.teams, id);
     }
     this.changed = true;
@@ -527,7 +539,11 @@ export class Session {
             clearFrom(this.scores, fromBeat);
             this.scored = true;
             if (this.d.state.difficulty) this.out.push({ to: "speaker", msg: this.floorMsg(this.d.state.difficulty) });
-          } else this.resetScores();
+          } else {
+            this.resetScores();
+            // (the TV's floor, team bar and combo start again at once, not when the next bar comes in)
+            if (this.d.state.difficulty) this.out.push({ to: "speaker", msg: this.floorMsg(this.d.state.difficulty) });
+          }
         } else {
           this.d.routine = r;
           this.d.results = results;
@@ -720,7 +736,7 @@ export class Session {
     const r = this.d.routine;
     const now = this.speakerNow();
     this.d.finishAt = null;
-    let results = r && st.difficulty ? resultsOf(this.scores, st.players.map((p) => p.id), r.routineId, st.difficulty, r.totalBeats, this.teamsFor()) : null;
+    let results = r && st.difficulty ? resultsOf(this.scores, st.players.map((p) => p.id), r.routineId, st.difficulty, r.totalBeats, this.teamsFor(), this.d.danceArrive) : null;
     // 分两队比赛: the dance the winner has won goes on its tally
     const wins: [number, number] = [...(this.d.teamWins ?? [0, 0])];
     if (results?.teams) {
@@ -773,7 +789,10 @@ export class Session {
     const playing = phase === "learning" || phase === "dancing";
     // (a dance was on until now: this is its end)
     const ended = !playing && !!this.d.danceTeams;
-    if (!t || !playing) delete this.d.danceTeams;
+    if (!t || !playing) {
+      delete this.d.danceTeams;
+      delete this.d.danceArrive;
+    }
     if (!t) return;
     if (playing) this.d.danceTeams = { ...(this.d.danceTeams ?? {}), ...t };
     const here = new Set(this.d.state.players.map((p) => p.id));
@@ -783,7 +802,18 @@ export class Session {
       t = leaveTeam(t, id);
       left = true;
     }
-    for (const id of here) if (!Object.hasOwn(t, id)) t = joinTeam(t, id);
+    for (const id of here) {
+      if (Object.hasOwn(t, id)) continue;
+      // (back during the dance after their seat had gone: the team they danced for, so their beats stay with it)
+      const was = playing ? this.d.danceTeams?.[id] : undefined;
+      t = was !== undefined ? { ...t, [id]: was } : joinTeam(t, id);
+    }
+    if (playing) {
+      // when each came into the dance (the first time: coming back doesn't move it)
+      const arrive = { ...(this.d.danceArrive ?? {}) };
+      for (const id of here) if (!Object.hasOwn(arrive, id)) arrive[id] = this.danceBeatNow();
+      this.d.danceArrive = arrive;
+    }
     // between dances, a team its last dancer left (now, or in the dance just over) gets someone from
     // the other, so the next dance is a contest: the last to come in on it, not the host when there's
     // anyone else
@@ -798,6 +828,16 @@ export class Session {
     }
     this.d.teams = t;
     if (playing) this.d.danceTeams = { ...this.d.danceTeams, ...t };
+  }
+
+  /** The dance's beat the room hears now (0 before the dance starts, while it's learned, or with no beat yet). */
+  private danceBeatNow(): number {
+    const st = this.d.state;
+    const r = this.d.routine;
+    if (st.phase !== "dancing" || !r || st.routineStartAt === null) return 0;
+    const at = r.pausedAt ?? r.heldAt ?? this.speakerNow();
+    const beat = Math.floor(r.fromBeat + (at - st.audioOffsetMs - st.routineStartAt) / (60000 / r.bpm));
+    return Math.max(0, Math.min(r.totalBeats, beat));
   }
 
   private resetScores(): void {

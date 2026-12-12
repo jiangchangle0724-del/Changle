@@ -104,12 +104,14 @@ export class Depth {
     const boxes: Box[] = [];
     const level = this.level;
     const t = sim.time;
-    for (const r of level.rects) {
+    for (const [i, r] of level.rects.entries()) {
+      if (r.hidden && !sim.hiddenRevealed?.[i]) continue;
       if (r.until !== undefined && t >= r.until) continue;
       if (!seen(r)) continue;
       boxes.push({ pts: rectPts(r), depth: depthOf(r), style: this.style(r.material), alpha: 1 });
     }
     for (const m of level.movers ?? []) {
+      if (m.kind === 'gull') continue;
       if (m.until !== undefined && t >= m.until) continue;
       const at = moverAt(m, t);
       const r = { ...m, x: at.x, y: at.y };
@@ -157,7 +159,7 @@ export class Depth {
     });
     for (const prop of sim.props) {
       // 钥匙、灯笼（老宅）是小的、不方的东西，大石头（11-26）是圆的，不画侧面
-      if (prop.kind === 'key' || prop.kind === 'lantern' || prop.kind === 'boulder') continue;
+      if (prop.kind === 'key' || prop.kind === 'lantern' || prop.kind === 'boulder' || prop.kind === 'flour') continue;
       const c = Math.cos(prop.angle);
       const s = Math.sin(prop.angle);
       const at = (lx: number, ly: number): Pt => ({ x: prop.x + lx * c - ly * s, y: prop.y + lx * s + ly * c });

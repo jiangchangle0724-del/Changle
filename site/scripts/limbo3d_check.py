@@ -108,9 +108,11 @@ def t_online(browser):
     for g in everyone:
         g.context.add_init_script(FORCE)
     P.start_game(host, everyone, "limbo")
-    host.reload(wait_until="networkidle")
-    until(lambda: P.view(host) and P.view(host).get("id") == "limbo")
-    host.locator(".lb").wait_for()
+    # (Jay's phone draws the 3D too, for bar 2's picture from a phone that isn't under a drink card)
+    for g in (host, guests[1]):
+        g.reload(wait_until="networkidle")
+        until(lambda: P.view(g) and P.view(g).get("id") == "limbo")
+        g.locator(".lb").wait_for()
     s = three_up(host)
     ok(s["figures"] == 3, "ready: the three of them on the stage")
     pg = host
@@ -130,10 +132,32 @@ def t_online(browser):
     host.wait_for_timeout(600)
     shot(pg, "11-net-two-through-me-short")
     ok(until(lambda: P.me(host) in P.view(host)["failed"], 20000), "Steve stays short: out when time's up")
+    # (after a bar everyone who played it stays on the stage: the one out sits where he went down,
+    # he doesn't shrink away until the next bar starts)
+    ok(until(lambda: P.view(host)["phase"] == "result", 4000) and until(lambda: any(p["id"] == P.me(host) and p["pose"] == "fail" for p in stats(host)["poses"]), 3000), "after the bar Steve is still on the stage, sitting where he missed")
     host.wait_for_timeout(1400)
     shot(pg, "12-net-me-out")
     s = stats(host)
     ok(s["calls"] <= CALLS, f"online within budget: {s['calls']} calls, {s['tris']} triangles")
+    # bar 2: Jay gets under and Mia goes over backwards, which ends the game: the stage stays up a
+    # moment first (LINGER_MS) with her going down on it, then the champion
+    mia, jay = guests
+    for g in guests:
+        P.lean_to(g, 0)
+    ok(until(lambda: P.view(host)["level"] == 1 and P.view(host)["phase"] == "go", 15000), "bar 2 is up")
+    for g in guests:
+        g.wait_for_selector(".lb .gauge", timeout=15000)
+    P.lean_to(jay, P.gauge_target(jay) + 4)
+    ok(until(lambda: P.me(jay) in P.view(host)["passed"], 12000), "Jay under")
+    P.lean_to(mia, P.gauge_target(mia) + 28)
+    ok(until(lambda: P.view(host)["phase"] == "end", 10000), "Mia over backwards: that's the game")
+    ok(host.locator(".fz-result").count() == 0 and host.locator(".lb .limbo-3d canvas").count() == 1, "Steve's phone keeps the 3D stage up, no champion yet")
+    ok(until(lambda: any(p["id"] == P.me(mia) and p["pose"] == "fall" for p in stats(host)["poses"]), 2000), "with Mia on it, going over")
+    # (Steve's own phone is under his drink card from bar 1, and Mia's gets hers: Jay's shows the stage)
+    ok(until(lambda: any(p["id"] == P.me(mia) and p["pose"] == "fall" for p in stats(jay)["poses"]), 2000), "Jay's phone shows her going over too")
+    jay.wait_for_timeout(700)
+    shot(jay, "13-net-last-fall")
+    ok(until(lambda: host.locator(".fz-result").count() == 1, 6000), "then the champion")
     P.errors(everyone)
     for g in everyone:
         g.context.close()

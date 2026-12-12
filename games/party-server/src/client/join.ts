@@ -12,6 +12,7 @@ import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { SONGS } from "../shared/songs";
 import type { HostAction, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runEnd, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
+import { shareButton } from "./share";
 import { starsOf } from "../shared/stars";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
@@ -307,9 +308,20 @@ function track() {
   const show = a && routine ? buildShow(routine.routineId, routine.mode) : null;
   const key = show && a && s ? `${runKey(show, a)}|${s.audioOffsetMs}` : "";
   if (key !== tracking.key) {
+    const old = tracking;
+    // what the last run judged and hadn't sent yet (part of a bar) goes now: a pause or 这一段再来
+    // mustn't lose those beats (the room takes what was danced before the 8-count it went back to)
+    if (old.judge) {
+      for (const b of old.judge.take(true)) {
+        old.batches.push(b);
+        sock?.send({ t: "beats", from: b.from, offs: b.offs });
+      }
+    }
     const heard = show && a && s ? planRun(show, a, s.audioOffsetMs) : [];
     const start = show && a ? danceStart(show, a) : null;
-    tracking = { key, show, heard, zero: show && a && s && start !== null ? start - a.fromBeat * show.beatMs + s.audioOffsetMs : null, judge: null, last: null, recent: [], batches: [], sent: 0 };
+    // the same dance again from an 8-count: its bars from before it are kept, to send again after a reconnect
+    const kept = show && a && show === old.show ? old.batches.filter((b) => b.from + b.offs.length <= a.fromBeat) : [];
+    tracking = { key, show, heard, zero: show && a && s && start !== null ? start - a.fromBeat * show.beatMs + s.audioOffsetMs : null, judge: null, last: null, recent: [], batches: kept, sent: 0 };
     goldShown = { i: -1, until: 0 };
   }
   const now = speakerNow();
@@ -382,6 +394,11 @@ function render() {
       render();
     };
     box.append(again);
+    if (fatal.key === "ended" || fatal.key === "noRoom") {
+      const start = el("a", "btn", tr("自己开一局一起跳", "Start your own Dance Along"));
+      start.href = "/g/dance-along?from=qr";
+      box.append(start);
+    }
     app.append(box);
     return;
   }
@@ -708,6 +725,28 @@ function myResults(r: Results): HTMLElement {
     if (mine.length) box.append(el("p", "my-award", `${tr("你拿到：", "You won: ")}${mine.map(awardName).join(" · ")}`));
     box.append(el("p", "lead", tr(`连着踩准最多 ${me.bestStreak} 拍`, `Your best run: ${me.bestStreak} beats on the beat`)));
     if (r.golds) box.append(el("p", "my-gold", tr(`金色动作跳中 ${me.gold} / ${r.golds}`, `Gold moves: ${me.gold} of ${r.golds}`)));
+    const today = new Date();
+    const two = (n: number) => String(n).padStart(2, "0");
+    const t = r.teams;
+    // (not for the metronome: a timing test, not a dance)
+    if (r.routineId !== METRONOME_ID) box.append(shareButton({
+      zh: getLang() === "zh",
+      dance: dn,
+      difficulty: difficultyName(r.difficulty),
+      easy: r.difficulty === "easy",
+      name: me.name,
+      score: me.participation,
+      bestStreak: me.bestStreak,
+      gold: me.gold,
+      golds: r.golds,
+      awards: mine.map(awardName),
+      team: t ? {
+        outcome: teamOutcome(t),
+        score: `${teamName(0)} ${teamPoints(t.scores[0])} : ${teamPoints(t.scores[1])} ${teamName(1)}`,
+        mine: t.of[myId] === undefined ? null : teamName(t.of[myId]),
+      } : null,
+      date: `${today.getFullYear()}-${two(today.getMonth() + 1)}-${two(today.getDate())}`,
+    }, t?.winner ?? null));
   }
   return box;
 }
@@ -953,8 +992,10 @@ function playerList(): HTMLElement {
     const t = teams?.[p.id];
     const li = el("li", `${p.id === myId ? "player me" : "player"}${t !== undefined ? ` t${t}` : ""}`, p.name);
     if (p.isHost) li.append(el("span", "host", tr("主人", "host")));
-    // 分两队比赛: the host moves someone across (between dances)
-    if (host && between && t !== undefined) {
+    // 分两队比赛: the host moves someone across (between dances; not the only one on a team, with
+    // two or more in the room: there'd be nobody to play against)
+    const alone = t !== undefined && Object.values(teams!).filter((x) => x === t).length === 1 && state!.players.length >= 2;
+    if (host && between && t !== undefined && !alone) {
       const to = t === 0 ? 1 : 0;
       const swap = el("button", "kick swap", "⇄");
       swap.setAttribute("aria-label", tr(`把 ${p.name} 换到${teamName(to)}`, `Move ${p.name} to ${teamName(to)}`));

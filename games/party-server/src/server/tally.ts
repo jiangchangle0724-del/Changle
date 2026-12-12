@@ -135,16 +135,18 @@ export function floorOf(s: Scores, difficulty: Difficulty, all = false): Floor {
  * came in late isn't marked down for the beats before), the share of them hit, and the share of
  * the beats they were there for.
  */
-export function dancedOf(s: Scores, difficulty: Difficulty, through?: number): Danced[] {
+export function dancedOf(s: Scores, difficulty: Difficulty, through?: number, arrive?: Readonly<Record<string, number>>): Danced[] {
   const rows = Object.entries(s.offs);
   const n = through ?? Math.max(0, ...rows.map(([, row]) => seenThrough(row)));
   if (n <= 0) return [];
   const out: Danced[] = [];
   for (const [id, row] of rows) {
     const beats: BeatScore[] = [];
-    // the first beat their phone sent: the dance from there on is what they were there for. Someone
-    // who came in after the middle doesn't count for their team (teams.ts TEAM_MIN_SEEN); someone
-    // who left early still does, with the beats they missed (leaving can't help a team)
+    // from when they came into the dance (`arrive`, the room's record; without one, their phone's
+    // first beat): someone who came in after the middle doesn't count for their team (teams.ts
+    // TEAM_MIN_SEEN); someone there from the start who only moved later is counted from the start,
+    // and someone who left early still counts, with the beats they missed (sitting out or leaving
+    // can't help a team). A phone that sent nothing at all doesn't count (it only watched).
     let first = -1;
     for (let b = 0; b < n; b++) {
       const o = row[b];
@@ -153,6 +155,8 @@ export function dancedOf(s: Scores, difficulty: Difficulty, through?: number): D
       beats.push({ beat: b, moved: off !== null, offsetMs: off, hit: isHit(o, difficulty) });
     }
     if (first < 0) continue;
+    const came = arrive?.[id];
+    if (came !== undefined && Number.isFinite(came)) first = Math.max(0, Math.min(first, Math.floor(came)));
     const sum = summarize(beats.slice(first), difficulty);
     out.push({ id, score: sum.participation, hitRate: sum.hitRate, seenRate: (n - first) / n });
   }
@@ -171,9 +175,9 @@ function settledThrough(s: Scores): number {
 }
 
 /** 分两队比赛 while the dance goes on: [Red, Blue]'s scores so far, for the TV's bar. */
-export function liveTeams(s: Scores, difficulty: Difficulty, teams: Teams): [number | null, number | null] {
+export function liveTeams(s: Scores, difficulty: Difficulty, teams: Teams, arrive?: Readonly<Record<string, number>>): [number | null, number | null] {
   const through = settledThrough(s);
-  return through > 0 ? teamScore(dancedOf(s, difficulty, through), teams).scores : [null, null];
+  return through > 0 ? teamScore(dancedOf(s, difficulty, through, arrive), teams).scores : [null, null];
 }
 
 /**
@@ -181,7 +185,7 @@ export function liveTeams(s: Scores, difficulty: Difficulty, teams: Teams): [num
  * dancers who have left since come after), each through party-base's summarize() over the whole
  * dance (a beat not sent is a beat not moved), the three awards, and the floor's numbers.
  */
-export function resultsOf(s: Scores, order: readonly string[], routineId: string, difficulty: Difficulty, total: number, teams?: Teams): Results {
+export function resultsOf(s: Scores, order: readonly string[], routineId: string, difficulty: Difficulty, total: number, teams?: Teams, arrive?: Readonly<Record<string, number>>): Results {
   const ids = [...order.filter((id) => Object.hasOwn(s.offs, id)), ...Object.keys(s.offs).filter((id) => !order.includes(id))];
   const players: PlayerResult[] = [];
   const moved: number[] = [];
@@ -222,15 +226,15 @@ export function resultsOf(s: Scores, order: readonly string[], routineId: string
     bursts: floor.bursts,
     together: players.length ? Math.round((100 * players.reduce((a, p) => a + p.movedRate, 0)) / players.length) : 0,
     golds: golds.length,
-    ...(teams ? { teams: teamsOf(s, players, difficulty, total, teams) } : {}),
+    ...(teams ? { teams: teamsOf(s, players, difficulty, total, teams, arrive) } : {}),
   };
 }
 
 /** 分两队比赛's outcome (the dances won are the room's to add: wins starts at none). */
-function teamsOf(s: Scores, players: readonly PlayerResult[], difficulty: Difficulty, total: number, teams: Teams): NonNullable<Results["teams"]> {
+function teamsOf(s: Scores, players: readonly PlayerResult[], difficulty: Difficulty, total: number, teams: Teams, arrive?: Readonly<Record<string, number>>): NonNullable<Results["teams"]> {
   const of: Teams = {};
   for (const p of players) if (Object.hasOwn(teams, p.id)) of[p.id] = teams[p.id]!;
-  const t = teamScore(dancedOf(s, difficulty, total), teams);
+  const t = teamScore(dancedOf(s, difficulty, total, arrive), teams);
   return { of, scores: t.scores, counted: t.counted, winner: t.winner, by: t.by, wins: [0, 0] };
 }
 

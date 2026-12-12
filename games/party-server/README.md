@@ -124,15 +124,22 @@ instead, `site/src/party/dj/`.)
   the last to come in on the other, not the host). The host can deal them again shuffled
   (`TEAMS_SHUFFLE`, the tally starts again), move someone across (`TEAM_SWAP`, ⇄ on their name) or
   turn it off; not while a dance plays. A team's score is the average of its dancers' (so 2 against
-  3 is fair), over those there for at least half the dance, each from when their phone came in
-  (someone who came in late isn't marked down for the beats before; someone who leaves early, even
-  for good, still counts, with the beats they missed: leaving can't help a team); level scores go
-  to the team that hit more of its beats, then a draw. (Codex and Gemini reviewed the rules.) The phones show their team by their name;
+  3 is fair), over those there for at least half the dance, each from when they came into it
+  (the room's record, `danceArrive`: someone who came in late isn't marked down for the beats
+  before; someone there from the start who only moves later is counted from the start; someone who
+  leaves early, even for good, still counts, with the beats they missed: sitting out or leaving
+  can't help a team; someone back after their seat had gone dances for the same team); level scores
+  go to the team that hit more of its beats, then a draw. The host can't move the only one on a team
+  across. (Codex and Gemini reviewed the rules.) The phones show their team by their name;
   the TV colours each team's little dancers (warm for Red, cool for Blue), shows a tug-of-war bar of
   the two scores so far while the dance plays (over the beats every phone dancing has sent: a bar
   on its way doesn't dip it), and with the results who won (红队赢了！), the two scores and the dances
   each has won (红队 2 : 1 蓝队). Not for the metronome. The state carries `teams` and `teamWins`, the
   floor `teams`, the results `teams`.
+- **战报卡, the share card**: after a dance, 保存战报 (Save my card) on the phone makes a PNG
+  with the dancer’s stars, score, highlights and team result. Long-press to save it or share it
+  on supported phones. Its QR code and the link for an ended or missing room lead to Dance Along
+  on changle.ca to start another game.
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a

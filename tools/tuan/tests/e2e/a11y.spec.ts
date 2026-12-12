@@ -177,6 +177,10 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.getByRole("button", { name: "对一对" }).click();
   await expect(page.locator(".pay-row")).toHaveCount(1);
   await scan("payments matched to orders");
+  // 销售报表
+  await page.goto(`/tuan/my/s/${at.slug}/report`);
+  await expect(page.locator(".rep-bar")).toHaveCount(12);
+  await scan("a shop's sales report");
   // 店员账号: the shop's helpers, under its details; and the shop as a helper sees it (each engine's helper is an account of its own)
   const helping = browserName === "webkit" ? { session: SESSION.helper2, email: "helper2@example.com" } : { session: SESSION.helper, email: "helper@example.com" };
   expect((await request.post(`/tuan/api/my/shops/${at.slug}/helpers`, { headers: as(SESSION.leader), data: { do: "add", email: helping.email } })).ok()).toBe(true);

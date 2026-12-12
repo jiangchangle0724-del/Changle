@@ -45,6 +45,7 @@
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
+//   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
 //   POST /tuan/api/my/shops/<slug>/customers/<number> 顾客备注和标签: a customer's { note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
@@ -75,7 +76,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -98,6 +99,7 @@ import { weighed, type Item, type OfferBook, type Order, type Shop } from "../en
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { helperMay, helperShut, type MemberRole } from "../engine/helpers";
+import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
@@ -187,6 +189,8 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
+  reportDaysOf,
+  reportGoodsOf,
   payOrdersOf,
   isCustomer,
   setCustomerNote,
@@ -552,6 +556,8 @@ async function sendMyGifts(req: Request, db: D1Database, who: Who, slug: string,
 
 /** 顾客名单: the most customers a shop's list shows (the latest first). */
 const CUSTOMERS_SHOWN = 500;
+/** 销售报表: the goods listed, at most. */
+const REPORT_GOODS = 50;
 /** 收款对账: how far back, and how many, of a shop's orders a payment is matched against. */
 const PAY_DAYS = 90;
 const PAY_ORDERS_MAX = 3000;
@@ -619,6 +625,21 @@ async function myPayments(db: D1Database, who: Who, slug: string, now: number): 
   if (!shop) return refuse("notfound");
   if (!(await roleAt(db, who, shop.id))) return refuse("forbidden");
   return json({ name: shop.name, orders: await payOrdersOf(db, shop.id, now - PAY_DAYS * 86_400_000, PAY_ORDERS_MAX), now } satisfies PaymentsPage);
+}
+
+/**
+ * 销售报表 (src/engine/report.ts): a shop's orders added up a day at a time in the database, from the
+ * stretch before the report's periods on; then the report, a day, week or month at a time (?by=),
+ * and its goods. For those who run the shop: its numbers aren't a helper's.
+ */
+async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  const asked = url.searchParams.get("by") ?? "week";
+  if (asked !== "day" && asked !== "week" && asked !== "month") return refuse("bad");
+  const [days, goods] = await Promise.all([reportDaysOf(db, shop.id, reportSince(asked, now)), reportGoodsOf(db, shop.id, reportFrom(asked, now), REPORT_GOODS)]);
+  return json({ name: shop.name, report: reportOf(days, asked, now), goods, now } satisfies ReportPage);
 }
 
 async function myStore(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -2060,6 +2081,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "reviews" && get) return myReviews(db, who, c);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "payments" && get) return myPayments(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "questions" && get) return myQuestions(db, who, c);
     if (n === 3 && (b === "questions" || b === "answers") && QUESTION_ID_RE.test(c ?? "") && post) return moveAsked(req, db, who, b === "questions" ? "question" : "answer", c, now);

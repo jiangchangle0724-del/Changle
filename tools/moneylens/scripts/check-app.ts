@@ -43,7 +43,7 @@ execFileSync("node", ["scripts/build-app.mjs"], { stdio: "ignore" });
 // (agreeing first is asked for, as where the app is deployed: wrangler.jsonc)
 const server = await start(PORT, { GATE: "list", ALLOWED_ACCOUNTS: ACCOUNT, CONSENT: "required" }, undefined, true);
 const browser = await chromium.launch({
-  channel: "chrome",
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
   headless: true,
   // both names are this machine: the app's own origin, and the main site's (the stand-in answers for it)
   // (and it asks this machine itself, through no proxy: nothing here is meant to leave it)
@@ -807,7 +807,34 @@ try {
   await page.getByRole("button", { name: "删掉「提姆咖啡」这个名字", exact: true }).click();
   await page.getByText("「提姆咖啡」这个名字删掉了。", { exact: true }).waitFor();
   assert.equal(await lines.filter({ hasText: "提姆咖啡" }).count(), 0);
-  await searchBox.fill("");
+  // C44: use the same invented lines. One manually filed, one filed by the rule, both named.
+  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
+  await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
+  await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
+  await page.getByRole("button", { name: "购物", exact: true }).click();
+  await page.getByRole("button", { name: "看看会改哪些：「TIM HORTONS」分到「购物」" }).click();
+  await page.getByRole("button", { name: "建这条规则" }).click();
+  await page.getByText("规则建好了，改了 1 笔以前的交易。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "更多", exact: true }).click();
+  await page.getByRole("button", { name: "规则和商家名", exact: true }).click();
+  await page.getByText("按这条规则分类的有 1 笔").waitFor();
+  await page.getByText(`用这个名字的有 ${namedTim} 笔`).waitFor();
+  await screen(page, "rules-names-zh");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await title(page, "Rules and merchant names").waitFor();
+  await screen(page, "rules-names-en");
+  const ruleCategory = page.locator(".rule-entry select");
+  assert.equal(await ruleCategory.inputValue(), "shopping");
+  await ruleCategory.selectOption("dining");
+  assert.equal(await ruleCategory.inputValue(), "dining");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  assert.equal(await ruleCategory.inputValue(), "shopping");
+  await page.getByRole("button", { name: "Remove name", exact: true }).click();
+  await page.getByText(/^No names yet/).waitFor();
+  await page.getByRole("button", { name: "Remove rule", exact: true }).click();
+  await page.getByText(/^No rules yet/).waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
   await page.getByText("已同步", { exact: true }).waitFor();
   // back: no step of the history left; every account's lines from the open vault
   await back(page);
@@ -1442,6 +1469,35 @@ try {
   await place(page, "看板");
   await overviewMonth.selectOption("2026-08");
   await page.getByText("在自己的账户之间转出 $73.21、转入 $73.21，不算收入和支出。").waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
+  // Two that could be one move, but only one side reads like one (a transfer out, a plain deposit the next day): never
+  // paired by a guess; the home asks, and "same money" pairs them.
+  assert.equal(await page.locator(".unsure-moves").count(), 0);
+  for (const incoming of [false, true]) {
+    const lines = incoming
+      ? `<STMTTRN><TRNTYPE>DEP<DTPOSTED>20260715<TRNAMT>41.07<FITID>maybe-in<NAME>INVENTED DEPOSIT</STMTTRN>`
+      : `<STMTTRN><TRNTYPE>XFER<DTPOSTED>20260714<TRNAMT>-41.07<FITID>maybe-out<NAME>INVENTED TRANSFER</STMTTRN>`;
+    const statement = bankV1({ lines }).replaceAll("202610", "202607");
+    const savings = statement.replace("CHECKING", "SAVINGS").replace(CHEQUING_NUMBER, SAVINGS_NUMBER);
+    await page.getByRole("button", { name: "导入账单" }).click();
+    await page.setInputFiles("#statement-file", file("maybe.ofx", incoming ? savings : statement));
+    await page.getByRole("button", { name: "存进保险库（1 笔）" }).click();
+    await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+    await page.getByRole("button", { name: "好了" }).click();
+    await title(page, "保险库打开了").waitFor();
+  }
+  const unsure = page.locator(".unsure-moves");
+  await unsure.getByRole("heading", { name: "这两笔是同一笔钱吗？", exact: true }).waitFor();
+  await unsure.getByText("-$41.07", { exact: false }).waitFor();
+  await unsure.getByText("$41.07", { exact: false }).first().waitFor();
+  await screen(page, "unsure-move");
+  await unsure.getByRole("button", { name: "是同一笔钱", exact: true }).click();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  assert.equal(await page.locator(".unsure-moves").count(), 0);
+  await place(page, "看板");
+  await overviewMonth.selectOption("2026-07");
+  await page.getByText("在自己的账户之间转出 $41.07、转入 $41.07，不算收入和支出。").waitFor();
   await back(page);
   await title(page, "保险库打开了").waitFor();
 

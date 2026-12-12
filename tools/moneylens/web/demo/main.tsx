@@ -1,9 +1,9 @@
+import { openLedger } from "../../src/app/relationships";
 // The demo has its own bundle. Nothing here is imported by the real app's entry.
 import { render } from "preact";
 import { fillDemo } from "../../src/app/demo";
 import { newId } from "../../src/core/ids";
 import { MemoryCache, MemoryRemote } from "../../src/vault/memory";
-import { Store } from "../../src/vault/sync";
 import { Demo } from "../app/ui/Demo";
 import { Note, todayHere } from "../app/ui/common";
 import { t } from "../app/i18n";
@@ -14,7 +14,7 @@ document.documentElement.addEventListener("click", () => {});
 async function start(): Promise<void> {
   const today = todayHere();
   const vault = { id: newId(), key: await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) };
-  const store = await Store.open(vault, new MemoryCache());
+  const store = await openLedger(vault, new MemoryCache());
   fillDemo(store, today);
   const remote = Object.assign(new MemoryRemote(vault.id), { signedOut: null, locked: false });
   setDemoRoom({ vault, store, remote, sample: () => new File([

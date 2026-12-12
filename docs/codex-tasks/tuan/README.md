@@ -26,6 +26,7 @@ Always:
 | [T1](T1-orders-csv.md) | A group buy's orders as a CSV file's text | `src/engine/csv.ts` (new), `tests/csv.test.ts` (new) | sent 2026-11-14 (branch `codex/tuan-t1-orders-csv`) |
 | [T2](T2-reconcile.md) | 收款对账: bank notices read out of pasted text and matched to orders | `src/engine/reconcile.ts` (new), `tests/reconcile.test.ts` (new) | sent 2026-12-12 |
 | [T3](T3-report.md) | 销售报表: a shop's days added up into a report by day, week and month, and its two CSV files | `src/engine/report.ts` (new), `tests/report.test.ts` (new) | sent 2026-12-12 |
+| [T4](T4-reconcile-safe.md) | 收款对账 never ticks a payment for the wrong order: dates, balances and fees aren't money received, emails run together are split, money going out and references with dashes give no code, mixed notices are `look` | `src/engine/reconcile.ts`, `tests/reconcile.test.ts`, one key in `src/client/i18n-my.ts`, `whyOf` in `src/client/ui/Payments.tsx` | sent 2026-12-12 |
 
 What to send Codex, one card at a time:
 

@@ -25,6 +25,8 @@ export interface DartDef extends Pt {
 }
 
 export interface Rect {
+  /** C30: solid but invisible until touched or dusted with flour. */
+  hidden?: boolean;
   x: number;
   y: number;
   w: number;
@@ -143,6 +145,8 @@ export interface HazardDef extends Rect {
  * 能站能抓，抓着就跟着走。deadly：会动的尖刺，碰到就死，不能抓。
  */
 export interface MoverDef extends Rect {
+  /** C30: warn for 0.5 s before periodically releasing every gripping hand. */
+  shake?: { every: number; phase?: number };
   path: Pt[];
   speed: number;
   wait?: number;
@@ -278,6 +282,11 @@ export interface LeverDef extends Pt {
 }
 
 export interface Level {
+  /** C30: deterministic visual-only fog, spinner bells, carryable flour and item-only grills. */
+  fog?: { every: number; for: number; phase?: number };
+  bells?: { spinner: number; angle: number }[];
+  flour?: Pt[];
+  grills?: Rect[];
   id: string;
   /** 2.0 人链与手酸规则；不写时完全沿用旧物理。 */
   v2?: boolean;
@@ -406,6 +415,12 @@ export function forPlayers(level: Level, n: number): Level {
     hazards: keep(level.hazards),
     movers: keep(level.movers),
     spinners: keep(level.spinners),
+    // Bells refer to original spinner indices; preserve their targets after population filtering.
+    ...(level.bells ? { bells: level.bells.flatMap((bell) => {
+      const spinner = level.spinners?.[bell.spinner];
+      const index = spinner ? (keep(level.spinners) ?? []).indexOf(spinner) : -1;
+      return index < 0 ? [] : [{ ...bell, spinner: index }];
+    }) } : {}),
     plates: keep(level.plates),
     gates: keep(level.gates),
     vents: keep(level.vents),

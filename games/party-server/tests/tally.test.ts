@@ -190,6 +190,19 @@ describe("分两队比赛, from the beats", () => {
     assert.deepEqual(dancedOf(emptyScores(), "easy"), []);
   });
 
+  it("from when a dancer came in, not their first move: sitting out the start can't help a team", () => {
+    const s = emptyScores();
+    // Ann was there from the start and only moved from beat 8 of 16; Bob came in at beat 8
+    addBeats(s, "ann", "Ann", 8, new Array(8).fill(0), 16, "easy");
+    addBeats(s, "bob", "Bob", 8, new Array(8).fill(0), 16, "easy");
+    assert.deepEqual(dancedOf(s, "easy", 16, { ann: 0, bob: 8 }), [
+      { id: "ann", score: 50, hitRate: 0.5, seenRate: 1 },
+      { id: "bob", score: 100, hitRate: 1, seenRate: 0.5 },
+    ]);
+    // without the room's record: from the phone's first beat
+    assert.equal(dancedOf(s, "easy", 16)[0]!.seenRate, 0.5);
+  });
+
   it("the teams' scores while the dance goes on, and with the results", () => {
     const s = emptyScores();
     const teams = { ann: 0, bob: 1, cat: 1, dan: 0 } as const;

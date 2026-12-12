@@ -3,7 +3,7 @@ import { Check, Copy, Navigation, Share2, TriangleAlert, X } from "lucide-preact
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { CUISINES, OCCASIONS, RANGES, TOP_COUNT, type Limits, type MoodPick, type OccasionId, type RangeId } from "../../engine";
+import { CUISINES, OCCASIONS, RANGES, TOP_COUNT, type CuisineId, type Limits, type MoodPick, type OccasionId, type RangeId } from "../../engine";
 import { PATHS, groupState, leafText, setAll, type Group, type Leaf, type PathId, type Picks } from "../paths";
 import { TIMING, type CardView, type RoomView } from "../../room/protocol";
 import { t, tx, type Key } from "../i18n";
@@ -17,12 +17,14 @@ import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
 import { AVATAR_GELS } from "./colors";
 import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, Segmented, Steps, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
+import { takeLikes } from "./SayIt";
 import { Duel, DuelOffer } from "./Duel";
 import { PlaceCard, price } from "./PlaceCard";
 import { RangePicker } from "./RangePicker";
 import { radarEdge } from "../radar";
 import { Radar } from "./Radar";
 import { RankedList } from "./RankedList";
+import { SwipeDeck } from "./SwipeDeck";
 import { OccasionPicker } from "./OccasionPicker";
 import { WhenPicker } from "./WhenPicker";
 import { whenLabel } from "../when";
@@ -318,6 +320,16 @@ const PATH_EMOJI: Record<PathId, string> = { cuisine: "🥢 🍣 🍝", dish: "�
 function Mood({ v }: { v: RoomView }) {
   const [picks, setPicks] = useState<Picks>(v.you.mood);
   const [path, setPath] = useState<PathId | null>(Object.keys(v.you.mood).length ? "cuisine" : null);
+  // Foods this phone asked for in the one-line start: liked already in its first round.
+  useEffect(() => {
+    if (v.round !== 1 || Object.keys(v.you.mood).length) return;
+    const likes = takeLikes().filter((c): c is CuisineId => c in CUISINES);
+    if (!likes.length) return;
+    const p = setAll({}, likes, "like");
+    setPicks(p);
+    setPath("cuisine");
+    push(p, false);
+  }, []);
   const [open, setOpen] = useState<string | null>(null);
   useBackCloses(open !== null, () => setOpen(null));
   const done = v.members.find((m) => m.id === v.you.id)?.done ?? false;
@@ -494,6 +506,7 @@ function RangeRow({ v }: { v: RoomView }) {
 }
 
 function Cards({ v }: { v: RoomView }) {
+  const [view, setView] = useState<"list" | "swipe">("list");
   const [approve, setApprove] = useState<string[]>(v.you.ballot.approve);
   const [veto, setVeto] = useState<string | null>(v.you.ballot.veto);
   const picked = useRef<HTMLParagraphElement>(null);
@@ -504,6 +517,14 @@ function Cards({ v }: { v: RoomView }) {
   }, [approve.length]);
   const done = v.members.find((m) => m.id === v.you.id)?.done ?? false;
   const push = (a: string[], x: string | null, finished: boolean) => send({ t: "ballot", approve: a, veto: x, done: finished, round: v.round });
+  const vote = (id: string, action: "approve" | "veto", toggle = false) => {
+    if (done || (action === "veto" && veto !== null && veto !== id)) return;
+    const a = action === "veto" || (toggle && approve.includes(id)) ? approve.filter((x) => x !== id) : approve.includes(id) ? approve : [...approve, id];
+    const x = action === "veto" ? (toggle && veto === id ? null : id) : veto === id ? null : veto;
+    setApprove(a);
+    setVeto(x);
+    push(a, x, false);
+  };
   const lead = v.you.host || !v.members.find((m) => m.host)?.online;
   // Everyone at the table ticked the same place (Steve, 2026-11-26): said once, when it happens.
   const matchLine = useRef<HTMLParagraphElement>(null);
@@ -542,13 +563,33 @@ function Cards({ v }: { v: RoomView }) {
         <div class="leading" role="status">
           <span class="muted small">🔥 {t("leading")}</span>
           {leading.map(({ c, n }) => (
-            <button key={c.place.id} type="button" class="btn quiet press lead-chip" onClick={() => showCard(c.place.id)}>
+            <button key={c.place.id} type="button" class="btn quiet press lead-chip" onClick={() => { setView("list"); requestAnimationFrame(() => showCard(c.place.id)); }}>
               <span class="lead-name">{c.place.name}</span> <span class="num">×{n}</span>
             </button>
           ))}
         </div>
       )}
-      <RankedList
+      <Segmented
+        class="cards-view"
+        label={t("cardsView")}
+        value={view}
+        onChange={setView}
+        options={[{ id: "list", label: t("viewList") }, { id: "swipe", label: t("viewSwipe") }]}
+      />
+      {view === "swipe" ? <SwipeDeck
+        key={`${v.round}-${v.batch}`}
+        cards={v.cards}
+        occasion={v.occasion}
+        approve={approve}
+        veto={veto}
+        done={done}
+        matched={v.match}
+        heat={heat}
+        onApprove={(id) => vote(id, "approve")}
+        onVeto={(id) => vote(id, "veto")}
+        onOpen={(id) => send({ t: "open", id })}
+        onList={() => setView("list")}
+      /> : <RankedList
         key={v.batch}
         sortable
         cards={v.cards}
@@ -574,11 +615,7 @@ function Cards({ v }: { v: RoomView }) {
                 class="approve"
                 onClick={(e) => {
                   if (!yes) { fillFrom(e.currentTarget, e); play(e.currentTarget, "approve"); buzz(10); }
-                  const a = yes ? approve.filter((x) => x !== id) : [...approve, id];
-                  const x = no ? null : veto;
-                  setApprove(a);
-                  setVeto(x);
-                  push(a, x, false);
+                  vote(id, "approve", true);
                 }}
               >
                 <span class="approve-fill" aria-hidden="true" /><Check aria-hidden="true" /><span>{t("approve")}</span>
@@ -590,11 +627,7 @@ function Cards({ v }: { v: RoomView }) {
                 class="veto"
                 onClick={() => {
                   if (!no) buzz([20, 40, 20]);
-                  const x = no ? null : id;
-                  const a = approve.filter((y) => y !== id);
-                  setVeto(x);
-                  setApprove(a);
-                  push(a, x, false);
+                  vote(id, "veto", true);
                 }}
               >
                 {no ? t("vetoed") : <>🚫 {veto !== null ? t("vetoUsed") : t("veto")}</>}
@@ -602,7 +635,7 @@ function Cards({ v }: { v: RoomView }) {
             </div>
           );
         }}
-      />
+      />}
       {!v.demo && <p class="google muted small">{t("google")}</p>}
       <Dock
         status={<>

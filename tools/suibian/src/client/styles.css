@@ -521,6 +521,68 @@ select {
   display: flex;
   gap: var(--space-2);
 }
+
+/* The one-line start: a line to type, a button, then what it understood as small chips. */
+.say {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.say .field > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-gel-ink);
+}
+.say .field > span:first-child svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.say-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.say-row input {
+  flex: 1;
+  min-width: 0;
+}
+.say-row .btn {
+  flex: none;
+}
+.say-got {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.say-got li {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel) 14%, var(--color-surface));
+  color: var(--color-gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: blip-in var(--dur-emphasis) var(--ease-pop) backwards;
+  animation-delay: calc(var(--i, 0) * var(--dur-exit) / 2);
+}
+.say-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.say-note svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-success);
+}
+/* A field the line filled in hops once. */
+.field[data-anim="lit"] { animation: lit var(--dur-emphasis) var(--ease-pop); }
+@keyframes lit { 0%, 100% { transform: none; } 35% { transform: translateY(calc(-1 * var(--space-1))); } }
 .joinrow input {
   flex: 1;
   min-width: 0;
@@ -1080,6 +1142,41 @@ select {
   flex-direction: column;
   gap: var(--space-4);
 }
+/* One card moves; the adjacent, crowded-size controls stay still. */
+.cards-view { margin-bottom: var(--space-4); scroll-margin-top: calc(var(--bar-h) + var(--space-4)); }
+.swipe-deck { display: grid; gap: var(--space-3); }
+.swipe-deck > p { margin: 0; }
+.swipe-window { overflow: hidden; padding: var(--space-1); }
+.swipe-card {
+  position: relative;
+  touch-action: pinch-zoom;
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+/* Stamps on the card say what letting go will do: they fade in as the drag goes that way. */
+.swipe-card .swipe-stamp {
+  position: absolute;
+  top: var(--space-6);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-small);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  pointer-events: none;
+  opacity: 0;
+}
+.swipe-card .swipe-stamp.like { left: var(--space-4); transform: rotate(-12deg); background: var(--gel); color: var(--on-gel); opacity: var(--like, 0); }
+.swipe-card .swipe-stamp.skip { right: var(--space-4); transform: rotate(12deg); background: var(--color-raised); color: var(--color-text); opacity: var(--skip, 0); }
+.swipe-card .swipe-stamp.veto { left: 50%; top: auto; bottom: var(--space-6); transform: translateX(-50%); background: var(--color-danger); color: var(--color-on-danger); opacity: var(--veto, 0); }
+.swipe-card .place, .swipe-card .place * { touch-action: pinch-zoom; }
+.swipe-card .place button, .swipe-card .place a { touch-action: manipulation; }
+.swipe-card.dragging { transition-property: none; }
+.swipe-card.leaving { transition: transform var(--dur-exit) var(--ease-out); }
+.swipe-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.swipe-actions .btn { min-height: var(--tap-crowded); min-width: var(--tap-crowded); padding: var(--space-2); }
+.swipe-end { padding: var(--space-8) var(--space-4); }
 .place {
   position: relative;
   background: var(--color-surface);
@@ -2429,7 +2526,9 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
 [data-anim="tail"] { animation: rise var(--dur-enter) var(--ease-out) calc(var(--dur-emphasis) * 3) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
+  .swipe-card { transform: none !important; transition: opacity var(--dur-enter) var(--ease-out); }
   .radar.sweeping .radar-beam { animation: none; opacity: 0; }
+  .say-got li, .field[data-anim="lit"] { animation: none; }
   .duel-pair .duel-card, .duel-pair .duel-vs { animation: fade var(--dur-enter) var(--ease-out) backwards !important; transition: opacity var(--dur-enter) var(--ease-out); }
   .duel-card.mine { transform: none; }
   [data-anim], .member[data-anim="join"] .avatar::after, .diners[data-anim] .diner, .diners[data-anim] > .small,

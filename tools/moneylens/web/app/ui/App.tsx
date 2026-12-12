@@ -5,14 +5,15 @@ import { Consent, LegalDoc } from "./Consent";
 import { WalletArt } from "./art";
 import { listing } from "../../../src/app/devices";
 import type { OpenVault } from "../../../src/vault/crypto";
-import { accounts, imports, txns } from "../../../src/app/ledger";
-import { mergeAccounts, sameAccounts, twice } from "../../../src/app/transactions";
+import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
+import { answerMove, mergeAccounts, sameAccounts, twice } from "../../../src/app/transactions";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { IconOpen, Note, SyncLine, Title, TopBar, useLang } from "./common";
+import { amountText, IconOpen, Note, SyncLine, Title, todayHere, TopBar, useLang } from "./common";
+import { dayText } from "./meters";
 import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
@@ -28,6 +29,7 @@ import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
 import { Budgets } from "./Budgets";
 import { Goals } from "./Goals";
+import { RulesNames } from "./RulesNames";
 import { Report } from "./Report";
 import { Dashboard } from "./Dashboard";
 
@@ -70,7 +72,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -213,6 +215,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "sort" && view.at === "open" && <Sort vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
@@ -452,6 +455,7 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
+      {store && <UnsureMoves store={store} changed={() => void changed()} />}
       <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} />
     </section>
   );
@@ -463,6 +467,54 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
  * a card of its own. Every line is kept; a day two of the statements both held then shows as copies, which the
  * transactions screen takes out.
  */
+/**
+ * Two lines that could be one move between the person's own accounts, but only one reads like one (`unsureMoves`): asked
+ * one pair at a time. Same money: paired, neither income nor spending. Not the same: never asked again. Later: not on
+ * this visit.
+ */
+function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) {
+  useLang();
+  const [later, setLater] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (later) return null;
+  const pairs = unsureMoves(store);
+  const first = pairs[0];
+  if (!first) return null;
+  const held = new Map(accounts(store).map((a) => [a.id, a]));
+  const lines = new Map(txns(store).map((l) => [l.id, l]));
+  const today = todayHere();
+  const answer = (same: boolean): void => {
+    const done = answerMove(store, first.out, first.in, same);
+    setFailed(!done.ok);
+    if (done.ok) changed();
+  };
+  return (
+    <section class="panel unsure-moves" aria-labelledby="unsure-moves">
+      <h2 class="sub" id="unsure-moves">{t("moveTitle")}</h2>
+      <p>{t("moveWhy")}</p>
+      <ul class="list">
+        {[first.out, first.in].map((id) => {
+          const line = lines.get(id)!;
+          const account = held.get(line.account)!;
+          return (
+            <li class="list-item" key={id}>
+              <span class="list-main">{amountText(line.amount, account.currency)} · {account.name}</span>
+              <span class="list-sub">{dayText(line.posted, today)} · {line.description}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {pairs.length > 1 && <p class="hint">{t("moveMore", { n: pairs.length - 1 })}</p>}
+      {failed && <Note tone="error">{t("moveFailed")}</Note>}
+      <div class="row">
+        <button type="button" class="btn btn-primary" onClick={() => answer(true)}>{t("moveYes")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => answer(false)}>{t("moveNo")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => setLater(true)}>{t("moveLater")}</button>
+      </div>
+    </section>
+  );
+}
+
 function SameCards({ store, changed, ledger }: { store: Store; changed: () => void; ledger: () => void }) {
   const [state, setState] = useState<"ask" | "done" | "failed" | "later">("ask");
   const groups = sameAccounts(store);

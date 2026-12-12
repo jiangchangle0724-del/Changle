@@ -9,3 +9,4 @@ export * from "./search";
 export * from "./tips";
 export * from "./dishes";
 export * from "./occasion";
+export * from "./intent";

@@ -7,6 +7,8 @@ changle.ca 的合作攀爬游戏：两只长胳膊抓来荡去，几个人连成
 
 C22 新机关由关卡字段启用：`ingot.required` 必送占手元宝、`bouncers` 抓不住的斜弹板、`darts` 预兆半秒后打松双手的飞签、`tethers` 两人间最长 260 px 红绳。字段、数字和画法见契约「v2 机关契约」。开发页四个练习（不进正式关池）：`/hang-on/play.html?mechanic=ingot&players=2`，把 ingot 换成 bouncer、dart、tether；可加 `&world=snow` 等换六个世界。P1 WASD/QE，P2 IJKL/UO，录制按钮保存真实输入。编辑器与远端飞签列表的网络快照留后续卡（边界原因见契约）。
 
+C30 第二批机关也由新字段单独启用：`fog` / `bells` 定时雾和转杆铜钟、`rects[].hidden` / `flour` 隐形台子和可扔的面粉袋、`grills` 只挡物件的烤网、`movers[].shake` / `kind: 'gull'` 定时抖手的海鸥。开发页练习（不进关池）：`/hang-on/play.html?mechanic=fog&players=2`，把 fog 换成 flour、grill、gull；`&world=` 同 C22。雾和钟、扑翅预兆共用模拟时钟；显出的台子、面粉爆开和物件返回位置由手机局快照同步。字段、数字、减弱动效和编辑器暂缓原因见契约「v2 机关契约」。
+
 ## 现在有什么
 
 | 路径 | 是什么 |
