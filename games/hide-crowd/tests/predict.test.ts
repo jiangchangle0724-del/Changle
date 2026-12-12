@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advanceMatch, createMatch, PLAYER_SPEED, SIMULATION_STEP_MS, type MatchState } from "../src/engine";
-import { ahead, coast, forgetStick, noteStick, type Body } from "../src/client/predict";
+import { advanceMatch, createMatch, INPUT_STALE_MS, PLAYER_SPEED, SIMULATION_STEP_MS, type MatchState } from "../src/engine";
+import { ahead, AHEAD_MS, carried, coast, COAST_MS, drawn, forgetStick, holdStick, noteSent, type Body } from "../src/client/predict";
 
 const players = [{ id: "one", name: "One" }, { id: "two", name: "Two" }];
 /** the network each way, ms (a phone's frame comes this late, its stick reaches the room this late) */
 const UP = 60;
 const DOWN = 60;
+const STILL = { x: 0, y: 0 };
 
 const bodyOf = (match: MatchState): Body => {
   const character = match.characters.find((item) => item.ownerId === "one")!;
@@ -35,57 +36,182 @@ function roomAt(frames: Map<number, Body>, time: number): Body {
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, vx: b.vx, vy: b.vy };
 }
 
+/** The thumb, and the phone sending it as Controls does: at once when it moves, again every 150 ms while held. */
+function thumb(moves: Array<[number, { x: number; y: number }]>, until: number) {
+  const stick = (time: number) => [...moves].reverse().find(([at]) => time >= at)?.[1] ?? STILL;
+  forgetStick();
+  let last = STILL;
+  let lastAt = -Infinity;
+  for (let time = 0; time <= until; time += 10) {
+    const v = stick(time);
+    const changed = v.x !== last.x || v.y !== last.y;
+    if (changed || ((v.x !== 0 || v.y !== 0) && time - lastAt >= 150)) {
+      noteSent(v, time);
+      last = v;
+      lastAt = time;
+    }
+  }
+  return stick;
+}
+
 test("a phone draws its own body where the room will have it, a round trip on from the latest frame", () => {
   // the thumb: right at 200 ms, up and right at 700, let go at 1,100 (the phone's clock is the room's here)
-  const moves: Array<[number, { x: number; y: number }]> = [
-    [200, { x: 1, y: 0 }],
-    [700, { x: 0.7, y: -0.7 }],
-    [1_100, { x: 0, y: 0 }]
-  ];
-  const stick = (time: number) => [...moves].reverse().find(([at]) => time >= at)?.[1] ?? { x: 0, y: 0 };
-  forgetStick();
-  for (const [at, v] of moves) noteStick(v, at);
+  const stick = thumb(
+    [
+      [200, { x: 1, y: 0 }],
+      [700, { x: 0.7, y: -0.7 }],
+      [1_100, STILL]
+    ],
+    2_000
+  );
   const frames = playRoom(stick, 2_000);
   let worst = 0;
   let worstFrameOnly = 0;
   for (let now = 250; now <= 1_600; now += 10) {
-    // the latest frame this phone has: made at a tick, here DOWN ms later
+    // (the stick as the thumb holds it this moment: for the step still under way)
+    holdStick(stick(now));
+    // the latest frame this phone has: made at a tick, here DOWN ms later (Room.tsx places it there)
     const made = Math.floor((now - DOWN) / SIMULATION_STEP_MS) * SIMULATION_STEP_MS;
     const frame = frames.get(made)!;
     // what the room will show once it has heard the stick as it is now (UP ms on)
     const truth = roomAt(frames, now + UP);
-    // drawn: on from the frame by the time since it came, and a round trip more (Arena3D's aheadMs)
-    const drawn = ahead(frame, now - (made + DOWN) + UP + DOWN, now, PLAYER_SPEED, { x: 0, y: 0 });
-    worst = Math.max(worst, Math.hypot(drawn.x - truth.x, drawn.y - truth.y));
-    // (as it was drawn before: on by the time since the frame came, and no further)
-    const frameOnly = ahead(frame, now - (made + DOWN), now, PLAYER_SPEED, { x: 0, y: 0 });
+    // drawn: on from the moment up to which the frame had heard the stick (a round trip before it came)
+    const on = drawn(frame, true, false, made + DOWN, now, UP + DOWN, PLAYER_SPEED, STILL);
+    worst = Math.max(worst, Math.hypot(on.x - truth.x, on.y - truth.y));
+    // (as it would be drawn on by the time since the frame came, and no further)
+    const frameOnly = ahead(frame, made + DOWN, now, PLAYER_SPEED, STILL);
     worstFrameOnly = Math.max(worstFrameOnly, Math.hypot(frameOnly.x - truth.x, frameOnly.y - truth.y));
   }
-  // a tick's worth of the room's steps at most (it takes a stick that moved within a tick as from its start)
-  assert.ok(worst < PLAYER_SPEED * SIMULATION_STEP_MS / 1000, `drawn ${worst.toFixed(2)} from where the room will have it`);
-  assert.ok(worstFrameOnly > 2 * worst, `a round trip behind: ${worstFrameOnly.toFixed(2)} off (ahead: ${worst.toFixed(2)})`);
+  // the room's own steps, replayed in its own beat with what it had been sent: next to nothing off
+  assert.ok(worst < 0.1, `drawn ${worst.toFixed(3)} from where the room will have it`);
+  assert.ok(worstFrameOnly > 4 * worst, `a round trip behind: ${worstFrameOnly.toFixed(2)} off (ahead: ${worst.toFixed(3)})`);
+});
+
+test("a flick the room never heard of is not replayed: only the step still under way goes by the stick as it is", () => {
+  forgetStick();
+  holdStick({ x: 1, y: 0 });
+  const rest = { x: 50, y: 30, vx: 0, vy: 0 };
+  // six whole steps, every one by what had been sent (nothing): the body stays
+  assert.deepEqual(ahead(rest, 0, 300, PLAYER_SPEED, STILL), rest);
+  // a step under way: that much by the stick held now
+  const on = ahead(rest, 0, 320, PLAYER_SPEED, STILL);
+  assert.ok(on.x > 50 && on.x < 50 + PLAYER_SPEED * 0.02, `${on.x}`);
+});
+
+test("a stick the room stops hearing is let go, as the room lets it go", () => {
+  const rest = { x: 30, y: 30, vx: 0, vy: 0 };
+  // held and resent every 150 ms
+  thumb([[0, { x: 1, y: 0 }]], 600);
+  const resent = ahead(rest, 0, AHEAD_MS, PLAYER_SPEED, STILL);
+  // sent once (the line dropped after): the room brakes the body INPUT_STALE_MS on
+  forgetStick();
+  noteSent({ x: 1, y: 0 }, 0);
+  holdStick({ x: 1, y: 0 });
+  const once = ahead(rest, 0, AHEAD_MS, PLAYER_SPEED, STILL);
+  assert.ok(resent.vx > PLAYER_SPEED * 0.9, `held: ${resent.vx}`);
+  assert.ok(once.vx < resent.vx - 3, `let go after ${INPUT_STALE_MS} ms: ${once.vx}`);
+  // (and a stick sent again later counts from then on)
+  noteSent({ x: 1, y: 0 }, 400);
+  assert.equal(ahead(rest, 0, AHEAD_MS, PLAYER_SPEED, STILL).vx, once.vx);
+});
+
+test("a stick pushed past its rim counts as at the rim, as the room counts it", () => {
+  const rest = { x: 30, y: 30, vx: 0, vy: 0 };
+  thumb([[0, { x: 1, y: 1 }]], 600);
+  holdStick({ x: 1, y: 1 });
+  const on = ahead(rest, 0, AHEAD_MS, PLAYER_SPEED, STILL);
+  assert.ok(Math.hypot(on.vx, on.vy) <= PLAYER_SPEED + 1e-9, `${Math.hypot(on.vx, on.vy)}`);
+});
+
+test("the window is anchored to the frame: no further than AHEAD_MS on from it, however late the next one is", () => {
+  const moving = { x: 30, y: 30, vx: PLAYER_SPEED, vy: 0 };
+  thumb([[0, { x: 1, y: 0 }]], 2_000);
+  holdStick({ x: 1, y: 0 });
+  const far = ahead(moving, 0, AHEAD_MS, PLAYER_SPEED, STILL);
+  assert.deepEqual(ahead(moving, 0, 2_000, PLAYER_SPEED, STILL), far);
+  // (and the body waits there: drawn says it isn't moving any more)
+  const waiting = drawn(moving, true, false, 1_000, 2_000, 0, PLAYER_SPEED, STILL);
+  assert.equal(waiting.cx, 0);
+  const going = drawn(moving, true, false, 1_000, 1_100, 0, PLAYER_SPEED, STILL);
+  assert.ok(going.cx > 0);
+});
+
+test("frames that stop coming: the body waits where the window ended, however long, whatever the thumb does meanwhile", () => {
+  const moving = { x: 30, y: 30, vx: PLAYER_SPEED, vy: 0 };
+  forgetStick();
+  noteSent({ x: 1, y: 0 }, 0);
+  for (let at = 150; at <= 450; at += 150) noteSent({ x: 1, y: 0 }, at);
+  holdStick({ x: 1, y: 0 });
+  const waiting = ahead(moving, 0, 600, PLAYER_SPEED, STILL);
+  // eight seconds of the thumb going every which way, and nothing from the room
+  for (let at = 500; at <= 8_500; at += 50) noteSent(at % 200 < 100 ? { x: -1, y: 0 } : { x: 0, y: 1 }, at);
+  assert.deepEqual(ahead(moving, 0, 8_500, PLAYER_SPEED, STILL), waiting);
+});
+
+test("a drawn body is carried at its place's speed up to the place, never past it", () => {
+  // steady: carried exactly onto where it's drawn now
+  assert.equal(carried(10, 10.2, 13, 0.2 / 13), 10.2);
+  // the place stopped (a wall, a correction): no further than it
+  assert.equal(carried(10, 10.05, 13, 0.016), 10.05);
+  // already past it (the next frame put the body back): not carried on
+  assert.equal(carried(10.3, 10.1, 13, 0.016), 10.3);
+  assert.equal(carried(-4, -3.9, -6.7, 0.016), -4);
+  // just come, already there: stays
+  assert.equal(carried(50, 50, 13, 0.016), 50);
+  assert.ok(Math.abs(carried(20, 19, -13, 0.016) - (20 - 13 * 0.016)) < 1e-12);
+  assert.equal(carried(20, 21, 0, 0.016), 20);
 });
 
 test("a body ahead of its frame stops at the arena's edge, as the rules stop it", () => {
-  forgetStick();
-  noteStick({ x: -1, y: 0 }, 0);
-  const drawn = ahead({ x: 6, y: 20, vx: -PLAYER_SPEED, vy: 0 }, 300, 300, PLAYER_SPEED, { x: 0, y: 0 });
-  assert.equal(drawn.x, 5);
-  assert.equal(drawn.vx, 0);
+  thumb([[0, { x: -1, y: 0 }]], 600);
+  holdStick({ x: -1, y: 0 });
+  const on = ahead({ x: 6, y: 20, vx: -PLAYER_SPEED, vy: 0 }, 0, 300, PLAYER_SPEED, STILL);
+  assert.equal(on.x, 5);
+  assert.equal(on.vx, 0);
 });
 
 test("let go of the stick, the body brakes from that moment, not from the frame's", () => {
+  thumb(
+    [
+      [0, { x: 1, y: 0 }],
+      [150, STILL]
+    ],
+    600
+  );
+  holdStick(STILL);
+  // a frame of the body at full speed, from before: it ran on while the stick was held, then braked
+  const on = ahead({ x: 30, y: 20, vx: PLAYER_SPEED, vy: 0 }, 0, 300, PLAYER_SPEED, STILL);
+  assert.ok(on.x > 30 + PLAYER_SPEED * 0.1, "it ran on while the stick was held");
+  assert.ok(on.vx < PLAYER_SPEED * 0.5, "and was braking after");
+});
+
+test("the controls come up with the stick let go", () => {
+  thumb([[0, { x: 1, y: 0 }]], 600);
+  holdStick({ x: 1, y: 0 });
   forgetStick();
-  noteStick({ x: 1, y: 0 }, 0);
-  noteStick({ x: 0, y: 0 }, 150);
-  // a frame of the body at full speed, 300 ms old: it ran on for 150 ms, then braked
-  const drawn = ahead({ x: 30, y: 20, vx: PLAYER_SPEED, vy: 0 }, 300, 300, PLAYER_SPEED, { x: 0, y: 0 });
-  assert.ok(drawn.x > 30 + PLAYER_SPEED * 0.15, "it ran on while the stick was held");
-  assert.ok(drawn.vx < PLAYER_SPEED * 0.5, "and was braking after");
+  const rest = { x: 30, y: 30, vx: 0, vy: 0 };
+  assert.deepEqual(ahead(rest, 0, 320, PLAYER_SPEED, STILL), rest);
 });
 
 test("the crowd moves on from a frame at the speed it had", () => {
   const on = coast({ x: 40, y: 20, vx: 7.4, vy: -2 }, 100);
   assert.ok(Math.abs(on.x - 40.74) < 1e-9 && Math.abs(on.y - 19.8) < 1e-9);
   assert.deepEqual(coast({ x: 40, y: 20, vx: 7.4, vy: -2 }, -50), { x: 40, y: 20 });
+  // (and carries on at it while the guess lasts, then waits for the next frame)
+  assert.equal(drawn({ x: 40, y: 20, vx: 7.4, vy: -2 }, false, false, 1_000, 1_100, 0, 0, STILL).cx, 7.4);
+  assert.equal(drawn({ x: 40, y: 20, vx: 7.4, vy: -2 }, false, false, 1_000, 1_000 + COAST_MS, 0, 0, STILL).cx, 0);
+});
+
+test("a passer-by on the floor is kept on it; one walking off past the sides goes on out of the picture", () => {
+  // on the floor, heading out: the guess stops at the edge, and so does the carrying on
+  const edge = drawn({ x: 5.2, y: 20, vx: -7.4, vy: 0 }, false, false, 1_000, 1_100, 0, 0, STILL);
+  assert.equal(edge.x, 5);
+  assert.equal(edge.cx, 0);
+  // already past the side (walking off at the round's end): never put back on the floor
+  const leaving = drawn({ x: -10, y: 20, vx: -6.7, vy: 0 }, false, false, 1_000, 1_100, 0, 0, STILL);
+  assert.ok(Math.abs(leaving.x - -10.67) < 1e-9, `${leaving.x}`);
+  assert.equal(leaving.cx, -6.7);
+  // still (knocked down, the round over, a replay): just where the frame has it
+  const still = drawn({ x: -10, y: 20, vx: -6.7, vy: 0 }, false, true, 1_000, 1_100, 0, 0, STILL);
+  assert.deepEqual([still.x, still.y, still.cx, still.cy], [-10, 20, 0, 0]);
 });
