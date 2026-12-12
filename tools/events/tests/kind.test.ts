@@ -20,6 +20,8 @@ describe("an event nobody gave a category", () => {
     expect(said("BADASS BITCHES ( 80'S TRIBUTE )")).toBe("concerts");
     expect(said("Uptown Merry Market")).toBe("festivals");
     expect(said("[Social] Holiday Season Dim Sum")).toBe("food");
+    expect(said("Christmas Eve Buffet at the Pier")).toBe("food");
+    expect(said("圣诞自助餐")).toBe("food");
     expect(said("Advanced Knitting & Crocheting Circle")).toBe("arts");
     expect(said("Chinese Couplets Study Club 對聯學會")).toBe("arts");
     expect(said("Reading Club - Bring whatever your reading!")).toBe("arts");

@@ -325,7 +325,7 @@ export function eventOf(id: string, d: Draft, hasImage: boolean): NormalizedEven
   return {
     source: "submitted",
     sourceEventId: id,
-    url: d.url ?? "https://changle.ca/go",
+    url: d.url ?? "https://changle.ca/go/",
     title: d.title,
     description: d.description,
     start: allDay ? d.start : vanIso(startMs),

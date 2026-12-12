@@ -1,0 +1,444 @@
+{"phrase": "2000 SUPERMARKET", "name": "2000 Supermarket", "zh": "2000超市", "category": "groceries", "source": "https://www.2000supermarket.ca"}
+{"phrase": "ANNA'S CAKE HOUSE", "name": "Anna's Cake House", "zh": "安娜饼屋", "category": "groceries", "source": "https://www.annascakehouse.com"}
+{"phrase": "BETA5 CHOCOLATES", "name": "BETA5 Chocolates", "zh": "", "category": "groceries", "source": "https://www.beta5chocolates.com"}
+{"phrase": "CHINA WORLD SUPERMARKET", "name": "China World Supermarket", "zh": "", "category": "groceries", "source": "https://www.chinaworldsupermarket.ca"}
+{"phrase": "DAVIDSTEA", "name": "DAVIDsTEA", "zh": "", "category": "groceries", "source": "https://www.davidstea.com"}
+{"phrase": "FAIRY CAKES", "name": "Fairy Cakes", "zh": "", "category": "groceries", "source": "https://www.fairycakes.ca"}
+{"phrase": "FUJIYA", "name": "Fujiya Japanese Foods", "zh": "", "category": "groceries", "source": "https://www.fujiya.ca"}
+{"phrase": "HEN LONG MARKET", "name": "Hen Long Market", "zh": "", "category": "groceries", "source": "https://www.henlongmarket.ca"}
+{"phrase": "KANADELL BAKERY", "name": "Kanadell Japanese Bakery", "zh": "", "category": "groceries", "source": "https://www.kanadell.com"}
+{"phrase": "KIM'S MART", "name": "Kim's Mart", "zh": "", "category": "groceries", "source": "https://www.kimsmart.ca"}
+{"phrase": "KONBINIYA", "name": "Konbiniya Japan Centre", "zh": "", "category": "groceries", "source": "https://www.konbiniya.com"}
+{"phrase": "LUCKY SUPERMARKET", "name": "Lucky Supermarket", "zh": "", "category": "groceries", "source": "https://www.luckysupermarket.ca"}
+{"phrase": "MAXIM'S BAKERY", "name": "Maxim's Bakery", "zh": "", "category": "groceries", "source": "https://www.maximsbakery.com"}
+{"phrase": "PINE HOUSE BAKERY", "name": "Pine House Bakery", "zh": "", "category": "groceries", "source": "https://www.pinehousebakery.com"}
+{"phrase": "PURDYS CHOCOLATIER", "name": "Purdys Chocolatier", "zh": "", "category": "groceries", "source": "https://www.purdys.com"}
+{"phrase": "RICE WORLD", "name": "Rice World Supermarket", "zh": "", "category": "groceries", "source": "https://www.riceworld.ca"}
+{"phrase": "ROCKY MTN CHOCOLATE", "name": "Rocky Mountain Chocolate", "zh": "", "category": "groceries", "source": "https://rockychoc.com"}
+{"phrase": "SAINT GERMAIN BAKERY", "name": "Saint Germain Bakery", "zh": "", "category": "groceries", "source": "https://www.saintgermainbakery.com"}
+{"phrase": "SAYWEEE", "name": "Weee!", "zh": "", "category": "groceries", "source": "https://www.sayweee.com"}
+{"phrase": "SNACKLAND", "name": "Snackland", "zh": "", "category": "groceries", "source": "https://www.snackland.ca"}
+{"phrase": "SUCCESS SUPERMARKET", "name": "Success Supermarket", "zh": "", "category": "groceries", "source": "https://www.successsupermarket.ca"}
+{"phrase": "SUNRISE MARKET", "name": "Sunrise Market", "zh": "", "category": "groceries", "source": "https://www.sunrisemarket.ca"}
+{"phrase": "SUPER GROCER", "name": "Super Grocer & Pharmacy", "zh": "", "category": "groceries", "source": "https://www.supergrocer.ca"}
+{"phrase": "TRIPLE A MARKET", "name": "Triple A Market", "zh": "", "category": "groceries", "source": "https://www.tripleamarket.ca"}
+{"phrase": "WEEE!", "name": "Weee!", "zh": "", "category": "groceries", "source": "https://www.sayweee.com"}
+{"phrase": "85C BAKERY", "name": "85°C Bakery Cafe", "zh": "85度C", "category": "dining", "source": "https://www.85cbakerycafe.com"}
+{"phrase": "BANH MI SAIGON", "name": "Banh Mi Saigon", "zh": "", "category": "dining", "source": "https://www.banhmisaigon.ca"}
+{"phrase": "BB.Q CHICKEN", "name": "bb.q Chicken", "zh": "", "category": "dining", "source": "https://bbqchickencanada.com"}
+{"phrase": "BEARD PAPA", "name": "Beard Papa's", "zh": "", "category": "dining", "source": "https://beardpapas.ca"}
+{"phrase": "BIG WAY HOT POT", "name": "Big Way Hot Pot", "zh": "大味", "category": "dining", "source": "https://www.bigwayhotpot.com"}
+{"phrase": "BLACKBALL", "name": "BlackBall Taiwanese Dessert", "zh": "黑丸嫩仙草", "category": "dining", "source": "https://www.blackball.ca"}
+{"phrase": "BONJOUR VIETNAM", "name": "Bonjour Vietnam Bistro", "zh": "", "category": "dining", "source": "https://www.bonjourvietnambistro.com"}
+{"phrase": "BOOSTER JUICE", "name": "Booster Juice", "zh": "", "category": "dining", "source": "https://www.boosterjuice.com"}
+{"phrase": "BUBBLE WAFFLE CAFE", "name": "Bubble Waffle Cafe", "zh": "", "category": "dining", "source": "https://www.bubblewafflecafe.ca"}
+{"phrase": "CATTLE CAFE", "name": "Cattle Cafe", "zh": "", "category": "dining", "source": "https://www.cattlecafe.ca"}
+{"phrase": "CHEN'S SHANGHAI", "name": "Chen's Shanghai Kitchen", "zh": "", "category": "dining", "source": "https://www.chensshanghaikitchen.com"}
+{"phrase": "CHICHA SAN CHEN", "name": "Chicha San Chen", "zh": "吃茶三千", "category": "dining", "source": "https://www.chichasanchen.com"}
+{"phrase": "CHIKO CHICKEN", "name": "Chiko Chicken", "zh": "", "category": "dining", "source": "https://www.chikochicken.ca"}
+{"phrase": "CHOISUN HOT POT", "name": "Choisun Hot Pot", "zh": "", "category": "dining", "source": "https://www.choisunhotpot.com"}
+{"phrase": "CHONGQING RESTAURANT", "name": "Chongqing Restaurant", "zh": "", "category": "dining", "source": "https://www.chongqingrestaurant.ca"}
+{"phrase": "CHOWBUS", "name": "Chowbus", "zh": "", "category": "dining", "source": "https://www.chowbus.com"}
+{"phrase": "CHUAN BBQ", "name": "Chuan BBQ", "zh": "", "category": "dining", "source": "https://www.chuanbbq.ca"}
+{"phrase": "CHUNSHUITANG", "name": "Chun Shui Tang", "zh": "春水堂", "category": "dining", "source": "https://www.chunshuitang.com"}
+{"phrase": "COCO FRESH TEA", "name": "CoCo Fresh Tea & Juice", "zh": "CoCo都可", "category": "dining", "source": "https://cocofreshtea.ca"}
+{"phrase": "COMEBUY", "name": "COMEBUY", "zh": "甘杯", "category": "dining", "source": "https://www.comebuytea.com"}
+{"phrase": "CONTINENTAL SEAFOOD", "name": "Continental Seafood Restaurant", "zh": "", "category": "dining", "source": "https://www.continentalseafood.ca"}
+{"phrase": "DAMSO", "name": "Damso Modern Korean Cuisine", "zh": "", "category": "dining", "source": "https://www.damsocuisine.com"}
+{"phrase": "DESSERT STORY", "name": "Dessert Story", "zh": "", "category": "dining", "source": "https://www.dessertstory.ca"}
+{"phrase": "DYNASTY SEAFOOD", "name": "Dynasty Seafood Restaurant", "zh": "", "category": "dining", "source": "https://www.dynasty-restaurant.ca"}
+{"phrase": "EDO JAPAN", "name": "Edo Japan", "zh": "", "category": "dining", "source": "https://www.edojapan.com"}
+{"phrase": "EMPIRE SEAFOOD", "name": "Empire Seafood Restaurant", "zh": "", "category": "dining", "source": "https://www.empireseafood.ca"}
+{"phrase": "FATBURGER", "name": "Fatburger", "zh": "", "category": "dining", "source": "https://www.fatburgercanada.com"}
+{"phrase": "FISHERMAN'S TERRACE", "name": "Fisherman's Terrace Seafood", "zh": "", "category": "dining", "source": "https://www.fishermansterrace.com"}
+{"phrase": "FIVE GUYS", "name": "Five Guys", "zh": "", "category": "dining", "source": "https://www.fiveguys.ca"}
+{"phrase": "FLOATA SEAFOOD", "name": "Floata Seafood Restaurant", "zh": "富大海鲜酒家", "category": "dining", "source": "https://www.floata.com"}
+{"phrase": "FRESHII", "name": "Freshii", "zh": "", "category": "dining", "source": "https://www.freshii.com"}
+{"phrase": "GLOUCESTER CAFE", "name": "Gloucester Cafe", "zh": "告罗士打茶餐厅", "category": "dining", "source": "https://www.gloucestercafe.ca"}
+{"phrase": "GOKU SHABU", "name": "Goku Shabu Shabu", "zh": "", "category": "dining", "source": "https://www.gokushabushabu.com"}
+{"phrase": "GOLD TRAIN EXPRESS", "name": "Gold Train Express", "zh": "", "category": "dining", "source": "https://www.goldtrainexpress.ca"}
+{"phrase": "GOLDEN PARAMOUNT", "name": "Golden Paramount Seafood Restaurant", "zh": "", "category": "dining", "source": "https://www.goldenparamount.com"}
+{"phrase": "GUU IZAKAYA", "name": "Guu Izakaya", "zh": "", "category": "dining", "source": "https://www.guu-izakaya.com"}
+{"phrase": "GYUDONYA", "name": "Gyu-Don-Ya", "zh": "", "category": "dining", "source": "https://www.gyudonya.ca"}
+{"phrase": "HAPPY DAY CAFE", "name": "Happy Day Cafe", "zh": "", "category": "dining", "source": "https://www.happydaycafe.ca"}
+{"phrase": "HEYTEA", "name": "HEYTEA", "zh": "喜茶", "category": "dining", "source": "https://www.heytea.com"}
+{"phrase": "HONG KONG BBQ MASTER", "name": "HK B.B.Q. Master", "zh": "", "category": "dining", "source": "https://www.hkbbqmaster.com"}
+{"phrase": "HORIN RAMEN", "name": "Horin Ramen", "zh": "", "category": "dining", "source": "https://horinramen.com"}
+{"phrase": "HUI LAU SHAN", "name": "Hui Lau Shan", "zh": "许留山", "category": "dining", "source": "https://www.huilaushan.ca"}
+{"phrase": "HUNGRYPANDA", "name": "HungryPanda", "zh": "熊猫外卖", "category": "dining", "source": "https://www.hungrypanda.co"}
+{"phrase": "JADE SEAFOOD", "name": "Jade Seafood Restaurant", "zh": "", "category": "dining", "source": "https://www.jadeseafood.ca"}
+{"phrase": "JANG MO JIB", "name": "Jang Mo Jib Korean Restaurant", "zh": "", "category": "dining", "source": "https://www.jangmojib.com"}
+{"phrase": "JOLLIBEE", "name": "Jollibee", "zh": "", "category": "dining", "source": "https://ca.jollibeefoods.com"}
+{"phrase": "JUGO JUICE", "name": "Jugo Juice", "zh": "", "category": "dining", "source": "https://www.jugojuice.com"}
+{"phrase": "KAISEKI YA", "name": "Kaiseki Ya", "zh": "", "category": "dining", "source": "https://www.kaisekiya.ca"}
+{"phrase": "KAMEI ROYALE", "name": "Kamei Royale", "zh": "", "category": "dining", "source": "https://www.kameiroyale.com"}
+{"phrase": "KINGYO IZAKAYA", "name": "Kingyo Izakaya", "zh": "", "category": "dining", "source": "https://www.kingyo-izakaya.ca"}
+{"phrase": "KINKA IZAKAYA", "name": "Kinka Izakaya", "zh": "", "category": "dining", "source": "https://www.kinkaizakaya.com"}
+{"phrase": "KOKORO TOKYO MAZESOBA", "name": "Kokoro Tokyo Mazesoba", "zh": "", "category": "dining", "source": "https://www.menyakokoro.com"}
+{"phrase": "KRISPY KREME", "name": "Krispy Kreme", "zh": "", "category": "dining", "source": "https://krispykreme.ca"}
+{"phrase": "LA FORET", "name": "La Foret Bakery & Coffee", "zh": "", "category": "dining", "source": "https://www.cafelaforet.com"}
+{"phrase": "LADY M", "name": "Lady M Cake Boutique", "zh": "", "category": "dining", "source": "https://www.ladym.ca"}
+{"phrase": "LAO SHAN DONG", "name": "Lao Shan Dong Homemade Noodle", "zh": "老山东", "category": "dining", "source": "https://www.laoshandong.ca"}
+{"phrase": "LIDO RESTAURANT", "name": "Lido Restaurant", "zh": "丽都", "category": "dining", "source": "https://www.lidorestaurant.ca"}
+{"phrase": "LITTLE CAESARS", "name": "Little Caesars", "zh": "", "category": "dining", "source": "https://littlecaesars.ca"}
+{"phrase": "LITTLE SHEEP", "name": "Little Sheep Mongolian Hot Pot", "zh": "小肥羊", "category": "dining", "source": "https://www.littlesheephotpot.com"}
+{"phrase": "LIUYISHOU HOT POT", "name": "Liuyishou Hotpot", "zh": "刘一手火锅", "category": "dining", "source": "https://www.liuyishouna.com"}
+{"phrase": "LONG'S NOODLE", "name": "Long's Noodle House", "zh": "", "category": "dining", "source": "https://www.longsnoodlehouse.com"}
+{"phrase": "MACHI MACHI", "name": "machi machi", "zh": "麦吉", "category": "dining", "source": "https://www.machimachi.ca"}
+{"phrase": "MACU TEA", "name": "Macu Tea", "zh": "麻古茶坊", "category": "dining", "source": "https://macutea.ca"}
+{"phrase": "MANCHU WOK", "name": "Manchu Wok", "zh": "", "category": "dining", "source": "https://www.manchuwok.com"}
+{"phrase": "MARUGAME UDON", "name": "Marugame Udon", "zh": "丸龟制面", "category": "dining", "source": "https://www.marugameudon.ca"}
+{"phrase": "MAUM KOREAN", "name": "Maum Korean Kitchen", "zh": "", "category": "dining", "source": "https://www.maumkitchen.ca"}
+{"phrase": "MEET FRESH", "name": "Meet Fresh", "zh": "鲜芋仙", "category": "dining", "source": "https://meetfresh.ca"}
+{"phrase": "MEMORY CORNER", "name": "Memory Corner", "zh": "", "category": "dining", "source": "https://www.memorycorner8.com"}
+{"phrase": "MORALS VILLAGE", "name": "Morals Village Hot Pot", "zh": "德庄火锅", "category": "dining", "source": "https://www.moralsvillage.com"}
+{"phrase": "MOXIES", "name": "Moxies", "zh": "", "category": "dining", "source": "https://moxies.com"}
+{"phrase": "MR. SUB", "name": "Mr. Sub", "zh": "", "category": "dining", "source": "https://mrsub.ca"}
+{"phrase": "MUCHO BURRITO", "name": "Mucho Burrito", "zh": "", "category": "dining", "source": "https://muchoburrito.com"}
+{"phrase": "MUI GARDEN", "name": "Mui Garden Restaurant", "zh": "梅园", "category": "dining", "source": "https://www.muigarden.com"}
+{"phrase": "NENE CHICKEN", "name": "NeNe Chicken", "zh": "", "category": "dining", "source": "https://nenechicken.ca"}
+{"phrase": "NEPTUNE PALACE", "name": "Neptune Palace Seafood Restaurant", "zh": "", "category": "dining", "source": "https://www.neptunepalace.ca"}
+{"phrase": "NEW TOWN BAKERY", "name": "New Town Bakery & Restaurant", "zh": "新城饼家", "category": "dining", "source": "https://www.newtownbakery.ca"}
+{"phrase": "NEW YORK FRIES", "name": "New York Fries", "zh": "", "category": "dining", "source": "https://www.newyorkfries.com"}
+{"phrase": "NO.1 BEEF NOODLE", "name": "No. 1 Beef Noodle", "zh": "", "category": "dining", "source": "https://www.no1beefnoodle.com"}
+{"phrase": "OISO KOREAN", "name": "Oiso Korean Kitchen", "zh": "", "category": "dining", "source": "https://www.oisokorean.ca"}
+{"phrase": "OLD SPAGHETTI FACTORY", "name": "The Old Spaghetti Factory", "zh": "", "category": "dining", "source": "https://oldspaghettifactory.ca"}
+{"phrase": "ONEZO TAPIOCA", "name": "OneZo Tapioca", "zh": "丸作食茶", "category": "dining", "source": "https://www.onezotapioca.com"}
+{"phrase": "OPA OF GREECE", "name": "Opa! of Greece", "zh": "", "category": "dining", "source": "https://opasouvlaki.ca"}
+{"phrase": "PARIS BAGUETTE", "name": "Paris Baguette", "zh": "巴黎贝甜", "category": "dining", "source": "https://www.parisbaguette.ca"}
+{"phrase": "PASSION8", "name": "Passion8 Dessert Cafe", "zh": "", "category": "dining", "source": "https://www.passion8.ca"}
+{"phrase": "PEARL CASTLE", "name": "Pearl Castle Cafe", "zh": "", "category": "dining", "source": "https://www.pearlcastle.com"}
+{"phrase": "PELICANA CHICKEN", "name": "Pelicana Chicken", "zh": "", "category": "dining", "source": "https://pelicanachicken.ca"}
+{"phrase": "PHO HOANG", "name": "Pho Hoang", "zh": "", "category": "dining", "source": "https://www.phohoang.ca"}
+{"phrase": "PHO KHANH EXPRESS", "name": "Pho Khanh Express", "zh": "", "category": "dining", "source": "https://www.phokhanhexpress.com"}
+{"phrase": "PHO LAN", "name": "Pho Lan Restaurant", "zh": "", "category": "dining", "source": "https://www.pholan.ca"}
+{"phrase": "PHO TAM", "name": "Pho Tam", "zh": "", "category": "dining", "source": "https://www.photam.ca"}
+{"phrase": "PITA PIT", "name": "Pita Pit", "zh": "", "category": "dining", "source": "https://pitapit.ca"}
+{"phrase": "PRESOTEA", "name": "Presotea", "zh": "鲜茶道", "category": "dining", "source": "https://www.presotea.ca"}
+{"phrase": "QUIZNOS", "name": "Quiznos", "zh": "", "category": "dining", "source": "https://www.quiznos.ca"}
+{"phrase": "RAIJIN RAMEN", "name": "Raijin Ramen", "zh": "", "category": "dining", "source": "https://www.raijinramen.ca"}
+{"phrase": "RAJIO JAPANESE", "name": "Rajio Japanese Public House", "zh": "", "category": "dining", "source": "https://www.rajiopublichouse.com"}
+{"phrase": "RAMEN GOJIRO", "name": "Ramen Gojiro", "zh": "", "category": "dining", "source": "https://www.ramengojiro.com"}
+{"phrase": "REAL FRUIT BUBBLE TEA", "name": "Real Fruit Bubble Tea", "zh": "", "category": "dining", "source": "https://www.realfruitbubbletea.com"}
+{"phrase": "RED BEEF NOODLE", "name": "Red Beef Noodle Kitchen", "zh": "", "category": "dining", "source": "https://www.redbeef.ca"}
+{"phrase": "RED ROBIN", "name": "Red Robin", "zh": "", "category": "dining", "source": "https://www.redrobin.com"}
+{"phrase": "RED STAR SEAFOOD", "name": "Red Star Seafood Restaurant", "zh": "鸿星海鲜酒家", "category": "dining", "source": "https://www.redstarseafood.com"}
+{"phrase": "SAMURAI SUSHI", "name": "Samurai Sushi", "zh": "", "category": "dining", "source": "https://www.samuraisushi.ca"}
+{"phrase": "SEA HARBOUR", "name": "Sea Harbour Seafood Restaurant", "zh": "", "category": "dining", "source": "https://www.seaharbour.com"}
+{"phrase": "SECOND CUP", "name": "Second Cup Coffee Co.", "zh": "", "category": "dining", "source": "https://secondcup.com"}
+{"phrase": "SEOUL GRILL HOUSE", "name": "Seoul Grill House", "zh": "", "category": "dining", "source": "https://www.seoulgrillhouse.com"}
+{"phrase": "SHANGHAI RIVER", "name": "Shanghai River Restaurant", "zh": "", "category": "dining", "source": "https://www.shanghairiver.com"}
+{"phrase": "SHARE TEA", "name": "Sharetea", "zh": "歇脚亭", "category": "dining", "source": "https://www.1992sharetea.com"}
+{"phrase": "SHARETEA", "name": "Sharetea", "zh": "歇脚亭", "category": "dining", "source": "https://www.1992sharetea.com"}
+{"phrase": "SNACKPO", "name": "SnackPo", "zh": "", "category": "dining", "source": "https://www.snackpo.com"}
+{"phrase": "SNOWY VILLAGE", "name": "Snowy Village", "zh": "", "category": "dining", "source": "https://www.snowyvillage.ca"}
+{"phrase": "SOY TALK", "name": "Soy Talk", "zh": "", "category": "dining", "source": "https://www.soytalk.ca"}
+{"phrase": "SUGAR LAB", "name": "Sugar Lab", "zh": "", "category": "dining", "source": "https://www.sugarlab.ca"}
+{"phrase": "SUHANG RESTAURANT", "name": "Suhang Restaurant", "zh": "", "category": "dining", "source": "https://www.suhangrestaurant.com"}
+{"phrase": "SUIKA", "name": "Suika Japanese Restaurant", "zh": "", "category": "dining", "source": "https://www.suika-snackbar.com"}
+{"phrase": "SULBING", "name": "Sulbing Korean Dessert Cafe", "zh": "雪冰", "category": "dining", "source": "https://sulbing.ca"}
+{"phrase": "SURA KOREAN", "name": "Sura Korean Cuisine", "zh": "", "category": "dining", "source": "https://www.surakoreancuisine.com"}
+{"phrase": "SUSHI CALIFORNIA", "name": "Sushi California", "zh": "", "category": "dining", "source": "https://www.sushicalifornia.ca"}
+{"phrase": "SWISS CHALET", "name": "Swiss Chalet", "zh": "", "category": "dining", "source": "https://www.swisschalet.com"}
+{"phrase": "SZECHUAN CHILI", "name": "Szechuan Chili Restaurant", "zh": "", "category": "dining", "source": "https://www.szechuanchili.ca"}
+{"phrase": "TAISHO RAMEN", "name": "Taisho Ramen", "zh": "", "category": "dining", "source": "https://www.taishoramen.ca"}
+{"phrase": "THAI EXPRESS", "name": "Thai Express", "zh": "", "category": "dining", "source": "https://thaiexpress.ca"}
+{"phrase": "THE ALLEY", "name": "The Alley", "zh": "鹿角巷", "category": "dining", "source": "https://www.the-alley.ca"}
+{"phrase": "TIGER SUGAR", "name": "Tiger Sugar", "zh": "老虎堂", "category": "dining", "source": "https://tigersugar.com"}
+{"phrase": "TIN TIN SEAFOOD", "name": "Tin Tin Seafood Harbour", "zh": "", "category": "dining", "source": "https://www.tintinseafood.ca"}
+{"phrase": "TOUS LES JOURS", "name": "Tous Les Jours", "zh": "多乐之日", "category": "dining", "source": "https://www.tljcanada.com"}
+{"phrase": "TP TEA", "name": "TP Tea", "zh": "茶汤会", "category": "dining", "source": "https://www.tptea.ca"}
+{"phrase": "TRUEDAN", "name": "Truedan", "zh": "珍煮丹", "category": "dining", "source": "https://www.truedan.ca"}
+{"phrase": "UNCLE TETSU", "name": "Uncle Tetsu's Japanese Cheesecake", "zh": "彻思叔叔", "category": "dining", "source": "https://uncletetsu-ca.com"}
+{"phrase": "VERA'S BURGER", "name": "Vera's Burger Shack", "zh": "", "category": "dining", "source": "https://www.verasburgershack.com"}
+{"phrase": "VICTORIA CHINESE REST", "name": "Victoria Chinese Restaurant", "zh": "", "category": "dining", "source": "https://www.victoriachineserestaurant.com"}
+{"phrase": "WESTERN LAKE", "name": "Western Lake Chinese Seafood Restaurant", "zh": "西湖海鲜酒家", "category": "dining", "source": "https://www.westernlake.ca"}
+{"phrase": "XIAO LONG KAN", "name": "Xiao Long Kan Hot Pot", "zh": "小龙坎", "category": "dining", "source": "https://www.xiaolongkan.ca"}
+{"phrase": "YANG'S BRAISED CHICKEN", "name": "Yang's Braised Chicken Rice", "zh": "杨铭宇黄焖鸡米饭", "category": "dining", "source": "https://www.yangsbraisedchicken.com"}
+{"phrase": "YANGGUOFU MALATANG", "name": "Yangguofu Malatang", "zh": "杨国福麻辣烫", "category": "dining", "source": "https://www.ygfmalatang.ca"}
+{"phrase": "ZABU CHICKEN", "name": "Zabu Chicken", "zh": "", "category": "dining", "source": "https://www.zabuchicken.com"}
+{"phrase": "ZENQ", "name": "ZenQ Dessert", "zh": "", "category": "dining", "source": "https://www.zenq.ca"}
+{"phrase": "ZHANG LIANG MALATANG", "name": "Zhangliang Malatang", "zh": "张亮麻辣烫", "category": "dining", "source": "https://www.zhangliangmalatang.ca"}
+{"phrase": "ABERCROMBIE FITCH", "name": "Abercrombie & Fitch", "zh": "", "category": "shopping", "source": "https://www.abercrombie.ca"}
+{"phrase": "AERIE", "name": "Aerie", "zh": "", "category": "shopping", "source": "https://www.ae.com/ca/en/c/aerie"}
+{"phrase": "AESOP", "name": "Aesop", "zh": "伊索", "category": "shopping", "source": "https://www.aesop.com/ca"}
+{"phrase": "ALDO SHOES", "name": "ALDO", "zh": "", "category": "shopping", "source": "https://www.aldoshoes.com/ca"}
+{"phrase": "ALIPAY *TAOBAO", "name": "Taobao (Alipay)", "zh": "淘宝", "category": "shopping", "source": "https://www.taobao.com"}
+{"phrase": "ALIPAY *TMALL", "name": "Tmall (Alipay)", "zh": "天猫", "category": "shopping", "source": "https://www.tmall.com"}
+{"phrase": "AMERICAN EAGLE", "name": "American Eagle Outfitters", "zh": "", "category": "shopping", "source": "https://www.ae.com/ca"}
+{"phrase": "ANTHROPOLOGIE", "name": "Anthropologie", "zh": "", "category": "shopping", "source": "https://www.anthropologie.com/en-ca"}
+{"phrase": "ARDENE", "name": "Ardene", "zh": "", "category": "shopping", "source": "https://www.ardene.com"}
+{"phrase": "BASS PRO SHOPS", "name": "Bass Pro Shops", "zh": "", "category": "shopping", "source": "https://www.basspro.com"}
+{"phrase": "BROWNS SHOES", "name": "Browns Shoes", "zh": "", "category": "shopping", "source": "https://www.brownsshoes.com"}
+{"phrase": "BUILD-A-BEAR", "name": "Build-A-Bear Workshop", "zh": "", "category": "shopping", "source": "https://www.buildabear.ca"}
+{"phrase": "CABELA'S", "name": "Cabela's Canada", "zh": "", "category": "shopping", "source": "https://www.cabelas.ca"}
+{"phrase": "CALL IT SPRING", "name": "Call It Spring", "zh": "", "category": "shopping", "source": "https://www.callitspring.com/ca"}
+{"phrase": "CLUB MONACO", "name": "Club Monaco", "zh": "", "category": "shopping", "source": "https://www.clubmonaco.ca"}
+{"phrase": "COACH OUTLET", "name": "Coach Outlet", "zh": "", "category": "shopping", "source": "https://ca.coachoutlet.com"}
+{"phrase": "COS STORES", "name": "COS", "zh": "", "category": "shopping", "source": "https://www.cos.com/en-ca"}
+{"phrase": "CRATE & BARREL", "name": "Crate and Barrel", "zh": "", "category": "shopping", "source": "https://www.crateandbarrel.ca"}
+{"phrase": "DAISO", "name": "Daiso Japan", "zh": "大创", "category": "shopping", "source": "https://www.daisocanada.com"}
+{"phrase": "DYSON CANADA", "name": "Dyson Canada", "zh": "戴森", "category": "shopping", "source": "https://www.dysoncanada.ca"}
+{"phrase": "EB GAMES", "name": "GameStop / EB Games", "zh": "", "category": "shopping", "source": "https://www.gamestop.ca"}
+{"phrase": "FARFETCH", "name": "FARFETCH", "zh": "", "category": "shopping", "source": "https://www.farfetch.com/ca"}
+{"phrase": "FREE PEOPLE", "name": "Free People", "zh": "", "category": "shopping", "source": "https://www.freepeople.com/en-ca"}
+{"phrase": "GAMESTOP", "name": "GameStop Canada", "zh": "", "category": "shopping", "source": "https://www.gamestop.ca"}
+{"phrase": "GARAGE CLOTHING", "name": "Garage", "zh": "", "category": "shopping", "source": "https://www.garageclothing.com"}
+{"phrase": "GOLF TOWN", "name": "Golf Town", "zh": "", "category": "shopping", "source": "https://www.golftown.com"}
+{"phrase": "HOLLISTER CO", "name": "Hollister Co.", "zh": "", "category": "shopping", "source": "https://www.hollisterco.ca"}
+{"phrase": "HOLT RENFREW", "name": "Holt Renfrew", "zh": "", "category": "shopping", "source": "https://www.holtrenfrew.com"}
+{"phrase": "JD.COM", "name": "JD.com", "zh": "京东", "category": "shopping", "source": "https://www.jd.com"}
+{"phrase": "JO MALONE LONDON", "name": "Jo Malone London", "zh": "祖玛珑", "category": "shopping", "source": "https://www.jomalone.ca"}
+{"phrase": "KIEHL'S", "name": "Kiehl's", "zh": "科颜氏", "category": "shopping", "source": "https://www.kiehls.ca"}
+{"phrase": "KIOKKU", "name": "Kiokku", "zh": "", "category": "shopping", "source": "https://www.kiokku.com"}
+{"phrase": "KMS TOOLS", "name": "KMS Tools & Equipment", "zh": "", "category": "shopping", "source": "https://www.kmstools.com"}
+{"phrase": "L'OCCITANE", "name": "L'Occitane en Provence", "zh": "欧舒丹", "category": "shopping", "source": "https://ca.loccitane.com"}
+{"phrase": "LA VIE EN ROSE", "name": "la Vie en Rose", "zh": "", "category": "shopping", "source": "https://www.lavieenrose.com"}
+{"phrase": "LEE VALLEY TOOLS", "name": "Lee Valley Tools", "zh": "", "category": "shopping", "source": "https://www.leevalley.com"}
+{"phrase": "LEVI'S", "name": "Levi's", "zh": "李维斯", "category": "shopping", "source": "https://www.levi.com/CA"}
+{"phrase": "MASSIMO DUTTI", "name": "Massimo Dutti", "zh": "", "category": "shopping", "source": "https://www.massimodutti.com/ca"}
+{"phrase": "MASTERMIND TOYS", "name": "Mastermind Toys", "zh": "", "category": "shopping", "source": "https://www.mastermindtoys.com"}
+{"phrase": "MINISO", "name": "MINISO", "zh": "名创优品", "category": "shopping", "source": "https://miniso.ca"}
+{"phrase": "MUJI", "name": "MUJI", "zh": "无印良品", "category": "shopping", "source": "https://www.muji.com/ca"}
+{"phrase": "NESPRESSO", "name": "Nespresso", "zh": "奈斯派索", "category": "shopping", "source": "https://www.nespresso.com/ca"}
+{"phrase": "OOMOMO", "name": "Oomomo Japan Living", "zh": "", "category": "shopping", "source": "https://www.oomomostore.com"}
+{"phrase": "PANDORA JEWELRY", "name": "Pandora", "zh": "潘多拉", "category": "shopping", "source": "https://ca.pandora.net"}
+{"phrase": "POTTERY BARN", "name": "Pottery Barn", "zh": "", "category": "shopping", "source": "https://www.potterybarn.ca"}
+{"phrase": "PRINCESS AUTO", "name": "Princess Auto", "zh": "", "category": "shopping", "source": "https://www.princessauto.com"}
+{"phrase": "REITMANS", "name": "Reitmans", "zh": "", "category": "shopping", "source": "https://www.reitmans.com"}
+{"phrase": "RUNNING ROOM", "name": "Running Room", "zh": "", "category": "shopping", "source": "https://www.runningroom.com"}
+{"phrase": "RW&CO", "name": "RW&CO.", "zh": "", "category": "shopping", "source": "https://www.rw-co.com"}
+{"phrase": "SSENSE", "name": "SSENSE", "zh": "", "category": "shopping", "source": "https://www.ssense.com"}
+{"phrase": "SUNGLASS HUT", "name": "Sunglass Hut", "zh": "", "category": "shopping", "source": "https://www.sunglasshut.com/ca"}
+{"phrase": "SWAROVSKI", "name": "Swarovski", "zh": "施华洛世奇", "category": "shopping", "source": "https://www.swarovski.com/en-CA"}
+{"phrase": "TAOBAO.COM", "name": "Taobao", "zh": "淘宝", "category": "shopping", "source": "https://www.taobao.com"}
+{"phrase": "TOYS R US", "name": "Toys\"R\"Us Canada", "zh": "玩具反斗城", "category": "shopping", "source": "https://www.toysrus.ca"}
+{"phrase": "URBAN OUTFITTERS", "name": "Urban Outfitters", "zh": "", "category": "shopping", "source": "https://www.urbanoutfitters.com/en-ca"}
+{"phrase": "VICTORIA'S SECRET", "name": "Victoria's Secret", "zh": "维多利亚的秘密", "category": "shopping", "source": "https://www.victoriassecret.com/ca"}
+{"phrase": "WEST ELM", "name": "West Elm", "zh": "", "category": "shopping", "source": "https://www.westelm.ca"}
+{"phrase": "WILLIAMS SONOMA", "name": "Williams Sonoma", "zh": "", "category": "shopping", "source": "https://www.williams-sonoma.ca"}
+{"phrase": "XIAOHONGSHU", "name": "Xiaohongshu (REDnote)", "zh": "小红书", "category": "shopping", "source": "https://www.xiaohongshu.com"}
+{"phrase": "YAMIBUY", "name": "Yamibuy", "zh": "亚米网", "category": "shopping", "source": "https://www.yamibuy.com"}
+{"phrase": "BACKBLAZE", "name": "Backblaze", "zh": "", "category": "subscriptions", "source": "https://www.backblaze.com"}
+{"phrase": "BILIBILI", "name": "Bilibili", "zh": "哔哩哔哩", "category": "subscriptions", "source": "https://www.bilibili.com"}
+{"phrase": "BITWARDEN", "name": "Bitwarden", "zh": "", "category": "subscriptions", "source": "https://bitwarden.com"}
+{"phrase": "CLOUDFLARE", "name": "Cloudflare", "zh": "", "category": "subscriptions", "source": "https://www.cloudflare.com"}
+{"phrase": "DEEPL", "name": "DeepL Pro", "zh": "", "category": "subscriptions", "source": "https://www.deepl.com"}
+{"phrase": "DIGITALOCEAN", "name": "DigitalOcean", "zh": "", "category": "subscriptions", "source": "https://www.digitalocean.com"}
+{"phrase": "ELEVENLABS", "name": "ElevenLabs", "zh": "", "category": "subscriptions", "source": "https://elevenlabs.io"}
+{"phrase": "EVERNOTE", "name": "Evernote", "zh": "印象笔记", "category": "subscriptions", "source": "https://evernote.com"}
+{"phrase": "EXPRESSVPN", "name": "ExpressVPN", "zh": "", "category": "subscriptions", "source": "https://www.expressvpn.com"}
+{"phrase": "FIGMA", "name": "Figma", "zh": "", "category": "subscriptions", "source": "https://www.figma.com"}
+{"phrase": "GODADDY", "name": "GoDaddy", "zh": "", "category": "subscriptions", "source": "https://ca.godaddy.com"}
+{"phrase": "GRAMMARLY", "name": "Grammarly", "zh": "", "category": "subscriptions", "source": "https://www.grammarly.com"}
+{"phrase": "IQIYI", "name": "iQIYI", "zh": "爱奇艺", "category": "subscriptions", "source": "https://www.iq.com"}
+{"phrase": "MANGO TV", "name": "Mango TV", "zh": "芒果TV", "category": "subscriptions", "source": "https://www.mgtv.com"}
+{"phrase": "MIDJOURNEY", "name": "Midjourney", "zh": "", "category": "subscriptions", "source": "https://www.midjourney.com"}
+{"phrase": "NAMECHEAP", "name": "Namecheap", "zh": "", "category": "subscriptions", "source": "https://www.namecheap.com"}
+{"phrase": "NETEASE CLOUD MUSIC", "name": "NetEase Cloud Music", "zh": "网易云音乐", "category": "subscriptions", "source": "https://music.163.com"}
+{"phrase": "PERPLEXITY", "name": "Perplexity AI", "zh": "", "category": "subscriptions", "source": "https://www.perplexity.ai"}
+{"phrase": "POE.COM", "name": "Poe AI", "zh": "", "category": "subscriptions", "source": "https://poe.com"}
+{"phrase": "QQ MUSIC", "name": "QQ Music", "zh": "QQ音乐", "category": "subscriptions", "source": "https://y.qq.com"}
+{"phrase": "RUNWAYML", "name": "Runway", "zh": "", "category": "subscriptions", "source": "https://runwayml.com"}
+{"phrase": "SUNO.COM", "name": "Suno AI", "zh": "", "category": "subscriptions", "source": "https://suno.com"}
+{"phrase": "SURFSHARK", "name": "Surfshark", "zh": "", "category": "subscriptions", "source": "https://surfshark.com"}
+{"phrase": "TENCENT VIDEO", "name": "Tencent Video (WeTV)", "zh": "腾讯视频", "category": "subscriptions", "source": "https://wetv.vip"}
+{"phrase": "TODOIST", "name": "Todoist", "zh": "", "category": "subscriptions", "source": "https://todoist.com"}
+{"phrase": "VERCEL", "name": "Vercel", "zh": "", "category": "subscriptions", "source": "https://vercel.com"}
+{"phrase": "XAI *GROK", "name": "xAI Grok", "zh": "", "category": "subscriptions", "source": "https://x.ai"}
+{"phrase": "XIMALAYA", "name": "Ximalaya", "zh": "喜马拉雅", "category": "subscriptions", "source": "https://www.ximalaya.com"}
+{"phrase": "YOUKU", "name": "Youku", "zh": "优酷", "category": "subscriptions", "source": "https://www.youku.com"}
+{"phrase": "BCLC PLAYNOW", "name": "BCLC PlayNow", "zh": "", "category": "entertainment", "source": "https://www.playnow.com"}
+{"phrase": "BLOEDEL CONSERVATORY", "name": "Bloedel Conservatory", "zh": "", "category": "entertainment", "source": "https://vancouver.ca"}
+{"phrase": "CAPILANO SUSPENSION", "name": "Capilano Suspension Bridge Park", "zh": "卡皮兰诺吊桥公园", "category": "entertainment", "source": "https://www.capbridge.com"}
+{"phrase": "COGNOSPHERE", "name": "HoYoverse (Cognosphere)", "zh": "米哈游", "category": "entertainment", "source": "https://www.hoyoverse.com"}
+{"phrase": "CYPRESS MOUNTAIN", "name": "Cypress Mountain", "zh": "", "category": "entertainment", "source": "https://cypressmountain.com"}
+{"phrase": "FANTASY KTV", "name": "Fantasy KTV", "zh": "", "category": "entertainment", "source": "https://www.fantasyktv.ca"}
+{"phrase": "FIFTH AVENUE CINEMAS", "name": "Fifth Avenue Cinemas", "zh": "", "category": "entertainment", "source": "https://www.cineplex.com"}
+{"phrase": "GRAND VILLA CASINO", "name": "Grand Villa Casino Burnaby", "zh": "", "category": "entertainment", "source": "https://www.grandvillaburnaby.com"}
+{"phrase": "HOYOVERSE", "name": "HoYoverse", "zh": "米哈游", "category": "entertainment", "source": "https://www.hoyoverse.com"}
+{"phrase": "HR MACMILLAN SPACE", "name": "H.R. MacMillan Space Centre", "zh": "麦克米伦太空中心", "category": "entertainment", "source": "https://www.spacecentre.ca"}
+{"phrase": "LUDICA PIZZERIA", "name": "Ludica Pizzeria & Game", "zh": "", "category": "entertainment", "source": "https://www.ludica.ca"}
+{"phrase": "MILLENNIUM KARAOKE", "name": "Millennium Karaoke", "zh": "", "category": "entertainment", "source": "https://www.millenniumkaraoke.ca"}
+{"phrase": "MT SEYMOUR", "name": "Mt Seymour Resorts", "zh": "", "category": "entertainment", "source": "https://mtseymour.ca"}
+{"phrase": "MUSEUM OF ANTHROPOLOGY", "name": "UBC Museum of Anthropology", "zh": "UBC人类学博物馆", "category": "entertainment", "source": "https://moa.ubc.ca"}
+{"phrase": "NETEASE GAMES", "name": "NetEase Games", "zh": "网易游戏", "category": "entertainment", "source": "https://www.neteasegames.com"}
+{"phrase": "PARQ VANCOUVER", "name": "Parq Vancouver", "zh": "", "category": "entertainment", "source": "https://www.parqvancouver.com"}
+{"phrase": "PARTY WORLD KTV", "name": "Party World KTV", "zh": "钱柜KTV", "category": "entertainment", "source": "https://www.partyworldktv.ca"}
+{"phrase": "RIO THEATRE", "name": "The Rio Theatre", "zh": "", "category": "entertainment", "source": "https://riotheatre.ca"}
+{"phrase": "RIVER ROCK CASINO", "name": "River Rock Casino Resort", "zh": "", "category": "entertainment", "source": "https://riverrock.com"}
+{"phrase": "SEATGEEK", "name": "SeatGeek", "zh": "", "category": "entertainment", "source": "https://seatgeek.com"}
+{"phrase": "SMARTY PANTZ", "name": "SmartyPantz Escape Rooms", "zh": "", "category": "entertainment", "source": "https://www.smartypantz.ca"}
+{"phrase": "STARLIGHT CASINO", "name": "Starlight Casino", "zh": "", "category": "entertainment", "source": "https://www.starlightcasino.ca"}
+{"phrase": "STUBHUB", "name": "StubHub", "zh": "", "category": "entertainment", "source": "https://www.stubhub.ca"}
+{"phrase": "TENCENT GAMES", "name": "Tencent Games", "zh": "腾讯游戏", "category": "entertainment", "source": "https://www.tencentgames.com"}
+{"phrase": "TRAPPED ESCAPE", "name": "Trapped Escape Room", "zh": "", "category": "entertainment", "source": "https://trapped.ca"}
+{"phrase": "VANDUSEN BOTANICAL", "name": "VanDusen Botanical Garden", "zh": "范度森植物园", "category": "entertainment", "source": "https://vandusengarden.org"}
+{"phrase": "VIFF CENTRE", "name": "VIFF Centre", "zh": "", "category": "entertainment", "source": "https://viff.org"}
+{"phrase": "WHISTLER BLACKCOMB", "name": "Whistler Blackcomb", "zh": "惠斯勒黑梳山", "category": "entertainment", "source": "https://www.whistlerblackcomb.com"}
+{"phrase": "ADVANCED PARKING", "name": "Advanced Parking Systems", "zh": "", "category": "transport", "source": "https://www.advancedparking.ca"}
+{"phrase": "BC HYDRO EV", "name": "BC Hydro EV Fast Charging", "zh": "", "category": "transport", "source": "https://electricvehicles.bchydro.com"}
+{"phrase": "BCHYDRO EV", "name": "BC Hydro EV Fast Charging", "zh": "", "category": "transport", "source": "https://electricvehicles.bchydro.com"}
+{"phrase": "BLACK TOP CABS", "name": "Black Top & Checker Cabs", "zh": "", "category": "transport", "source": "https://www.btccabs.ca"}
+{"phrase": "BONNY'S TAXI", "name": "Bonny's Taxi", "zh": "", "category": "transport", "source": "https://www.bonnystaxi.com"}
+{"phrase": "BROGAN AUTO", "name": "Brogan Auto Service", "zh": "", "category": "transport", "source": "https://www.broganauto.com"}
+{"phrase": "CENTEX", "name": "Centex Petroleum", "zh": "", "category": "transport", "source": "https://centexpetroleum.com"}
+{"phrase": "COMMUNAUTO", "name": "Communauto", "zh": "", "category": "transport", "source": "https://communauto.com"}
+{"phrase": "DOMO GAS", "name": "Domo Gasoline", "zh": "", "category": "transport", "source": "https://www.domogas.com"}
+{"phrase": "GREAT CANADIAN OIL", "name": "Great Canadian Oil Change", "zh": "", "category": "transport", "source": "https://www.gcoc.ca"}
+{"phrase": "HANGTAG", "name": "HangTag Parking", "zh": "", "category": "transport", "source": "https://hangtag.io"}
+{"phrase": "HOTSPOT PARKING", "name": "HotSpot Parking", "zh": "", "category": "transport", "source": "https://htsp.ca"}
+{"phrase": "JETSET PARKING", "name": "JetSet Parking YVR", "zh": "", "category": "transport", "source": "https://www.jetsetparking.com"}
+{"phrase": "LORDCO AUTO PARTS", "name": "Lordco Auto Parts", "zh": "", "category": "transport", "source": "https://lordco.com"}
+{"phrase": "MACLURE'S CABS", "name": "MacLure's Cabs", "zh": "", "category": "transport", "source": "https://www.maclurescabs.ca"}
+{"phrase": "MOBI BIKE SHARE", "name": "Mobi by Shaw Go", "zh": "", "category": "transport", "source": "https://www.mobibikes.ca"}
+{"phrase": "NAPA AUTOPRO", "name": "NAPA AUTOPRO", "zh": "", "category": "transport", "source": "https://www.napaautopro.com"}
+{"phrase": "OK TIRE", "name": "OK Tire", "zh": "", "category": "transport", "source": "https://www.oktire.com"}
+{"phrase": "PARK'N FLY", "name": "Park'N Fly Vancouver", "zh": "", "category": "transport", "source": "https://www.parknfly.ca"}
+{"phrase": "PARTSSOURCE", "name": "PartsSource", "zh": "", "category": "transport", "source": "https://www.partssource.ca"}
+{"phrase": "PETRO-PASS", "name": "Petro-Canada Petro-Pass", "zh": "", "category": "transport", "source": "https://www.petro-canada.ca"}
+{"phrase": "POPARIDE", "name": "Poparide", "zh": "", "category": "transport", "source": "https://www.poparide.com"}
+{"phrase": "REEF PARKING", "name": "REEF Parking", "zh": "", "category": "transport", "source": "https://reeftechnology.com"}
+{"phrase": "RICHMOND TAXI", "name": "Richmond Taxi", "zh": "", "category": "transport", "source": "https://www.richmondtaxi.ca"}
+{"phrase": "ROBBINS PARKING", "name": "Robbins Parking", "zh": "", "category": "transport", "source": "https://www.robbinsparking.com"}
+{"phrase": "SAFEWAY GAS", "name": "Safeway Gas Bar", "zh": "", "category": "transport", "source": "https://www.safeway.ca"}
+{"phrase": "SPEEDY AUTO SERVICE", "name": "Speedy Auto Service", "zh": "", "category": "transport", "source": "https://www.speedy.com"}
+{"phrase": "SPEEDY GLASS", "name": "Speedy Glass", "zh": "", "category": "transport", "source": "https://www.speedyglass.ca"}
+{"phrase": "SUPERSTORE GAS", "name": "Real Canadian Superstore Gas Bar", "zh": "", "category": "transport", "source": "https://www.realcanadiansuperstore.ca"}
+{"phrase": "UBC PARKING", "name": "UBC Parking", "zh": "", "category": "transport", "source": "https://parking.ubc.ca"}
+{"phrase": "VANCOUVER TAXI", "name": "Vancouver Taxi", "zh": "", "category": "transport", "source": "https://www.vancouvertaxi.cab"}
+{"phrase": "WEST COAST EXPRESS", "name": "West Coast Express", "zh": "", "category": "transport", "source": "https://www.translink.ca"}
+{"phrase": "WESTPARK", "name": "WestPark Parking", "zh": "", "category": "transport", "source": "https://www.westpark.com"}
+{"phrase": "ZIPCAR", "name": "Zipcar", "zh": "", "category": "transport", "source": "https://www.zipcar.com"}
+{"phrase": "AEROMEXICO", "name": "Aeromexico", "zh": "墨西哥航空", "category": "travel", "source": "https://www.aeromexico.com"}
+{"phrase": "AIR CHINA", "name": "Air China", "zh": "中国国际航空", "category": "travel", "source": "https://www.airchina.ca"}
+{"phrase": "AIR FRANCE", "name": "Air France", "zh": "法国航空", "category": "travel", "source": "https://wwws.airfrance.ca"}
+{"phrase": "AIR NEW ZEALAND", "name": "Air New Zealand", "zh": "新西兰航空", "category": "travel", "source": "https://www.airnewzealand.ca"}
+{"phrase": "ALASKA AIRLINES", "name": "Alaska Airlines", "zh": "阿拉斯加航空", "category": "travel", "source": "https://www.alaskaair.com"}
+{"phrase": "ALL NIPPON AIRWAYS", "name": "All Nippon Airways (ANA)", "zh": "全日空", "category": "travel", "source": "https://www.ana.co.jp"}
+{"phrase": "AMERICAN AIRLINES", "name": "American Airlines", "zh": "美国航空", "category": "travel", "source": "https://www.aa.com"}
+{"phrase": "ASIANA AIRLINES", "name": "Asiana Airlines", "zh": "韩亚航空", "category": "travel", "source": "https://flyasiana.com"}
+{"phrase": "BRITISH AIRWAYS", "name": "British Airways", "zh": "英国航空", "category": "travel", "source": "https://www.britishairways.com"}
+{"phrase": "CATHAY PACIFIC", "name": "Cathay Pacific", "zh": "国泰航空", "category": "travel", "source": "https://www.cathaypacific.com"}
+{"phrase": "CHINA AIRLINES", "name": "China Airlines", "zh": "中华航空", "category": "travel", "source": "https://www.china-airlines.com"}
+{"phrase": "CHINA EASTERN", "name": "China Eastern Airlines", "zh": "中国东方航空", "category": "travel", "source": "https://us.ceair.com"}
+{"phrase": "CHINA SOUTHERN", "name": "China Southern Airlines", "zh": "中国南方航空", "category": "travel", "source": "https://www.csair.com"}
+{"phrase": "COHO FERRY", "name": "Black Ball Ferry Line", "zh": "", "category": "travel", "source": "https://www.cohoferry.com"}
+{"phrase": "DELTA AIR LINES", "name": "Delta Air Lines", "zh": "达美航空", "category": "travel", "source": "https://www.delta.com"}
+{"phrase": "EMIRATES", "name": "Emirates", "zh": "阿联酋航空", "category": "travel", "source": "https://www.emirates.com"}
+{"phrase": "EVA AIR", "name": "EVA Air", "zh": "长荣航空", "category": "travel", "source": "https://www.evaair.com"}
+{"phrase": "FIJI AIRWAYS", "name": "Fiji Airways", "zh": "斐济航空", "category": "travel", "source": "https://www.fijiairways.com"}
+{"phrase": "FRS CLIPPER", "name": "Clipper Vacations", "zh": "", "category": "travel", "source": "https://www.clippervacations.com"}
+{"phrase": "HAINAN AIRLINES", "name": "Hainan Airlines", "zh": "海南航空", "category": "travel", "source": "https://www.hainanairlines.com"}
+{"phrase": "ICELANDAIR", "name": "Icelandair", "zh": "冰岛航空", "category": "travel", "source": "https://www.icelandair.com"}
+{"phrase": "JAPAN AIRLINES", "name": "Japan Airlines", "zh": "日本航空", "category": "travel", "source": "https://www.jal.co.jp"}
+{"phrase": "KLM ROYAL DUTCH", "name": "KLM Royal Dutch Airlines", "zh": "荷兰皇家航空", "category": "travel", "source": "https://www.klm.ca"}
+{"phrase": "KOREAN AIR", "name": "Korean Air", "zh": "大韩航空", "category": "travel", "source": "https://www.koreanair.com"}
+{"phrase": "LUFTHANSA", "name": "Lufthansa", "zh": "汉莎航空", "category": "travel", "source": "https://www.lufthansa.com"}
+{"phrase": "PHILIPPINE AIRLINES", "name": "Philippine Airlines", "zh": "菲律宾航空", "category": "travel", "source": "https://www.philippineairlines.com"}
+{"phrase": "QANTAS AIRWAYS", "name": "Qantas Airways", "zh": "澳洲航空", "category": "travel", "source": "https://www.qantas.com"}
+{"phrase": "QATAR AIRWAYS", "name": "Qatar Airways", "zh": "卡塔尔航空", "category": "travel", "source": "https://www.qatarairways.com"}
+{"phrase": "SICHUAN AIRLINES", "name": "Sichuan Airlines", "zh": "四川航空", "category": "travel", "source": "https://www.sichuanair.com"}
+{"phrase": "SINGAPORE AIRLINES", "name": "Singapore Airlines", "zh": "新加坡航空", "category": "travel", "source": "https://www.singaporeair.com"}
+{"phrase": "STARLUX AIRLINES", "name": "STARLUX Airlines", "zh": "星宇航空", "category": "travel", "source": "https://www.starlux-airlines.com"}
+{"phrase": "SUNWING AIRLINES", "name": "Sunwing Airlines", "zh": "", "category": "travel", "source": "https://www.sunwing.ca"}
+{"phrase": "TURKISH AIRLINES", "name": "Turkish Airlines", "zh": "土耳其航空", "category": "travel", "source": "https://www.turkishairlines.com"}
+{"phrase": "UNITED AIRLINES", "name": "United Airlines", "zh": "美国联合航空", "category": "travel", "source": "https://www.united.com"}
+{"phrase": "VIA RAIL", "name": "VIA Rail Canada", "zh": "", "category": "travel", "source": "https://www.viarail.ca"}
+{"phrase": "XIAMEN AIRLINES", "name": "Xiamen Airlines", "zh": "厦门航空", "category": "travel", "source": "https://www.xiamenair.com"}
+{"phrase": "ZIPAIR TOKYO", "name": "ZIPAIR Tokyo", "zh": "", "category": "travel", "source": "https://www.zipair.net"}
+{"phrase": "AEBC INTERNET", "name": "AEBC Internet", "zh": "", "category": "utilities", "source": "https://www.aebc.com"}
+{"phrase": "BEANFIELD", "name": "Beanfield Metroconnect", "zh": "", "category": "utilities", "source": "https://www.beanfield.com"}
+{"phrase": "BELL PREPAID", "name": "Bell Prepaid", "zh": "", "category": "utilities", "source": "https://www.bell.ca"}
+{"phrase": "CANNET TELECOM", "name": "CanNet Telecom", "zh": "", "category": "utilities", "source": "https://www.cannettel.com"}
+{"phrase": "CARMA BILLING", "name": "Carma Billing Services", "zh": "", "category": "utilities", "source": "https://www.carmabilling.com"}
+{"phrase": "CIK TELECOM", "name": "CIK Telecom", "zh": "", "category": "utilities", "source": "https://www.ciktel.com"}
+{"phrase": "CORIX UTILITIES", "name": "Corix Utilities", "zh": "", "category": "utilities", "source": "https://www.corix.com"}
+{"phrase": "CREATIVE ENERGY", "name": "Creative Energy Vancouver", "zh": "", "category": "utilities", "source": "https://creative.energy"}
+{"phrase": "ENERPRO", "name": "Enerpro Systems", "zh": "", "category": "utilities", "source": "https://www.enerprosystems.com"}
+{"phrase": "ITALKBB", "name": "iTalkBB Canada", "zh": "", "category": "utilities", "source": "https://www.italkbb.ca"}
+{"phrase": "PC MOBILE", "name": "PC Mobile", "zh": "", "category": "utilities", "source": "https://www.pcmobile.ca"}
+{"phrase": "PHONEBOX", "name": "PhoneBox Mobile", "zh": "", "category": "utilities", "source": "https://gophonebox.com"}
+{"phrase": "PROVIDENT ENERGY", "name": "Provident Energy Management", "zh": "", "category": "utilities", "source": "https://www.pemi.com"}
+{"phrase": "ROGERS PREPAID", "name": "Rogers Prepaid", "zh": "", "category": "utilities", "source": "https://www.rogers.com"}
+{"phrase": "WYSE METER", "name": "Wyse Meter Solutions", "zh": "", "category": "utilities", "source": "https://www.wysemeter.com"}
+{"phrase": "ASSOCIA BC", "name": "Associa British Columbia", "zh": "", "category": "housing", "source": "https://www.associabc.ca"}
+{"phrase": "AWM-ALLIANCE", "name": "AWM-Alliance Real Estate Group", "zh": "", "category": "housing", "source": "https://www.awmalliance.com"}
+{"phrase": "BAYWEST MANAGEMENT", "name": "Baywest Management Corporation", "zh": "", "category": "housing", "source": "https://www.baywest.ca"}
+{"phrase": "CROSBY PROPERTY", "name": "Crosby Property Management", "zh": "", "category": "housing", "source": "https://www.crosbypm.com"}
+{"phrase": "DORSET REALTY", "name": "Dorset Realty Group", "zh": "", "category": "housing", "source": "https://www.dorsetrealty.com"}
+{"phrase": "DWELL PROPERTY", "name": "Dwell Property Management", "zh": "", "category": "housing", "source": "https://www.dwellproperty.ca"}
+{"phrase": "FIRSTSERVICE RESIDENTIAL", "name": "FirstService Residential BC", "zh": "", "category": "housing", "source": "https://www.fsresidential.com/british-columbia"}
+{"phrase": "PACIFIC QUORUM", "name": "Pacific Quorum Properties", "zh": "", "category": "housing", "source": "https://pacificquorum.com"}
+{"phrase": "QUAY PACIFIC", "name": "Quay Pacific Property Management", "zh": "", "category": "housing", "source": "https://www.quaypacific.com"}
+{"phrase": "RANCHO MANAGEMENT", "name": "Rancho Management Services", "zh": "", "category": "housing", "source": "https://www.ranchovan.com"}
+{"phrase": "RENTCAFE", "name": "RentCafe Resident Portal", "zh": "", "category": "housing", "source": "https://www.rentcafe.com"}
+{"phrase": "TRIBE MANAGEMENT", "name": "Tribe Property Technologies", "zh": "", "category": "housing", "source": "https://www.tribemgmt.com"}
+{"phrase": "YARDI", "name": "Yardi Property Payment", "zh": "", "category": "housing", "source": "https://www.yardi.com"}
+{"phrase": "ALLSTATE", "name": "Allstate Insurance Canada", "zh": "", "category": "insurance", "source": "https://www.allstate.ca"}
+{"phrase": "APOLLO INSURANCE", "name": "Apollo Insurance", "zh": "", "category": "insurance", "source": "https://apollocover.com"}
+{"phrase": "CHUBB INSURANCE", "name": "Chubb Insurance Company of Canada", "zh": "安达保险", "category": "insurance", "source": "https://www.chubb.com/ca-en"}
+{"phrase": "CO-OPERATORS", "name": "The Co-operators Insurance", "zh": "", "category": "insurance", "source": "https://www.cooperators.ca"}
+{"phrase": "DUUO INSURANCE", "name": "Duuo Insurance", "zh": "", "category": "insurance", "source": "https://duuo.ca"}
+{"phrase": "EMPIRE LIFE", "name": "Empire Life", "zh": "", "category": "insurance", "source": "https://www.empire.ca"}
+{"phrase": "EQUITABLE LIFE", "name": "Equitable Life of Canada", "zh": "", "category": "insurance", "source": "https://www.equitable.ca"}
+{"phrase": "FORESTERS FINANCIAL", "name": "Foresters Financial", "zh": "", "category": "insurance", "source": "https://www.foresters.com"}
+{"phrase": "GREEN SHIELD", "name": "Green Shield Canada", "zh": "绿盾", "category": "insurance", "source": "https://www.greenshield.ca"}
+{"phrase": "HUB INTERNATIONAL", "name": "HUB International Insurance", "zh": "", "category": "insurance", "source": "https://www.hubinternational.com"}
+{"phrase": "IA FINANCIAL", "name": "iA Financial Group", "zh": "", "category": "insurance", "source": "https://ia.ca"}
+{"phrase": "JOHNSTON MEIER", "name": "Johnston Meier Insurance", "zh": "", "category": "insurance", "source": "https://www.jmins.com"}
+{"phrase": "SUSSEX INSURANCE", "name": "Sussex Insurance", "zh": "", "category": "insurance", "source": "https://www.sussexinsurance.com"}
+{"phrase": "TRAVELERS CANADA", "name": "Travelers Canada", "zh": "", "category": "insurance", "source": "https://www.travelerscanada.ca"}
+{"phrase": "123DENTIST", "name": "123Dentist", "zh": "", "category": "health", "source": "https://www.123dentist.com"}
+{"phrase": "ANYTIME FITNESS", "name": "Anytime Fitness", "zh": "", "category": "health", "source": "https://www.anytimefitness.com"}
+{"phrase": "AQUARIUS MEDICAL", "name": "Aquarius Medical Clinic", "zh": "", "category": "health", "source": "https://www.aquariusmedical.ca"}
+{"phrase": "BARRY'S BOOTCAMP", "name": "Barry's Vancouver", "zh": "", "category": "health", "source": "https://www.barrys.com"}
+{"phrase": "BC CHILDREN'S HOSP", "name": "BC Children's Hospital", "zh": "BC省儿童医院", "category": "health", "source": "http://www.bcchildrens.ca"}
+{"phrase": "BURNABY HOSPITAL", "name": "Burnaby Hospital", "zh": "", "category": "health", "source": "https://www.fraserhealth.ca"}
+{"phrase": "CARE POINT MEDICAL", "name": "Care Point Medical Centres", "zh": "", "category": "health", "source": "https://www.carepointmedical.ca"}
+{"phrase": "CITY SQUARE MEDICAL", "name": "City Square Medical Centre", "zh": "", "category": "health", "source": "https://www.citysquaremedical.ca"}
+{"phrase": "CLUB16", "name": "Club16 Trevor Linden Fitness", "zh": "", "category": "health", "source": "https://www.trevorlindenfitness.com"}
+{"phrase": "COAL HARBOUR MEDICAL", "name": "Coal Harbour Medical Clinic", "zh": "", "category": "health", "source": "https://www.coalharbourmedical.ca"}
+{"phrase": "COSTCO PHARMACY", "name": "Costco Pharmacy", "zh": "", "category": "health", "source": "https://www.costco.ca"}
+{"phrase": "F45 TRAINING", "name": "F45 Training", "zh": "", "category": "health", "source": "https://f45training.com"}
+{"phrase": "FITNESS WORLD", "name": "Fitness World", "zh": "", "category": "health", "source": "https://www.fitnessworld.ca"}
+{"phrase": "GOODLIFE FITNESS", "name": "GoodLife Fitness", "zh": "", "category": "health", "source": "https://www.goodlifefitness.com"}
+{"phrase": "GUARDIAN PHARMACY", "name": "Guardian Pharmacy", "zh": "", "category": "health", "source": "https://www.guardian-ida-pharmacies.ca"}
+{"phrase": "HAKIM OPTICAL", "name": "Hakim Optical", "zh": "", "category": "health", "source": "https://hakimoptical.ca"}
+{"phrase": "I.D.A. PHARMACY", "name": "I.D.A. Pharmacy", "zh": "", "category": "health", "source": "https://www.guardian-ida-pharmacies.ca"}
+{"phrase": "MEDICINE SHOPPE", "name": "The Medicine Shoppe Pharmacy", "zh": "", "category": "health", "source": "https://www.medicineshoppe.ca"}
+{"phrase": "ORANGETHEORY", "name": "Orangetheory Fitness", "zh": "", "category": "health", "source": "https://www.orangetheory.com"}
+{"phrase": "OXYGEN YOGA", "name": "Oxygen Yoga & Fitness", "zh": "", "category": "health", "source": "https://oxygenyogaandfitness.com"}
+{"phrase": "PEOPLE'S DRUG MART", "name": "Peoples Drug Mart", "zh": "", "category": "health", "source": "https://www.peoplesdrugmart.com"}
+{"phrase": "PHARMACHOICE", "name": "PharmaChoice", "zh": "", "category": "health", "source": "https://www.pharmachoice.com"}
+{"phrase": "PURE INTEGRATIVE", "name": "Pure Integrative Pharmacy", "zh": "", "category": "health", "source": "https://www.purepharmacy.com"}
+{"phrase": "RICHMOND HOSPITAL", "name": "Richmond Hospital", "zh": "列治文医院", "category": "health", "source": "https://www.vch.ca"}
+{"phrase": "ST. PAUL'S HOSPITAL", "name": "St. Paul's Hospital", "zh": "", "category": "health", "source": "https://www.providencehealthcare.org"}
+{"phrase": "ULTIMA MEDICAL", "name": "Ultima Medical", "zh": "", "category": "health", "source": "https://www.ultimamedical.com"}
+{"phrase": "VANCOUVER GENERAL HOSP", "name": "Vancouver General Hospital", "zh": "温哥华综合医院", "category": "health", "source": "https://www.vch.ca"}
+{"phrase": "WALMART PHARMACY", "name": "Walmart Pharmacy", "zh": "", "category": "health", "source": "https://www.walmart.ca"}
+{"phrase": "YMCA OF GREATER VAN", "name": "YMCA of Greater Vancouver", "zh": "", "category": "health", "source": "https://www.gv.ymca.ca"}
+{"phrase": "YYOGA", "name": "YYOGA", "zh": "", "category": "health", "source": "https://yyoga.ca"}
+{"phrase": "BRITISH COUNCIL IELTS", "name": "British Council IELTS", "zh": "", "category": "education", "source": "https://www.britishcouncil.ca"}
+{"phrase": "CAPILANO UNIVERSITY", "name": "Capilano University", "zh": "", "category": "education", "source": "https://www.capilanou.ca"}
+{"phrase": "CELPIP", "name": "CELPIP Test (Paragon Testing)", "zh": "思培", "category": "education", "source": "https://www.celpip.ca"}
+{"phrase": "COLLEGE BOARD", "name": "College Board (SAT/AP)", "zh": "", "category": "education", "source": "https://www.collegeboard.org"}
+{"phrase": "ETS TOEFL", "name": "ETS TOEFL", "zh": "托福", "category": "education", "source": "https://www.ets.org"}
+{"phrase": "IDP IELTS", "name": "IDP IELTS Canada", "zh": "", "category": "education", "source": "https://ielts.idp.com/canada"}
+{"phrase": "KUMON", "name": "Kumon Math and Reading Centre", "zh": "公文式", "category": "education", "source": "https://www.kumon.com"}
+{"phrase": "OXFORD LEARNING", "name": "Oxford Learning", "zh": "", "category": "education", "source": "https://www.oxfordlearning.com"}
+{"phrase": "RUSSIAN SCHOOL OF MATH", "name": "Russian School of Mathematics", "zh": "", "category": "education", "source": "https://www.mathschool.com"}
+{"phrase": "SFU BOOKSTORE", "name": "SFU Bookstore", "zh": "", "category": "education", "source": "https://shop.sfu.ca"}
+{"phrase": "SPIRIT OF MATH", "name": "Spirit of Math", "zh": "", "category": "education", "source": "https://spiritofmath.com"}
+{"phrase": "SYLVAN LEARNING", "name": "Sylvan Learning", "zh": "", "category": "education", "source": "https://www.sylvanlearning.com"}
+{"phrase": "UBC BOOKSTORE", "name": "UBC Bookstore", "zh": "", "category": "education", "source": "https://bookstore.ubc.ca"}
+{"phrase": "PEDALHEADS", "name": "Pedalheads", "zh": "", "category": "family", "source": "https://www.pedalheads.com"}
+{"phrase": "BC ONLINE", "name": "BC OnLine Government Services", "zh": "", "category": "fees", "source": "https://www.bconline.gov.bc.ca"}
+{"phrase": "BC REGISTRIES", "name": "BC Registries and Online Services", "zh": "", "category": "fees", "source": "https://www.bcregistry.gov.bc.ca"}
+{"phrase": "IRCC", "name": "Immigration, Refugees and Citizenship Canada", "zh": "", "category": "fees", "source": "https://www.canada.ca/en/immigration-refugees-citizenship.html"}
+{"phrase": "PAYBC", "name": "PayBC Government Payment", "zh": "", "category": "fees", "source": "https://pay.gov.bc.ca"}
+{"phrase": "MINISTER OF FINANCE", "name": "Province of BC Minister of Finance", "zh": "", "category": "taxes", "source": "https://www2.gov.bc.ca"}
+{"phrase": "MONEYGRAM", "name": "MoneyGram", "zh": "速汇金", "category": "other", "source": "https://www.moneygram.com"}
+{"phrase": "REMITLY", "name": "Remitly", "zh": "", "category": "other", "source": "https://www.remitly.com"}
+{"phrase": "WESTERN UNION", "name": "Western Union", "zh": "西联汇款", "category": "other", "source": "https://www.westernunion.com"}
+{"phrase": "WISE.COM", "name": "Wise", "zh": "", "category": "other", "source": "https://wise.com"}

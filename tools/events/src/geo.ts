@@ -8,7 +8,9 @@
 //     at most one request a second, as its usage policy asks, with our user agent.
 // An answer counts only when it's a building or a block (not a street or a town), inside Greater
 // Vancouver and the Fraser Valley, and in the venue's own area when that is known for sure. A place
-// neither finds is asked again after 30 days.
+// neither finds is asked again after 30 days. A few places they don't find by the name the sources
+// give are written down here (KNOWN_PLACES), from what the two answered for the place's own name or
+// street.
 import { resolveArea } from "./area";
 import { USER_AGENT } from "./sources";
 import { windowOf } from "./time";
@@ -27,7 +29,7 @@ export interface VenueRow {
 export interface Located {
   lat: number;
   lon: number;
-  by: "bc" | "osm";
+  by: "bc" | "osm" | "known";
 }
 
 /** Greater Vancouver and the Fraser Valley (the areas reach Chilliwack): a point beyond is a wrong answer. */
@@ -181,8 +183,41 @@ async function ask(asker: Asker, url: string): Promise<unknown> {
   return res?.ok ? res.json().catch(() => null) : null;
 }
 
-/** Where a venue is: its street at the BC geocoder, else its name at Nominatim; null when neither answer fits. */
+/**
+ * Places the geocoders don't find by the name the sources give (12 December 2026: OpenStreetMap
+ * calls Library Square's pub "Library Square Public House", hasn't Numbers Cabaret or the Pipe Shop
+ * by name, nor SFU's West Gym; Tourism Langley's page gave an event's title as its place). Each
+ * point is the place's own at OpenStreetMap, else its street address at the BC geocoder; where both
+ * had it, the two were within 150 m. `name` is matched against the venue's name, `in` (when there)
+ * against its address and town.
+ */
+export const KNOWN_PLACES: { name: RegExp; in?: RegExp; lat: number; lon: number }[] = [
+  { name: /\blibrary square pub\b/i, lat: 49.2801584, lon: -123.1149368 }, // 300 W Georgia St, Vancouver
+  { name: /\bnumbers cabaret\b/i, lat: 49.2795679, lon: -123.1305721 }, // 1042 Davie St, Vancouver
+  { name: /\bpipe shop\b/i, lat: 49.3102115, lon: -123.0795672 }, // 115 Victory Ship Way, North Vancouver
+  { name: /\bshipyards\b/i, lat: 49.3098314, lon: -123.0795486 }, // The Shipyards, North Vancouver
+  { name: /\bferry building gallery\b/i, lat: 49.3269623, lon: -123.1548653 }, // 1414 Argyle Ave, West Vancouver
+  { name: /\bnew west(minster)? city hall\b/i, lat: 49.2067622, lon: -122.9109681 }, // 511 Royal Ave, New Westminster
+  { name: /\bmetrotown\b/i, lat: 49.2264338, lon: -123.0011791 }, // Metropolis at Metrotown, 4700 Kingsway, Burnaby
+  { name: /\bgreater vancouver zoo\b/i, lat: 49.0908049, lon: -122.4870124 }, // 5048 264 St, Township of Langley
+  { name: /^west gym$/i, in: /\bburnaby\b/i, lat: 49.2794351, lon: -122.9222935 }, // SFU's Lorne Davies Complex
+];
+
+/** A venue's point from KNOWN_PLACES, when one matches it and fits its area. */
+export function knownPlace(v: VenueRow): { lat: number; lon: number } | null {
+  const name = v.name.replace(/\s+/g, " ").trim();
+  const where = `${v.address ?? ""} ${v.city ?? ""}`;
+  const p = KNOWN_PLACES.find((k) => k.name.test(name) && (!k.in || k.in.test(where)));
+  return p && fits(v, p.lat, p.lon) ? { lat: p.lat, lon: p.lon } : null;
+}
+
+/**
+ * Where a venue is: written down here, else its street at the BC geocoder, else its name at
+ * Nominatim; null when no answer fits.
+ */
 export async function locateVenue(v: VenueRow, asker: Asker = LIVE): Promise<Located | null> {
+  const known = knownPlace(v);
+  if (known) return { ...known, by: "known" };
   for (const q of bcQueries(v)) {
     const at = readBc(await ask(asker, `${BC_URL}?${new URLSearchParams({ addressString: q, maxResults: "1", outputSRS: "4326" })}`));
     if (at && fits(v, at.lat, at.lon)) return { ...at, by: "bc" };

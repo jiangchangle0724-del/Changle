@@ -24,13 +24,29 @@ Always:
 | Card | What | Files |
 | --- | --- | --- |
 | [C1](C1-second-opinion.md) | A second, independent implementation of the arithmetic, and a test that runs both over the same 10,000 ledgers | `site/tests/split/second.ts` (new), `site/tests/split-second.test.ts` (new) |
+| [T1](T1-photo-view.md) | A receipt's photo seen whole: pinch, pan, double tap, swipe away | `site/src/split/zoom.ts` (new), `PhotoView.tsx` (new), `Photos.tsx`, `site/tests/split-zoom.test.ts` (new) |
+| [T2](T2-row-swipe.md) | An expense's row slides aside: 再记一笔 and 删除 behind it | `site/src/split/swipe.ts` (new), `SwipeRow.tsx` (new), `LedgerPage.tsx`, `AddExpense.tsx`, `draft.ts`, `site/tests/split-swipe.test.ts` (new) |
+| [T3](T3-touch-audit.md) | Every screen read for how it feels under a finger: a report, no code | `docs/codex-tasks/split/T3-touch-audit-report.md` (new) |
 
-The cards for the screens (the other states of each screen, the words in both languages, CSV, the
-picture to share, screenshots) are written once the three sample screens are in `main`.
+The T cards are the touch round of 2026-12-12. They stand on `site/src/split/gesture.ts` (the
+arithmetic of a drag: speed, rubber band, where a thrown thing rests, the spring home) and
+`site/src/split/move.ts` (what runs it on the page): use those, don't change them.
 
-What to send Codex, one card at a time:
+Since the screens went in, `npx tsx tests/split-screens.test.ts` also checks how they're written,
+and a card that touches them must keep it passing:
+- Nothing a person reads is written in code: every word is in `site/src/split/words.ts`, in both
+  languages, the two different, and every word there is used. (Comments may be in either.)
+- No colours and no `style={…}` in `.ts`/`.tsx`. What follows a finger is set from code
+  (`el.style.transform = …`); everything else is a class.
+- `split.css`: every length, timing and font size is a token from `site/src/styles/tokens.css`
+  (hairlines of 1 to 3px aside); class names are `split-…`, `is-…` or the shared components'
+  `ui-…`; anything that animates says what it does under `prefers-reduced-motion`.
+- Anything pressed is at least `--tap` (44px) each way.
+
+What to send Codex, one card at a time (each in a fresh clone of its own, on a branch of its own:
+other chats' agents work in this repository at the same time):
 
 ```
-按 docs/codex-tasks/split/C1-second-opinion.md 做。先读 docs/codex-tasks/split/README.md。
+按 docs/codex-tasks/split/T1-photo-view.md 做。先读 docs/codex-tasks/split/README.md。
 只改卡上写的文件，跑卡上的命令通过后再开 PR，PR 里贴上测试输出。
 ```

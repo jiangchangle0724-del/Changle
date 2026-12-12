@@ -15,6 +15,8 @@ import {
   bcQueries,
   fits,
   inRegion,
+  KNOWN_PLACES,
+  knownPlace,
   locateStep,
   locateVenue,
   LOCATE_STEPS,
@@ -150,6 +152,22 @@ describe("finding a venue", () => {
     expect(waits).toEqual([1100, 1100]);
     const theatre = asker({}, { "Centennial Theatre, North Vancouver, BC": osmTheatre });
     expect(await locateVenue(venue({ name: "Centennial Theatre", area: "north-shore" }), theatre.a)).toEqual({ lat: 49.330597, lon: -123.0715986, by: "osm" });
+  });
+
+  it("a place written down here: its point, nobody asked; only in its own area, and the West Gym only in Burnaby", async () => {
+    const { a, asked } = asker({});
+    expect(await locateVenue(venue({ name: "Library Square Pub" }), a)).toEqual({ lat: 49.2801584, lon: -123.1149368, by: "known" });
+    // Tourism Langley's page gave the event's title as its place
+    expect(await locateVenue(venue({ name: "The Magic Returns to Greater Vancouver Zoo!", area: "langley" }), a)).toEqual({ lat: 49.0908049, lon: -122.4870124, by: "known" });
+    // SFU Red Leafs' games
+    expect(await locateVenue(venue({ name: "West Gym", address: "West Gym, Burnaby, BC", area: null }), a)).toEqual({ lat: 49.2794351, lon: -122.9222935, by: "known" });
+    expect(asked).toEqual([]);
+    // another school's West Gym, and a name written down but in another area for sure: asked as any other
+    expect(knownPlace(venue({ name: "West Gym", address: "West Gym, Langley, BC", area: null }))).toBeNull();
+    expect(knownPlace(venue({ name: "Numbers Cabaret", area: "richmond", area_check: 0 }))).toBeNull();
+    expect(knownPlace(venue({ name: "Numbers Cabaret", area: "vancouver", area_check: 0 }))).toEqual({ lat: 49.2795679, lon: -123.1305721 });
+    // every point written down is inside the region
+    for (const k of KNOWN_PLACES) expect(inRegion(k.lat, k.lon), String(k.name)).toBe(true);
   });
 
   it("a name that's only a town: not asked at all", async () => {

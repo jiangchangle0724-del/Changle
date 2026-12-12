@@ -37,6 +37,7 @@ describe("the key a page is kept under", () => {
     expect(key("https://changle.ca/go/api/events.ics?tag=free")).toBe("https://changle.ca/go/api/events.ics?tag=free");
     expect(key("https://changle.ca/go/e/1a2b3c,4d5e6f.ics?lang=en")).toBe("https://changle.ca/go/e/1a2b3c,4d5e6f.ics?lang=en");
     expect(key("https://changle.ca/go/img/1a2b3c")).toBe("https://changle.ca/go/img/1a2b3c");
+    expect(key("https://changle.ca/go/pic/1x2y3z4a5b6c")).toBe("https://changle.ca/go/pic/1x2y3z4a5b6c");
   });
 
   it("nothing of the owner's, the status, the preview or a file is kept", () => {
