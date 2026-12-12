@@ -51,10 +51,17 @@ export function SwipeDeck(p: {
     return () => { clearTimeout(timer.current); media.removeEventListener("change", change); };
   }, []);
 
+  /** How far the drag has gone toward each answer (0 to 1): the stamps on the card show it. */
+  const lean = (el: HTMLElement | null, like = 0, skip = 0, veto = 0) => {
+    el?.style.setProperty("--like", String(like));
+    el?.style.setProperty("--skip", String(skip));
+    el?.style.setProperty("--veto", String(veto));
+  };
   const reset = () => {
     drag.current = null;
     surface.current?.classList.remove("dragging");
     if (surface.current) surface.current.style.transform = "";
+    lean(surface.current);
   };
   const act = (action: Action) => {
     if (!id || busy.current || (action === "approve" && p.done) || (action === "veto" && !canVeto)) return reset();
@@ -74,6 +81,7 @@ export function SwipeDeck(p: {
     const el = surface.current;
     if (reduced() || !el) return next();
     el.classList.remove("dragging");
+    lean(el, action === "approve" ? 1 : 0, action === "skip" ? 1 : 0, action === "veto" ? 1 : 0);
     // The card leaves the viewport; the controls stay in place for repeated keyboard use.
     const travel = Math.max(innerWidth, innerHeight) + el.offsetHeight;
     el.style.transform = action === "veto"
@@ -100,6 +108,11 @@ export function SwipeDeck(p: {
     {card ? <>
       <p class="swipe-progress muted small" role="status" aria-atomic="true">{t("swipeProgress", { n: index + 1, total: p.cards.length, name: card.place.name })}</p>
       <p class="muted small" id="swipe-hint">{t("swipeHint")}</p>
+      <div class="swipe-actions">
+        <Btn kind="quiet" disabled={leaving} onClick={() => act("skip")}>{t("swipeSkip")}</Btn>
+        <Btn kind="quiet" disabled={leaving || !canVeto} onClick={() => act("veto")}>{t(p.veto === null ? "veto" : "vetoUsed")}</Btn>
+        <Btn kind="primary" pressed={p.approve.includes(id!)} disabled={leaving || p.done} onClick={() => act("approve")}>{t("approve")}</Btn>
+      </div>
       <div class="swipe-window">
         <div
           key={id}
@@ -124,19 +137,21 @@ export function SwipeDeck(p: {
             if (reduced()) return;
             const dx = e.clientX - d.x;
             const dy = Math.min(0, e.clientY - d.y);
-            e.currentTarget.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.max(-8, Math.min(8, dx / e.currentTarget.offsetWidth * 12))}deg)`;
+            const w = e.currentTarget.offsetWidth;
+            e.currentTarget.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.max(-8, Math.min(8, dx / w * 12))}deg)`;
+            const up = -dy > Math.abs(dx);
+            const far = (n: number) => Math.min(1, Math.max(0, n / (w * 0.3)));
+            lean(e.currentTarget, up ? 0 : far(dx), up ? 0 : far(-dx), up ? far(-dy) : 0);
           }}
           onPointerUp={(e) => release(e)}
           onPointerCancel={(e) => release(e, true)}
           onLostPointerCapture={(e) => release(e, true)}
         >
           <PlaceCard c={card} ranked occasion={p.occasion} vetoed={p.veto === id} matched={p.matched.includes(id!)} heat={p.heat(id!)} />
+          <span class="swipe-stamp like" aria-hidden="true">{t("approve")}</span>
+          <span class="swipe-stamp skip" aria-hidden="true">{t("swipeSkip")}</span>
+          <span class="swipe-stamp veto" aria-hidden="true">{t("veto")}</span>
         </div>
-      </div>
-      <div class="swipe-actions">
-        <Btn kind="quiet" disabled={leaving} onClick={() => act("skip")}>{t("swipeSkip")}</Btn>
-        <Btn kind="quiet" disabled={leaving || !canVeto} onClick={() => act("veto")}>{t(p.veto === null ? "veto" : "vetoUsed")}</Btn>
-        <Btn kind="primary" pressed={p.approve.includes(id!)} disabled={leaving || p.done} onClick={() => act("approve")}>{t("approve")}</Btn>
       </div>
     </> : <div class="swipe-end center">
       <h3 ref={end} tabIndex={-1}>{t("swipeFinished")}</h3>

@@ -1148,9 +1148,24 @@ select {
 .swipe-deck > p { margin: 0; }
 .swipe-window { overflow: hidden; padding: var(--space-1); }
 .swipe-card {
+  position: relative;
   touch-action: pinch-zoom;
   transition: transform var(--dur-enter) var(--ease-out);
 }
+/* Stamps on the card say what letting go will do: they fade in as the drag goes that way. */
+.swipe-card .swipe-stamp {
+  position: absolute;
+  top: var(--space-6);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-small);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  pointer-events: none;
+  opacity: 0;
+}
+.swipe-card .swipe-stamp.like { left: var(--space-4); transform: rotate(-12deg); background: var(--gel); color: var(--on-gel); opacity: var(--like, 0); }
+.swipe-card .swipe-stamp.skip { right: var(--space-4); transform: rotate(12deg); background: var(--color-raised); color: var(--color-text); opacity: var(--skip, 0); }
+.swipe-card .swipe-stamp.veto { left: 50%; top: auto; bottom: var(--space-6); transform: translateX(-50%); background: var(--color-danger); color: var(--color-on-danger); opacity: var(--veto, 0); }
 .swipe-card .place, .swipe-card .place * { touch-action: pinch-zoom; }
 .swipe-card .place button, .swipe-card .place a { touch-action: manipulation; }
 .swipe-card.dragging { transition-property: none; }
