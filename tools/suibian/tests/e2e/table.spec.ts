@@ -767,14 +767,26 @@ test("对决 for two: the best places face off; the same pick goes through, a sp
 });
 
 test("one line fills in the home page, and its foods start round 1", async ({ browser, request }) => {
-  // Without a Claude key the box stays hidden and the server says it's off.
+  // Without a Claude key the server says it's off, but the box works locally.
   const off = await request.post("/eat/api/intent", { data: { text: "周六晚上火锅" } });
   expect(off.status()).toBe(503);
   expect(await off.json()).toEqual({ error: "off" });
 
-  // With one (stood in for here: no key in tests), the line comes back as choices.
   const me = await phone(browser, "say");
   const page = me.page;
+  await page.request.post("/eat/api/test/login", { data: { sub: "say-1", name: "小李" } });
+  let localRequests = 0;
+  page.on("request", (r) => { if (r.url().endsWith("/eat/api/intent")) localRequests++; });
+  await page.goto("/eat/");
+  const line = page.getByRole("textbox", { name: "一句话开桌" });
+  await expect(line).toBeVisible();
+  await line.fill("明天中午和同事吃火锅");
+  await page.getByRole("button", { name: "帮我填" }).click();
+  await expect(page.locator(".say-got li")).toHaveText(["同事聚餐", "明天 12:00", "火锅"]);
+  await expect(page.locator("[data-occasion=colleagues]")).toHaveAttribute("aria-pressed", "true");
+  expect(localRequests).toBe(0);
+
+  // With one (stood in for here: no key in tests), the line comes back as choices.
   await page.route("**/eat/api/me", async (route) => {
     const res = await route.fetch();
     await route.fulfill({ response: res, json: { ...(await res.json()), ai: true } });
@@ -784,9 +796,7 @@ test("one line fills in the home page, and its foods start round 1", async ({ br
     asked = (route.request().postDataJSON() as { text: string }).text;
     await route.fulfill({ json: { intent: { occasion: "friends", day: 1, minutes: 19 * 60, hood: "Richmond Centre / Aberdeen", range: "drive10", likes: ["hotpot"] } } });
   });
-  await page.request.post("/eat/api/test/login", { data: { sub: "say-1", name: "小李" } });
   await page.goto("/eat/");
-  const line = page.getByRole("textbox", { name: "一句话开桌" });
   await line.fill("明天晚上七点和朋友去列治文吃火锅，开车十分钟内");
   await page.getByRole("button", { name: "帮我填" }).click();
   expect(asked).toBe("明天晚上七点和朋友去列治文吃火锅，开车十分钟内");
@@ -802,5 +812,41 @@ test("one line fills in the home page, and its foods start round 1", async ({ br
   // Round 1 opens on the cuisines with hot pot already liked.
   await page.getByRole("button", { name: "开始！" }).click();
   await expect(page.locator("[data-group=chinese]")).toHaveClass(/some/);
+  expect(me.errors).toEqual([]);
+});
+
+test("one line falls back locally when the AI answer is unavailable", async ({ browser }) => {
+  const me = await phone(browser, "say-fallback");
+  const page = me.page;
+  await page.request.post("/eat/api/test/login", { data: { sub: "say-fallback", name: "小陈" } });
+  await page.route("**/eat/api/me", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), ai: true } });
+  });
+  await page.goto("/eat/");
+  const line = page.getByRole("textbox", { name: "一句话开桌" });
+  for (const status of [503, 429, 502, 0, 200]) {
+    await page.route("**/eat/api/intent", async (route) => {
+      if (status === 0) await route.abort();
+      else await route.fulfill({ status, json: status === 200 ? { intent: "not an intent" } : { error: "quota" } });
+    });
+    await line.fill("明天中午和同事吃火锅");
+    await page.getByRole("button", { name: "帮我填" }).click();
+    await expect(page.getByRole("button", { name: "帮我填" })).toBeEnabled();
+    await expect(page.locator(".say-got li")).toHaveText(["同事聚餐", "明天 12:00", "火锅"]);
+    await expect(page.getByText("今天问得太多了，明天再来")).toHaveCount(0);
+    await page.unroute("**/eat/api/intent");
+  }
+  await page.route("**/eat/api/intent", (route) => route.fulfill({ status: 429, json: { error: "quota" } }));
+  await line.fill("嗯");
+  await page.getByRole("button", { name: "帮我填" }).click();
+  await expect(page.getByText("今天问得太多了，明天再来")).toBeVisible();
+  await page.unroute("**/eat/api/intent");
+  // A valid empty intent remains the AI's answer even when local rules know a word.
+  await page.route("**/eat/api/intent", (route) => route.fulfill({ json: { intent: {} } }));
+  await line.fill("火锅");
+  await page.getByRole("button", { name: "帮我填" }).click();
+  await expect(page.locator(".say-got li")).toHaveCount(0);
+  await expect(page.getByText("没找到能填的。说说时间、地方或想吃什么")).toBeVisible();
   expect(me.errors).toEqual([]);
 });
