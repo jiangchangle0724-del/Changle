@@ -10,7 +10,7 @@ import { usePenaltyText, useStore } from "../store";
 import { Pill } from "../ui/Pill";
 import { Tile } from "../ui/Tile";
 import "../ui/base.css";
-import { GameSheet } from "./GameSheet";
+import { GameSheet, quickSeats } from "./GameSheet";
 import { runSweep } from "../lib/sweep";
 
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
@@ -79,7 +79,7 @@ export function PartyTab({
   onPlay: (id: GameId) => void;
   onWishlist: () => void;
 }) {
-  const { players, ui, lang } = useStore();
+  const { players, ui, lang, fillSeats } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
   const n = players.length;
@@ -405,6 +405,10 @@ export function PartyTab({
         need={need}
         onClose={() => onCard(null)}
         onPlay={play}
+        onQuickStart={(id) => {
+          fillSeats(quickSeats(GAME_BY_ID[id]));
+          play(id);
+        }}
         onAddPeople={() => setPlayersOpen(true)}
         onOnline={(id) => setOnline({ open: true, game: id })}
         onWishlist={onWishlist}
