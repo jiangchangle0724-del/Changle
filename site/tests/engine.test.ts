@@ -3113,9 +3113,14 @@ test("limbo moving floor: the loosest followers are out, ties and older phones c
     }
     const shared = floor();
     v = pass(shared, [3.44, 1.2, 3.41]);
-    ok(v.phase === "end" && v.out.join() === "p0,p2" && v.winner === "p1" && v.gap?.p0 === 3.4, "round to tenths: both loosest are out, the remaining player wins");
-    shared.g("p0", "again");
-    ok(Object.keys(shared.view<V<"limbo">>("p0").gap!).length === 0, "a new game clears the gaps");
+    ok(v.phase === "result" && v.out.join() === "p0" && v.alive.join() === "p1,p2" && v.gap?.p0 === 3.44 && v.gap?.p2 === 3.41, "compared to a hundredth: 3.44 is out alone, 3.41 stays (at a tenth both would go)");
+    shared.advance(601);
+    ok(shared.pens().at(-1)?.note?.zh.includes("平均差 3.4°"), "and the line shows it to a tenth");
+    const both = floor();
+    v = pass(both, [3.44, 1.2, 3.44]);
+    ok(v.phase === "end" && v.out.join() === "p0,p2" && v.winner === "p1", "a true tie at the top: both loosest are out, the remaining player wins");
+    both.g("p0", "again");
+    ok(Object.keys(both.view<V<"limbo">>("p0").gap!).length === 0, "a new game clears the gaps");
     const higher = floor("moving", 15);
     v = pass(higher, [1.2, 3.4, 2]);
     ok(v.alive.length === 3 && !v.out.length, "above the floor: no gap elimination");

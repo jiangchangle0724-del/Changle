@@ -440,7 +440,10 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                 v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id))
                 ? zh ? "谁都没过，这一杆再来……" : "Nobody made it. Same bar again…"
                 : atFloor(v.level, v.mode)
-                  ? moving
+                  ? // (the note is about the next bar: in party mode that may be either kind)
+                    v.mode === "party"
+                    ? zh ? "杆子到底了：都过的话，最慢的或跟得最松的出局……" : "The bar's on the floor: if everyone gets under, the slowest (or loosest) is out…"
+                    : moving
                     ? zh ? "杆子到底了：都跟住的话，跟得最松的出局……" : "The bar's on the floor: if everyone keeps up, the loosest follower is out…"
                     : zh ? "杆子到底了：都过的话，最慢到位的出局……" : "The bar's on the floor: if everyone gets under, the slowest is out…"
                   : zh ? "杆子要降了……" : "Lowering the bar…"}

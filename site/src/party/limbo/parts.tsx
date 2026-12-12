@@ -409,7 +409,8 @@ export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: nu
       if (ms >= MOVE_LEAD_MS) gap = followGapAfter(gap, r ? lean : undefined, at, dt);
       if (ms >= moveMs) {
         over = true;
-        cb.current(true, Math.round(best), gap.ms ? Math.round((gap.sum / gap.ms) * 10) / 10 : undefined);
+        // (to a hundredth: at a tenth, near-perfect followers tie, and a tie at the top puts them all out)
+        cb.current(true, Math.round(best), gap.ms ? Math.round((gap.sum / gap.ms) * 100) / 100 : undefined);
         return;
       }
       // (no reading yet is not a lean of 0°: it can't catch the bar)

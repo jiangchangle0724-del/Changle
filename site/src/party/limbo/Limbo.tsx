@@ -347,8 +347,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setPending(again ? { k: "retry" } : stay.length <= 1 ? { k: "end", winner: stay[0] ?? deepest } : { k: "level", stay });
       const note = worst !== null && loosest.length < alive.length
         ? zh
-          ? `杆子到底了，都跟住了：${losers.map((id) => name[id]).join("、")} 平均差 ${worst}°，跟得最松，出局`
-          : `The bar's on the floor and everyone kept up: ${losers.map((id) => name[id]).join(", ")} was ${worst}° off on average, the loosest, and is out`
+          ? `杆子到底了，都跟住了：${losers.map((id) => name[id]).join("、")} 平均差 ${worst.toFixed(1)}°，跟得最松，出局`
+          : `The bar's on the floor and everyone kept up: ${losers.map((id) => name[id]).join(", ")} was ${worst.toFixed(1)}° off on average, the loosest, and is out`
         : slowest
         ? zh
           ? `杆子到底了，都过了：${name[slowest]} 最慢（${(took[slowest] / 1000).toFixed(1)} 秒），出局`

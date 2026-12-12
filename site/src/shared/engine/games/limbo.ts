@@ -88,7 +88,7 @@ type S = {
   fell?: string[];
   out: string[];
   best: Record<string, number>;
-  /** Moving bar: mean distance from the bar in degrees (older phones send none). */
+  /** Moving bar: mean distance from the bar in degrees, to a hundredth (older phones send none; shown to a tenth). */
   gap?: Record<string, number>;
   /** everyone's lean right now, this bar (a few times a second from each phone; the TV and the others' stages lean with it) */
   leans: Record<string, number>;
@@ -242,7 +242,7 @@ function settle(s: S, api: Api) {
         s.alive = s.alive.filter((pid) => !losers.includes(pid));
         s.out.push(...losers);
         api.fx("out", losers[0]);
-        api.penalty(losers, "sip", t(`林波舞：杆子到底了，跟得最松（平均差 ${worst}°）的出局`, `Limbo: the bar's on the floor, the loosest follower is out (${worst}° off on average)`), { delay: 600 });
+        api.penalty(losers, "sip", t(`林波舞：杆子到底了，跟得最松（平均差 ${worst.toFixed(1)}°）的出局`, `Limbo: the bar's on the floor, the loosest follower is out (${worst.toFixed(1)}° off on average)`), { delay: 600 });
       } else api.fx("level");
     } else api.fx("level");
   } else if (atFloor(s.level, s.mode) && s.alive.length > 1) {
@@ -352,7 +352,7 @@ export const limbo: GameDef<S> = {
         s.passed.push(pid);
         s.best[pid] = Math.max(s.best[pid] ?? 0, deg || limboAngle(s.level, s.mode));
         if (barOf(s).kind === "moving" && typeof g.gap === "number" && Number.isFinite(g.gap) && g.gap >= 0) {
-          (s.gap ??= {})[pid] = Math.round(g.gap * 10) / 10;
+          (s.gap ??= {})[pid] = Math.round(g.gap * 100) / 100;
         }
         check(s, api);
         return;
