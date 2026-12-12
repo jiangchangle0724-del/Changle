@@ -22,7 +22,7 @@ import { dayNumber, type Day } from "./dates";
 import type { AccountKind } from "./model";
 import { fold } from "./text";
 
-export type Leg = { id: string; account: string; posted: Day; amount: number; description: string; memo?: string; type?: string; pair?: string; unpaired?: boolean };
+export type Leg = { id: string; account: string; posted: Day; amount: number; description: string; memo?: string; type?: string; pair?: string; unpaired?: boolean; notWith?: readonly string[] };
 
 export type Pairing = {
   /** The line that left an account, and the line that arrived in another. */
@@ -86,6 +86,8 @@ export function pairMoves(legs: readonly Leg[], accounts: Readonly<Record<string
       const delta = dayNumber(into.posted) - day;
       if (delta > window) break;
       if (into.account === out.account) continue;
+      // (the person said these two are not one move: either line saying so is enough)
+      if (out.notWith?.includes(into.id) || into.notWith?.includes(out.id)) continue;
       const days = Math.abs(delta);
       if (days > window) continue;
       const inMove = looksLikeMove(into);

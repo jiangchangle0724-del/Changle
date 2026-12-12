@@ -1,5 +1,7 @@
-import type { Value } from "../vault/records";
+import type { CsvLayout } from "../core/model";
+import type { Json, Value } from "../vault/records";
 import { Store } from "../vault/sync";
+import { sameLayout } from "./whose";
 
 export function reciprocal(store: Store, id: string, partner: string): boolean {
   return partner !== id && store.kind(partner) === "txn" && store.get(partner)?.pair === id;
@@ -8,6 +10,24 @@ export function reciprocal(store: Store, id: string, partner: string): boolean {
 export function numbers(value: Value | undefined): string[] {
   return [value?.last4, ...(Array.isArray(value?.also) ? value.also : [])]
     .filter((n): n is string => typeof n === "string" && /^\d{1,4}$/.test(n));
+}
+
+/**
+ * The CSV layouts an account keeps besides its own (`own`): those of `from` (its records, and of the accounts put into
+ * it: their `layout` and `layouts`), in that order, each once (`sameLayout`), none the same as `own`. Undefined when none.
+ */
+export function layoutsOf(own: unknown, from: readonly (Value | undefined)[]): Json[] | undefined {
+  const found: Json[] = [];
+  for (const value of from) {
+    for (const layout of [value?.layout, ...(Array.isArray(value?.layouts) ? value.layouts : [])]) {
+      // (a layout, whole: one that is not, is left behind)
+      if (typeof layout !== "object" || layout === null || Array.isArray(layout) || !sameLayout(layout, layout as unknown as CsvLayout)) continue;
+      const shape = layout as unknown as CsvLayout;
+      if (sameLayout(own, shape) || found.some((seen) => sameLayout(seen, shape))) continue;
+      found.push(layout);
+    }
+  }
+  return found.length ? found : undefined;
 }
 
 /** Resolve the whole graph before writing. A path entering a cycle never participates in its election. */
@@ -28,6 +48,7 @@ export function reconcileRelationships(store: Store): boolean {
     for (const member of path) roots.set(member, root);
   }
   const inherited = new Map<string, Set<string>>();
+  const members = new Map<string, Value[]>();
   let changed = false;
   const write = (...args: Parameters<Store["change"]>) => {
     if (!store.change(...args).ok) throw new Error("Could not reconcile account or move");
@@ -43,11 +64,16 @@ export function reconcileRelationships(store: Store): boolean {
     const union = inherited.get(root) ?? new Set(numbers(survivor));
     for (const n of numbers(account)) union.add(n);
     inherited.set(root, union);
+    members.set(root, [...(members.get(root) ?? []), account]);
   }
   for (const [id, union] of inherited) {
     const survivor = all.get(id)!;
     const also = [...union].filter(n => n !== survivor.last4).sort();
     if (JSON.stringify(also) !== JSON.stringify(survivor.also ?? [])) write(id, { also });
+    // (every CSV layout of the accounts put into it, as for the numbers: two devices replacing the list lose none)
+    const absorbed = [...(members.get(id) ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const layouts = layoutsOf(survivor.layout, [survivor, ...absorbed]);
+    if (JSON.stringify(layouts ?? []) !== JSON.stringify(survivor.layouts ?? [])) write(id, { layouts });
   }
   for (const { kind, value } of store.everything()) {
     if (!["txn", "import", "goal", "rule"].includes(kind)) continue;

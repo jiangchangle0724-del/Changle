@@ -17,7 +17,7 @@ import { isDay, type Day } from "../core/dates";
 import { isMinor, total } from "../core/money";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
-import { numbers } from "./relationships";
+import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
@@ -246,24 +246,33 @@ const changeStep = (store: Store, id: string, fields: Record<string, Json | unde
   const before = Object.fromEntries(Object.keys(fields).map((key) => [key, was[key]]));
   return { run: () => store.change(id, fields), undo: () => { store.change(id, before); } };
 };
+/** A line's `notWith` with `id` added (`true`) or taken out; an empty list is no list. */
+const notWith = (txn: Value | undefined, id: string, add: boolean): string[] | undefined => {
+  const had = Array.isArray(txn?.notWith) ? txn.notWith.filter((n): n is string => typeof n === "string") : [];
+  const next = add ? [...new Set([...had, id])].sort() : had.filter((n) => n !== id);
+  return next.length ? next : undefined;
+};
+
 /**
  * The person's answer to two lines `unsureMoves` offers. Yes: one move, each keeps the other's id (as `pairSavedMoves`
- * writes them). No: neither is offered or paired again (`unpaired`, as "these are two separate transactions" leaves
- * them). Only a pair offered now: one already answered, or no longer free, is `invalid`.
+ * writes them). No: these two are not one move, each names the other in `notWith`; either may still pair with another
+ * line, a later statement's too (C46). Only a pair offered now: one already answered, or no longer free, is `invalid`.
  */
 export function answerMove(store: Store, out: string, into: string, same: boolean): Whole {
   if (!unsureMoves(store).some((pair) => pair.out === out && pair.in === into)) return { ok: false, why: "invalid" };
-  return whole(same ? [changeStep(store, out, { pair: into }), changeStep(store, into, { pair: out })] : [changeStep(store, out, { unpaired: true }), changeStep(store, into, { unpaired: true })]);
+  return whole(same ? [changeStep(store, out, { pair: into }), changeStep(store, into, { pair: out })]
+    : [changeStep(store, out, { notWith: notWith(store.get(out), into, true) }), changeStep(store, into, { notWith: notWith(store.get(into), out, true) })]);
 }
 
-/** Reject a move, or undo that rejection while both lines are still free. */
+/** Keep apart a pair ("these are two separate transactions"), or undo that while both lines are still free. */
 export function setUnpaired(store: Store, id: string, other: string, reject: boolean): Whole {
   const steps: Step[] = [];
   for (const [line, partner] of [[id, other], [other, id]] as const) {
     const txn = store.get(line);
     if (!txn || store.kind(line) !== "txn" || line === partner) return { ok: false, why: "invalid" };
-    if (reject ? txn.pair !== partner : txn.pair !== undefined || !txn.unpaired || txn.splits !== undefined) return { ok: false, why: "invalid" };
-    steps.push(changeStep(store, line, { pair: reject ? undefined : partner, unpaired: reject ? true : undefined }));
+    const apart = Array.isArray(txn.notWith) && txn.notWith.includes(partner);
+    if (reject ? txn.pair !== partner : txn.pair !== undefined || !apart || txn.splits !== undefined) return { ok: false, why: "invalid" };
+    steps.push(changeStep(store, line, { pair: reject ? undefined : partner, notWith: notWith(txn, partner, reject) }));
   }
   return whole(steps);
 }
@@ -346,9 +355,11 @@ function moveInto(store: Store, keep: string, others: readonly string[]): Whole 
   for (const t of storedTxns(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
   for (const r of imports(store)) if (gone.has(r.account)) steps.push(changeStep(store, r.id, { account: keep }));
   for (const kind of ["goal", "rule"]) for (const v of store.list(kind)) if (typeof v.account === "string" && gone.has(v.account)) steps.push(changeStep(store, v.id, { account: keep }));
-  // (the layout a CSV was read with stays known, when only one of the others had it)
+  // (the layout a CSV was read with stays known, when only one of the others had it; every other one, in `layouts`)
   const layout = store.get(keep)?.layout === undefined ? others.map((id) => store.get(id)?.layout).find((kept) => kept !== undefined) : undefined;
   if (layout !== undefined) steps.push(changeStep(store, keep, { layout }));
+  const layouts = layoutsOf(layout ?? store.get(keep)?.layout, [store.get(keep), ...others.map((id) => store.get(id))]);
+  if (JSON.stringify(layouts ?? []) !== JSON.stringify(store.get(keep)?.layouts ?? [])) steps.push(changeStep(store, keep, { layouts }));
   const kept = store.get(keep);
   const had = new Set(numbers(kept).filter((n) => n !== kept?.last4));
   const also = new Set(had);

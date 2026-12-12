@@ -5,7 +5,7 @@ import { overviewOf } from "../src/app/overview";
 import { openLedger, reconcileRelationships } from "../src/app/relationships";
 import { classify } from "../src/core/classify";
 import { accounts, bookOf, BOOK, groupOf, imports, preview, save, txns, unsureMoves } from "../src/app/ledger";
-import { answerMove, choose, joinAccounts, renameAccount } from "../src/app/transactions";
+import { answerMove, choose, joinAccounts, renameAccount, setUnpaired } from "../src/app/transactions";
 import { whose } from "../src/app/whose";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
@@ -205,7 +205,7 @@ test("a filed investment is not offered", async () => {
   assert.equal(unsureMoves(s).length, 0);
 });
 
-test("rejecting one candidate leaves a later true match eligible", { todo: "accepted, C45" }, async () => {
+test("rejecting one candidate leaves a later true match eligible", async () => {
   const { s, a, b } = await setup();
   assert.ok(answerMove(s, a.id, b.id, false).ok);
   assert.deepEqual(unsureMoves(s), []);
@@ -213,7 +213,7 @@ test("rejecting one candidate leaves a later true match eligible", { todo: "acce
   assert.equal(s.get(a.id)?.pair, c.id);
 });
 
-test("a second CSV layout stays recognisable", { todo: "accepted, C45" }, async () => {
+test("a second CSV layout stays recognisable", async () => {
   const { s, a, b } = await setup();
   const layout: CsvLayout = { delimiter: ",", width: 3, header: true, names: ["Day", "Amount", "Memo"],
     date: 0, dateStyle: "YMD", description: [2], decimal: ".", amount: { kind: "signed", columns: [{ column: 1 }], out: "minus" } };
@@ -223,6 +223,49 @@ test("a second CSV layout stays recognisable", { todo: "accepted, C45" }, async 
   const f = file("2222", 90, "CAFE");
   delete f.account.last4;
   assert.equal(whose(s, f, layout).to, "existing");
+});
+
+// C46: the two above were C45's accepted notes; fixed here, with these around them.
+test("no names the other line on both; a pair kept apart and undone is one again; an old vault's line stays out", async () => {
+  const { s, a, b } = await setup();
+  assert.ok(answerMove(s, a.id, b.id, false).ok);
+  assert.deepEqual([s.get(a.id)?.notWith, s.get(b.id)?.notWith, s.get(a.id)?.unpaired], [[b.id], [a.id], undefined]);
+  assert.deepEqual(unsureMoves(s), []);
+  // a pair, kept apart from the ledger, then put back
+  const c = add(s, file("3333", 500, "TRANSFER FROM LAKE"));
+  assert.equal(s.get(a.id)?.pair, c.id);
+  assert.ok(setUnpaired(s, a.id, c.id, true).ok);
+  assert.deepEqual([s.get(a.id)?.pair, s.get(a.id)?.notWith, s.get(c.id)?.notWith], [undefined, [b.id, c.id].sort(), [a.id]]);
+  assert.ok(setUnpaired(s, a.id, c.id, false).ok);
+  assert.deepEqual([s.get(a.id)?.pair, s.get(a.id)?.notWith, s.get(c.id)?.notWith], [c.id, [b.id], undefined]);
+  // a line an older version kept apart (unpaired) is never offered, even with a worded partner
+  const old = await setup();
+  assert.ok(old.s.change(old.a.id, { unpaired: true }).ok);
+  add(old.s, file("3333", 500, "TRANSFER FROM LAKE"));
+  assert.equal(old.s.get(old.a.id)?.pair, undefined);
+  assert.deepEqual(unsureMoves(old.s), []);
+});
+
+test("two devices put two accounts with their own layouts into one: after a sync it knows all three", async () => {
+  const { s, other, a, b, sync } = await devices();
+  const shape = (names: string[]): CsvLayout => ({ delimiter: ",", width: 3, header: true, names, date: 0, dateStyle: "YMD", description: [2], decimal: ".", amount: { kind: "signed", columns: [{ column: 1 }], out: "minus" } });
+  assert.ok(s.change(a.account, { layout: shape(["Date", "Value", "Memo"]) }).ok);
+  assert.ok(s.change(b.account, { layout: shape(["Day", "Amount", "Memo"]) }).ok);
+  const third = add(other, file("3333", 70, "CAFE"));
+  assert.ok(other.change(third.account, { layout: shape(["Posted", "Sum", "Text"]) }).ok);
+  await sync();
+  assert.ok(joinAccounts(s, a.account, b.account).ok);
+  assert.ok(joinAccounts(other, a.account, third.account).ok);
+  await sync();
+  for (const device of [s, other]) {
+    const kept = (device.get(a.account)?.layouts ?? []) as CsvLayout[];
+    assert.deepEqual(kept.map((l) => (l.names ?? []).join("/")).sort(), ["Day/Amount/Memo", "Posted/Sum/Text"]);
+    for (const names of [["Date", "Value", "Memo"], ["Day", "Amount", "Memo"], ["Posted", "Sum", "Text"]]) {
+      const f = file("9999", 90, "CAFE");
+      delete f.account.last4;
+      assert.equal(whose(device, f, shape(names)).to, "existing", names.join("/"));
+    }
+  }
 });
 
 // Count date accesses separately so the regression check does not depend on CPU speed.
