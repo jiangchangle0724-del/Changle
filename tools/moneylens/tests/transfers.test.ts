@@ -81,3 +81,38 @@ test("each line is used once: sure pairs first, then the closest days", () => {
   );
   assert.deepEqual(shuffled, pairs);
 });
+
+// DeepSeek's review of the pairing (2026-12-12): the cases it raised, as decided.
+test("a payment's words alone pair surely only into a card: elsewhere it is asked", () => {
+  // a bill paid from chequing and pay into savings, the same amount two days apart: two things, so the person is asked
+  assert.deepEqual(pairMoves([leg("a", "chq", "2026-10-20", -50000, "PHONE CO PAYMENT"), leg("b", "sav", "2026-10-22", 50000, "PAYROLL PAYMENT")], accounts),
+    [{ out: "a", in: "b", days: 2, kind: "transfer", sure: false }]);
+  // the bank's own types: XFER on both is sure, PAYMENT on both between those two is asked
+  assert.equal(pairMoves([leg("a", "chq", "2026-10-20", -50000, "MISC", { type: "XFER" }), leg("b", "sav", "2026-10-20", 50000, "MISC", { type: "XFER" })], accounts)[0]!.sure, true);
+  assert.equal(pairMoves([leg("a", "chq", "2026-10-20", -50000, "MISC", { type: "PAYMENT" }), leg("b", "sav", "2026-10-20", 50000, "MISC", { type: "PAYMENT" })], accounts)[0]!.sure, false);
+  // into a card, a payment's words are enough
+  assert.deepEqual(pairMoves([leg("c", "chq", "2026-10-22", -35025, "ONLINE PAYMENT"), leg("d", "visa", "2026-10-22", 35025, "PAYMENT RECEIVED")], accounts),
+    [{ out: "c", in: "d", days: 0, kind: "card-payment", sure: true }]);
+});
+
+test("money out of a card into chequing is a transfer, not a card payment", () => {
+  assert.deepEqual(pairMoves([leg("a", "visa", "2026-10-20", -20000, "TRANSFER TO CHEQUING"), leg("b", "chq", "2026-10-20", 20000, "TRANSFER FROM VISA")], accounts),
+    [{ out: "a", in: "b", days: 0, kind: "transfer", sure: true }]);
+});
+
+test("the window: five days pairs, across a month's end too; six does not", () => {
+  assert.equal(pairMoves([leg("a", "chq", "2026-10-29", -100, "TRANSFER"), leg("b", "sav", "2026-11-03", 100, "TRANSFER")], accounts)[0]!.days, 5);
+  assert.deepEqual(pairMoves([leg("a", "chq", "2026-10-29", -100, "TRANSFER"), leg("b", "sav", "2026-11-04", 100, "TRANSFER")], accounts), []);
+  // the incoming line may come first
+  assert.equal(pairMoves([leg("a", "chq", "2026-11-03", -100, "TRANSFER"), leg("b", "sav", "2026-10-29", 100, "TRANSFER")], accounts)[0]!.days, 5);
+});
+
+test("closest days first, kept so even where another choice would pair more", () => {
+  const four = [
+    leg("o1", "chq", "2026-01-05", -10000, "TRANSFER"), leg("o2", "sav", "2026-01-01", -10000, "TRANSFER"),
+    leg("i1", "visa", "2026-01-05", 10000, "TRANSFER"), leg("i2", "usd" as "chq", "2026-01-07", 10000, "TRANSFER"),
+  ];
+  // (o2 and i2 are six days apart; i2 is in another chequing account of the same currency for this case)
+  const local = { ...accounts, usd: { kind: "chequing", currency: "CAD" } } as const;
+  assert.deepEqual(pairMoves(four, local).map((p) => `${p.out}-${p.in}`), ["o1-i1"]);
+});
