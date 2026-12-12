@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
-import { BAR_R, FACE, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Parts, type Pass, type Rig, type Wardrobe } from "./figure";
+import { BAR_R, FACE, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, FALL_LAND_S, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Parts, type Pass, type Rig, type Wardrobe } from "./figure";
 
 /**
  * The limbo stage in 3D: two stands with a peg for every bar, the striped bar glowing in the game's
@@ -123,6 +123,8 @@ type Figure = {
   pass: Pass | null;
   /** jogging back round the stand for the next bar: since when, from where */
   back: { at: number; x: number; z: number } | null;
+  /** gone over backwards and hit the floor (the thud has been felt) */
+  landed?: boolean;
   /** which way it faces now (FACE, but for the jog back) */
   yaw: number;
 };
@@ -595,6 +597,16 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       } else {
         advance(f.cur, f.state, since, t, f.phase, f.pass, dt);
         at = standAt(f.cur, f.slot, f.depth);
+        // (going over backwards, a twist on the way down; and when the back hits the floor, a puff of dust and a jolt)
+        if (f.state.pose === "fall") {
+          facing = FACE + fallTurn(since);
+          if (!f.landed && since >= FALL_LAND_S) {
+            f.landed = true;
+            if (!reduced) shakeTrauma = Math.max(shakeTrauma, 0.32);
+            tmp.set(at.x, 0.04, at.z);
+            burst(tmp, palette.haze, 12, 0.55, 0.7, 0.75);
+          }
+        }
       }
       // (turning the short way round)
       f.yaw += Math.atan2(Math.sin(facing - f.yaw), Math.cos(facing - f.yaw)) * (1 - Math.exp(-14 * dt));
@@ -605,7 +617,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       const tremor = strain ? strain * strain * (Math.sin(t * 44 + f.phase) * 0.6 + Math.sin(t * 31 + f.phase * 1.7) * 0.4) : 0;
       applyJoints(f.rig, f.cur, breath, tremor);
       f.rig.root.position.set(at.x, 0, at.z);
-      if (f.tag) f.tag.position.set(0, f.rig.pelvis.position.y + 0.98 + Math.min(0, 0.3 + f.cur.chestX) * 0.25, Math.min(0, f.cur.chestX) * 0.4);
+      if (f.tag) {
+        // over the head; lying flat on the back (gone over backwards), low over the chest instead of
+        // floating where a head would be if they were up (by how far the pelvis has tipped: a deep lean tips it 20°, lying 72°)
+        const flat = Math.max(0, Math.min(1, (-f.cur.pelvisX - 25 * RAD) / (47 * RAD)));
+        const y = f.rig.pelvis.position.y + 0.98 + Math.min(0, 0.3 + f.cur.chestX) * 0.25;
+        const z = Math.min(0, f.cur.chestX) * 0.4;
+        f.tag.position.set(0, y + (0.6 - y) * flat, z + (-0.42 - z) * flat);
+      }
     }
 
     stepSparks(dt);
@@ -691,6 +710,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       f.state = st;
       if (st.pose === was) return;
       f.since = t;
+      f.landed = false;
       if (was === "fail") restore();
       if (was === "pass") goBack(f, t);
       if (st.pose !== "idle" && st.pose !== "lean") f.back = null;

@@ -577,6 +577,8 @@ export type LimboView = {
   alive: string[];
   passed: string[];
   failed: string[];
+  /** who, of the failed, leaned much too far past the bar and went over backwards (a rooms server from before 2026-12-12 sends none) */
+  fell?: string[];
   out: string[];
   best: Record<string, number>;
   /** everyone's lean right now, this bar (degrees; a phone sends it a few times a second; none in blind lean) */

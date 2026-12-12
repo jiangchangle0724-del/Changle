@@ -9,7 +9,8 @@ import { speaker, type Lang, type Line } from "./voice";
  * The coach: what the phone says to someone who can't see it. It's on their chest, screen out, so
  * everything the gauge shows is also heard, in time with the music:
  * - two notes falling: lean back more (the bar is lower than you are)
- * - two notes rising: come up a bit (a moving bar has gone back up)
+ * - two notes rising: come up a bit (a moving bar has gone back up; or, at any other bar, you are
+ *   leaning much further than it asks and about to go over backwards)
  * - the same, quiet and on the beat: you're still with a moving bar but drifting to its edge
  *   (the warning comes before the grace clock, so there is time to move)
  * - a tick on the beat: you're there; with a moving bar, you're with it
@@ -55,6 +56,8 @@ export type Measure = {
   /** at the bar, and tilted enough, as the measuring hook judges them (with a little give once there, measure.ts); without them, the lean and tilt are compared as they stand */
   over?: boolean;
   sideOver?: boolean;
+  /** how near the bar's fall line the lean is (0: not near, 1: at it; measure.ts `nearFall`) */
+  danger?: number;
 };
 
 /** What to say to someone at this kind of bar, from what the phone measures. */
@@ -76,6 +79,8 @@ function coachingOf(kind: LimboKind, m: Measure): Coaching {
     return { say: d < 0 ? "down" : "up", urgency: Math.max(m.lost ?? 0, far(Math.abs(d) - FOLLOW_DEG, 30)), hold: 0, wobbleAt: 0 };
   }
   const wobbleAt = m.wobbleAt ?? 0;
+  // much too far back: called back up, the nearer the fall the harder (they're still under the bar, so the hold still hums)
+  if ((m.danger ?? 0) > 0) return { say: "up", urgency: m.danger ?? 0, hold: m.hold ?? 0, wobbleAt };
   if (!(m.over ?? m.lean >= m.target)) return { say: "down", urgency: far(m.target - m.lean, 40), hold: 0, wobbleAt };
   const side = m.side ?? 0;
   const want = m.want ?? 0;
