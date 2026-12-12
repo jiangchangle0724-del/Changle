@@ -598,7 +598,7 @@ export function fallHow(angle: number, zh: boolean) {
 export function bodyRules(zh: boolean) {
   return zh
     ? `别仰过头：仰过横杆 ${FALL_DEG}° 以上还不回来，就算往后摔倒，出局（量角器上红的那一段；跟着动的杆没有这条，横杆低到 ${90 - FALL_DEG}° 以后也没有）。快到的时候手机会喊你回来一点。倒数的时候站直：手机会记下你站直时的读数，超过 ${STAND_FREE}° 的部分不算，胸口本来就斜的人起步不占便宜。`
-    : `Don't overdo it: lean more than ${FALL_DEG}° past the bar and stay there, and you go over backwards and are out (the red end of the gauge; a moving bar has no such line, nor does a bar at ${90 - FALL_DEG}° or lower). The phone calls you back up as you get near. Stand straight during the count-in: the phone notes what it reads then, and anything over ${STAND_FREE}° doesn't count, so a sloping chest is no head start.`;
+    : `Don't overdo it: lean more than ${FALL_DEG}° past the bar and stay there, and you go over backwards and are out (the red end of the gauge; a moving bar has no such line, nor does a bar at ${90 - FALL_DEG}° or deeper). The phone calls you back up as you get near. Stand straight during the count-in: the phone notes what it reads then, and anything over ${STAND_FREE}° doesn't count, so a sloping chest is no head start.`;
 }
 
 /** The same in a line, for the steps before a game. */
