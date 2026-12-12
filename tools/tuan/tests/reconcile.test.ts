@@ -183,7 +183,7 @@ it.each([
   ["1-888-234-5678", null], ["v2.10", null], ["45", null], ["-$6.00", null],
   ["$-6.00", null], ["-6.00", null], ["($45.00)", null], ["(45.00)", null],
   ["-$6.00  $8,404.55", null], ["$45.00  $8,410.55", 4500], ["0.00 45.00", null],
-  ["$100,000.01 $1", null], ["$100,000", 10000000], ["12.30 balance $8", 800],
+  ["$100,000.01 $1", null], ["$100,000", 10000000], ["12.30 balance $8", 1230],
   ["12.30 $8", 800], ["=12.34|", 1234], ["12.34x", null],
 ] as const)("reads %s in cents", (line, cents) => {
   expect(amountOn(line)).toBe(cents);
@@ -224,7 +224,7 @@ it("reserves coded orders first and excludes paid ones from the sum", () => {
   ], [...orders, { ...orders[0], due: 1 }])).toEqual([
     { notice: 0, kind: "look", code: "P3N8WD", why: "only" },
     { notice: 1, kind: "already", code: "D5F9GH" },
-    { notice: 1, kind: "sure", code: "K7M2QX", together: 1 },
+    { notice: 1, kind: "look", why: "mixed", code: "K7M2QX", together: 1 },
   ]);
 });
 
@@ -246,4 +246,107 @@ it("reads a line only so far, so a paste without line breaks stays quick", () =>
   expect(notice).toMatchObject({ amount: 4500, codes: ["K7M2QX"] });
   expect(notice.name.length).toBeLessThanOrEqual(40);
   expect(Date.now() - started).toBeLessThan(1_000);
+});
+
+it.each([
+  ["2026/12/10 $ 45.00 P3N8WD", 4500],
+  ["604 555 2345 $ 45.00 P3N8WD", 4500],
+  ["Ref: 23456 $ 45.00 P3N8WD", 4500],
+  ["Received 45.00 CAD 2026-12-10 P3N8WD", 4500],
+  ["2026-12-10 $ 45.00 P3N8WD", 4500],
+  ["Received 45.00 Balance $80.00 P3N8WD", 4500],
+  ["Received 45.00 Fee $1.50 P3N8WD", 4500],
+  ["CAD 1 250,00 P3N8WD", 125000],
+  ["$1 250,00", 125000],
+  ["12:30 CAD", null],
+  ["$604-555-2345", null],
+  ["费用 = 1.50 Solde: 80,00 $", null],
+  ["2026-12-10,E-TRANSFER WANG LI,,45.00,1234.56", 4500],
+  ["12/10/2026,E-TFR RCV WANG LI,,45.00,1,234.56", 4500],
+  ["2026.12.10 $45.00", 4500],
+] as const)("reads only the deposit in %s", (line, cents) => {
+  expect(amountOn(line)).toBe(cents);
+});
+
+const unpaid: OpenOrder = { code: "P3N8WD", name: "Wang", due: 4500, state: "unpaid" };
+const second = { ...unpaid, code: "9X3E5R" };
+
+it("separates Alice's subject from Bob's payment", () => {
+  const rows = readNotices("INTERAC e-Transfer: Alice sent you $45.00\nBob sent you $80.00 P3N8WD", known);
+  expect(rows).toMatchObject([{ name: "Alice", amount: 4500 }, { name: "Bob", amount: 8000 }]);
+  expect(matchNotices(rows, [unpaid])).toMatchObject([{ kind: "none" }, { kind: "look", why: "amount" }]);
+});
+
+const gmail = `INTERAC e-Transfer: WANG LI sent you money.
+Inbox
+Interac e-Transfer <notify@payments.interac.ca>
+3:05 PM (2 hours ago)
+to me
+Hi STEVE,
+WANG LI sent you $45.00 (CAD).
+Message: P3N8WD
+Reference Number: CA1MPq9Rt8Wz`;
+
+it("keeps Gmail headers with the greeting and separates consecutive emails", () => {
+  expect(matchNotices(readNotices(gmail, known), [unpaid])).toMatchObject([{ kind: "sure" }]);
+  const next = gmail.replaceAll("WANG LI", "Bob").replace("$45", "$80")
+    .replace("P3N8WD", "9X3E5R").replace("CA1MPq9Rt8Wz", "ABC-123");
+  expect(readNotices(gmail + "\n" + next, known)).toMatchObject([
+    { name: "WANG LI", amount: 4500, codes: ["P3N8WD"], ref: "CA1MPq9Rt8Wz" },
+    { name: "Bob", amount: 8000, codes: ["9X3E5R"], ref: "ABC-123" },
+  ]);
+});
+
+it("uses the bank amount even when the memo matches the order", () => {
+  const rows = readNotices(`INTERAC e-Transfer: WANG LI sent you money.
+Date: today
+Hi STEVE,
+WANG LI sent you $80.00 (CAD).
+Message: P3N8WD $45.00`, known);
+  expect(rows).toMatchObject([{ amount: 8000, memo: "P3N8WD $45.00" }]);
+  expect(matchNotices(rows, [unpaid])).toMatchObject([{ kind: "look", why: "amount" }]);
+  expect(readNotices("$80\nMemo:\nP3N8WD $45", known)).toMatchObject([{ amount: 8000, codes: ["P3N8WD"] }]);
+});
+
+it("drops outgoing rows and their continuations", () => {
+  const rows = readNotices("$45.00 received from Alice\n-$45.00 P3N8WD\n9X3E5R", known);
+  expect(rows).toMatchObject([{ amount: 4500, codes: [] }]);
+  expect(matchNotices(rows, [unpaid])).toMatchObject([{ kind: "look", why: "only" }]);
+});
+
+it("excludes dashed references from codes", () => {
+  expect(readNotices("$45.00 Ref: ABC-P3N8WD", known)).toMatchObject([{ ref: "ABC-P3N8WD", codes: [] }]);
+});
+
+it("keeps conflicting amounts unresolved even if the first repeats", () => {
+  expect(readNotices("Hi Steve,\n$45\n$80\n$45 P3N8WD", known)).toMatchObject([{ amount: null }]);
+});
+
+const mixed = "$45.00 P3N8WD 9X3E5R";
+const review = { code: second.code, kind: "look", together: 1, why: "mixed" };
+it.each(["paid", "cancelled"] as const)("requires review alongside a %s order", state => {
+  expect(matchNotices(readNotices(mixed, known), [{ ...unpaid, state }, second])).toMatchObject([
+    { kind: state === "paid" ? "already" : "cancelled" }, review,
+  ]);
+});
+
+it("requires review alongside a claimed order and still claims the other order", () => {
+  const rows = readNotices("$45.00 P3N8WD\n" + mixed + "\n$45 9X3E5R", known);
+  expect(matchNotices(rows, [unpaid, second])).toMatchObject([
+    { kind: "sure" }, { kind: "twice" }, review, { kind: "twice" },
+  ]);
+});
+
+it("still matches the whole T2 French email", () => {
+  expect(matchNotices(readNotices(f3, known), orders)).toEqual([
+    { notice: 0, kind: "sure", code: "4M7T2B", together: 1 },
+  ]);
+});
+
+it.each(["Bob sent you $45", "Alice sent you $80"])("splits on a single conflict in %s", sentence => {
+  expect(readNotices("INTERAC e-Transfer: Alice sent you $45\n" + sentence, known)).toHaveLength(2);
+});
+
+it("starts another email after the payment sentence and its body", () => {
+  expect(readNotices("Alice sent you $45\nMessage: P3N8WD\nHi Steve,\n$45", known)).toHaveLength(2);
 });
