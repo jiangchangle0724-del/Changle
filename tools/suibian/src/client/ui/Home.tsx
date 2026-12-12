@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { t } from "../i18n";
+import { t, tx } from "../i18n";
+import { play } from "../motion";
 import { api } from "../net";
 import { identity, inWeChat, prefs } from "../prefs";
 import { update, useApp } from "../store";
-import type { OccasionId } from "../../engine";
+import { dayLabel, timeLabel } from "../when";
+import { CUISINES, NEIGHBOURHOODS, OCCASIONS, RANGES, intentAt, type Intent, type OccasionId } from "../../engine";
 import { Btn, DemoBanner, Dock, Message, TopBar } from "./common";
+import { SayIt, keepLikes } from "./SayIt";
 import { OccasionPicker } from "./OccasionPicker";
 import { WhenPicker } from "./WhenPicker";
 import { WhereFields, useWhere } from "./Where";
@@ -23,6 +26,47 @@ export function Home({ go }: { go: (path: string) => void }) {
   const [sure, setSure] = useState(false);
   const [at, setAt] = useState<number | null>(null);
   const [occasion, setOccasion] = useState<OccasionId>("casual");
+  // What the one-line start filled in last: those fields hop once, and its foods go to round 1.
+  const [lit, setLit] = useState<{ n: number; keys: string[] }>({ n: 0, keys: [] });
+  const [likes, setLikes] = useState<string[]>([]);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    for (const k of lit.keys) {
+      const el = card.current?.querySelector<HTMLElement>(`[data-say="${k}"]`);
+      if (el) play(el, "lit");
+    }
+  }, [lit]);
+
+  const fill = (i: Intent): string[] => {
+    const words: string[] = [];
+    const keys: string[] = [];
+    if (i.occasion) {
+      setOccasion(i.occasion);
+      words.push(tx(OCCASIONS[i.occasion]));
+      keys.push("occasion");
+    }
+    if (i.day !== undefined) {
+      const when = intentAt(i, Date.now());
+      setAt(when);
+      words.push(when === null ? t("whenNow") : `${dayLabel(when)} ${timeLabel(when)}`);
+      keys.push("when");
+    }
+    const hood = NEIGHBOURHOODS.find((n) => n.en === i.hood);
+    if (hood) {
+      where.pick(hood.en);
+      words.push(tx(hood));
+      keys.push("where");
+    }
+    if (i.range) {
+      where.setRange(i.range);
+      words.push(tx(RANGES[i.range]));
+      keys.push("range");
+    }
+    setLikes(i.likes ?? []);
+    for (const c of i.likes ?? []) words.push(tx(CUISINES[c]));
+    if (keys.length) setLit((l) => ({ n: l.n + 1, keys }));
+    return words;
+  };
 
   const create = async () => {
     const c = where.center();
@@ -32,7 +76,10 @@ export function Home({ go }: { go: (path: string) => void }) {
     prefs.start = { center: c, range };
     const res = await api<{ code?: string; error?: string }>("/api/rooms", { method: "POST", body: JSON.stringify({ cid: identity().cid, center: c, range, lang: prefs.lang, at, occasion }) });
     setBusy(false);
-    if (res.ok && res.data.code) return go(`/r/${res.data.code}`);
+    if (res.ok && res.data.code) {
+      keepLikes(likes);
+      return go(`/r/${res.data.code}`);
+    }
     setErr(res.data.error === "quota" ? t("quota") : res.data.error === "login" ? t("loginWhy") : t("offline"));
   };
 
@@ -67,7 +114,7 @@ export function Home({ go }: { go: (path: string) => void }) {
         </a>
       )}
 
-      <section class="card">
+      <section class="card" ref={card}>
         {mustLogin ? (
           <>
             <p class="muted small">{t("loginWhy")}</p>
@@ -75,13 +122,15 @@ export function Home({ go }: { go: (path: string) => void }) {
           </>
         ) : (
           <>
-            <div class="field">
+            {me?.ai && <SayIt fill={fill} />}
+            <div class="field" data-say="occasion">
               <span>{t("occasion")}</span>
               <OccasionPicker value={occasion} onChange={setOccasion} />
             </div>
-            <div class="field">
+            <div class="field" data-say="when">
               <span>{t("when")}</span>
-              <WhenPicker value={at} onChange={setAt} />
+              {/* Keyed by the fill: the picker reads a filled-in day and time afresh. */}
+              <WhenPicker key={lit.n} value={at} onChange={setAt} />
             </div>
             <WhereFields w={where} />
           </>

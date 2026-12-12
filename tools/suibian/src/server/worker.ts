@@ -23,6 +23,7 @@ import { Room, cleanRating, type RoomEnv, type RoomState, type Want } from "../r
 import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession } from "./auth";
 import { demoPlaces, detailsGoogle, keepAbout, searchGoogle } from "./places";
 import { placePhoto } from "./photo";
+import { INTENTS_PER_DAY, askClaude } from "./intent";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
@@ -35,6 +36,8 @@ export interface Env {
   SESSION_SECRET?: string;
   /** "1" only for local tests: allows /api/test/login. */
   ALLOW_TEST_SETTINGS?: string;
+  /** The one-line start (Claude Haiku). Without it the home page shows no box. */
+  ANTHROPIC_API_KEY?: string;
 }
 
 const ROOMS_PER_DAY = 10;
@@ -97,7 +100,7 @@ export default {
         const data = me ? await user(env, me.sub).me() : { card: null, last: null };
         // Cards saved before a field existed (e.g. typed items) come back filled in.
         const card = data.card ? cleanLimits(data.card) : null;
-        return json({ user: me ? { name: me.name } : null, loginEnabled: loginEnabled(env), demo: !usesGoogle(env), ...data, card });
+        return json({ user: me ? { name: me.name } : null, loginEnabled: loginEnabled(env), demo: !usesGoogle(env), ai: !!env.ANTHROPIC_API_KEY && loginEnabled(env), ...data, card });
       }
       if (!me) return json({ error: "login" }, 401);
       if (parts.length === 2 && req.method === "DELETE") {
@@ -113,6 +116,23 @@ export default {
         if (typeof body.name !== "string" || !/^\d{4}$/.test(body.code ?? "")) return json({ error: "bad" }, 400);
         await user(env, me.sub).setLast({ code: body.code!, name: body.name.slice(0, 80), at: Date.now() });
         return json({ ok: true });
+      }
+    }
+
+    // The one-line start: the line goes to Claude, the home page's choices come back.
+    if (parts[1] === "intent" && parts.length === 2 && req.method === "POST") {
+      // Each line costs a little money, so it needs an account to count against (no account, no AI).
+      if (!env.ANTHROPIC_API_KEY || !loginEnabled(env)) return json({ error: "off" }, 503);
+      if (!me) return json({ error: "login" }, 401);
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver" }).format(new Date());
+      if (!(await user(env, me.sub).take("intents", day, INTENTS_PER_DAY))) return json({ error: "quota" }, 429);
+      const body = (await req.json().catch(() => ({}))) as { text?: unknown };
+      if (typeof body.text !== "string" || !body.text.trim()) return json({ error: "bad" }, 400);
+      try {
+        return json({ intent: await askClaude(env.ANTHROPIC_API_KEY, body.text, Date.now()) });
+      } catch (e) {
+        console.error("intent", e instanceof Error ? e.message : e);
+        return json({ error: "missed" }, 502);
       }
     }
 
@@ -363,6 +383,15 @@ export class UserDO extends DurableObject<Env> {
 
   async setLast(last: Last) {
     await this.ctx.storage.put("last", last);
+  }
+
+  /** Count one more of something against today's limit. False when the limit is reached. */
+  async take(what: string, day: string, max: number): Promise<boolean> {
+    const q = (await this.ctx.storage.get<{ day: string; n: number }>(`take:${what}`)) ?? { day, n: 0 };
+    const n = q.day === day ? q.n : 0;
+    if (n >= max) return false;
+    await this.ctx.storage.put(`take:${what}`, { day, n: n + 1 });
+    return true;
   }
 
   /** Count a new room against today's limit. False when the limit is reached. */
