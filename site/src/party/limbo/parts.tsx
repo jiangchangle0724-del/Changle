@@ -5,7 +5,7 @@ import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, barAngleAt, classicBar, ty
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { degreesApart, leanAndSide, leanOf, upOf, useTilt } from "../sensors";
-import { atBar, atSide, holdAfter } from "./measure";
+import { FALL_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
 
 /** How long you hold the lean before it counts. */
 export const HOLD_MS = 1200;
@@ -107,8 +107,10 @@ export function LimboScene({ angle, level, side = 0, sway, children }: { angle: 
  * `band` (a moving bar), only within that many degrees of it either way; `over`, when given, says
  * instead (the measuring hooks know, with a little give once you're there). The bar underneath fills
  * with `hold` (0 to 1); `warn` turns it red, for a fill that's bad news. `note` replaces the line under it.
+ * `fall` is the bar's fall line (measure.ts): from there on the arc is red, and with `danger` (how
+ * near it the lean is, 0 to 1) the line under the gauge says to come back up.
  */
-export function LeanGauge({ lean, target, hold, band, warn, note, over: there }: { lean: number; target: number; hold: number; band?: number; warn?: boolean; note?: string; over?: boolean }) {
+export function LeanGauge({ lean, target, hold, band, warn, note, over: there, fall, danger = 0 }: { lean: number; target: number; hold: number; band?: number; warn?: boolean; note?: string; over?: boolean; fall?: number | null; danger?: number }) {
   const r = 110;
   const cx = 130;
   const cy = 130;
@@ -128,12 +130,16 @@ export function LeanGauge({ lean, target, hold, band, warn, note, over: there }:
   const [tx, ty] = pt(target, r + 22);
   const [nx, ny] = pt(shown, r - 26);
   const { lang } = useStore();
+  const zh = lang === "zh";
+  const far = danger > 0;
+  const line = typeof fall === "number" ? fall : null;
   return (
     // the targets are on the element too, for the browser checks' stand-in player (scripts/party_test.py)
-    <div className={`gauge ${over ? "is-over" : ""}`} data-target={target.toFixed(1)} data-band={band}>
+    <div className={`gauge ${over ? "is-over" : ""} ${far ? "is-far" : ""}`} data-target={target.toFixed(1)} data-band={band} data-fall={line ?? undefined}>
       <svg viewBox="0 0 260 150" aria-hidden="true">
         <path d={arc(0, 90)} className="gauge-track" />
-        <path d={band === undefined ? arc(target, 90) : arc(Math.max(0, target - band), Math.min(90, target + band))} className="gauge-zone" />
+        <path d={band === undefined ? arc(target, line ?? 90) : arc(Math.max(0, target - band), Math.min(90, target + band))} className="gauge-zone" />
+        {line !== null && <path d={arc(line, 90)} className="gauge-danger" />}
         <path d={arc(0, shown)} className="gauge-fill" />
         <line x1={cx} y1={cy} x2={nx} y2={ny} className="gauge-needle" />
         <circle cx={cx} cy={cy} r="7" className="gauge-hub" />
@@ -145,14 +151,17 @@ export function LeanGauge({ lean, target, hold, band, warn, note, over: there }:
       <span className={`gauge-hold ${warn ? "is-warn" : ""}`} aria-hidden="true">
         <i style={{ width: `${Math.round(hold * 100)}%` }} />
       </span>
-      <span className="gauge-note">{note ?? (over ? (lang === "zh" ? "坚持住" : "Hold it") : lang === "zh" ? `往后仰到 ${target}°` : `Lean back to ${target}°`)}</span>
+      <span className="gauge-note">{far ? tooFarNote(zh) : note ?? (over ? (zh ? "坚持住" : "Hold it") : zh ? `往后仰到 ${target}°` : `Lean back to ${target}°`)}</span>
     </div>
   );
 }
 
-/** A hold in progress: whether the lean is at the bar (with hysteresis), how full the hold is, and the last reading's time. */
-type Run = { at: boolean; h: number; t: number };
-const fresh = (): Run => ({ at: false, h: 0, t: 0 });
+/** Under the gauge, getting near the fall line. */
+const tooFarNote = (zh: boolean) => (zh ? "回来一点，再仰就摔了" : "Come up a bit: any further and you fall");
+
+/** A hold in progress: whether the lean is at the bar (with hysteresis), how full the hold is, the last reading's time, and how long the lean has been past the bar's fall line (ms). */
+type Run = { at: boolean; h: number; t: number; past: number };
+const fresh = (): Run => ({ at: false, h: 0, t: 0, past: 0 });
 /** The time since the last reading, for the hold's clock (a stalled sensor doesn't count up). */
 function stepOf(r: Run, t: number) {
   const dt = r.t ? Math.min(200, t - r.t) : 0;
@@ -161,12 +170,63 @@ function stepOf(r: Run, t: number) {
 }
 
 /**
+ * The player the phone is on, as far as measuring a lean goes: what it reads on them standing
+ * straight (`useStanding`; 0 for not known, and then a lean is the reading as it is), and what to do
+ * when they lean too far past the bar and go over backwards (without it, nobody falls).
+ */
+export type Body = { standing?: number; onFall?: (deg: number) => void };
+
+/**
+ * Standing straight, read while `watching` (the count-in before a bar: measure.ts `standingWatch`):
+ * what the phone reads on the player `who` before they lean, the lowest steady reading of all their
+ * count-ins. One phone passed round keeps one for each player. The readings are the sensor's own,
+ * not smoothed: smoothed, a phone being waved about can look steady for the moment it takes (one
+ * count-in in ten, in a simulation), and someone standing still reads steady either way. Standing
+ * straight there is no sideways tilt to speak of, so the lean is read off beta alone (`leanOf`) for
+ * every kind of bar. Returns it (0 until there is one) and `forget`, for a new game.
+ */
+export function useStanding(watching: boolean, who: string) {
+  const tilt = useTilt(watching);
+  const known = useRef<Record<string, number>>({});
+  const watch = useRef(standingWatch());
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (watching) watch.current = standingWatch();
+  }, [watching, who]);
+  useEffect(() => {
+    if (!watching || !tilt) return;
+    const steady = watch.current.add(leanOf(tilt.beta), performance.now());
+    if (steady === null) return;
+    const now = standingOf(known.current[who], steady);
+    if (now === known.current[who]) return;
+    known.current[who] = now;
+    redraw((k) => k + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tilt]);
+  const forget = useRef(() => {
+    known.current = {};
+  });
+  return { standing: known.current[who] ?? 0, forget: forget.current };
+}
+
+/** Under the gauge, when standing straight read more than counts: what it read and what it counts as. */
+export function StandingNote({ standing }: { standing: number }) {
+  const { lang } = useStore();
+  if (!(standing > STAND_FREE)) return null;
+  const read = Math.round(standing);
+  return <p className="hint lb-stood tabular">{lang === "zh" ? `站直时手机读 ${read}°，按 ${STAND_FREE}° 算` : `Standing straight read ${read}°: counted as ${STAND_FREE}°`}</p>;
+}
+
+/**
  * Watch the phone's lean while `on` (smoothed: see sensors.ts `smoother`); calls `onPass` once the
  * target has been held long enough. At the bar means at it with a little give (measure.ts), and the
- * hold fills there and drains away from it rather than starting over. Returns the live lean, the best
- * lean so far, whether you're at the bar, and how far through the hold we are (0 to 1).
+ * hold fills there and drains away from it rather than starting over. The lean is measured from the
+ * player standing straight (`body.standing`), and past the bar's fall line for FALL_MS it is
+ * `body.onFall` instead, once. Returns the live lean, the best lean so far, whether you're at the
+ * bar, how far through the hold we are (0 to 1), the fall line (null for none) and how near it the
+ * lean is (0 to 1).
  */
-export function useLean(on: boolean, target: number, onPass: (deg: number) => void) {
+export function useLean(on: boolean, target: number, onPass: (deg: number) => void, body: Body = {}) {
   const tilt = useTilt(on, true);
   const [best, setBest] = useState(0);
   const [hold, setHold] = useState(0);
@@ -175,6 +235,8 @@ export function useLean(on: boolean, target: number, onPass: (deg: number) => vo
   const done = useRef(false);
   const cb = useRef(onPass);
   cb.current = onPass;
+  const fell = useRef(body.onFall);
+  fell.current = body.onFall;
   useEffect(() => {
     if (!on) {
       setBest(0);
@@ -184,7 +246,7 @@ export function useLean(on: boolean, target: number, onPass: (deg: number) => vo
       done.current = false;
     }
   }, [on, target]);
-  const lean = tilt ? leanOf(tilt.beta) : 0;
+  const lean = tilt ? leanFrom(leanOf(tilt.beta), body.standing ?? 0) : 0;
   useEffect(() => {
     if (!on || done.current || !tilt) return;
     setBest((b) => Math.max(b, lean));
@@ -192,15 +254,20 @@ export function useLean(on: boolean, target: number, onPass: (deg: number) => vo
     const dt = stepOf(r, performance.now());
     r.at = atBar(r.at, lean, target);
     r.h = holdAfter(r.h, r.at, dt, HOLD_MS);
+    r.past = fell.current ? pastAfter(r.past, lean, target, dt) : 0;
     setOver(r.at);
     setHold(r.h);
     if (r.h >= 1) {
       done.current = true;
       cb.current(Math.round(lean));
+    } else if (r.past >= FALL_MS) {
+      done.current = true;
+      fell.current?.(Math.round(lean));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tilt]);
-  return { lean, best, hold, over, live: !!tilt };
+  const fall = body.onFall ? fallLine(target) : null;
+  return { lean, best, hold, over, fall, danger: fall === null ? 0 : nearFall(lean, target), live: !!tilt };
 }
 
 /** Hold steady: how far the phone may move, any way, from where the hold began before it counts as a wobble. */
@@ -216,9 +283,10 @@ export type PoseAsk = { target: number; side: number; holdMs: number; still: boo
  * or the hold starts again (and so it does when you leave the pose: that is the game); without it,
  * the hold fills in the pose and drains out of it. `onPass` gets the lean, once. Returns the live lean
  * and sideways tilt, the deepest lean so far, whether the lean and the tilt are there, how far through
- * the hold (0 to 1), and when the last wobble was (performance time, 0 for none).
+ * the hold (0 to 1), and when the last wobble was (performance time, 0 for none). `body` as in
+ * `useLean`: the lean is measured from standing straight, and too far past the bar is a fall.
  */
-export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void) {
+export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void, body: Body = {}) {
   const tilt = useTilt(on, true);
   const [best, setBest] = useState(0);
   const [hold, setHold] = useState(0);
@@ -230,6 +298,8 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
   const done = useRef(false);
   const cb = useRef(onPass);
   cb.current = onPass;
+  const fell = useRef(body.onFall);
+  fell.current = body.onFall;
   const { target, side, holdMs, still } = ask;
   useEffect(() => {
     if (!on) {
@@ -242,7 +312,8 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
       done.current = false;
     }
   }, [on, target, side, holdMs]);
-  const pose = tilt ? leanAndSide(tilt.beta, tilt.gamma) : { lean: 0, side: 0 };
+  const read = tilt ? leanAndSide(tilt.beta, tilt.gamma) : { lean: 0, side: 0 };
+  const pose = { lean: leanFrom(read.lean, body.standing ?? 0), side: read.side };
   useEffect(() => {
     if (!on || done.current || !tilt) return;
     setBest((b) => Math.max(b, pose.lean));
@@ -253,6 +324,13 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
     r.sideAt = atSide(r.sideAt, pose.side, side);
     setOver(r.at);
     setSideOver(r.sideAt);
+    // too far back for too long: over they go, whatever the hold was doing
+    r.past = fell.current ? pastAfter(r.past, pose.lean, target, dt) : 0;
+    if (r.past >= FALL_MS) {
+      done.current = true;
+      fell.current?.(Math.round(pose.lean));
+      return;
+    }
     if (!r.at || !r.sideAt) {
       if (still) {
         r.h = 0;
@@ -285,7 +363,8 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tilt]);
-  return { lean: pose.lean, side: pose.side, best, hold, over, sideOver, wobbleAt, live: !!tilt };
+  const fall = body.onFall ? fallLine(target) : null;
+  return { lean: pose.lean, side: pose.side, best, hold, over, sideOver, wobbleAt, fall, danger: fall === null ? 0 : nearFall(pose.lean, target), live: !!tilt };
 }
 
 /**
@@ -296,12 +375,15 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
  * went while you were with it. `startAt`
  * is on `clock` (online, the server's clock), so every phone judges against the bar every screen
  * shows. Returns where the bar is, the live lean, how close you are to losing it (0 to 1), and the
- * deepest you followed it.
+ * deepest you followed it. The lean is measured from the player standing straight (`standing`, as
+ * `useLean`'s); nobody falls here: straying too far from the bar either way already loses it.
  */
-export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: number, clock: () => number, onEnd: (kept: boolean, deg: number) => void) {
+export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: number, clock: () => number, onEnd: (kept: boolean, deg: number) => void, standing = 0) {
   const tilt = useTilt(on, true);
   const latest = useRef(tilt);
   latest.current = tilt;
+  const stood = useRef(standing);
+  stood.current = standing;
   const cb = useRef(onEnd);
   cb.current = onEnd;
   const [st, setSt] = useState({ at: angle, lean: 0, lost: 0, best: 0 });
@@ -318,7 +400,7 @@ export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: nu
       const ms = clock() - startAt;
       const at = barAngleAt(angle, b, ms);
       const r = latest.current;
-      const lean = r ? leanAndSide(r.beta, r.gamma).lean : 0;
+      const lean = r ? leanFrom(leanAndSide(r.beta, r.gamma).lean, stood.current) : 0;
       if (ms >= moveMs) {
         over = true;
         cb.current(true, Math.round(best));
@@ -359,7 +441,7 @@ export function SteadyMeter({ target, holdMs, pose }: { target: number; holdMs: 
   const left = secs(Math.max(0, 1 - pose.hold) * holdMs);
   const note =
     !pose.over ? (zh ? `往后仰到 ${target}°` : `Lean back to ${target}°`) : wobbled ? (zh ? "晃了，重来" : "You moved, start again") : zh ? `别动，还要 ${left} 秒` : `Hold still, ${left}s to go`;
-  return <LeanGauge lean={pose.lean} target={target} hold={pose.hold} note={note} over={pose.over} />;
+  return <LeanGauge lean={pose.lean} target={target} hold={pose.hold} note={note} over={pose.over} fall={pose.fall} danger={pose.danger} />;
 }
 
 /** Tilt through: how far you tilt to the side against what the bar asks (right is positive), on a level; `ok`, when given, says whether that's enough (with a little give once it is). */
@@ -399,7 +481,7 @@ export function TiltMeter({ target, side, pose }: { target: number; side: number
       : !pose.sideOver ? (zh ? `再往${right ? "右" : "左"}歪一点` : `Tilt ${right ? "right" : "left"} a bit more`) : zh ? "撑住" : "Hold it";
   return (
     <>
-      <LeanGauge lean={pose.lean} target={target} hold={pose.hold} note={note} over={pose.over} />
+      <LeanGauge lean={pose.lean} target={target} hold={pose.hold} note={note} over={pose.over} fall={pose.fall} danger={pose.danger} />
       <SideGauge side={pose.side} want={side} ok={pose.sideOver} />
     </>
   );
@@ -506,20 +588,37 @@ export function heardLine(kind: LimboKind, zh: boolean) {
 /** The coach in one line, for the steps before a game (whatever kind of bar comes). */
 export const heardShort = (zh: boolean) => (zh ? "看不见屏幕就听声音：两个音往下掉就再往后仰，往上走就回来一点，嗒嗒声就是到位了" : "Play by ear: two notes falling, lean back more; rising, come up a bit; a tick means you're there");
 
+/** This bar's fall line in a few words ("" for a bar that has none: one near flat, or a moving one). */
+export function fallHow(angle: number, zh: boolean) {
+  const line = fallLine(angle);
+  return line === null ? "" : zh ? `别仰过 ${line}°，会往后摔。` : ` Past ${line}° you fall over backwards.`;
+}
+
+/** The two rules about the body the phone is on, for the rules pages: too far is a fall, and standing straight is where a lean starts from. */
+export function bodyRules(zh: boolean) {
+  return zh
+    ? `别仰过头：仰过横杆 ${FALL_DEG}° 以上还不回来，就算往后摔倒，出局（量角器上红的那一段；跟着动的杆没有这条，横杆低到 ${90 - FALL_DEG}° 以后也没有）。快到的时候手机会喊你回来一点。倒数的时候站直：手机会记下你站直时的读数，超过 ${STAND_FREE}° 的部分不算，胸口本来就斜的人起步不占便宜。`
+    : `Don't overdo it: lean more than ${FALL_DEG}° past the bar and stay there, and you go over backwards and are out (the red end of the gauge; a moving bar has no such line, nor does a bar at ${90 - FALL_DEG}° or deeper). The phone calls you back up as you get near. Stand straight during the count-in: the phone notes what it reads then, and anything over ${STAND_FREE}° doesn't count, so a sloping chest is no head start.`;
+}
+
+/** The same in a line, for the steps before a game. */
+export const fallStep = (zh: boolean) => (zh ? `别仰过头：超过横杆 ${FALL_DEG}° 就往后摔，出局` : `Don't overdo it: ${FALL_DEG}° past the bar and you fall over backwards, out`);
+
 /** How to clear this bar, in a sentence or two; with `heard`, what this phone will say while you do (it measures and coaches). */
 export function barHow(bar: LimboBar, angle: number, zh: boolean, heard = true) {
   const phone = holdLine(zh);
   const ear = heard ? (zh ? "" : " ") + heardLine(bar.kind, zh) : "";
   const dir = bar.side > 0 ? (zh ? "右" : "right") : zh ? "左" : "left";
+  const far = fallHow(angle, zh);
   switch (bar.kind) {
     case "steady":
-      return phone + (zh ? `仰到 ${angle}° 以后一动不动撑住 ${secs(bar.hold)} 秒，一晃就重来。` : `Lean back to ${angle}°, then hold dead still for ${secs(bar.hold)} seconds. Any wobble starts it again.`) + ear;
+      return phone + (zh ? `仰到 ${angle}° 以后一动不动撑住 ${secs(bar.hold)} 秒，一晃就重来。` : `Lean back to ${angle}°, then hold dead still for ${secs(bar.hold)} seconds. Any wobble starts it again.`) + far + ear;
     case "moving":
       return phone + (zh ? `横杆在 ${angle - bar.swing}° 到 ${angle}° 之间上下浮动，跟着它。跟丢超过 3 秒就出局。` : `The bar floats between ${angle - bar.swing}° and ${angle}°: follow it. Lose it for over three seconds and you're out.`) + ear;
     case "tilt":
-      return phone + (zh ? `往后仰到 ${angle}°，同时往${dir}歪 ${Math.abs(bar.side)}°。` : `Lean back to ${angle}° and tilt ${dir} ${Math.abs(bar.side)}° at the same time.`) + ear;
+      return phone + (zh ? `往后仰到 ${angle}°，同时往${dir}歪 ${Math.abs(bar.side)}°。` : `Lean back to ${angle}° and tilt ${dir} ${Math.abs(bar.side)}° at the same time.`) + far + ear;
     default:
-      return phone + (zh ? `往后仰到 ${angle}°。` : `Lean back to ${angle}°.`) + ear;
+      return phone + (zh ? `往后仰到 ${angle}°。` : `Lean back to ${angle}°.`) + far + ear;
   }
 }
 
@@ -532,9 +631,10 @@ const BLIND_MIN_LEAN = 8;
  * Blind lean: watch the lean without showing it. Once it is past BLIND_MIN_LEAN and stays within
  * BLIND_STEADY_DEG of its average for BLIND_HOLD_MS, `onLock` gets that average, once. Returns how
  * far through the hold we are (0 to 1) and `lockNow`, which locks whatever the lean is when time
- * runs out (if it's a real lean). The live angle is never returned, so no screen can show it.
+ * runs out (if it's a real lean). The live angle is never returned, so no screen can show it. The
+ * lean is measured from the player standing straight (`standing`, as `useLean`'s).
  */
-export function useBlindLock(on: boolean, onLock: (deg: number) => void) {
+export function useBlindLock(on: boolean, onLock: (deg: number) => void, standing = 0) {
   const tilt = useTilt(on, true);
   const [steady, setSteady] = useState(0);
   const run = useRef<{ t0: number; sum: number; n: number } | null>(null);
@@ -548,7 +648,7 @@ export function useBlindLock(on: boolean, onLock: (deg: number) => void) {
       done.current = false;
     }
   }, [on]);
-  const lean = tilt ? leanOf(tilt.beta) : 0;
+  const lean = tilt ? leanFrom(leanOf(tilt.beta), standing) : 0;
   useEffect(() => {
     if (!on || done.current || !tilt) return;
     const t = performance.now();

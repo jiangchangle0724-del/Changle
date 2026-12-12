@@ -121,8 +121,12 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const lost = v.phase !== "result" ? [] : blind ? (inRound.current.length ? inRound.current.filter((id) => !v.alive.includes(id)) : v.out.filter((id) => v.locks[id] !== undefined)) : v.failed;
   const shown = v.phase === "result" ? [...v.alive, ...lost.filter((id) => !v.alive.includes(id))] : v.alive;
   const items = shown.map((id) => seat(id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => ({ seat: s, pose: blind && v.phase === "result" ? (lost.includes(s.id) ? ("fail" as const) : ("pass" as const)) : status(s.id) }));
+  // (林波舞对话, 2026-12-12) whoever leaned much too far past the bar went over backwards (the phones
+  // say so: `fell`, none from a rooms server before that): on the stage they fall on their back
+  // instead of walking into the bar, and the big words say so
+  const fell = blind ? [] : (v.fell ?? []);
   // the same stage as the phones: everyone leaning as their phone last said (blind lean: at the target)
-  const figures: StageFigure[] = items.map(({ seat: s, pose }) => ({ id: s.id, color: seatColor(s), name: name(s.id), pose: pose === "pass" || pose === "fail" || pose === "lean" ? pose : "idle", lean: !blind && v.phase === "go" && open ? v.leans?.[s.id] : undefined }));
+  const figures: StageFigure[] = items.map(({ seat: s, pose }) => ({ id: s.id, color: seatColor(s), name: name(s.id), pose: pose === "fail" && fell.includes(s.id) ? "fall" : pose === "pass" || pose === "fail" || pose === "lean" ? pose : "idle", lean: !blind && v.phase === "go" && open ? v.leans?.[s.id] : undefined }));
 
   // what the phones say once the round is settled (#141: nobody made it and nobody leaned, same bar)
   const again = !blind && v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id));
@@ -155,7 +159,9 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
                 : lost.length
                   ? moving
                     ? tx(`${names} 跟丢了`, `${names} lost it`)
-                    : tx(`${names} 没过`, `${names} didn't make it`)
+                    : lost.every((id) => fell.includes(id))
+                      ? tx(`${names} 仰过头，摔了`, `${names} leaned too far and fell`)
+                      : tx(`${names} 没过`, `${names} didn't make it`)
                   : slowest.length
                     ? tx(`全都过了！${joinNames(slowest.map((id) => name(id)), zh)} 最慢，出局`, `Everyone made it! ${joinNames(slowest.map((id) => name(id)), zh)} was slowest: out`)
                     : moving

@@ -2412,6 +2412,13 @@ html[data-turned="cw"] .ui-game-menu {
   stroke-width: 16;
   stroke-linecap: round;
 }
+/* past the bar's fall line (measure.ts): lean that far and stay there, and you go over backwards */
+.gauge-danger {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-danger) 45%, transparent);
+  stroke-width: 16;
+  stroke-linecap: round;
+}
 .gauge-fill {
   fill: none;
   stroke: var(--haze);
@@ -2421,6 +2428,10 @@ html[data-turned="cw"] .ui-game-menu {
 }
 .gauge.is-over .gauge-fill {
   stroke: var(--gel);
+}
+/* getting near that line: the lean and the line under it turn the colour of a miss */
+.gauge.is-far .gauge-fill {
+  stroke: color-mix(in oklab, var(--color-danger) 85%, var(--moon));
 }
 .gauge-needle {
   stroke: var(--moon);
@@ -2462,6 +2473,13 @@ html[data-turned="cw"] .ui-game-menu {
 }
 .gauge.is-over .gauge-note {
   color: var(--gel);
+}
+.gauge.is-far .gauge-note {
+  color: color-mix(in oklab, var(--color-danger) 85%, var(--moon));
+}
+/* what standing straight read, when that was more than counts */
+.lb-stood {
+  text-align: center;
 }
 /* blind lean: the target big, the lean never shown */
 .lb-blind {

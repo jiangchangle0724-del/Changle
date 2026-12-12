@@ -14,7 +14,7 @@ import { useSecondsLeft } from "../common";
 import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors";
 import { LIMBO_MODES, atFloor, blindError, classicBar } from "../../shared/engine/games/limbo";
 import { QUIET, coaching, useCoach } from "./coach";
-import { cheerFor, groanFor, preloadHype } from "./hype";
+import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
 import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
 import { usePortrait } from "./portrait";
 import {
@@ -23,17 +23,21 @@ import {
   HOLD_MS,
   LeanGauge,
   ModePicker,
+  StandingNote,
   SteadyMeter,
   TiltMeter,
   barHow,
   barTag,
   blindLine,
+  bodyRules,
+  fallStep,
   heardShort,
   modeName,
   useBlindLock,
   useFollow,
   useLean,
   usePose,
+  useStanding,
   variantSteps,
 } from "./parts";
 import { LimboStage, seatColor, type StageFigure } from "./Stage";
@@ -60,6 +64,9 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const alive = v.alive.includes(me);
   const passed = v.passed.includes(me);
   const failed = v.failed.includes(me);
+  // who leaned much too far and went over backwards (a rooms server from before that sends none)
+  const fell = v.fell ?? [];
+  const iFell = fell.includes(me);
   const locked = v.locked.includes(me);
   const open = useReached(v.phase === "go" ? v.startAt : null);
   // a moving bar stops before the round ends: then whoever kept up says so
@@ -110,8 +117,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   });
   useCue(failed, () => {
     sfx.sadTrombone(0.7);
-    haptic([60, 40, 60]);
-    window.setTimeout(() => groanFor(), 700);
+    haptic(iFell ? [90, 50, 60, 40, 60] : [60, 40, 60]);
+    window.setTimeout(() => (iFell ? groanForFall() : groanFor()), 700);
   });
   // the announcer's lines load once the music is on (the first shout shouldn't be late)
   useEffect(() => {
@@ -121,9 +128,17 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   // this phone measures its own player, whichever kind of bar it is
   const trying = !blind && v.phase === "go" && open && alive && !passed && !failed && sensors === "on";
   const pass = (deg: number) => g("pass", { deg });
-  const classic = useLean(trying && kind === "classic", v.angle, pass);
-  const pose = usePose(trying && (kind === "steady" || kind === "tilt"), { target: v.angle, side: kind === "tilt" ? bar.side : 0, holdMs: kind === "steady" ? bar.hold : HOLD_MS, still: kind === "steady" }, pass);
-  const follow = useFollow(trying && moving, v.angle, bar, v.startAt, now, (kept, deg) => g(kept ? "pass" : "fail", { deg }));
+  // the count-in is when they stand straight with the phone in place: what it reads then is where their lean starts from
+  const stood = useStanding(v.phase === "go" && !open && alive && !watching && sensors === "on", me);
+  const forget = stood.forget;
+  useEffect(() => {
+    if (v.phase === "ready") forget();
+  }, [v.phase, forget]);
+  // much too far past the bar: over backwards, and out (this phone says so, as it says a pass)
+  const body = { standing: stood.standing, onFall: (deg: number) => g("fail", { deg, fell: true }) };
+  const classic = useLean(trying && kind === "classic", v.angle, pass, body);
+  const pose = usePose(trying && (kind === "steady" || kind === "tilt"), { target: v.angle, side: kind === "tilt" ? bar.side : 0, holdMs: kind === "steady" ? bar.hold : HOLD_MS, still: kind === "steady" }, pass, body);
+  const follow = useFollow(trying && moving, v.angle, bar, v.startAt, now, (kept, deg) => g(kept ? "pass" : "fail", { deg }), stood.standing);
   const best = kind === "classic" ? classic.best : moving ? follow.best : pose.best;
   // the phone is on their chest: it says what the gauge shows
   useCoach(
@@ -131,10 +146,10 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     !trying
       ? QUIET
       : kind === "classic"
-        ? coaching("classic", { lean: classic.lean, target: v.angle, hold: classic.hold, over: classic.over })
+        ? coaching("classic", { lean: classic.lean, target: v.angle, hold: classic.hold, over: classic.over, danger: classic.danger })
         : moving
           ? coaching("moving", { lean: follow.lean, target: follow.at, lost: follow.lost })
-          : coaching(kind, { lean: pose.lean, target: v.angle, hold: pose.hold, side: pose.side, want: kind === "tilt" ? bar.side : 0, wobbleAt: pose.wobbleAt, over: pose.over, sideOver: pose.sideOver }),
+          : coaching(kind, { lean: pose.lean, target: v.angle, hold: pose.hold, side: pose.side, want: kind === "tilt" ? bar.side : 0, wobbleAt: pose.wobbleAt, over: pose.over, sideOver: pose.sideOver, danger: pose.danger }),
     grid,
     zh ? "zh" : "en",
   );
@@ -142,11 +157,15 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
 
   // blind lean: the phone locks the angle once you hold still, and never shows it before the round ends
   const leaningBlind = blind && v.phase === "go" && open && alive && !locked && sensors === "on";
-  const blindLock = useBlindLock(leaningBlind, (deg) => {
-    g("lock", { deg });
-    haptic([12, 30, 12]);
-    sfx.correct();
-  });
+  const blindLock = useBlindLock(
+    leaningBlind,
+    (deg) => {
+      g("lock", { deg });
+      haptic([12, 30, 12]);
+      sfx.correct();
+    },
+    stood.standing,
+  );
   // time nearly up and still not steady: lock where you are rather than not at all
   useEffect(() => {
     if (leaningBlind && timeLeft <= 1) blindLock.lockNow();
@@ -192,6 +211,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           ? "手机在胸前看不见屏幕，靠听：两个音往下掉是再往后仰，往上走是回来一点，嗒嗒声是到位了（跟着动的杆：跟住了），连着三下短响是再往旁边歪，撑住的时候嗡声往上升，升到头就过，低低一响是晃了。你离横杆远的时候音乐也会变小。盲仰什么都不提示。"
           : "The phone is on your chest, so you play by ear: two notes falling mean lean back more, rising means come up a bit, a tick means you're there (with a moving bar: with it), three quick clicks mean tilt further, and while you hold, a hum climbs until you're through; a low buzz means you moved. The music drops while you're off the bar. Blind lean says nothing."}
       </p>
+      <p>{bodyRules(zh)}</p>
       <p>
         {zh
           ? "主人开始前还可以选别的玩法。稳住：仰到位以后要一动不动撑住，一晃就重来，每杆要撑的时间更长。跟着动的杆：横杆上下浮动，要跟着它仰下去又回来，跟丢超过 3 秒就出局，每部手机上的横杆都在同一个位置。歪着过：除了往后仰，还要往左或往右歪到指定角度，每杆方向随机。派对：每杆随机一种。"
@@ -218,6 +238,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const tag = blind ? "" : barTag(bar, zh, v.mode === "party");
   const passWord = moving ? (zh ? "跟住了" : "Kept up") : zh ? "过了" : "Under";
   const failWord = moving ? (zh ? "跟丢了" : "Lost it") : zh ? "没过" : "Missed";
+  const fellWord = zh ? "摔了" : "Fell";
   const showBar = v.phase === "go" || v.phase === "result";
   // between bars the scene already shows the next bar's angle, and its variant isn't drawn yet:
   // the slant, the sway and the variant's name are for the bar being played
@@ -233,7 +254,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
         id,
         color: seatColor(seat(id)!),
         name: id === me ? (zh ? "你" : "You") : nameOf(id),
-        pose: st === "pass" ? "pass" : st === "fail" || st === "out" ? "fail" : v.phase === "go" && open ? "lean" : "idle",
+        pose: st === "pass" ? "pass" : st === "fail" || st === "out" ? (fell.includes(id) ? "fall" : "fail") : v.phase === "go" && open ? "lean" : "idle",
         lean: mine ? liveLean : !blind && v.phase === "go" && open ? v.leans?.[id] : undefined,
         side: mine && kind === "tilt" ? pose.side : undefined,
       };
@@ -289,6 +310,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                 <li>{zh ? "手机竖着贴在胸前，屏幕朝外，背面贴着胸口" : "Phone upright against your chest, screen facing out, its back against you"}</li>
                 <li>{zh ? "音乐一响，往后仰到要求的角度" : "When the music starts, lean back to the angle"}</li>
                 <li>{zh ? "坚持一秒多就算过，杆子会越来越低" : "Hold it for a second to pass. The bar keeps dropping."}</li>
+                <li>{fallStep(zh)}</li>
                 <li>{heardShort(zh)}</li>
               </ol>
             ) : (
@@ -297,6 +319,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                 {variantSteps(v.mode, zh).map((s) => (
                   <li key={s}>{s}</li>
                 ))}
+                {/* (a moving bar has no fall line: straying from it either way already loses it) */}
+                {v.mode !== "moving" && <li>{fallStep(zh)}</li>}
                 <li>{heardShort(zh)}</li>
               </ol>
             )}
@@ -340,6 +364,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
         {v.phase === "go" && !open && (
           <>
             <p className="lb-count tabular">{countdown}</p>
+            {/* (the phone reads them standing now: measure.ts `standingWatch`) */}
+            {alive && !watching && sensors === "on" && <p className="hint" style={{ textAlign: "center" }}>{zh ? "手机贴好胸口，站直" : "Phone on your chest, stand straight"}</p>}
             {/* what this bar asks, while there's a moment to read it */}
             {!blind && alive && kind !== "classic" && <p className="hint" style={{ textAlign: "center" }}>{barHow(bar, v.angle, zh, sensors === "on")}</p>}
           </>
@@ -352,7 +378,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
             ) : passed ? (
               <p className="lb-verdict is-pass">{passWord}</p>
             ) : failed ? (
-              <p className="lb-verdict is-fail">{failWord}</p>
+              <p className="lb-verdict is-fail">{iFell ? (zh ? "仰过头，摔了" : "Fell over backwards") : failWord}</p>
             ) : sensors === "on" ? (
               kind === "steady" ? (
                 <SteadyMeter target={v.angle} holdMs={bar.hold} pose={pose} />
@@ -361,7 +387,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
               ) : moving ? (
                 <FollowMeter follow={follow} />
               ) : (
-                <LeanGauge lean={classic.lean} target={v.angle} hold={classic.hold} over={classic.over} />
+                <LeanGauge lean={classic.lean} target={v.angle} hold={classic.hold} over={classic.over} fall={classic.fall} danger={classic.danger} />
               )
             ) : (
               // the phone is the judge; after a reload its sensor needs turning on again, from a tap
@@ -378,6 +404,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
               </>
             )}
             <p className="hint lb-time tabular">{moving && stopped ? (zh ? "横杆停了" : "The bar stopped") : zh ? `还剩 ${timeLeft} 秒` : `${timeLeft}s left`}</p>
+            {!passed && !failed && <StandingNote standing={stood.standing} />}
           </>
         )}
         {v.phase === "go" && open && !alive && (
@@ -397,7 +424,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                   <span className="lb-person-state">
                     {blind
                       ? st === "locked" ? (zh ? "锁定了" : "Locked") : st === "out" ? (zh ? "出局" : "Out") : st === "pass" ? (zh ? "留下" : "Stays") : zh ? "在仰" : "Leaning"
-                      : st === "pass" ? passWord : st === "fail" ? failWord : st === "out" ? (slowest(id) ? (zh ? "最慢，出局" : "Slowest, out") : zh ? "出局" : "Out") : moving ? (zh ? "在跟" : "Following") : zh ? "在仰" : "Leaning"}
+                      : st === "pass" ? passWord : st === "fail" ? (fell.includes(id) ? fellWord : failWord) : st === "out" ? (slowest(id) ? (zh ? "最慢，出局" : "Slowest, out") : zh ? "出局" : "Out") : moving ? (zh ? "在跟" : "Following") : zh ? "在仰" : "Leaning"}
                   </span>
                 </li>
               );
