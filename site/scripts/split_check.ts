@@ -35,6 +35,10 @@
  *                                           sprung back, thrown and gone (its back entry with it), pulled up, caught
  *                                           while it springs, a list scrolled down scrolls, a mouse by the handle,
  *                                           a tap on the handle, with less motion
+ *   npx tsx scripts/split_check.ts swipe    an expense's row slid aside (SwipeRow.tsx): once on a phone the top row shows
+ *                                           it slides; followed, thrown open, tapped shut; 删除 with 撤销, 再记一笔 (and
+ *                                           from 记一笔); one open at a time, closed by a scroll and by Esc; a drag
+ *                                           up and down scrolls; not from the screen's edge; a mouse; axe; less motion
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -72,7 +76,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "swipe"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5399,6 +5403,238 @@ async function sheeting() {
   await b.close();
 }
 
+// ---------- swipe: an expense's row slid aside ----------
+/** One finger on the screen through the browser's own input (a phone's touch screen). */
+const oneFinger = async (page: Page) => {
+  const cdp = await page.context().newCDPSession(page);
+  let at: [number, number] = [0, 0];
+  const send = (type: "touchStart" | "touchMove" | "touchEnd") => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at[0], y: at[1] }] });
+  return {
+    down: async (x: number, y: number) => {
+      at = [x, y];
+      await send("touchStart");
+    },
+    to: async (x: number, y: number, steps: number, ms: number) => {
+      const [x0, y0] = at;
+      for (let i = 1; i <= steps; i++) {
+        if (ms) await new Promise((r) => setTimeout(r, ms));
+        at = [x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps];
+        await send("touchMove");
+      }
+    },
+    up: () => send("touchEnd"),
+  };
+};
+/** How far across a row's face is shown. */
+const faceX = (el: Element) => {
+  const t = getComputedStyle(el).transform;
+  return t === "none" ? 0 : new DOMMatrix(t).m41;
+};
+
+async function swiping() {
+  if (!local) {
+    console.log("swipe: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh", "no-preference");
+  const pa = await open(a, true);
+  await start(pa, "左滑", ["阿甲", "阿乙"]);
+  for (const n of ["1200", "3400", "560", "780", "910", "2300"]) await spend(pa, n);
+  const rows = pa.locator(".split-swipe");
+  ok((await rows.count()) === 6, `six expenses, six rows that slide (${await rows.count()})`);
+  const face = (i: number) => rows.nth(i).locator(".split-swipe-face");
+  const xOf = (i: number) => face(i).evaluate(faceX);
+  const width = (await rows.nth(0).locator(".split-swipe-acts").evaluate((el) => (el as HTMLElement).offsetWidth)) as number;
+
+  // 1. once on a phone, the top row slides a little aside and back, to show it can (it already has, under the last 记一笔: shown again)
+  await pa.evaluate(`localStorage.removeItem("changle.split.swipeHint")`);
+  await pa.reload();
+  await rows.first().waitFor();
+  // (watched for two seconds, a frame at a time: how far aside it went)
+  const nudged = (await pa.evaluate(`new Promise((done) => { let least = 0; const t0 = performance.now(); const look = () => { const el = document.querySelector(".split-swipe-face"); const t = el ? getComputedStyle(el).transform : "none"; least = Math.min(least, t === "none" ? 0 : new DOMMatrix(t).m41); if (performance.now() - t0 < 2000) requestAnimationFrame(look); else done(least); }; look(); })`)) as number;
+  const after = await xOf(0);
+  const hinted = await pa.evaluate(`localStorage.getItem("changle.split.swipeHint")`);
+  ok(nudged < -5 && Math.abs(after) < 0.5 && hinted === "1", `the first time, the top row slides aside a little (${nudged.toFixed(0)}px) and back (${after.toFixed(1)}px), and the phone remembers it showed it`);
+  await pa.reload();
+  await rows.first().waitFor();
+  await wait(900);
+  ok(Math.abs(await xOf(0)) < 0.5, "...and not a second time");
+
+  const f = await oneFinger(pa);
+  // (a row in the middle of the screen, clear of the dock at its foot)
+  const boxOf = async (i: number, centre = true) => {
+    if (centre) {
+      await face(i).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await wait(250);
+    }
+    return (await face(i).boundingBox())!;
+  };
+
+  // 2. followed across, thrown open: the buttons in reach; the others behind closed rows out of reach
+  let b = await boxOf(1);
+  let [x, y] = [b.x + b.width - 40, b.y + b.height / 2];
+  await f.down(x, y);
+  await f.to(x - 60, y, 6, 16);
+  await wait(50);
+  const mid = await xOf(1);
+  ok(Math.abs(mid + 60) <= 1.5, `slid 60px toward the start, the row is 60px aside (${mid.toFixed(1)})`);
+  await f.to(x - 140, y, 2, 0);
+  await f.up();
+  await wait(600);
+  const opened = await xOf(1);
+  const reach = (await pa.evaluate(`[...document.querySelectorAll(".split-swipe-acts")].map((a) => !a.inert)`)) as boolean[];
+  ok(Math.abs(opened + width) < 0.5, `thrown, it opens: ${width}px aside, its buttons in sight (${opened.toFixed(1)})`);
+  ok(reach.filter(Boolean).length === 1 && reach[1], `...its buttons in reach, and only its (${JSON.stringify(reach)})`);
+  await pa.screenshot({ path: join(out, "swipe-open-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `a row open: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+
+  // 3. a tap on the open row closes it, and opens nothing. Right after the throw that opened it: a browser that saw the
+  // throw as its own would swallow this tap (the row holds the page still while it slides, so it doesn't)
+  await f.down(b.x + 100, y);
+  await wait(40);
+  await f.up();
+  await wait(600);
+  ok(Math.abs(await xOf(1)) < 0.5 && (await pa.locator(".split-keys").count()) === 0, "a tap on the open row: it closes, and 记一笔 doesn't open");
+
+  // 4. let go a little way across: back it goes; and the drag didn't open the expense
+  await f.down(x, y);
+  await f.to(x - 30, y, 3, 16);
+  await wait(120);
+  await f.up();
+  await wait(600);
+  ok(Math.abs(await xOf(1)) < 0.5 && (await pa.locator(".split-keys").count()) === 0, "slid 30px and put down: back it goes, and 记一笔 doesn't open");
+
+  // 5. one open at a time
+  await f.down(x, y);
+  await f.to(x - 150, y, 3, 0);
+  await f.up();
+  await wait(500);
+  const b2 = await boxOf(2, false);
+  await f.down(b2.x + b2.width - 40, b2.y + b2.height / 2);
+  await f.to(b2.x + b2.width - 190, b2.y + b2.height / 2, 3, 0);
+  await f.up();
+  await wait(600);
+  ok(Math.abs(await xOf(1)) < 0.5 && Math.abs((await xOf(2)) + width) < 0.5, "another row opened: the first one closed");
+
+  // 6. Esc closes it; and a scroll does
+  await pa.keyboard.press("Escape");
+  await wait(600);
+  ok(Math.abs(await xOf(2)) < 0.5, "Esc: it closes");
+  await f.down(b2.x + b2.width - 40, b2.y + b2.height / 2);
+  await f.to(b2.x + b2.width - 190, b2.y + b2.height / 2, 3, 0);
+  await f.up();
+  await wait(500);
+  await pa.evaluate("window.scrollBy(0, 30)");
+  await wait(600);
+  ok(Math.abs(await xOf(2)) < 0.5, "the page scrolled: it closes");
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await wait(300);
+
+  // 7. up and down on a row is the page's: the row stays where it is
+  b = await boxOf(3);
+  await f.down(b.x + 150, b.y + b.height / 2);
+  await f.to(b.x + 160, b.y + b.height / 2 - 120, 8, 16);
+  const still = await xOf(3);
+  await f.up();
+  await wait(300);
+  ok(Math.abs(still) < 0.5, `a drag up on a row: the row doesn't move (${still.toFixed(1)})`);
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await wait(300);
+
+  // 8. from the screen's edge: the phone's way back, not the row's
+  b = await boxOf(0);
+  const ex = Math.max(b.x + 2, 4);
+  await f.down(ex, b.y + b.height / 2);
+  await f.to(ex + 120, b.y + b.height / 2, 6, 16);
+  const edge = await xOf(0);
+  await f.up();
+  await wait(400);
+  ok(ex <= 24 && Math.abs(edge) < 0.5, `from the screen's edge (${ex.toFixed(0)}px in): the row doesn't move`);
+
+  // 9. 删除: gone at once, said with 撤销; 撤销 brings it back
+  const count = await rows.count();
+  b = await boxOf(0);
+  [x, y] = [b.x + b.width - 40, b.y + b.height / 2];
+  await f.down(x, y);
+  await f.to(x - 160, y, 3, 0);
+  await f.up();
+  await wait(500);
+  await rows.nth(0).locator(".split-swipe-act.is-delete").click();
+  await pa.locator(".ui-toast", { hasText: t("expenseDeleted") }).waitFor();
+  ok((await rows.count()) === count - 1, `删除: the row is gone at once (${count} → ${await rows.count()}), and 已删除 says so`);
+  await button(pa, "undo").click();
+  await pa.waitForFunction(`document.querySelectorAll(".split-swipe").length === ${count}`);
+  ok(true, "...and 撤销 brings it back");
+
+  // 10. 再记一笔: 记一笔 for a new one like it, today; saved, a row more
+  const amountWas = (await rows.nth(0).locator(".split-row-amount").innerText()).trim();
+  b = await boxOf(0);
+  [x, y] = [b.x + b.width - 40, b.y + b.height / 2];
+  await f.down(x, y);
+  await f.to(x - 160, y, 3, 0);
+  await f.up();
+  await wait(500);
+  await rows.nth(0).locator(".split-swipe-act.is-again").click();
+  await pa.locator(".split-keys").waitFor();
+  const amt = ((await amountShown(pa)) ?? "").trim();
+  const title = (await pa.locator(".split-bar-title").innerText()).trim();
+  ok(amt === amountWas && title === t("addExpense"), `再记一笔: 记一笔 for a new one, the same amount (${amt}, the row said ${amountWas}), titled ${title}`);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.waitForFunction(`document.querySelectorAll(".split-swipe").length === ${count + 1}`);
+  ok(true, "...saved: a row more");
+
+  // 11. 再记一笔 from 记一笔 too (an expense opened to change it)
+  await rows.nth(2).locator(".split-row").click();
+  await pa.locator(".split-keys").waitFor();
+  const changing = ((await amountShown(pa)) ?? "").trim();
+  await pa.getByRole("button", { name: t("again"), exact: true }).click();
+  await wait(300);
+  ok((await pa.locator(".split-bar-title").innerText()).trim() === t("addExpense") && ((await amountShown(pa)) ?? "").trim() === changing, "记一笔 changing one, 再记一笔: a new one like it, the same amount");
+  await pa.goBack();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+
+  // 12. a mouse drags it too, and the click that ends the drag opens nothing
+  b = await boxOf(1);
+  [x, y] = [b.x + b.width - 40, b.y + b.height / 2];
+  await pa.mouse.move(x, y);
+  await pa.mouse.down();
+  for (let i = 1; i <= 3; i++) await pa.mouse.move(x - i * 55, y);
+  await pa.mouse.up();
+  await wait(600);
+  const mx = await xOf(1);
+  const mk = await pa.locator(".split-keys").count();
+  ok(Math.abs(mx + width) < 0.5 && mk === 0, `a mouse drags it open (${mx.toFixed(1)}), and the click it ends with opens nothing (${mk ? "记一笔 opened" : "nothing opened"})`);
+  await pa.keyboard.press("Escape");
+  await wait(500);
+  await a.close();
+
+  // 13. with less motion: still in the finger; let go, simply open or shut
+  const c = await phone(390, 664, "zh", "reduce");
+  const pc = await open(c, true);
+  await start(pc, "少动", ["阿甲", "阿乙"]);
+  await spend(pc, "1200");
+  // (time for the top row to show it slides, were it to: with less motion it doesn't)
+  await wait(1200);
+  const g = await oneFinger(pc);
+  const fc = pc.locator(".split-swipe-face").first();
+  const bc = (await fc.boundingBox())!;
+  const [cx, cy] = [bc.x + bc.width - 40, bc.y + bc.height / 2];
+  await g.down(cx, cy);
+  await g.to(cx - 50, cy, 5, 16);
+  await wait(50);
+  const held = await fc.evaluate(faceX);
+  await g.to(cx - 160, cy, 2, 0);
+  await g.up();
+  await wait(50);
+  const at = await fc.evaluate(faceX);
+  ok(Math.abs(held + 50) <= 1.5 && Math.abs(at + width) < 0.5, `with less motion it still follows the finger (${held.toFixed(1)}), and let go it is simply open (${at.toFixed(1)} 50ms on)`);
+  ok((await pc.evaluate(`localStorage.getItem("changle.split.swipeHint")`)) === null, "...and with less motion, the top row never showed it slides");
+  await c.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -5425,6 +5661,7 @@ if (what === "all" || what === "review") await reviewing();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
 if (what === "all" || what === "sheet") await sheeting();
+if (what === "all" || what === "swipe") await swiping();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

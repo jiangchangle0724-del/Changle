@@ -27,6 +27,7 @@ import type { Account, AccountKind, CsvLayout, ImportRecord, ParsedLine, ParsedS
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
+import { reciprocal } from "./relationships";
 import { DICTIONARY } from "./dictionary";
 import { HINTS } from "./hints";
 
@@ -38,7 +39,7 @@ export const groupOf = (account: string): string => `t/${account}`;
 const isText = (x: unknown): x is string => typeof x === "string";
 const isDay = (x: unknown): boolean => isText(x) && /^\d{4}-\d{2}-\d{2}$/.test(x);
 const isKind = (x: unknown): x is AccountKind => x === "chequing" || x === "savings" || x === "credit";
-const isAccount = (v: Value): boolean => isKind(v.kind) && isText(v.currency) && isText(v.name);
+const isAccount = (v: Value): boolean => !v.mergedInto && isKind(v.kind) && isText(v.currency) && isText(v.name);
 const isTxn = (v: Value): boolean => isId(v.account) && isDay(v.posted) && Number.isSafeInteger(v.amount) && isText(v.description);
 const isImport = (v: Value): boolean => isId(v.account) && isText(v.parser) && isText(v.at) && Number.isSafeInteger(v.lines);
 const isRule = (v: Value): boolean => isText(v.category);
@@ -51,7 +52,11 @@ const read = <T>(store: Store, kind: string, fits: (v: Value) => boolean): T[] =
 export const accounts = (store: Store): Account[] => read<Account>(store, "account", isAccount);
 export const imports = (store: Store): ImportRecord[] => read<ImportRecord>(store, "import", isImport);
 /** Transactions, of one account or of all. In no particular order. */
-export const txns = (store: Store, account?: string): Txn[] => read<Txn>(store, "txn", isTxn).filter((t) => account === undefined || t.account === account);
+export const storedTxns = (store: Store, account?: string): Txn[] => read<Txn>(store, "txn", isTxn).filter((t) => account === undefined || t.account === account);
+
+/** Reads used for display and totals ignore stale links. Undo needs the original stored fields. */
+export const txns = (store: Store, account?: string): Txn[] => storedTxns(store, account)
+  .map(t => t.pair !== undefined && !reciprocal(store, t.id, t.pair) ? { ...t, pair: undefined } : t);
 
 /** When a rule was made, as a number to order by; one with no time, or one that is not a time, comes last. */
 export function madeAt(rule: Rule): number {
@@ -69,6 +74,7 @@ export function bookOf(store: Store): Book {
     dictionary: DICTIONARY,
     hints: HINTS,
     // (the credit cards kept, closed or not: a card's own line for a payment it received is told on them)
+    reciprocal: (id, partner) => reciprocal(store, id, partner),
     pairedAccount: (id) => {
       const account = store.get(id)?.account;
       return typeof account === "string" ? account : undefined;
@@ -160,7 +166,7 @@ export type Saved =
    * `nothing-new`: the account holds every line of the file already. `too-big`: something in the
    * file is larger than a record may be. Nothing was saved.
    */
-  | { ok: false; why: "another-account" | "wrong-account" | "nothing-new" | "too-big" };
+  | { ok: false; why: "another-account" | "changed-account" | "wrong-account" | "nothing-new" | "too-big" };
 
 const without = <T extends object>(x: T): Value => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as Value;
 
@@ -172,7 +178,8 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
   if (typeof choice.account === "string") {
     if (shown.account?.id !== choice.account) return { ok: false, why: "another-account" };
     const held = accounts(store).find((a) => a.id === choice.account);
-    if (!held || held.currency !== statement.account.currency) return { ok: false, why: "wrong-account" };
+    if (!held || held.closed || held.kind !== shown.account.kind || held.currency !== shown.account.currency) return { ok: false, why: "changed-account" };
+    if (held.currency !== statement.account.currency) return { ok: false, why: "wrong-account" };
     account = held;
   } else {
     // a new account has nothing in it: a preview made for an existing one would have marked lines as held
@@ -243,15 +250,17 @@ function movable(store: Store, worded: boolean): { free: Txn[]; open: Record<str
   const key = (t: Txn) => `${open[t.account]!.currency}|${Math.abs(t.amount)}`;
   const amounts = new Set(lines.filter((t) => looksLikeMove(t)).map(key));
   const book = bookOf(store);
-  const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
+
   const free = lines.filter((t) => {
     if (worded ? !looksLikeMove(t) : !amounts.has(key(t))) return false;
     const filed = classify(t, book);
     const theirs = filed.source === "user" || filed.source === "rule" || filed.source === "alias";
-    return !theirs || kinds.get(filed.category ?? "") === "transfer";
+    return !theirs || filed.category === "transfer" || filed.category === "card-payment";
   });
   return { free, open };
 }
+
+const offers = new WeakMap<Store, { values: Value[]; pairs: Pairing[] }>();
 
 /**
  * Two lines that could be one move, where only one reads like one (`pairMoves`, not `sure`): money out of one account and
@@ -259,6 +268,12 @@ function movable(store: Store, worded: boolean): { free: Txn[]; open: Record<str
  * Each line in one at most, the closest days first. Lines both worded like a move are paired at each import instead.
  */
 export function unsureMoves(store: Store): Pairing[] {
+  // Store replaces immutable values on edits. Compare identities even for same-size edits.
+  const values = store.everything().map(r => r.value);
+  const cached = offers.get(store);
+  if (cached && cached.values.length === values.length && values.every((v, i) => v === cached.values[i])) return cached.pairs;
   const { free, open } = movable(store, false);
-  return pairMoves(free, open).filter((pair) => !pair.sure);
+  const pairs = pairMoves(free, open).filter((pair) => !pair.sure);
+  offers.set(store, { values, pairs });
+  return pairs;
 }

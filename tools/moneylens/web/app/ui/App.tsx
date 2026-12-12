@@ -29,6 +29,7 @@ import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
 import { Budgets } from "./Budgets";
 import { Goals } from "./Goals";
+import { RulesNames } from "./RulesNames";
 import { Report } from "./Report";
 import { Dashboard } from "./Dashboard";
 
@@ -71,7 +72,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -214,6 +215,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "sort" && view.at === "open" && <Sort vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}

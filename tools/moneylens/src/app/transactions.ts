@@ -17,11 +17,12 @@ import { isDay, type Day } from "../core/dates";
 import { isMinor, total } from "../core/money";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
+import { numbers } from "./relationships";
 import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, groupOf, imports, madeAt, txns, unsureMoves } from "./ledger";
+import { accounts, BOOK, bookOf, groupOf, imports, madeAt, storedTxns, txns, unsureMoves } from "./ledger";
 
 /** A transaction as the screen shows it: with its account, and its category and where that came from. */
 export type Shown = { txn: Txn; account: Account; classified: Classified };
@@ -200,7 +201,7 @@ const valueOf = (record: object): Value => Object.fromEntries(Object.entries(rec
 
 /** The person's own split; changing it never changes the statement's line. */
 export function splitLine(store: Store, id: string, parts: readonly Part[] | null): Changed {
-  const txn = txns(store).find((t) => t.id === id);
+  const txn = storedTxns(store).find((t) => t.id === id);
   if (!txn) return { ok: false, why: "unknown" };
   if (txn.pair !== undefined) return { ok: false, why: "invalid" };
   if (parts !== null) {
@@ -269,7 +270,7 @@ export function setUnpaired(store: Store, id: string, other: string, reject: boo
 
 function removal(store: Store, removed: Txn[], records: ImportRecord[], eraseRecords = false): Whole {
   const ids = new Set(removed.map((t) => t.id));
-  const pairs = txns(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));
+  const pairs = storedTxns(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));
   const steps = pairs.map((t) => changeStep(store, t.id, { pair: undefined }));
   for (const r of records) {
     if (eraseRecords) {
@@ -288,7 +289,7 @@ function removal(store: Store, removed: Txn[], records: ImportRecord[], eraseRec
 }
 
 export function removeLine(store: Store, id: string): { ok: true; removed: Txn } | { ok: false; why: "unknown" | "invalid" } {
-  const txn = txns(store).find((t) => t.id === id);
+  const txn = storedTxns(store).find((t) => t.id === id);
   if (!txn) return { ok: false, why: "unknown" };
   if (txn.importId !== undefined || !removal(store, [txn], []).ok) return { ok: false, why: "invalid" };
   return { ok: true, removed: txn };
@@ -324,7 +325,7 @@ export function sameAccounts(store: Store): Account[][] {
 
 /**
  * Puts everything of `others` under `keep`: their lines, their imports, the goals in them and the rules that name them;
- * then takes the others out. Only accounts `sameAccounts` groups with `keep`. All of it or none of it. The lines keep
+ * then redirects the others. Only accounts `sameAccounts` groups with `keep`. All of it or none of it. The lines keep
  * their ids, so a move between two accounts stays paired; a statement that was imported into two of them now shows as
  * copies, which `twice` finds and `removeTwice` takes out.
  */
@@ -335,29 +336,25 @@ export function mergeAccounts(store: Store, keep: string, others: readonly strin
 }
 
 /**
- * Everything of `others` put under `keep`, then the others taken out, all of it or none of it (`mergeAccounts`,
+ * Everything of `others` put under `keep`, then the others redirected, all of it or none of it (`mergeAccounts`,
  * `joinAccounts`): their lines, imports, goals and rules, a CSV layout `keep` has none of, and the last four digits
  * they went by, which `keep` goes by too from then on (`also`): their next statements come to it (whose.ts).
  */
 function moveInto(store: Store, keep: string, others: readonly string[]): Whole {
   const gone = new Set(others);
   const steps: Step[] = [];
-  for (const t of txns(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
+  for (const t of storedTxns(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
   for (const r of imports(store)) if (gone.has(r.account)) steps.push(changeStep(store, r.id, { account: keep }));
   for (const kind of ["goal", "rule"]) for (const v of store.list(kind)) if (typeof v.account === "string" && gone.has(v.account)) steps.push(changeStep(store, v.id, { account: keep }));
   // (the layout a CSV was read with stays known, when only one of the others had it)
   const layout = store.get(keep)?.layout === undefined ? others.map((id) => store.get(id)?.layout).find((kept) => kept !== undefined) : undefined;
   if (layout !== undefined) steps.push(changeStep(store, keep, { layout }));
   const kept = store.get(keep);
-  const numbers = (value: Value | undefined): string[] => [value?.last4, ...(Array.isArray(value?.also) ? value!.also : [])].filter((n): n is string => typeof n === "string" && /^\d{1,4}$/.test(n));
   const had = new Set(numbers(kept).filter((n) => n !== kept?.last4));
   const also = new Set(had);
   for (const id of others) for (const n of numbers(store.get(id))) if (n !== kept?.last4) also.add(n);
   if (also.size > had.size) steps.push(changeStep(store, keep, { also: [...also].sort() }));
-  for (const id of others) {
-    const was = store.get(id)!;
-    steps.push({ run: () => store.remove(id), undo: () => { store.add("account", BOOK, was); } });
-  }
+  for (const id of others) steps.push(changeStep(store, id, { mergedInto: keep }));
   return whole(steps);
 }
 
@@ -383,7 +380,8 @@ export function joinable(store: Store, id: string): Account[] {
   const all = accounts(store);
   const account = all.find((a) => a.id === id);
   if (!account || account.closed) return [];
-  return all.filter((a) => a.id !== id && !a.closed && a.kind === account.kind && a.currency === account.currency).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const bank = (a: Account) => typeof a.institution === "string" ? plain(a.institution) : "";
+  return all.filter((a) => (!bank(account) || !bank(a) || bank(a) === bank(account)) && a.id !== id && !a.closed && a.kind === account.kind && a.currency === account.currency).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 /**
@@ -403,7 +401,7 @@ export function twice(store: Store, account?: string): { txn: Txn; account: Acco
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const history = new Map(imports(store).map((r) => [r.id, r]));
   const sets = new Map<string, Map<string, Txn[]>>();
-  for (const t of txns(store, account)) {
+  for (const t of storedTxns(store, account)) {
     if (!t.importId || !held.has(t.account)) continue;
     const key = JSON.stringify([t.account, t.posted, t.amount, t.description, t.memo ?? "", t.ref ?? ""]);
     if (!sets.has(key)) sets.set(key, new Map());
@@ -450,7 +448,7 @@ export function putBack(store: Store, removed: readonly Txn[], records: readonly
 export function removeImport(store: Store, importId: string): { ok: true; removed: Txn[]; record: ImportRecord } | { ok: false; why: "unknown" | "invalid" | "full" } {
   const record = imports(store).find((r) => r.id === importId);
   if (!record) return { ok: false, why: "unknown" };
-  const removed = txns(store).filter((t) => t.importId === importId);
+  const removed = storedTxns(store).filter((t) => t.importId === importId);
   const result = removal(store, removed, [record], true);
   return result.ok ? { ok: true, removed, record } : result;
 }

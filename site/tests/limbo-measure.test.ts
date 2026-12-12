@@ -14,7 +14,7 @@
  *  6. Too far: 20° past the bar is the fall line, 350 ms past it is a fall, a swing past and back
  *     isn't, the warning starts 14° past, and a bar within 20° of flat has no line.
  */
-import { atBar, atSide, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch } from "../src/party/limbo/measure";
+import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch } from "../src/party/limbo/measure";
 import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
 
 let failed = 0;
@@ -26,6 +26,19 @@ function ok(cond: unknown, msg: string) {
   }
 }
 const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
+
+// Moving-bar gap: time weighting rather than an average of tick values.
+{
+  let gap = { sum: 0, ms: 0 };
+  gap = followGapAfter(gap, undefined, 70, 500);
+  ok(gap.ms === 0 && gap.sum === 0, "no readings: no gap, rather than a lean of zero");
+  gap = followGapAfter(gap, 68, 70, 30);
+  gap = followGapAfter(gap, undefined, 75, 100);
+  gap = followGapAfter(gap, 80, 76, 90);
+  ok(gap.ms === 120 && close(gap.sum / gap.ms, 3.5), "uneven ticks: 2 degrees for 30 ms and 4 for 90 ms average 3.5, no-reading time skipped");
+  gap = followGapAfter(gap, 0, 90, 0);
+  ok(gap.ms === 120 && gap.sum === 420, "zero elapsed time adds no gap");
+}
 
 // 1. eulerOf is upOf backwards
 {
@@ -138,11 +151,11 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
 // 5. standing straight
 {
   // a count-in at 20 readings a second: `lean(ms)` is what the phone reads
-  const countIn = (lean: (ms: number) => number, ms = 2500) => {
+  const countIn = (lean: (ms: number) => number, ms = 2500, bowed: (ms: number) => boolean = () => false) => {
     const w = standingWatch();
     let known: number | undefined;
     for (let t = 0; t <= ms; t += 50) {
-      const steady = w.add(lean(t), 10_000 + t);
+      const steady = w.add(lean(t), 10_000 + t, bowed(t));
       if (steady !== null) known = standingOf(known, steady);
     }
     return known;
@@ -156,8 +169,13 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(countIn(() => 45) === undefined, "in the hand the whole time: nothing taken");
   const early = countIn((t) => (t < 1300 ? 12 : t < 1500 ? 12 + (t - 1300) / 20 : 22));
   ok(early !== undefined && close(early, 12), "standing at 12°, then leaning to 22° before the count is out: 12, the lowest");
-  const bow = countIn((t) => (t < 1000 ? 14 : 0));
-  ok(bow !== undefined && close(bow, 0), "a bow reads 0 and gets nothing taken off (which is what everyone had before)");
+  const upright = countIn((t) => (t < 1000 ? 14 : 0));
+  ok(upright !== undefined && close(upright, 0), "standing at 14°, then the phone dead upright (0°) for a while: 0, and nothing taken off");
+  const bow = countIn((t) => (t < 1000 ? 14 : 0), 2500, (t) => t >= 1000);
+  ok(bow !== undefined && close(bow, 14), "standing at 14°, then a bow (it reads 0° too): still 14, a bow isn't standing straight");
+  ok(countIn(() => 0, 2500, () => true) === undefined, "bowed the whole count-in: nothing known, nothing taken");
+  const back = countIn((t) => (t < 1500 ? 0 : 16), 2500, (t) => t < 1500);
+  ok(back !== undefined && close(back, 16), "a bow, then standing at 16°: 16, from a fresh steady stretch");
   ok(standingOf(undefined, 17) === 17 && standingOf(17, 12) === 12 && standingOf(12, 19) === 12, "over a game: the lowest steady reading of all the count-ins");
   // a stalled sensor: two readings half a second apart aren't a stretch
   const w = standingWatch();

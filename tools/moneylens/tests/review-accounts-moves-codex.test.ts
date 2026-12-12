@@ -1,12 +1,15 @@
 // C43. All accounts, banks, statements and lines are invented (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BOOK, groupOf, imports, preview, save, txns, unsureMoves } from "../src/app/ledger";
+import { overviewOf } from "../src/app/overview";
+import { openLedger, reconcileRelationships } from "../src/app/relationships";
+import { classify } from "../src/core/classify";
+import { accounts, bookOf, BOOK, groupOf, imports, preview, save, txns, unsureMoves } from "../src/app/ledger";
 import { answerMove, choose, joinAccounts, renameAccount } from "../src/app/transactions";
 import { whose } from "../src/app/whose";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
-import { Store } from "../src/vault/sync";
+import type { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
 function file(last4: string, amount: number, description: string, institution = ""): ParsedStatement {
@@ -20,7 +23,7 @@ function add(s: Store, f: ParsedStatement) {
 }
 async function setup() {
   const vault = await testVault();
-  const s = await Store.open(vault, new MemoryCache());
+  const s = await openLedger(vault, new MemoryCache());
   const a = add(s, file("1111", -500, "TRANSFER TO LAKE"));
   const b = add(s, file("2222", 500, "DEPOSIT"));
   return { vault, s, a, b };
@@ -28,7 +31,7 @@ async function setup() {
 async function devices() {
   const base = await setup();
   const remote = new MemoryRemote(base.vault.id);
-  const other = await Store.open(base.vault, new MemoryCache());
+  const other = await openLedger(base.vault, new MemoryCache());
   async function sync() {
     for (const device of [base.s, other, base.s]) assert.ok((await device.sync(remote)).ok);
   }
@@ -64,11 +67,12 @@ test("rename, move references and retain line details, global records, layout an
   assert.equal(whose(s, f).to, "new");
 });
 
-test("a refused final removal rolls back earlier writes", async () => {
+test("a refused final redirect rolls back earlier writes", async () => {
   const { s, a, b } = await setup();
   const snapshot = () => ["account", "txn", "import"].map(k => s.list(k));
   const before = snapshot();
-  s.remove = () => ({ ok: false, why: "full" });
+  const change = s.change.bind(s);
+  s.change = (id, fields) => fields.mergedInto ? { ok: false, why: "full" } : change(id, fields);
   assert.equal(joinAccounts(s, a.account, b.account).ok, false);
   assert.deepEqual(snapshot(), before);
 });
@@ -93,7 +97,7 @@ test("one offer per line, stale answers, currency, account, split and filing gua
   assert.deepEqual(unsureMoves(s), []);
 });
 
-test("a concurrent import retains a live owner", { todo: "finding 1" }, async () => {
+test("a concurrent import retains a live owner", async () => {
   const { s, a, b, other, sync } = await devices();
   assert.ok(joinAccounts(s, a.account, b.account).ok);
   const r = save(other, preview(other, file("2222", 21, "TEA"), b.account), { account: b.account });
@@ -102,15 +106,40 @@ test("a concurrent import retains a live owner", { todo: "finding 1" }, async ()
   assert.equal(s.get(r.importId)?.account, a.account);
 });
 
-test("opposite merges leave a survivor", { todo: "finding 1" }, async () => {
+test("a late line follows a chain and a second reconciliation writes nothing", async () => {
+  const { s, a, b } = await setup();
+  const c = add(s, file("3333", 35, "TEA"));
+  assert.ok(joinAccounts(s, b.account, c.account).ok);
+  assert.ok(joinAccounts(s, a.account, b.account).ok);
+  assert.ok(s.change(c.id, { account: c.account }).ok);
+  assert.ok(reconcileRelationships(s));
+  assert.equal(s.get(c.id)?.account, a.account);
+  assert.deepEqual(s.get(a.account)?.also, ["2222", "3333"]);
+  assert.equal(reconcileRelationships(s), false);
+});
+
+test("a one-way link does not hide income or prevent an offer before repair", async () => {
+  const { s, a, b } = await setup();
+  assert.ok(s.change(b.id, { pair: a.id }).ok);
+  assert.notEqual(classify({ ...b, pair: a.id }, bookOf(s)).source, "pair");
+  assert.equal(overviewOf(s, { today: "2026-10-31" }).currencies[0]!.totals.income, 500);
+  assert.equal(unsureMoves(s).length, 1);
+  assert.ok(reconcileRelationships(s));
+  assert.equal(s.get(b.id)?.pair, undefined);
+});
+
+test("opposite merges leave a survivor", async () => {
   const { s, a, b, other, sync } = await devices();
   assert.ok(joinAccounts(s, a.account, b.account).ok);
   assert.ok(joinAccounts(other, b.account, a.account).ok);
   await sync();
-  assert.ok(txns(s).every(t => s.get(t.account)));
+  const root = [a.account, b.account].sort()[0];
+  assert.deepEqual(accounts(s).map(x => x.id), [root]);
+  assert.ok(txns(s).every(t => t.account === root));
+  assert.equal(reconcileRelationships(s), false);
 });
 
-test("concurrent merges retain both inherited numbers", { todo: "finding 1" }, async () => {
+test("concurrent merges retain both inherited numbers", async () => {
   const { s, a, b, other, sync } = await devices();
   const c = add(s, file("3333", 19, "TEA"));
   await sync();
@@ -120,7 +149,7 @@ test("concurrent merges retain both inherited numbers", { todo: "finding 1" }, a
   assert.deepEqual(s.get(a.account)?.also, ["2222", "3333"]);
 });
 
-test("concurrent confirmations keep reciprocal pairs", { todo: "finding 2" }, async () => {
+test("concurrent confirmations keep reciprocal pairs", async () => {
   const { s, a, b, other, sync } = await devices();
   const c = add(other, file("3333", 500, "CASH"));
   assert.ok(other.change(b.account, { closed: true }).ok);
@@ -130,21 +159,26 @@ test("concurrent confirmations keep reciprocal pairs", { todo: "finding 2" }, as
   for (const t of txns(s)) if (t.pair) assert.equal(s.get(t.pair)?.pair, t.id);
 });
 
-test("joining paired accounts cannot leave an internal pair", { todo: "finding 3" }, async () => {
+test("joining paired accounts keeps the internal move out of income and spending", async () => {
   const { s, a, b } = await setup();
   assert.ok(answerMove(s, a.id, b.id, true).ok);
-  if (joinAccounts(s, a.account, b.account).ok) assert.ok(txns(s).every(t => !t.pair));
+  assert.ok(joinAccounts(s, a.account, b.account).ok);
+  assert.equal(s.get(a.id)?.pair, b.id);
+  assert.equal(s.get(b.id)?.pair, a.id);
+  const { totals } = overviewOf(s, { today: "2026-10-31" }).currencies[0]!;
+  assert.equal(totals.income, 0);
+  assert.equal(totals.spending, 0);
 });
 
-test("an inherited number does not acquire the survivor's bank", { todo: "finding 4" }, async () => {
+test("an inherited number does not acquire the survivor's bank", async () => {
   const { s, a, b } = await setup();
   assert.ok(s.change(a.account, { institution: "Pine" }).ok);
   assert.ok(s.change(b.account, { institution: "Lake" }).ok);
-  assert.ok(joinAccounts(s, a.account, b.account).ok);
+  assert.equal(joinAccounts(s, a.account, b.account).ok, false);
   assert.equal(whose(s, file("2222", 90, "CAFE", "Pine")).to, "new");
 });
 
-test("closing after a number suggestion invalidates its preview", { todo: "finding 5" }, async () => {
+test("closing after a number suggestion invalidates its preview", async () => {
   const { s, a, b } = await setup();
   assert.ok(joinAccounts(s, a.account, b.account).ok);
   const f = file("2222", 90, "CAFE");
@@ -155,13 +189,23 @@ test("closing after a number suggestion invalidates its preview", { todo: "findi
   assert.equal(save(s, shown, { account: a.account }).ok, false);
 });
 
-test("a filed investment is not offered", { todo: "finding 6" }, async () => {
+test("a changed kind, currency or redirect invalidates the destination", async () => {
+  for (const fields of [{ kind: "credit" }, { currency: "USD" }, { mergedInto: true }]) {
+    const { s, a, b } = await setup();
+    const shown = preview(s, file("2222", 90, "CAFE"), b.account);
+    assert.ok(s.change(b.account, fields.mergedInto ? { mergedInto: a.account } : fields).ok);
+    assert.deepEqual(save(s, shown, { account: b.account }), { ok: false, why: "changed-account" });
+    assert.equal(imports(s).length, 2);
+  }
+});
+
+test("a filed investment is not offered", async () => {
   const { s, a } = await setup();
   assert.ok(choose(s, a.id, "investing").ok);
   assert.equal(unsureMoves(s).length, 0);
 });
 
-test("rejecting one candidate leaves a later true match eligible", { todo: "finding 7" }, async () => {
+test("rejecting one candidate leaves a later true match eligible", { todo: "accepted, C45" }, async () => {
   const { s, a, b } = await setup();
   assert.ok(answerMove(s, a.id, b.id, false).ok);
   assert.deepEqual(unsureMoves(s), []);
@@ -169,7 +213,7 @@ test("rejecting one candidate leaves a later true match eligible", { todo: "find
   assert.equal(s.get(a.id)?.pair, c.id);
 });
 
-test("a second CSV layout stays recognisable", { todo: "finding 8" }, async () => {
+test("a second CSV layout stays recognisable", { todo: "accepted, C45" }, async () => {
   const { s, a, b } = await setup();
   const layout: CsvLayout = { delimiter: ",", width: 3, header: true, names: ["Day", "Amount", "Memo"],
     date: 0, dateStyle: "YMD", description: [2], decimal: ".", amount: { kind: "signed", columns: [{ column: 1 }], out: "minus" } };
@@ -182,9 +226,9 @@ test("a second CSV layout stays recognisable", { todo: "finding 8" }, async () =
 });
 
 // Count date accesses separately so the regression check does not depend on CPU speed.
-test("20,000 lines: repeated amounts should not scan every distant date", { todo: "finding 9" }, async t => {
+test("20,000 lines: repeated amounts should not scan every distant date", async t => {
   for (const repeated of [false, true]) {
-    const s = await Store.open(await testVault(), new MemoryCache());
+    const s = await openLedger(await testVault(), new MemoryCache());
     for (const n of [1, 2]) {
       const account = idOf(n);
       assert.ok(s.add("account", BOOK, { id: account, name: "Lake " + n, currency: "CAD", kind: "savings" }).ok);
@@ -201,10 +245,12 @@ test("20,000 lines: repeated amounts should not scan every distant date", { todo
       const pairs = unsureMoves(s);
       const elapsed = performance.now() - start;
       assert.equal(pairs.length, 1000);
+      assert.ok(elapsed < (run ? 500 : 8000), elapsed + " ms");
       if (run) times.push(Math.round(elapsed));
     }
     t.diagnostic((repeated ? "Repeated" : "Distinct") + " ms: " + times.join(", "));
     if (!repeated) continue;
+    assert.ok(s.change(idOf(10000), { description: "TRANSFER TO PINE" }).ok);
     const list = s.list.bind(s);
     let reads = 0;
     s.list = kind => list(kind).map(v => kind !== "txn" ? v : new Proxy(v, {
@@ -214,6 +260,6 @@ test("20,000 lines: repeated amounts should not scan every distant date", { todo
       },
     }));
     unsureMoves(s);
-    assert.ok(reads < 1_000_000, reads + " date reads for 1,000 outflows");
+    assert.ok(reads > 0 && reads < 1_000_000, reads + " date reads for 1,000 outflows");
   }
 });

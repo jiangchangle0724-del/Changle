@@ -1,8 +1,9 @@
+import { openLedger } from "../../../src/app/relationships";
 // This device's copy of the vault, opened: for the open vault's screen and for the import screen laid over it, each
 // of which holds it while it is shown (one tab at a time: src/web/idbcache.ts).
 import type { OpenVault } from "../../../src/vault/crypto";
 import { MemoryCache } from "../../../src/vault/memory";
-import { Store } from "../../../src/vault/sync";
+import type { Store } from "../../../src/vault/sync";
 import { holdCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import type { Remote } from "../../../src/vault/sync";
@@ -40,7 +41,7 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
   const held = await holdCache();
   if (held === "taken") return "taken";
   try {
-    const store = await Store.open(vault, held === "unavailable" ? new MemoryCache() : held.cache);
+    const store = await openLedger(vault, held === "unavailable" ? new MemoryCache() : held.cache);
     return { store, cache: held === "unavailable" ? "none" : "ok", release: held === "unavailable" ? () => undefined : () => held.release(store.flush()) };
   } catch (e) {
     if (held !== "unavailable") held.release();
