@@ -1121,9 +1121,13 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(isStale(made, settlement(editExpense(l, "e3", { payer: "m", amount: 8250, note: "e3", split: { how: "equal", among: everyone } }))), true, "an amount changed: out of date");
   eq(isStale({ at, print: stepsPrint(settlement(five)) }, settlement(l)), true, "made before anything was recorded: out of date once something is");
 
-  // a long press on the picture opens the phone's menu (in WeChat's own browser the only way to send it); on nothing else in 两清
+  // a long press on the picture opens the phone's menu (in WeChat's own browser the only way to send it), and on a 收款码
+  // (WeChat reads it and pays: what its line under it says, 2026-12-12); on nothing else in 两清
   const css = read("src/split/split.css");
-  ok(/\}\s*\.split-picture img \{[^}]*-webkit-touch-callout: default;/.test(css) && (css.match(/-webkit-touch-callout/g) ?? []).length === 1, "a long press opens the phone's menu on the picture, and on nothing else in 两清");
+  ok(
+    /\}\s*\.split-picture img \{[^}]*-webkit-touch-callout: default;/.test(css) && /\}\s*\.split-qr img \{[^}]*-webkit-touch-callout: default;/.test(css) && (css.match(/-webkit-touch-callout/g) ?? []).length === 2,
+    "a long press opens the phone's menu on the picture and on a 收款码, and on nothing else in 两清",
+  );
 
   // what the phone keeps of it, however damaged
   eq(parseSaved(JSON.stringify({ held: [], me: {}, pictures: { L: made, bad: { at: "x", print: 1 }, worse: null, gone: { at: Infinity, print: "" } } })), { held: [], me: {}, pictures: { L: made } }, "the phone's note of each picture comes back as it was; a damaged one doesn't");

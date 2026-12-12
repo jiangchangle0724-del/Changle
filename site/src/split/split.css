@@ -402,6 +402,8 @@
   display: block;
   width: 100%;
   height: auto;
+  /* (a long press on someone's 收款码 in WeChat reads it and pays: the site's no-menu rule gives way here) */
+  -webkit-touch-callout: default;
 }
 .split-code-acts {
   display: flex;
@@ -2741,6 +2743,23 @@ a.split-send-link {
   font-variant-numeric: tabular-nums;
   text-align: end;
   caret-color: var(--gel);
+}
+
+/* the sheets follow the finger (sheetdrag.ts). Held, the sheet's own way in and out don't run over
+   where the finger has it; let go and back where it was, its way in doesn't play a second time (its
+   way out still can); thrown out, it goes the way it was thrown, and the backdrop fades with it.
+   Nothing here moves by itself, so less motion changes nothing: move.ts doesn't glide then */
+dialog.ui-sheet.split-sheet-held,
+dialog.ui-sheet.split-sheet-held::backdrop,
+dialog.ui-sheet.split-sheet-flung {
+  animation: none;
+}
+dialog.ui-sheet.split-sheet-held {
+  will-change: transform;
+}
+dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving),
+dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
+  animation: none;
 }
 
 /* with less motion asked for, nothing drops or turns: the seal and the new row are simply there */
