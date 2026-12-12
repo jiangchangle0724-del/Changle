@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import siteTokens from "../../../site/src/styles/tokens.css?raw";
 import { CSS, pickLang, renderPage, SCRIPT, TOKENS, weekendOf } from "../src/page";
+import { picKey } from "../src/pictures";
 import { slugOf } from "../src/share";
 import { LIVE_KEY } from "../src/publish";
 import worker from "../src/worker";
@@ -150,9 +151,10 @@ describe("the page", () => {
     ];
     const html = render("", "zh", { ...pub, events: withPic, count: 3 });
     const pics = [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]).sort();
-    // (and none for the javascript: one)
+    // (and none for the javascript: one). Ticketmaster's is light as it comes; another site's, with
+    // no smaller one of its own, is asked for through /go/pic (12 December 2026), itself to fall back on
     expect(pics).toEqual([
-      '<img class="pic" src="https://img.example/a&#34;b.png" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">',
+      `<img class="pic" src="/go/pic/${picKey('https://img.example/a"b.png')}" data-full="https://img.example/a&#34;b.png" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`,
       '<img class="pic" src="https://s1.ticketm.net/dam/a/1/x_RETINA_PORTRAIT_16_9.jpg" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">',
     ]);
   });
@@ -340,7 +342,7 @@ describe("the page's look (29 November 2026)", () => {
     ];
     const html = render("", "zh", { ...pub, events: list, count: list.length });
     expect(html).not.toContain(banner);
-    expect(html).toContain(`<img class="pic" src="${poster}"`);
+    expect(html).toContain(`<img class="pic" src="/go/pic/${picKey(poster)}" data-full="${poster}"`);
   });
 
   it("a place named by its street is said once, and that's the map's link", () => {
@@ -362,7 +364,7 @@ describe("the page's look (29 November 2026)", () => {
     expect(html).toContain('<section class="hl today" aria-label="看点"><h3>看点</h3>');
     // the first highlight is the page's first picture: asked for at once, ahead of the others (lazy)
     const hl = [...html.matchAll(/<a class="hlc"[^>]*><img ([^>]*)>/g)].map((m) => m[1]);
-    expect(hl[0]).toBe('src="https://img.example/7.jpg" alt="" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"');
+    expect(hl[0]).toBe(`src="/go/pic/${picKey("https://img.example/7.jpg")}" data-full="https://img.example/7.jpg" alt="" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"`);
     expect(hl.slice(1).every((a) => a.includes('loading="lazy"') && !a.includes("fetchpriority"))).toBe(true);
     // a short day: no highlights, the list is short enough
     expect(render("", "zh", { ...pub, events: many.slice(0, 11), count: 11 })).not.toContain('class="hl today"');

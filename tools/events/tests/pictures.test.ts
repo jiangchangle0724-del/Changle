@@ -24,7 +24,7 @@ describe("a lighter picture", () => {
     expect(lighter(`${poster}?format=1500w`)).toBe(`${poster}?format=1500w`);
   });
 
-  it("any other picture as it is", () => {
+  it("no other host's own smaller one", () => {
     for (const url of [
       "https://s1.ticketm.net/dam/a/9be/9186d401-bd6e-4a81-ac5c-21d8fcd4a9be_RETINA_PORTRAIT_16_9.jpg",
       "https://vpl.bibliocommons.com/events/uploads/images/full/eff07b154cdc2cd37d36c27cfe3acdaa/storytimes.png",
@@ -36,7 +36,11 @@ describe("a lighter picture", () => {
   });
 
   it("in an <img>: the lighter one, and the picture itself to fall back on; one address when there's no lighter", () => {
-    expect(imgSrc("https://img.example/a&b.jpg", esc)).toBe('src="https://img.example/a&#38;b.jpg"');
+    // light as it comes, or not another site's over https: as it is
+    expect(imgSrc("https://s1.ticketm.net/dam/a/1/x&y_RETINA_PORTRAIT_16_9.jpg", esc)).toBe('src="https://s1.ticketm.net/dam/a/1/x&#38;y_RETINA_PORTRAIT_16_9.jpg"');
+    expect(imgSrc("https://changle.ca/go/poster/abc123def", esc)).toBe('src="https://changle.ca/go/poster/abc123def"');
+    // another site's with no smaller one of its own: ours (12 December 2026)
+    expect(imgSrc("https://img.example/a&b.jpg", esc)).toBe(`src="/go/pic/${picKey("https://img.example/a&b.jpg")}" data-full="https://img.example/a&#38;b.jpg"`);
     expect(imgSrc("https://doavub8d2uzrx.cloudfront.net/media/a.png", esc)).toBe(
       'src="https://dcm1eeuyachdi.cloudfront.net/fit-in/800x800/filters:format(jpeg)/media/a.png" data-full="https://doavub8d2uzrx.cloudfront.net/media/a.png"',
     );
