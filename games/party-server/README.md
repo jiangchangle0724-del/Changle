@@ -133,6 +133,10 @@ instead, `site/src/party/dj/`.)
   on its way doesn't dip it), and with the results who won (红队赢了！), the two scores and the dances
   each has won (红队 2 : 1 蓝队). Not for the metronome. The state carries `teams` and `teamWins`, the
   floor `teams`, the results `teams`.
+- **战报卡, the share card**: after a dance, 保存战报 (Save my card) on the phone makes a PNG
+  with the dancer’s stars, score, highlights and team result. Long-press to save it or share it
+  on supported phones. Its QR code and the link for an ended or missing room lead to Dance Along
+  on changle.ca to start another game.
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
