@@ -29,6 +29,12 @@ export const DRAIN = 2;
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 
+/** Moving bar: accumulate degrees × time and measured time; a tick with no reading counts as neither. */
+export function followGapAfter(was: { sum: number; ms: number }, lean: number | undefined, at: number, dt: number) {
+  if (lean === undefined || dt <= 0) return was;
+  return { sum: was.sum + Math.abs(lean - at) * dt, ms: was.ms + dt };
+}
+
 /**
  * A bar at 90, the phone flat, is reached from here: the reading stops at 90, so nobody can lean
  * past that bar to be sure of it, and a phone lying a hair short of level would show 90° on the

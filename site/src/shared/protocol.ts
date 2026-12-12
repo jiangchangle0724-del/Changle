@@ -581,6 +581,8 @@ export type LimboView = {
   fell?: string[];
   out: string[];
   best: Record<string, number>;
+  /** Moving bar: mean distance in degrees; a rooms server from before this rule sends none. */
+  gap?: Record<string, number>;
   /** everyone's lean right now, this bar (degrees; a phone sends it a few times a second; none in blind lean) */
   leans: Record<string, number>;
   sensors: string[];

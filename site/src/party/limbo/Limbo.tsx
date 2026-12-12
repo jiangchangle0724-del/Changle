@@ -43,7 +43,7 @@ import "../../styles/party.css";
 type Mode = LimboPick;
 type Phase = { k: "setup" } | { k: "ready"; i: number } | { k: "count"; i: number; n: number } | { k: "try"; i: number; ends: number; t0: number } | { k: "verdict"; i: number; ok: boolean; fell?: boolean } | { k: "bar" } | { k: "end"; winner: string | null };
 type Pending = { k: "blind" | "level"; stay: string[] } | { k: "retry" } | { k: "end"; winner: string | null };
-type Kept = { mode: Mode; level: number; bar: LimboBar; alive: string[]; passed: string[]; failed: string[]; fell?: string[]; best: Record<string, number>; phase: Phase; target: number; locks: Record<string, number>; pending: Pending | null };
+type Kept = { mode: Mode; level: number; bar: LimboBar; alive: string[]; passed: string[]; failed: string[]; fell?: string[]; best: Record<string, number>; gap?: Record<string, number>; phase: Phase; target: number; locks: Record<string, number>; pending: Pending | null };
 
 /** The picker's order: the phone-measured ways first, then blind lean, then a real bar. */
 const MODES: Mode[] = ["classic", "steady", "moving", "tilt", "party", "blind", "bar"];
@@ -76,6 +76,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [fell, setFell] = useState<string[]>(saved?.fell ?? []);
   /** how long each person took to get under the current bar, ms from the bar opening (on the floor, the slowest is out) */
   const [took, setTook] = useState<Record<string, number>>({});
+  /** Moving bar: each person's average distance from it, in degrees. */
+  const [gap, setGap] = useState<Record<string, number>>(saved?.gap ?? {});
   /** how far each person leaned at the current bar (the tiebreak when nobody gets under it) */
   const [best, setBest] = useState<Record<string, number>>(saved?.best ?? {});
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
@@ -93,7 +95,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   // No sensor reading or countdown survives: the same person gets ready for the same bar.
-  useKeepProgress<Kept>({ mode, level, bar, alive, passed, failed, fell, best, phase: phase.k === "count" || phase.k === "try" ? { k: "ready", i: phase.i } : phase, target, locks, pending }, phase.k !== "setup" && phase.k !== "end");
+  useKeepProgress<Kept>({ mode, level, bar, alive, passed, failed, fell, best, gap, phase: phase.k === "count" || phase.k === "try" ? { k: "ready", i: phase.i } : phase, target, locks, pending }, phase.k !== "setup" && phase.k !== "end");
   const angle = blind ? target : limboAngle(level, mode);
   const newTarget = () => {
     const choices = BLIND_TARGETS.filter((a) => a !== target);
@@ -182,8 +184,11 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     bar,
     phase.k === "try" ? phase.t0 : 0,
     phoneClock,
-    (kept, deg) => {
-      if (phase.k === "try") verdict(phase.i, kept, deg);
+    (kept, deg, off) => {
+      if (phase.k === "try") {
+        if (kept && off !== undefined) setGap((g) => ({ ...g, [alive[phase.i]]: off }));
+        verdict(phase.i, kept, deg);
+      }
     },
     stood.standing,
   );
@@ -305,8 +310,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     let losers = alive.filter((id) => fails.includes(id) || !passes.includes(id));
     const solo = people.length === 1;
     // the bar can't go lower (90°, the phone flat; 82° in hold steady and tilt through) and everyone
-    // got under it: the slowest is out, so the game ends (a moving bar isn't a race and a real bar
-    // isn't timed: those just go on)
+    // got under it: the slowest is out; a moving bar compares how closely they followed it.
     const slowest =
       atFloor(level, mode) && !moving && !realBar && !solo && stay.length === alive.length && alive.length > 1 && alive.every((id) => took[id] !== undefined)
         ? alive.reduce((a, b) => (took[a] >= took[b] ? a : b))
@@ -314,6 +318,14 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (slowest) {
       stay = alive.filter((id) => id !== slowest);
       losers = [slowest];
+    }
+    const worst = atFloor(level, mode) && moving && !realBar && !solo && stay.length === alive.length && alive.length > 1 && alive.every((id) => gap[id] !== undefined)
+      ? Math.max(...alive.map((id) => gap[id]))
+      : null;
+    const loosest = worst === null ? [] : alive.filter((id) => gap[id] === worst);
+    if (loosest.length && loosest.length < alive.length) {
+      stay = alive.filter((id) => !loosest.includes(id));
+      losers = loosest;
     }
     // nobody made it under: the deepest lean at this bar wins and everyone else drinks; with
     // no leans measured (a real bar, or no motion sensor) they all drink and try this bar again
@@ -333,7 +345,11 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     };
     if (drinkers.length && !solo) {
       setPending(again ? { k: "retry" } : stay.length <= 1 ? { k: "end", winner: stay[0] ?? deepest } : { k: "level", stay });
-      const note = slowest
+      const note = worst !== null && loosest.length < alive.length
+        ? zh
+          ? `杆子到底了，都跟住了：${losers.map((id) => name[id]).join("、")} 平均差 ${worst}°，跟得最松，出局`
+          : `The bar's on the floor and everyone kept up: ${losers.map((id) => name[id]).join(", ")} was ${worst}° off on average, the loosest, and is out`
+        : slowest
         ? zh
           ? `杆子到底了，都过了：${name[slowest]} 最慢（${(took[slowest] / 1000).toFixed(1)} 秒），出局`
           : `The bar's on the floor and everyone got under: ${name[slowest]} was slowest (${(took[slowest] / 1000).toFixed(1)}s) and is out`
@@ -353,6 +369,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setFell([]);
     setBest({});
     setTook({});
+    setGap({});
     setPhase(realBar ? { k: "bar" } : { k: "ready", i: 0 });
   };
 
@@ -363,6 +380,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setFell([]);
     setBest({});
     setTook({});
+    setGap({});
     setLevel(level + 1);
     setBar(makeBar(level + 1, bar.kind));
     barDrops();
@@ -394,6 +412,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setFell([]);
     setBest({});
     setTook({});
+    setGap({});
     setLevel(0);
     stood.forget();
     playMusic();
@@ -426,8 +445,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <>
       <p>
         {zh
-          ? `经典：手机竖着贴在胸前，屏幕朝外，背面贴着胸口，往后仰到横杆的角度并坚持一秒多就算过，手机传给下一个人。每一杆要仰得更多，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局。手机就是裁判：开始前要允许动作感应，测不了角度的手机玩不了（可以选真杆子）。`
-          : `Classic: hold the phone upright against your chest, screen facing out and its back against you, lean back to the bar's angle and hold it for a second, then pass the phone on. Every bar needs a deeper lean. Miss and you're out (${drink}). The bar stops at 90° (the phone flat; 82° in hold steady and tilt through); once it's there and everyone gets under, the slowest is out. Last one standing wins. The phone is the judge: motion sensing has to be allowed before a game starts, and a phone that can't measure can't play (pick Real bar instead).`}
+          ? `经典：手机竖着贴在胸前，屏幕朝外，背面贴着胸口，往后仰到横杆的角度并坚持一秒多就算过，手机传给下一个人。每一杆要仰得更多，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。手机就是裁判：开始前要允许动作感应，测不了角度的手机玩不了（可以选真杆子）。`
+          : `Classic: hold the phone upright against your chest, screen facing out and its back against you, lean back to the bar's angle and hold it for a second, then pass the phone on. Every bar needs a deeper lean. Miss and you're out (${drink}). The bar stops at 90° (the phone flat; 82° in hold steady and tilt through); once it's there and everyone gets under, the slowest is out; on a moving bar, whoever followed it loosest is out. Last one standing wins. The phone is the judge: motion sensing has to be allowed before a game starts, and a phone that can't measure can't play (pick Real bar instead).`}
       </p>
       <p>
         {zh

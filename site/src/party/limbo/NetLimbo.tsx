@@ -138,7 +138,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const body = { standing: stood.standing, onFall: (deg: number) => g("fail", { deg, fell: true }) };
   const classic = useLean(trying && kind === "classic", v.angle, pass, body);
   const pose = usePose(trying && (kind === "steady" || kind === "tilt"), { target: v.angle, side: kind === "tilt" ? bar.side : 0, holdMs: kind === "steady" ? bar.hold : HOLD_MS, still: kind === "steady" }, pass, body);
-  const follow = useFollow(trying && moving, v.angle, bar, v.startAt, now, (kept, deg) => g(kept ? "pass" : "fail", { deg }), stood.standing);
+  const follow = useFollow(trying && moving, v.angle, bar, v.startAt, now, (kept, deg, gap) => g(kept ? "pass" : "fail", kept ? { deg, gap } : { deg }), stood.standing);
   const best = kind === "classic" ? classic.best : moving ? follow.best : pose.best;
   // the phone is on their chest: it says what the gauge shows
   useCoach(
@@ -203,8 +203,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     <>
       <p>
         {zh
-          ? `林波舞，手机当裁判。把手机竖着贴在胸前，屏幕朝外，背面贴着胸口，音乐响起后往后仰，仰到横杆的角度并坚持一秒多就算过。每一杆都更低（要仰得更多），没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局。手机就是裁判：开始前每部手机都要允许动作感应，测不了角度的手机这局当观众。`
-          : `Limbo, with the phone as judge. Hold it upright against your chest, screen facing out and its back against you. When the music plays, lean back to the bar's angle and hold it for a second or so. Every bar is lower (lean further). Miss and you're out (${drink}). The bar stops at 90° (the phone flat; 82° in hold steady and tilt through); once it's there and everyone gets under, the slowest is out. Last one standing wins. The phone is the judge: every phone has to allow motion sensing before the game starts, and a phone that can't measure watches that game.`}
+          ? `林波舞，手机当裁判。把手机竖着贴在胸前，屏幕朝外，背面贴着胸口，音乐响起后往后仰，仰到横杆的角度并坚持一秒多就算过。每一杆都更低（要仰得更多），没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局；跟着动的杆则是跟得最松的出局。手机就是裁判：开始前每部手机都要允许动作感应，测不了角度的手机这局当观众。`
+          : `Limbo, with the phone as judge. Hold it upright against your chest, screen facing out and its back against you. When the music plays, lean back to the bar's angle and hold it for a second or so. Every bar is lower (lean further). Miss and you're out (${drink}). The bar stops at 90° (the phone flat; 82° in hold steady and tilt through); once it's there and everyone gets under, the slowest is out; on a moving bar, whoever followed it loosest is out. Last one standing wins. The phone is the judge: every phone has to allow motion sensing before the game starts, and a phone that can't measure watches that game.`}
       </p>
       <p>
         {zh
@@ -424,7 +424,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                   <span className="lb-person-state">
                     {blind
                       ? st === "locked" ? (zh ? "锁定了" : "Locked") : st === "out" ? (zh ? "出局" : "Out") : st === "pass" ? (zh ? "留下" : "Stays") : zh ? "在仰" : "Leaning"
-                      : st === "pass" ? passWord : st === "fail" ? (fell.includes(id) ? fellWord : failWord) : st === "out" ? (slowest(id) ? (zh ? "最慢，出局" : "Slowest, out") : zh ? "出局" : "Out") : moving ? (zh ? "在跟" : "Following") : zh ? "在仰" : "Leaning"}
+                      : st === "pass" ? passWord : st === "fail" ? (fell.includes(id) ? fellWord : failWord) : st === "out" ? (slowest(id) ? (moving ? (zh ? "跟得最松，出局" : "Loosest, out") : zh ? "最慢，出局" : "Slowest, out") : zh ? "出局" : "Out") : moving ? (zh ? "在跟" : "Following") : zh ? "在仰" : "Leaning"}
                   </span>
                 </li>
               );
@@ -440,9 +440,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
                 v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id))
                 ? zh ? "谁都没过，这一杆再来……" : "Nobody made it. Same bar again…"
                 : atFloor(v.level, v.mode)
-                  ? // (a moving bar isn't a race, and a party's next bar may be one)
-                    v.mode === "moving" || v.mode === "party"
-                    ? zh ? "杆子到底了……" : "The bar's on the floor…"
+                  ? moving
+                    ? zh ? "杆子到底了：都跟住的话，跟得最松的出局……" : "The bar's on the floor: if everyone keeps up, the loosest follower is out…"
                     : zh ? "杆子到底了：都过的话，最慢到位的出局……" : "The bar's on the floor: if everyone gets under, the slowest is out…"
                   : zh ? "杆子要降了……" : "Lowering the bar…"}
           </p>

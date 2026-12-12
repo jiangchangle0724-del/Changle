@@ -3069,6 +3069,74 @@ test("limbo: the bar goes down to the floor, and there the slowest under it is o
   ok(v.phase === "end" && v.winner === "p0", "p1 was slower this time: p0 wins");
 });
 
+test("limbo moving floor: the loosest followers are out, ties and older phones can go again", () => {
+  const was = { seed, clock };
+  try {
+    const floor = (mode = "moving", level = 16) => {
+      const t = setup(3);
+      t.act("p0", { a: "start", game: "limbo" });
+      t.g("p0", "mode", { mode });
+      for (const pid of t.ids) t.g(pid, "sensor", { on: true });
+      // A saved result just before this bar; a party's previous classic draws moving at this depth.
+      Object.assign(t.eng.d.game!.s, { level, phase: "result" });
+      t.g("p0", "go");
+      const v = t.view<V<"limbo">>("p0");
+      ok(v.bar.kind === "moving", `${mode}: playing a moving bar`);
+      t.advance(3500 + v.bar.moveMs);
+      return t;
+    };
+    const pass = (t: ReturnType<typeof setup>, gaps: unknown[]) => {
+      for (const [i, pid] of t.ids.entries()) t.g(pid, "pass", { deg: 90, gap: gaps[i] });
+      return t.view<V<"limbo">>("p0");
+    };
+    for (const mode of ["moving", "party"]) {
+      const t = floor(mode);
+      const v = pass(t, [1.2, 3.4, 2.0]);
+      t.advance(601); // penalties appear after the result's 600 ms delay
+      const pen = t.pens().at(-1);
+      ok(v.phase === "result" && v.out.join() === "p1" && v.alive.join() === "p0,p2", `${mode}: 3.4 degrees is the loosest, regardless of who reports last`);
+      ok(pen?.who.join() === "p1" && pen.kind === "sip" && pen.note?.zh.includes("平均差 3.4°") && pen.note?.en.includes("3.4° off on average"), `${mode}: the penalty names the gap in both languages`);
+      ok(t.events.some((e) => e.k === "fx" && e.fx === "out"), `${mode}: the table hears out`);
+      t.advance(7100);
+      ok(t.view<V<"limbo">>("p0").phase === "go" && Object.keys(t.view<V<"limbo">>("p0").gap!).length === 0, `${mode}: the next bar clears the gaps`);
+    }
+    const tied = floor();
+    let v = pass(tied, [2, 2, 2]);
+    ok(v.phase === "result" && v.alive.length === 3 && !v.out.length && !tied.pens().length, "all equally close: nobody out and no penalty");
+    ok(tied.events.some((e) => e.k === "fx" && e.fx === "level"), "an all-player tie plays the level cue");
+    tied.advance(7100);
+    ok(tied.view<V<"limbo">>("p0").phase === "go", "an all-player tie goes on to the next bar");
+    for (const missing of [undefined, -1, NaN, Infinity, "3.4"]) {
+      const t = floor();
+      v = pass(t, [1.2, missing, 2]);
+      ok(v.phase === "result" && v.alive.length === 3 && !v.out.length && v.gap?.p1 === undefined, `missing or invalid gap (${String(missing)}): nobody out`);
+    }
+    const shared = floor();
+    v = pass(shared, [3.44, 1.2, 3.41]);
+    ok(v.phase === "end" && v.out.join() === "p0,p2" && v.winner === "p1" && v.gap?.p0 === 3.4, "round to tenths: both loosest are out, the remaining player wins");
+    shared.g("p0", "again");
+    ok(Object.keys(shared.view<V<"limbo">>("p0").gap!).length === 0, "a new game clears the gaps");
+    const higher = floor("moving", 15);
+    v = pass(higher, [1.2, 3.4, 2]);
+    ok(v.alive.length === 3 && !v.out.length, "above the floor: no gap elimination");
+    const failed = floor();
+    failed.g("p0", "pass", { deg: 90, gap: 4 });
+    failed.g("p1", "pass", { deg: 90, gap: 1 });
+    failed.g("p2", "fail");
+    v = failed.view<V<"limbo">>("p0");
+    ok(v.out.join() === "p2" && v.alive.join() === "p0,p1", "someone failed: only that player is out");
+    const classic = setup(3);
+    classic.act("p0", { a: "start", game: "limbo" });
+    for (const pid of classic.ids) classic.g(pid, "sensor", { on: true });
+    classic.g("p0", "go");
+    classic.advance(3600);
+    pass(classic, [1.2, 3.4, 2]);
+    ok(Object.keys(classic.view<V<"limbo">>("p0").gap!).length === 0, "a pass on a non-moving bar ignores its gap");
+  } finally {
+    ({ seed, clock } = was);
+  }
+});
+
 test("limbo steady and tilt: the bar stops at 82, where a tilt can still be told, and there too the slowest is out", () => {
   ok(POSE_DEEPEST === 82 && limboAngle(13, "steady") === 82 && limboAngle(16, "steady") === 82 && limboAngle(16, "tilt") === 82, "hold steady and tilt through stop at 82 degrees");
   ok(limboAngle(16) === 90 && limboAngle(16, "moving") === 90 && limboAngle(16, "party") === 90 && limboAngle(14, "party") === 85, "classic, the moving bar and party go on down to 90");

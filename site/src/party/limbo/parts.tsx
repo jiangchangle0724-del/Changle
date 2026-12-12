@@ -5,7 +5,7 @@ import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, barAngleAt, classicBar, ty
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { degreesApart, leanAndSide, leanOf, upOf, useTilt } from "../sensors";
-import { FALL_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
+import { FALL_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, followGapAfter, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
 
 /** How long you hold the lean before it counts. */
 export const HOLD_MS = 1200;
@@ -378,7 +378,7 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
  * deepest you followed it. The lean is measured from the player standing straight (`standing`, as
  * `useLean`'s); nobody falls here: straying too far from the bar either way already loses it.
  */
-export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: number, clock: () => number, onEnd: (kept: boolean, deg: number) => void, standing = 0) {
+export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: number, clock: () => number, onEnd: (kept: boolean, deg: number, gap?: number) => void, standing = 0) {
   const tilt = useTilt(on, true);
   const latest = useRef(tilt);
   latest.current = tilt;
@@ -395,15 +395,21 @@ export function useFollow(on: boolean, angle: number, bar: LimboBar, startAt: nu
     let caught = false;
     let best = 0;
     let over = false;
+    let previous = clock() - startAt;
+    let gap = { sum: 0, ms: 0 };
     const tick = () => {
       if (over) return;
       const ms = clock() - startAt;
-      const at = barAngleAt(angle, b, ms);
+      const at = barAngleAt(angle, b, Math.min(ms, moveMs));
       const r = latest.current;
       const lean = r ? leanFrom(leanAndSide(r.beta, r.gamma).lean, stood.current) : 0;
+      // Only the moving part counts, including the last partial tick; no fixed interval assumed.
+      const dt = Math.max(0, Math.min(ms, moveMs) - Math.max(previous, MOVE_LEAD_MS));
+      previous = ms;
+      if (ms >= MOVE_LEAD_MS) gap = followGapAfter(gap, r ? lean : undefined, at, dt);
       if (ms >= moveMs) {
         over = true;
-        cb.current(true, Math.round(best));
+        cb.current(true, Math.round(best), gap.ms ? Math.round((gap.sum / gap.ms) * 10) / 10 : undefined);
         return;
       }
       // (no reading yet is not a lean of 0°: it can't catch the bar)

@@ -14,7 +14,7 @@
  *  6. Too far: 20° past the bar is the fall line, 350 ms past it is a fall, a swing past and back
  *     isn't, the warning starts 14° past, and a bar within 20° of flat has no line.
  */
-import { atBar, atSide, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch } from "../src/party/limbo/measure";
+import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch } from "../src/party/limbo/measure";
 import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
 
 let failed = 0;
@@ -26,6 +26,19 @@ function ok(cond: unknown, msg: string) {
   }
 }
 const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
+
+// Moving-bar gap: time weighting rather than an average of tick values.
+{
+  let gap = { sum: 0, ms: 0 };
+  gap = followGapAfter(gap, undefined, 70, 500);
+  ok(gap.ms === 0 && gap.sum === 0, "no readings: no gap, rather than a lean of zero");
+  gap = followGapAfter(gap, 68, 70, 30);
+  gap = followGapAfter(gap, undefined, 75, 100);
+  gap = followGapAfter(gap, 80, 76, 90);
+  ok(gap.ms === 120 && close(gap.sum / gap.ms, 3.5), "uneven ticks: 2 degrees for 30 ms and 4 for 90 ms average 3.5, no-reading time skipped");
+  gap = followGapAfter(gap, 0, 90, 0);
+  ok(gap.ms === 120 && gap.sum === 420, "zero elapsed time adds no gap");
+}
 
 // 1. eulerOf is upOf backwards
 {
