@@ -218,6 +218,21 @@ async function get(req: Request, env: Env, url: URL, path: string, live: boolean
   if (path === "/go/api/events") return listEvents(url, env, false, live);
   if (path === "/go/api/events.ics") return listEvents(url, env, true, live);
   if (path === "/go/api/status") return status(env);
+  if (path === "/go/sitemap.xml") {
+    const pub = await published(env, live);
+    const lastmod = pub ? `<lastmod>${pub.generatedAt.slice(0, 10)}</lastmod>` : "";
+    const urls = [false, true].map((weekend) => {
+      const base = `https://changle.ca/go/${weekend ? "?day=weekend" : ""}`;
+      // XML needs &amp; in both loc text and alternate href attributes.
+      const address = (lang: string) => `${base}${weekend ? "&amp;" : "?"}lang=${lang}`;
+      const alternates = [["zh", address("zh")], ["en", address("en")], ["x-default", base]]
+        .map(([lang, href]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`).join("");
+      return ["zh", "en"].map((lang) => `<url><loc>${address(lang)}</loc>${lastmod}${alternates}</url>`).join("");
+    }).join("");
+    return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}</urlset>`, {
+      headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" },
+    });
+  }
   if (path === "/go")
     // what's on, for everyone (src/page.ts); in the language asked for, else the browser's own
     return new Response(renderPage(await published(env, live), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), {
