@@ -44,17 +44,20 @@ const FOODS = [
   ...MENU.flatMap((c) => names(c, [CUISINES[c].zh, CUISINES[c].en].flatMap((s) => s.split(/\s*\/\s*|·/)))),
   ...MENU.flatMap((c) => names(c, (FOOD_ALIASES[c] ?? "").split("|"))),
   // 面 also means a side/surface: 上面的规则 and 见面 aren't noodle requests.
-  ...names(null, ["上面", "下面", "前面", "后面", "里面", "外面", "对面", "方面", "见面", "会面", "表面", "页面", "全面", "面前", "面积", "面试", "面子"]),
+  ...names(null, ["上面", "下面", "前面", "后面", "里面", "外面", "对面", "方面", "见面", "会面", "表面", "页面", "全面", "面前", "面积", "面试", "面子", "面包"]),
 ];
 
 const AREA_ALIASES: Record<string, string> = {
-  "Richmond Centre / Aberdeen": "Richmond|列治文", "Burnaby Metrotown": "Metrotown|本拿比|铁道",
+  "Richmond Centre / Aberdeen": "Richmond|列治文", "Burnaby Metrotown": "Metrotown|本拿比|铁道|Burnaby",
   Downtown: "downtown|市中心", "Chinatown / Gastown": "Gastown|唐人街|煤气镇",
   "Main St": "Main Street|缅街", "Commercial Dr": "Commercial Drive", Kitsilano: "Kits",
   "Kerrisdale / Oakridge": "Oakridge|橡树岭",
 };
+// Halves of names that mean something else alone ("main" course, "city centre", "St. Patrick's"),
+// or that two areas share (本拿比 goes to Metrotown through the aliases).
+const AREA_STOP = new Set(["main", "st", "dr", "commercial", "centre", "center", "central", "north", "van", "burnaby", "本拿比"]);
 const AREAS = [
-  ...NEIGHBOURHOODS.flatMap((n) => names(n.en, [n.en, n.zh].flatMap((s) => [s, ...s.split(/\s*\/\s*|\s+/)]))),
+  ...NEIGHBOURHOODS.flatMap((n) => names(n.en, [n.en, n.zh].flatMap((s) => [s, ...s.split(/\s*\/\s*|\s+/)]))).filter((n) => !AREA_STOP.has(n.word)),
   ...Object.entries(AREA_ALIASES).flatMap(([area, words]) => names(area, words.split("|"))),
 ];
 const OCCASIONS: Record<OccasionId, string> = {
@@ -85,6 +88,10 @@ function days(line: string, now: number): Set<number> {
     const weekday = /[日天]/.test(m[2]) ? 0 : number(m[2]) % 7;
     out.add(m[1] === "下" ? (7 - dow) % 7 + (weekday || 7) : (weekday - dow + 7) % 7);
   }
+  // The weekend is the coming Saturday, or today on Saturday or Sunday; 下周末 is a week on.
+  for (const m of line.matchAll(/(下)?(?:个)?周末|\b(next )?weekend\b/g)) {
+    out.add((dow === 0 ? 0 : 6 - dow) + (m[1] || m[2] ? 7 : 0));
+  }
   const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   for (const m of line.matchAll(/\b(sun(?:day)?|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?)\b/g)) {
     out.add((weekdays.indexOf(m[0].slice(0, 3)) - dow + 7) % 7);
@@ -100,13 +107,32 @@ function clock(line: string): number | undefined {
     const meridiem = m[5] ?? m[7];
     if (hour > 23 || minute > 59 || (meridiem && (hour < 1 || hour > 12))) continue;
     const before = line.slice(0, m.index);
+    // 近一点, 便宜一点, 一点点: "a bit", not one o'clock, unless a day or a part of the day says so.
+    if (m[1] === "一" && !m[2] && !m[3] && !m[4] && !meridiem && !/(?:中午|下午|晚上|今晚|明晚|凌晨|早上|上午|今天|明天|后天|[周期拜][一二三四五六日天])\s*$/.test(before)) continue;
     const periods = [...before.matchAll(/下午|傍晚|晚上|今晚|明晚|中午|上午|早上|凌晨/g)];
     const period = periods[periods.length - 1]?.[0];
     if (meridiem === "am") hour %= 12;
     else if (hour < 12 && (meridiem === "pm" || /下午|傍晚|晚上|今晚|明晚|中午/.test(period ?? ""))) hour += 12;
+    // A meal at a bare 1 to 9 o'clock is afternoon or evening, unless it's a morning meal.
+    else if (!period && !meridiem && hour >= 1 && hour <= 9 && !/早茶|早餐|早上|上午|早晨|早午餐|breakfast|brunch|morning/.test(line)) hour += 12;
     return hour * 60 + minute;
   }
   return undefined;
+}
+
+const MODE = "(走路|步行|\\bwalk(?:ing)?\\b|开车|驾车|车程|\\bdriv(?:e|ing)\\b)";
+const AMOUNT = `(半|${NUMBER})\\s*(?:个)?\\s*(小时|hours?\\b|hrs?\\b|分钟|分|mins?\\b|minutes?\\b)`;
+
+/** How far on foot or by car: "走路十分钟", "walk 18 min", "10分钟走路", "开车半小时". */
+function travel(line: string): { mode: "walk" | "drive"; minutes: number } | undefined {
+  const first = line.match(new RegExp(`${MODE}\\s*(?:大概|大约|约)?\\s*(?:${AMOUNT}|(\\d+))`));
+  const last = line.match(new RegExp(`${AMOUNT}\\s*(?:的)?\\s*${MODE}`));
+  const m = first ?? last;
+  if (!m) return undefined;
+  const [mode, amount, unit] = first ? [first[1], first[2] ?? first[4], first[3]] : [last![3], last![1], last![2]];
+  const n = amount === "半" ? 0.5 : number(amount);
+  const minutes = /小时|hour|hr/.test(unit ?? "") ? n * 60 : n;
+  return { mode: /走路|步行|walk/.test(mode) ? "walk" : "drive", minutes };
 }
 
 /** Read only named choices, without a request, a key or the host computer's timezone. */
@@ -134,11 +160,10 @@ export function readLine(text: string, now: number): Intent {
     }
   }
 
-  const distance = line.match(new RegExp(`(走路|步行|\\bwalk|开车|驾车|\\bdrive)\\s*(${NUMBER})\\s*(?:分钟|mins?\\b|minutes?\\b)?`));
-  if (matches(line, names(true, ["不限", "距离不限", "远点也行", "anywhere"])).length) result.range = "any";
+  const distance = travel(line);
+  if (matches(line, names(true, ["距离不限", "不限距离", "远近不限", "多远都行", "远点也行", "远一点也行", "anywhere", "any distance"])).length) result.range = "any";
   else if (distance) {
-    const mode = /走路|步行|walk/.test(distance[1]) ? "walk" : "drive";
-    const minutes = number(distance[2]);
+    const { mode, minutes } = distance;
     result.range = RANGE_MODES[mode].reduce((a, b) => Math.abs(RANGES[b].minutes! - minutes) < Math.abs(RANGES[a].minutes! - minutes) ? b : a);
   } else if (!result.hood && matches(line, names(true, ["附近", "nearby", "near me", "近一点"])).length) result.range = "walk10";
   return cleanIntent(result);
