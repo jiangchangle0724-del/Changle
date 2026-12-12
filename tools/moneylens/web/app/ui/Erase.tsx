@@ -1,3 +1,4 @@
+import { syncLedger } from "../../../src/app/relationships";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Failed } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
@@ -136,7 +137,7 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut 
     if (!makeExport(room.store, kind)) return setProblem("privacyExportFailed");
     setProblem(null);
     // the record is written to this device's copy and sent with the rest; whether that works does not matter here
-    void (async () => { try { await room.store.flush(); await room.store.sync(roomRemote()); } catch { /* (the next sync sends it) */ } })();
+    void (async () => { try { await room.store.flush(); await syncLedger(room.store, roomRemote()); } catch { /* (the next sync sends it) */ } })();
   };
 
   const word = t("eraseWord");

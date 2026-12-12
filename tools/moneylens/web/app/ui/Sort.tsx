@@ -1,3 +1,4 @@
+import { syncLedger } from "../../../src/app/relationships";
 // Filing what nothing has filed, one line at a time (src/app/sorting.ts): the line on a card of its own, the categories
 // under it (its likeliest kind first), one press to file it (CLS-2: a correction takes one tap); then the rule it could
 // become, shown first for which earlier lines it would change, kept or not; a step undone, a line skipped. Each change
@@ -68,7 +69,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await store.sync(remote);
+        synced = await syncLedger(store, remote);
       } catch {
         synced = null;
       }

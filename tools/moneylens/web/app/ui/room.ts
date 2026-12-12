@@ -1,3 +1,4 @@
+import { reconcileRelationships } from "../../../src/app/relationships";
 // This device's copy of the vault, opened: for the open vault's screen and for the import screen laid over it, each
 // of which holds it while it is shown (one tab at a time: src/web/idbcache.ts).
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -41,6 +42,7 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
   if (held === "taken") return "taken";
   try {
     const store = await Store.open(vault, held === "unavailable" ? new MemoryCache() : held.cache);
+    if (reconcileRelationships(store)) await store.flush();
     return { store, cache: held === "unavailable" ? "none" : "ok", release: held === "unavailable" ? () => undefined : () => held.release(store.flush()) };
   } catch (e) {
     if (held !== "unavailable") held.release();

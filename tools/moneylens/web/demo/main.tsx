@@ -1,3 +1,4 @@
+import { reconcileRelationships } from "../../src/app/relationships";
 // The demo has its own bundle. Nothing here is imported by the real app's entry.
 import { render } from "preact";
 import { fillDemo } from "../../src/app/demo";
@@ -15,6 +16,7 @@ async function start(): Promise<void> {
   const today = todayHere();
   const vault = { id: newId(), key: await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) };
   const store = await Store.open(vault, new MemoryCache());
+  if (reconcileRelationships(store)) await store.flush();
   fillDemo(store, today);
   const remote = Object.assign(new MemoryRemote(vault.id), { signedOut: null, locked: false });
   setDemoRoom({ vault, store, remote, sample: () => new File([

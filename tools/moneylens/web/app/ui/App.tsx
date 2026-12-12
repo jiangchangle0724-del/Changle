@@ -1,3 +1,4 @@
+import { syncLedger } from "../../../src/app/relationships";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type Ask, type AccountDraft, type Entered } from "../../../src/app/door";
 import type { ConsentItem } from "../../../src/core/consent";
@@ -381,7 +382,7 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
     let result: Awaited<ReturnType<Store["sync"]>> | null;
     try {
       await store.flush();
-      result = await store.sync(remote);
+      result = await syncLedger(store, remote);
     } catch {
       result = null;
     }
@@ -405,7 +406,7 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
         setStore(store);
         setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
         const remote = new HttpRemote();
-        const result = await store.sync(remote);
+        const result = await syncLedger(store, remote);
         if (over) return;
         if (remote.signedOut !== null) return ends.current.signedOut();
         if (remote.locked) return ends.current.locked();

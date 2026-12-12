@@ -10,7 +10,7 @@
  * asking; when only one does it is a suggestion for the user to confirm. Two lines that merely
  * share an amount are never paired.
  */
-import { daysBetween, type Day } from "./dates";
+import { dayNumber, type Day } from "./dates";
 import type { AccountKind } from "./model";
 import { fold } from "./text";
 
@@ -51,14 +51,27 @@ export function pairMoves(legs: readonly Leg[], accounts: Readonly<Record<string
     if (list) list.push(l);
     else ins.set(key, [l]);
   }
+  for (const bucket of ins.values()) bucket.sort((a, b) => a.posted.localeCompare(b.posted));
   const candidates: (Pairing & { at: Day })[] = [];
   for (const out of free) {
     if (out.amount >= 0) continue;
     const from = accounts[out.account]!;
     const outMove = looksLikeMove(out);
-    for (const into of ins.get(`${from.currency}|${-out.amount}`) ?? []) {
+    const bucket = ins.get(`${from.currency}|${-out.amount}`);
+    if (!bucket) continue;
+    const day = dayNumber(out.posted);
+    let low = 0, high = bucket.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (dayNumber(bucket[mid]!.posted) < day - window) low = mid + 1;
+      else high = mid;
+    }
+    for (let i = low; i < bucket.length; i++) {
+      const into = bucket[i]!;
+      const delta = dayNumber(into.posted) - day;
+      if (delta > window) break;
       if (into.account === out.account) continue;
-      const days = Math.abs(daysBetween(out.posted, into.posted));
+      const days = Math.abs(delta);
       if (days > window) continue;
       const inMove = looksLikeMove(into);
       if (!outMove && !inMove) continue;

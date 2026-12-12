@@ -1,3 +1,4 @@
+import { syncLedger } from "../../../src/app/relationships";
 // Savings goals, each edited under its row, as budgets are. Vault lifetime follows Budgets and Ledger.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, removeGoal, setGoal, type Goal } from "../../../src/app/goals";
@@ -53,7 +54,7 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await store.sync(remote);
+        synced = await syncLedger(store, remote);
       } catch {
         synced = null;
       }

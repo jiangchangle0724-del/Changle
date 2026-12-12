@@ -1,3 +1,4 @@
+import { syncLedger } from "../../../src/app/relationships";
 // A read-only view. Vault lifetime and sync follow Ledger; no figures or merchant words leave the device.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
@@ -38,7 +39,7 @@ export function Overview({ vault, back, report, review, locked, gone, signedOut 
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await store.sync(remote);
+        synced = await syncLedger(store, remote);
       } catch {
         synced = null;
       }

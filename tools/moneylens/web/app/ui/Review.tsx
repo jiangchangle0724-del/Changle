@@ -1,3 +1,4 @@
+import { syncLedger } from "../../../src/app/relationships";
 // A month gone by, told (src/app/review.ts): on a card like the wallet's, what was spent, against the month before, and
 // what came in and was left; then where it went, what was unlike the usual, its days, how its budgets ended and what is
 // paid on a schedule. Read-only, like the overview and the year report it sits beside: reading it changes nothing.
@@ -43,7 +44,7 @@ export function Review({ vault, month, back, locked, gone, signedOut }: { vault:
       let synced: Synced | null;
       try {
         await store.flush();
-        synced = await store.sync(remote);
+        synced = await syncLedger(store, remote);
       } catch {
         synced = null;
       }

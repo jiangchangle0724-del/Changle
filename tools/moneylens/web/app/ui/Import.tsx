@@ -1,3 +1,4 @@
+import { syncLedger } from "../../../src/app/relationships";
 // Importing a statement (IMP-1 to IMP-6, ACC-2, ACC-3): file first, with its account suggested from its contents.
 // What the file leaves open is asked about the data, then the
 // preview, which saves nothing; then saving, sealed, and sending it to the server. What each step asks of the readers is
@@ -107,7 +108,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
         if (opened === "taken") return setRoom("taken");
         held = opened;
         const remote = roomRemote();
-        await opened.store.sync(remote);
+        await syncLedger(opened.store, remote);
         if (!alive.current) return;
         if (remote.signedOut !== null) return ends.current.signedOut();
         if (remote.locked) return ends.current.locked();
@@ -203,11 +204,11 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
     show(target, statement, reading.from === "csv" ? reading.layout : undefined, reading.text);
   };
 
-  const show = (target: Target, statement: ParsedStatement, layout?: CsvLayout, text?: string): void => {
+  const show = (target: Target, statement: ParsedStatement, layout?: CsvLayout, text?: string, why?: string): void => {
     const corrected = "fresh" in target ? { ...statement, account: { ...statement.account, currency: target.fresh.currency } } : statement;
     // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
     const shown = preview(store, corrected, "held" in target ? target.held.id : "");
-    setStep({ at: "preview", target, statement: corrected, layout, text, shown, alsoNew: [] });
+    setStep({ at: "preview", target, why, statement: corrected, layout, text, shown, alsoNew: [] });
   };
 
   const parsePdf = async (pages: readonly PdfPage[], hints: Hints, target?: Target): Promise<void> => {
@@ -272,6 +273,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
     if (!alive.current) return;
     const target = now.target;
     const saved = save(store, now.shown, { account: "held" in target ? target.held.id : { name: target.fresh.name, kind: target.fresh.kind }, alsoNew: now.alsoNew, ...(now.layout ? { layout: now.layout } : {}) });
+    if (!saved.ok && saved.why === "changed-account") return show(suggest(now.statement, now.layout), now.statement, now.layout, now.text, saved.why);
     if (!saved.ok) return setStep({ ...now, why: saved.why });
     const counted = { added: saved.added, skipped: saved.skipped };
     // This device's copy may refuse to be written (a full disk, a browser that refuses). Since a copy is on record before
@@ -286,7 +288,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
     }
     let synced: Synced | null;
     try {
-      synced = await store.sync(remote);
+      synced = await syncLedger(store, remote);
     } catch {
       synced = null;
     }
@@ -838,7 +840,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change }: { change: () 
           </li>
         ))}
       </ul>
-      {step.why && <Note tone="error">{t(step.why === "wrong-account" ? "saveWrongAccount" : step.why === "nothing-new" ? "previewNothing" : step.why === "too-big" ? "saveTooBig" : "saveAgain")}</Note>}
+      {step.why && <Note tone="error">{t(step.why === "changed-account" ? "saveChangedAccount" : step.why === "wrong-account" ? "saveWrongAccount" : step.why === "nothing-new" ? "previewNothing" : step.why === "too-big" ? "saveTooBig" : "saveAgain")}</Note>}
       {taking === 0 ? (
         <Note>{t("previewNothing")}</Note>
       ) : (
