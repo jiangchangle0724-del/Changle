@@ -149,6 +149,8 @@ export type Account = {
   name: string;
   institution?: string;
   last4?: string;
+  /** Other last four digits it goes by: those of accounts the person put into it (a card with a new number, `joinAccounts`). */
+  also?: string[];
   /** Left out of every total (an account the user stopped tracking). */
   closed?: boolean;
 };

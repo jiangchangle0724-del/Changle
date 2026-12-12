@@ -337,6 +337,8 @@ export const askQuestion = (offerId: string, itemId: string, words: string): Pro
 export const answerQuestion = (code: string, tail: string, question: string, words: string): Promise<OrderPage> => ask(`/orders/${code}/answers`, { method: "POST", body: { question, words }, tail });
 /** 订单有问题: say what went wrong with an order in their hands (its pictures sent first, as a review's); the order's page again. */
 export const raiseIssue = (code: string, tail: string, issue: NewIssue): Promise<OrderPage> => ask(`/orders/${code}/issue`, { method: "POST", body: issue, tail });
+/** 我到了: its buyer is at the pickup point, with a line on how to find them ("" for none). */
+export const sayHere = (code: string, tail: string, note: string): Promise<OrderPage> => ask(`/orders/${code}/here`, { method: "POST", body: { note }, tail });
 /** A shop's own page. */
 export const getShop = (slug: string): Promise<ShopPage> => ask(`/shops/${slug}`);
 export const getHome = (): Promise<HomePage> => ask("/home");

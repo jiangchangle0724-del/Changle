@@ -4,9 +4,11 @@ import { t, type Api, type GameDef } from "../api";
 /**
  * Limbo, with the phone as the judge. Hold the phone upright against your chest and lean
  * back until you reach the bar's angle, then hold it there. Each level the bar drops (the
- * angle grows). Miss it in time and you're out. The phone is the judge: a game starts only once
- * every player's phone has its motion sensor on, and a phone without one watches that game
- * (`judge` stays as the host's safety net; the app no longer shows it).
+ * angle grows). Miss it in time and you're out; and lean much further than the bar asks and you go
+ * over backwards, out as well (the phone says so: `fail` with `fell`; the line is the phones',
+ * src/party/limbo/measure.ts). The phone is the judge: a game starts only once every player's phone
+ * has its motion sensor on, and a phone without one watches that game (`judge` stays as the host's
+ * safety net; the app no longer shows it).
  *
  * Blind lean (盲仰): each round shows a target angle but not your own lean. Lean back to what
  * feels like it and hold still; the phone locks your angle. Whoever ends up furthest from the
@@ -82,6 +84,8 @@ type S = {
   alive: string[];
   passed: string[];
   failed: string[];
+  /** who, of the failed, went over backwards (a table saved before there was such a thing has none) */
+  fell?: string[];
   out: string[];
   best: Record<string, number>;
   /** everyone's lean right now, this bar (a few times a second from each phone; the TV and the others' stages lean with it) */
@@ -185,11 +189,15 @@ function startLevel(s: S, api: Api) {
   s.endsAt = s.startAt + (s.mode === "blind" ? WINDOW_MS : barWindowMs(s.bar));
   s.passed = [];
   s.failed = [];
+  s.fell = [];
   s.best = {};
   s.leans = {};
   api.clear("next");
   api.timer("end", s.endsAt);
 }
+
+/** The line on a penalty for these players, who didn't get under: all of them over backwards, or not. */
+const missed = (s: S, pids: string[]) => (pids.length && pids.every((pid) => s.fell?.includes(pid)) ? t("林波舞：仰过头，摔了", "Limbo: leaned too far and fell") : t("林波舞：没过去", "Limbo: didn't make it under"));
 
 function settle(s: S, api: Api) {
   api.clear("end");
@@ -213,7 +221,7 @@ function settle(s: S, api: Api) {
     s.phase = "end";
     s.winner = winners[0] ?? null;
     const losers = failed.filter((pid) => !winners.includes(pid));
-    if (losers.length) api.penalty(losers, "sip", t("林波舞：没过去", "Limbo: didn't make it under"), { delay: 600 });
+    if (losers.length) api.penalty(losers, "sip", missed(s, losers), { delay: 600 });
     api.fx("win", s.winner ?? undefined);
     return;
   }
@@ -221,7 +229,7 @@ function settle(s: S, api: Api) {
     s.alive = s.alive.filter((pid) => !failed.includes(pid));
     s.out.push(...failed);
     api.fx("out", failed[0]);
-    api.penalty(failed, "sip", t("林波舞：没过去", "Limbo: didn't make it under"), { delay: 600 });
+    api.penalty(failed, "sip", missed(s, failed), { delay: 600 });
   } else if (atFloor(s.level, s.mode) && s.alive.length > 1 && barOf(s).kind !== "moving") {
     // the bar can't go lower and everyone got under it: the last one under is out (`passed` is in
     // the order the phones reported; a moving bar's are all reported when it stops, so not there)
@@ -278,7 +286,7 @@ export const limbo: GameDef<S> = {
   id: "limbo",
   min: 2,
   init(api) {
-    return { phase: "ready", mode: "classic", bar: classicBar(), target: 0, locks: {}, level: 0, musicAt: 0, startAt: 0, endsAt: 0, alive: api.ids(), passed: [], failed: [], out: [], best: {}, leans: {}, sensors: [], winner: null };
+    return { phase: "ready", mode: "classic", bar: classicBar(), target: 0, locks: {}, level: 0, musicAt: 0, startAt: 0, endsAt: 0, alive: api.ids(), passed: [], failed: [], fell: [], out: [], best: {}, leans: {}, sensors: [], winner: null };
   },
 
   act(s, pid, g, api) {
@@ -308,7 +316,8 @@ export const limbo: GameDef<S> = {
         return;
       }
       case "best": {
-        if (s.phase !== "go" || !s.alive.includes(pid)) return;
+        // (once someone is under or out their bar is over: a deepest lean that turns up late doesn't undo a fall's 0)
+        if (s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid)) return;
         s.best[pid] = Math.max(s.best[pid] ?? 0, deg);
         return;
       }
@@ -333,8 +342,14 @@ export const limbo: GameDef<S> = {
       case "fail": {
         if (s.mode === "blind" || s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid)) return;
         s.failed.push(pid);
+        if (g.fell) {
+          // over backwards: a fall is nobody's deepest lean (when nobody gets under, the deepest lean
+          // takes the bar, and that can't be whoever is flat on their back)
+          (s.fell ??= []).push(pid);
+          s.best[pid] = 0;
+        }
         // a moving bar lost: how deep it went while they were with it (the tiebreak)
-        if (deg) s.best[pid] = Math.max(s.best[pid] ?? 0, deg);
+        else if (deg) s.best[pid] = Math.max(s.best[pid] ?? 0, deg);
         check(s, api);
         return;
       }
@@ -344,6 +359,7 @@ export const limbo: GameDef<S> = {
         if (g.ok && api.now < passFrom(s)) return;
         s.passed = s.passed.filter((p) => p !== target);
         s.failed = s.failed.filter((p) => p !== target);
+        s.fell = s.fell?.filter((p) => p !== target);
         if (g.ok) {
           s.passed.push(target);
           s.best[target] = Math.max(s.best[target] ?? 0, limboAngle(s.level, s.mode));
@@ -359,7 +375,7 @@ export const limbo: GameDef<S> = {
       }
       case "again": {
         if (!host || s.phase !== "end") return;
-        Object.assign(s, { phase: "ready", bar: classicBar(), level: 0, musicAt: 0, target: 0, locks: {}, alive: api.ids(), passed: [], failed: [], out: [], best: {}, leans: {}, winner: null });
+        Object.assign(s, { phase: "ready", bar: classicBar(), level: 0, musicAt: 0, target: 0, locks: {}, alive: api.ids(), passed: [], failed: [], fell: [], out: [], best: {}, leans: {}, winner: null });
         return;
       }
     }
@@ -379,6 +395,7 @@ export const limbo: GameDef<S> = {
     s.sensors = s.sensors.filter((p) => p !== pid);
     s.passed = s.passed.filter((p) => p !== pid);
     s.failed = s.failed.filter((p) => p !== pid);
+    s.fell = s.fell?.filter((p) => p !== pid);
     if (s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1 && s.out.length) {
       api.clear("end");
       api.clear("next");
@@ -407,6 +424,7 @@ export const limbo: GameDef<S> = {
       alive: s.alive,
       passed: s.passed,
       failed: s.failed,
+      fell: s.fell ?? [],
       out: s.out,
       best: s.best,
       leans: s.leans ?? {},

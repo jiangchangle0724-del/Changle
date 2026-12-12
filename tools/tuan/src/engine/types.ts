@@ -203,6 +203,9 @@ export interface Order {
   /** 拼单: its public name, for the link that invites friends (never its code); and the code of the order whose link it was placed from, or none */
   ref?: string;
   invitedBy?: string | null;
+  /** 我到了 (src/engine/here.ts): when its buyer said they had come to the pickup point, or none; and the line they added ("" for none) */
+  hereAt?: number | null;
+  hereNote?: string;
 }
 
 /** What an item is called where it's ordered, listed or counted: its name, and its option where it has one ("淡水珍珠项链 · 45cm"). */

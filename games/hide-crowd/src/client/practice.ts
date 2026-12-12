@@ -313,6 +313,7 @@ export function openPractice(
       room.handle(ME, message, now);
       // (a move counts from the next frame, as in the room: nothing new to show before it)
       if (message.t !== "move") send();
+      return true;
     },
     close() {
       stopped = true;

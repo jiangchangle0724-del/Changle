@@ -20,20 +20,19 @@
  * `act` is every other request. It is one synchronous stretch: the session is checked and the
  * thing is done with nothing in between, so nothing done here was allowed by a session that had
  * ended by the time it was done (the review of #789, obligation 3). The caller hashes the
- * cookie's token first (`hashOf`), reads the body first, and hashes the proofs the body carries
- * (`proofsIn`); none of that is done in `act`, because all of it waits. The account
+ * cookie token, reads the body and prepares the account key before calling `act`. The account
  * the request names is only compared with the one this database belongs to: it is an address,
  * and the token is what is checked (ISO-2).
  */
 import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
-import { askErase, cancelErase, carrySpent, eraseVault, holdErase, pendingErase, settleErase, type Erasing } from "./erase";
+import { cancelErase, carrySpent, eraseVault, holdErase, pendingErase, settleErase, type Erasing } from "./erase";
 import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
-import { checkSession, crowded, endAllSessions, endSession, hashOf, listSessions, newToken, openSession, sessionTables, type Session } from "./sessions";
-import { accountWay, openAccountWay, sealAccountWay, startAccountWay, type AccountPrepared, addWay, isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, paramsOf, rememberDevice, removeWay, replaceWay, startWays, tidyUnlocked, tryUnlock, turnedAwayUntil, unlockedSessions, unlockMaker, wayTables, TRIES_PER_DAY } from "./ways";
+import { checkSession, crowded, endAllSessions, endSession, listSessions, openSession, sessionTables, type Session } from "./sessions";
+import { accountWay, openAccountWay, sealAccountWay, startAccountWay, type AccountPrepared, isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, tidyUnlocked, unlockedSessions, unlockMaker, wayTables } from "./ways";
 import { packPulled, packPushed, unpackPush } from "./wire";
 
 /** Sign-ins one account may make in an hour. Eight sessions are kept, so signing in over and over pushes other devices out. */
@@ -43,15 +42,14 @@ const DAY = 24 * HOUR;
 /**
  * Events are kept twelve months (SEC-17), and never more than this many of each kind. Each kind is counted apart, so
  * that no number of lines of one kind pushes a line of another out of what is kept: not sign-ins and sign-outs a wrong
- * proof (the review of the door, finding 2), and not a right proof shown over and over the erasing of a vault.
- * An opening of the vault is one line for each session, at its latest opening: a session that opens the vault again
- * replaces its line, so that no session, however often it shows the passphrase, pushes another's opening out of sight
+ * that frequent sign-ins cannot crowd out a previous failed attempt or a vault erasure.
+ * replaces its line, so that no session, however often it opens the vault, pushes another's opening out of sight
  * (the second-model review of finding 4 of the erasing's). Openings are kept to a number of their own, eight sign-ins
  * a day for the twelve months, so that the owner's own use does not push another's out before the year is up (the
  * review of the erasing, finding 4).
  *
  * What is shown is the newest lines of all kinds together and, however many lines came after them, the newest of the
- * kinds a person must not miss: wrong proofs, as many as can be made in a day (ways.ts); the vault opened by any other
+ * kinds a person must not miss: up to thirty historical failed attempts; the vault opened by any other
  * session than the one asking, as many sessions as eight sign-ins a day for thirty days (the review of the devices'
  * screen, finding 3; of the erasing, finding 4); the two files exported (SEC-17, card C30); the passphrase or the
  * recovery code replaced (VAULT-7; the review of the devices' screen, obligations); a passkey added or taken away
@@ -68,7 +66,7 @@ const EVENTS_KEPT = 366 * DAY;
 const EVENTS_MOST = 500;
 const OPENINGS_MOST = 8 * 366;
 const EVENTS_SHOWN = 50;
-const WRONG_SHOWN = TRIES_PER_DAY;
+const WRONG_SHOWN = 30;
 const OPENED_SHOWN = 8 * 30;
 const APART_SHOWN = 10;
 /** How many lines of a kind are kept: openings their own number, every other kind five hundred. */
@@ -340,9 +338,9 @@ export function heldElsewhere(db: Db, until: number, now: number): boolean {
 
 /**
  * What a request asks, once the Worker has let it through: whose database it thinks this is, the hash of its token,
- * the body as it came, and the hashes of the proofs in that body, in the body's order (`proofsIn`).
+ * the original body, and the prepared account key for a start or open request.
  */
-export type Asked = { account: string; hash: string; action: string; body: Uint8Array; proofs?: readonly string[]; accountKey?: AccountPrepared | null };
+export type Asked = { account: string; hash: string; action: string; body: Uint8Array; accountKey?: AccountPrepared | null };
 /**
  * What is answered: a status with JSON, or with a frame (wire.ts). `signedOut`: the cookie is to be cleared. `wake`:
  * an erasing is asked for, and the object's alarm is to be set no later than this: the due time, or within the hour
@@ -350,7 +348,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove", "consent", "consents", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -363,40 +361,6 @@ function said(body: Uint8Array): Record<string, unknown> | null {
   } catch {
     return null;
   }
-}
-
-/**
- * The hashes of the proofs a request carries (vault/proof.ts), for the requests that carry any: one for `vault/unlock`
- * and `vault/remove`; one for each way in for `vault/start`; for `vault/replace` and `vault/add`, the one shown and the
- * new way's. Null when
- * a proof is missing or is not 43 characters of base64url. Done before `act`, because hashing waits; `act` goes by these
- * and never sees a proof. The known-device token's hash follows those proofs (empty for no token or an odd one).
- */
-// Hashing waits; the authorization transaction must not. Prepare a fresh token here, attached only to this request's
-// hashes by identity. The Worker passes that list unchanged. Only a right unlocking can keep its hash and return it;
-// failed requests leave no database entry, and the WeakMap lets their unused candidates go with the request.
-const freshKnown = new WeakMap<readonly string[], { token: string; hash: string }>();
-
-export async function proofsIn(action: string, body: Uint8Array): Promise<readonly string[] | null> {
-  if (action !== "vault/unlock" && action !== "vault/start" && action !== "vault/replace" && action !== "vault/add" && action !== "vault/remove") return [];
-  const read = said(body);
-  if (action === "vault/start" && accountStart(read)) return [];
-  const shown: unknown[] =
-    action === "vault/unlock" || action === "vault/remove"
-      ? [read?.proof]
-      : action === "vault/replace" || action === "vault/add"
-        ? [read?.proof, (read?.way as { proof?: unknown } | null | undefined)?.proof]
-        : Array.isArray(read?.ways) && read.ways.length <= 8
-          ? read.ways.map((way: unknown) => (way as { proof?: unknown } | null)?.proof)
-          : [undefined];
-  const hashes = await Promise.all(shown.map((proof) => hashOf(proof)));
-  if (!hashes.every((hash): hash is string => hash !== null)) return null;
-  if (action !== "vault/start") hashes.push((await hashOf(read?.known)) ?? "");
-  if (action === "vault/unlock") {
-    const token = newToken();
-    freshKnown.set(hashes, { token, hash: (await hashOf(token))! });
-  }
-  return hashes;
 }
 
 function accountStart(body: Record<string, unknown> | null): boolean {
@@ -441,37 +405,19 @@ export function sessionFor(db: Db, asked: Pick<Asked, "account" | "hash">, now: 
 export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   const session = sessionFor(db, asked, now, config.gate);
   if ("status" in session) return session;
-  // (an erasing that is due is done before anything is answered: after its seven days, nobody but a holder of a way in
-  // is shown that vault again. A proof is the one thing looked at first, below: a right one calls the erasing off, even
-  // one whose seven days ran out while nobody could reach the vault to do so, an alarm lost or the gate shut; 1.11.)
-  if (asked.action !== "vault/unlock") dueErase(db, now);
+  dueErase(db, now);
   // (so many writes a day besides chunks, for actions only a holder of a way in can make succeed: `ACTS_A_DAY`. A vault
   // started again where one is held writes nothing and is not counted: anyone signed in can ask that, and would
   // otherwise spend the owner's count; the second look at the fixes, finding 1)
   const counted = COUNTED.has(asked.action) && (asked.action !== "vault/start" || vaultHeld(db) === null);
-  // (while an erasing is pending, a right proof and calling it off are never turned away by the count: an erasing must
-  // always be possible to call off; the second look, finding 2)
-  const callsOff = (asked.action === "vault/unlock" || asked.action === "vault/erase-cancel") && pendingErase(db) !== null;
+  const callsOff = asked.action === "vault/erase-cancel" && pendingErase(db) !== null;
   if (counted && !callsOff && actsToday(db, now) >= config.actsPerDay) return { status: 429, json: { ok: false, why: "slow-down" } };
   const answer = acted(db, asked, now, config, session);
   if (counted && answer.status >= 200 && answer.status < 300) countAct(db, now);
   return answer;
 }
 
-/**
- * Writes a day besides chunks (the independent review before Phase 3, SEC-15, finding 2; assessment, section 3). The
- * chunks have their count (LIM-2); everything else a request writes was bounded only by the rate of requests, so one
- * account could spend the Free plan's 100,000 rows a day that all of changle.ca shares (LIM-1). Now the actions that
- * only someone holding a way in can make succeed (opening the vault with a right proof, and what an open vault may do:
- * erase, call an erasing off, record an export, change the ways in, start another vault after erasing) count one each
- * when they succeed, and past `ACTS_A_DAY` (gate.ts; the operator's `QUOTA_ACTS_PER_DAY`, LIM-2) in a UTC day they are
- * turned away ("slow-down") until the next. Counted on
- * success alone, so that nobody without a way in can spend an owner's count: a wrong proof is no success, and has its
- * own count (ways.ts). What a stranger can write is bounded already: wrong proofs, one erasing asked for at a time
- * (asking again writes nothing), each agreement once per language, signing out. Signing out and locking are never
- * counted: they always work.
- */
-const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/unlock", "vault/erase", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove"]);
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/erase-cancel", "vault/exported"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -541,7 +487,7 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
     }
     case "vault/start": {
       const body = said(asked.body);
-      if (!body || typeof body.vault !== "string" || !Array.isArray(body.ways)) return no(400, "bad-request");
+      if (!body || typeof body.vault !== "string" || !accountStart(body)) return no(400, "bad-request");
       const vault = body.vault;
       const before = vaultHeld(db);
       // (MoneyLens is closing: nothing new is begun, ADM-5)
@@ -551,14 +497,12 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       // The same vault again is the same answer, and nothing more: its ways in stay as they are, and the session that
       // asks is not unlocked by asking. Another vault is a reset, which is not done here (VAULT-5, VAULT-7).
       if (before !== null) return before === vault ? { status: 200, json: { ok: true, vault } } : no(409, "another-vault");
-      const ways = body.ways.map((way: unknown, i: number) => ({ wrapper: (way as { wrapper?: unknown } | null)?.wrapper, params: (way as { params?: unknown } | null)?.params, verifier: asked.proofs?.[i] }));
       const prepared = asked.accountKey;
-      const byAccount = accountStart(body);
-      if (byAccount && (!prepared || prepared.account !== asked.account || prepared.vault !== vault || prepared.key !== undefined)) return no(400, "bad-request");
+      if (!prepared || prepared.account !== asked.account || prepared.vault !== vault || prepared.key !== undefined) return no(400, "bad-request");
       // the vault, its ways in, and the session that made it unlocked: all of it or none of it
       try {
         db.atomically(() => {
-          if (!startVault(db, vault) || !(byAccount ? startAccountWay(db, prepared!, now) : startWays(db, vault, ways, now))) throw REFUSED;
+          if (!startVault(db, vault) || !startAccountWay(db, prepared, now)) throw REFUSED;
           // (a vault made after one was erased goes on from the day's writes of the one before: erase.ts)
           carrySpent(db);
           unlockMaker(db, session.id, now);
@@ -577,9 +521,8 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       if (!body || !isId(body.vault)) return no(400, "bad-request");
       if (body.vault !== vault) return no(409, "another-vault");
       const way = accountWay(db, asked.account, vault);
-      if (!way) return no(409, "old-vault");
       const prepared = asked.accountKey;
-      if (!prepared || prepared.account !== asked.account || prepared.vault !== vault || prepared.id !== way.id || prepared.wrapper !== way.wrapper || typeof prepared.key !== "string") return no(409, "another-vault");
+      if (!way || !prepared || prepared.account !== asked.account || prepared.vault !== vault || prepared.id !== way.id || prepared.wrapper !== way.wrapper || typeof prepared.key !== "string") return no(409, "another-vault");
       db.atomically(() => {
         unlockMaker(db, session.id, now);
         note(db, "unlocked", session, now);
@@ -587,38 +530,6 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       });
       // Account sign-in is no proof of a personally held secret: keep a pending erasing.
       return { status: 200, json: { ok: true, key: prepared.key } };
-    }
-    case "vault/way": {
-      const body = said(asked.body);
-      const way = body ? paramsOf(db, body) : null;
-      return way ? { status: 200, json: { ok: true, ...way } } : no(404, "no-way");
-    }
-    case "vault/unlock": {
-      const body = said(asked.body);
-      if (!body) return no(400, "bad-request");
-      // counted, noted and answered in one piece: a wrong proof that was counted is in the log, and one that is in the log was counted
-      return db.atomically((): Answer => {
-        const fresh = asked.proofs && freshKnown.get(asked.proofs);
-        if (asked.proofs) freshKnown.delete(asked.proofs);
-        const tried = tryUnlock(db, body.id, asked.proofs?.[0], session.id, now, asked.proofs?.[1]);
-        if (tried.ok) {
-          const known = fresh && rememberDevice(db, asked.proofs?.[1], fresh.hash, now) ? fresh.token : undefined;
-          note(db, "unlocked", session, now);
-          tidyUnlocked(db);
-          // (whoever shows a way in calls off an erasing asked for: they could erase the vault at once, and could read it; erase.ts)
-          const kept = cancelErase(db);
-          if (kept) note(db, "erase-cancelled", session, now);
-          return { status: 200, json: { ok: true, wrapper: tried.wrapper, ...(known ? { known } : {}), ...(kept ? { erasing: "called-off" } : {}) } };
-        }
-        // (not a right proof: an erasing that is due is done now, as before any other request, and the vault is gone)
-        if (isTime(now) && settleDue(db, now) === "erased") return no(404, "no-way");
-        if (tried.why === "too-many") return { status: 429, json: { ok: false, why: "too-many", again: tried.again } };
-        if (tried.why === "no-way") return no(404, "no-way");
-        note(db, "unlock-failed", session, now);
-        // (a wrong proof that fills the count keeps everyone out until it frees: an erasing asked for waits, erase.ts)
-        if (tried.held > 0) holdErase(db, now + tried.held);
-        return { status: 422, json: { ok: false, why: "wrong-secret", left: tried.left } };
-      });
     }
     case "vault/lock":
       lock(db, session.id);
@@ -633,32 +544,12 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       const held = vaultHeld(db);
       if (held === null) return no(404, "no-vault");
       if (held !== body.vault) return no(409, "another-vault");
-      if (accountWay(db, asked.account, held) && !isUnlocked(db, session.id)) return no(423, "locked");
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
       db.atomically(() => {
         eraseVault(db);
         note(db, "vault-erased", session, now);
       });
       return { status: 200, json: { ok: true } };
-    }
-    case "vault/erase-later": {
-      // By any signed-in session: in seven days, shown on every device meanwhile, and called off by one that has the vault open.
-      const body = said(asked.body);
-      if (!body || !isId(body.vault)) return no(400, "bad-request");
-      const held = vaultHeld(db);
-      if (held === null) return no(404, "no-vault");
-      if (held !== body.vault) return no(409, "another-vault");
-      const erasing = db.atomically((): Erasing => {
-        const made = askErase(db, held, session.id, now);
-        if (!made.made) return made.erasing;
-        note(db, "erase-asked", session, now);
-        // (and a letter to the account's address, so that an owner who does not open MoneyLens that week knows: mail.ts)
-        queueMail(db, "asked", now, now, session.label);
-        // (asked while proofs or sign-ins are being turned away: the seven days start once they are not, erase.ts)
-        const out = Math.max(turnedAwayUntil(db, now) ?? 0, signInsFullUntil(db, now) ?? 0);
-        if (out > now) holdErase(db, out);
-        return pendingErase(db) ?? made.erasing;
-      });
-      return { status: 200, json: { ok: true, erasing: shownErase(erasing, session.id) }, wake: nextWake(erasing.due, now) };
     }
     case "vault/erase-cancel": {
       // (of the vault named, like the other two: a device calls off the erasing of the vault it has open)
@@ -674,67 +565,6 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
         return true;
       });
       return cancelled ? { status: 200, json: { ok: true } } : no(404, "no-erase");
-    }
-    case "vault/replace": {
-      // A new passphrase or recovery code (VAULT-7), for a session that holds the vault open and shows a proof in the
-      // same request (ways.ts, `replaceWay`), the vault named as erasing names it. Never through `vault/start`, which
-      // keeps the ways a vault already has. The replacement is a line shown apart; a wrong proof is a wrong try, counted
-      // and noted as an unlocking's is; a right one calls an erasing off, as an unlocking's does.
-      const body = said(asked.body);
-      if (!body || !isId(body.vault)) return no(400, "bad-request");
-      const held = vaultHeld(db);
-      if (held === null) return no(404, "no-vault");
-      if (held !== body.vault) return no(409, "another-vault");
-      if (!isUnlocked(db, session.id)) return no(423, "locked");
-      const way = body.way as { wrapper?: unknown; params?: unknown } | null | undefined;
-      return db.atomically((): Answer => {
-        const done = replaceWay(db, held, body.id, asked.proofs?.[0], { wrapper: way?.wrapper, params: way?.params, verifier: asked.proofs?.[1] }, session.id, now, asked.proofs?.[2]);
-        if (done.ok) {
-          note(db, done.kind === "passphrase" ? "passphrase-changed" : "recovery-changed", session, now);
-          const kept = cancelErase(db);
-          if (kept) note(db, "erase-cancelled", session, now);
-          return { status: 200, json: { ok: true, ...(kept ? { erasing: "called-off" } : {}) } };
-        }
-        if (done.why === "too-many") return { status: 429, json: { ok: false, why: "too-many", again: done.again } };
-        if (done.why === "wrong-secret") {
-          note(db, "unlock-failed", session, now);
-          if (done.held > 0) holdErase(db, now + done.held);
-          return { status: 422, json: { ok: false, why: "wrong-secret", left: done.left } };
-        }
-        return done.why === "no-way" ? no(404, "no-way") : no(400, done.why);
-      });
-    }
-    case "vault/add":
-    case "vault/remove": {
-      // A passkey added or taken away (ARCH-7, VAULT-7; ways.ts, `addWay` and `removeWay`), for a session that holds the
-      // vault open and shows, in the same request, the proof of the passphrase or of the recovery code, the vault named
-      // as erasing names it. Each is a line shown apart; a wrong proof is a wrong try, counted and noted as an
-      // unlocking's is; a right one calls an erasing off, as an unlocking's does.
-      const body = said(asked.body);
-      if (!body || !isId(body.vault)) return no(400, "bad-request");
-      const held = vaultHeld(db);
-      if (held === null) return no(404, "no-vault");
-      if (held !== body.vault) return no(409, "another-vault");
-      if (!isUnlocked(db, session.id)) return no(423, "locked");
-      const way = body.way as { wrapper?: unknown; params?: unknown } | null | undefined;
-      const adding = asked.action === "vault/add";
-      return db.atomically((): Answer => {
-        const done = adding ? addWay(db, held, body.id, asked.proofs?.[0], { wrapper: way?.wrapper, params: way?.params, verifier: asked.proofs?.[1] }, session.id, now, asked.proofs?.[2]) : removeWay(db, held, body.id, asked.proofs?.[0], body.remove, session.id, now, asked.proofs?.[1]);
-        if (done.ok) {
-          note(db, adding ? "passkey-added" : "passkey-removed", session, now);
-          const kept = cancelErase(db);
-          if (kept) note(db, "erase-cancelled", session, now);
-          return { status: 200, json: { ok: true, ...(kept ? { erasing: "called-off" } : {}) } };
-        }
-        if (done.why === "too-many") return { status: 429, json: { ok: false, why: "too-many", again: done.again } };
-        if (done.why === "wrong-secret") {
-          note(db, "unlock-failed", session, now);
-          if (done.held > 0) holdErase(db, now + done.held);
-          return { status: 422, json: { ok: false, why: "wrong-secret", left: done.left } };
-        }
-        if (done.why === "no-way" || done.why === "no-passkey") return no(404, done.why);
-        return done.why === "taken" || done.why === "full" ? no(409, done.why) : no(400, done.why);
-      });
     }
     case "consent": {
       // What a person agreed to (CON-4; consent.ts): all of it or nothing, a line of the log when anything new was.

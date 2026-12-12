@@ -3315,6 +3315,46 @@ describe("手机推送", () => {
     expect(to(await pushed(), mine.endpoint)).toHaveLength(0);
   });
 
+  it("我到了: a pickup's buyer at the pickup point rings its shop's phones, its helpers' too, at once; not again within two minutes unless the line changes; its card and timeline say so", async () => {
+    const at = await start();
+    expect((await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: "helper@example.com" }, { session: SESSION.leader })).status).toBe(200);
+    const lead = await phone("leader");
+    const help = await phone("helper");
+    expect((await post<PushState>("/my/push", { do: "on", sub: lead.sub, lang: "zh" }, { session: SESSION.leader })).status).toBe(200);
+    expect((await post<PushState>("/my/push", { do: "on", sub: help.sub, lang: "en" }, { session: SESSION.helper })).status).toBe(200);
+    const placed = await place(at, [["五常大米", 1000]]);
+    const { code, seq, name } = placed.data.order;
+    expect(placed.data.order.here).toBeNull();
+    await pushed();
+    // (its phone's last four, as for anything else done to it)
+    expect(said(await post(`/orders/${code}/here`, { note: "" }, { tail: "9999" }))).toBe("404 notfound");
+    expect(said(await post(`/orders/${code}/here`, "not json", { tail: "0134" }))).toBe("400 bad");
+    const here = await post<OrderPage>(`/orders/${code}/here`, { note: "  白色车，\n停在门口  " }, { tail: "0134" });
+    expect(here.status).toBe(200);
+    expect(here.data.order.here).toEqual(expect.any(Number));
+    const all = await pushed();
+    const [rung] = to(all, lead.endpoint);
+    expect(rung.headers.urgency).toBe("high");
+    expect(await lead.read(rung)).toEqual({ t: "顾客到了 · 本周大米团 · 周五到货", b: `第 ${seq} 单 ${name} · 白色车， 停在门口`, u: `/tuan/my/t/${at.id}?pick=${code}`, g: `here-${code}` });
+    expect((await help.read(to(all, help.endpoint)[0])).t).toBe("A buyer is here · 本周大米团 · 周五到货");
+    // pressed again at once with the same line: kept, not rung again; with another line, rung
+    expect((await post<OrderPage>(`/orders/${code}/here`, { note: "白色车， 停在门口" }, { tail: "0134" })).status).toBe(200);
+    expect(to(await pushed(), lead.endpoint)).toHaveLength(0);
+    expect((await post<OrderPage>(`/orders/${code}/here`, { note: "在门口" }, { tail: "0134" })).status).toBe(200);
+    expect(to(await pushed(), lead.endpoint)).toHaveLength(1);
+    // its card on the shop's page, and its timeline
+    const card = (await sheets(at)).orders.find((one) => one.code === code)!;
+    expect(card).toMatchObject({ hereAt: expect.any(Number), hereNote: "在门口" });
+    const steps = (await get<StepsPage>(`/my/orders/${code}/steps`, { session: SESSION.leader })).data.steps;
+    expect(steps.filter((step) => step.kind === "here").map((step) => step.note)).toEqual(["白色车， 停在门口", "在门口"]);
+    // handed over: nothing more to say
+    expect((await move(code, { do: "picked", on: true })).status).toBe(200);
+    expect(said(await post(`/orders/${code}/here`, { note: "" }, { tail: "0134" }))).toBe("409 paid");
+    // a delivery has no pickup point to come to
+    const sent = await place(at, [["五常大米", 1000]], { name: "Leo", phone: "778 555 0199", how: "delivery", ruleId: at.rule("列治文"), address: "8888 No. 3 Rd, Richmond" });
+    expect(said(await post(`/orders/${sent.data.order.code}/here`, { note: "" }, { tail: "0199" }))).toBe("400 bad");
+  });
+
   it("确认订单 on a merchant's notification confirms the order with the pass it carried (its buyer's phone told), says so, and says why not when it can't", async () => {
     const at = await start();
     const mine = await phone("leader");

@@ -14,7 +14,7 @@ const store = new Map<string, string>();
 };
 
 const { fairSeats, fitName, freshFirst, markSeen, OWN_MAX, readOwn, writeOwn } = await import("../src/games/truthRules");
-const { DARES, TRUTHS, SECRETS, limitsOf, heatFor } = await import("../src/data/truthDare");
+const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
 const { BEDS } = await import("../src/games/truthMusic");
@@ -110,7 +110,17 @@ ok((seen.dare ?? []).length === 0, "and forgets which it had dealt");
 
 // 4. 每人底线: which cards each limit skips, read off their words
 const tags = (text: string, kind: "truth" | "dare" | "secret") => limitsOf(text, kind).join();
-ok(tags("挑一个愿意的人，给 TA 捏肩一分钟。", "dare") === "touch", "a dare with someone willing touches");
+ok(tags("给左边的人捏肩一分钟。", "dare") === "touch", "a dare that touches someone");
+ok(
+  tags("和对面的人猜拳，三局两胜。", "dare") === "" && tags("闭上眼，让别人递给你一样东西，只能用手摸，猜是什么。", "dare") === "" && tags("用自己的手，演一段偶像剧里的吻戏。", "dare") === "love",
+  "naming a seat, touching a thing or kissing your own hand touches nobody",
+);
+ok(!DARES.some((p) => /愿意的人/.test(p.zh)), "dares name a seat (across, left, next to you), not “someone willing”");
+ok(
+  saysNo("让左边的人轻轻咬一下你的耳垂（戴耳环先摘），然后老实说心动了没有。") && !saysNo("和对面的人用情侣的语气聊一分钟。") && !saysNo("在座每个人你都要亲一下，亲哪儿由 TA 指：脸颊、额头或者手背。TA 摇头就跳过。"),
+  "a dare that touches someone by seat says they can say no, unless the card says it itself",
+);
+ok(DARES.filter((p) => limitsOf(p.zh, "dare").includes("touch") && /左边|对面|旁边/.test(p.zh)).every((p) => saysNo(p.zh) || /不愿意|摇头|不想就/.test(p.zh)), "every such dare in the deck");
 ok(tags("邀请一个人跳 30 秒慢舞。", "dare") === "touch" && tags("让右边的人用笔在你手臂上画个纹身，今晚不许洗。", "dare") === "touch", "so do a slow dance and drawing on an arm");
 ok(!TRUTHS.some((p) => limitsOf(p.zh, "truth").includes("touch")), "no truth touches anyone");
 ok(

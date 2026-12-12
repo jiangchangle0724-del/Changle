@@ -131,8 +131,12 @@ export class Crowd {
     const n = dancers.length;
     if (!n) return;
     // one row; each figure as tall as fits, with room for the name under it and a word over it
+    // (on a short screen, a 720p TV, the name and the word are smaller and the figure stands higher,
+    // so neither is cut off at the canvas's edge)
     const slot = this.w / n;
-    const tall = Math.min(this.h * 0.64, slot * 1.5);
+    const nameSize = Math.max(12, Math.min(22, slot * 0.16, this.h * 0.15));
+    const floorY = Math.min(this.h * 0.8, this.h - nameSize * 1.35 - 6);
+    const tall = Math.min(this.h * 0.64, Math.max(floorY - this.wordSize(slot) * 1.1, this.h * 0.5), slot * 1.5);
     const scale = tall / 2.15;
     const moving = poseOf(doing, p, secs);
     const still = groove(over(BASE, {}), p - Math.floor(p), 0.25);
@@ -151,7 +155,6 @@ export class Crowd {
         if (!this.reduced && hitAge < 300) this.spark((i + 0.5) * slot, this.h * 0.78 - tall * 0.75, d.color, local);
       }
       const cx = (i + 0.5) * slot;
-      const floorY = this.h * 0.8;
       // a gold move got: a gold ring on the floor under them, fading, and gold sparks as it comes
       const goldAge = local - (d.goldAt ?? -1e9);
       if (goldAge >= 0 && goldAge < GOLD_MS) {
@@ -191,7 +194,7 @@ export class Crowd {
       g.shadowBlur = 0;
       g.globalAlpha = quiet ? 0.5 : 1;
       g.fillStyle = d.color;
-      g.font = `700 ${Math.max(12, Math.min(22, slot * 0.16))}px system-ui, -apple-system, "PingFang SC", sans-serif`;
+      g.font = `700 ${nameSize}px system-ui, -apple-system, "PingFang SC", sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "top";
       g.fillText(d.name, cx, floorY + 6, slot - 8);
@@ -217,14 +220,19 @@ export class Crowd {
     drawLive(this.g, j, cx, floorY, scale, color, alpha, lit, wrong, this.reduced);
   }
 
+  /** A beat's word's size (px), before it pops. */
+  private wordSize(slot: number): number {
+    return Math.max(12, Math.min(30, slot * 0.2, this.h * 0.17));
+  }
+
   /** A beat's word over a dancer: it pops in, rises a little and fades (still, with reduced motion). */
   private word(text: string, color: string, x: number, y: number, slot: number, age: number) {
     const g = this.g;
     const t = age / WORD_MS;
     const pop = this.reduced ? 1 : 1 + 0.35 * Math.max(0, 1 - age / 160) ** 2;
-    const size = Math.max(12, Math.min(30, slot * 0.2, this.h * 0.17)) * pop;
-    // (inside the canvas: under its top edge, however tall the dancers)
-    y = Math.max(y, size * 0.95 + (this.reduced ? 0 : 10 * t));
+    const size = this.wordSize(slot) * pop;
+    // (inside the canvas: under its top edge, however tall the dancers; a Chinese word is taller than its size)
+    y = Math.max(y, size * 1.2 + (this.reduced ? 0 : 10 * t));
     g.save();
     g.globalAlpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
     g.font = `900 ${Math.round(size)}px system-ui, -apple-system, "PingFang SC", sans-serif`;

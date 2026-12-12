@@ -10,7 +10,7 @@ import type { ClientMsg, MeView } from "../../room/protocol";
 import { t } from "../i18n";
 import { Icon } from "./chrome";
 import type { Drill } from "./roundFx";
-import { noteStick } from "../predict";
+import { forgetStick, holdStick, noteSent } from "../predict";
 
 type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
@@ -18,7 +18,7 @@ const ZERO: Vec = { x: 0, y: 0 };
 const KEEPALIVE_MS = 150;
 const quantize = (v: Vec): Vec => ({ x: Math.round(v.x * 20) / 20, y: Math.round(v.y * 20) / 20 });
 
-export function Controls(props: { me: MeView; now: number; send: (message: ClientMsg) => void; drill?: Drill | null }) {
+export function Controls(props: { me: MeView; now: number; send: (message: ClientMsg) => boolean | void; drill?: Drill | null }) {
   const [vector, setVector] = useState<Vec>(ZERO);
   const root = useRef<HTMLDivElement>(null);
   const vectorRef = useRef(vector);
@@ -32,20 +32,26 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
   const flush = (keepalive: boolean) => {
     const current = quantize(vectorRef.current);
     const last = lastSent.current;
-    const moving = Math.hypot(current.x, current.y) > 0.05;
+    // (any stick off its middle, the gentlest too: one step of it used to be sent once and never
+    // again, so the room let the body stop while this phone drew it creeping on)
+    const moving = current.x !== 0 || current.y !== 0;
     const changed = current.x !== last.v.x || current.y !== last.v.y;
     const now = Date.now();
     if (changed || (keepalive && moving && now - last.at >= KEEPALIVE_MS)) {
-      send({ t: "move", x: current.x, y: current.y });
+      // (a line that's down takes nothing: the stick isn't counted as sent, and goes out again the
+      // moment the line is back, where a stick moved while it was down used to be lost for good)
+      if (send({ t: "move", x: current.x, y: current.y }) === false) return;
       lastSent.current = { v: current, at: now };
+      // (this phone draws its own body on by what the room has been sent: predict.ts)
+      noteSent(current, now);
     }
   };
 
   const apply = (next: Vec) => {
     vectorRef.current = next;
     setVector(next);
-    // (this phone draws its own body by the stick as it moves: predict.ts)
-    noteStick(quantize(next));
+    // (and, for the step under way, by the stick as it is this moment)
+    holdStick(quantize(next));
     // a stick that moves after a quiet moment goes out at once; while it keeps moving, once a frame
     if (Date.now() - lastSent.current.at >= SIMULATION_STEP_MS) flush(false);
   };
@@ -56,6 +62,19 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [send]);
+
+  // The controls come up with the stick let go, and leave it let go: a stick held as a round ended
+  // (or as this player was caught) was still "held" when the next controls came, so the body was
+  // drawn walking off by itself until the next frame put it back.
+  useEffect(() => {
+    forgetStick();
+    return () => {
+      const last = lastSent.current.v;
+      if (last.x !== 0 || last.y !== 0) send({ t: "move", x: 0, y: 0 });
+      forgetStick();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const updatePointer = (event: PointerEvent) => {
     const element = event.currentTarget as HTMLDivElement;

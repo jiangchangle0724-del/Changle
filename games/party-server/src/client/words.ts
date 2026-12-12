@@ -5,7 +5,7 @@ import type { Difficulty } from "../../../party-base/src/index";
 import { routineById, type Move, type Routine } from "../shared/catalog";
 import { songById, type Song } from "../shared/songs";
 import { STEPS } from "../shared/steps";
-import type { Results } from "../shared/protocol";
+import type { Results, Team, TeamsResult } from "../shared/protocol";
 import type { Show, Stage } from "../shared/show";
 import type { Verdict } from "../shared/taps";
 import { el, getLang, tr } from "./common";
@@ -78,6 +78,35 @@ export function awardName(k: keyof Results["awards"]): string {
 }
 export function awardWhy(k: keyof Results["awards"]): string {
   return k === "steady" ? tr("离拍子最近", "closest to the beat") : k === "hype" ? tr("连着踩准最多拍", "the longest run on the beat") : tr("动得最多", "moved on the most beats");
+}
+
+// ---------- 分两队比赛: Red against Blue
+
+export function teamName(t: Team): string {
+  return t === 0 ? tr("红队", "Red") : tr("蓝队", "Blue");
+}
+/** A team's score as the screens write it (one decimal); nobody counted: a dash. */
+export function teamPoints(x: number | null): string {
+  return x === null ? "–" : x.toFixed(1);
+}
+/** Who won, in a few words. */
+export function teamOutcome(r: TeamsResult): string {
+  if (r.winner !== null) return tr(`${teamName(r.winner)}赢了！`, `${teamName(r.winner)} wins!`);
+  return r.by === "draw" ? tr("平手！", "It's a draw!") : tr("这一首没比成", "No contest this time");
+}
+/** How it was decided, when that needs saying. */
+export function teamWhy(r: TeamsResult): string {
+  if (r.by === "timing" && r.winner !== null) return tr(`分数一样，${teamName(r.winner)}踩得更准`, `Level on points: ${teamName(r.winner)} was closer to the beat`);
+  if (r.by === "none") {
+    const empty = r.counted[0] === 0 ? 0 : 1;
+    return tr(`${teamName(empty)}没有人从头跳到尾`, `Nobody on ${teamName(empty)} danced it through`);
+  }
+  if (r.by === "draw") return tr("分数和准头都一样", "Level on points and on timing");
+  return tr("队分是队员分数的平均", "A team's score is the average of its dancers'");
+}
+/** 「红队 2 : 1 蓝队」: the dances each has won. */
+export function teamWinsLine(wins: readonly [number, number]): string {
+  return `${teamName(0)} ${wins[0]} : ${wins[1]} ${teamName(1)}`;
 }
 
 /**

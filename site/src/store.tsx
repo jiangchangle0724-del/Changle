@@ -62,6 +62,8 @@ type Store = Settings & {
   removePlayer: (id: string) => void;
   renamePlayer: (id: string, name: string) => void;
   setQuickSeats: (n: number) => void;
+  /** Keep the names already there and add numbered seats until there are `n` (马上开始). */
+  fillSeats: (n: number) => void;
   clearPlayers: () => void;
   /** Translate a UI key with optional variables. */
   ui: (key: UIKey, vars?: Record<string, string | number>) => string;
@@ -112,6 +114,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             name: fill(t(s.lang, UI.seatN), { n: i + 1 }),
           })),
         })),
+      fillSeats: (n) =>
+        setState((s) => {
+          const want = Math.min(15, n);
+          if (s.players.length >= want) return s;
+          // numbers after the people already at the table: two names, then 3号 and 4号
+          const added = Array.from({ length: want - s.players.length }, (_, i) => ({
+            id: Math.random().toString(36).slice(2, 9),
+            name: fill(t(s.lang, UI.seatN), { n: s.players.length + i + 1 }),
+          }));
+          return { ...s, players: [...s.players, ...added] };
+        }),
       clearPlayers: () => setState((s) => ({ ...s, players: [] })),
       ui,
       tr,

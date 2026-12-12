@@ -41,7 +41,7 @@ import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/s
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
-import { DARES, limitsOf, promptText, SECRETS, TRUTHS } from "../src/data/truthDare";
+import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
@@ -494,9 +494,13 @@ test("truth: each heat deals only its own cards", () => {
     ok(new Set(list.map((p) => p.zh)).size === list.length && new Set(list.map((p) => p.en)).size === list.length, `no two ${name} alike`);
     ok(count(list, 1) >= least && count(list, 2) >= least && count(list, 3) >= hottest, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy, ${count(list, 3)} extreme`);
   }
-  // 特辣: whoever gets touched is willing, and nobody outside the table is pulled in
+  // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
   for (const p of DARES.filter((d) => d.heat === 3)) {
-    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) ok(/愿意/.test(p.zh), `an extreme dare that touches asks for someone willing (${p.zh})`);
+    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) {
+      ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
+      ok(/左边|对面|旁边|在座|大家悄悄/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
+      ok(saysNo(p.zh) || /不愿意|摇头|不想就|大家悄悄/.test(p.zh), `and what happens if they'd rather not (${p.zh})`);
+    }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
   ok(![...TRUTHS, ...DARES, ...SECRETS].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
@@ -3193,6 +3197,61 @@ test("limbo: nobody leans at all, nobody wins for it: everyone drinks, same bar 
   ok(v.phase === "end" && v.winner === "p0", "nobody made it, but p0 leaned furthest: p0 wins");
 });
 
+test("limbo: lean much too far and you go over backwards: out, and no deepest lean to win a bar with", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  t.advance(3600);
+  t.g("p0", "best", { deg: 38 });
+  t.g("p0", "fail", { deg: 44, fell: true });
+  let v = t.view<V<"limbo">>("p1");
+  ok(v.failed.includes("p0") && v.fell?.join() === "p0" && v.best.p0 === 0, "p0 leans 44 at the 20 bar and stays: failed, fell, and that lean counts for nothing");
+  t.g("p0", "best", { deg: 46 });
+  ok(t.view<V<"limbo">>("p1").best.p0 === 0, "a deepest lean that turns up after the fall changes nothing");
+  t.g("p1", "pass", { deg: 23 });
+  t.g("p2", "fail");
+  v = t.view<V<"limbo">>("p1");
+  ok(v.phase === "end" && v.winner === "p1" && v.out.includes("p0") && v.out.includes("p2") && v.fell?.join() === "p0", "the bar is settled: both out, p1 wins, and who fell still shows");
+  t.advance(700);
+  ok(t.pens().some((p) => p.who.includes("p0") && p.who.includes("p2")), "both drink");
+
+  // nobody under: the one who fell can't take the bar with the lean that felled them
+  const u = setup(3);
+  u.act("p0", { a: "start", game: "limbo" });
+  for (const p of ["p0", "p1", "p2"]) u.g(p, "sensor", { on: true });
+  u.g("p0", "go");
+  u.advance(3600);
+  u.g("p0", "fail", { deg: 50, fell: true });
+  u.g("p1", "best", { deg: 14 });
+  u.g("p2", "best", { deg: 9 });
+  u.advance(16_000);
+  v = u.view<V<"limbo">>("p0");
+  ok(v.phase === "end" && v.winner === "p1", "nobody under, p0 fell at 50, p1 got to 14: p1 takes it");
+
+  // everyone over backwards: nobody leaned (to any purpose), so the same bar again, from a clean slate
+  const w = setup(2);
+  w.act("p0", { a: "start", game: "limbo" });
+  for (const p of ["p0", "p1"]) w.g(p, "sensor", { on: true });
+  w.g("p0", "go");
+  w.advance(3600);
+  w.g("p0", "fail", { deg: 45, fell: true });
+  w.g("p1", "fail", { deg: 48, fell: true });
+  v = w.view<V<"limbo">>("p0");
+  ok(v.phase === "result" && v.winner === null && v.alive.length === 2 && v.fell?.length === 2, "both fall: no champion, nobody out");
+  w.advance(700);
+  ok(w.pens().some((p) => p.who.includes("p0") && p.who.includes("p1")), "both drink");
+  w.advance(6400);
+  v = w.view<V<"limbo">>("p0");
+  ok(v.phase === "go" && v.angle === 20 && v.failed.length === 0 && v.fell?.length === 0, "the same bar again, and nobody has fallen at it yet");
+  // the host's safety net can still put someone who fell under the bar
+  w.advance(3600);
+  w.g("p1", "fail", { deg: 47, fell: true });
+  w.g("p0", "judge", { pid: "p1", ok: true });
+  v = w.view<V<"limbo">>("p0");
+  ok(v.passed.includes("p1") && !v.failed.includes("p1") && v.fell?.length === 0, "judged under after all: not failed, not fallen");
+});
+
 test("limbo blind: lean to the target unseen, furthest off drinks and goes, last one wins", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "limbo" });
@@ -3379,7 +3438,12 @@ test("limbo coach: what the phone says to someone who can't see it", () => {
   const there = coaching("classic", { lean: 24, target: 20, hold: 0.4 });
   ok(there.say === "on" && there.hold === 0.4, "past the bar: a tick, and the hold's hum");
   ok(coaching("steady", { lean: 24, target: 20, hold: 0, wobbleAt: 1234 }).wobbleAt === 1234, "a wobble is passed on (the buzz)");
-  ok(coaching("classic", { lean: 60, target: 20 }).say === "on", "a classic bar never says come up");
+  ok(coaching("classic", { lean: 60, target: 20 }).say === "on", "a classic bar doesn't say come up by itself (a game with no fall line)");
+  // near the fall line (measure.ts `nearFall`, from the measuring hook): come up, harder the nearer, and the hold still hums
+  const far = coaching("classic", { lean: 36, target: 20, hold: 0.5, over: true, danger: 0.6 });
+  ok(far.say === "up" && far.urgency === 0.6 && far.hold === 0.5 && !far.soft, "much too far past the bar: come up, as urgently as the fall is near, the hold still counting");
+  ok(coaching("steady", { lean: 39, target: 20, hold: 0.2, over: true, danger: 0.9, wobbleAt: 77 }).say === "up" && coaching("tilt", { lean: 39, target: 20, side: 0, want: 15, danger: 0.9 }).say === "up", "the same at a steady bar and a tilt bar: the fall comes before the tilt");
+  ok(coaching("classic", { lean: 26, target: 20, hold: 0.3, over: true, danger: 0 }).say === "on", "a little past the bar is just past the bar");
   // tilt through: back enough but not tilted enough, to either side
   ok(coaching("tilt", { lean: 25, target: 20, side: 3, want: 15 }).say === "side", "not tilted right enough: tilt further");
   ok(coaching("tilt", { lean: 25, target: 20, side: -10, want: -15 }).say === "side", "not tilted left enough: tilt further");

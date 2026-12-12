@@ -18,6 +18,7 @@ import { LedgerPage } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
 import "./split.css";
 import { heldOf } from "./store";
+import { holdSheets } from "./sheetdrag";
 import { setAccount, startSyncing, syncMine } from "./syncing";
 import { Viewing } from "./ViewLink";
 
@@ -29,6 +30,8 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   }, []);
   // what this phone recorded and couldn't send goes up while 两清 is open, whichever screen is showing
   useEffect(() => startSyncing(), []);
+  // its sheets follow the finger: dragged down, thrown away, sprung back (sheetdrag.ts)
+  useEffect(() => holdSheets(), []);
   // Signed in, the account's ledgers and this phone's are made one: now, when the sign-in changes,
   // and whenever the page comes back to the front (another of the account's phones may have
   // started one, or taken one off).

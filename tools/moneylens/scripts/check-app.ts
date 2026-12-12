@@ -8,13 +8,11 @@ import { partsOf } from "../src/app/devices";
 import { labelOf } from "../src/server/request";
 import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
-import { draft } from "../src/app/door";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 
 const PORT = 8802;
 const ACCOUNT = "utestaaaa1";
-const PASSPHRASE = "seven tidal marmots in a canoe";
 // Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
 // went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
 // file of everything, a chequing account and a card in one.
@@ -116,7 +114,6 @@ const keepChunk = `new Promise((done, failed) => {
 
 try {
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
   // Each step the page takes in the browser's history, and each "back" it hears, kept in the page (the last 200), so
   // that a step that goes where it should not can be said when it does (the erase screen's export, below).
   await context.addInitScript(`(() => {
@@ -419,33 +416,6 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   assert.notEqual((await standing(page)).vault, firstVault);
   await until(page, "history.state === null", "erasing left no history step");
-
-  // Make a legacy vault through the retained old API, not through secret screens. Sign-in alone can erase it.
-  const currentVault = (await standing(page)).vault;
-  const post = (action: string, body: unknown) => page.evaluate(async ({ action, body }) => {
-    const response = await fetch(`/api/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return { status: response.status, body: await response.json() };
-  }, { action, body });
-  assert.equal((await post("vault/erase", { vault: currentVault })).status, 200);
-  const legacy = await draft(PASSPHRASE);
-  assert.ok(legacy.ok);
-  assert.equal((await post("vault/start", { vault: legacy.draft.vault.id, ways: legacy.draft.ways })).status, 200);
-  await post("vault/lock", {});
-  await page.reload();
-  await title(page, "这个保险库使用旧口令").waitFor();
-  await noSecrets(page);
-  assert.ok(await page.getByRole("button", { name: "现在清空", exact: true }).isDisabled());
-  await screen(page, "old-vault");
-  await page.getByRole("button", { name: "English", exact: true }).click();
-  await title(page, "This vault uses a passphrase").waitFor();
-  await screen(page, "old-vault-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
-  await page.getByLabel("输入「清空」确认", { exact: true }).fill("清空");
-  await page.getByRole("button", { name: "现在清空", exact: true }).click();
-  await title(page, "保险库打开了").waitFor();
-  await page.getByText("已同步", { exact: true }).waitFor();
-  assert.notEqual((await standing(page)).vault, legacy.draft.vault.id);
-  await screen(page, "new-after-legacy-erase");
 
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
@@ -1525,6 +1495,37 @@ try {
   assert.equal(await page.locator(".same-cards").count(), 0);
   assert.equal(await page.locator(".wallet-card").count(), cardsBefore - 1);
 
+  // ---- an account renamed, and put into another the person chose (a card with a new number, which its four digits
+  // can't tell): a name another account has is refused; the merge says how many lines move and asks once more; then
+  // the list shows the account kept, with them.
+  await place(page, "Transactions");
+  await title(page, "Transactions").waitFor();
+  const cedarCard = await page.locator("#ledger-account option").filter({ hasText: "Cedar 信用卡" }).getAttribute("value");
+  await page.locator("#ledger-account").selectOption(cedarCard!);
+  const cedarLines = Number(/\d+/.exec((await page.locator("#ledger-count").textContent()) ?? "")![0]);
+  await page.getByRole("button", { name: "Rename or merge this account", exact: true }).click();
+  await page.getByLabel("Account name", { exact: true }).fill("Maple 信用卡");
+  await page.getByRole("button", { name: "Save name", exact: true }).click();
+  await page.getByText("Another account already has this name. Choose another.", { exact: true }).waitFor();
+  await page.getByLabel("Account name", { exact: true }).fill("  Cedar   Visa ");
+  await page.getByRole("button", { name: "Save name", exact: true }).click();
+  await page.getByText("Renamed: it is “Cedar Visa” now.", { exact: true }).waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  const mapleCard = await page.locator("#account-into option").filter({ hasText: "Maple 信用卡" }).getAttribute("value");
+  await page.locator("#account-into").selectOption(mapleCard!);
+  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await page.getByText(`Move the ${cedarLines} ${cedarLines === 1 ? "transaction" : "transactions"} of “Cedar Visa” into “Maple 信用卡” and remove “Cedar Visa”?`, { exact: true }).waitFor();
+  await screen(page, "account-merge-en");
+  const pushedBeforeJoin = times("sync/push");
+  await page.getByRole("button", { name: "Merge them", exact: true }).click();
+  await page.getByText("Merged: the transactions are in “Maple 信用卡” now.", { exact: true }).waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.ok(times("sync/push") > pushedBeforeJoin, "the merge was not sent");
+  assert.equal(await page.locator("#ledger-account").inputValue(), mapleCard);
+  assert.equal(await page.locator("#ledger-account option").filter({ hasText: "Cedar Visa" }).count(), 0);
+  await page.goBack();
+  await title(page, "Your vault is open").waitFor();
+
   // ---- signing out. When the server cannot be told, the page does not say it is done: the session is still there.
   await page.route("**/api/session/end", (route) => route.abort());
   await place(page, "Sign out");
@@ -1561,8 +1562,8 @@ try {
   // ---- nothing was asked of anyone but this origin, and of the main site for the one hop of each sign-in (T-8)
   const elsewhere = asked.filter((line) => !line.includes(` ${ORIGIN}/`) && !/^GET https:\/\/main\.changle\.test\/tools\/finance\?handoff=[A-Za-z0-9_-]{43}$/.test(line));
   assert.deepEqual(elsewhere, [], "the page asked somewhere else");
-  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), a wrong passphrase (422), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), the requests cut off on purpose, and the worker from a blob refused by the policy's own line for workers (without it, a worker falls back to script-src, which would refuse it too)
-  const expected = [/status of 401 \(/, /status of 422 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/, /Creating a worker from 'blob:[^']*' violates the following Content Security Policy directive: "worker-src 'self'"/];
+  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), the requests cut off on purpose, and the worker from a blob refused by the policy's own line for workers (without it, a worker falls back to script-src, which would refuse it too)
+  const expected = [/status of 401 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/, /Creating a worker from 'blob:[^']*' violates the following Content Security Policy directive: "worker-src 'self'"/];
   assert.deepEqual(errors.filter((line) => !expected.some((known) => known.test(line))), []);
 
 

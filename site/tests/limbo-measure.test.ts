@@ -8,8 +8,13 @@
  *     a tilt the same, either side. The bar at 90 (the phone flat, where the reading stops) is reached
  *     when the gauge shows 90.
  *  4. The hold fills in the hold's time, drains twice as fast rather than emptying, never past 0 or 1.
+ *  5. Standing straight: what a count-in's readings say someone reads standing (a steady stretch,
+ *     the lowest of them, never one too far back to be standing), and the lean measured from there:
+ *     up to 10° of standing lean is left alone, more than that counts as 10°, flat is still flat.
+ *  6. Too far: 20° past the bar is the fall line, 350 ms past it is a fall, a swing past and back
+ *     isn't, the warning starts 14° past, and a bar within 20° of flat has no line.
  */
-import { atBar, atSide, FLAT_REACH, holdAfter, HYST_DEG } from "../src/party/limbo/measure";
+import { atBar, atSide, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch } from "../src/party/limbo/measure";
 import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
 
 let failed = 0;
@@ -128,6 +133,78 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
     ms += 50;
   }
   ok(ms === 1200 + 150 + 300, `a 150 ms dip in the middle of a hold: through at ${ms} ms (1650)`);
+}
+
+// 5. standing straight
+{
+  // a count-in at 20 readings a second: `lean(ms)` is what the phone reads
+  const countIn = (lean: (ms: number) => number, ms = 2500) => {
+    const w = standingWatch();
+    let known: number | undefined;
+    for (let t = 0; t <= ms; t += 50) {
+      const steady = w.add(lean(t), 10_000 + t);
+      if (steady !== null) known = standingOf(known, steady);
+    }
+    return known;
+  };
+  const still = countIn(() => 16);
+  ok(still !== undefined && close(still, 16), "standing still at 16° through the count-in: that is what they read standing");
+  ok(countIn((t) => 14 + Math.sin(t / 40)) !== undefined && Math.abs(countIn((t) => 14 + Math.sin(t / 40))! - 14) < 1, "a body's sway of a degree either way is still standing");
+  ok(countIn((t) => 5 + t / 25) === undefined, "leaning steadily further back all the while (40° a second): never standing, nothing taken");
+  const hand = countIn((t) => (t < 1200 ? 45 : t < 1500 ? 45 - (t - 1200) / 10 : 15));
+  ok(hand !== undefined && close(hand, 15), "the phone in a hand at 45°, then on the chest at 15°: 15 (a hand is too far back to be standing)");
+  ok(countIn(() => 45) === undefined, "in the hand the whole time: nothing taken");
+  const early = countIn((t) => (t < 1300 ? 12 : t < 1500 ? 12 + (t - 1300) / 20 : 22));
+  ok(early !== undefined && close(early, 12), "standing at 12°, then leaning to 22° before the count is out: 12, the lowest");
+  const bow = countIn((t) => (t < 1000 ? 14 : 0));
+  ok(bow !== undefined && close(bow, 0), "a bow reads 0 and gets nothing taken off (which is what everyone had before)");
+  ok(standingOf(undefined, 17) === 17 && standingOf(17, 12) === 12 && standingOf(12, 19) === 12, "over a game: the lowest steady reading of all the count-ins");
+  // a stalled sensor: two readings half a second apart aren't a stretch
+  const w = standingWatch();
+  ok(w.add(15, 0) === null && w.add(15, 500) === null, "two readings half a second apart: not a steady stretch");
+
+  ok(leanFrom(37, 0) === 37 && leanFrom(37, 8) === 37 && leanFrom(37, STAND_FREE) === 37, `not known, or up to ${STAND_FREE}° standing: the lean is the reading`);
+  ok(close(leanFrom(16, 16), STAND_FREE) && close(leanFrom(90, 16), 90) && leanFrom(0, 16) === 0, `standing reads 16°: standing counts as ${STAND_FREE}°, flat is still 90°, upright is 0°`);
+  let rising = true;
+  let most = 0;
+  for (const s of [11, 14, 17, 20]) {
+    for (let r = 0; r < 90; r += 0.5) {
+      if (leanFrom(r + 0.5, s) <= leanFrom(r, s)) rising = false;
+      most = Math.max(most, r - leanFrom(r, s));
+    }
+  }
+  ok(rising && most <= STAND_MOST - STAND_FREE + 1e-9, `the further back, the bigger the lean, all the way; and never more than ${STAND_MOST - STAND_FREE}° comes off (${most.toFixed(1)}° at most)`);
+  ok(close(leanFrom(30, 24), leanFrom(30, STAND_MOST)), `a standing reading over ${STAND_MOST}° is taken as ${STAND_MOST}°`);
+  // the first bar (20°): how far past standing each has to lean
+  const need = (s: number) => {
+    let r = s;
+    while (leanFrom(r, s) < 20) r += 0.01;
+    return r - s;
+  };
+  ok(Math.abs(need(18) - 10) < 2 && Math.abs(need(12) - 10) < 2, `to the first bar from standing: ${need(12).toFixed(1)}° more for someone who reads 12° standing, ${need(18).toFixed(1)}° for someone who reads 18° (it was 8° and 2°)`);
+}
+
+// 6. too far
+{
+  ok(fallLine(20) === 20 + FALL_DEG && fallLine(67) === 87 && fallLine(70) === null && fallLine(90) === null, `the fall line is ${FALL_DEG}° past the bar; a bar at 70° or lower has none (the reading stops at 90°)`);
+  // at 20 readings a second, held past the line
+  let ms = 0;
+  let ticks = 0;
+  while (ms < FALL_MS && ticks < 100) {
+    ms = pastAfter(ms, 41, 20, 50);
+    ticks++;
+  }
+  ok(ticks === Math.ceil(FALL_MS / 50), `past the 20° bar's line at 41°: a fall after ${ticks * 50} ms`);
+  ok(pastAfter(0, 40, 20, 50) === 0, "on the line itself isn't past it");
+  // a swing past the line for 200 ms, then back
+  let swing = 0;
+  for (let i = 0; i < 4; i++) swing = pastAfter(swing, 45, 20, 50);
+  const peak = swing;
+  for (let i = 0; i < 2; i++) swing = pastAfter(swing, 35, 20, 50);
+  ok(peak === 200 && peak < FALL_MS && swing === 0, "a swing 200 ms past it and back: no fall, and the clock is back at nothing 100 ms later");
+  ok(pastAfter(300, 89, 70, 50) === 0 && pastAfter(300, 90, 88, 50) === 0, "a bar with no line: nobody is ever past it");
+  ok(FALL_WARN_DEG === 14 && nearFall(34, 20) === 0 && nearFall(32, 20) === 0 && close(nearFall(37, 20), 0.5) && nearFall(40, 20) === 1 && nearFall(60, 20) === 1, `the warning: none up to ${FALL_WARN_DEG}° past the bar (a lean a little past it is fine), half way at 17°, all the way at the line`);
+  ok(nearFall(89, 75) === 0, "and none at a bar with no line");
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

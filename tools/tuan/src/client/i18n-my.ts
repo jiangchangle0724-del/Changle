@@ -407,6 +407,11 @@ export const MY_STRINGS = {
   stepSettled: { zh: "{name} 标为问题已解决", en: "{name} marked the problem settled" },
   stepReviewed: { zh: "顾客写了评价（{n} 星）", en: "The buyer left a review ({n} stars)" },
   stepReviewedPlain: { zh: "顾客写了评价", en: "The buyer left a review" },
+  stepHere: { zh: "顾客到了取货点", en: "The buyer is at the pickup point" },
+  stepHereNote: { zh: "顾客到了取货点：{note}", en: "The buyer is at the pickup point: {note}" },
+  hereBadgeJust: { zh: "刚到", en: "Just here" },
+  hereBadge: { zh: "到了 {n} 分钟", en: "Here {n} min" },
+  hereToast: { zh: "第 {n} 单 {name} 到了", en: "No. {n} {name} is here" },
   // 订单有问题: a buyer's problem on its order's card, and the shop's answer
   issueChipOpen: { zh: "顾客说有问题", en: "Buyer reported a problem" },
   issueChipClosed: { zh: "问题已解决", en: "Problem settled" },

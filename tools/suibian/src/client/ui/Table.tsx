@@ -15,7 +15,7 @@ import { prefs } from "../prefs";
 import { send, serverNow, toast, useApp } from "../store";
 import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
 import { AVATAR_GELS } from "./colors";
-import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, Segmented, TableLimits, TopBar, memberName, useBackCloses } from "./common";
+import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, Segmented, Steps, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
 import { Duel, DuelOffer } from "./Duel";
 import { PlaceCard, price } from "./PlaceCard";
@@ -77,6 +77,7 @@ export function Table({ home }: { home: () => void }) {
         noBack={v.phase === "result" || v.phase === "spin" || v.phase === "finding"}
         large={!showDiet && !edit && (v.phase === "mood" || v.phase === "cards" || v.phase === "duel")}
       />
+      <Steps at={showDiet || edit || v.phase === "lobby" ? 0 : v.phase === "mood" ? 1 : v.phase === "finding" || v.phase === "cards" || v.phase === "duel" ? 2 : 3} />
       {status === "reconnecting" && <Message>{t("reconnecting")}</Message>}
       <DemoBanner demo={v.demo} />
       {showDiet && v.phase !== "lobby" && <Message>{t("dietLate")}</Message>}

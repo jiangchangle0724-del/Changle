@@ -14,13 +14,17 @@
  *     further (the head trails behind) and takes longer; then a step back to the line.
  *  5. The way back for the next bar goes round the stand away from the camera: never across the
  *     bar, clear of the stand, on the mat, and ends in its own place.
- *  Who stands where is `placesFor`: one player to fifteen. Nobody goes through a stand either: the
- *  arm next to one comes in going by it.
+ *  6. Who stands where (`placesFor`): one player to fifteen. Nobody goes through a stand either:
+ *     the arm next to one comes in going by it.
+ *  7. Over backwards (lean much too far past a bar and stay there: measure.ts): from the lean to
+ *     flat on the back, frame by frame, nothing goes through the floor to speak of, the bar isn't
+ *     touched and no stand is, and it ends lying down.
  *  As CI runs it (ten seconds or so) it goes through the ends of the rows and a spread of the rest;
  *  `FULL=1 npx tsx tests/limbo-figure.test.ts` goes through every place and every way under (ten minutes).
  */
 import * as THREE from "three";
-import { BAR_R, FACE, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, jogging, leaning, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
+import { BAR_R, FACE, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, fallTurn, jogging, leaning, makeParts, onBack, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
+import { FALL_DEG, fallLine } from "../src/party/limbo/measure";
 import { LIMBO_ANGLES, TILT_SIDES } from "../src/shared/engine/games/limbo";
 
 let failed = 0;
@@ -292,7 +296,7 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   }
   ok(slant.d < -0.004, `under a slanted bar (${runs} ways through): nothing touches it either; the nearest is ${cm(-slant.d)} cm (${slant.part}, ${slant.t.toFixed(2)} s in, ${slant.at})`);
   ok(back > 3 && back < 40 && sunk < 0.03, `where the bar is lower the body goes under further back (${back.toFixed(0)}° more at the most), hardly ever lower on the knees (${cm(sunk)} cm at the most)`);
-  ok(tucked > 0 && tucked < runs, `and brings its arms in when they'd catch (${tucked} of ${runs} times)`);
+  ok(tucked > 0 && tucked < runs, `and brings its arms in when they'd catch (${tucked.toFixed(1)} arms' worth in ${runs} ways through)`);
   // the slant itself: the full half of the tilt for one player, less for a crowd under a deep bar, never the wrong way
   ok(Math.abs(slantFor(25, barHeight(45), 0.55) + 12.5 * RAD) < 1e-9 && Math.abs(slantFor(-25, barHeight(45), 0.55) - 12.5 * RAD) < 1e-9, "a 25° tilt slants the bar 12.5°, down toward the side asked for");
   const crowd = slantFor(25, barHeight(82), 1.4);
@@ -375,6 +379,71 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   ok(rows.every((r) => r.every((p) => p.slot >= -0.5 - 1e-9 && p.slot <= 0.9 + 1e-9 && (p.depth === 0 || p.slot >= -0.35))), `nobody stands further left than ${Math.min(...rows.flat().map((p) => p.slot)).toFixed(2)} (the back row ${Math.min(...rows.flat().filter((p) => p.depth).map((p) => p.slot)).toFixed(2)}) or further right than ${Math.max(...rows.flat().map((p) => p.slot)).toFixed(2)}`);
   ok(rows.slice(0, 5).every((r) => r.every((p) => p.depth === 0)) && rows.slice(5).every((r) => r.some((p) => p.depth < 0) && r.some((p) => p.depth === 0)), "one row up to five players, two from six");
   ok(Math.abs(placesFor(1)[0].slot + 0.1) < 1e-9 && placesFor(2)[1].slot - placesFor(2)[0].slot > 0.8 && rows.slice(1).every((r) => r[0].slot === -0.5), "one player stands just left of the middle; two stand well apart; every row starts at the same place on the left");
+}
+
+// 7. over backwards
+{
+  const flat = points(onBack());
+  const low = Math.min(...flat.map((p) => p.y));
+  const high = flat.reduce((a, b) => (b.y > a.y ? b : a));
+  ok(low > 0 && low < 0.01, `flat on the back, the lowest of the body rests on the floor (${cm(low)} cm off it)`);
+  ok(high.y < 0.62 && /right (thigh|shin)/.test(high.part), `and the highest is the knee that's up (${cm(high.y)} cm, the ${high.part})`);
+  rig.root.rotation.y = FACE;
+  // every bar that has a fall line, from just past the line and from flat out, every place, 60 and 30 frames a second
+  let under = { d: 0, part: "", at: "" };
+  let bar = { d: -Infinity, part: "", at: "" };
+  let post = { d: -Infinity, part: "", at: "" };
+  let top = 0;
+  let runs = 0;
+  let feet = 0;
+  for (const angle of LIMBO_ANGLES) {
+    const line = fallLine(angle);
+    if (line === null) continue;
+    for (const lean of [line + 1, Math.min(90, line + 15)]) {
+      for (const [where, fps] of [...PLACES.map((p) => [p, 60] as const), ...SOME.map((p) => [p, 30] as const)]) {
+        if (!FULL && fps === 30 && lean !== line + 1) continue;
+        runs++;
+        const st: FigureState = { pose: "fall", lean, side: 0 };
+        const cur = leaning(lean, 0);
+        cur.z = Z_BEFORE;
+        const y = barHeight(angle);
+        const at = `the ${angle}° bar from ${lean}°, at ${where.slot.toFixed(2)}${where.depth ? " in the back row" : ""}, ${fps} fps`;
+        for (let i = 1; i <= 2.6 * fps; i++) {
+          const since = i / fps;
+          advance(cur, st, since, since, 1.3, null, 1 / fps);
+          // (with the twist on the way down, as the stage turns them)
+          rig.root.rotation.y = FACE + fallTurn(since);
+          const now = touching(cur, where.slot, where.depth, y, 0);
+          if (now.bar > bar.d) bar = { d: now.bar, part: now.barPart, at: `${since.toFixed(2)} s in, ${at}` };
+          if (now.stand > post.d) post = { d: now.stand, part: now.standPart, at: `${since.toFixed(2)} s in, ${at}` };
+          let lowest = Infinity;
+          let lowPart = 0;
+          let highest = 0;
+          let toes = -Infinity;
+          eachPoint(cur, where.slot, where.depth, (part, _x, py, pz) => {
+            if (py < lowest) {
+              lowest = py;
+              lowPart = part;
+            }
+            if (py > highest) highest = py;
+            if (pz > toes) toes = pz;
+          });
+          if (lowest < under.d) under = { d: lowest, part: NAMES[lowPart], at: `${since.toFixed(2)} s in, ${at}` };
+          if (i === Math.floor(2.6 * fps)) {
+            top = Math.max(top, highest);
+            feet = Math.max(feet, toes);
+          }
+        }
+      }
+    }
+  }
+  rig.root.rotation.y = FACE;
+  ok(fallTurn(0) === 0 && Math.abs(fallTurn(2) - 30 * RAD) < 1e-9, "going over, a twist of 30° toward the camera on the way down");
+  ok(under.d > -0.04, `falling (${runs} falls, from ${FALL_DEG}° past each bar that has a line and from further): nothing goes through the floor to speak of (${cm(-under.d)} cm at the most${under.at ? `: the ${under.part}, ${under.at}` : ""})`);
+  ok(bar.d < -0.1, `the bar isn't touched: the nearest anything comes is ${cm(-bar.d)} cm (${bar.part}, ${bar.at})`);
+  ok(post.d < -0.05, `nor a stand: ${cm(-post.d)} cm (${post.part}, ${post.at})`);
+  ok(top < 0.7, `and two and a half seconds on everyone is lying down (nothing higher than ${cm(top)} cm)`);
+  ok(feet < 0.6, `their feet no further than ${cm(feet)} cm past the bar's line, on the floor under it`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

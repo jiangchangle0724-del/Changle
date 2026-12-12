@@ -141,13 +141,6 @@ noscript {
   color: var(--color-text-2);
   text-align: center;
 }
-.copy-scratch {
-  position: fixed;
-  top: 0;
-  left: 0;
-  opacity: 0;
-  pointer-events: none;
-}
 
 .page {
   position: relative;
@@ -432,14 +425,7 @@ noscript {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.field-row {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-2);
-}
-.field input,
-.field textarea,
-.copy-manual input {
+.field input {
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -453,45 +439,17 @@ noscript {
   font-size: var(--text-md);
 }
 .field input:focus,
-.field textarea:focus,
 .field select:focus {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--cobalt);
 }
-/* a recovery code, typed: all of it in sight, on two lines of a phone */
-.field textarea {
-  padding: var(--space-3) var(--space-4);
-  line-height: var(--leading-en);
-  resize: none;
-}
-.field input[aria-invalid="true"],
-.field textarea[aria-invalid="true"] {
+.field input[aria-invalid="true"] {
   box-shadow: inset 0 0 0 2px var(--color-danger);
 }
-.field input:disabled,
-.field textarea:disabled {
+.field input:disabled {
   color: var(--color-text-2);
 }
-/* copied text in a type that tells 0 from O and 1 from l */
-.copy-manual input {
-  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  letter-spacing: 0.04em;
-}
-.copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-.copy-manual {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
-/* "I have written it down": the whole line is the thing to press */
+/* The whole checkbox label can be pressed. */
 .check {
   display: flex;
   align-items: center;
@@ -1168,6 +1126,16 @@ label.btn {
 /* the account and the search in one toolbar row: their names are read out, not shown (the field says what it holds) */
 /* on a phone the account and the way to add a line share a row, and the search has the next to itself; from 640px
    all three are one row */
+/* renaming the account chosen in the transactions, or putting it into another (Ledger.tsx, AccountTools) */
+.account-tools {
+  display: grid;
+  gap: var(--space-3);
+}
+.account-tools-row > input,
+.account-tools-row > select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
 .ledger-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2486,8 +2454,7 @@ html.moving-step::view-transition-new(first-steps) {
   box-shadow: none;
 }
 /* a place the navigation reaches has no back of its own: the bar or the rail says where it is (Nav.tsx); on a phone
-   the bar holds four of them, and on a computer the rail holds them all (a screen inside one, as the passphrase's in
-   privacy, is named for itself: App.tsx) */
+   the bar holds four of them, and on a computer the rail holds them all. */
 .page-nav:is([data-at="ledger"], [data-at="import"], [data-at="budgets"], [data-at="more"]) .main > .hero > .hero-head > .back-btn {
   display: none;
 }

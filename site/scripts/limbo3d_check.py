@@ -83,6 +83,18 @@ def t_single(browser):
     pg.get_by_role("button", name=re.compile("下一个")).click()
     pg.wait_for_timeout(1200)
     shot(pg, "07-next-bar-back")
+    # much too far past the bar: over backwards, flat on the floor, and the bar left alone
+    pg.get_by_role("button", name="准备好了").click()
+    pg.wait_for_selector(".lb .gauge", timeout=6000)
+    bar = stats(pg)["bar"]
+    P.lean_to(pg, P.gauge_target(pg) + 26)
+    ok(until(lambda: stats(pg)["poses"][0]["pose"] == "fall", 6000), "26° past the bar: over backwards")
+    pg.wait_for_timeout(350)
+    shot(pg, "08-fall-going")
+    ok(until(lambda: stats(pg)["people"][0]["hipY"] < 0.15, 4000), f"and down on the floor (the hips {stats(pg)['people'][0]['hipY']:.2f} m up)")
+    pg.wait_for_timeout(1200)
+    shot(pg, "09-fall-lying")
+    ok(stats(pg)["bar"] == bar, "the bar wasn't touched")
     s = stats(pg)
     ok(s["calls"] <= CALLS, f"still within budget: {s['calls']} calls, {s['tris']} triangles")
     P.errors([pg])
