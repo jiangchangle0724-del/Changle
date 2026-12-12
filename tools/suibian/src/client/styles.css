@@ -1142,6 +1142,26 @@ select {
   flex-direction: column;
   gap: var(--space-4);
 }
+/* One card moves; the adjacent, crowded-size controls stay still. */
+.cards-view { margin-bottom: var(--space-4); scroll-margin-top: calc(var(--bar-h) + var(--space-4)); }
+.swipe-deck { display: grid; gap: var(--space-3); }
+.swipe-deck > p { margin: 0; }
+.swipe-window { overflow: hidden; padding: var(--space-1); }
+.swipe-card {
+  touch-action: pinch-zoom;
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.swipe-card .place, .swipe-card .place * { touch-action: pinch-zoom; }
+.swipe-card .place button, .swipe-card .place a { touch-action: manipulation; }
+.swipe-card.dragging { transition-property: none; }
+.swipe-card.leaving { transition: transform var(--dur-exit) var(--ease-out); }
+.swipe-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.swipe-actions .btn { min-height: var(--tap-crowded); min-width: var(--tap-crowded); padding: var(--space-2); }
+.swipe-end { padding: var(--space-8) var(--space-4); }
 .place {
   position: relative;
   background: var(--color-surface);
@@ -2491,6 +2511,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
 [data-anim="tail"] { animation: rise var(--dur-enter) var(--ease-out) calc(var(--dur-emphasis) * 3) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
+  .swipe-card { transform: none !important; transition: opacity var(--dur-enter) var(--ease-out); }
   .radar.sweeping .radar-beam { animation: none; opacity: 0; }
   .say-got li, .field[data-anim="lit"] { animation: none; }
   .duel-pair .duel-card, .duel-pair .duel-vs { animation: fade var(--dur-enter) var(--ease-out) backwards !important; transition: opacity var(--dur-enter) var(--ease-out); }
