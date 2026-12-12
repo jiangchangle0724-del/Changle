@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { shownName } from "../../../src/app/names";
 import { overviewOf, type Share } from "../../../src/app/overview";
+import type { SharePick } from "../../../src/app/transactions";
 import type { Rhythm } from "../../../src/core/recurring";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
@@ -18,12 +19,16 @@ const monthBefore = (month: string): string => addMonths(`${month}-01` as Day, -
 
 const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
 
-/** `review`: the review of a month gone by (Review.tsx), offered when the month shown is one. */
-export function Overview({ vault, back, report, review, locked, gone, signedOut }: { vault: OpenVault; back: () => void; report: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+/**
+ * `review`: the review of a month gone by (Review.tsx), offered when the month shown is one. `spent`: a category's lines
+ * of the month shown, opened from its line of "where the money went" (the transactions screen, Ledger.tsx). `at`: the
+ * month shown first (none: the latest), so that coming back from those lines finds the month left.
+ */
+export function Overview({ vault, at, back, report, review, spent, locked, gone, signedOut }: { vault: OpenVault; at?: string; back: () => void; report: () => void; review?: (month: string) => void; spent?: (share: SharePick) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
-  const [month, setMonth] = useState<string>();
+  const [month, setMonth] = useState<string | undefined>(at);
   const [sync, setSync] = useState<Sync>("working");
   const alive = useRef(true);
   const round = useRef(0);
@@ -110,7 +115,7 @@ export function Overview({ vault, back, report, review, locked, gone, signedOut 
         })()}
         <section class="panel overview-where">
           <h2 class="sub">{t("overviewSpending")}</h2>
-          <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} />
+          <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} open={spent ? (category) => spent({ month: view.month!, currency: c.currency, category }) : undefined} />
         </section>
         <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}

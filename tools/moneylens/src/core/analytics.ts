@@ -84,6 +84,18 @@ export function summarize(entries: Iterable<Entry>, kindOf: (id: string) => Cate
   return out;
 }
 
+/**
+ * What one entry adds to a category's spending (`category` null: to what went out unsorted), exactly as `summarize`
+ * counts it: its own split parts, nothing when it is a move, less for a refund. Null when it adds to none of it. The
+ * lines behind a figure of the overview's "where the money went" are the ones this is not null for (`listed`).
+ */
+export function spentOn(e: Entry, category: string | null, kindOf: (id: string) => CategoryKind | undefined): number | null {
+  if (category !== null && kindOf(category) !== "expense") return null;
+  const totals = summarize([e], kindOf)[e.currency];
+  const amount = totals === undefined ? undefined : category === null ? totals.unsortedOut : totals.byCategory[category];
+  return amount === undefined || (category === null && amount === 0) ? null : amount;
+}
+
 /** The same totals month by month: `{ "2026-10": { CAD: … }, … }`. */
 export function monthly(entries: Iterable<Entry>, kindOf: (id: string) => CategoryKind | undefined): Record<string, Record<string, Totals>> {
   const months = new Map<string, Entry[]>();

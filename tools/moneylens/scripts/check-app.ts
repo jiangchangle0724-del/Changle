@@ -1148,7 +1148,7 @@ try {
   // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), initially dictionary-filed,
   // then confirmed by hand above in Cedar 支票.
   // The other imports have no fees category or rules. Undo removed the offered TIM HORTONS rule and the manual line.
-  const beforeOverview = times("sync/push");
+  let beforeOverview = times("sync/push");
   await place(page, "看板");
   await title(page, "看板").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "overview");
@@ -1166,12 +1166,14 @@ try {
   assert.equal(await overviewMonth.inputValue(), "2026-10");
   const feeShare = page.locator(".overview-share").filter({ hasText: "手续费和利息" });
   assert.match(await feeShare.innerText(), /(^|[^+\-$])\$4\.00 · /); // how much, with no plus sign
-  // a row lights its part of the ring when it is pressed (on a phone nothing hovers), and a key puts it back
-  const firstShare = page.locator(".chart-list .share-pick").first();
-  await firstShare.click();
-  assert.equal(await firstShare.getAttribute("aria-pressed"), "true");
-  await firstShare.press("Enter");
-  assert.equal(await firstShare.getAttribute("aria-pressed"), "false");
+  // a row lights its part of the ring when it is pressed (on a phone nothing hovers; a key does as a tap does), and says
+  // its figures in the ring's middle; pressed again it opens that category's lines (below, once the overview is read)
+  const feeRow = page.locator(".chart-list .share-pick").filter({ hasText: "手续费和利息" });
+  await feeRow.focus();
+  await feeRow.press("Enter");
+  assert.equal(await feeRow.getAttribute("aria-pressed"), "true");
+  await page.locator(".chart-ring-total").getByText("手续费和利息", { exact: true }).waitFor();
+  assert.equal(await feeRow.getAttribute("aria-describedby") !== null, true, "the line forward does not say it opens");
   const flow = page.getByRole("table", { name: "这几个月", exact: true });
   await flow.waitFor();
   await flow.getByRole("rowheader", { name: "2026年10月", exact: true }).waitFor();
@@ -1182,6 +1184,36 @@ try {
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await screen(page, "overview"); // also runs axe and the 390px overflow check
   assert.equal(times("sync/push"), beforeOverview, "viewing the overview must not change any records");
+  // ---- the line forward, pressed again, opens its category's lines of the month shown (Steve, 2026-12-12): October's
+  // one fee, under the category's name, the month and what it comes to; filed elsewhere there, it stays in view and the
+  // total follows; undone, it counts again; then all the lines, and back to the overview at the month it showed
+  await feeRow.press("Enter");
+  await title(page, "流水").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "ledger");
+  const only = page.locator(".ledger-only");
+  await only.getByRole("heading").getByText("手续费和利息", { exact: true }).waitFor();
+  await only.getByText("2026年10月", { exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$4.00");
+  assert.equal(await page.locator("#ledger-count").innerText(), "1 笔");
+  await page.getByText("已同步", { exact: true }).waitFor();
+  await screen(page, "ledger-share");
+  const feeLine = page.locator("button.line-head").filter({ hasText: "MONTHLY FEE" });
+  await feeLine.click();
+  await page.getByRole("button", { name: "其他支出", exact: true }).click();
+  await page.getByText("分到了「其他支出」。").waitFor();
+  await only.locator(".ledger-only-amount").filter({ hasText: /^\$0\.00$/ }).waitFor();
+  assert.equal(await feeLine.count(), 1, "the line filed elsewhere jumped out of view");
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await only.locator(".ledger-only-amount").filter({ hasText: /^\$4\.00$/ }).waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  await only.getByRole("button", { name: "看全部流水", exact: true }).click();
+  assert.equal(await page.locator(".ledger-only").count(), 0);
+  assert.notEqual(await page.locator("#ledger-count").innerText(), "1 笔", "all the lines are not back");
+  await page.goBack();
+  await title(page, "看板").waitFor();
+  assert.equal(await overviewMonth.inputValue(), "2026-10", "coming back, the overview forgot its month");
+  // (filed and put back: the same records, sent again; reading what follows must send nothing more)
+  beforeOverview = times("sync/push");
   // ---- a month gone by, told (Review.tsx): October, from the overview's button (a month still going has none); its
   // cover, where the money went and its days, none of them today; reading it changes nothing either
   await page.getByRole("button", { name: "看 10 月的小结", exact: true }).click();

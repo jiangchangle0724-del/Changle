@@ -13,8 +13,9 @@
 import { aliasFinder, classify, guessMerchant, phraseOf, previewRule, type Classified, type Rule } from "../core/classify";
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
-import { isDay, type Day } from "../core/dates";
-import { isMinor, total } from "../core/money";
+import { isDay, monthOf, type Day } from "../core/dates";
+import { add, isMinor, total } from "../core/money";
+import { spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
 import { numbers } from "./relationships";
@@ -59,23 +60,45 @@ function dictionaryFinder(words: readonly string[]): ((t: Txn) => { name: string
 
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** One category's part of a month's spending in one currency: a line of the overview's "where the money went". */
+export type SharePick = { month: string; currency: string; category: string | null };
+
 /**
  * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
  * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
- * and how many there are in all.
+ * and how many there are in all. `share`: only the lines behind that figure, counted as the overview counts them
+ * (`spentOn`), and what they add up to (`spent`); `keep`: lines listed even when they no longer count (those the
+ * person filed elsewhere while looking, so that nothing they touched jumps away).
  */
-export function listed(store: Store, o: { account?: string; search?: string; most?: number } = {}): { rows: Shown[]; total: number } {
+export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: SharePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
   const book = bookOf(store);
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
   const words = wordsOf(o.search ?? "");
   const nameFor = words.length && book.aliases.length ? aliasFinder(book.aliases) : undefined;
   const dictionaryFor = dictionaryFinder(words);
-  const found = txns(store, o.account)
+  let found = txns(store, o.account)
     .filter((t) => kept.has(t.account))
     .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)) || (dictionaryFor !== undefined && holds(t, words, dictionaryFor(t)?.name)))
     .sort(newestFirst);
+  let spent: number | undefined;
+  if (o.share) {
+    const share = o.share;
+    const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
+    const kindOf = (id: string) => kinds.get(id);
+    let sum = 0;
+    found = found.filter((t) => {
+      const account = kept.get(t.account)!;
+      // (the overview counts the open accounts only)
+      const counted = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month
+        ? spentOn({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+        : null;
+      if (counted !== null) sum = add(sum, counted);
+      return counted !== null || o.keep?.has(t.id) === true;
+    });
+    spent = sum;
+  }
   const most = Math.max(0, Math.floor(o.most ?? 200));
-  return { rows: found.slice(0, most).map((txn) => ({ txn, account: kept.get(txn.account)!, classified: classify(txn, book) })), total: found.length };
+  return { rows: found.slice(0, most).map((txn) => ({ txn, account: kept.get(txn.account)!, classified: classify(txn, book) })), total: found.length, ...(spent === undefined ? {} : { spent }) };
 }
 
 /** One transaction as shown, or null when the vault does not hold it. */

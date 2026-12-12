@@ -1415,6 +1415,13 @@ label.btn {
 /* (a row's whole line is the button that lights its part of the ring: it looks like the row, and is as tall as a tap) */
 .share-pick { display: block; width: 100%; min-height: var(--tap); padding: 0; border-radius: var(--r-field); background: none; color: inherit; font: inherit; text-align: start; }
 .chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
+/* (a line that opens its category's transactions when pressed again: a chevron at its end, shown once it is forward,
+   in a place every line keeps, so that the amounts stay in one column) */
+.share-pick-go { display: flex; align-items: center; gap: var(--space-2); }
+.share-pick-go > .overview-share-words { flex: 1; min-width: 0; }
+.share-go { display: inline-grid; flex: none; color: var(--color-text-2); opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }
+.share-go svg { width: var(--space-4); height: var(--space-4); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.overview-share.is-at .share-go { opacity: 1; }
 .chart-track { stroke: var(--color-raised); stroke-width: 20; }
 .chart-key {
   display: inline-block;
@@ -1591,6 +1598,13 @@ label.btn {
 .overview-hero { gap: var(--space-1); }
 .overview-hero-amount { margin: 0; font-size: var(--text-3xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
 .overview-hero .overview-totals { margin-top: var(--space-3); }
+
+/* the transactions screen opened from a line of "where the money went": that category, its month and what it comes to */
+.ledger-only { display: grid; gap: var(--space-2); justify-items: start; }
+.ledger-only-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); width: 100%; margin: 0; }
+.ledger-only-month { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
+.ledger-only-amount { margin: 0; font-size: var(--text-2xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
+.ledger-only .hint { margin: 0; }
 
 /* the overview's months: in a sheet under their heading; the table under the chart keeps its caption for screen
    readers, which the heading already says on the screen */
@@ -3515,7 +3529,8 @@ html.moving-sort::view-transition-new(sort-card) {
   .chart-bar-slot,
   .chart-bar-month :is(.chart-income, .chart-spending),
   .chart-segment,
-  .overview-share {
+  .overview-share,
+  .share-go {
     transition: none;
   }
   .nav-icon,

@@ -6,7 +6,7 @@ import { WalletArt } from "./art";
 import { listing } from "../../../src/app/devices";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
-import { answerMove, mergeAccounts, sameAccounts, twice } from "../../../src/app/transactions";
+import { answerMove, mergeAccounts, sameAccounts, twice, type SharePick } from "../../../src/app/transactions";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
@@ -136,6 +136,10 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   };
   // (and the card it was opened from in the wallet, which its screen keeps at its head: Wallet.tsx)
   const [ledgerCard, setLedgerCard] = useState<Lifted | null>(null);
+  // (or the category of the overview's "where the money went" it was opened from, only its lines; and the month the
+  // overview showed, which it shows again when the person comes back to it)
+  const [ledgerShare, setLedgerShare] = useState<SharePick | null>(null);
+  const [overviewMonth, setOverviewMonth] = useState<string | undefined>(undefined);
   const lay = useCallback((what: Laid) => {
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1 }, "");
     setLaid(what);
@@ -165,7 +169,8 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
       else setLaid(null);
       return;
     }
-    if (place === "ledger") (setLedgerAccount(null), setLedgerCard(null));
+    if (place === "ledger") (setLedgerAccount(null), setLedgerCard(null), setLedgerShare(null));
+    if (place === "overview") setOverviewMonth(undefined);
     if (laidOf(history.state)) history.replaceState({ moneylens: place, depth }, "");
     else history.pushState({ moneylens: place, depth: 1 }, "");
     setLaid(place);
@@ -211,13 +216,13 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
         {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} sort={() => lay("sort")} />}
+        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} sort={() => lay("sort")} />}
         {over === "sort" && view.at === "open" && <Sort vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} back={unlay} report={() => lay("report")} review={review} spent={(share) => moveTo(() => (setLedgerAccount(null), setLedgerCard(null), setLedgerShare(share), setOverviewMonth(share.month), lay("ledger")))} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} />}
@@ -232,7 +237,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
         {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => setView({ at: "open", vault })} again={start} signedOut={signedOut} signOut={signOut} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} review={review} />}
+        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} review={review} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
