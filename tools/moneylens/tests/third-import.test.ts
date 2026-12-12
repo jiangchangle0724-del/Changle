@@ -524,8 +524,8 @@ test("finding 1 (reads the source): every screen laid over another is one the pa
   const names = [...laid.matchAll(/(\w+):/g)].map((m) => m[1]!);
   // (the transactions screen is one more, since the slice after this review; the overview, since C18; "more", the
   // phone's navigation, since the wallet; the passkeys, since 1.21; the quick sort and a month's review, since the
-  // redesign's fourth round)
-  assert.deepEqual(names.sort(), ["budgets", "devices", "erase", "goals", "import", "ledger", "more", "overview", "privacy", "report", "review", "sort"]);
+  // redesign's fourth round; the rules and merchant names, since C44)
+  assert.deepEqual(names.sort(), ["budgets", "devices", "erase", "goals", "import", "ledger", "more", "overview", "privacy", "report", "review", "rules", "sort"]);
   const known = /const laidOf = [\s\S]*?\n\};/.exec(app)![0];
   // (since the fix: laidOf knows whatever LAID lists, so a screen added there is known here too)
   const byTable = /Object\.hasOwn\(LAID, said\)/.test(known);

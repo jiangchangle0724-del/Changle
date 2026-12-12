@@ -1059,6 +1059,51 @@ def t_limbo_fall_online(browser):
         g.context.close()
 
 
+def t_limbo_last_fall_online(browser):
+    # (林波舞对话, 2026-12-12) the game's last bar ends it at once: the stage stays up a moment first,
+    # on the phones and the big screen, so everyone sees the last one go down, then the champion
+    host, guests, _ = seat_table(browser, ["Steve", "Mia"])
+    everyone = [host] + guests
+    mia = guests[0]
+    code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
+    tv = browser.new_page(viewport={"width": 960, "height": 540})
+    tv._errs = []
+    tv._name = "tv"
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE.rstrip("/") + f"/tv/{code}", wait_until="networkidle")
+    tv.mouse.click(480, 270)
+    start_game(host, everyone, "limbo")
+    for g in everyone:
+        fake_sensor(g)
+        g.get_by_role("button", name="开启动作感应").click()
+    ok(until(lambda: len(view(host)["sensors"]) == 2), "two phones can measure")
+    host.get_by_role("button", name="开始", exact=True).click()
+    ok(until(lambda: view(host)["phase"] == "go"), "the bar is up")
+    host.wait_for_selector(".lb .gauge", timeout=8000)
+    mia.wait_for_selector(".lb .gauge", timeout=8000)
+    lean_to(host, gauge_target(host) + 4)
+    ok(until(lambda: me(host) in view(host)["passed"], 6000), "Steve under")
+    lean_to(mia, gauge_target(mia) + 28)
+    ok(until(lambda: view(host)["phase"] == "end", 6000), "Mia falls, and that ends the game")
+    t0 = time.time()
+    # (the champion page waits; the stage and the list stay, with Mia down)
+    ok(host.locator(".fz-result").count() == 0 and host.locator(".lb .limbo-stage, .lb .limbo-3d, .lb .limbo-scene").count() >= 1, "Steve's phone still shows the stage, not the champion yet")
+    ok(any("Mia" in li.inner_text() and "摔了" in li.inner_text() for li in host.locator(".lb-person").all()), "and its list says Mia fell")
+    big = lambda: tv.locator(".tvlb-big").inner_text() if tv.locator(".tvlb-big").count() else ""  # noqa: E731
+    ok(until(lambda: "Mia" in big() and ("仰过头，摔了" in big() or "leaned too far and fell" in big()), 2000), f"the big screen says Mia fell ({big()!r})")
+    ok(tv.locator(".tvlb-crown").count() == 0, "no crown on the big screen yet")
+    shot(host, "lb-last-fall")
+    ok(until(lambda: host.locator(".fz-result").count() == 1, 5000), "then Steve's phone crowns him")
+    took = time.time() - t0
+    ok(1.6 < took < 4.5, f"after a moment ({took:.1f}s)")
+    ok(until(lambda: tv.locator(".tvlb-crown").count() == 1, 3000) and ("Steve" in big()), f"and the big screen too ({big()!r})")
+    ok(mia.locator(".fz-result").count() == 1, "Mia's phone too")
+    errors(everyone + [tv])
+    tv.close()
+    for g in everyone:
+        g.context.close()
+
+
 def fallStep_in(pg):
     return until(lambda: "别仰过头" in pg.locator(".lb-steps").inner_text(), 3000)
 
@@ -2695,7 +2740,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more, t_freeze_online_slow, t_freeze_camera, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online],
+    "limbo": [t_limbo_single, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],

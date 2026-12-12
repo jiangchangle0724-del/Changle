@@ -119,10 +119,15 @@ export function Payments({ slug }: { slug: string }) {
     const was = new Set(chosen);
     const got = await load();
     if (got) {
-      const paid = new Set([...was].filter((code) => got.orders.find((one) => one.code === code)?.state === "paid"));
+      // (still ticked: only what is still unpaid; one cancelled meanwhile says so, one gone is let go)
+      const now = new Map(got.orders.map((one) => [one.code, one.state]));
+      const paid = new Set([...was].filter((code) => now.get(code) === "paid"));
+      const cancelled = new Set([...was].filter((code) => now.get(code) === "cancelled"));
       setMarked(paid);
-      setFound((list) => list && list.map((one) => ({ ...one, matches: one.matches.map((m): Match => (m.code && paid.has(m.code) ? { ...m, kind: "already" } : m)) })));
-      setChosen(new Set([...was].filter((code) => !paid.has(code))));
+      setFound((list) => list && list.map((one) => ({ ...one, matches: one.matches.map((m): Match => (m.code && paid.has(m.code) ? { ...m, kind: "already" } : m.code && cancelled.has(m.code) ? { ...m, kind: "cancelled" } : m)) })));
+      setChosen(new Set([...was].filter((code) => now.get(code) === "unpaid")));
+    } else {
+      setChosen(new Set());
     }
     setToast(failed && !done ? t("failed") : passed || failed ? t("reconMarkedSome", { n: done, m: chosen.size - done }) : t("reconMarked", { n: done }));
     setBusy(false);
@@ -155,7 +160,15 @@ export function Payments({ slug }: { slug: string }) {
           <section class="panel">
             <label class="field">
               <span class="field-label">{t("reconPaste")}</span>
-              <textarea name="paste" rows={found ? 4 : 8} maxLength={PASTE_MAX} spellcheck={false} autocomplete="off" placeholder={t("reconPasteHint")} value={text} onInput={(event) => setText(event.currentTarget.value)} />
+              <textarea name="paste" rows={found ? 4 : 8} maxLength={PASTE_MAX} spellcheck={false} autocomplete="off" placeholder={t("reconPasteHint")} value={text} disabled={busy} onInput={(event) => {
+                // (matches read from other words go, ticks with them: match again)
+                setText(event.currentTarget.value);
+                if (found) {
+                  setFound(null);
+                  setChosen(new Set());
+                  setMarked(new Set());
+                }
+              }} />
             </label>
             <p class="hint pay-private">{t("reconPrivate")}</p>
             <div class="row">
@@ -166,6 +179,7 @@ export function Payments({ slug }: { slug: string }) {
                 <button
                   type="button"
                   class="btn btn-quiet"
+                  disabled={busy}
                   onClick={() => {
                     setText("");
                     setFound(null);
@@ -199,7 +213,7 @@ export function Payments({ slug }: { slug: string }) {
                   </p>
                   <ul class="pay-list">
                     {found.map((one, at) => (
-                      <NoticeRow key={at} found={one} byCode={byCode} chosen={chosen} marked={marked} onPick={(code, on) => setChosen((had) => {
+                      <NoticeRow key={at} found={one} byCode={byCode} chosen={chosen} marked={marked} busy={busy} onPick={(code, on) => setChosen((had) => {
                         const next = new Set(had);
                         if (on) next.add(code);
                         else next.delete(code);
@@ -226,7 +240,7 @@ export function Payments({ slug }: { slug: string }) {
 }
 
 /** One payment: who paid what and their message, then each order it matched with a tick, or why it needs a look. */
-function NoticeRow({ found, byCode, chosen, marked, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; marked: ReadonlySet<string>; onPick: (code: string, on: boolean) => void }) {
+function NoticeRow({ found, byCode, chosen, marked, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; marked: ReadonlySet<string>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
   const { notice, matches } = found;
   const sure = matches.some((one) => one.kind === "sure");
   const look = matches.some((one) => one.kind === "look");
@@ -243,7 +257,7 @@ function NoticeRow({ found, byCode, chosen, marked, onPick }: { found: Found; by
           return (
             <label key={at} class="pay-match">
               <span class="cust-pick">
-                <input type="checkbox" checked={chosen.has(order.code)} aria-label={t("reconPickLabel", { n: order.seq, name: order.name })} onChange={(event) => onPick(order.code, event.currentTarget.checked)} />
+                <input type="checkbox" checked={chosen.has(order.code)} disabled={busy} aria-label={t("reconPickLabel", { n: order.seq, name: order.name })} onChange={(event) => onPick(order.code, event.currentTarget.checked)} />
                 <span class="tick" aria-hidden="true">
                   <IconCheck size={14} />
                 </span>

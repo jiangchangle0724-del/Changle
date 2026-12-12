@@ -17,6 +17,8 @@
  * 静态的东西只画一次，动的每帧更新。
  */
 import { Container, Graphics } from 'pixi.js';
+import { shakeState } from '../physics/mechanics-b';
+import { drawGull } from './mechanics-b';
 import { CFG } from '../physics/config';
 import { leverRect, opensOf, type GateDef, type HazardDef, type Level, type LiftDef, type PendulumDef, type PlateDef, type Rect, type VentDef, type WindDef } from '../physics/level';
 import { liftChairs, moverAt, pendulumAt, spinnerAngle, ventColumn, ventState, windDir, windState } from '../physics/motion';
@@ -37,6 +39,7 @@ export class Terrain {
   /** 要命的东西会动的那一层：冒泡、冒烟、电火花。 */
   private readonly hazardFx = new Graphics();
   private readonly moverC: Container[] = [];
+  private readonly hiddenG: { index: number; g: Graphics }[] = [];
   private readonly spinnerC: Container[] = [];
   /** 踩板门：每块踏板的按钮（按下去换画法），每扇门一个容器（每帧挪）。 */
   private readonly plateG: { cap: Graphics; on: boolean | null; def: PlateDef; color: number }[] = [];
@@ -74,7 +77,18 @@ export class Terrain {
     // 坐不住的场地没有终点和旗子
     if (!level.arena) this.drawGoal();
     let crumbleK = 0;
-    for (const r of level.rects) {
+    for (const [index, r] of level.rects.entries()) {
+      if (r.hidden) {
+        const g = new Graphics();
+        this.platform(g, r);
+        g.roundRect(r.x, r.y - 3, r.w, 7, 3).fill(0xfffcf3);
+        for (let x = r.x + 9; x < r.x + r.w; x += 21) g.circle(x, r.y + 10, 2).fill({ color: 0xfffcf3, alpha: 0.8 });
+        g.visible = false;
+        this.view.addChild(g);
+        this.hiddenG.push({ index, g });
+        if (r.until !== undefined || r.crumble !== undefined) this.timed.push({ c: g, until: r.until ?? Infinity, base: () => ({ x: 0, y: 0 }), ...(r.crumble !== undefined ? { k: crumbleK++ } : {}) });
+        continue;
+      }
       if (r.until === undefined && r.crumble === undefined) {
         this.platform(this.ground, r);
         continue;
@@ -92,7 +106,7 @@ export class Terrain {
       const g = new Graphics();
       const local = { ...m, x: 0, y: 0 };
       if (m.deadly) this.hazard(g, { ...local, kind: m.hazard ?? 'spike' });
-      else this.platform(g, local);
+      else if (m.kind !== 'gull') this.platform(g, local);
       c.addChild(g);
       this.view.addChild(c);
       this.moverC.push(c);
@@ -215,6 +229,7 @@ export class Terrain {
 
   update(sim: SimView, dt: number): void {
     this.t += dt;
+    for (const { index, g } of this.hiddenG) g.visible = !!sim.hiddenRevealed?.[index];
     // 摆锤（A12）：绳子从轴心拉到锤心，锤跟着偏
     for (const v of this.pendulumV) {
       const at = pendulumAt(v.def, sim.time);
@@ -300,7 +315,17 @@ export class Terrain {
     // 会动的平台、会转的杆子：和物理同一套算法，按 sim.time 摆
     (this.level.movers ?? []).forEach((m, i) => {
       const at = moverAt(m, sim.time);
-      this.moverC[i]?.position.set(at.x, at.y);
+      const c = this.moverC[i];
+      c?.position.set(at.x, at.y);
+      if (c && m.kind === 'gull') {
+        const next = moverAt(m, sim.time + 0.05);
+        const prev = moverAt(m, Math.max(0, sim.time - 0.05));
+        drawGull(c.children[0] as Graphics, m.w, m.h, next.x - prev.x < 0 ? -1 : 1, sim.time, this.reduced, !!(m.shake && shakeState(m.shake, sim.time).warn));
+      }
+      if (c && m.kind !== 'gull' && m.shake && shakeState(m.shake, sim.time).warn) {
+        if (!this.reduced) c.y += Math.sin(sim.time * 50) * 3;
+        c.alpha = 0.75;
+      } else if (c) c.alpha = 1;
     });
     (this.level.spinners ?? []).forEach((sp, i) => {
       const c = this.spinnerC[i];
@@ -343,6 +368,7 @@ export class Terrain {
       t.c.position.set(b.x + (Math.random() - 0.5) * s, b.y + (Math.random() - 0.5) * s);
       t.c.alpha = 1 - 0.45 * k;
     }
+    for (const { index, g } of this.hiddenG) g.visible = g.visible && !!sim.hiddenRevealed?.[index];
     // 检查点的灯
     if (sim.checkpoint !== this.lampState) {
       this.lampState = sim.checkpoint;

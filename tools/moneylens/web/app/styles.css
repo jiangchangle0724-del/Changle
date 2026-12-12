@@ -3554,3 +3554,18 @@ html.moving-sort::view-transition-new(sort-card) {
 .line-words { overflow-wrap: anywhere; }
 .name-line { display: grid; gap: var(--space-3); }
 .line-head .list-main > span:last-child { overflow-wrap: anywhere; } /* (a long name of the person's) */
+
+.rule-entry,
+.rules-undo {
+  overflow-wrap: anywhere;
+  gap: var(--space-2);
+}
+.rule-entry .btn,
+.rules-undo .btn {
+  min-height: var(--tap-crowded);
+}
+.rules-undo {
+  position: sticky;
+  top: var(--bar-h);
+  z-index: 1;
+}

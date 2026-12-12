@@ -11,7 +11,7 @@ import { Bi, joinNames, RoundTag, TvClock, TvLineup, TvShow, useArrivals, useLan
 import type { TvViewProps } from "../../tv/views";
 import { useSecondsLeft } from "../common";
 import { perfAt } from "../sensors";
-import { barTag, blindLine, holdLine, modeName, variantLine } from "./parts";
+import { barTag, blindLine, holdLine, modeName, useLinger, variantLine } from "./parts";
 import { LimboStage, seatColor, type StageFigure } from "./Stage";
 import "../../styles/party.css";
 import "../../styles/tv-limbo.css";
@@ -47,6 +47,10 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   useEffect(() => {
     if (v.phase === "go") inRound.current = v.alive;
   }, [v.phase, v.alive]);
+  // (林波舞对话, 2026-12-12) the game's last bar ends it at once: the stage stays up a moment
+  // (LINGER_MS, as on the phones) so the room sees the last one go down, then the champion
+  const lingering = useLinger(v.phase);
+  const afterBar = v.phase === "result" || lingering;
 
   // the calypso, level after level and a gear up each bar, on the same grid as the phones (on the screen that plays the show)
   const playing = sound && v.musicAt > 0 && (v.phase === "go" || v.phase === "result");
@@ -68,7 +72,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const kindTag = blind ? "" : barTag(bar, zh, party);
   const tag = (
     <RoundTag>
-      {v.phase === "ready" || v.phase === "end" ? modeName(v.mode, zh) : blind ? tx(`盲仰第 ${v.level + 1} 轮`, `Blind round ${v.level + 1}`) : tx(`第 ${v.level + 1} 杆`, `Bar ${v.level + 1}`) + (live && kindTag ? ` · ${kindTag}` : "")}
+      {v.phase === "ready" || (v.phase === "end" && !lingering) ? modeName(v.mode, zh) : blind ? tx(`盲仰第 ${v.level + 1} 轮`, `Blind round ${v.level + 1}`) : tx(`第 ${v.level + 1} 杆`, `Bar ${v.level + 1}`) + (live && kindTag ? ` · ${kindTag}` : "")}
     </RoundTag>
   );
   // what this bar asks, as the phones put it (short: the stage is large and the room reads it from the sofa)
@@ -85,7 +89,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
           ? tx(`往后仰 ${v.angle}°，同时往${dir}歪 ${Math.abs(bar.side)}°`, `Lean back ${v.angle}° and tilt ${dir} ${Math.abs(bar.side)}°`)
           : tx(`往后仰 ${v.angle}°，仰过横杆`, `Lean back ${v.angle}°, under the bar`);
 
-  if (v.phase === "ready" || v.phase === "end") {
+  if (v.phase === "ready" || (v.phase === "end" && !lingering)) {
     const winner = v.phase === "end" ? seat(v.winner) : undefined;
     const how = !winner ? "" : blind ? (v.locks[winner.id] !== undefined ? tx(`最后一轮目标 ${v.angle}°，仰了 ${blindLine(true, v.locks[winner.id], v.angle)}`, `Last target ${v.angle}°: ${blindLine(false, v.locks[winner.id], v.angle)}`) : "") : v.best[winner.id] ? tx(`最深仰到 ${v.best[winner.id]}°`, `Leaned back ${v.best[winner.id]}°`) : "";
     // before the game: how to hold the phone (upright on the chest, screen out), then this way to play
@@ -114,13 +118,15 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   }
 
   const status = (id: string): Pose => {
-    if (blind) return v.phase === "result" ? (v.out.includes(id) ? "fail" : "pass") : open ? "lean" : "idle";
+    if (blind) return afterBar ? (v.out.includes(id) ? "fail" : "pass") : open ? "lean" : "idle";
     return v.passed.includes(id) ? "pass" : v.failed.includes(id) ? "fail" : open ? "lean" : "idle";
   };
   // who didn't make it this round: classic, the phones' "missed"; blind, whoever the round put out
-  const lost = v.phase !== "result" ? [] : blind ? (inRound.current.length ? inRound.current.filter((id) => !v.alive.includes(id)) : v.out.filter((id) => v.locks[id] !== undefined)) : v.failed;
-  const shown = v.phase === "result" ? [...v.alive, ...lost.filter((id) => !v.alive.includes(id))] : v.alive;
-  const items = shown.map((id) => seat(id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => ({ seat: s, pose: blind && v.phase === "result" ? (lost.includes(s.id) ? ("fail" as const) : ("pass" as const)) : status(s.id) }));
+  const lost = !afterBar ? [] : blind ? (inRound.current.length ? inRound.current.filter((id) => !v.alive.includes(id)) : v.out.filter((id) => v.locks[id] !== undefined)) : v.failed;
+  // (after a bar, everyone who played it, in the order they stood: someone out tacked on at the end
+  // walked across the stage to a new place while going down)
+  const shown = afterBar ? (inRound.current.length ? inRound.current : [...v.alive, ...lost.filter((id) => !v.alive.includes(id))]) : v.alive;
+  const items = shown.map((id) => seat(id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => ({ seat: s, pose: blind && afterBar ? (lost.includes(s.id) ? ("fail" as const) : ("pass" as const)) : status(s.id) }));
   // (林波舞对话, 2026-12-12) whoever leaned much too far past the bar went over backwards (the phones
   // say so: `fell`, none from a rooms server before that): on the stage they fall on their back
   // instead of walking into the bar, and the big words say so
@@ -129,14 +135,14 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const figures: StageFigure[] = items.map(({ seat: s, pose }) => ({ id: s.id, color: seatColor(s), name: name(s.id), pose: pose === "fail" && fell.includes(s.id) ? "fall" : pose === "pass" || pose === "fail" || pose === "lean" ? pose : "idle", lean: !blind && v.phase === "go" && open ? v.leans?.[s.id] : undefined }));
 
   // what the phones say once the round is settled (#141: nobody made it and nobody leaned, same bar)
-  const again = !blind && v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id));
+  const again = !blind && !lingering && v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id));
   const names = joinNames(lost.map((id) => name(id)), zh);
   // (林波舞对话, 2026-12-10) at the floor, a bar everyone got under puts the slowest of them out
   // (the engine's settle): under it, and out all the same
-  const slowest = blind || v.phase !== "result" ? [] : v.out.filter((id) => v.passed.includes(id));
+  const slowest = blind || !afterBar ? [] : v.out.filter((id) => v.passed.includes(id));
 
   return (
-    <TvShow game="limbo" className={`tvlb is-${v.phase}`} phase={v.phase} round={tag} clock={v.phase === "go" && open ? <TvClock endsAt={v.endsAt} total={Math.max(1, v.endsAt - v.startAt)} sound={sound} /> : undefined}>
+    <TvShow game="limbo" className={`tvlb is-${afterBar ? "result" : v.phase}`} phase={afterBar ? "result" : v.phase} round={tag} clock={v.phase === "go" && open ? <TvClock endsAt={v.endsAt} total={Math.max(1, v.endsAt - v.startAt)} sound={sound} /> : undefined}>
       <div className="tvlb-top">
         {v.phase === "go" ? (
           <h1 className="tvlb-ask">
@@ -180,7 +186,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
             <span className="tabular">{tx(`${v.locked.length}/${v.alive.length} 锁定了`, `${v.locked.length} of ${v.alive.length} locked`)}</span>
           </p>
         )}
-        {blind && v.phase === "result" && (
+        {blind && afterBar && (
           <ol className="tvlb-locks">
             {[...shown]
               .sort((a, b) => blindError(v.locks[a], v.angle) - blindError(v.locks[b], v.angle))
