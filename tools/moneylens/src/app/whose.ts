@@ -45,7 +45,8 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     // The number decides; the bank's name only where both the file and the account say one. Most files name no bank
     // (a CSV, many PDFs), and the account made from the first of them has none either: when a named bank was asked
     // for here, every later statement of the same card became a card of its own (the owner's vault, December 2026).
-    const same = open.filter((account) => account.last4 === statement.account.last4
+    // (or a number of an account the person put into this one: `also`, src/app/transactions.ts, `joinAccounts`)
+    const same = open.filter((account) => (account.last4 === statement.account.last4 || (Array.isArray(account.also) && account.also.includes(statement.account.last4!)))
       && (!statement.account.currency || account.currency === statement.account.currency)
       && (!statement.account.kind || account.kind === statement.account.kind));
     const bankOf = (account: Account): string | null => typeof account.institution === "string" && plain(account.institution) !== "" ? plain(account.institution) : null;
