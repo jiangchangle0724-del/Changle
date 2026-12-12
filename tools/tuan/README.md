@@ -981,6 +981,26 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
 
+## 卖出第一单
+
+A new shop's first order is cheered once on its merchant's home, and the poster to send to the group
+chats is one tap away (Steve's "继续", 2026-12-12: `ui/Cheer.tsx`, `shops.first_order_at`,
+`0044_first.sql`; one of the 四个招牌时刻 in the plan, Claude doc「温村好物 升级与赚钱方案」).
+
+- **Kept** when the order goes in (`markFirstOrder`, with the phones told): the shop's time is set
+  only when that order is its only one. A shop that sold before this was kept stays null, and so
+  never cheers.
+- **The push**: the first order's says 「卖出第一单啦 · 本周大米团」 and opens the merchant's home
+  (`/tuan/my`) instead of the group buy.
+- **The home** (`MyShop.firstAt`; null for helpers): a phone that saw the shop with no order yet
+  notes it as waiting (`tuan.cheered.<slug>` in localStorage); once the first order is in, and for a
+  week, that phone shows a sheet once: the placed order's tick drawn big, a burst of paper from it,
+  「卖出第一单啦！」, and 「发到群里」, which opens the shop's poster. Not in the site owner's view,
+  and not in a script's browser (`navigator.webdriver`: the tests say they're a person for the one
+  test that checks it).
+- **Posters** (`poster.ts`): the code to scan holds the address with `?from=poster`, which the
+  site's product numbers will count as where a visit came from; the foot shows it plain.
+
 ## 我到了
 
 A pickup's buyer, at the pickup point, says so with one tap, as a ride app's "I'm here" (Steve's

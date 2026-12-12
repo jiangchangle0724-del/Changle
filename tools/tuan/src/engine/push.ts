@@ -116,8 +116,11 @@ const offerName = (book: OfferBook, zh: boolean): string => (book.offer.kind ===
 const placeOf = (book: OfferBook, order: Order) => (order.how === "pickup" ? book.points.find((point) => point.id === order.pickupId) : undefined);
 const ruleOf = (book: OfferBook, order: Order) => (order.how === "delivery" ? book.rules.find((rule) => rule.id === order.ruleId) : undefined);
 
-/** A merchant's phone: a new order. "新订单 · 本周大米团", "第 8 单 · $38.00 · 自提 温哥华西区". */
-export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {
+/**
+ * A merchant's phone: a new order. "新订单 · 本周大米团", "第 8 单 · $38.00 · 自提 温哥华西区". The
+ * shop's very first (卖出第一单) says so, and opens the merchant's home, where it's cheered.
+ */
+export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order, first = false): PushMessage {
   const zh = lang === "zh";
   const rule = ruleOf(book, order);
   const place = order.how === "pickup" ? (placeOf(book, order)?.name ?? "") : (rule?.label ?? "");
@@ -126,9 +129,9 @@ export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order): 
   // (预约时间: the time booked, after the way)
   const slot = slotOf(order);
   return {
-    t: `${zh ? "新订单" : "New order"} · ${offerName(book, zh)}`,
+    t: `${first ? (zh ? "卖出第一单啦" : "Your first sale") : zh ? "新订单" : "New order"} · ${offerName(book, zh)}`,
     b: (zh ? `第 ${order.seq} 单 · ${amount} · ${way}${place ? ` ${place}` : ""}` : `No. ${order.seq} · ${amount} · ${way}${place ? ` (${place})` : ""}`) + (slot ? ` · ${slotText(slot, lang)}` : ""),
-    u: `/tuan/my/t/${book.offer.id}`,
+    u: first ? "/tuan/my" : `/tuan/my/t/${book.offer.id}`,
     g: `order-${order.code}`,
     a: [{ action: "confirm", title: zh ? "确认订单" : "Confirm" }],
   };

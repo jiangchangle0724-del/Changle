@@ -295,6 +295,49 @@ test("收款对账: the bank's emails pasted on the phone are matched to orders 
   expect(page.orders.filter((one: { code: string; paidAt: number | null }) => [lin.code, leo.code].includes(one.code) && one.paidAt !== null)).toHaveLength(2);
 });
 
+test("卖出第一单: a new shop's first order is cheered once on its merchant's home, on the phone that saw it waiting, with its poster to send to the group chats", async ({ browser, request }, info) => {
+  // (an account of its own for each browser, running this one shop: the leader's runs every test's)
+  const who = info.project.name === "webkit" ? SESSION.firstWebkit : SESSION.firstChromium;
+  const slug = `first-${word()}`;
+  const name = `第一单小店 ${slug.slice(6)}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name, contact: "微信 first-shop", pay: "e-Transfer: pay@example.com", members: [`${info.project.name === "webkit" ? "firstwebkit" : "firstchromium"}@example.com`] } });
+  expect(made.status(), await made.text()).toBe(200);
+  // (a script's browser cheers nothing: this phone says it's no script's)
+  const human = () => Object.defineProperty(navigator, "webdriver", { get: () => false });
+  const merchant = await phone(browser, { session: who });
+  await merchant.addInitScript(human);
+  await merchant.goto("/tuan/my");
+  await expect(merchant.locator(".panel", { hasText: name })).toBeVisible();
+  await expect(merchant.getByRole("dialog")).toHaveCount(0);
+
+  // a group buy, and the first order in it
+  const offer = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: as(who), data: offerDoc(Date.now() + DAY) });
+  expect(offer.status(), await offer.text()).toBe(201);
+  const { id } = (await offer.json()) as { id: string };
+  await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
+  await expect.poll(async () => ((await (await request.get("/tuan/api/my", { headers: as(who) })).json()) as { shops: { firstAt: number | null }[] }).shops[0].firstAt).not.toBeNull();
+  await merchant.reload();
+  const cheer = merchant.getByRole("dialog");
+  await expect(cheer).toContainText("开张大吉");
+  await expect(cheer.locator(".cheer-big")).toHaveText("卖出第一单啦！");
+  await expect(cheer.locator(".cheer-line")).toHaveText(`「${name}」收到了第一单。把好消息发到群里，下一单来得更快。`);
+  await fits(merchant, "a shop's first sale, cheered");
+  // the thing to do next: its poster, for the group chats
+  await cheer.getByRole("button", { name: "发到群里" }).click();
+  await expect(merchant.getByRole("dialog")).toContainText("分享海报");
+  await merchant.keyboard.press("Escape");
+  await expect(merchant.getByRole("dialog")).toHaveCount(0);
+  // once: not again on this phone, nor on one that never saw it waiting
+  await merchant.reload();
+  await expect(merchant.locator(".panel", { hasText: name })).toBeVisible();
+  await expect(merchant.getByRole("dialog")).toHaveCount(0);
+  const other = await phone(browser, { session: who });
+  await other.addInitScript(human);
+  await other.goto("/tuan/my");
+  await expect(other.locator(".panel", { hasText: name })).toBeVisible();
+  await expect(other.getByRole("dialog")).toHaveCount(0);
+});
+
 test("我到了: at the pickup point the buyer taps once, and the shop's list puts their order on top with how long they've waited and how to find them", async ({ browser, request }) => {
   const { id } = await start(request);
   const first = await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
