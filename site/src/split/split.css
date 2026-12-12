@@ -929,11 +929,62 @@
   font-weight: 400;
 }
 
+/* ---------- an expense's row slides aside (SwipeRow.tsx): 再记一笔 and 删除 behind it ---------- */
+/* (as wide as the row's own bleed past the list, and clipped there: what slides off is out of sight) */
+.split-swipe {
+  position: relative;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--r-small);
+  overflow: hidden;
+}
+/* across is the row's; up and down, and two fingers, the browser's */
+.split-swipe-face {
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+}
+/* behind the row at its end, uncovered as it slides (the part in sight is set as it moves) */
+.split-swipe-acts {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  clip-path: inset(0 0 0 100%);
+  visibility: hidden;
+}
+.split-swipe-act {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  width: calc(var(--tap) * 1.75);
+  min-height: var(--tap);
+  padding: var(--space-1);
+  border: 0;
+  font: 700 var(--text-xs) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-swipe-act svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.split-swipe-act.is-again {
+  color: var(--color-text);
+  background: var(--color-raised);
+}
+.split-swipe-act.is-delete {
+  color: var(--color-on-danger);
+  background: var(--color-danger);
+}
+.split-swipe-act:active {
+  transform: scale(0.96);
+}
+
 /* motion one of three: an expense just recorded comes down into the list under a wash of the light */
 .split-rows > .is-landing {
   animation: split-land var(--dur-emphasis) var(--ease-out) both;
 }
-.split-rows > .is-landing > .split-row {
+.split-rows > .is-landing .split-row {
   animation: split-lit calc(var(--dur-emphasis) * 3) var(--ease-out) both;
 }
 @keyframes split-land {
@@ -2770,6 +2821,9 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   }
   .split-square.is-stamping .split-seal::after {
     animation: none;
+  }
+  .split-swipe-act:active {
+    transform: none;
   }
   .split-review-page > *,
   .split-review-bar-fill,
