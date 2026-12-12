@@ -1,7 +1,16 @@
 # C41: more merchants in the dictionary, from public information
 
-Written by Claude Code, 2026-12-10. Two hands: **Kimi or 豆包** gathers the list (Chinese web research), **Codex**
-puts it in with its tests. One branch, one PR: `codex/moneylens-c41-more-merchants`.
+Written by Claude Code, 2026-12-10. Two hands: one AI gathers the list (web research), **Codex** puts it in with its
+tests. One branch, one PR: `codex/moneylens-c41-more-merchants`.
+
+**Part one is done (2026-12-12): start at part two.** Gemini (with Google Search) gathered 548 rows in four batches
+and checked its first three itself; Claude checked every row. **444 are kept in
+[`C41-merchants.jsonl`](C41-merchants.jsonl)**, one JSON object a line: `phrase` (the statement wording), `name`,
+`zh` (a Chinese name people here use for the merchant, or empty), `category` (checked against `CATEGORIES`) and
+`source`. **106 were left out, each with the reason, in [`C41-left-out.jsonl`](C41-left-out.jsonl)**: shops closed or
+not in Greater Vancouver, wordings that don't match the name, people's names, common words, overlaps with what the
+dictionary has, and payment apps that say nothing of what was bought (ALIPAY, WECHAT PAY). Remittance services
+(Wise, Remitly, Western Union, MoneyGram) are `other`: a transfer abroad is no fee.
 Read `AGENTS.md`, `tools/moneylens/README.md`, this folder's `README.md`, and the heads of
 `tools/moneylens/src/app/dictionary.ts`, `dictionary-zh.ts` and `hints.ts` first.
 
@@ -32,6 +41,12 @@ For each: the statement wording or wordings, the display name, the category, the
 page it came from. Names of people are never merchants.
 
 ## Part two: into the app (Codex)
+
+- The list to put in is `C41-merchants.jsonl`. Its rows are checked for being real and for their category; what is
+  left to you is the dictionary's rules and tests. Where a row breaks a rule of the file's head and a small change
+  keeps it (a qualifier word, the spelling without an apostrophe beside the one with it: YANGS beside YANG'S), make
+  it; otherwise leave the row out. Every row left out is named in the PR with the reason, as are the changes.
+- Leave both `.jsonl` files as they are: they are the record of where the entries came from.
 
 - Add what part one found to `src/app/dictionary.ts` and the Chinese names to `src/app/dictionary-zh.ts`, by the
   rules written at the head of each file (whole words; a brand that is also a person's name only with a word beside
