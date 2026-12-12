@@ -47,6 +47,11 @@ export const PUNCH_RANGE = 8.5;
 export const PUNCH_ARC = Math.PI / 2.8;
 export const PUNCH_WINDUP_MS = 160;
 export const PUNCH_COOLDOWN_MS = 820;
+// Roughly 15 swings in three minutes, spaced so the crowd never punches in bunches
+// and one conspicuous passer-by can't keep picking on the same neighbour.
+export const CROWD_PUNCH_EVERY_MS = 12_000;
+export const CROWD_PUNCH_GAP_MS = 2_500;
+export const CROWD_PUNCH_REST_MS = 20_000;
 export const STUN_MS = 1_150;
 export const NPC_FOUL_STUN_MS = 620;
 export const BLEND_MS = 1_450;
@@ -359,6 +364,7 @@ export interface Character {
   pose: Pose;
   npcStyle: number;
   npcOffset: number;
+  lastCrowdPunchAt?: number;
   attackResolveAt: number | null;
   attackResolved: boolean;
   cooldownUntil: number;
@@ -731,7 +737,7 @@ export function startDistract(state: MatchState, ownerId: string, now: number): 
   if (!actor || (actor.distracts ?? 0) <= 0 || now < actor.stunnedUntil || actor.hideAt !== null) return state;
   const free = (body: Character) => body.decoyAt === null || body.decoyAt === undefined || now > body.decoyAt + DECOY_MS;
   const candidates = state.characters.filter(
-    (body) => body.kind === "npc" && !body.gone && now >= body.stunnedUntil && free(body) && Math.hypot(body.x - actor.x, body.y - actor.y) >= DECOY_DISTANCE
+    (body) => body.kind === "npc" && !body.gone && now >= body.stunnedUntil && body.attackResolveAt === null && free(body) && Math.hypot(body.x - actor.x, body.y - actor.y) >= DECOY_DISTANCE
   );
   if (!candidates.length) return state;
   const pick = candidates[Math.floor(seeded(Math.imul(state.seed, 31) + now)() * candidates.length)];
@@ -1248,20 +1254,52 @@ function angleDifference(a: number, b: number): number {
   return difference;
 }
 
+function punchTarget(state: MatchState, attacker: Character, now: number, drill = false) {
+  let nearest: Character | undefined;
+  let range = PUNCH_RANGE;
+  for (const body of state.characters) {
+    if (body === attacker || body.gone || now < body.stunnedUntil || body.hideAt !== null || (drill && body.kind !== "player")) continue;
+    const dx = body.x - attacker.x;
+    const dy = body.y - attacker.y;
+    if (Math.abs(dx) > range || Math.abs(dy) > range) continue;
+    const distance = Math.hypot(dx, dy);
+    if (distance > range || (nearest && distance === range)) continue;
+    if (angleDifference(Math.atan2(dy, dx), attacker.facing) > PUNCH_ARC / 2) continue;
+    nearest = body;
+    range = distance;
+  }
+  return nearest;
+}
+
+function startCrowdPunch(state: MatchState, now: number) {
+  if (state.phase !== "playing" || state.overtimeAt !== undefined || now - state.startedAt < 8_000 || state.endsAt - now <= 10_000) return;
+  if (momentAt(state, now) || momentAt(state, now + PUNCH_WINDUP_MS)) return;
+  const since = (body: Character) => now - (body.lastCrowdPunchAt ?? -Infinity);
+  if (state.characters.some(body => since(body) < CROWD_PUNCH_GAP_MS)) return;
+  const ready = state.characters.filter(body =>
+    body.kind === "npc" && !body.gone && now >= body.stunnedUntil && body.decoyAt == null &&
+    body.attackResolveAt === null && since(body) >= CROWD_PUNCH_REST_MS &&
+    !leavingNow(state, body, now) && punchTarget(state, body, now)
+  );
+  if (!ready.length) return;
+  // Split the chance across just those in reach. About a third of the round is
+  // unavailable (opening, finish, moments and empty arcs). The gap counts toward the wait.
+  const chance = SIMULATION_STEP_MS / (CROWD_PUNCH_EVERY_MS * 2 / 3 - CROWD_PUNCH_GAP_MS) / ready.length;
+  for (const body of ready) {
+    if (seeded(state.seed ^ Math.imul(idHash(body.id), 7919) ^ (now - state.startedAt))() >= chance) continue;
+    body.lastCrowdPunchAt = now;
+    body.attackResolveAt = now + PUNCH_WINDUP_MS;
+    body.attackResolved = false;
+    body.pose = "windup";
+    return;
+  }
+}
+
 function resolvePunch(state: MatchState, attacker: Character, now: number): void {
   // in the theatre's drill everyone is punching: a player's punch then goes through the passers-by
   const moment = momentAt(state, now);
   const drill = moment?.kind === "drill" && now >= moment.startsAt + DRILL_WINDOW[0] && now <= moment.startsAt + DRILL_WINDOW[1];
-  const candidates = state.characters
-    .filter((character) => character.id !== attacker.id && !character.gone && now >= character.stunnedUntil && character.hideAt === null && !(drill && character.kind !== "player"))
-    .map((character) => {
-      const dx = character.x - attacker.x;
-      const dy = character.y - attacker.y;
-      return { character, distance: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
-    })
-    .filter((candidate) => candidate.distance <= PUNCH_RANGE && angleDifference(candidate.angle, attacker.facing) <= PUNCH_ARC / 2)
-    .sort((a, b) => a.distance - b.distance);
-  const target = candidates[0]?.character;
+  const target = punchTarget(state, attacker, now, drill);
   // a trickster's punch is a feint: it lands on nobody (they can't score, or knock a player down to
   // give them away), and on every screen it looks like any punch that hit nothing
   if (attacker.kind === "trickster") {
@@ -1270,13 +1308,13 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
   }
   if (!target) {
     // (a punch thrown with the drill is one of the crowd's: not a miss)
-    if (drill) return;
+    if (drill || attacker.kind === "npc") return;
     attacker.swings = (attacker.swings ?? 0) + 1;
     addEvent(state, "swing", attacker.ownerId, null);
     return;
   }
   state.commotions = [...(state.commotions ?? []), { x: target.x, y: target.y, at: now, who: target.id }];
-  if (target.kind === "trickster") {
+  if (target.kind === "trickster" && attacker.kind !== "npc") {
     // a trickster drew the punch: it goes down as a passer-by would, the puncher is stunned as for a
     // passer-by, and the trickster gets up somewhere else (like a tagged player) to fool someone again
     target.fooled = (target.fooled ?? 0) + 1;
@@ -1296,19 +1334,22 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
     addEvent(state, "fooled", attacker.ownerId, target.ownerId);
     return;
   }
-  if (target.kind === "npc") {
-    // the passer-by goes down (everyone sees who was punched), and the puncher is stunned
+  if (target.kind === "npc" || attacker.kind === "npc") {
+    target.blendUntil = 0;
+    target.attackResolveAt = null;
+    target.attackResolved = false;
+    target.decoyAt = null;
     target.stunnedUntil = now + STUN_MS;
     target.velocity = { x: 0, y: 0 };
     target.recoil = { x: Math.cos(attacker.facing) * 12, y: Math.sin(attacker.facing) * 12 };
     target.pose = "stunned";
-    target.plan = restingPlan(target.x, target.y);
-    attacker.fouls++;
+    if (target.kind === "npc") target.plan = restingPlan(target.x, target.y);
+    if (attacker.kind === "player") attacker.fouls++;
     attacker.stunnedUntil = now + NPC_FOUL_STUN_MS;
     attacker.velocity = { x: 0, y: 0 };
     attacker.recoil = { x: -Math.cos(attacker.facing) * 8, y: -Math.sin(attacker.facing) * 8 };
     attacker.pose = "stunned";
-    addEvent(state, "foul", attacker.ownerId, null);
+    addEvent(state, "foul", attacker.ownerId, target.ownerId);
     return;
   }
   attacker.score++;
@@ -1369,7 +1410,7 @@ function hideAway(state: MatchState, index: number, now: number): void {
   const hunter = tag?.actor ? characterForOwner(state, tag.actor) : undefined;
   const npcs = state.characters
     .map((character, at) => ({ character, at }))
-    .filter(({ character }) => character.kind === "npc" && !character.gone && now >= character.stunnedUntil && !leavingNow(state, character, now));
+    .filter(({ character }) => character.kind === "npc" && !character.gone && now >= character.stunnedUntil && character.attackResolveAt === null && !leavingNow(state, character, now));
   if (npcs.length === 0) {
     tagged.hideAt = null;
     return;
@@ -1647,6 +1688,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     }
   }
   resolveCrowdCollisions(next.characters);
+  startCrowdPunch(next, now);
   // time up in a knockout's stage with a dead tie across its cut: overtime, until the tie breaks
   if (next.phase === "playing" && now >= next.endsAt && next.cut !== undefined && next.overtimeAt === undefined && deadTie(next, next.cut)) {
     next.overtimeAt = next.endsAt;

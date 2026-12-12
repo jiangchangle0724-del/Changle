@@ -258,6 +258,7 @@ const S = {
   hit: ["打中了！+1", "Got one! +1"],
   hitName: ["打中 {name}！+1", "Got {name}! +1"],
   foul: ["打到路人了，愣一下", "That was a passer-by. Stunned!"],
+  crowdHit: ["路人一拳把你撂倒了", "A passer-by punched you!"],
   swing: ["没打中", "Missed"],
   spotted: ["你被认出来了！", "You've been spotted!"],
   spottedBy: ["被 {name} 认出来了！", "{name} spotted you!"],
