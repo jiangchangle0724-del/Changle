@@ -902,6 +902,28 @@ describe("分两队比赛", () => {
     assert.deepEqual(last(s.flush().out, "state")!.teamWins, [1, 0]);
   });
 
+  it("someone who leaves in the middle of a dance still counts for their team, with the beats they missed", () => {
+    const { s, clock, room, start } = dancing();
+    s.d.teams = { "ann-000001": 0, "bob-000002": 1 };
+    s.d.teamWins = [0, 0];
+    clock.advance(room(start + 8 * BEAT) - clock.now);
+    s.handle(ANN, { t: "beats", from: 0, offs: [0, 0, 0, 0, 0, 0, 0, 0] });
+    s.handle(BOB, { t: "beats", from: 0, offs: [0, 0, 0, 0, 0, 0, 0, 0] });
+    s.flush();
+    // Bob goes, for good
+    s.disconnect(BOB);
+    clock.advance(PLAYER_GRACE_MS + 1);
+    s.tick();
+    assert.equal(s.d.state.players.some((p) => p.id === "bob-000002"), false);
+    assert.deepEqual(s.d.teams, { "ann-000001": 0 }, "off the team list");
+    assert.deepEqual(s.d.danceTeams, { "ann-000001": 0, "bob-000002": 1 }, "but kept for this dance's score");
+    clock.advance(room(start + 192 * BEAT + 1_000) - clock.now);
+    s.handle(ANN, { t: "act", action: { type: "FINISH_NOW" } });
+    const t = s.d.results!.teams!;
+    assert.deepEqual([t.of, t.scores, t.counted, t.by], [{ "ann-000001": 0, "bob-000002": 1 }, [4, 4], [1, 1], "draw"], "Bob counts, over the whole dance");
+    assert.equal(s.d.danceTeams, undefined, "cleared once the dance is over");
+  });
+
   it("not for the metronome (a timing test, not a dance): no teams' bar, nothing about them in its results", () => {
     const { s, clock } = ready();
     s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });

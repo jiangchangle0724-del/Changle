@@ -86,6 +86,11 @@ export interface SessionData {
   teams?: Teams;
   /** The dances [Red, Blue] have won since the teams were dealt. */
   teamWins?: [number, number];
+  /**
+   * Everyone on a team at any time during the dance being danced, those gone since too: they still
+   * count for their team's score (leaving can't lift a team). Cleared between dances.
+   */
+  danceTeams?: Teams;
 }
 
 export type Role = "speaker" | "player";
@@ -422,9 +427,13 @@ export class Session {
     return { t: "floor", ...floorOf(this.scores, difficulty), ...(teams ? { teams: liveTeams(this.scores, difficulty, teams) } : {}) };
   }
 
-  /** 分两队比赛's teams for the routine being danced: not the metronome (a timing test, not a dance). */
+  /**
+   * 分两队比赛's teams for the dance being danced: whoever was on a team during it, those gone since
+   * too (leaving can't lift a team). Not the metronome (a timing test, not a dance).
+   */
   private teamsFor(): Teams | undefined {
-    return this.d.routine?.routineId === METRONOME_ID ? undefined : this.d.teams;
+    if (!this.d.teams || this.d.routine?.routineId === METRONOME_ID) return undefined;
+    return { ...(this.d.danceTeams ?? {}), ...this.d.teams };
   }
 
   /**
@@ -754,14 +763,22 @@ export class Session {
     if (!this.apply({ type: "DELAY_LEARNED", at: this.speakerNow(), audioOffsetMs: next })) this.d.learned = was;
   }
 
-  /** 分两队比赛 keeps up with the room: someone new goes onto the smaller team, someone gone is off theirs. */
+  /**
+   * 分两队比赛 keeps up with the room: someone new goes onto the smaller team, someone gone is off
+   * theirs. While a dance plays, everyone on a team during it is remembered for its score.
+   */
   private keepTeams(): void {
     let t = this.d.teams;
+    const phase = this.d.state.phase;
+    const playing = phase === "learning" || phase === "dancing";
+    if (!t || !playing) delete this.d.danceTeams;
     if (!t) return;
+    if (playing) this.d.danceTeams = { ...(this.d.danceTeams ?? {}), ...t };
     const here = new Set(this.d.state.players.map((p) => p.id));
     for (const id of Object.keys(t)) if (!here.has(id)) t = leaveTeam(t, id);
     for (const id of here) if (!Object.hasOwn(t, id)) t = joinTeam(t, id);
     this.d.teams = t;
+    if (playing) this.d.danceTeams = { ...this.d.danceTeams, ...t };
   }
 
   private resetScores(): void {
