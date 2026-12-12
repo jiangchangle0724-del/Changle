@@ -30,6 +30,11 @@
  *   npx tsx scripts/split_check.ts read     a receipt read for its amount, by the stand-in for Google (the
  *                                           server run with --var FAKE_READ:1): read and said so, not read
  *                                           over what was typed, nothing on it, another currency, none to be had
+ *   npx tsx scripts/split_check.ts keys     the keypad under a finger: a key goes in as the finger comes down, once,
+ *                                           two thumbs overlapping both go in, delete held goes on deleting, a key
+ *                                           from a keyboard, a swipe across the amount deletes a digit (not from the
+ *                                           screen's edge), the iPhone's tick (a hidden switch flipped by the tap),
+ *                                           axe, and a page small enough to scroll: a scroll from a key types nothing
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -67,7 +72,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "keys"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5095,6 +5100,167 @@ async function keyboarding() {
   await ctx.close();
 }
 
+// ---------- keys: the keypad under a finger ----------
+/** Fingers on the screen through the browser's own input: each a point, any number at once. */
+const fingers = async (page: Page) => {
+  const cdp = await page.context().newCDPSession(page);
+  const on = new Map<number, [number, number]>();
+  const send = (type: "touchStart" | "touchMove" | "touchEnd") => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [...on].map(([id, [x, y]]) => ({ x, y, id })) });
+  return {
+    down: async (id: number, x: number, y: number) => {
+      on.set(id, [x, y]);
+      await send("touchStart");
+    },
+    move: async (id: number, x: number, y: number) => {
+      on.set(id, [x, y]);
+      await send("touchMove");
+    },
+    up: async (id: number) => {
+      on.delete(id);
+      await send("touchEnd");
+    },
+  };
+};
+
+async function keysing() {
+  if (!local) {
+    console.log("keys: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "键盘", ["阿甲", "阿乙"]);
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  const f = await fingers(pa);
+  const shown = async () => ((await amountShown(pa)) ?? "").replace(/[^\d.+]/g, "");
+  const centre = async (d: string): Promise<[number, number]> => {
+    const loc = d === "back" ? pa.locator(".split-key.is-back") : pa.locator(".split-key", { hasText: new RegExp(`^${d}$`) });
+    const b = (await loc.boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const tap = async (d: string) => {
+    const [x, y] = await centre(d);
+    await f.down(0, x, y);
+    await wait(40);
+    await f.up(0);
+    await wait(60);
+  };
+  const flips = () => pa.evaluate(`[...document.querySelectorAll(".split-key .split-tick input")].map((i) => i.checked)`) as Promise<boolean[]>;
+
+  // 1. a tap: the key goes in once (as the finger came down; the tap that follows is the same press), and the hidden switch flips (an iPhone's tick)
+  const before = await flips();
+  await tap("1");
+  ok((await shown()) === "1", `a tap on 1: 1, once (${await shown()})`);
+  const after = await flips();
+  ok(after.filter((x, i) => x !== before[i]).length === 1 && after[KEYS_AT.indexOf("1")] !== before[KEYS_AT.indexOf("1")], "...and the switch under that key, and only that one, was flipped by the tap (what an iPhone ticks for)");
+
+  // 2. two thumbs: 2 comes down, 3 comes down before 2 lifts: both go in, in that order
+  const [x2, y2] = await centre("2");
+  const [x3, y3] = await centre("3");
+  await f.down(0, x2, y2);
+  await wait(30);
+  await f.down(1, x3, y3);
+  await wait(30);
+  await f.up(0);
+  await wait(30);
+  await f.up(1);
+  await wait(100);
+  ok((await shown()) === "123", `two thumbs overlapping, 2 then 3: both go in (${await shown()})`);
+
+  // 3. delete held: it goes on deleting, and stops when the finger lifts (and lifting deletes nothing more)
+  for (const d of "4567") await tap(d);
+  ok((await shown()) === "1234567", `four more taps: ${await shown()}`);
+  const [xb, yb] = await centre("back");
+  await f.down(0, xb, yb);
+  await wait(760);
+  const held = await shown();
+  await f.up(0);
+  await wait(400);
+  const let_go = await shown();
+  ok(held.length >= 1 && held.length <= 4 && let_go === held, `delete held three quarters of a second: ${7 - held.length} gone (one at once, then more), and letting go deletes no more (${held} → ${let_go})`);
+  const one = await shown();
+  await tap("back");
+  ok((await shown()) === one.slice(0, -1), "a tap on delete: one digit");
+
+  // 4. a key from a keyboard (or a screen reader): once
+  await pa.locator(".split-key", { hasText: /^8$/ }).focus();
+  await pa.keyboard.press("Enter");
+  await wait(100);
+  ok((await shown()) === one.slice(0, -1) + "8", `a key pressed from a keyboard goes in once (${await shown()})`);
+
+  // 5. a swipe across the amount deletes its last digit; one from the screen's very edge is the phone's way back, not that
+  for (const d of "456") await tap(d);
+  const amt = (await pa.locator(".split-add-amount output").boundingBox())!;
+  const ay = amt.y + amt.height / 2;
+  const was = await shown();
+  await f.down(0, 260, ay);
+  await f.move(0, 220, ay + 2);
+  await f.move(0, 180, ay + 4);
+  await f.up(0);
+  await wait(100);
+  ok((await shown()) === was.slice(0, -1), `a swipe across the amount, right to left: its last digit gone (${was} → ${await shown()})`);
+  const was2 = await shown();
+  await f.down(0, 140, ay);
+  await f.move(0, 190, ay);
+  await f.move(0, 240, ay);
+  await f.up(0);
+  await wait(100);
+  ok((await shown()) === was2.slice(0, -1), "...left to right too");
+  const was3 = await shown();
+  const block = (await pa.locator(".split-add-amount").boundingBox())!;
+  const edge = Math.max(block.x + 2, 4);
+  await f.down(0, edge, ay);
+  await f.move(0, edge + 50, ay);
+  await f.move(0, edge + 100, ay);
+  await f.up(0);
+  await wait(100);
+  ok(edge < 24 && (await shown()) === was3, `from the screen's edge (${edge.toFixed(0)}px in), nothing: that's the phone's own way back`);
+  const was4 = await shown();
+  await pa.mouse.move(200, ay);
+  await pa.mouse.down();
+  await pa.mouse.move(220, ay + 50);
+  await pa.mouse.move(240, ay + 100);
+  await pa.mouse.up();
+  await wait(100);
+  ok((await shown()) === was4, "40px across and 100px down: mostly down, nothing");
+
+  // 6. a mouse: once a click
+  await key(pa, "9");
+  ok((await shown()) === was4 + "9", `a mouse click on 9: once (${await shown()})`);
+
+  await pa.screenshot({ path: join(out, "keys-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `记一笔 with the ticks under its keys: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+
+  // 7. a phone too small for 记一笔 to fit (it scrolls): a tap still goes in once; a scroll that starts on a key types nothing
+  await pa.setViewportSize({ width: 390, height: 480 });
+  await wait(300);
+  const scrolls = (await pa.evaluate("document.scrollingElement.scrollHeight - innerHeight")) as number;
+  if (scrolls > 20) {
+    const was5 = await shown();
+    await pa.evaluate("window.scrollTo(0, document.scrollingElement.scrollHeight)");
+    await wait(200);
+    await tap("7");
+    ok((await shown()) === was5 + "7", `on a page that scrolls, a tap on 7 goes in once (${await shown()})`);
+    const top = (await pa.evaluate("window.scrollY")) as number;
+    const [x5, y5] = await centre("5");
+    await f.down(0, x5, y5);
+    for (let i = 1; i <= 8; i++) {
+      await f.move(0, x5, y5 + i * 12);
+      await wait(16);
+    }
+    await f.up(0);
+    await wait(500);
+    const moved = (await pa.evaluate("window.scrollY")) as number;
+    ok((await shown()) === was5 + "7" && moved < top, `a drag down that starts on 5 scrolls the page (${top} → ${moved}) and types nothing (${await shown()})`);
+  } else ok(false, `记一笔 scrolls on a phone 480px tall (by ${scrolls}px)`);
+  await a.close();
+}
+/** The keypad's keys in the order they are drawn (parts.tsx). */
+const KEYS_AT = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back", "+"];
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -5120,6 +5286,7 @@ if (what === "all" || what === "code") await coding();
 if (what === "all" || what === "review") await reviewing();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
+if (what === "all" || what === "keys") await keysing();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

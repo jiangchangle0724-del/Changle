@@ -121,31 +121,160 @@ const KEYS: Key[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "bac
 /** where the keys that aren't digits sit (split.css: the + down the right at the top, delete under it, 0 twice as wide) */
 const PLACE: Partial<Record<Key, string>> = { ".": " is-point", "0": " is-zero", back: " is-back", "+": " is-plus" };
 
+/** (React has no word for a switch: the attribute is put on by hand) */
+const asSwitch = (el: HTMLInputElement | null) => el?.setAttribute("switch", "");
+
+/**
+ * A touch an iPhone can feel. An iPhone gives a web page no vibration, but its Safari (and WeChat's
+ * browser, which is Safari) ticks when a finger flips a switch. Laid inside a button, this covers
+ * it: an invisible label, and a switch nobody sees. A finger's tap lands on the label, the label
+ * flips the switch, the phone ticks, and the tap goes on to the button as it always did. (The
+ * switch's own click stops at the switch: the button hears one tap, not two.) A key pressed on a
+ * keyboard, or by a screen reader, goes to the button itself: no tick, and nothing else changes.
+ * Phones that can vibrate do it through haptic() as before.
+ */
+export function Tick() {
+  return (
+    <label className="split-tick" aria-hidden="true">
+      <input type="checkbox" tabIndex={-1} ref={asSwitch} onClick={(e) => e.stopPropagation()} />
+    </label>
+  );
+}
+
+/** Held this long, delete goes on deleting, then this often, then faster (as a phone's own keyboard does). */
+const HOLD_MS = 450;
+const AGAIN_MS = 90;
+const FAST_MS = 50;
+
+/** Does the page stay where it is (記一笔 on most phones: one screen, nothing to scroll)? Then a finger coming down on a key is a key pressed, never the start of a scroll. */
+const staysPut = () => {
+  const page = document.scrollingElement;
+  return !page || page.scrollHeight <= window.innerHeight + 1;
+};
+
 /**
  * The keypad on 记一笔: thirteen keys under the thumb, so the amount is typed without waiting for the
  * phone's keyboard (which covers half the screen and differs between phones). The point is off for
  * a currency with no decimals. Its + adds another amount to the one typed (input.ts).
+ *
+ * A key goes in as the finger comes down on it, not as it lifts: two thumbs typing fast overlap,
+ * and a phone sends no tap for a finger that came down while another was still on the glass. (The
+ * tap that follows the finger is that same press.) Held, delete goes on deleting, faster. On a page
+ * that scrolls (a phone too small for 记一笔 to fit), a key goes in on the tap as before, so a scroll
+ * that starts on a key types nothing.
  */
 export function Keypad({ onKey, decimals, lang }: { onKey: (k: Key) => void; decimals: Decimals; lang: Lang }) {
+  // the keys pressed as a finger came down: when, and when it lifted (a tap from that finger is the same press)
+  const pressed = useRef(new Map<Key, { up?: number }>());
+  const again = useRef<number | null>(null);
+  const stop = () => {
+    if (again.current !== null) window.clearTimeout(again.current);
+    again.current = null;
+  };
+  useEffect(() => stop, []);
+  const press = (k: Key) => {
+    haptic();
+    onKey(k);
+  };
   return (
     <div className="split-keys">
-      {KEYS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          className={`split-key${PLACE[k] ?? ""}`}
-          disabled={k === "." && decimals === 0}
-          aria-label={k === "back" ? say(lang, "backspace") : k === "." ? say(lang, "point") : k === "+" ? say(lang, "plus") : undefined}
-          onClick={() => {
-            haptic();
-            onKey(k);
-          }}
-        >
-          {k === "back" ? <Delete aria-hidden="true" /> : k === "+" ? <Plus aria-hidden="true" /> : k}
-        </button>
-      ))}
+      {KEYS.map((k) => {
+        const off = k === "." && decimals === 0;
+        const lifted = (e: { timeStamp: number }) => {
+          stop();
+          const p = pressed.current.get(k);
+          if (p && p.up === undefined) p.up = e.timeStamp;
+        };
+        return (
+          <button
+            key={k}
+            type="button"
+            className={`split-key${PLACE[k] ?? ""}`}
+            disabled={off}
+            aria-label={k === "back" ? say(lang, "backspace") : k === "." ? say(lang, "point") : k === "+" ? say(lang, "plus") : undefined}
+            onPointerDown={(e) => {
+              if (off || e.button !== 0 || !staysPut()) return;
+              pressed.current.set(k, {});
+              press(k);
+              if (k !== "back") return;
+              // held: it goes on deleting, and faster after a few
+              stop();
+              let n = 0;
+              const more = () => {
+                press("back");
+                n += 1;
+                again.current = window.setTimeout(more, n < 6 ? AGAIN_MS : FAST_MS);
+              };
+              again.current = window.setTimeout(more, HOLD_MS);
+            }}
+            onPointerUp={lifted}
+            onPointerCancel={lifted}
+            onClick={(e) => {
+              const p = pressed.current.get(k);
+              pressed.current.delete(k);
+              // the tap of a finger that already pressed it (a key in a sentence, or one the phone sent no tap for, aside)
+              if (p && (p.up === undefined || e.timeStamp - p.up < 1000)) return;
+              press(k);
+            }}
+          >
+            {k === "back" ? <Delete aria-hidden="true" /> : k === "+" ? <Plus aria-hidden="true" /> : k}
+            <Tick />
+          </button>
+        );
+      })}
     </div>
   );
+}
+
+/** How far in from the screen's left edge a finger must start for a swipe to be the page's: nearer, it's the phone's own way back (an iPhone's, WeChat's). */
+const EDGE = 24;
+/** A swipe across: this far, mostly across, this quickly. */
+const SWIPE = 32;
+const SWIPE_MS = 700;
+
+/**
+ * Across the amount, either way, deletes its last digit, as a phone's calculator does (delete is
+ * still on the keypad). Not from the screen's left edge, and a mouse that swiped presses nothing
+ * it let go of. Spread its handlers on the amount's block.
+ */
+export function useSwipeDelete(onDelete: () => void) {
+  const swiped = useRef(0);
+  const del = useRef(onDelete);
+  del.current = onDelete;
+  // (the swipe is followed to wherever it ends, on the amount or past it; gone with the page)
+  const unhook = useRef<(() => void) | null>(null);
+  useEffect(() => () => unhook.current?.(), []);
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      unhook.current?.();
+      if (!e.isPrimary || e.button !== 0 || e.clientX <= EDGE) return;
+      const from = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
+      const end = (u: PointerEvent) => {
+        if (u.pointerId !== from.id) return;
+        unhook.current?.();
+        const dx = u.clientX - from.x;
+        const dy = u.clientY - from.y;
+        if (u.type !== "pointerup" || Math.abs(dx) < SWIPE || Math.abs(dx) <= 2 * Math.abs(dy) || u.timeStamp - from.t > SWIPE_MS) return;
+        swiped.current = u.timeStamp;
+        haptic();
+        del.current();
+      };
+      window.addEventListener("pointerup", end, true);
+      window.addEventListener("pointercancel", end, true);
+      unhook.current = () => {
+        window.removeEventListener("pointerup", end, true);
+        window.removeEventListener("pointercancel", end, true);
+        unhook.current = null;
+      };
+    },
+    onClickCapture: (e: React.MouseEvent) => {
+      if (swiped.current && e.timeStamp - swiped.current < 300) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      swiped.current = 0;
+    },
+  };
 }
 
 /** Each kind of spending's picture (categories.ts): its name is always said beside it, or for a screen reader. */
