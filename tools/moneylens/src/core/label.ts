@@ -1,5 +1,5 @@
-// The name of a device, worked out from its User-Agent: for the server's list of sessions (request.ts) and for a
-// passkey's label, which the device makes for itself (src/app/passkey.ts). Plain text in, plain text out.
+// The name of a device, worked out from its User-Agent: for the server's list of sessions (request.ts). Plain text in,
+// plain text out.
 
 /**
  * A short name for the device a session was opened from, for the list its owner sees (ARCH-8): the browser and the

@@ -4,7 +4,7 @@
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { accounts, bookOf } from "../../../src/app/ledger";
-import { addLine, choose, chooseAndLearn, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
+import { addLine, choose, chooseAndLearn, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -33,7 +33,7 @@ const SPILL = 20;
 const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
-type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
+type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
   /** a category chosen and learned for its merchant at once (`chooseAndLearn`): taken back whole, or the rule alone */
   | { kind: "learned"; id: string; was: string | null; now: string; rule: Rule; filed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
@@ -211,7 +211,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {undo && (
         <div class="row">
-          <Note tone="done">{undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
+          <Note tone="done">{undo.kind === "unpaired" ? t("ledgerUnpaired") : undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
             : undo.kind === "learned" ? t(undo.filed > 0 ? "ledgerLearnedMore" : "ledgerLearned", { category: categoryText(undo.now), words: undo.rule.text ?? "", n: undo.filed })
             : undo.kind === "named" ? t("ledgerNamed", { n: undo.offer.lines, name: undo.offer.alias.name }) : undo.kind === "unnamed" ? t("ledgerUnnamed", { name: undo.was.name })
             : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}</Note>
@@ -223,6 +223,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
               if (undo.kind === "learned" && !did(takeBack(store, undo.rule.id))) return;
               if (did(undo.kind === "choice" || undo.kind === "learned" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id)
                 : undo.kind === "named" ? undoName(store, undo.offer) : undo.kind === "unnamed" ? saveName(store, undo.was)
+                : undo.kind === "unpaired" ? setUnpaired(store, undo.id, undo.other, false)
                 : putBack(store, undo.lines, undo.records))) setUndo(null);
             }}
           >
@@ -354,7 +355,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
       {open && (
         <div class="editor" id={panel}>
           {txn.importId === undefined && <p class="hint">{t("whyEntered")}</p>}
-          <p class="hint">{txn.splits?.length ? t("whySplit") : why(classified, store)}</p>
+          <p class="hint">{txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store)}</p>
           <NameLine txn={txn} store={store} did={did} made={made} />
           {!txn.splits?.length && <fieldset class="choices">
             <legend class="field-label">{t("ledgerCategory")}</legend>
@@ -422,6 +423,12 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
                 </button>
               </div>
             </div>
+          )}
+          {txn.pair !== undefined && (
+            <button type="button" class="btn btn-quiet btn-small" onClick={() => {
+              const other = txn.pair;
+              if (other !== undefined && did(setUnpaired(store, txn.id, other, true))) made({ kind: "unpaired", id: txn.id, other });
+            }}>{t("ledgerUnpair")}</button>
           )}
           {txn.pair === undefined && <SplitLine row={row} store={store} categories={categories} categoryText={categoryText} changed={(result) => did(result)} />}
           <div class="field">

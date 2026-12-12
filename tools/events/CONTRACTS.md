@@ -374,7 +374,7 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   owner's. Let in, a draft is an event of the source "submitted" (its poster at `/go/poster/{id}`,
   public from then on), an Eventbrite event's venue is followed, and the page is published
   again. The owner's email is remembered on their first visit, for the mail door (`MAIL`).
-- `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20&q=words` (or bare `/go`): the page (`src/page.ts`), one day
+- `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20&q=words` (bare `/go` moves there): the page (`src/page.ts`), one day
   at a time (today by default), at most one category and one area, free or at most $20. Without
   `lang`, the browser's first language decides (Chinese if Chinese, English otherwise), and a few lines
   of script then follow the language chosen on changle.ca (`lazysusan.settings.v1`). Plain HTML, every
@@ -497,6 +497,9 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   (`.side`; on a phone it lays out as before, `display: contents`); from 1200, the cards two by two.
   With a query string it must be `/go/?…`:
   the route `changle.ca/go` takes only the bare address, so `/go?lang=zh` goes to the site instead.
+  So the bare `/go` answers 301 to `/go/` (12 December 2026): WeChat adds `?from=…` to a page's
+  address when it's passed on from its own menu, and a page opened at `/go` (the address on the
+  weekly pictures and in a copied list) was passed on as the site's home page.
   On the Chinese page an event shows its Chinese name (`titleZh`) with the source's own under it, small,
   and the AI's sentence (`summaryZh`); the English page shows the source's name. The source's picture
   (`imageUrl`, over https) sits on top of a row, 3:1, lazy, sent without a referrer; none when there's
@@ -508,13 +511,19 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   (`src/parsers/tribe.ts`). The `<img>` carries the picture itself in `data-full`, and the page's
   script asks for that, once, if the lighter one doesn't come; `imageUrl` stays the picture as it
   came. The first highlight is asked for at once (`fetchpriority="high"`): it's what a phone paints
-  largest. No picture goes through this Worker but the weekly pictures' (`/go/img/`, lighter too).
-  `GET /go/pic/<name>` (12 December 2026, `smallerPicture`; the pages don't ask it yet): a listed
-  event's picture 800 wide as a WebP, resized by Cloudflare on this Worker's own request for it
-  (`cf.image`), kept a week; `<name>` is two hashes of the picture's address (`picKey`). Only a
-  picture on the list with no smaller one of its host's own (`throughUs`), only that size; 404 when
-  Cloudflare didn't resize it (no `cf-resized` header, or an `err=` in it), with the reason in
-  `x-go-pic`.
+  largest. Since 12 December 2026 the rest go through this Worker, `GET /go/pic/<name>`
+  (`smallerPicture`): that day 201 of the list's 311 pictures had no smaller one to ask their host
+  for, 52 MB as uploaded (a library poster 2.3 MB, a PNE one 4.8 MB). It answers a listed event's
+  picture 800 wide at most as a WebP (quality 80, the first frame of a moving one), resized by
+  Cloudflare on this Worker's own request for it (`cf.image`; Images' free plan: 5,000 different
+  pictures a month, an error past that and never a bill; the zone's Transformations switch stays
+  off, it's for `/cdn-cgi/image/` addresses), kept a week at the edge and in the browser. `<name>`
+  is two hashes of the picture's address (`picKey`), the same on every event and every day. Only a
+  picture on the list, another site's over https, with no smaller one of its host's own and not
+  light already (`throughUs`: Ticketmaster's and VIFF's come at 40 KB), only that one size, so the
+  address resizes nothing else. 404 with the reason in `x-go-pic` when Cloudflare didn't resize it
+  (no `cf-resized` header, an `err=` in it, the source's refusal): the page then asks the
+  picture's own site (`data-full`). The weekly pictures' `/go/img/<slug>` is as it was.
   Kept at the edge (`src/edge.ts`, 10 December): a GET for the page, an event's page, a list's, the
   weekly pictures', the form, the API's list and calendar files, answered 200 and keepable, is kept
   in Cloudflare's cache where it was asked (the Cache API) for its `max-age` (five minutes; a

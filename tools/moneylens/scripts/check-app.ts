@@ -8,7 +8,7 @@ import { partsOf } from "../src/app/devices";
 import { labelOf } from "../src/server/request";
 import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
-import { bankV1, cardV2 } from "../tests/samples";
+import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 
 const PORT = 8802;
@@ -1426,6 +1426,24 @@ try {
   assert.equal(await page.locator(".export-reminder").count(), 0, "after an export the reminder is gone");
   assert.equal(await page.getByText("还没导出过。", { exact: false }).count(), 0);
   assert.equal(await page.evaluate("history.state"), null);
+
+  // C40: two invented OFX statements in a month with no other activity.
+  for (const incoming of [false, true]) {
+    const lines = `<STMTTRN><TRNTYPE>XFER<DTPOSTED>20260814<TRNAMT>${incoming ? "73.21" : "-73.21"}<FITID>move-${incoming}<NAME>INVENTED TRANSFER</STMTTRN>`;
+    const statement = bankV1({ lines }).replaceAll("202610", "202608");
+    const savings = statement.replace("CHECKING", "SAVINGS").replace(CHEQUING_NUMBER, SAVINGS_NUMBER);
+    await page.getByRole("button", { name: "导入账单" }).click();
+    await page.setInputFiles("#statement-file", file("move.ofx", incoming ? savings : statement));
+    await page.getByRole("button", { name: "存进保险库（1 笔）" }).click();
+    await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+    await page.getByRole("button", { name: "好了" }).click();
+    await title(page, "保险库打开了").waitFor();
+  }
+  await place(page, "看板");
+  await overviewMonth.selectOption("2026-08");
+  await page.getByText("在自己的账户之间转出 $73.21、转入 $73.21，不算收入和支出。").waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
 
   // English automatically reopens the same records too.
   await page.getByRole("button", { name: "English", exact: true }).click();

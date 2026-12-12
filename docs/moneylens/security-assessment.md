@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.40, 3 December 2026. It records the choices the requirements leave to this document
+Version 0.41, 12 December 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -91,6 +91,9 @@ day's count of writes (section 3), and a count of wrong proofs for each device t
 the vault, apart from the strangers' (1.9, card C35). Version 0.40 records D1′ (1.24): the
 changle.ca sign-in opens the vault and the server keeps its key, which changes what this
 document's first sections promise for every vault made from 3 December 2026 on.
+Version 0.41 records that the passphrase, the recovery code and passkeys were taken out (1.25,
+card C39): sections 1.2 to 1.5, 1.9, 1.20 and 1.21 describe code that is gone, and stay as the
+record of what was there and how it was tested.
 
 ## 1. The vault
 
@@ -2529,6 +2532,38 @@ browser (`npm run test:app`): a vault made without a passphrase, opened by itsel
 after signing in again, and an old vault erased and started again. Written by Codex, reviewed by
 Claude Opus 5.5 (SEC-9, `reviews/c38-account-key-claude.md`). A second look at the server half by
 another model is still to come (Antigravity's quota is out until 5 December).
+
+### 1.25 The old ways in taken out (card C39)
+
+From 10 December 2026 no vault without an `account` way existed (the owner's was the last, and the
+gate lets in only him), and no screen had asked for a secret since D1′. On 12 December C39 took out
+what served the old ways (PR #1376, written by Codex, reviewed by Claude Opus 5.5:
+`reviews/c39-retire-secrets-claude.md`):
+
+- the actions `vault/way`, `vault/unlock`, `vault/replace`, `vault/add`, `vault/remove` and
+  `vault/erase-later`, which now answer as an unknown action does; `vault/start` takes exactly one
+  way, of kind `account`;
+- proofs and their hashing before `act`, the count of wrong proofs and being turned away for them,
+  known devices and their tokens;
+- on the device, the passphrase and its floor, the recovery code, proofs, passkeys and their
+  wrapping in `crypto.ts`;
+- the exception that let a signed-in session erase a vault it could not open (1.24): `vault/erase`
+  always needs the session to have the vault open.
+
+Kept as they were: the account way and `vault/open` (1.24), sealing chunks (1.6), erasing an open
+vault at once, and an erasing already asked for, which is still done when due, put off by the
+account service's holds and by crowded sign-ins, and called off from the open vault, with its
+letters (1.11); nothing asks for one any more. No table was dropped and no row deleted: `ways`
+keeps its columns, `known` and `tries` stay unused, and older records still name wrong passphrases
+and passkeys.
+
+What real vaults hold has a fixed test of its own: one chunk and one account way, made once from
+invented keys, must keep opening (`tests/golden-format.test.ts`; it replaces `tests/golden.ts`,
+which held a passphrase vault).
+
+A vault without an `account` way, if one existed, could neither be opened (`409`) nor erased from
+the app (erasing needs it open); deleting the changle.ca account would still erase it, and the
+weekly sweep after that. None can be made: `vault/start` takes only the account way.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

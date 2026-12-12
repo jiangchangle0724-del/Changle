@@ -49,8 +49,11 @@ function PendingNote({ pending }: { pending: Pending }) {
   );
 }
 
-/** An open vault can still have a pending erasure. Refresh its status when the vault changes. */
-export function ErasingNotice({ ask, vault, signedOut, startOver }: { ask: Ask; vault: string; signedOut: () => void; startOver: () => void; stamp?: number }) {
+/**
+ * The notice on the open vault while an erasing asked for before C39 (12 December 2026) still waits: nothing asks for
+ * one now, but one already asked for is done or called off as before. Asked of the server when the vault changes.
+ */
+export function ErasingNotice({ ask, vault, signedOut, startOver }: { ask: Ask; vault: string; signedOut: () => void; startOver: () => void }) {
   useLang();
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
