@@ -577,7 +577,15 @@ export const lookMine = (orders: { code: string; tail: string }[]): Promise<Mine
 
 // ---------- a merchant, signed in with their changle.ca account ----------
 
-export const getMy = (): Promise<MyHome> => merchant("/my");
+const STAFF = "tuan.staff";
+/** Whether this phone has opened 我的团 for a shop: track.ts counts nothing on it. */
+export const staffPhone = (): boolean => read(STAFF) === "1";
+/** 我的团: what a merchant runs. A phone that opens it for a shop (its owner, a helper, the site's owner) is marked, so the shops' own visits stay out of 增长. */
+export const getMy = (): Promise<MyHome> =>
+  merchant<MyHome>("/my").then((home) => {
+    write(STAFF, home.me.owner || home.shops.length ? "1" : "");
+    return home;
+  });
 /** What a shop says about itself, for its own people to change; and changing it. */
 /** A shop's own goods, to order any day: the id of the ones there are, or of new empty ones. */
 export const startStore = (slug: string): Promise<Made> => ask(`/my/shops/${slug}/store`, { method: "POST", body: {}, signedIn: true });

@@ -1435,3 +1435,26 @@ test("anonymous buyer events respect Global Privacy Control and link to privacy"
     }
   }
 });
+
+test("a phone that has opened 我的团 for a shop isn't counted any more", async ({ browser, request }) => {
+  const { url } = await start(request);
+  const page = await phone(browser, { session: SESSION.owner });
+  await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { value: false }));
+  let sent = 0;
+  await page.route("**/tuan/api/e", route => {
+    sent++;
+    return route.fulfill({ status: 204 });
+  });
+  // (before: a buyer like any other)
+  await page.goto(url);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect.poll(() => sent).toBeGreaterThan(0);
+  await page.goto("/tuan/my");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("tuan.staff"))).toBe("1");
+  sent = 0;
+  await page.goto(url);
+  await add(page, "五常大米 10kg");
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await page.waitForTimeout(500);
+  expect(sent).toBe(0);
+});

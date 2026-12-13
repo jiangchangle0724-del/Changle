@@ -107,6 +107,7 @@ function Activity({ counts }: { counts: GrowthPage["events"][number] }) {
     <div class="stack" data-activity="">
       <section class="panel">
         <h2 class="panel-title">{t("growthFunnel")}</h2>
+        <p class="hint">{t("growthUncounted")}</p>
         <ol class="rep-goods">
           {t("growthFunnelSteps").split(" · ").map((label, i) => (
             <li key={label}>
