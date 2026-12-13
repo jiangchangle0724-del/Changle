@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/protocol";
 import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
+import { afterGap } from "../fresh";
 import { t } from "../i18n";
 import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
 import { openPractice } from "../practice";
@@ -56,6 +57,15 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   const late = useRef<number[]>([]);
   useEffect(() => {
     const clock = newFrameClock();
+    const visibleEvents = afterGap();
+    let gap = false;
+    let hiddenAt = document.hidden ? Date.now() : null;
+    const asleep = () => hiddenAt !== null && Date.now() - hiddenAt > 3_000;
+    const visibility = () => {
+      if (asleep()) gap = true;
+      hiddenAt = document.hidden ? Date.now() : null;
+    };
+    document.addEventListener("visibilitychange", visibility);
     late.current = [];
     const conn = open(
       (message) => {
@@ -68,7 +78,10 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
         offset.current = clock.offset ?? 0;
         late.current.push(now - madeAt);
         if (late.current.length > FRAMES_KEPT) late.current.shift();
-        setView(message.view);
+        const { game } = message.view;
+        const events = game && visibleEvents(game.events, gap || asleep());
+        setView(game && events && events !== game.events ? { ...message.view, game: { ...game, events } } : message.view);
+        gap = false;
         setReceivedAt(madeAt);
         // (for the browser tests and anyone curious: what this page was last told)
         (window as unknown as { __hide?: RoomView }).__hide = message.view;
@@ -79,11 +92,13 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
           resetFrameClock(clock);
           late.current = [];
         }
+        if (next === "offline") gap = true;
         setStatus(next);
       }
     );
     connection.current = conn;
     return () => {
+      document.removeEventListener("visibilitychange", visibility);
       conn.close();
       connection.current = null;
     };
