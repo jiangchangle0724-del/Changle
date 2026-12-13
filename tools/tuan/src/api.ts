@@ -21,7 +21,7 @@ import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
-import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
+import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
@@ -349,7 +349,16 @@ export interface ReportPage {
   report: Report;
   /** the goods sold in the report's periods, the most money first (REPORT_GOODS at most) */
   goods: ReportGood[];
+  /** 订单从哪来: the orders in the report's periods by where they came in from, the most first */
+  sources: ReportSource[];
   now: number;
+}
+
+/** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
+export interface ReportSource {
+  source: Source | null;
+  orders: number;
+  sales: number;
 }
 
 /** 顾客名单, for the shop's people: its customers (the latest first, CUSTOMERS_SHOWN at most), how many in all and how many came back. */
@@ -629,6 +638,8 @@ export interface OrderInput {
   gift?: string;
   /** 拼单: the public name of the order whose link this came from (a friend's), if any */
   from?: string;
+  /** 订单从哪来 (src/engine/types.ts SOURCES): where this phone came in from on the visit that led to it; kept with a new order only */
+  source?: Source;
 }
 
 /** An order as its buyer sees it. */

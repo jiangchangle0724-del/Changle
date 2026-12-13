@@ -95,7 +95,7 @@ import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortNa
 import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
-import { weighed, type Item, type OfferBook, type Order, type Shop } from "../engine/types";
+import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { helperMay, helperShut, type MemberRole } from "../engine/helpers";
@@ -191,6 +191,7 @@ import {
   customersOf,
   reportDaysOf,
   reportGoodsOf,
+  reportSourcesOf,
   payOrdersOf,
   isCustomer,
   setCustomerNote,
@@ -638,8 +639,8 @@ async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: n
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
   const asked = url.searchParams.get("by") ?? "week";
   if (asked !== "day" && asked !== "week" && asked !== "month") return refuse("bad");
-  const [days, goods] = await Promise.all([reportDaysOf(db, shop.id, reportSince(asked, now)), reportGoodsOf(db, shop.id, reportFrom(asked, now), REPORT_GOODS)]);
-  return json({ name: shop.name, report: reportOf(days, asked, now), goods, now } satisfies ReportPage);
+  const [days, goods, sources] = await Promise.all([reportDaysOf(db, shop.id, reportSince(asked, now)), reportGoodsOf(db, shop.id, reportFrom(asked, now), REPORT_GOODS), reportSourcesOf(db, shop.id, reportFrom(asked, now))]);
+  return json({ name: shop.name, report: reportOf(days, asked, now), goods, sources, now } satisfies ReportPage);
 }
 
 async function myStore(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -772,10 +773,12 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // (拼单: placed from a friend's link, it keeps whose it was; a link of one's own, or a wrong one, is let go)
     const inviter = typeof input.from === "string" && ORDER_REF_RE.test(input.from) ? await inviterOf(db, offerId, input.from) : null;
     const invitedBy = inviter && inviter.phoneKey !== taken.phoneKey ? inviter.code : null;
+    // (订单从哪来: one of the ways there are, or none)
+    const source = typeof input.source === "string" && (SOURCES as readonly string[]).includes(input.source) ? (input.source as Source) : null;
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    const { inserted, first } = await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy);
+    const { inserted, first } = await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source);
     if (inserted) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));

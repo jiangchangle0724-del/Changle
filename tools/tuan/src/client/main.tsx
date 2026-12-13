@@ -8,6 +8,7 @@
 import { render } from "preact";
 import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
+import { noteEntry } from "./api";
 import { t } from "./i18n";
 import { Home, NotFound } from "./ui/Home";
 import { OfferView } from "./ui/Offer";
@@ -87,6 +88,9 @@ function Page() {
   if (parts.length === 2 && a === "s" && SLUG_RE.test(b)) return <ShopView slug={b} />;
   return <NotFound />;
 }
+
+// 订单从哪来: a visit to the buyers' pages notes its way in (src/client/api.ts noteEntry)
+if (parts[0] !== "my") noteEntry(parts.length === 0);
 
 const root = document.getElementById("app")!;
 if (parts[0] === "my") {
