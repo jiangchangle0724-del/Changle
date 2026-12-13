@@ -9,6 +9,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Application, MyHome, MyOffer, MyQuestion, MyReview, MyShop } from "../../api";
+import { can } from "../../engine/helpers";
 import { REPLY_MAX } from "../../engine/review";
 import { ANSWER_MAX } from "../../engine/questions";
 import type { Pulse } from "../../engine/pulse";
@@ -468,7 +469,7 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
         <h2 class="panel-title">{shop.name}</h2>
         <span class="chip">{t("helperChip")}</span>
       </div>
-      <p class="hint">{t("helperHome")}</p>
+      {can(shop.rights, "handle") && <p class="hint">{t("helperHome")}</p>}
       {waiting.length > 0 && (
         <p class="pulse-todo">
           {waiting.map(([key, n]) => (
@@ -478,12 +479,11 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
           ))}
         </p>
       )}
-      {/* 收款对账: marking orders paid is a helper's too */}
-      <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
+      {can(shop.rights, "handle") && <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
         <IconCoins />
         <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
         <IconNext size={16} />
-      </a>
+      </a>}
       {offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (
@@ -531,7 +531,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
     if (owner || !cheerDue(shop, Date.now())) return;
     setCheer(true);
     onCheer();
-  }, [shop.firstAt, shop.status, shop.role, shop.slug, owner]);
+  }, [shop.firstAt, shop.status, shop.rights, shop.slug, owner]);
   const [desk, setDesk] = useState(false);
   // 商品问答: what buyers ask about its goods
   const [asking, setAsking] = useState(false);
@@ -546,9 +546,9 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         {chip && <span class="chip chip-bad">{t(chip)}</span>}
       </div>
       {asked && <Asked application={asked} email={email} />}
-      {shop.status === "live" && shop.role === "full" && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
-      {shop.status === "live" && <FirstSteps shop={shop} onShare={() => setPoster(true)} />}
-      {shop.status !== "pending" && <PulseCard pulse={shop.pulse} />}
+      {shop.status === "live" && can(shop.rights, "page") && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
+      {shop.status === "live" && can(shop.rights, "page") && can(shop.rights, "goods") && <FirstSteps shop={shop} onShare={() => setPoster(true)} />}
+      {shop.status !== "pending" && can(shop.rights, "numbers") && <PulseCard pulse={shop.pulse} />}
       {declined ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (
@@ -558,15 +558,15 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
           ))}
         </ul>
       )}
-      {!declined && !asked && shop.status !== "pending" && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
-      {!declined && (
+      {!declined && can(shop.rights, "goods") && !asked && shop.status !== "pending" && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
+      {!declined && can(shop.rights, "goods") && (
         <a class="btn btn-add btn-block" href={`${BASE}/my/new/${shop.slug}`}>
           <IconPlus size={18} />
           {t("editNew")}
         </a>
       )}
       {/* (a shop still asking has no page yet, and what it says is changed in the asking itself) */}
-      {!asked && (
+      {!asked && can(shop.rights, "page") && (
         // dressing it, and sending it on: its page, its link, a poster with a code to scan
         <div class="acts">
           <a class="act" href={`${BASE}/my/s/${shop.slug}`}>
@@ -589,8 +589,15 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
           {shop.status !== "pending" && <XhsButton onClick={() => setXhs(true)} />}
         </div>
       )}
+      {!asked && can(shop.rights, "people") && !can(shop.rights, "page") && (
+        <a class="how-chip" href={`${BASE}/my/s/${shop.slug}?helpers=1`}>
+          <IconPeople />
+          <span>{t("helpersTitle")}</span>
+          <IconNext size={16} />
+        </a>
+      )}
       {/* what buyers say: its stars, how many wait for an answer; the way to answer them */}
-      {!asked && shop.status !== "pending" && (
+      {!asked && can(shop.rights, "talk") && shop.status !== "pending" && (
         <button type="button" class="how-chip desk-chip" onClick={() => setDesk(true)}>
           <IconStar filled={false} />
           <span>{shop.reviews.waiting ? t("deskTileWaiting", { n: shop.reviews.waiting }) : t("deskTile")}</span>
@@ -599,7 +606,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         </button>
       )}
       {/* 商品问答: what's asked about its goods, how many wait for its answer; the way to answer them */}
-      {!asked && shop.status !== "pending" && (
+      {!asked && can(shop.rights, "talk") && shop.status !== "pending" && (
         <button type="button" class="how-chip ask-chip" onClick={() => setAsking(true)}>
           <IconChat />
           <span>{shop.questions.waiting ? t("askTileWaiting", { n: shop.questions.waiting }) : t("askTile")}</span>
@@ -607,7 +614,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         </button>
       )}
       {/* 商家发券: a coupon for its buyers, to their 我的券 */}
-      {!asked && shop.status === "live" && (
+      {!asked && can(shop.rights, "customers") && shop.status === "live" && (
         <button type="button" class="how-chip gift-chip" onClick={() => setGifting(true)}>
           <IconTicket />
           <span>{t("giftTile")}</span>
@@ -615,7 +622,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         </button>
       )}
       {/* 收款对账: the bank's notices pasted, matched to its orders, marked paid together */}
-      {!asked && shop.status !== "pending" && (
+      {!asked && can(shop.rights, "handle") && shop.status !== "pending" && (
         <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <IconCoins />
           <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
@@ -623,7 +630,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         </a>
       )}
       {/* 销售报表: a day, a week or a month at a time, and what sold */}
-      {!asked && shop.status !== "pending" && (
+      {!asked && can(shop.rights, "numbers") && shop.status !== "pending" && (
         <a class="how-chip report-chip" href={`${BASE}/my/s/${shop.slug}/report`}>
           <IconChart />
           <span>{t("reportTile")}</span>
@@ -631,7 +638,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         </a>
       )}
       {/* 顾客名单: each customer once, to find, call, and send some a coupon */}
-      {!asked && shop.status !== "pending" && (
+      {!asked && can(shop.rights, "customers") && shop.status !== "pending" && (
         <a class="how-chip cust-chip" href={`${BASE}/my/s/${shop.slug}/customers`}>
           <IconPeople />
           <span>{t("custTile")}</span>
@@ -799,7 +806,7 @@ export function My() {
       {home &&
         shown.map((shop) => (
           // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
-          shop.role === "helper" ? (
+          shop.rights.every((right) => right === "handle" || right === "cancel") ? (
             <HelperPanel key={shop.slug} shop={shop} now={home.now} came={came} />
           ) : (
             <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} onCheer={() => setToast(null)} />
