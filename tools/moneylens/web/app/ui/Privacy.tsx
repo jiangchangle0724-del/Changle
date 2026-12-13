@@ -1,3 +1,4 @@
+import { countUsage } from "./usage";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { consents, type Given } from "../../../src/app/consent";
 import { askOver, type Ask } from "../../../src/app/door";
@@ -30,6 +31,7 @@ export function makeExport(store: Store, kind: ExportKind): boolean {
   } catch {
     return false;
   }
+  countUsage("export-done");
   recordExport(store, kind);
   if (!isDemo()) void askOver()("vault/exported", { what: kind });
   return true;

@@ -31,6 +31,8 @@ import { Budgets, type BudgetPosition } from "./Budgets";
 import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
 import { Report, type ReportPosition } from "./Report";
+import { Feedback, Owner } from "./Feedback";
+import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
 
 type View =
@@ -72,7 +74,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], feedback: ["open"], owner: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -129,9 +131,20 @@ const reportIn = (state: unknown): ReportPosition | undefined => {
 /** The one way this page asks the server anything. Made once: a new one at every drawing would start the page over each time. */
 const SERVER = askOver();
 
-export function App({ ask = SERVER }: { ask?: Ask }) {
+export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
+  const [owner, setOwner] = useState(false);
+  const ask = useCallback<Ask>(async (action, body, parting) => {
+    const answer = await baseAsk(action, body, parting);
+    if (action === "vault") setOwner(answer?.status === 200 && answer.json.owner === true);
+    if (answer?.status === 401) setOwner(false);
+    return answer;
+  }, [baseAsk]);
+  useEffect(() => { rememberSource(); }, []);
   useLang();
   const [view, setView] = useState<View>({ at: "starting" });
+  const signedIn = view.at === "open" || view.at === "new" || view.at === "consent";
+  useEffect(() => signedIn ? beginUsage(ask) : undefined, [signedIn, ask]);
+  useEffect(() => { if (view.at === "open") countUsage("vault-opened"); }, [view.at]);
   /**
    * The consent screen's boxes, kept here so that a document read over it leaves them ticked (Consent.tsx), and emptied
    * whenever the page stands anywhere else: signed out, the next account meets them unticked (CON-1).
@@ -164,6 +177,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // the browser stands on is that step: so a page that is loaded again on it shows it again, and "back" never needs
   // pressing twice.
   const [laid, setLaid] = useState<Laid | null>(() => laidOf(history.state));
+  useEffect(() => { if (view.at === "open" && laid === "review") countUsage("review-opened"); else if (view.at === "open" && laid === "report") countUsage("report-opened"); }, [laid, view.at]);
   // which account the transactions screen shows first (none: all of them); not a step of its own, so a page loaded
   // again on that screen shows all of them
   const [ledgerAccount, setLedgerAccount] = useState<string | null>(null);
@@ -201,6 +215,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
     } catch { /* (the step keeps its last place) */ }
   };
   const spent = (share: LinePick): void => moveTo(() => {
+    countUsage("lines-opened");
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   });
   const lay = useCallback((what: Laid, kept?: { share?: LinePick; month?: string }) => {
@@ -278,12 +293,12 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
   // (the quick sort files transactions: while it is shown, the transactions are the place it belongs to)
-  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : (over as Place);
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
     <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar />
-      {at && <Nav at={at} go={(place) => moveTo(() => go(place))} signOut={leaving} />}
+      {at && <Nav at={at} go={(place) => moveTo(() => go(place))} signOut={leaving} feedback={() => lay("feedback")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
@@ -302,7 +317,9 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => (setReportPosition(undefined), lay("report"))} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} picked={setReviewMonth} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} />}
+        {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} feedback={() => lay("feedback")} owner={owner ? () => lay("owner") : undefined} />}
+        {over === "feedback" && view.at === "open" && <Feedback ask={ask} back={unlay} signedOut={signedOut} />}
+        {over === "owner" && view.at === "open" && owner && <Owner ask={ask} back={unlay} signedOut={signedOut} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={startOver} elsewhere={startOver} signedOut={() => signedOut()} />}
         {(over === "doc-terms" || over === "doc-privacy" || over === "doc-disclaimers") && <LegalDoc key={over} document={over === "doc-terms" ? "terms" : over === "doc-privacy" ? "privacy" : "disclaimers"} back={unlay} />}
         {!over && view.at === "starting" && <Starting />}
@@ -314,7 +331,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
         {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => setView({ at: "open", vault })} again={start} signedOut={signedOut} signOut={signOut} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
+        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => { if (account !== null || card) countUsage("lines-opened"); go("ledger"); setLedgerAccount(account); setLedgerCard(card ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
@@ -415,7 +432,7 @@ function NewVault({ ask, note, opened, again, signedOut, signOut }: { ask: Ask; 
       }
       const result = await keep(ask, made.current);
       if (!alive.current) return;
-      if (result === "ok") return ends.current.opened(made.current.vault);
+      if (result === "ok") { countUsage("signup"); return ends.current.opened(made.current.vault); }
       if (result === "signed-out") return ends.current.signedOut();
       if (result === "another" || result === "consent") return ends.current.again();
       setProblem(result === "offline" ? "offlineBody" : result === "busy" ? "busy" : "serverBody");

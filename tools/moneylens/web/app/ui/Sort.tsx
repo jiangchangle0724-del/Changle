@@ -1,3 +1,4 @@
+import { countUsage } from "./usage";
 // Filing what nothing has filed, one line at a time (src/app/sorting.ts): the line on a card of its own, the categories
 // under it (its likeliest kind first), one press to file it (CLS-2: a correction takes one tap); then the rule it could
 // become, shown first for which earlier lines it would change, kept or not; a step undone, a line skipped. Each change
@@ -49,6 +50,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   const [failed, setFailed] = useState<string | null>(null);
   // how many were left when the screen first read the vault (the most there have been since): what the bar counts from
   const most = useRef(0);
+  const completed = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const ask = useRef<HTMLHeadingElement>(null);
   // where the focus goes once the screen has changed: the next line's name, or the question of the rule
@@ -117,6 +119,11 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   // (the merchant with the most unfiled lines first: one choice files them all)
   const waiting = useMemo(() => (room && typeof room === "object" ? queued(room.store) : []), [room, version]);
   const left = waiting.map((w) => w.row);
+  useEffect(() => {
+    if (room && typeof room === "object" && most.current > 0 && !completed.current && step.at === "pick" && waiting.every((w) => skipped.has(w.row.txn.id))) {
+      completed.current = true; countUsage("sort-done");
+    }
+  }, [room, waiting, skipped, step]);
 
   if (room === "taken" || room === "broken")
     return (

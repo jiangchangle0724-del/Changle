@@ -1,3 +1,4 @@
+import { countUsage } from "./usage";
 // Monthly amounts, edited under their category row. Vault lifetime follows Ledger.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { budgetsOf, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
@@ -159,7 +160,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
           e.preventDefault();
           const amount = parseAmount(value, currency);
           if (amount === null || amount <= 0) { setInvalid(true); setTries((n) => n + 1); return; }
-          setInvalid(false); changed(c.id, setBudget(store, { category: c.id, currency, amount }));
+          setInvalid(false); const saved = setBudget(store, { category: c.id, currency, amount }); if (saved.ok) countUsage("budget-set"); changed(c.id, saved);
         }}>
           <div class="field">
             <label class="field-label" for={panel + "-amount"}>{t("budgetsLabel", { category: name(c) })}</label>

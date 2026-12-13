@@ -1,3 +1,4 @@
+import { countUsage } from "./usage";
 // A year on one page (C31): read-only, like the overview it is reached from. Only its export changes the vault: the
 // record that an export was made (C26), which syncs like the rest. The page prints as its tables alone.
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -90,6 +91,7 @@ function exportYear(store: Store, year: string): boolean {
   } catch {
     return false;
   }
+  countUsage("export-done");
   recordExport(store, "transactions");
   if (!isDemo()) void askOver()("vault/exported", { what: "transactions" });
   return true;

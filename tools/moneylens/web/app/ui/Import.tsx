@@ -1,3 +1,4 @@
+import { countUsage } from "./usage";
 // Importing a statement (IMP-1 to IMP-6, ACC-2, ACC-3): file first, with its account suggested from its contents.
 // What the file leaves open is asked about the data, then the
 // preview, which saves nothing; then saving, sealed, and sending it to the server. What each step asks of the readers is
@@ -286,6 +287,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     } catch {
       kept = false;
     }
+    if (kept) countUsage("import-saved");
     let synced: Synced | null;
     try {
       synced = await store.sync(remote);
