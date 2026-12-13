@@ -19,6 +19,9 @@ export interface PosterParts {
   link: string;
   /** "长按识别二维码" */
   scan: string;
+  /** Leave the code and address off a Xiaohongshu picture and say how to find the shop instead. */
+  code?: boolean;
+  find?: string;
   /** "温村好物" */
   brand: string;
   /** a shop's cover, across the top, and its logo, a round over the cover's edge */
@@ -131,7 +134,8 @@ export async function drawPoster(parts: PosterParts): Promise<Blob> {
   const COVER = coverImg ? 360 : 0;
   const LOGO = 136;
   const QR = 280;
-  const footTop = H - PAD - QR;
+  const code = parts.code !== false;
+  const footTop = H - PAD - (code ? QR : 150);
   const pictures = await Promise.all(shown.map((item) => (item.photo ? picture(item.photo) : Promise.resolve(null))));
   // the fonts the page has, loaded for the words the poster draws
   const said = [parts.shop, parts.title, parts.closes, parts.scan, parts.brand, parts.more(0), ...shown.flatMap((item) => [item.name, item.price])].join("");
@@ -214,34 +218,38 @@ export async function drawPoster(parts: PosterParts): Promise<Blob> {
   if (parts.tiles) tiles(ctx, parts, shown, pictures, { c, light, y, bottom: footTop - 48, body, display });
   else cards(ctx, parts, shown, pictures, { c, light, ink, y, bottom: footTop - 48, body, display });
 
-  // the code to scan, at the foot: ink on paper whatever the page's colours, as scanners want it,
-  // on a card with a hairline round it
-  const qr = encode(scanned(parts.link), { ecc: "M", border: 0 });
-  const box = QR;
-  const bx = W - PAD - box;
-  const by = footTop;
-  ctx.fillStyle = c.paper;
-  rounded(ctx, bx, by, box, box, 28);
-  ctx.fill();
-  ctx.strokeStyle = c.line;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  const inner = box - 44;
-  const cell = inner / qr.size;
-  ctx.fillStyle = c.night;
-  qr.data.forEach((row, r) =>
-    row.forEach((dark, col) => {
-      if (dark) ctx.fillRect(bx + 22 + col * cell, by + 22 + r * cell, Math.ceil(cell), Math.ceil(cell));
-    }),
-  );
+  const bx = W - PAD - QR;
+  if (code) {
+    // the code to scan, at the foot: ink on paper whatever the page's colours, as scanners want it,
+    // on a card with a hairline round it
+    const qr = encode(scanned(parts.link), { ecc: "M", border: 0 });
+    ctx.fillStyle = c.paper;
+    rounded(ctx, bx, footTop, QR, QR, 28);
+    ctx.fill();
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    const inner = QR - 44;
+    const cell = inner / qr.size;
+    ctx.fillStyle = c.night;
+    qr.data.forEach((row, r) =>
+      row.forEach((dark, col) => {
+        if (dark) ctx.fillRect(bx + 22 + col * cell, footTop + 22 + r * cell, Math.ceil(cell), Math.ceil(cell));
+      }),
+    );
+  }
   ctx.fillStyle = c.text;
   ctx.font = display(800, 52);
-  ctx.fillText(parts.brand, PAD, by + 40);
+  ctx.fillText(parts.brand, PAD, footTop + (code ? 40 : 0));
   ctx.fillStyle = c.text2;
   ctx.font = body(700, 32);
-  lines(ctx, parts.scan, bx - PAD - 32, 2).forEach((line, n) => ctx.fillText(line, PAD, by + 128 + n * 44));
-  ctx.font = body(600, 26);
-  ctx.fillText(lines(ctx, parts.link.replace(/^https?:\/\//, ""), bx - PAD - 32, 1)[0] ?? "", PAD, by + box - 30);
+  if (code) {
+    lines(ctx, parts.scan, bx - PAD - 32, 2).forEach((line, n) => ctx.fillText(line, PAD, footTop + 128 + n * 44));
+    ctx.font = body(600, 26);
+    ctx.fillText(lines(ctx, parts.link.replace(/^https?:\/\//, ""), bx - PAD - 32, 1)[0] ?? "", PAD, footTop + QR - 30);
+  } else {
+    lines(ctx, parts.find ?? "", W - PAD * 2, 2).forEach((line, n) => ctx.fillText(line, PAD, footTop + 70 + n * 44));
+  }
 
   return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("no picture"))), "image/png"));
 }

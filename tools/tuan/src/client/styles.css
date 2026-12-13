@@ -1201,6 +1201,20 @@ a.shop-name {
   box-shadow: var(--shadow-flat);
   -webkit-touch-callout: default;
 }
+.xhs-label {
+  display: flex;
+  justify-content: space-between;
+}
+.xhs-label span {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.field .xhs-body {
+  min-height: calc(10 * var(--text-md) * var(--leading));
+  resize: vertical;
+  line-height: var(--leading);
+}
 /* (until it has come: then it fades in, src/client/ui/Offer.tsx) */
 .photo-waiting {
   opacity: 0;

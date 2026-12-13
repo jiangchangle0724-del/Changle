@@ -450,6 +450,7 @@ type Sources = Record<string, { source: Source; at: number }>;
 function sourceNow(home: boolean): Source {
   const from = new URLSearchParams(location.search).get("from");
   if (from === "poster") return "poster";
+  if (from === "xhs") return "xhs";
   if (from && REF_RE.test(from)) return "friend";
   if (home) return "home";
   if (/MicroMessenger/i.test(navigator.userAgent)) return "wechat";
