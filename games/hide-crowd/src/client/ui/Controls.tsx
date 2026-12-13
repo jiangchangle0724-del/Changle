@@ -10,7 +10,7 @@ import type { ClientMsg, MeView } from "../../room/protocol";
 import { t } from "../i18n";
 import { Icon } from "./chrome";
 import type { Drill } from "./roundFx";
-import { forgetStick, holdStick, noteSent } from "../predict";
+import { gamepadReady, forgetStick, holdStick, noteSent } from "../predict";
 
 type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
@@ -26,6 +26,8 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
   const heldKeys = useRef(new Set<string>());
   const gamepadButtons = useRef({ punch: false, blend: false, distract: false, lights: false });
   const gamepadDriving = useRef(false);
+  const padReady = useRef(false);
+  const pointer = useRef<number | null>(null);
   const { send } = props;
 
   /** the stick out to the room, if it changed (or now and then while it's held) */
@@ -38,8 +40,6 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
     const changed = current.x !== last.v.x || current.y !== last.v.y;
     const now = Date.now();
     if (changed || (keepalive && moving && now - last.at >= KEEPALIVE_MS)) {
-      // (a line that's down takes nothing: the stick isn't counted as sent, and goes out again the
-      // moment the line is back, where a stick moved while it was down used to be lost for good)
       if (send({ t: "move", x: current.x, y: current.y }) === false) return;
       lastSent.current = { v: current, at: now };
       // (this phone draws its own body on by what the room has been sent: predict.ts)
@@ -63,18 +63,27 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [send]);
 
-  // The controls come up with the stick let go, and leave it let go: a stick held as a round ended
-  // (or as this player was caught) was still "held" when the next controls came, so the body was
-  // drawn walking off by itself until the next frame put it back.
+  // Play remounts these controls for a new round, role or connection.
   useEffect(() => {
     forgetStick();
-    return () => {
-      const last = lastSent.current.v;
-      if (last.x !== 0 || last.y !== 0) send({ t: "move", x: 0, y: 0 });
+    const hide = () => {
+      if (!document.hidden) return;
+      pointer.current = null;
+      heldKeys.current.clear();
+      gamepadButtons.current = { punch: false, blend: false, distract: false, lights: false };
+      gamepadDriving.current = padReady.current = false;
+      vectorRef.current = ZERO;
+      setVector(ZERO);
+      flush(false); // send a release only if the room was told we were moving
+      lastSent.current = { v: ZERO, at: 0 };
       forgetStick();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      forgetStick();
+    };
+  }, [send]);
 
   const updatePointer = (event: PointerEvent) => {
     const element = event.currentTarget as HTMLDivElement;
@@ -97,6 +106,8 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
 
   const release = (event: PointerEvent) => {
     const element = event.currentTarget as HTMLDivElement;
+    if (pointer.current !== event.pointerId) return;
+    pointer.current = null;
     if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
     apply(ZERO);
   };
@@ -111,6 +122,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
     const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
     const movementKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "w", "a", "s", "d"];
     const keyDown = (event: KeyboardEvent) => {
+      if (document.hidden || event.repeat) return;
       if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
       if (document.querySelector("dialog[open], .sheet.is-open")) return;
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -118,11 +130,11 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
         event.preventDefault();
         heldKeys.current.add(key);
         keysVector();
-      } else if (!event.repeat && key === "f" && !(event.target instanceof HTMLButtonElement)) {
+      } else if (key === "f" && !(event.target instanceof HTMLButtonElement)) {
         // (the transit hall's light switch you stand by: the room says no if there's none)
         event.preventDefault();
         send({ t: "lights" });
-      } else if (!event.repeat && (key === "Shift" || key === " " || key === "e") && !(event.target instanceof HTMLButtonElement)) {
+      } else if ((key === "Shift" || key === " " || key === "e") && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
         send({ t: key === "Shift" ? "blend" : key === "e" ? "distract" : "punch" });
       }
@@ -172,8 +184,10 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
       return Math.sign(value) * Math.pow((magnitude - deadzone) / (1 - deadzone), 1.35);
     };
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       const pad = Array.from(navigator.getGamepads()).find((candidate) => candidate?.connected);
       if (!pad) {
+        padReady.current = false;
         gamepadButtons.current = { punch: false, blend: false, distract: false, lights: false };
         if (gamepadDriving.current) {
           gamepadDriving.current = false;
@@ -190,6 +204,8 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
       const distract = Boolean(pad.buttons[3]?.pressed);
       const lights = Boolean(pad.buttons[1]?.pressed);
       const active = Math.hypot(x, y) > 0 || punch || blend || distract || lights;
+      padReady.current = gamepadReady(padReady.current, active);
+      if (!padReady.current) return;
       if (active || gamepadDriving.current) {
         gamepadDriving.current = active;
         apply({ x, y });
@@ -221,11 +237,12 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
         aria-label={t("stick")}
         tabIndex={0}
         onPointerDown={(event) => {
+          pointer.current = event.pointerId;
           event.currentTarget.setPointerCapture(event.pointerId);
           updatePointer(event);
         }}
         onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) updatePointer(event);
+          if (pointer.current === event.pointerId && event.currentTarget.hasPointerCapture(event.pointerId)) updatePointer(event);
         }}
         onPointerUp={release}
         onPointerCancel={release}

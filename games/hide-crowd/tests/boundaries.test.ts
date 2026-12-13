@@ -1,3 +1,4 @@
+import { gamepadReady } from "../src/client/predict";
 import { callQueue } from "../src/client/callQueue";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -26,4 +27,12 @@ test("a round change drops waiting calls, clears the banner and frees the next c
   assert.deepEqual(shown, ["shutdown", null, "first"]);
   t.mock.timers.tick(100);
   assert.deepEqual(shown, ["shutdown", null, "first", null]);
+});
+
+test("a held gamepad cannot restart movement or punch until released after a reset", () => {
+  let ready = gamepadReady(false, true);
+  assert.equal(ready, false);
+  ready = gamepadReady(ready, false);
+  assert.equal(ready, true);
+  assert.equal(gamepadReady(ready, true), true);
 });

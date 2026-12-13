@@ -358,7 +358,7 @@ export function Play(props: {
       )}
       {game.phase === "playing" && !props.reconnecting &&
         (me ? (
-          <Controls me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} />
+          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} />
         ) : (
           <p class="play-watching" role="status">
             <Icon name="eye" size={18} />
