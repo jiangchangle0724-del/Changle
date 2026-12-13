@@ -463,6 +463,8 @@ const STRINGS = {
   stampTag: { zh: "集点卡", en: "Stamp card" },
   stampEvery: { zh: "每满 {need} 单送 {off} 券", en: "{off} off every {need} orders" },
   stampEveryMin: { zh: "每满 {need} 单送 {off} 券（满 {min} 可用）", en: "{off} off every {need} orders (from {min})" },
+  stampEveryEach: { zh: "每满 {need} 单送 {off} 券（每单满 {each} 才算）", en: "{off} off every {need} orders of {each} or more" },
+  stampEveryEachMin: { zh: "每满 {need} 单送 {off} 券（每单满 {each} 才算，满 {min} 可用）", en: "{off} off every {need} orders of {each} or more (from {min})" },
   stampHave: { zh: "集了 {have} 个，满 {need} 个送券", en: "{have} of {need} stamps" },
   stampLeft: { zh: "再买 {n} 单就送 {off} 券", en: "{n} more to get {off} off" },
   stampReady: { zh: "有 {n} 张 {off} 券，下单时自动用上", en: "{n} × {off} off, used at checkout" },
