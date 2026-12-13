@@ -11,6 +11,8 @@ import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { noteEntry, restoreSession } from "./api";
 import { t } from "./i18n";
+import { track } from "./track";
+import { Privacy } from "./ui/Privacy";
 import { Home, NotFound } from "./ui/Home";
 import { OfferView } from "./ui/Offer";
 import { OrderView } from "./ui/Order";
@@ -77,6 +79,7 @@ if (history.state?.sheet || history.state?.checkout) history.replaceState(null, 
 
 function Page() {
   const [a, b] = parts;
+  if (parts.length === 1 && a === "privacy") return <Privacy title="privacyTitle" paragraphs={["privacyCount", "privacyOrders", "privacyKeep", "privacyStop"]} />;
   if (parts.length === 0) return <Home />;
   if (parts.length === 1 && a === "cart") return <Carts />;
   if (parts.length === 1 && a === "me") return <Me />;
@@ -91,7 +94,14 @@ function Page() {
 }
 
 // 订单从哪来: a visit to the buyers' pages notes its way in (src/client/api.ts noteEntry)
-if (parts[0] !== "my") noteEntry(parts.length === 0);
+if (parts[0] !== "my") {
+  noteEntry(parts.length === 0);
+  const [a, b] = parts;
+  if (!a) track({ kind: "view", page: "home" });
+  else if (a === "s" && b && SLUG_RE.test(b)) track({ kind: "view", page: "shop", shop: b });
+  else if (a === "o") track({ kind: "view", page: "order" });
+  else if (a !== "t") track({ kind: "view", page: a === "sell" || a === "privacy" ? a : "other" });
+}
 
 const root = document.getElementById("app")!;
 /** A page in a script of its own (the merchant's, 开店): a word while it comes, and a way to try again if it can't. */

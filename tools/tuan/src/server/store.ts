@@ -1,3 +1,5 @@
+import type { NewEvent } from "../engine/events";
+import type { GrowthPage } from "../api";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
 //
 // A change to an order is one transaction (db.batch): the order, its lines and the stock move
@@ -2208,4 +2210,48 @@ export async function growthRowsOf(db: D1Database, since: number, now: number): 
     now: { live: num(counts.live), listed: num(counts.listed), sold: num(counts.sold), waiting: num(counts.waiting) },
     sources: sources.results.map(r => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? r.source as Source : null, orders: num(r.orders), sales: num(r.sales) })),
   };
+}
+
+export async function saveEvents(db: D1Database, at: number, device: string, session: string, lang: string, source: Source, city: string | null, events: NewEvent[]) {
+  // Check the whole batch inside the insert so simultaneous beacons share one limit.
+  await db.prepare(`INSERT INTO events (at, device, session, lang, source, city, kind, page, shop, offer, item, q, n, what)
+    SELECT ?, ?, ?, ?, ?, ?, value->>'kind', value->>'page', value->>'shop', value->>'offer',
+      value->>'item', value->>'q', value->>'n', value->>'what'
+    FROM json_each(?) WHERE (SELECT count(*) FROM events WHERE device = ? AND at > ?) <= ?`)
+    .bind(at, device, session, lang, source, city, JSON.stringify(events), device, at - 3_600_000, 300 - events.length).run();
+}
+
+export async function expireEvents(db: D1Database, now: number) {
+  await db.prepare("DELETE FROM events WHERE at < ?").bind(now - 180 * 86_400_000).run();
+}
+
+type Panels = GrowthPage["events"][number];
+export async function eventCounts(db: D1Database, periods: { day: string }[], now: number): Promise<Panels[]> {
+  const starts = periods.map(p => vancouverTime(p.day, 0));
+  const rows = await db.batch(starts.flatMap((start, i) => {
+    const range = (fields: string, filter = "") => db.prepare(
+      `SELECT ${fields} FROM events WHERE at >= ? AND at < ? ${filter}`
+    ).bind(start, starts[i + 1] ?? now + 1);
+    return [
+      range(`count(DISTINCT CASE WHEN kind='view' AND page='buy' THEN device END) AS views,
+        count(DISTINCT CASE WHEN kind='add' THEN device END) AS adds,
+        count(DISTINCT CASE WHEN kind='checkout' THEN device END) AS checkouts,
+        count(DISTINCT CASE WHEN kind='order' THEN device END) AS orders`),
+      range("source, count(DISTINCT device) AS devices, sum(kind='order') AS orders", "GROUP BY source ORDER BY devices DESC, source"),
+      range("q, count(*) AS searches, sum(CASE WHEN n=0 THEN 1 ELSE 0 END) AS misses",
+        "AND kind='search' AND q <> '' GROUP BY q ORDER BY searches DESC, q LIMIT 20"),
+      range("shop, (SELECT s.name FROM shops s WHERE s.slug = events.shop) AS label, sum(kind='view' AND page='shop') AS views, sum(kind='add') AS adds, sum(kind='order') AS orders",
+        "AND shop IS NOT NULL GROUP BY shop HAVING views > 0 ORDER BY views DESC, shop LIMIT 10"),
+    ];
+  }));
+  return periods.map((_, i) => {
+    const [counts, sources, searches, shops] = rows.slice(i * 4, i * 4 + 4);
+    const { views, adds, checkouts, orders } = counts.results[0] as Record<string, number>;
+    return {
+      funnel: [views, adds, checkouts, orders].map(Number),
+      sources: sources.results as Panels["sources"],
+      searches: searches.results as Panels["searches"],
+      shops: shops.results as Panels["shops"],
+    };
+  });
 }

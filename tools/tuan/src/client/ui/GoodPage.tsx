@@ -1,3 +1,4 @@
+import { track, watchLink } from "../track";
 // A good's own page (/tuan/t/<group buy>/<good>), as a shop's product page is on Shopify or Taobao:
 // its pictures edge to edge, what it is and costs, its options, how it gets to the buyer, what
 // buyers who had it say, how many orders had it, and the rest of the group buy's goods. Its link can
@@ -5,7 +6,7 @@
 // cart, the weight picker and checkout are its group buy's (Offer.tsx OfferView), so whatever is
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
@@ -66,6 +67,9 @@ export function GoodPage(props: GoodPageProps) {
   const [seen, setSeen] = useState(0);
   const name = fullName(item);
   // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
+  useEffect(() => {
+    track({ kind: "view", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
+  }, [item.id]);
   const keptAs = () => keptGoods().find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
   const [kept, setKept] = useState(keptAs);
   const cheaper = kept && item.price < kept.price ? kept.price - item.price : 0;
@@ -86,6 +90,7 @@ export function GoodPage(props: GoodPageProps) {
   const share = async () => {
     try {
       await navigator.share({ title: `${name} · ${page.shop.name}`, url: link });
+      track({ kind: "share", page: "good", what: "link" });
     } catch {
       // (put away without sending: nothing to do)
     }
@@ -123,7 +128,7 @@ export function GoodPage(props: GoodPageProps) {
             {page.shop.name}
             <IconNext size={14} />
           </a>
-          <div class="detail-acts">
+          <div class="detail-acts" onClickCapture={e => { if (e.target instanceof Element && e.target.closest(".copy button")) watchLink(e.currentTarget, "good"); }}>
             <Keep
               name={name}
               kept={kept !== null}

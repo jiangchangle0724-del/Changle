@@ -16,6 +16,12 @@ import type { SELL_STRINGS } from "./i18n-sell";
 export type Lang = "zh" | "en";
 
 const STRINGS = {
+  privacyLink: { zh: "隐私说明", en: "Privacy" },
+  privacyTitle: { zh: "隐私说明", en: "Privacy" },
+  privacyCount: { zh: "我们统计页面浏览、搜索词和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, search terms and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop. We also record random device and session IDs, city, language and how you arrived." },
+  privacyOrders: { zh: "统计不记录姓名、电话、邮箱、地址、IP 地址、备注或订单码。请勿在搜索框填写个人信息。订单会另行保留你填写的内容，方便店家交货。", en: "These counts exclude names, phone numbers, emails, addresses, IP addresses, notes and order codes. Keep personal details out of searches. Orders separately keep what you enter so the shop can deliver." },
+  privacyKeep: { zh: "统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep analytics on our own server for 180 days. We never share these records with others or sell any information." },
+  privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
   switchLang: { zh: "English", en: "中文" },
   close: { zh: "关闭", en: "Close" },

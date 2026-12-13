@@ -2113,3 +2113,31 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
   await expect(funnel.getByText(/^这 12 个月：申请/)).toBeVisible();
   await fits(page, "owner growth by month");
 });
+
+test("anonymous buyer activity fits the owner's growth page", async ({ browser, request }) => {
+  const shop = "rice-house";
+  for (let i = 0; i < 4; i++) {
+    const events = [
+      { kind: "view", page: "shop", shop },
+      { kind: "view", page: "buy", shop },
+      { kind: "search", page: "home", q: i ? "大米" : "桂花糕", n: i },
+      { kind: "add", page: "buy", shop },
+      { kind: "checkout", page: "buy", shop },
+      { kind: "order", page: "order", shop },
+    ].slice(0, 6 - i);
+    const res = await request.post("/tuan/api/e", {
+      headers: { "user-agent": "Safari" },
+      data: { device: "d_" + "abcd"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events },
+    });
+    expect(res.status()).toBe(204);
+  }
+  const page = await phone(browser, { session: SESSION.owner, viewport: { width: 390, height: 844 } });
+  await page.goto("/tuan/my/owner/growth");
+  const panels = page.locator("[data-activity]");
+  for (const name of ["从看到下单", "从哪来", "大家在搜什么", "最受关注的店"])
+    await expect(panels.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(panels).toContainText("没搜到");
+  await expect(panels).toContainText(shop);
+  await fits(page, "owner activity");
+  await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
+});

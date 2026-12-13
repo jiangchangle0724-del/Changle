@@ -1,3 +1,4 @@
+import { track } from "../track";
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
@@ -120,7 +121,11 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
    * screen does (a view transition, where the browser has them; none with reduced motion, nor when
    * the phone has already drawn its own, a swipe back).
    */
+  useEffect(() => {
+    if (page && !goodId) track({ kind: "view", page: "buy", shop: page.shop.slug, offer: offerId });
+  }, [!!page]);
   const setCheckout = (on: boolean, drawn = false) => {
+    if (on && !checkout && page) track({ kind: "checkout", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId });
     if (drawn || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return setCheckoutNow(on);
     const root = document.documentElement;
     root.dataset.flip = on ? "push" : "pop";
@@ -345,6 +350,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const setQty = (item: PublicItem, qty: number) => {
     const next = { ...cart };
     const fit = settle(item, qty, heldOf(item));
+    if (page && fit > (cart[item.id] ?? 0)) track({ kind: "add", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId, item: item.id });
     if (fit > 0) next[item.id] = fit;
     else delete next[item.id];
     setCart(next);
@@ -1559,6 +1565,7 @@ function Checkout({
         </p>
       )}
 
+      <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
       <div class="dock">
         <button type="submit" class="btn btn-primary btn-block" disabled={busy || lines.length === 0}>
           {busy ? t("placing") : t(was ? "saveChange" : "place", { m: `${estimate ? `${t("estimate")} ` : ""}${money(total)}` })}
