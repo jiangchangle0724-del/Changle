@@ -1,6 +1,6 @@
 # T16: 示例店: shops the site's owner marks as examples, shown on home with a clear mark, that take no orders
 
-**Files:** `tools/tuan/migrations/0048_demo.sql` (new), `tools/tuan/src/server/schema.ts` (its line in the list),
+**Files:** `tools/tuan/migrations/0050_demo.sql` (new), `tools/tuan/src/server/schema.ts` (its line in the list),
 `tools/tuan/src/engine/types.ts` (`Shop.demo`), `tools/tuan/src/engine/shop.ts` (`readShop`: `demo`),
 `tools/tuan/src/engine/view.ts` (the shop's card and home's cards carry `demo`), `tools/tuan/src/server/store.ts`
 (read and write `demo`; home lists demo shops after the others), `tools/tuan/src/server/worker.ts` (`makeShop`,
@@ -20,7 +20,7 @@ merchants to look at; "可以放在首页，只是清晰标注示例店方便新
 
 ## 1. The mark
 
-- `0048_demo.sql`: `ALTER TABLE shops ADD COLUMN demo INTEGER NOT NULL DEFAULT 0;` with a comment as the
+- `0050_demo.sql`: `ALTER TABLE shops ADD COLUMN demo INTEGER NOT NULL DEFAULT 0;` with a comment as the
   others have; its line goes in `MIGRATIONS` in `schema.ts` after the last one there.
 - Only the site's owner sets it: `makeShop` (`POST /admin/shops`) reads `demo` (boolean, false when left out);
   `POST /my/shops/<slug>` reads `demo` only when `who.owner`, and ignores it from anyone else.
