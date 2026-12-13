@@ -1322,7 +1322,7 @@ export async function dropHelper(db: D1Database, shopId: string, email: string):
 
 /** The shops an account runs (every shop, for the site's owner), each with its latest group buys. */
 // (a shop with the application it came from, if it did: the one query a merchant's home and the owner's list both read)
-const SHOP_APPLIED = `SELECT s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look, s.first_order_at,
+const SHOP_APPLIED = `SELECT s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed,
     a.email AS a_email, a.note AS a_note, a.state AS a_state, a.reply AS a_reply, a.sent_at AS a_sent_at
   FROM shops s LEFT JOIN applications a ON a.shop_id = s.id`;
 
@@ -1418,6 +1418,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
         name: text(shop.name),
         kind: shop.kind as MyShop["kind"],
         status: shop.status as MyShop["status"],
+        since: num(shop.created_at),
+        listed: num(shop.listed) === 1,
         role,
         dressed: true,
         firstAt: null,
@@ -1433,6 +1435,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
       name: text(shop.name),
       kind: shop.kind as MyShop["kind"],
       status: shop.status as MyShop["status"],
+      since: num(shop.created_at),
+      listed: num(shop.listed) === 1,
       role,
       dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
       firstAt: numOrNull(shop.first_order_at),

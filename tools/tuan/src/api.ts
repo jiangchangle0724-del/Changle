@@ -728,6 +728,10 @@ export interface MyOffer {
 }
 
 export interface MyShop {
+  /** when the shop came (ms), for its first 30 days marked 新店 */
+  since: number;
+  /** whether the shop is shown on home */
+  listed: boolean;
   slug: string;
   name: string;
   kind: ShopKind;
