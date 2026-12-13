@@ -4490,7 +4490,7 @@ describe("站长 · 增长", () => {
       funnel: [1, 1, 1, 1],
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
       searches: [{ q: "茶", searches: 1, misses: 1 }],
-      shops: [{ shop: "tea", views: 1, adds: 1, orders: 1 }],
+      shops: [{ shop: "tea", label: null, views: 1, adds: 1, orders: 1 }],
     });
     expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);
     for (let i = 0; i < 14; i++) await send(Array(20).fill(view));

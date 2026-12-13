@@ -138,7 +138,7 @@ function Activity({ counts }: { counts: GrowthPage["events"][number] }) {
         <h2 class="panel-title">{t("growthShops")}</h2>
         {!shops.length ? empty : <ol class="rep-goods">
           {shops.map(row => <li key={row.shop}>
-            <span class="rep-good">{row.shop}</span>
+            <span class="rep-good">{row.label || row.shop}</span>
             <span>{t("growthShopCounts", { v: row.views, a: row.adds, o: row.orders })}</span>
           </li>)}
         </ol>}

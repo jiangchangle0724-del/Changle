@@ -355,7 +355,7 @@ export interface GrowthPage {
     funnel: number[];
     sources: { source: Source; devices: number; orders: number }[];
     searches: { q: string; searches: number; misses: number }[];
-    shops: { shop: string; views: number; adds: number; orders: number }[];
+    shops: { shop: string; label: string | null; views: number; adds: number; orders: number }[];
   }[];
   growth: Growth;
   sources: ReportSource[];
