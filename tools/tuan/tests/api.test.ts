@@ -4276,3 +4276,53 @@ describe("卖出第一单 (a shop's first sale)", () => {
     expect((await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === old.slug)?.firstAt).toBeNull();
   });
 });
+
+describe("站长 · 增长", () => {
+  type GrowthPage = import("../src/api").GrowthPage;
+  const path = "/owner/growth";
+  const owner = { session: SESSION.owner };
+
+  it("requires the owner and a week or month", async () => {
+    expect(said(await get(path))).toBe("401 signin");
+    expect(said(await get(path, { session: SESSION.leader }))).toBe("403 forbidden");
+    expect(said(await get(path + "?by=year", owner))).toBe("400 bad");
+  });
+
+  it("counts standing orders across admitted shops without identifying anyone", async () => {
+    // Other tests in this file have shops in the same database.
+    const before = (await get<GrowthPage>(path, owner)).data;
+    const { total, now } = before.growth;
+    const a = await start();
+    const b = await start();
+    const pending = await start();
+    const rice: [string, number][] = [["五常大米", 1000]];
+    const first = (await place(a, rice, { source: "poster", phone: "672-555-0141" })).data.order;
+    await place(b, rice, { source: "poster", phone: "672-555-0141" });
+    await place(b, rice, { source: "home", phone: "672-555-0142" });
+    const gone = (await place(a, rice, { source: "wechat", phone: "604-555-0152" })).data.order;
+    expect((await move(gone.code, { do: "cancel" })).status).toBe(200);
+    expect((await place(pending, rice, { source: "friend", phone: "604-555-0153" })).status).toBe(201);
+    await env.DB.prepare("UPDATE shops SET status = 'pending' WHERE slug = ?").bind(pending.slug).run();
+    await env.DB.prepare("UPDATE shops SET status = 'paused' WHERE slug = ?").bind(b.slug).run();
+    await env.DB.prepare("UPDATE shops SET listed = 0 WHERE slug = ?").bind(a.slug).run();
+
+    const got = await get<GrowthPage>(path, owner);
+    expect(got.status).toBe(200);
+    expect(JSON.stringify(got.data)).not.toMatch(/phone|name|6725550141|王阿姨/);
+    const { growth, sources } = got.data;
+    expect(growth.by).toBe("week");
+    expect(growth.total).toEqual({
+      orders: total.orders + 3, sales: total.sales + first.goods * 3, shops: total.shops + 2,
+      buyers: total.buyers + 2, newBuyers: total.newBuyers + 2, again: total.again,
+    });
+    expect(growth.now).toEqual({ live: now.live + 1, listed: now.listed, sold: now.sold + 2 });
+    for (const [source, count] of [["poster", 2], ["home", 1]] as const) {
+      const prior = before.sources.find(row => row.source === source);
+      expect(sources).toContainEqual({
+        source, orders: (prior?.orders ?? 0) + count, sales: (prior?.sales ?? 0) + first.goods * count,
+      });
+    }
+    expect(sources.reduce((sum, row) => sum + row.orders, 0)).toBe(growth.total.orders);
+    expect((await get<GrowthPage>(path + "?by=month", owner)).data.growth.by).toBe("month");
+  });
+});

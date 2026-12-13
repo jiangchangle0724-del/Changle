@@ -5,6 +5,8 @@
 // that it never passes `stock`: an order that would take more than is left fails as a whole.
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
+import type { GrowthRows } from "../engine/growth";
+import { vancouverTime } from "../engine/time";
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
 import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ReportSource, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
@@ -2127,4 +2129,36 @@ export async function lookCoupons(db: D1Database, wanted: { offerId: string; cod
 /** The site's owner takes a review down, or puts it back. */
 export async function hideReview(db: D1Database, code: string, hidden: boolean): Promise<void> {
   await db.prepare("UPDATE reviews SET hidden = ? WHERE order_code = ?").bind(hidden ? 1 : 0, code).run();
+}
+
+/** Whole-tool totals. Find first orders before filtering to the requested dates. */
+export async function growthRowsOf(db: D1Database, since: number, now: number): Promise<GrowthRows & { sources: ReportSource[] }> {
+  const midnight = vancouverTime("1970-01-01", 0);
+  const day = (alias: string) => `date((${alias}.created_at - ${midnight}) / 1000, 'unixepoch')`;
+  const standing = `FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
+    WHERE s.status != 'pending' AND o.status != 'cancelled'`;
+  const span = `${standing} AND o.created_at BETWEEN ? AND ?`;
+  const sums = "COUNT(*) AS orders, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) AS sales";
+  const [days, buyers, shops, current, sources] = await db.batch<Row>([
+    db.prepare(`SELECT ${day("o")} AS day, ${sums} ${span} GROUP BY day`).bind(since, now),
+    db.prepare(`WITH firsts AS (
+      SELECT o.phone_key, MIN(o.created_at) AS first ${standing} AND o.phone_key != '' GROUP BY o.phone_key
+    )
+    SELECT DISTINCT d.day, d.phone_key AS key, firsts.first
+    FROM (SELECT ${day("o")} AS day, o.phone_key ${span}) d JOIN firsts USING (phone_key)`).bind(since, now),
+    db.prepare(`SELECT ${day("s")} AS day, COUNT(*) AS shops FROM shops s
+      WHERE s.status != 'pending' AND s.created_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
+    db.prepare(`SELECT COUNT(*) FILTER (WHERE status = 'live') AS live,
+      COUNT(*) FILTER (WHERE status = 'live' AND listed = 1) AS listed, COUNT(first_order_at) AS sold
+      FROM shops WHERE status != 'pending'`),
+    db.prepare(`SELECT o.source, ${sums} ${span} GROUP BY o.source ORDER BY orders DESC, sales DESC`).bind(since, now),
+  ]);
+  const counts = current.results[0];
+  return {
+    days: days.results.map(r => ({ day: text(r.day), orders: num(r.orders), sales: num(r.sales) })),
+    buyers: buyers.results.map(r => ({ day: text(r.day), key: text(r.key), first: num(r.first) })),
+    shops: shops.results.map(r => ({ day: text(r.day), shops: num(r.shops) })),
+    now: { live: num(counts.live), listed: num(counts.listed), sold: num(counts.sold) },
+    sources: sources.results.map(r => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? r.source as Source : null, orders: num(r.orders), sales: num(r.sales) })),
+  };
 }

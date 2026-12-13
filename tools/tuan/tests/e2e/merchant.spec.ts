@@ -1864,3 +1864,20 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   const home = await request.get("/tuan/api/my", { headers: as(session) });
   expect(((await home.json()) as { shops: { slug: string }[] }).shops.some((one) => one.slug === slug)).toBe(false);
 });
+
+test("the owner sees whole-tool growth by week and month on a phone", async ({ browser, request }) => {
+  const { id } = await start(request);
+  await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["五常大米", 1000]], { source: "poster" });
+  const page = await phone(browser, { session: SESSION.owner });
+  await page.goto("/tuan/my");
+  await page.getByRole("link", { name: "看全站增长" }).click();
+  await expect(page.getByRole("heading", { name: "站长 · 增长" })).toBeVisible();
+  await expect(page.locator(".rep-total")).toHaveText(/^[1-9]\d*$/);
+  await expect(page.getByText("这 12 周")).toBeVisible();
+  await expect(page.getByText("订单从哪来", { exact: true })).toBeVisible();
+  await expect(page.getByText("扫海报", { exact: true })).toBeVisible();
+  await fits(page, "owner growth by week");
+  await page.getByRole("button", { name: "按月" }).click();
+  await expect(page.getByText("这 12 个月")).toBeVisible();
+  await fits(page, "owner growth by month");
+});
