@@ -183,7 +183,7 @@ export function Report({ slug }: { slug: string }) {
 }
 
 /** How far it moved from the stretch before: up in green, down in the warning's color, or that there was nothing then. */
-function Change({ sales, before }: { sales: number; before: number }) {
+export function Change({ sales, before }: { sales: number; before: number }) {
   const change = changeOf(sales, before);
   if (change === null) return <span class="rep-change">{t("reportNew")}</span>;
   return (
@@ -195,7 +195,7 @@ function Change({ sales, before }: { sales: number; before: number }) {
 }
 
 /** A bar for each stretch, its height its share of the best; a finger on it (tapped or slid along) picks one, which its caption names. The numbers are all said in words too, for whoever can't see bars. */
-function Chart({ periods, by, picked, onPick }: { periods: ReportPeriod[]; by: ReportBy; picked: number; onPick: (at: number) => void }) {
+export function Chart({ periods, by, picked, onPick }: { periods: ReportPeriod[]; by: ReportBy; picked: number; onPick: (at: number) => void }) {
   const top = Math.max(1, ...periods.map((one) => one.sales));
   const one = periods[Math.min(picked, periods.length - 1)];
   const area = useRef<HTMLDivElement>(null);
@@ -239,7 +239,7 @@ function Chart({ periods, by, picked, onPick }: { periods: ReportPeriod[]; by: R
 const SOURCE_WORDS: Record<Source | "none", Key> = { poster: "srcPoster", friend: "srcFriend", home: "srcHome", wechat: "srcWechat", xhs: "srcXhs", other: "srcOther", none: "srcNone" };
 
 /** 订单从哪来: the stretch's orders by how their buyers came in, the most first (those from before it was kept, last), each with a bar of its share and what it came to; none till one has been kept. */
-function Sources({ sources }: { sources: ReportSource[] }) {
+export function Sources({ sources }: { sources: ReportSource[] }) {
   if (!sources.some((one) => one.source !== null)) return null;
   // (the orders from before the ways in were kept, last)
   const rows = [...sources.filter((one) => one.source !== null), ...sources.filter((one) => one.source === null)];
