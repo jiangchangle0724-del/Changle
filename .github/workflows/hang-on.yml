@@ -18,7 +18,7 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     # 关多了（11 关长关、40 关按手酸录），验收要十几分钟；乱按探路在下面的 probe 里同时跑；公开仓库跑 CI 不花钱
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: games/hang-on
