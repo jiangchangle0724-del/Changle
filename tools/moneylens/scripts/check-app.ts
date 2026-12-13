@@ -10,6 +10,8 @@ import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
+import { MemoryRemote } from "../src/vault/memory";
+import { packPulled, packPushed, unpackPush } from "../src/server/wire";
 
 const PORT = Number(process.env.MONEYLENS_TEST_PORT ?? 8802);
 const ACCOUNT = "utestaaaa1";
@@ -1735,6 +1737,76 @@ try {
   await page.getByText("Synced", { exact: true }).waitFor();
   await noSecrets(page);
   await screen(page, "signed-in-again-en");
+
+  // C50：只让此页看到编造的回退，实际测试服务器不变。 Only this page sees the invented rollback; the test server stays intact.
+  const recoveryVault = (await standing(page)).vault!;
+  const rollback = new MemoryRemote(recoveryVault);
+  const rollbackEmpty = rollback.snapshot();
+  let recoveryWrites = 0;
+  const recoveredWire = async (route: Route): Promise<void> => {
+    const request = route.request();
+    if (new URL(request.url()).pathname.endsWith("/pull")) {
+      const { vault, since } = request.postDataJSON() as { vault: string; since: number };
+      await route.fulfill({ contentType: "application/octet-stream", body: Buffer.from(packPulled(await rollback.pull(vault, since))) });
+    } else {
+      const push = unpackPush(new Uint8Array(request.postDataBuffer()!));
+      assert.ok(push, "编造的恢复请求可读 / invented recovery request is readable");
+      recoveryWrites++;
+      await route.fulfill({ contentType: "application/octet-stream", body: Buffer.from(packPushed(await rollback.push(push.vault, push.writes))) });
+    }
+  };
+  await page.route("**/api/sync/*", recoveredWire);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await title(page, "Your vault is open").waitFor();
+  await page.getByRole("button", { name: "Recover after the server went back", exact: true }).click();
+  await title(page, "Privacy and data").waitFor();
+  const recovery = page.locator('section[aria-labelledby="sync-recovery"]');
+  await recovery.getByText(/records deleted on only one side may return/).waitFor();
+  await screen(page, "server-older-en");
+  await recovery.getByRole("button", { name: "Put this device's copy back", exact: true }).click();
+  assert.equal(recoveryWrites, 0, "确认前不发送 / no writes before confirmation");
+  await recovery.getByRole("button", { name: "Cancel and keep things as they are", exact: true }).click();
+  assert.deepEqual(rollback.snapshot(), rollbackEmpty);
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await recovery.getByRole("button", { name: "把这台设备的账送回服务器", exact: true }).click();
+  await screen(page, "server-older-put-confirm-zh");
+  await recovery.getByRole("button", { name: "确定合并并送回", exact: true }).click();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  assert.ok(rollback.size > 0, "本机账已送回 / the device's copy was put back");
+  assert.ok(recoveryWrites > 0);
+  assert.equal(await recovery.count(), 0);
+  rollback.restore(rollbackEmpty);
+  await page.reload();
+  await recovery.getByRole("button", { name: "改用服务器的账", exact: true }).click();
+  assert.equal(await recovery.getByRole("button", { name: "确定清本机缓存并重新取账", exact: true }).count(), 0, "先提供导出 / exports are offered first");
+  const beforeTaking = recoveryWrites;
+  for (const name of ["导出交易（CSV）", "导出分类、规则、预算和目标（JSON）"]) {
+    const button = recovery.getByRole("button", { name, exact: true });
+    await button.waitFor();
+    const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+    assert.equal(await download.failure(), null, "编造的数据导出成功 / invented data exported");
+  }
+  await recovery.getByRole("button", { name: "已提供导出，继续确认", exact: true }).click();
+  await screen(page, "server-older-take-confirm-zh");
+  await recovery.getByRole("button", { name: "取消，先保留现状", exact: true }).click();
+  assert.equal(recoveryWrites, beforeTaking, "导出与取消不发送账本 / export and cancellation do not push records");
+  assert.ok((await page.evaluate(STORED) as Stored).entries > 1, "确认前缓存仍在 / cache remains before confirmation");
+  await recovery.getByRole("button", { name: "改用服务器的账", exact: true }).click();
+  await recovery.getByRole("button", { name: "已提供导出，继续确认", exact: true }).click();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await screen(page, "server-older-take-confirm-en");
+  await recovery.getByRole("button", { name: "Confirm clear cache and fetch again", exact: true }).click();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.equal(recoveryWrites, beforeTaking, "采用服务器不上传账本 / taking server uploads no records");
+  assert.equal(await recovery.count(), 0);
+  assert.equal((await page.evaluate(STORED) as Stored).entries, 0, "编造的服务器为空，本机也为空 / invented server and device are empty");
+  await page.unroute("**/api/sync/*", recoveredWire);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.ok((await page.evaluate(STORED) as Stored).entries > 1, "实际测试服务器未变 / actual test server is intact");
+  console.log("服务器回退：两条出路、双语、确认与取消、导出先于清缓存均通过 / server rollback: both paths, both languages, confirmations, cancellation and export before clearing passed");
   await place(page, "Sign out");
   await title(page, "Bank statements, turned into a ledger you can read").waitFor();
 

@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.41, 12 December 2026. It records the choices the requirements leave to this document
+Version 0.42, 12 December 2026 / 版本 0.42，2026 年 12 月 12 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -94,6 +94,8 @@ document's first sections promise for every vault made from 3 December 2026 on.
 Version 0.41 records that the passphrase, the recovery code and passkeys were taken out (1.25,
 card C39): sections 1.2 to 1.5, 1.9, 1.20 and 1.21 describe code that is gone, and stay as the
 record of what was there and how it was tested.
+Version 0.42 adds both explicit rollback recovery choices (1.26, C50), pending SEC-9 review.
+版本 0.42 加入回退后的两条明确恢复出路（1.26、C50），待 SEC-9 审查。
 
 ## 1. The vault
 
@@ -625,9 +627,14 @@ and changes nothing on either side, its own cache and its place in the server's 
   seen. That count only goes up, so a lower one is a server that went back, whatever else it
   shows.
 
-The way out that exists today is to take the server's copy: empty this device's cache and start
-again from the server, after offering an export of what the device holds. Putting the device's
-copy back on the server is not built (section 3).
+There are two confirmed ways out (1.26): put this device's copy back, merging without a shared
+starting copy to keep records on either side (one-sided deletions may return); or offer both
+existing exports, then confirm clearing only this device's cache and fetching the server's copy.
+Normal sync still stops on rollback and never chooses either path itself.
+
+有两条须确认的出路（1.26）：把本机副本合并送回服务器，不使用共同起点，保留两边现有记录
+（单边删除可能回来）；或先提供现有的两种导出，再确认清除本机缓存，从服务器重新取账。
+正常同步遇到回退仍停止，不会自行选择。
 
 **Answers that are not answers.** Whatever comes back from the server is checked before anything
 in it is used. For a pull: that it is an answer at all, its shape, that ids are ids, that
@@ -2566,6 +2573,73 @@ take as "no way in". A vault without an `account` way, if one existed, could nei
 the app (erasing needs it open); deleting the changle.ca account would still erase it, and the
 weekly sweep after that. None can be made: `vault/start` takes only the account way.
 
+### 1.26 After the server's copy went back (C50) / 服务器副本倒退后的两条出路
+
+`Store.putBack` is a separate explicit operation. Each round pulls from zero with the existing
+page, chunk, byte and request-time bounds, checks the complete digest, and opens every changed
+chunk before rebasing anything. Unreadable, malformed, newer-format and wrong-vault answers
+still stop it before sending. Only this operation permits older server numbers and sealed
+ancestry; ordinary `sync` keeps every rollback check. Each chunk is merged with
+`merge3(undefined, device, server)`: every record either side currently has survives, with the
+ordinary field conflict and oversize rules. Missing chunks become unsent under their existing
+ids. Merged changes are sealed and saved before the same version-and-mark conditional writes;
+quotas and stale-write checks still apply, and stale copies are merged as a union too. No server
+endpoint, wire format, encryption or cache schema changes.
+
+`Store.putBack` 是独立、明确选择的操作。每轮从零拉取，沿用页数、块数、字节数和请求时限；先校验
+完整摘要，打开所有变化的块，再重新以服务器为起点。无法打开、畸形、新格式或保险库不符的回复仍
+在发送前停止。只有此操作允许较旧版本号和加密块历史；正常 `sync` 保留全部防回退检查。每块使用
+`merge3(undefined, device, server)`，保留任一边现有的记录；字段冲突和超大记录沿用原规则。缺失块
+以原 id 作为未发送块。结果先加密存缓存，再按原来的版本号和标记条件写入；配额及过期写入校验
+照旧，过期副本也按并集合并。服务端接口、传输格式、加密和缓存结构均未改。
+
+Explicit rebasing replaces an unknown-fate `sent` copy. Even if the result equals the server's
+records or is empty, it sends a fresh sealed revision to invalidate the old conditional write.
+If the old request arrives first, its result is unioned on a stale answer or the next full pull;
+if later, its version/mark no longer matches. A lost recovery reply keeps the new `sent` bytes
+for normal retry. Recovery across batches is not one server transaction; interruption can leave
+some batches applied. Another device either accepts the result or stops on rollback and may
+put its copy back too. Repeating a settled recovery sends no writes. One-sided record deletions
+and missing fields may return; same-field conflicts retain the ordinary merge's limits. This
+does not defeat a server that withholds data or keeps rolling back.
+
+明确恢复会替换命运未明的 `sent` 副本。即使结果与服务器相同或为空，也发送新加密版本，使旧请求
+条件失效。旧请求先到，过期回复或下轮完整拉取把它带入并集；后到则版本号或标记已不匹配。
+恢复回复丢失时，新 `sent` 字节留在缓存，可正常重试。跨批次不是单一服务端事务，中断时部分批次
+可能已送达。另一台设备会接受结果，或因回退停止，也可送回自己的副本。稳定后重复恢复不会写入。
+单边删除和缺失字段可能回来；同一字段冲突沿用原合并的限制。此功能无法对抗持续隐瞒或回退的服务器。
+
+`SyncLine` offers the route on home and syncing screens. `App.tsx` provides the Privacy
+destination through a context and makes the home use the common reason renderer. Privacy
+shows rollback even with zero pending edits. Putting back requires a resurrection warning and
+confirmation. Taking the server's copy first offers both existing exports with a readable-file
+warning, then a separate confirmation of local loss. Exports are optional; the app cannot
+verify that the person kept a download. Export notes are flushed locally and the existing
+audit notification is sent; exporting does not push the ledger or choose recovery.
+
+首页和同步屏幕的 `SyncLine` 提供入口。`App.tsx` 用上下文提供隐私页去向，首页也用同一原因显示。
+隐私页在待发送修改为零时仍显示回退。送回有复活提醒和单独确认；采用服务器先提供原有两种导出及
+明文文件提醒，再单独确认本机修改会丢失。导出可跳过，应用不能验证文件是否保存好。导出记录只在
+本机刷新缓存，沿用原审计通知，不发送账本或自行选择恢复。
+
+`Store.useServer` shares the sync/flush queue: clear cache, empty memory (including sent copies,
+cursor and indexes), then fetch anew. A failed clear preserves memory; a failed fetch after
+clearing can be retried online. Successful recovery reloads the screen, discarding stale undo
+state and running existing relationship reconciliation. Tests in `tests/server-went-back.test.ts`
+cover memory and SQL servers, multi-device union, repeat recovery, one-sided removals, racing
+writes, lost replies, invalid/unreadable answers, late deletion, cache clearing and offline
+retry. `scripts/check-app.ts` checks both languages, confirmation/cancellation, both exports
+before clearing, accessibility, reduced motion and browser storage with invented data only.
+Claude Code's non-author review is required before merge (SEC-9); this entry records implementation,
+not approval.
+
+`Store.useServer` 与同步/保存共用队列：先清缓存，再清内存（含待发送副本、游标和索引），再重新拉取。
+清除失败保留内存；清除后拉取失败，可联网重试。成功后重载，丢弃旧撤销状态并运行原关系校验。
+`tests/server-went-back.test.ts` 覆盖内存及 SQL 服务端、多设备并集、重复恢复、单边删除、并发写入、
+丢回复、错误/无法打开的回复、迟到删除、清缓存和断网重试。`scripts/check-app.ts` 用编造数据检查
+双语、确认/取消、清除前两种导出、无障碍、减少动态效果和浏览器存储。合并前须 Claude Code 独立
+审查（SEC-9）；本条只记录实现，不代表批准。
+
 ## 2. Limits (the reason for VAULT-6's wording)
 
 - **The code the site serves.** The browser runs what `money.changle.ca` sends. Whoever can change
@@ -2587,7 +2661,9 @@ weekly sweep after that. None can be made: `vault/start` takes only the account 
   copy's own count and history are sealed with it. (It could hand over a copy from another
   branch that is sixteen or more versions on, if two devices had ever been allowed to write from
   the same copy; an honest server never allows that, and a dishonest one would need the devices'
-  help to have such a branch.)
+  help to have such a branch.) The two explicit choices in 1.26 keep records from both sides
+  or offer exports before taking the server's copy; they do not change these detection limits.
+  1.26 的两条明确出路是保留两边记录或先提供导出再采用服务器副本，不改变这些检测限制。
 - **A refusal is believed.** Once an answer holds up as an answer to the request that was sent
   (1.6), the store takes "refused" to mean that the request wrote nothing, and stops keeping the
   copy it sent. A server that refuses a write and applies it later all the same can bring back,
@@ -2722,10 +2798,12 @@ weekly sweep after that. None can be made: `vault/start` takes only the account 
   the store's, and cancelling what it gives up on; refusing an answer larger than a page or a
   batch may be before reading it into memory; and turning whatever arrives into the plain shapes
   the store checks, with bytes as bytes.
-- After "the server's copy went back", putting this device's copy back on the server (for the
-  case where the platform lost data and a device still has it). Decided so far: it would keep
-  everything either side has, at the price that a record removed on one side only can come back.
-  Not built; today's way out is to take the server's copy.
+- After "the server's copy went back": both explicit choices are implemented in C50 (1.26),
+  pending Claude Code's SEC-9 review before merge. Putting back keeps records from either side,
+  with one-sided deletions possibly returning; taking the server offers exports before a
+  confirmed local cache clear. Section 2's withholding and rollback limits still apply.
+  服务器副本倒退后的两条明确出路已在 C50 实现（1.26），合并前待 Claude Code 按 SEC-9 审查。
+  送回保留两边记录，单边删除可能回来；采用服务器会先提供导出，再确认清本机缓存。第 2 节的限制照旧。
 - Splitting a chunk that a merge made too large for records this device did not add (1.6).
 - Chunk sizes are not padded (section 2, "Metadata"). Whether to pad to a few fixed sizes is
   open; it costs storage against the 10 MB a user has.
