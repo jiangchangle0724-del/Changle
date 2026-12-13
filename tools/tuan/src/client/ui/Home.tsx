@@ -434,13 +434,26 @@ function Ways({ ways }: { ways: NonNullable<HomeShop["ways"]> }) {
   );
 }
 
-/** A shop as a large card dressed as its page is: its cover across the top (or its color), its logo on the cover's edge, its name and line, its kind, how its goods get to the buyer; its heart on the cover's corner (beside the card's link, not in it). */
+/** A shop as a large card dressed as its page is: its cover across the top (or its goods' pictures, or its color), its logo on the cover's edge, its name and line, its kind, how its goods get to the buyer; its heart on the cover's corner (beside the card's link, not in it). */
 function Store({ shop, at, kept, onKeep }: { shop: HomeShop; at: number; kept: boolean; onKeep: (keep: boolean) => void }) {
   const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
   return (
     <li class="store-cell" style={{ "--at": Math.min(at, 6) }}>
       <a class="store" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
-        <span class="store-cover">{shop.cover ? <img src={photoUrl(shop.cover, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" /> : <span class="store-blank" />}</span>
+        <span class="store-cover">
+          {shop.cover ? (
+            <img src={photoUrl(shop.cover, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" />
+          ) : shop.shots.length ? (
+            // no cover of its own: its goods' pictures, as its page wears them
+            <span class={shop.shots.length === 3 ? "cover-shots cover-shots-3" : shop.shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
+              {shop.shots.map((photo) => (
+                <img key={photo} src={photoUrl(photo, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" />
+              ))}
+            </span>
+          ) : (
+            <span class="store-blank" />
+          )}
+        </span>
         <span class="store-logo" aria-hidden="true">
           {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>

@@ -4063,6 +4063,7 @@ button.setup-step:active {
   transform: scale(0.98);
 }
 .store-cover {
+  position: relative;
   display: block;
   aspect-ratio: 16 / 9;
   overflow: hidden;
