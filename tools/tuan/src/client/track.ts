@@ -1,12 +1,14 @@
 import { BASE } from "../base";
 import { readEvents, type NewEvent } from "../engine/events";
+import { staffPhone } from "./api";
 import { getLang, t } from "./i18n";
 
 const queue: NewEvent[] = [];
 let timer: number | undefined;
 
+// (a shop's own phones aren't counted either: their visits would crowd out the buyers')
 function disabled() {
-  return navigator.webdriver || navigator.doNotTrack === "1" ||
+  return navigator.webdriver || navigator.doNotTrack === "1" || staffPhone() ||
     (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
 }
 

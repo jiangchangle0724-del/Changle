@@ -459,6 +459,7 @@ export const MY_STRINGS = {
   growthBuyers: { zh: "买家", en: "Buyers" },
   growthNewBuyers: { zh: "新买家", en: "New buyers" },
   growthFunnel: { zh: "从看到下单", en: "From looking to ordering" },
+  growthUncounted: { zh: "开过「我的团」的手机（店主、店员、站长）不算在里面。", en: "Phones that have opened My group buys (owners, helpers, the site's owner) aren't counted." },
   growthFunnelSteps: { zh: "看了团 · 加了购物车 · 去结算 · 下了单", en: "Saw a group buy · Added · Checkout · Ordered" },
   growthSources: { zh: "从哪来", en: "Where they come from" },
   growthSearches: { zh: "大家在搜什么", en: "What people search for" },
