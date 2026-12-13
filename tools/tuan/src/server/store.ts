@@ -16,8 +16,6 @@ import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/offer";
 import { opensForNew } from "../engine/opens";
-import rightsSql from "../../migrations/0046_rights.sql";
-import { statements } from "./schema";
 import { CLERK, RIGHTS, can, readRights, type Helper, type MemberRole, type Right } from "../engine/helpers";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
@@ -1299,29 +1297,6 @@ export async function offerFaces(db: D1Database, ids: string[]): Promise<Map<str
 export async function isMember(db: D1Database, shopId: string, email: string): Promise<boolean> {
   return (await db.prepare("SELECT 1 AS yes FROM shop_members WHERE shop_id = ? AND email = ?").bind(shopId, email).first()) !== null;
 }
-// Run after ensureSchema, using its migration ledger until 0046 is in the central list.
-let rightsReady: Promise<void> | undefined;
-export function ensureHelperRights(db: D1Database): Promise<void> {
-  return (rightsReady ??= applyRights(db).catch((error) => {
-    rightsReady = undefined;
-    throw error;
-  }));
-}
-
-async function applyRights(db: D1Database): Promise<void> {
-  const applied = () => db.prepare("SELECT 1 FROM schema_migrations WHERE name = '0046_rights'").first();
-  if (await applied()) return;
-  try {
-    await db.batch([
-      ...statements(rightsSql).map((sql) => db.prepare(sql)),
-      db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES ('0046_rights', ?)").bind(new Date().toISOString()),
-    ]);
-  } catch (error) {
-    // Another Worker may have finished the same migration since the read.
-    if (!(await applied())) throw error;
-  }
-}
-
 function storedRights(value: unknown): readonly Right[] {
   try {
     return readRights(JSON.parse(text(value))) ?? CLERK;

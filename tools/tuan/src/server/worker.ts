@@ -149,7 +149,6 @@ import {
   setOfferStatus,
   openNow,
   remindersOf,
-  ensureHelperRights,
   memberRole,
   helpersOf,
   fullMembers,
@@ -1760,7 +1759,8 @@ async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: nu
   const db = env.DB;
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  // (goods' pictures, and the shop's own: its cover, logo and album, which 店铺设置 covers)
+  if (!(await may(db, who, shop.id, "goods")) && !(await may(db, who, shop.id, "page"))) return refuse("forbidden");
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
   const id = await photoId(copies.large);
@@ -2101,7 +2101,6 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (n === 3 && b === "applications" && SLUG_RE.test(c ?? "") && post) return answerApplication(req, env, ctx, c, now);
       return refuse("notfound");
     }
-    await ensureHelperRights(db);
     if (n === 1 && get) {
       const home: MyHome = { me: { name: who.name, email: who.email, owner: who.owner }, shops: await shopsOf(db, who.email, who.owner, now), now };
       if (who.owner) {
