@@ -17,7 +17,7 @@ import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, handOver, keepFrom, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
+import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
@@ -136,6 +136,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   useEffect(() => {
     const from = new URLSearchParams(location.search).get("from");
     if (from && REF_RE.test(from)) keepFrom(offerId, from);
+    // (订单从哪来: the way this phone first came to it, kept for its order)
+    keepSource(offerId);
     const ref = changeCode ? null : fromOf(offerId);
     if (ref)
       getInvite(offerId, ref).then(setInvite, (e) => {
@@ -1303,7 +1305,7 @@ function Checkout({
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}) };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}), ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });

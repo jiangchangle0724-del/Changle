@@ -1525,6 +1525,34 @@ describe("销售报表 (a shop's sales a day, week or month at a time)", () => {
     expect((await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: "helper@example.com" }, { session: SESSION.leader })).status).toBe(200);
     expect(said(await get(`/my/shops/${at.slug}/report`, { session: SESSION.helper }))).toBe("403 forbidden");
   });
+
+  it("订单从哪来: a new order keeps the way its buyer came in (one of the ways there are, or none), and the report adds the stretch's orders that stand up by it, the most first", async () => {
+    const at = await start();
+    const poster = (await place(at, [["五常大米", 1000]], { source: "poster" })).data.order;
+    const poster2 = (await place(at, [["五常大米", 2000]], { name: "Leo", phone: "778 555 0199", source: "poster" })).data.order;
+    const wechat = (await place(at, [["五常大米", 1000]], { name: "王阿姨", phone: "604-555-0151", source: "wechat" })).data.order;
+    // none, and a way there isn't: kept as none
+    const none = (await place(at, [["五常大米", 1000]], { name: "李雷", phone: "604-555-0152" })).data.order;
+    const odd = (await place(at, [["五常大米", 1000]], { name: "赵六", phone: "604-555-0153", source: "billboard" })).data.order;
+    // a cancelled one isn't counted
+    const gone = (await place(at, [["五常大米", 1000]], { name: "钱七", phone: "604-555-0154", source: "home" })).data.order;
+    expect((await move(gone.code, { do: "cancel" })).status).toBe(200);
+    const kept = async (code: string) => (await env.DB.prepare("SELECT source FROM orders WHERE code = ?").bind(code).first<{ source: string | null }>())?.source;
+    expect(await kept(poster.code)).toBe("poster");
+    expect(await kept(none.code)).toBeNull();
+    expect(await kept(odd.code)).toBeNull();
+    // changing an order leaves its way in as it was
+    expect(said(await post(`/orders/${wechat.code}`, order(at, [["五常大米", 2000]], { name: "王阿姨", phone: "604-555-0151", source: "home" }), { tail: "0151" }))).toBe("ok");
+    expect(await kept(wechat.code)).toBe("wechat");
+
+    const { sources } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=week`, { session: SESSION.leader })).data;
+    const changed = (await get<OrderPage>(`/orders/${wechat.code}`, { tail: "0151" })).data.order;
+    expect(sources).toEqual([
+      { source: "poster", orders: 2, sales: poster.goods + poster2.goods },
+      { source: null, orders: 2, sales: none.goods + odd.goods },
+      { source: "wechat", orders: 1, sales: changed.goods },
+    ]);
+  });
 });
 
 describe("顾客名单", () => {
