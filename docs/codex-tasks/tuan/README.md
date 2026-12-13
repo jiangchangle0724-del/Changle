@@ -32,6 +32,8 @@ Always:
 | [T7](T7-owner-growth.md) | 站长 · 增长: the whole tool's shops, orders, buyers (new, came back) and where the orders came from, a week or a month at a time, for the site's owner; counts only | `src/engine/growth.ts` (new), `ui/Growth.tsx` (new), `growthRowsOf`, one route, exports in `Report.tsx`, a link in `Owner.tsx`, keys in `i18n-my.ts`, their tests | sent 2026-12-12, merged #1525 |
 | [T8](T8-new-shop-strip.md) | 新店 on the merchant's home: a strip saying home marks the shop new and for how many days, with its poster to send (or where to turn 上首页 on) | `MyShop.since` and `.listed`, `ShopPanel` in `My.tsx`, `.boost` styles, keys in `i18n-my.ts`, their tests | sent 2026-12-12, merged #1524 |
 | [T9](T9-xhs-post.md) | 发小红书: a group buy or a shop as a Xiaohongshu post: a 3:4 picture with no code, a title that fits and the text with its tags, all to copy; `?from=xhs` counted | `src/engine/xhs.ts` (new), `ui/XhsSheet.tsx` (new), the poster's foot, the acts in `MyOffer.tsx` and `My.tsx`, `sourceNow`, keys in `i18n-my.ts`, their tests | sent 2026-12-13, merged #1533 |
+| [T10](T10-weekly-roundup.md) | 每周好物合集: the week's group buys and new shops as one Xiaohongshu post for the site's owner: a cover, a picture each, the title and the text | `src/engine/weekly.ts` (new), `ui/Weekly.tsx` (new), `drawCover` in `poster.ts`, its route and link, keys in `i18n-my.ts`, their tests | sent 2026-12-13 |
+| [T11](T11-open-funnel.md) | 开店漏斗: in 站长 · 增长, shops that asked, were let in and sold a first order, a week or a month at a time, and how many wait for an answer | `growth.ts`, `growthRowsOf`, `Growth.tsx`, keys in `i18n-my.ts`, their tests | sent 2026-12-13 |
 
 What to send Codex, one card at a time:
 
