@@ -2586,6 +2586,8 @@ describe("the pages", () => {
       const csp = res.headers.get("content-security-policy") ?? "";
       expect(csp).toContain("default-src 'self'");
       expect(csp).toContain("frame-ancestors 'none'");
+      // (a merchant signs in at the site's own sign-in, the rooms server)
+      expect(csp).toContain("connect-src 'self' https://cloudflareinsights.com https://rooms.changle.ca;");
       expect(csp).not.toContain("unsafe");
     }
     // home is at /tuan/: /tuan, and the preview it was before it went on the site's Tools tab, lead there

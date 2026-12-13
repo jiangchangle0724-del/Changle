@@ -1790,13 +1790,14 @@ async function answerApplication(req: Request, env: Env, ctx: ExecutionContext |
  * The page itself: never kept by a phone, and nothing on it may run but the site's own files and
  * one thing of Cloudflare's: the visitor statistics it adds to every page of changle.ca (Web
  * Analytics, from static.cloudflareinsights.com, reporting to this site's own /cdn-cgi/rum or to
- * cloudflareinsights.com). An order's address holds its code, so no other site is told where a
- * visitor came from. Not for search engines, home aside: a group buy is for the people its link
+ * cloudflareinsights.com). It talks to one other address: the site's own sign-in at rooms.changle.ca,
+ * where a merchant signs in (src/client/ui/SignIn.tsx). An order's address holds its code, so no
+ * other site is told where a visitor came from. Not for search engines, home aside: a group buy is for the people its link
  * was sent to, an order for its buyer, and a merchant's pages for the merchant.
  */
 const PAGE_HEADERS: Record<string, string> = {
   "cache-control": "no-store",
-  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com https://rooms.changle.ca; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
   "x-robots-tag": "noindex, nofollow",

@@ -1,9 +1,11 @@
 // Signing in on a merchant's page, without going to the site and back: the site's own sign-in
-// (a code by email, site/worker/hub.ts: POST /api/auth/code, then /api/auth/verify), asked from
-// here, and the session kept where the site keeps it, so both are signed in. An email with no
-// account yet gets one at changle.ca, where signing up asks for a little more (the profile).
+// (a code by email, site/worker/hub.ts: POST /api/auth/code, then /api/auth/verify, at the rooms
+// server, accountServer in ../api.ts), asked from here, and the session kept where the site keeps it,
+// so both are signed in (the rooms server keeps it in its cookie too). An email with no account yet
+// gets one at changle.ca, where signing up asks for a little more (the profile).
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { accountServer } from "../api";
 import { getLang, t } from "../i18n";
 import { useLang } from "./common";
 
@@ -26,7 +28,7 @@ async function account<T>(path: "code" | "verify", body: Record<string, string>)
   let res: Response;
   try {
     // (the site's sign-in also keeps a cookie of its own, as when signing in on the site)
-    res = await fetch(`/api/auth/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "include", cache: "no-store" });
+    res = await fetch(`${accountServer()}/api/auth/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "include", cache: "no-store" });
   } catch {
     throw new Error("network");
   }
