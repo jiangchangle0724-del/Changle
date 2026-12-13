@@ -10,7 +10,7 @@
  */
 import { cleanFest } from '../fest';
 import { cleanItem } from '../items';
-import { LEVELS, levelById, tierOfLevel } from '../levels';
+import { LEVELS, levelById, ruleTierOfLevel } from '../levels';
 import { CFG } from '../physics/config';
 import type { Replay } from '../physics/replay';
 import { createSim, type GameMode, type PadInput, type Rules, type Sim } from '../physics/world';
@@ -35,7 +35,7 @@ let nPlayers = Math.max(1, Math.min(6, Number(query.get('players')) || 1));
 const mode = (['climb', 'team', 'race', 'last', 'gold'] as GameMode[]).find((m) => m === query.get('mode')) ?? 'climb';
 // 手酸（A11）：写了 stamina: true 的中等、困难的关和游戏里一样开着；?stamina=1 不管写没写都按关的难度开
 // （按手酸重录回放用），?stamina=0 关掉
-const tierNow = tierOfLevel(level);
+const tierNow = ruleTierOfLevel(level);
 const staminaQ = query.get('stamina');
 const staminaOn = staminaQ === '1' || (staminaQ !== '0' && level.stamina === true);
 const stamina: Rules['stamina'] = staminaOn && tierNow > 0 ? (tierNow === 2 ? 'hard' : 'medium') : undefined;

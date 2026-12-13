@@ -1219,10 +1219,12 @@ test("商品问答: someone asks on a good's page and sees it waiting; the shop 
   await fits(other, "a good's questions, answered");
 });
 
-test("订单从哪来: an order says how its buyer came in (a poster's code, the tool's home, opened in WeChat), and the shop's report adds them up", async ({ browser, request }) => {
+test("订单从哪来: an order says how its buyer came in (a poster's code, a Xiaohongshu link, the tool's home, opened in WeChat), and the shop's report adds them up", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   // scanned a poster
   await orderRice(await phone(browser), `/tuan/t/${id}?from=poster`);
+  // followed a Xiaohongshu link outside the app
+  await orderRice(await phone(browser), `/tuan/t/${id}?from=xhs`, { name: "小陈", phone: "604 555 0163" });
   // came in on the home page, went to the shop and its group buy from there
   const browsing = await phone(browser);
   await browsing.goto("/tuan/");
@@ -1242,7 +1244,7 @@ test("订单从哪来: an order says how its buyer came in (a poster's code, the
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/s/${slug}/report`);
   const sources = merchant.locator(".panel", { hasText: "订单从哪来" });
-  await expect(sources.locator(".rep-good")).toHaveCount(3);
-  for (const way of ["扫海报", "温村好物首页", "微信里点开"]) await expect(sources.locator("li", { hasText: way })).toContainText("1 单");
+  await expect(sources.locator(".rep-good")).toHaveCount(4);
+  for (const way of ["扫海报", "小红书里点开", "温村好物首页", "微信里点开"]) await expect(sources.locator("li", { hasText: way })).toContainText("1 单");
   await fits(merchant, "where a shop's orders came from");
 });

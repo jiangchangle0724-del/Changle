@@ -1,0 +1,259 @@
+// 开店 (/tuan/sell): for whoever might open a shop here, what it is and why, the tool at work in three
+// short films (the demo films, tools/tuan/demo: 开团三步, 卖出第一单, 收款对账, in the reader's
+// language), the three steps to open, what comes with a shop, the money, the questions people ask,
+// and the way in (/tuan/my/apply). Loaded on its own (main.tsx), with its words (i18n-sell.ts) and
+// films (src/client/media/, played by the Worker a piece at a time: src/server/media.ts).
+import "../i18n-sell";
+import type { VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { BASE } from "../../base";
+import { t, type Key } from "../i18n";
+import firstEn from "../media/first-en.mp4";
+import firstEnStill from "../media/first-en.jpg";
+import firstZh from "../media/first-zh.mp4";
+import firstZhStill from "../media/first-zh.jpg";
+import matchEn from "../media/match-en.mp4";
+import matchEnStill from "../media/match-en.jpg";
+import matchZh from "../media/match-zh.mp4";
+import matchZhStill from "../media/match-zh.jpg";
+import openEn from "../media/open-en.mp4";
+import openEnStill from "../media/open-en.jpg";
+import openZh from "../media/open-zh.mp4";
+import openZhStill from "../media/open-zh.jpg";
+import { IconCalendar, IconCheck, IconNext, svg, TopBar, useLang, useTitle } from "./common";
+
+/** The three films, in the order the work goes: each in Chinese and English, its first picture shown until it plays. */
+const FILMS: { name: Key; line: Key; zh: Film; en: Film }[] = [
+  { name: "sellFilmOpen", line: "sellFilmOpenLine", zh: { film: openZh, still: openZhStill, secs: 34 }, en: { film: openEn, still: openEnStill, secs: 37 } },
+  { name: "sellFilmFirst", line: "sellFilmFirstLine", zh: { film: firstZh, still: firstZhStill, secs: 21 }, en: { film: firstEn, still: firstEnStill, secs: 21 } },
+  { name: "sellFilmMatch", line: "sellFilmMatchLine", zh: { film: matchZh, still: matchZhStill, secs: 16 }, en: { film: matchEn, still: matchEnStill, secs: 16 } },
+];
+interface Film {
+  film: string;
+  still: string;
+  secs: number;
+}
+
+const STEPS: [Key, Key][] = [
+  ["sellStep1", "sellStep1Line"],
+  ["sellStep2", "sellStep2Line"],
+  ["sellStep3", "sellStep3Line"],
+];
+
+const IconShop = () => svg(22, <path d="M4.5 9.5L6 5h12l1.5 4.5M4.5 9.5h15M4.5 9.5a2.5 2.5 0 0 0 5 0a2.5 2.5 0 0 0 5 0a2.5 2.5 0 0 0 5 0M6 12v7.5h12V12M10 19.5v-4h4v4" />, 2);
+const IconPhone = () => svg(22, <path d="M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.5 17.5h3" />, 2);
+const IconRing = () => svg(22, <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0M3.5 9a8.5 8.5 0 0 1 2.5-4.5M20.5 9A8.5 8.5 0 0 0 18 4.5" />, 2);
+const IconBars = () => svg(22, <path d="M4 20h16M7 16.5V12M12 16.5V7M17 16.5V10" />, 2);
+const IconVan = () => svg(22, <path d="M3 7h11v9.5H3zM14 10.5h3.5l3.5 3.5v2.5h-7M7 19a1.75 1.75 0 1 0 0-3.5A1.75 1.75 0 0 0 7 19zM17 19a1.75 1.75 0 1 0 0-3.5A1.75 1.75 0 0 0 17 19z" />, 2);
+const IconWorld = () => svg(22, <path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3.5 12h17M12 3.2c2.4 2.6 3.6 5.5 3.6 8.8s-1.2 6.2-3.6 8.8c-2.4-2.6-3.6-5.5-3.6-8.8s1.2-6.2 3.6-8.8z" />, 2);
+const IconPlay = () => svg(30, <path d="M8.5 5.5v13l10.5-6.5z" fill="currentColor" />, 2);
+
+const GETS: [Key, () => VNode][] = [
+  ["sellGetPage", IconShop],
+  ["sellGetAnyDay", () => <IconCalendar size={22} />],
+  ["sellGetNoApp", IconPhone],
+  ["sellGetRing", IconRing],
+  ["sellGetNumbers", IconBars],
+  ["sellGetMore", IconVan],
+  ["sellGetLangs", IconWorld],
+];
+
+const FAQ: [Key, Key][] = [
+  ["sellQCost", "sellACost"],
+  ["sellQApp", "sellAApp"],
+  ["sellQPaid", "sellAPaid"],
+  ["sellQWeb", "sellAWeb"],
+  ["sellQBuys", "sellABuys"],
+];
+
+const APPLY = `${BASE}/my/apply`;
+
+export function Sell() {
+  const lang = useLang();
+  useTitle(t("sellTitle"));
+  // the way in follows the page down: once the first one has gone by, until the last one comes
+  const first = useRef<HTMLAnchorElement>(null);
+  const last = useRef<HTMLElement>(null);
+  const [dock, setDock] = useState(false);
+  useEffect(() => {
+    if (typeof IntersectionObserver !== "function" || !first.current || !last.current) return;
+    const seen = new Map<Element, IntersectionObserverEntry>();
+    const watch = new IntersectionObserver((entries) => {
+      for (const entry of entries) seen.set(entry.target, entry);
+      const top = seen.get(first.current!);
+      const end = seen.get(last.current!);
+      setDock(Boolean(top && !top.isIntersecting && top.boundingClientRect.top < 0 && !end?.isIntersecting));
+    });
+    watch.observe(first.current);
+    watch.observe(last.current);
+    return () => watch.disconnect();
+  }, []);
+
+  return (
+    <div class="page sell">
+      <TopBar />
+      <section class="sell-hero">
+        <h1 class="sell-h1">
+          {t("sellHead1")}
+          {/* (English words keep their space where the line breaks) */}
+          {lang === "en" ? " " : ""}
+          <br />
+          <mark class="sell-mark">{t("sellHead2")}</mark>
+        </h1>
+        <p class="sell-lead">{t("sellLead")}</p>
+        <a ref={first} class="btn btn-primary btn-lg btn-block" href={APPLY}>
+          {t("sellApply")}
+          <IconNext />
+        </a>
+        <ul class="sell-facts">
+          {(["sellFactCut", "sellFactMoney", "sellFactFree"] as const).map((fact) => (
+            <li key={fact}>
+              <IconCheck size={16} />
+              {t(fact)}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Stage />
+
+      <section class="sell-block" aria-labelledby="sell-steps">
+        <h2 class="sell-h2" id="sell-steps">
+          {t("sellStepsTitle")}
+        </h2>
+        <ol class="sell-steps">
+          {STEPS.map(([title, line], at) => (
+            <li key={title} class="sell-step">
+              <span class="sell-n" aria-hidden="true">
+                {at + 1}
+              </span>
+              <div>
+                <h3>{t(title)}</h3>
+                <p>{t(line)}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="sell-block" aria-labelledby="sell-get">
+        <h2 class="sell-h2" id="sell-get">
+          {t("sellGetTitle")}
+        </h2>
+        <ul class="sell-gets">
+          {GETS.map(([words, Icon]) => (
+            <li key={words}>
+              <span class="sell-ico">
+                <Icon />
+              </span>
+              {t(words)}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="sell-money" aria-labelledby="sell-money">
+        <h2 id="sell-money">{t("sellMoneyTitle")}</h2>
+        <p>{t("sellMoneyLine")}</p>
+      </section>
+
+      <section class="sell-block" aria-labelledby="sell-faq">
+        <h2 class="sell-h2" id="sell-faq">
+          {t("sellFaqTitle")}
+        </h2>
+        <div class="sell-faq">
+          {FAQ.map(([asked, answer]) => (
+            <details key={asked} class="sell-q">
+              <summary>
+                {t(asked)}
+                <IconNext />
+              </summary>
+              <p>{t(answer)}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section ref={last} class="sell-end" aria-labelledby="sell-end">
+        <h2 class="sell-h2" id="sell-end">
+          {t("sellEndTitle")}
+        </h2>
+        <p>{t("sellEndLine")}</p>
+        <a class="btn btn-primary btn-lg btn-block" href={APPLY}>
+          {t("sellApply")}
+          <IconNext />
+        </a>
+        <a class="link-btn" href={`${BASE}/my`}>
+          {t("sellHave")}
+        </a>
+      </section>
+
+      {dock && (
+        <div class="dock sell-dock">
+          <a class="btn btn-primary btn-block" href={APPLY}>
+            {t("sellApply")}
+            <IconNext />
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The tool at work: three films, one at a time, picked by name. Each shows its first picture until
+ * it's played; nothing is downloaded before (a film is a megabyte or so). A film picked comes in;
+ * a film played plays here, with its sound, and the phone's own controls.
+ */
+function Stage() {
+  const lang = useLang();
+  const [at, setAt] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const film = FILMS[at][lang];
+  useEffect(() => setPlaying(false), [at, lang]);
+  const play = () => {
+    const shown = video.current;
+    if (!shown) return;
+    setPlaying(true);
+    shown.play().catch(() => setPlaying(false));
+  };
+  return (
+    <section class="sell-block" aria-labelledby="sell-see">
+      <h2 class="sell-h2" id="sell-see">
+        {t("sellSee")}
+      </h2>
+      <div class="seg" role="group" aria-label={t("sellSee")}>
+        {FILMS.map((one, n) => (
+          <button key={one.name} type="button" class="seg-btn" aria-pressed={n === at} onClick={() => setAt(n)}>
+            {t(one.name)}
+          </button>
+        ))}
+      </div>
+      <div class="sell-film">
+        {/* (webkit- and x5-playsinline: older iPhones and WeChat on Android play it here, not full screen) */}
+        <video
+          key={`${at}-${lang}`}
+          ref={video}
+          class="sell-video"
+          src={film.film}
+          poster={film.still}
+          width={720}
+          height={1280}
+          preload="none"
+          playsInline
+          controls={playing}
+          onEnded={() => setPlaying(false)}
+          {...{ "webkit-playsinline": "", "x5-playsinline": "" }}
+        />
+        {!playing && (
+          <button type="button" class="sell-play" onClick={play} aria-label={t("sellPlay", { name: t(FILMS[at].name), secs: t("sellSecs", { n: film.secs }) })}>
+            <IconPlay />
+            <span>{t("sellSecs", { n: film.secs })}</span>
+          </button>
+        )}
+      </div>
+      <p class="sell-line">{t(FILMS[at].line)}</p>
+    </section>
+  );
+}

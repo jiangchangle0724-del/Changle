@@ -105,6 +105,12 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await expect(buyer.locator(".me-cart, .me-none").first()).toBeVisible();
   await expect(buyer.locator(".deal-ghost")).toHaveCount(0);
   await scan("the carts");
+  // 开店, for whoever might open a shop: its films picked, and its questions opened
+  await buyer.goto("/tuan/sell");
+  await expect(buyer.locator(".sell-video")).toBeVisible();
+  await buyer.getByRole("button", { name: "卖出第一单", exact: true }).click();
+  await buyer.locator(".sell-q summary").first().click();
+  await scan("开店");
 });
 
 test("a merchant's screens: their home, a group buy's orders and sheets, the editor, dressing a shop", async ({ browser, request, browserName }) => {

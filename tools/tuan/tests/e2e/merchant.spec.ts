@@ -652,13 +652,47 @@ test("sending a group buy on: the 接龙 text for a group chat, and a poster wit
   await expect(wechat.getByRole("link", { name: "保存图片" })).toHaveCount(0);
 });
 
+test("发小红书: edit and copy a group buy's post, then make one for the shop", async ({ browser, request, baseURL }) => {
+  const { id, slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await catchCopies(page);
+  await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "发小红书" }).click();
+  const sheet = page.getByRole("dialog", { name: "发小红书" });
+  const poster = sheet.locator("img.poster-img");
+  await expect(poster).toBeVisible({ timeout: 15_000 });
+  const title = sheet.getByRole("textbox", { name: /标题/ });
+  const body = sheet.getByRole("textbox", { name: /正文/ });
+  await expect(title).toHaveValue(/大米团/);
+  expect(Array.from(await title.inputValue()).length).toBeLessThanOrEqual(20);
+  const text = await body.inputValue();
+  for (const word of ["五常大米", "温哥华", "本拿比", "#温村好物"]) expect(text).toContain(word);
+  expect(text).not.toMatch(/下单后发具体门牌|温哥华西区|http|rice-test|pay@example/);
+  await fits(page, "a group buy's Xiaohongshu post");
+
+  await sheet.getByRole("button", { name: "复制标题" }).click();
+  expect(await copied(page)).toBe(await title.inputValue());
+  await body.fill("周五一起取米吧！");
+  await sheet.getByRole("button", { name: "复制正文" }).click();
+  expect(await copied(page)).toBe("周五一起取米吧！");
+  await sheet.getByRole("button", { name: "复制链接" }).click();
+  expect(await copied(page)).toBe(`${baseURL}/tuan/t/${id}?from=xhs`);
+
+  await page.goto("/tuan/my");
+  const shop = page.locator(".panel", { has: page.locator(`a[href$="/s/${slug}"]`) });
+  await shop.getByRole("button", { name: "发小红书" }).click();
+  await expect(poster).toBeVisible({ timeout: 15_000 });
+  await expect(title).toHaveValue(/大米团（测试）/);
+  await fits(page, "a shop's Xiaohongshu post");
+});
+
 test("sending a shop on: its card's tiles dress it, show it, copy its link and make its poster", async ({ browser, request, baseURL }) => {
   const { slug } = await start(request);
   const page = await phone(browser, { session: SESSION.leader });
   await catchCopies(page);
   await page.goto("/tuan/my");
   const shop = page.locator(".panel", { has: page.locator(`a[href$="/s/${slug}"]`) });
-  await expect(shop.locator(".acts > *")).toHaveCount(4);
+  await expect(shop.locator(".acts > *")).toHaveCount(5);
   await expect(shop.getByRole("link", { name: "看店铺主页" })).toHaveAttribute("href", `/tuan/s/${slug}`);
   await fits(page, "a shop's tiles");
   await shop.getByRole("button", { name: "复制链接" }).click();
@@ -1067,7 +1101,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await panel.getByRole("link", { name: "看店铺主页" }).click();
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
   await expect(asker.getByText("Vancouver Coastal Health FP-1234")).toBeVisible();
-  await expect(asker.getByRole("link", { name: "想开一家自己的小店？温村好物不抽成" })).toHaveAttribute("href", "/tuan/my/apply");
+  await expect(asker.getByRole("link", { name: "想开一家自己的小店？温村好物不抽成" })).toHaveAttribute("href", "/tuan/sell");
   // …which an account that has a shop is told, and sent home from
   await asker.goto("/tuan/my/apply");
   await expect(asker.getByRole("heading", { name: "这个账号已经有店了。" })).toBeVisible();

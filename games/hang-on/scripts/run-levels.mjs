@@ -8,8 +8,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { probeV2Levels } from './probe.mjs';
-import { auditAllLevelSimilarities, checkV2Replay, validateV2StaticRules } from './v2-rules.mjs';
+import { auditAllLevelSimilarities, checkV2Replay, probeV2Levels, validateV2StaticRules } from './v2-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const levelsDir = join(root, 'levels');
@@ -124,6 +123,14 @@ const contains = (r, p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <
 const inside = (level, p) => p.x >= 0 && p.x <= level.w && p.y >= 0 && p.y <= level.h;
 const materials = new Set(['cloth', 'wood', 'ceramic', 'metal', 'noodle', 'ice', 'bamboo', 'snow', 'brick', 'hull']);
 const temporary = await mkdtemp(join(tmpdir(), 'hang-on-levels-'));
+const v2ProbeAbort = new AbortController();
+let v2ProbeTask;
+let allV2ThreadsRequested = false;
+let activateV2Pool;
+const useAllV2Threads = () => {
+  allV2ThreadsRequested = true;
+  activateV2Pool?.();
+};
 const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const finite = (n) => typeof n === 'number' && Number.isFinite(n);
 const point = (p) => assert(p && finite(p.x) && finite(p.y), 'invalid point');
@@ -2031,7 +2038,7 @@ async function screenshotMulti(entries) {
 }
 
 
-async function checkV2Levels(physics) {
+async function readV2Levels() {
   const dirs = [levelsDir, multiDir, teamDir];
   const items = [];
   for (const dir of dirs) {
@@ -2041,6 +2048,10 @@ async function checkV2Levels(physics) {
       if (level.v2) items.push({ id: f.slice(0, -5), dir, level });
     }
   }
+  return items;
+}
+
+async function checkV2Levels(physics, items, probeTask, probeLines) {
   if (!items.length) return [];
   console.log('\nv2 levels');
   console.log('| Level | Players | Seconds | Deaths (P1…) | All reached | Par ratio | Size | Airborne pair grabs | Max chain |');
@@ -2078,7 +2089,11 @@ async function checkV2Levels(physics) {
     );
     entries.push({ level, replay, result: rep.result });
   }
-  const probeReports = await probeV2Levels(entries.map((e) => e.level), { log: console.log });
+  useAllV2Threads();
+  const outcome = await probeTask;
+  for (const line of probeLines) console.log(line);
+  if (outcome.error) throw outcome.error;
+  const probeReports = outcome.reports;
   const probeErrors = probeReports.flatMap((r) => r.errors);
   assert.equal(probeErrors.length, 0, probeErrors.join('\n'));
   return entries;
@@ -2116,6 +2131,17 @@ try {
   const entry = join(temporary, 'physics.mjs');
   await build({ stdin: { contents: "export {createSim} from './src/physics/world'; export {runReplay} from './src/physics/replay'; export * from './src/physics/motion'; export {CFG} from './src/physics/config'; export {forPlayers} from './src/physics/level';", resolveDir: root }, bundle: true, platform: 'node', format: 'esm', outfile: entry, logLevel: 'silent' });
   const physics = await import(pathToFileURL(entry).href);
+  const v2Items = await readV2Levels();
+  const v2ProbeLines = [];
+  // Fill otherwise idle cores while the main thread checks legacy replays. Defer both
+  // output and failures until the original G2 position, preserving diagnostic order.
+  v2ProbeTask = probeV2Levels(v2Items.map(({ level }) => level), {
+    log: (line) => v2ProbeLines.push(line), signal: v2ProbeAbort.signal,
+    background: true, onPoolReady: (useAll) => {
+      activateV2Pool = useAll;
+      if (allV2ThreadsRequested) useAll();
+    },
+  }).then((reports) => ({ reports }), (error) => ({ error }));
   const { runReplay } = physics;
   const entries = [];
   console.log('| Level | Players | Seconds | Deaths (P1…) | All reached | Par ratio | Size | Checkpoint segments (s) | Cookie grabs / Candle bounces | Machines used (s) |');
@@ -2288,7 +2314,7 @@ try {
   if (process.argv.includes('--screenshots') || process.argv.includes('--serve')) await serve(entries, process.argv.includes('--screenshots'));
   const teamEntries = await checkTeams(physics, entries);
   const multiEntries = await checkMulti(physics, [...entries, ...teamEntries]);
-  const v2Entries = await checkV2Levels(physics);
+  const v2Entries = await checkV2Levels(physics, v2Items, v2ProbeTask, v2ProbeLines);
   // G2：全关平移查重与机关相对位置查重。v2 关超标即红；老关之间只输出警告，不判红。
   const allLevelsForSim = [...entries, ...teamEntries, ...multiEntries, ...v2Entries].map((e) => e.level);
   const simAudit = auditAllLevelSimilarities(allLevelsForSim);
@@ -2319,6 +2345,8 @@ try {
   console.error(`levels: FAIL — ${error.message}`);
   process.exitCode = 1;
 } finally {
+  v2ProbeAbort.abort();
+  await v2ProbeTask;
   assert.equal(dirname(temporary), resolve(tmpdir()));
   assert(basename(temporary).startsWith('hang-on-levels-'));
   await rm(temporary, { recursive: true, force: true });

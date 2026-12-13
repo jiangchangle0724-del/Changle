@@ -11,6 +11,7 @@ import { slotText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
 import type { Unit } from "../engine/types";
 import type { MY_STRINGS } from "./i18n-my";
+import type { SELL_STRINGS } from "./i18n-sell";
 
 export type Lang = "zh" | "en";
 
@@ -56,7 +57,7 @@ const STRINGS = {
   homeWeighed: { zh: "称重计价", en: "Priced by weight" },
   homeCta: { zh: "在大温做小生意？", en: "Run a small business in Greater Vancouver?" },
   homeCtaLine: { zh: "在温村好物开一家店：装修店铺、展示商品、开团购，都在手机上，不抽成。", en: "Open a shop on Van Finds: dress your page, show your goods, run group buys, all on your phone, and no cut." },
-  homeCtaButton: { zh: "申请开店", en: "Apply for a shop" },
+  homeCtaButton: { zh: "看看怎么开店", en: "See how it works" },
   myOrders: { zh: "这部手机下过的单", en: "Orders from this phone" },
   findOrder: { zh: "用订单号查单", en: "Look up an order" },
   findHint: { zh: "订单号是 6 位，在你下单后的那一页上。", en: "The code has 6 characters. It's on the page you saw after ordering." },
@@ -607,10 +608,10 @@ const STRINGS = {
   myLink: { zh: "商家入口：我的团", en: "Merchants: my group buys" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so does the 开店 page (src/client/i18n-sell.ts). */
 export function addStrings(more: Record<string, Line>): void {
   Object.assign(lines, more);
 }

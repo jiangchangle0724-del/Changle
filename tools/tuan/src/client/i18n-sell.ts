@@ -1,0 +1,64 @@
+// The words of the 开店 page (/tuan/sell, src/client/ui/Sell.tsx), in Chinese and in English. They come
+// with that page, in a script of its own, so a buyer's phone on any other page never downloads them;
+// t() in src/client/i18n.ts reads them once this has run. Every fact here is one the tool keeps:
+// no cut, the money straight to the merchant, free to open now (Steve, 2026-12-13).
+import { addStrings } from "./i18n";
+
+export const SELL_STRINGS = {
+  sellTitle: { zh: "开一家自己的小店", en: "Open a shop of your own" },
+  sellHead1: { zh: "在温村，开一家", en: "Open a shop" },
+  sellHead2: { zh: "自己的小店", en: "of your own" },
+  sellLead: { zh: "私厨、烘焙、手作、团购……手机上三步开好店，顾客在微信里点开链接就能下单。", en: "Home kitchens, bakes, handmade, group buys: set up in three steps on your phone, and buyers order straight from a link in WeChat." },
+  sellApply: { zh: "免费开店", en: "Open a shop, free" },
+  sellFactCut: { zh: "不抽成", en: "No cut" },
+  sellFactMoney: { zh: "钱直接到你手里", en: "Paid straight to you" },
+  sellFactFree: { zh: "现在开店免费", en: "Free to open now" },
+
+  sellSee: { zh: "看看是怎么用的", en: "See it at work" },
+  sellFilmOpen: { zh: "开团三步", en: "Opening" },
+  sellFilmOpenLine: { zh: "写上商品和照片，定好截单和取货，一分钟开团，海报自己画好。", en: "Add your goods and photos, set when it closes and where to pick up: open in a minute, the poster drawn for you." },
+  sellFilmFirst: { zh: "卖出第一单", en: "First sale" },
+  sellFilmFirstLine: { zh: "邻居点开链接下单，你的手机马上就响，还帮你把好消息发到群里。", en: "A neighbour opens the link and orders; your phone rings at once, ready to tell your groups." },
+  sellFilmMatch: { zh: "收款对账", en: "Getting paid" },
+  sellFilmMatchLine: { zh: "把银行的到账邮件贴进来，对上的订单自动打勾，一起标记已收款。", en: "Paste your bank's deposit emails: the orders they match tick themselves, then mark them all paid." },
+  sellSecs: { zh: "{n} 秒", en: "{n} s" },
+  sellPlay: { zh: "播放「{name}」{secs}", en: "Play {name}, {secs}" },
+
+  sellStepsTitle: { zh: "三步开张", en: "Open in three steps" },
+  sellStep1: { zh: "申请开店", en: "Apply" },
+  sellStep1Line: { zh: "填店名、卖什么、在哪里交货，几分钟就填完。", en: "Your shop's name, what you sell and where buyers get it: a few minutes." },
+  sellStep2: { zh: "站长看过就开", en: "We read it, and you're open" },
+  sellStep2Line: { zh: "站长看过你的申请，通过了会发邮件告诉你。", en: "The site's owner reads your application, and an email tells you when you're in." },
+  sellStep3: { zh: "开团，发到群里", en: "Open, and send it round" },
+  sellStep3Line: { zh: "放上商品和照片，海报和接龙文案都给你准备好，发到微信群就行。", en: "Add your goods and photos; the poster and the group-chat text are made for you to send." },
+
+  sellGetTitle: { zh: "开了店，你就有", en: "With a shop, you get" },
+  sellGetPage: { zh: "一个好看的店铺页：封面、颜色、Logo 都能自己换", en: "A shop page that looks good, in your own cover, colour and logo" },
+  sellGetAnyDay: { zh: "商品一直摆着随时下单，想凑单时再开团购", en: "Goods buyers can order any day, and group buys when you want them" },
+  sellGetNoApp: { zh: "顾客不用下载 App，微信、小红书里点开就能下单", en: "No app for buyers: they order from WeChat or Xiaohongshu" },
+  sellGetRing: { zh: "新订单响一声；打开通知，手机锁着也收得到", en: "New orders ring; turn alerts on and they reach your locked phone" },
+  sellGetNumbers: { zh: "收款对账、销售报表、订单从哪来，一眼看清", en: "Payments matched, sales reports, and where your orders come from" },
+  sellGetMore: { zh: "店员账号、取货码、送货和邮寄", en: "Helper accounts, pickup codes, delivery and mail" },
+  sellGetLangs: { zh: "中文、英文都有，顾客自己切换", en: "Chinese and English, buyers pick" },
+
+  sellMoneyTitle: { zh: "不抽成", en: "No cut" },
+  sellMoneyLine: { zh: "顾客照你写的方式付钱给你，e-Transfer、现金都行。温村好物不经手，也不抽成。现在开店免费。", en: "Buyers pay you the way you say, e-Transfer or cash. Van Finds never touches the money and takes no cut. Opening a shop is free now." },
+
+  sellFaqTitle: { zh: "常见问题", en: "Questions" },
+  sellQCost: { zh: "开店要交钱吗？", en: "Does it cost anything?" },
+  sellACost: { zh: "现在开店免费，订单也不抽成。", en: "Opening a shop is free now, and no cut is taken from your orders." },
+  sellQApp: { zh: "顾客要下载 App 吗？", en: "Do buyers need an app?" },
+  sellAApp: { zh: "不用。把链接或海报发出去，顾客在微信、小红书或手机浏览器里点开就能下单。", en: "No. Send the link or the poster; buyers open it in WeChat, Xiaohongshu or their phone's browser, and order." },
+  sellQPaid: { zh: "钱怎么收？", en: "How do I get paid?" },
+  sellAPaid: { zh: "顾客照你在店里写的方式付给你，比如 e-Transfer 或现金，钱不经过温村好物。收款对账帮你把银行的到账邮件和订单对上。", en: "Buyers pay you the way your shop says, such as e-Transfer or cash; the money never passes through Van Finds. Matching payments pairs your bank's deposit emails with your orders." },
+  sellQWeb: { zh: "我不会做网站，也能开吗？", en: "I can't build websites. Can I still do this?" },
+  sellAWeb: { zh: "能。店铺页、海报和接龙文案都是现成的，你只要填店名、写商品、放照片，全在手机上。", en: "Yes. The shop page, the poster and the group-chat text are ready-made: you fill in your name, your goods and your photos, all on your phone." },
+  sellQBuys: { zh: "一定要开团购吗？", en: "Do I have to run group buys?" },
+  sellABuys: { zh: "不用。商品可以一直摆在店里，顾客哪天都能下单；想凑单的时候再开团购。", en: "No. Your goods can stay in your shop for buyers to order any day; open a group buy when you want to gather orders." },
+
+  sellEndTitle: { zh: "今天就开张", en: "Open today" },
+  sellEndLine: { zh: "申请只要几分钟，手机上就能填。", en: "Applying takes a few minutes, on your phone." },
+  sellHave: { zh: "已经有店了？去「我的团」", en: "Have a shop already? Go to My group buys" },
+} as const;
+
+addStrings(SELL_STRINGS);

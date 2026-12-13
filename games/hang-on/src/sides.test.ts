@@ -8,18 +8,18 @@ import { notReadyText } from './mode-text';
 import { maxPlayers, minPlayers, SIDE_MODES, sideFor, tiered } from './sides';
 
 describe('难度', () => {
-  test('简单 1 到 6 关和彩蛋关，中等 7 到 12 关，困难 13 号往后（一个人走不了的 solo: false 三关不在单人里）；新场景的关按自己写的 tier 进档；三档加起来就是全部', () => {
-    // 后厨、雪山、老宅、太空站的关（C10 到 C13）每关写了 tier，进哪一档看它自己
+  test('简单保留，老中等和老困难合为中等，单人困难只有五个 v2 关；三档加起来就是全部', () => {
+    // 后厨、雪山、老宅、太空站的旧关显式 tier: 0/1 保留，tier: 2 归中等。
     const scenes: readonly string[] = ['kitchen', 'snow', 'house', 'space'];
     const isScene = (l: Level): boolean => scenes.includes(l.world ?? 'table');
     const ids = (t: 0 | 1 | 2) => levelsFor('climb', t).filter((l) => !isScene(l)).map((l) => l.id);
     expect(ids(0)).toEqual(['table-01', 'table-02', 'table-03', 'table-04', 'table-05', 'bonus-01']);
-    expect(ids(1)).toEqual(['van-07', 'van-08', 'van-09', 'van-11', 'van-12']);
-    expect(ids(2)[0]).toBe('table-14');
-    expect(ids(2).at(-1)).toBe('van-208');
+    expect(ids(1)).toEqual(['van-07', 'van-08', 'van-09', 'van-11', 'van-12', 'table-14', 'table-15', 'table-16', 'table-17', 'table-18', 'van-19', 'van-20', 'van-21', 'van-22', 'van-23', 'van-24']);
+    expect(levelsFor('climb', 2).map((l) => l.id)).toEqual(['table-204', 'van-208', 'kitchen-212', 'snow-216', 'house-220']);
+    expect([0, 1, 2].map((t) => levelsFor('climb', t as 0 | 1 | 2).length)).toEqual([14, 30, 5]);
     expect(levelsFor('climb', 0).length + levelsFor('climb', 1).length + levelsFor('climb', 2).length).toBe(SOLO_LEVELS.length);
     for (const l of SOLO_LEVELS) expect(levelsFor('climb', tierOfLevel(l))).toContain(l);
-    for (const l of LEVELS.filter(isScene)) expect(tierOfLevel(l)).toBe(l.tier);
+    for (const l of LEVELS.filter(isScene)) expect(tierOfLevel(l)).toBe(l.v2 ? l.tier : Math.min(l.tier!, 1));
   });
 
   test('多人的一起闯关：这一档有多人的关（levels/multi/）就用多人的，没有就和单人一样', () => {
@@ -30,7 +30,7 @@ describe('难度', () => {
       // 比谁先还是单人那一串（一个人过得去的关）
       expect(levelsFor('race', t, 'multi')).toEqual(levelsFor('climb', t, 'solo'));
     }
-    expect(tierOfLevel({ ...LEVELS[0]!, tier: 2 })).toBe(2);
+    expect(tierOfLevel({ ...LEVELS[0]!, tier: 2 })).toBe(1);
     // 四个人进困难：三四人的九宫涮肉锅、四人的狮门大甩鞭都在，两人的红绳双星旋不在
     const four = levelsFor('climb', 2, 'multi', null, undefined, 4).map((l) => l.id);
     expect(four).toEqual(expect.arrayContaining(['table-201', 'table-202', 'van-205', 'van-206', 'kitchen-209', 'kitchen-210', 'kitchen-211', 'snow-213', 'snow-214', 'house-217', 'house-218', 'space-221', 'space-222', 'space-223', 'space-224']));

@@ -973,6 +973,7 @@ Where each order's buyer came in from (Steve's "继续，按你推荐的", 2026-
 - **The phone notes it** (`noteEntry`, `keepSource` in `src/client/api.ts`): a visit to the buyers'
   pages that starts on one of them (not come to from another page of the tool) notes its way in for
   the tab (sessionStorage): a poster's code (`?from=poster`, which the posters' QR codes carry), a
+  link from a Xiaohongshu post opened elsewhere (`?from=xhs`, which 发小红书's 复制链接 carries), a
   friend's 拼单 link (`?from=<ref>`), the tool's home, opened in WeChat or Xiaohongshu (their own
   browsers say so in their user agent), or another way; the first that holds. A group buy keeps
   the way it was first come to on this phone (a week), and a new order in it sends that
@@ -1115,6 +1116,47 @@ orders and takings, the last seven days', what's waiting (to confirm, unpaid, to
 running low, the best sellers of 30 days, and how to turn it off. No phone numbers or addresses. A
 quiet day (no order yesterday, nothing waiting, nothing low) sends nothing. It goes to the shop's
 first two accounts and uses at most 15 of the day's 60 mails, after the orders' and the reviews'.
+
+## 开店
+
+A page for whoever might open a shop here, at `/tuan/sell` (Steve's "继续", 2026-12-13; `ui/Sell.tsx`):
+what it is, the tool at work in three short films, the three steps, what comes with a shop, the
+money (no cut, paid straight to the merchant, free to open now), questions, and the way in
+(`/tuan/my/apply`), which also follows the page down once the first one has gone by. Home's call to
+merchants (看看怎么开店) and the line under a shop's and a group buy's page lead here.
+
+- **Its own script and words**: `main.tsx` loads it only at `/tuan/sell`, with its words
+  (`src/client/i18n-sell.ts`, checked by `tests/design.test.mjs` like the other two lists), so no
+  other page downloads them.
+- **The films** are the demo films (`demo/`, `npm run demo` and `npm run demo -- en`) made small for
+  phones (720×1280, H.264, about a megabyte each) with their first pictures, in `src/client/media/`:
+  the reader's language's, one at a time, nothing downloaded before one is played. The build copies
+  them to `/tuan/assets/media/` with a hash in each name (esbuild's `file` loader). A phone plays a
+  film a piece at a time, which plain files can't answer, so those addresses go to the Worker
+  (`run_worker_first`), which answers the piece asked for (`src/server/media.ts`: 206, a year in the
+  phone's cache); the service worker leaves them alone. To change a film: film it again, then
+  `ffmpeg -i <film> -vf scale=720:1280,format=yuv420p -c:v libx264 -profile:v main -level 3.1 -preset veryfast -crf 25 -movflags +faststart -c:a aac -b:a 96k <name>.mp4`
+  and take its first picture from a frame that shows the tool.
+- **For search and links sent on**: search engines may list it (and the sitemap does), its title and
+  line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+
+## 发小红书
+
+A group buy or a shop as a Xiaohongshu post, ready to go (Steve's "继续", 2026-12-13; Codex from card
+T9; `src/engine/xhs.ts`, `ui/XhsSheet.tsx`). 发小红书 sits next to 海报 on a group buy's page, in its
+send-on sheet, and on a shop's panel on the merchant's home.
+
+- **The picture**: the poster (`poster.ts`) with `code: false`: no code and no address on it, the
+  foot saying to search the shop's name on 温村好物 Van Finds instead (Xiaohongshu holds back posts that
+  send people elsewhere).
+- **The words** (`xhsPost`): a title that fits Xiaohongshu's 20 characters (the shop and the group buy,
+  else the group buy, else cut with "…"; a shop's says its kind and its first pickup city), and the
+  text: its line, the goods (six, then how many more), when it closes (or 随时都能订), how to get it
+  (pickup by city only, delivery, mail), where to find it, and up to eight tags (its kind, group buys,
+  its cities, 温哥华 大温 温村好物). Only city words come from the places (`citiesOf`: 14 Greater
+  Vancouver cities, English or Chinese, the more particular first); links, domains, emails, phone
+  numbers and WeChat IDs typed into names are taken out (`xhsText`). Both fields can be changed before
+  they're copied, and 复制链接 copies the link with `?from=xhs`.
 
 ## On the home screen
 
