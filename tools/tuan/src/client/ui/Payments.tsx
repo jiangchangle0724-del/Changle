@@ -47,6 +47,9 @@ export function Payments({ slug }: { slug: string }) {
   // what was matched (null: nothing yet), and the orders ticked to mark paid
   const [found, setFound] = useState<Found[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
+  // Keep the amounts for manual picks too. Once stale, a match needs a fresh round.
+  const matched = useRef(new Map<string, number>());
+  const [changed, setChanged] = useState<ReadonlySet<string>>(() => new Set());
   const [example, setExample] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -61,13 +64,28 @@ export function Payments({ slug }: { slug: string }) {
   useSoundReady();
   useEffect(() => () => clearTimeout(ring.current), []);
 
-  async function load(): Promise<PaymentsPage | null> {
+  function check(orders: readonly PayOrder[]): Set<string> {
+    const current = new Map(orders.map((order) => [order.code, order]));
+    const stale = new Set<string>();
+    for (const [code, due] of matched.current) {
+      const order = current.get(code);
+      if (order?.state !== "unpaid" || order.due !== due) stale.add(code);
+    }
+    if (stale.size) {
+      setChanged((had) => new Set([...had, ...stale]));
+      setChosen((had) => new Set([...had].filter((code) => !stale.has(code))));
+    }
+    return stale;
+  }
+
+  async function load(recheck = true): Promise<PaymentsPage | null> {
     if (!session()) {
       setTrouble("signin");
       return null;
     }
     try {
       const got = await getMyPayments(slug);
+      if (recheck) check(got.orders);
       setPage(got);
       setTrouble(null);
       return got;
@@ -93,6 +111,9 @@ export function Payments({ slug }: { slug: string }) {
     const notices = readNotices(pasted, new Set(orders.map((order) => order.code)));
     const matches = matchNotices(notices, orders);
     const list: Found[] = notices.map((notice, at) => ({ notice, matches: matches.filter((one) => one.notice === at) }));
+    const pickable = new Set(matches.filter((m) => m.kind === "sure" || m.kind === "look").map((m) => m.code));
+    matched.current = new Map(orders.filter((o) => pickable.has(o.code)).map((o) => [o.code, o.due]));
+    setChanged(new Set());
     setFound(list);
     const sure = matches.filter((one) => one.kind === "sure" && one.code).map((one) => one.code!);
     setChosen(new Set(sure));
@@ -104,12 +125,35 @@ export function Payments({ slug }: { slug: string }) {
     if (sure.length) ring.current = setTimeout(sold, (sure.length - 1) * 200 + 400);
   }
 
+  function resetMatches() {
+    clearTimeout(ring.current);
+    matched.current.clear();
+    setChanged(new Set());
+    setFound(null);
+    setChosen(new Set());
+    setMarked(new Set());
+    setPopped(new Map());
+  }
+
   async function mark() {
     if (!page || !chosen.size) return;
     setBusy(true);
+    const fresh = await load(false);
+    if (!fresh) {
+      setBusy(false);
+      return;
+    }
+    const stale = check(fresh.orders);
+    const was = new Set([...chosen].filter((code) => !stale.has(code)));
+    const left = chosen.size - was.size;
+    if (!was.size) {
+      setToast(t("reconLeftOut", { n: left }));
+      setBusy(false);
+      return;
+    }
     // a group buy at a time, as many as one move takes
     const byOffer = new Map<string, string[]>();
-    for (const code of chosen) {
+    for (const code of was) {
       const order = byCode.get(code);
       if (!order) continue;
       byOffer.set(order.offerId, [...(byOffer.get(order.offerId) ?? []), code]);
@@ -131,20 +175,21 @@ export function Payments({ slug }: { slug: string }) {
     }
     // the ones that turned paid say so where they are (matched again from scratch, one found by its
     // amount alone would find no unpaid order of that amount any more)
-    const was = new Set(chosen);
-    const got = await load();
+    const got = await load(false);
     if (got) {
       // (still ticked: only what is still unpaid; one cancelled meanwhile says so, one gone is let go)
       const now = new Map(got.orders.map((one) => [one.code, one.state]));
       const paid = new Set([...was].filter((code) => now.get(code) === "paid"));
       const cancelled = new Set([...was].filter((code) => now.get(code) === "cancelled"));
+      for (const code of paid) matched.current.delete(code);
       setMarked(paid);
       setFound((list) => list && list.map((one) => ({ ...one, matches: one.matches.map((m): Match => (m.code && paid.has(m.code) ? { ...m, kind: "already" } : m.code && cancelled.has(m.code) ? { ...m, kind: "cancelled" } : m)) })));
       setChosen(new Set([...was].filter((code) => now.get(code) === "unpaid")));
     } else {
       setChosen(new Set());
     }
-    setToast(failed && !done ? t("failed") : passed || failed ? t("reconMarkedSome", { n: done, m: chosen.size - done }) : t("reconMarked", { n: done }));
+    const result = failed && !done ? t("failed") : passed || failed ? t("reconMarkedSome", { n: done, m: was.size - done }) : t("reconMarked", { n: done });
+    setToast(left ? result + " · " + t("reconLeftOut", { n: left }) : result);
     setBusy(false);
   }
 
@@ -178,11 +223,7 @@ export function Payments({ slug }: { slug: string }) {
               <textarea name="paste" rows={found ? 4 : 8} maxLength={PASTE_MAX} spellcheck={false} autocomplete="off" placeholder={t("reconPasteHint")} value={text} disabled={busy} onInput={(event) => {
                 // (matches read from other words go, ticks with them: match again)
                 setText(event.currentTarget.value);
-                if (found) {
-                  setFound(null);
-                  setChosen(new Set());
-                  setMarked(new Set());
-                }
+                if (found) resetMatches();
               }} />
             </label>
             <p class="hint pay-private">{t("reconPrivate")}</p>
@@ -197,9 +238,7 @@ export function Payments({ slug }: { slug: string }) {
                   disabled={busy}
                   onClick={() => {
                     setText("");
-                    setFound(null);
-                    setChosen(new Set());
-                    setMarked(new Set());
+                    resetMatches();
                   }}
                 >
                   {t("reconAgain")}
@@ -228,7 +267,7 @@ export function Payments({ slug }: { slug: string }) {
                   </p>
                   <ul class="pay-list">
                     {found.map((one, at) => (
-                      <NoticeRow key={`${round}-${at}`} found={one} byCode={byCode} chosen={chosen} marked={marked} popped={popped} busy={busy} onPick={(code, on) => setChosen((had) => {
+                      <NoticeRow key={`${round}-${at}`} found={one} byCode={byCode} chosen={chosen} changed={changed} marked={marked} popped={popped} busy={busy} onPick={(code, on) => setChosen((had) => {
                         const next = new Set(had);
                         if (on) next.add(code);
                         else next.delete(code);
@@ -255,7 +294,7 @@ export function Payments({ slug }: { slug: string }) {
 }
 
 /** One payment: who paid what and their message, then each order it matched with a tick, or why it needs a look. */
-function NoticeRow({ found, byCode, chosen, marked, popped, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; marked: ReadonlySet<string>; popped: ReadonlyMap<string, number>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
+function NoticeRow({ found, byCode, chosen, changed, marked, popped, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; changed: ReadonlySet<string>; marked: ReadonlySet<string>; popped: ReadonlyMap<string, number>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
   const { notice, matches } = found;
   const sure = matches.some((one) => one.kind === "sure");
   const look = matches.some((one) => one.kind === "look");
@@ -268,6 +307,9 @@ function NoticeRow({ found, byCode, chosen, marked, popped, busy, onPick }: { fo
       {matches.map((one, at) => {
         const order = one.code ? byCode.get(one.code) : undefined;
         const line = order ? t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") }) : null;
+        if (one.code && changed.has(one.code)) {
+          return <p key={at} class="pay-match"><span class="pay-match-words">{line || one.code}<span class="pay-why">{t("reconChanged")}</span></span></p>;
+        }
         if ((one.kind === "sure" || one.kind === "look") && order) {
           return (
             <label key={at} class="pay-match">

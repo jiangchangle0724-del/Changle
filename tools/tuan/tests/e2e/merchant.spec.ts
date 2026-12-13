@@ -255,6 +255,55 @@ test("the link to share, closing a group buy and opening it again, and a draft",
   expect((await offerOf(request, draft.id)).offer.state).toBe("open");
 });
 
+test("收款对账: editing or clearing the paste cancels the pending ring", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  const { order: lin } = await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.clock.install();
+  await page.goto(`/tuan/my/s/${slug}/pay`);
+  const paste = page.locator('[name="paste"]');
+  await paste.click();
+  await page.evaluate(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      document.body.dataset.notes = String(Number(document.body.dataset.notes ?? 0) + 1);
+      start.call(this, when);
+    };
+  });
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  for (const action of ["edit", "clear", "keep"]) {
+    await paste.fill(`$38.00 ${lin.code}`);
+    await page.getByRole("button", { name: "对一对" }).click();
+    await expect(page.locator(".pay-row input")).toBeChecked();
+    if (action === "edit") await paste.fill("changed");
+    if (action === "clear") await page.getByRole("button", { name: "再贴一批" }).click();
+    await page.clock.runFor(600);
+    expect(await page.locator("body").getAttribute("data-notes")).toBe(action === "keep" ? "3" : null);
+  }
+});
+
+test("收款对账: a buyer increasing the order after matching leaves it unpaid", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  const who = { name: "小林", phone: "604-555-0188" };
+  const { order: lin, point } = await order(request, id, who, [["五常大米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}/pay`);
+  await page.locator('[name="paste"]').fill(`$38.00 ${lin.code}`);
+  await page.getByRole("button", { name: "对一对" }).click();
+  await expect(page.locator(".pay-row input")).toBeChecked();
+  const url = `/tuan/api/orders/${lin.code}`;
+  const headers = { "x-tail": lin.tail };
+  const edit = await request.post(url, { headers, data: {
+    ...who, key: word() + word() + word(), how: "pickup", pickupId: point!.id,
+    lines: [{ itemId: lin.lines[0].itemId, qty: 2000 }],
+  } });
+  expect((await edit.json()).order.goods).toBe(7600);
+  await page.getByRole("button", { name: /标记已收款/ }).click();
+  await expect(page.locator(".pay-row")).toContainText("金额或状态变了，请重新对一对");
+  await expect(page.getByText("1 单变了，没有标")).toBeVisible();
+  expect((await (await request.get(url, { headers })).json()).order.paid).toBe(false);
+});
+
 test("收款对账: the bank's emails pasted on the phone are matched to orders by code and amount, the sure ones ticked, and marked paid together", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const lin = (await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]])).order;
@@ -995,7 +1044,12 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.getByRole("link", { name: "我的团" }).click();
   await expect(panel.locator(".chip")).toHaveText("待审核");
 
-  // let in
+  // Let in while this phone stays on the pending shop's home.
+  await asker.evaluate(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => false });
+  });
+  const cheer = () => asker.evaluate((slug) => localStorage.getItem("tuan.cheered." + slug), slug);
+  expect(await cheer()).toBeNull();
   await owner.reload();
   await asking.getByRole("button", { name: "通过", exact: true }).click();
   await expect(asking.getByText("通过以后这家店马上开通，会发邮件告诉申请人。")).toBeVisible();
@@ -1003,8 +1057,9 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asking).toHaveCount(0);
 
   // open: its page is there, and under it the way in for the next merchant
-  await asker.reload();
+  await asker.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(panel.locator(".chip")).toHaveCount(0);
+  await expect.poll(cheer).toBe("waiting");
   await panel.getByRole("link", { name: "看店铺主页" }).click();
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
   await expect(asker.getByText("Vancouver Coastal Health FP-1234")).toBeVisible();

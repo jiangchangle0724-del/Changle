@@ -118,7 +118,8 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
   };
 }
 
-const written = (draft: Draft): boolean => draft.title.trim() !== "" || draft.note.trim() !== "" || draft.items.length + draft.points.length + draft.rules.length > 0;
+const written = (draft: Draft): boolean => draft.title.trim() !== "" || draft.note.trim() !== "" || draft.items.length + draft.points.length + draft.rules.length > 0 ||
+  !!draft.opens || !!draft.slotsOn || !!draft.deals?.length || draft.roster !== "names";
 /** What this phone kept of a group buy that wasn't sent, if it still looks like one. */
 function kept(slug: string): Draft | null {
   const draft = savedDraft<Draft>(slug);
@@ -882,12 +883,12 @@ function MaybeFolded({ folded, title, more, children }: { folded: boolean; title
 }
 
 /** Where a new one stands: its three steps across the top, the one being written lit, those before it ticked; each a tap away. */
-function StepBar({ step, onGo }: { step: Step; onGo: (to: Step) => void }) {
+function StepBar({ step, busy, onGo }: { step: Step; busy: boolean; onGo: (to: Step) => void }) {
   return (
     <ol class="wiz" aria-label={t("wizLabel")}>
       {([1, 2, 3] as const).map((n) => (
         <li key={n}>
-          <button type="button" class="wiz-step" aria-current={n === step ? "step" : undefined} data-done={n < step ? "" : undefined} onClick={() => onGo(n)}>
+          <button type="button" class="wiz-step" disabled={busy} aria-current={n === step ? "step" : undefined} data-done={n < step ? "" : undefined} onClick={() => onGo(n)}>
             <span class="wiz-n" aria-hidden="true">
               {n < step ? <IconCheck size={14} /> : n}
             </span>
@@ -950,6 +951,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
   const [store, setStore] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [other, setOther] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   /** starting one: this account runs no shop at that address */
@@ -973,6 +975,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const at = useRef(step);
   at.current = step;
   const leaving = useRef(false);
+  const saving = useRef(false);
+  saving.current = busy;
   useEffect(() => {
     if (!guided) return;
     const onBack = () => {
@@ -982,6 +986,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       }
       // (still on its step: a sheet over it went)
       if (history.state?.wiz || at.current === 1) return;
+      if (saving.current) {
+        history.pushState({ ...history.state, wiz: true }, "");
+        return;
+      }
       const to = (at.current - 1) as Step;
       setStep(to);
       setSaid(null);
@@ -1022,9 +1030,21 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         // (the latest group buy: not the shop's own goods)
         const latest = mine.offers.find((offer) => offer.kind === "group");
         setLast(latest ? { id: latest.id, title: latest.title } : null);
-        const before = from ? null : kept(mine.slug);
-        setPicked(before !== null);
-        setDraft(from ? draftFrom(await getMyDoc(from), true) : (before ?? blank(Date.now())));
+        const before = kept(mine.slug);
+        const aside = kept(mine.slug + ".aside");
+        if (from) {
+          const copy = draftFrom(await getMyDoc(from), true);
+          if (before && !aside) saveDraft(mine.slug + ".aside", before);
+          setOther(aside ?? before);
+          setDraft(copy);
+          const url = new URL(location.href);
+          url.searchParams.delete("from");
+          history.replaceState(history.state, "", url);
+        } else {
+          setOther(aside);
+          setPicked(before !== null);
+          setDraft(before ?? blank(Date.now()));
+        }
       }
       loaded.current = true;
       setTrouble(null);
@@ -1055,6 +1075,17 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     }
     setBusy(false);
   }
+  function restoreOther() {
+    if (!other || !shop) return;
+    saveDraft(shop.slug, other);
+    dropDraft(shop.slug + ".aside");
+    setDraft(other);
+    setOther(null);
+    setPicked(true);
+    setSaid(null);
+    go(1);
+  }
+
   function startOver() {
     if (shop) dropDraft(shop.slug);
     setDraft(blank(Date.now()));
@@ -1121,7 +1152,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setSaid(null);
     try {
       const id = offerId ? (await saveMyDoc(offerId, checked.doc)).offer.id : (await startOffer(shop.slug, checked.doc)).id;
-      if (!offerId) dropDraft(shop.slug);
+      if (!offerId) {
+        if (other) {
+          saveDraft(shop.slug, other);
+          dropDraft(shop.slug + ".aside");
+        } else dropDraft(shop.slug);
+      }
       // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
       location.assign(`${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
     } catch (e) {
@@ -1182,7 +1218,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     </Field>
   );
   return (
-    <div class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
         <a class="bar-back" href={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my`}>
           <IconBack />
@@ -1207,7 +1243,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <p class="loading">{t("loading")}</p>
       ) : (
         <>
-          {guided && <StepBar step={step} onGo={go} />}
+          {other && (
+            <p class="hint">
+              {t("editOtherDraft", { title: other.title.trim() || t("wizNoTitle") })}{" "}
+              <button type="button" class="link-btn" onClick={restoreOther}>
+                {t("editOtherDraftBack")}
+              </button>
+            </p>
+          )}
+          {guided && <StepBar step={step} busy={busy} onGo={go} />}
 
           {shows(1) && (
           <>
@@ -1403,12 +1447,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               {/* the one thing to do next, under the thumb */}
               <div class="dock">
                 {step > 1 && (
-                  <button type="button" class="btn btn-quiet" onClick={() => go((step - 1) as Step)}>
+                  <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => go((step - 1) as Step)}>
                     {t("wizBack")}
                   </button>
                 )}
                 {step < 3 ? (
-                  <button type="button" class="btn btn-primary grow" onClick={next}>
+                  <button type="button" class="btn btn-primary grow" disabled={busy} onClick={next}>
                     {t("wizNext")}
                   </button>
                 ) : (
