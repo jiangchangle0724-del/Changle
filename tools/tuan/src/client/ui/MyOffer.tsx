@@ -58,7 +58,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   // a delivery's tracking number being written (its order's code)
   const [tracking, setTracking] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
-  const [closing, setClosing] = useState(false);
+  // 截单 (or a shop's own goods paused) at once, with a few seconds to take it back: no question first
+  const [undo, setUndo] = useState<string | null>(null);
   /** 定时开团: asked whether to open it now, without waiting for its time */
   const [opening, setOpening] = useState(false);
   /** in WeChat, which can't save a file: where to export it instead */
@@ -160,7 +161,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   }, []);
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3500);
+    // (the one that can be taken back stays a little longer)
+    const timer = setTimeout(() => setToast(null), undo === toast ? 5000 : 3500);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -244,19 +246,28 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     setBusy(null);
   }
 
-  async function turn(what: "open" | "close" | "opennow") {
+  async function turn(what: "open" | "close" | "opennow"): Promise<boolean> {
     setBusy("offer");
+    let done = false;
     try {
       const got = await moveOffer(offerId, { do: what });
       // (the server's clock as of this answer: one opened just now reads as open at once)
       skew.current = got.now - Date.now();
       setPage(got);
+      done = true;
     } catch (e) {
       setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
     }
     setBusy(null);
-    setClosing(false);
     setOpening(false);
+    return done;
+  }
+  /** 现在截单 (暂停接单): done at once, and the toast takes it back for five seconds (it tells no one: open again, it's as it was). */
+  async function closeNow() {
+    if (!(await turn("close"))) return;
+    const said = t(page?.offer.kind === "store" ? "pausedToast" : "closedToast");
+    setUndo(said);
+    setToast(said);
   }
 
   const now = Date.now() + skew.current;
@@ -435,7 +446,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {/* (one put up ahead can be taken back the same way) */}
           {!helper && (state === "open" || state === "soon") && (
-            <button type="button" class="act" onClick={() => setClosing(true)}>
+            <button type="button" class="act" disabled={busy !== null} onClick={() => void closeNow()}>
               <IconLock />
               <span>{t(store ? "storePause" : "closeNow")}</span>
             </button>
@@ -807,24 +818,6 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           <p>{page.reminders > 0 ? `${t("opensNowBody", { when: whenText(offer.opensAt) })} ${t("opensNowTold", { n: page.reminders })}` : t("opensNowBody", { when: whenText(offer.opensAt) })}</p>
         </Sheet>
       )}
-      {closing && (
-        <Sheet
-          title={t(store ? "storePauseAsk" : "closeAsk")}
-          onClose={() => setClosing(false)}
-          footer={
-            <div class="row">
-              <button type="button" class="btn btn-quiet grow" onClick={() => setClosing(false)}>
-                {t("closeNo")}
-              </button>
-              <button type="button" class="btn btn-danger" disabled={busy !== null} onClick={() => void turn("close")}>
-                {t(store ? "storePause" : "closeYes")}
-              </button>
-            </div>
-          }
-        >
-          <p>{t(store ? "storePauseBody" : "closeBody")}</p>
-        </Sheet>
-      )}
       {/* (a shop's own goods: the shop's poster, its goods on it and a code to its page) */}
       {sendOn && shared && !store && (
         <Sheet title={t("sendOnTitle")} onClose={() => setSendOn(false)}>
@@ -873,8 +866,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
       <Toast
         text={toast}
-        action={see && see.text === toast ? t("dingSee") : undefined}
+        action={see && see.text === toast ? t("dingSee") : undo !== null && undo === toast ? t("undoButton") : undefined}
         onAction={() => {
+          if (undo !== null && undo === toast) {
+            setToast(null);
+            setUndo(null);
+            void turn("open");
+            return;
+          }
           const code = see?.code;
           setToast(null);
           // (the list as it is may not show it: then all of it)

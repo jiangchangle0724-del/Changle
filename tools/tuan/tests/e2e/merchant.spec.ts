@@ -226,12 +226,15 @@ test("the link to share, closing a group buy and opening it again, and a draft",
   await page.getByRole("button", { name: "复制链接" }).click();
   expect(await copied(page)).toBe(`${baseURL}/tuan/t/${id}`);
 
+  // closed at once, no question first; a few seconds to take it back
   await page.getByRole("button", { name: "现在截单" }).click();
-  const ask = page.getByRole("dialog", { name: "现在截单？" });
-  await ask.getByRole("button", { name: "先不截" }).click();
+  await expect(page.locator(".state")).toContainText("已截单");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("已截单，买家不能再下单了");
+  await page.locator(".toast").getByRole("button", { name: "撤回" }).click();
   await expect(page.locator(".state")).toContainText("接单中");
+  expect((await offerOf(request, id)).offer.state).toBe("open");
   await page.getByRole("button", { name: "现在截单" }).click();
-  await ask.getByRole("button", { name: "截单", exact: true }).click();
   await expect(page.locator(".state")).toContainText("已截单");
   expect((await offerOf(request, id)).offer.state).toBe("closed");
   await page.getByRole("button", { name: "重新接单" }).click();
