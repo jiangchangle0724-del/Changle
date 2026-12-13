@@ -95,6 +95,10 @@ npm run reports     # 闪退自动记录：线上的页面报过哪些毛病（n
 
 ## 玩法（A7）
 
+单人列表按 `src/levels.ts` 的 `soloLevel` 筛选；`npm run levels` 要求其中每个老关（包括彩蛋「桌上杂技」）有 `levels/replays/<id>.p1.json`，从正常出生用一个人的普通输入过关，并按原规则档启用手酸。v2 单人关的主回放本身必须是一人回放。`solo: false` 和必须同时拉远处双拉杆的关不进单人列表；四人回放不能代替单人证明。
+
+新增单人证明检查输入、真实通关、用时和死亡预算；若终点先于某个检查点，不要求绕路。原有四人、按人数摆法及简单/中等新场景与节日单人回放的检查点和机关教学验收继续保留。
+
 大厅里开局前先选单人还是多人（没人点过就跟着人数走），多人再选玩法：一起闯关、大团队（4 到 6 个人的大关，C9 做好才出）、比谁先（各跑各的，或者甜队对咸队）、坐不住（摔了不复活，平台会塌，一个地方抓久了手会滑，最后挂着的赢）、抢金元宝（只有你一个人抓着元宝时攒时间，攒够 5 秒赢一局，先赢 5 局的赢）。闯关和比谁先最后选难度：简单（旧关 1 到 6 号和彩蛋关，显式 `tier: 0` 的旧关照旧）、中等（旧关 7 号起，含原困难关；显式 `tier: 1` 照旧）、困难（`v2: true`、`tier: 2` 的 24 个新关）。单人困难只有 table-204、van-208、kitchen-212、snow-216、house-220；多人困难按房间人数筛。旧关显式 `tier: 2` 也归中等，关卡自己的手酸、检查点、死亡预算和回放设置保持原样。每日一关仍用重排前的 26 关，节日档不变。
 
 Easy keeps the original levels 1–6, the bonus level and older levels explicitly marked `tier: 0`. Medium contains the older levels from 7 onward, including former Hard levels; explicit `tier: 1` stays Medium. Hard contains the 24 new 2.0 levels (`v2: true`, `tier: 2`), filtered by player count. Solo Hard has five levels: table-204, van-208, kitchen-212, snow-216 and house-220. Older levels marked `tier: 2` also move to Medium. Each level keeps its original stamina, checkpoints, death budget and replay settings. The daily pool stays at its original 26 levels, and the Holiday tier is unchanged.
