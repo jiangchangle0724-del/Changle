@@ -6,7 +6,8 @@
 //   /tuan/t/<id>                              a group buy, with its name in the page's title
 //   /tuan/s/<shop>                            a shop: who they are, their goods and group buys (search engines may list
 //                                             one that's shown on home)
-//   /tuan/sitemap.xml                         the shops search engines may list (the site's robots.txt points here)
+//   /tuan/sell                                开店: why and how to open a shop here, with films of it at work (src/client/ui/Sell.tsx); search engines may list it
+//   /tuan/sitemap.xml                         the shops search engines may list, and the 开店 page (the site's robots.txt points here)
 //   /tuan/o/<code>                            an order
 //   /tuan/my/apply                            asking to open a shop, a step at a time (src/client/ui/Apply.tsx)
 //   /tuan/my, /tuan/my/t/<id>                 a merchant's home (where an account without a shop asks for one, and the
@@ -14,6 +15,7 @@
 //   /tuan/my/new/<shop>, /tuan/my/t/<id>/edit starting a group buy in a shop, and changing one
 //   /tuan/my/s/<shop>                         what a shop says about itself, for its own people to change
 //   /tuan/assets/…                            the script, the styles and the fonts: plain files
+//   /tuan/assets/media/…                      the 开店 page's films, a piece at a time as a phone asks (src/server/media.ts)
 // The API (the shapes are in src/api.ts). Anyone, no sign-in:
 //   GET  /tuan/api/home                       home: the group buys open now at the shops shown there, and those shops
 //   GET  /tuan/api/offers/<id>                a group buy: the goods, what's left, who's in
@@ -105,6 +107,7 @@ import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
+import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
@@ -1804,7 +1807,7 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
  */
-async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string }, found?: { canonical: string; data: Record<string, unknown> }, boot?: { path: string; data: unknown }): Promise<Response> {
+async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string; image?: string }, found?: { canonical: string; data: Record<string, unknown> }, boot?: { path: string; data: unknown }): Promise<Response> {
   const file = await env.ASSETS.fetch(new URL(`${BASE}/`, url));
   if (!file.ok) return plain("not found", 404);
   const headers = new Headers(file.headers);
@@ -1822,7 +1825,7 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   // a group buy's card also says what's in it, and shows its first picture (where the app shows a card's picture);
   // a shop's, its line and its cover
   const goods = card?.line ? attribute(card.line) : card?.goods.length ? attribute(card.goods.slice(0, 6).join("、") + (card.goods.length > 6 ? "…" : "")) : null;
-  const picture = card?.photo ? `${url.origin}${BASE}/img/${card.photo}` : null;
+  const picture = card?.photo ? `${url.origin}${BASE}/img/${card.photo}` : (card?.image ?? null);
   // a page search engines may list (a shop that's shown): its line as its description, its one
   // address, and what it is as data (written as text: "<" can't end the script it's in)
   const head = [
@@ -1882,11 +1885,15 @@ function productData(shop: Shop, item: Item, url: string, images: string[], avai
   };
 }
 
-/** The shops search engines may find (shown on home, taking orders): their pages, for robots.txt to point at. */
+/** The 开店 page's title and line, as a search or a link sent on shows them (the page itself says them in the reader's language: src/client/i18n-sell.ts). */
+const SELL_TITLE = "开一家自己的小店 Open a shop of your own";
+const SELL_LINE = "私厨、烘焙、手作、团购：手机上三步开店，顾客在微信里点开就能下单。不抽成，现在开店免费。Home kitchens, bakes, handmade and group buys: open a shop in three steps on your phone. No cut, and free to open now.";
+
+/** The shops search engines may find (shown on home, taking orders): their pages, and the 开店 page, for robots.txt to point at. */
 async function sitemap(env: Env, url: URL): Promise<Response> {
   await ensureSchema(env.DB);
   const [slugs, goods] = await Promise.all([listedShops(env.DB, 1000), listedGoods(env.DB, 4000)]);
-  const pages = [...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
+  const pages = [`${BASE}/sell`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((page) => `  <url><loc>${url.origin}${page}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
@@ -1894,6 +1901,8 @@ async function sitemap(env: Env, url: URL): Promise<Response> {
 /** Which page an address is. The page for an order is the same whether or not there is such an order. */
 async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<Response> {
   if (req.method !== "GET" && req.method !== "HEAD") return plain("method not allowed", 405);
+  // the 开店 page's films, a piece at a time (src/server/media.ts)
+  if (parts[0] === "assets" && parts[1] === "media" && parts.length === 3) return serveMedia(req, env.ASSETS, url);
   // a script, a style or a font that isn't there (the ones that are never reach the Worker)
   if (parts[0] === "assets") return plain("not found", 404);
   const [a, b] = parts;
@@ -1908,6 +1917,11 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     return shell(env, url, null, 200, true, undefined, undefined, boot);
   }
   if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
+  // 开店: for whoever might open a shop, so search engines may list it, and a link to it shows its picture
+  if (n === 1 && a === "sell") {
+    const address = `${url.origin}${BASE}/sell`;
+    return shell(env, url, SELL_TITLE, 200, true, { goods: [], photo: null, line: SELL_LINE, image: `${url.origin}${BASE}/share/sell.jpg` }, { canonical: address, data: { "@context": "https://schema.org", "@type": "WebPage", name: SELL_TITLE, description: SELL_LINE, url: address, inLanguage: ["zh-CN", "en"] } });
+  }
   // the carts and 我的: what this phone remembers, so nothing to find in a search
   if (n === 1 && (a === "cart" || a === "me")) return shell(env, url, null, 200);
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);

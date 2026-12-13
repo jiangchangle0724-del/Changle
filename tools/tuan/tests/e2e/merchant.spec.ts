@@ -1067,7 +1067,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await panel.getByRole("link", { name: "看店铺主页" }).click();
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
   await expect(asker.getByText("Vancouver Coastal Health FP-1234")).toBeVisible();
-  await expect(asker.getByRole("link", { name: "想开一家自己的小店？温村好物不抽成" })).toHaveAttribute("href", "/tuan/my/apply");
+  await expect(asker.getByRole("link", { name: "想开一家自己的小店？温村好物不抽成" })).toHaveAttribute("href", "/tuan/sell");
   // …which an account that has a shop is told, and sent home from
   await asker.goto("/tuan/my/apply");
   await expect(asker.getByRole("heading", { name: "这个账号已经有店了。" })).toBeVisible();

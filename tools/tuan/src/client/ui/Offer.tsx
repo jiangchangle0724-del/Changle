@@ -694,7 +694,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
 
       <p class="foot">{t("footMoney")}</p>
       {/* every group buy's page is where other merchants first see it (docs/tuan.md, 冷启动) */}
-      <a class="link-btn foot-link" href={`${BASE}/my/apply`}>
+      <a class="link-btn foot-link" href={`${BASE}/sell`}>
         {t("footOpen")}
       </a>
 

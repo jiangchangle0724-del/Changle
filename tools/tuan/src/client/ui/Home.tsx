@@ -371,7 +371,7 @@ export function Home() {
         <h2 class="panel-title">{t("homeCta")}</h2>
         <p>{t("homeCtaLine")}</p>
         <div class="row">
-          <a class="btn btn-primary" href={`${BASE}/my`}>
+          <a class="btn btn-primary" href={`${BASE}/sell`}>
             {t("homeCtaButton")}
           </a>
           <a class="link-btn" href={`${BASE}/my`}>

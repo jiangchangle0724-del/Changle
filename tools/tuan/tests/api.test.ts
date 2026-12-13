@@ -2622,6 +2622,26 @@ describe("the pages", () => {
     expect(await map()).not.toContain(at.slug);
   });
 
+  it("开店: a page search engines may list, with its title, its line and a picture for a link sent on; on their list too", async () => {
+    const sell = await open("/tuan/sell");
+    expect(sell.status).toBe(200);
+    expect(sell.headers.get("x-robots-tag")).toBeNull();
+    expect(/<title>([^<]*)<\/title>/.exec(sell.html)?.[1]).toBe("开一家自己的小店 Open a shop of your own · 温村好物 Van Finds");
+    expect(cardOf(sell.html)).toBe("开一家自己的小店 Open a shop of your own · 温村好物 Van Finds");
+    expect(/<meta property="og:image" content="([^"]*)"/.exec(sell.html)?.[1]).toBe("https://changle.ca/tuan/share/sell.jpg");
+    expect(/<meta name="description" content="([^"]*)"/.exec(sell.html)?.[1]).toMatch(/^私厨、烘焙、手作、团购：.*不抽成，现在开店免费。Home kitchens/);
+    expect(/<link rel="canonical" href="([^"]*)"/.exec(sell.html)?.[1]).toBe("https://changle.ca/tuan/sell");
+    const data = JSON.parse(/<script type="application\/ld\+json">([^<]*)<\/script>/.exec(sell.html)?.[1] ?? "{}");
+    expect(data).toMatchObject({ "@type": "WebPage", url: "https://changle.ca/tuan/sell" });
+    // its picture is a plain file, there to show
+    const picture = await env.ASSETS.fetch(new Request("https://changle.ca/tuan/share/sell.jpg"));
+    expect([picture.status, picture.headers.get("content-type")]).toEqual([200, "image/jpeg"]);
+    const map = await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text();
+    expect(map).toContain("<loc>https://changle.ca/tuan/sell</loc>");
+    // (only /tuan/sell: nothing under it)
+    expect((await open("/tuan/sell/more")).status).toBe(404);
+  });
+
   it("names a group buy's page for the group buy and its shop, as text", async () => {
     const at = await start();
     const res = await open(`/tuan/t/${at.id}`);

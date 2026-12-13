@@ -7212,3 +7212,299 @@ html[data-step="back"]::view-transition-new(apply-step) {
   border-radius: var(--r-pill);
   background: linear-gradient(to right, var(--type-tool) calc(var(--w) * 100%), var(--color-line-soft) calc(var(--w) * 100%));
 }
+
+/* ---------- 开店 (/tuan/sell): for whoever might open a shop (ui/Sell.tsx) ---------- */
+/* one column like every page, its blocks further apart: a page to read down, not to work in */
+.sell {
+  gap: var(--space-12);
+}
+.sell-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: calc(var(--space-6) - var(--space-12));
+  padding-top: var(--space-6);
+}
+.sell-h1 {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+/* the words that matter, marked in the tools' amber: drawn under them once, as the page opens */
+.sell-mark {
+  padding: 0 0.06em;
+  background: linear-gradient(color-mix(in oklab, var(--type-tool) 60%, var(--color-paper)), color-mix(in oklab, var(--type-tool) 60%, var(--color-paper))) no-repeat 0 88% / 100% 0.36em;
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: sell-mark var(--dur-emphasis) var(--ease-out) var(--dur-enter) both;
+}
+@keyframes sell-mark {
+  from {
+    background-size: 0% 0.36em;
+  }
+}
+.sell-lead {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-lg);
+  line-height: var(--leading);
+}
+.sell-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.sell-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.sell-facts svg {
+  color: var(--success-ink);
+}
+.sell-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.sell-h2 {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+/* the films: one at a time, its first picture until it plays; a film picked comes up into place */
+.sell-film {
+  position: relative;
+  align-self: center;
+  width: min(100%, 340px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+}
+.sell-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: sell-film-in var(--dur-emphasis) var(--ease-out);
+}
+@keyframes sell-film-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift)) scale(0.985);
+  }
+}
+.sell-play {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-6);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 60px;
+  padding: 0 var(--space-6) 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-md);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-float);
+  transform: translateX(-50%);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.sell-play:active {
+  transform: translateX(-50%) scale(0.965);
+}
+.sell-line {
+  margin: 0;
+  color: var(--color-text-2);
+  text-align: center;
+  text-wrap: balance;
+}
+/* the three steps, a line joining each number to the next */
+.sell-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sell-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tap) 1fr;
+  gap: var(--space-4);
+  padding-bottom: var(--space-6);
+}
+.sell-step:last-child {
+  padding-bottom: 0;
+}
+.sell-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--tap) / 2 - 1px);
+  top: var(--tap);
+  bottom: 0;
+  width: 2px;
+  background: var(--color-line);
+}
+.sell-n {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sell-step h3 {
+  margin: 0;
+  padding-top: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+.sell-step p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-2);
+}
+/* what comes with a shop: a list to run down, each with its own drawing */
+.sell-gets {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sell-gets li {
+  display: grid;
+  grid-template-columns: var(--tap) 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 600;
+}
+.sell-gets li:last-child {
+  border-bottom: 0;
+}
+.sell-ico {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+  color: var(--gel-ink);
+}
+/* the money: the one band in ink, across the page */
+.sell-money {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 calc(var(--side) * -1);
+  padding: var(--space-12) var(--side);
+  background: var(--press);
+  color: var(--on-press);
+}
+.sell-money h2 {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+.sell-money h2::after {
+  content: "";
+  display: block;
+  width: var(--space-12);
+  height: var(--space-1);
+  margin-top: var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--type-tool);
+}
+.sell-money p {
+  margin: 0;
+  color: color-mix(in oklab, var(--on-press) 80%, var(--press));
+  font-size: var(--text-lg);
+}
+@media (min-width: 600px) {
+  .sell-money {
+    margin: 0;
+    padding: var(--space-12) var(--space-8);
+    border-radius: var(--r-tile);
+  }
+}
+.sell-faq {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line-soft);
+}
+.sell-q {
+  border-bottom: 1px solid var(--line-soft);
+}
+.sell-q summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) 0;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.sell-q summary::-webkit-details-marker {
+  display: none;
+}
+.sell-q summary svg {
+  flex-shrink: 0;
+  color: var(--color-text-3);
+  transform: rotate(90deg);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.sell-q[open] summary svg {
+  transform: rotate(-90deg);
+}
+.sell-q p {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-2);
+}
+.sell-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-8) 0 var(--space-6);
+  text-align: center;
+}
+.sell-end p {
+  margin: 0;
+  color: var(--color-text-2);
+}
+.sell-dock {
+  justify-content: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sell-mark {
+    animation: none;
+  }
+}
