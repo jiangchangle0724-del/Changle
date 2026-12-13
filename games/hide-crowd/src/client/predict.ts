@@ -62,6 +62,14 @@ export function forgetStick(): void {
 }
 
 /**
+ * A gamepad is polled, so a button or axis still held across a reset isn't a
+ * new press. Wait for a neutral reading before accepting input again.
+ */
+export function gamepadReady(ready: boolean, active: boolean): boolean {
+  return ready || !active;
+}
+
+/**
  * What the room held at `time`: the last stick sent by then (still, before anything was sent), unless
  * it had gone unsent for so long that the room let it go (room INPUT_STALE_MS: a line that dropped).
  */

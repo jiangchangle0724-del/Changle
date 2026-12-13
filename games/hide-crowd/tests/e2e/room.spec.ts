@@ -387,3 +387,70 @@ test("the theatre: a distraction turns the others' cameras; then the stage count
   expect(mine.filter((e) => e.t === "foul" || e.t === "swing")).toEqual([]);
   noErrors(steve, mia, tv);
 });
+
+test("a phone shows the outage and returns without replaying a missed tag", async ({ browser, request }) => {
+  const code = await newRoom(request, { test: { duel: true, roundMs: 45_000 } });
+  const host = await phone(browser, "Steve");
+  const mia = await phone(browser, "Mia", "en");
+  await host.goto("/hide/r/" + code + "?flat=1");
+  await expect(host.locator(".lobby")).toBeVisible();
+  // Offline emulation can leave an established localhost WebSocket open.
+  let offline = false;
+  let disconnect!: () => Promise<void>;
+  let holdViews = false;
+  let waiting = false;
+  await mia.routeWebSocket(/\/ws\?/, (socket) => {
+    if (offline) return socket.close();
+    const server = socket.connectToServer();
+    server.onMessage((message) => {
+      if (holdViews) waiting = true;
+      else socket.send(message);
+    });
+    disconnect = async () => {
+      await socket.close();
+      await server.close();
+    };
+  });
+  await mia.goto("/hide/r/" + code + "?flat=1");
+  await expect(host.locator(".chips")).toContainText("Mia");
+  await host.getByRole("button", { name: "开始" }).click();
+  await expect(mia.locator(".controls")).toBeVisible();
+  await mia.touchscreen.tap(400, 180);
+  await mia.context().setOffline(true);
+  offline = true;
+  await disconnect();
+  const banner = mia.getByText("Reconnecting…");
+  await expect(banner).toBeVisible();
+  await expect(mia.locator(".controls")).toHaveCount(0);
+  await host.getByRole("button", { name: "出拳" }).dispatchEvent("pointerdown");
+  await until(host, (v) => v.players.some((p) => p.you && p.score === 1));
+  await mia.waitForTimeout(3_000);
+  await expect(banner).toBeVisible();
+  await mia.evaluate(() => {
+    const flag = () => document.body.dataset.missed = "yes";
+    Object.defineProperty(navigator, "vibrate", { value: flag });
+    // The announcer plays a decoded clip. Ignore the unlock blip and noise effects.
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (args.length === 1 && (this.buffer?.length ?? 0) > 1) flag();
+      start.apply(this, args);
+    };
+    new MutationObserver(() => {
+      if (document.querySelector(".callout, .play-notice")) flag();
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  holdViews = true;
+  await mia.context().setOffline(false);
+  offline = false;
+  await expect.poll(() => waiting).toBe(true);
+  // The new socket has opened but the phone still has the old picture.
+  await expect(banner).toBeVisible();
+  await expect(mia.locator(".controls")).toHaveCount(0);
+  holdViews = false;
+  await until(mia, (v) => !!v.game?.events.some((e) => e.t === "tag" && e.onYou));
+  await expect(banner).toBeHidden();
+  await expect(mia.locator(".controls")).toBeVisible();
+  await mia.waitForTimeout(500);
+  await expect(mia.locator("body")).not.toHaveAttribute("data-missed", "yes");
+  noErrors(host, mia);
+});

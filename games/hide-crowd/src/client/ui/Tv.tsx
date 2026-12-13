@@ -152,26 +152,26 @@ function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
 
 /** The step the demo is showing: walking like the crowd (a moment), or a punch (a tag or a passer-by hit); for a few seconds. */
 function useDemoStep(demo: { view: RoomView } | null): number {
-  const [step, setStep] = useState(-1);
+  const round = demo?.view.round;
+  const [lit, setLit] = useState<{ step: number; round?: number } | null>(null);
   const events = demo?.view.game?.events ?? [];
-  const latest = events.length ? events[events.length - 1].id : 0;
+  const latest = events.at(-1)?.id ?? 0;
   const moment = demo?.view.game?.moment?.kind ?? null;
   const seen = useRef(latest);
   useEffect(() => {
-    const fresh = events.filter((event) => event.id > seen.current);
-    seen.current = latest;
-    if (!fresh.some((event) => event.t === "tag" || event.t === "foul")) return;
-    setStep(1);
-    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
-    return () => window.clearTimeout(timer);
-  }, [latest]);
+    if (freshEvents(events, seen).some((event) => event.t === "tag" || event.t === "foul")) {
+      setLit({ step: 1, round });
+    }
+  }, [latest, round]);
   useEffect(() => {
-    if (!moment) return;
-    setStep(0);
-    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
+    if (moment) setLit({ step: 0, round });
+  }, [moment, round]);
+  useEffect(() => {
+    if (!lit || lit.round !== round) return;
+    const timer = window.setTimeout(() => setLit(null), DEMO_STEP_MS);
     return () => window.clearTimeout(timer);
-  }, [moment]);
-  return step;
+  }, [lit, round]);
+  return lit && lit.round === round ? lit.step : -1;
 }
 
 /** how long a step stays lit as the demo shows it */
@@ -319,7 +319,7 @@ function ReplayOverlay(props: { playing: Playing | null }) {
   );
 }
 
-function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number; net?: NetStats }) {
+function TvRound({ generation, view, receivedAt, net }: { generation: number; view: RoomView; receivedAt: number; net?: NetStats }) {
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
@@ -327,10 +327,9 @@ function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number
   const shown = arenaEvents(game);
   const feasted = useFeast(game.events);
   const drill = useDrill(game, receivedAt);
-  const callout = useCallout(game.events, { screen: true, screens: view.screens });
   useFinalCall(view, true);
-  const overtime = useOvertimeCall(game, !!view.knockout?.final, true);
-  const fooled = useFooledCall(game.events, { screen: true, screens: view.screens });
+  const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, true);
+  const fooled = useFooledCall(view.round, game.events, { screen: true, screens: view.screens });
   const intro = game.phase === "playing" && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS;
   // (the last blow lands, in slow motion, then the round's best moment plays again, before the penalty
   // and the results take the screen)
@@ -338,6 +337,7 @@ function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number
   const clip = useHighlight(game, receivedAt, view.round);
   const replay = useReplay(clip, game.phase === "over" && landed, view.round, replayHit);
   const playing = replay.playing;
+  const callout = useCallout(game.events, { screen: true, screens: view.screens }, view.round, generation, !!playing || (game.phase === "over" && landed));
   const over = game.phase === "over" && view.result && landed && replay.done;
   // the penalty takes the screen first, then the results
   const [stampDone, setStampDone] = useState(false);
@@ -441,7 +441,7 @@ function tvAwards(view: RoomView) {
   return view.players.filter((player) => player.inRound || player.rank !== undefined).length > 5 ? awards.slice(0, 4) : awards;
 }
 
-export function TvPage({ view, receivedAt, net, table, notice }: { view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
+export function TvPage({ reconnecting, generation, view, receivedAt, net, table, notice }: { reconnecting: boolean; generation: number; view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
   useEffect(() => {
     document.documentElement.classList.add("is-tv");
     return () => document.documentElement.classList.remove("is-tv");
@@ -459,7 +459,8 @@ export function TvPage({ view, receivedAt, net, table, notice }: { view: RoomVie
     );
   return (
     <main class={`tv is-${view.phase}`} data-phase={view.phase}>
-      {view.game ? <TvRound view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} />}
+      {view.game ? <TvRound generation={generation} view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} />}
+      {reconnecting && <p class="conn-banner is-floating" role="status">{t("reconnecting")}</p>}
     </main>
   );
 }

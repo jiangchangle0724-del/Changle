@@ -41,14 +41,17 @@ export function coachTip(elapsedMs: number, done: ReadonlySet<number>): number {
 
 /** The tip showing now, if this phone hasn't been through them; once the last one is over, never again. */
 export function useCoach(game: GameView, on: boolean): { index: number; dismiss: () => void } {
-  const [active] = useState(() => on && !seen());
+  const [active, setActive] = useState(() => on && !seen());
   const [done, setDone] = useState<ReadonlySet<number>>(() => new Set());
   const elapsed = MATCH_MS - game.remainingMs;
   const playing = active && game.phase === "playing";
   const index = playing ? coachTip(elapsed, done) : -1;
   const over = active && (game.phase !== "playing" || elapsed >= COACH[COACH.length - 1].until || done.size === COACH.length);
   useEffect(() => {
-    if (over) remember();
+    if (over) {
+      remember();
+      setActive(false);
+    }
   }, [over]);
   return { index, dismiss: () => setDone((before) => new Set([...before, index])) };
 }

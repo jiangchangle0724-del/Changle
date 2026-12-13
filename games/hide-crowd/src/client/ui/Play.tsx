@@ -74,7 +74,6 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
       key = mine.onYou ? "spottedBy" : "hitName";
       vars = { name: mine.name };
     }
-    if (mine.t === "foul" && mine.onYou) key = "crowdHit";
     if (mine.t === "fooled") vars = { name: mine.name ?? "?" };
     // getting up in another body after a tag: who it was stays on screen, under it
     const tagged = mine.t === "hide" ? [...events].reverse().find((event) => event.t === "tag" && event.onYou && event.id < mine.id) : undefined;
@@ -211,6 +210,9 @@ export function useClock(game: GameView | null, receivedAt: number): number {
 }
 
 export function Play(props: {
+  reconnecting: boolean;
+  generation: number;
+  landed: boolean;
   view: RoomView;
   game: GameView;
   receivedAt: number;
@@ -273,10 +275,10 @@ export function Play(props: {
   const notice = useNotice(game.events, me, game.arena);
   const drill = useDrill(game, props.receivedAt);
   // (the announcer is the big screen's, when one can be heard: a silent one, and the phones say every call)
-  const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens });
+  const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens }, view.round, props.generation, game.phase === "over" && props.landed);
   useFinalCall(view, false);
-  const overtime = useOvertimeCall(game, !!view.knockout?.final, false);
-  const fooled = useFooledCall(game.events, { screen: false, screens: view.screens });
+  const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, false);
+  const fooled = useFooledCall(view.round, game.events, { screen: false, screens: view.screens });
   const meScore = view.players.find((player) => player.you);
   const trickster = !!me?.trickster;
   const coach = useCoach(game, !!props.coach && !!me);
@@ -353,9 +355,9 @@ export function Play(props: {
           {notice.sub && <small class="play-notice-sub">{notice.sub}</small>}
         </p>
       )}
-      {game.phase === "playing" &&
+      {game.phase === "playing" && !props.reconnecting &&
         (me ? (
-          <Controls me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} />
+          <Controls key={[view.round, trickster, props.generation].join(":")} me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} />
         ) : (
           <p class="play-watching" role="status">
             <Icon name="eye" size={18} />

@@ -16,3 +16,21 @@ export function freshEvents<E extends { id: number }>(events: readonly E[], seen
   if (fresh.length) seen.current = fresh[fresh.length - 1].id;
   return fresh;
 }
+
+/**
+ * Filter once at the session boundary, before sounds, notices, arena effects and replay
+ * see the history. Keep the cutoff on later packets too (renders can skip a packet).
+ * We sacrifice even a genuinely new event in the first frame rather than replay old hits.
+ */
+export function afterGap() {
+  let cutoff = 0;
+  let previous = 0;
+  return <E extends { id: number }>(events: E[], gap: boolean): E[] => {
+    const last = events.at(-1);
+    if (!last) return events;
+    if (gap) cutoff = last.id;
+    else if (last.id < previous) cutoff = 0;
+    previous = last.id;
+    return cutoff ? events.filter((event) => event.id > cutoff) : events;
+  };
+}
