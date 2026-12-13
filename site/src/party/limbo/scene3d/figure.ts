@@ -153,12 +153,20 @@ export const ARM_CLEAR = 0.02;
 const TILT_STEP = 5;
 const TILT_COUNT = 37;
 let armReach: Float32Array | null = null;
+let armMeasured: Uint8Array | null = null;
 const reachIndex = (tilt: number, deg: number, tuck: number, arm: number) => (((tilt * 91 + deg) * 5 + tuck) * 2 + arm);
-function measuredArms() {
-  if (armReach) return armReach;
-  const table = new Float32Array(TILT_COUNT * 91 * 5 * 2);
-  const g = gaugeRig();
-  for (let s = 0; s < TILT_COUNT; s++) {
+/**
+ * The table, with the tilt slices `si` and `si + 1` measured: each slice the first time it's
+ * needed, a few milliseconds each. (All 37 at once took 165 ms on a laptop: on a phone, a stall
+ * the moment everyone leans. Most bars are upright, and only ever need two.)
+ */
+function measuredArms(si: number) {
+  armReach ??= new Float32Array(TILT_COUNT * 91 * 5 * 2);
+  armMeasured ??= new Uint8Array(TILT_COUNT);
+  const table = armReach;
+  for (const s of [si, si + 1]) {
+    if (armMeasured[s]) continue;
+    const g = gaugeRig();
     for (let d = 0; d <= 90; d++) {
       for (let k = 0; k <= 4; k++) {
         applyJoints(g.rig, leaning(d, s * TILT_STEP - 90, 0, k / 4), 1);
@@ -180,8 +188,8 @@ function measuredArms() {
         }
       }
     }
+    armMeasured[s] = 1;
   }
-  armReach = table;
   return table;
 }
 
@@ -193,7 +201,7 @@ export function tuckFor(deg: number, side: number, room: ArmRoom = OPEN_ROOM): [
   const si = Math.min(TILT_COUNT - 2, Math.floor(s));
   const lying = Math.min(1, Math.abs(side) / 20) * (d / 90) ** 2 * 0.85;
   if (room[0] === Infinity && room[1] === Infinity) return [lying, lying];
-  const table = measuredArms();
+  const table = measuredArms(si);
   const reach = (k: number, arm: number) => {
     const at = (tilt: number) => {
       const a = table[reachIndex(tilt, di, k, arm)];
