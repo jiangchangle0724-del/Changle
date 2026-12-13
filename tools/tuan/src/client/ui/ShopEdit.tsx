@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShopCard } from "../../api";
 import { BASE } from "../../base";
 import { COLORS, FONTS, GALLERY_MAX, HOURS_MAX, LOOK, PARTS, THEMES, type Color, type Part, type ShopLook } from "../../engine/look";
+import { readEmail } from "../../engine/shop";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import type { StampTerms } from "../../engine/stamps";
 import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
@@ -24,9 +25,13 @@ import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, type Facts } from "./ShopFacts";
 
-type Words = Omit<ShopCard, "slug" | "look" | "stamps" | "invite" | "notice">;
-const wordsOf = ({ slug: _slug, look: _look, stamps: _stamps, invite: _invite, notice: _notice, ...words }: ShopCard): Words => words;
+type Words = Pick<ShopCard, "name" | "kind" | "about" | "contact" | "tagline"> & Facts;
+const wordsOf = (shop: ShopCard): Words => {
+  const { name, kind, about, contact, tagline } = shop;
+  return { name, kind, about, contact, tagline, ...factsOf(shop) };
+};
 
 /** 集点卡 as the page holds it: on or not, how many orders, and the coupon's amounts as typed. */
 interface StampsTyped {
@@ -94,6 +99,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   const helpersOnly = new URLSearchParams(location.search).get("helpers") === "1";
   const title = t(helpersOnly ? "rightPeople" : "shopEditTitle");
   useTitle(title);
+  const [original, setOriginal] = useState<ShopCard>();
   const [typed, setTyped] = useState<Words | null>(null);
   const [look, setLook] = useState<ShopLook>(LOOK);
   const [listed, setListed] = useState(true);
@@ -122,6 +128,7 @@ export function ShopEdit({ slug }: { slug: string }) {
         return;
       }
       const mine = await getMyShop(slug);
+      setOriginal(mine.shop);
       setTyped(wordsOf(mine.shop));
       setLook(mine.shop.look);
       setListed(mine.listed);
@@ -145,6 +152,10 @@ export function ShopEdit({ slug }: { slug: string }) {
   async function save() {
     if (!typed) return;
     if (!typed.name.trim()) return setSaid({ ok: false, text: t("editErrName") });
+    if (look.email.trim() && !readEmail(look.email)) return setSaid({ ok: false, text: t("signInErrEmail") });
+    const pays = paymentOf(typed);
+    if (typeof pays === "string") return setSaid({ ok: false, text: payProblem(pays) });
+    if (!typed.vouch && needsVouch(typed, original)) return setSaid({ ok: false, text: t("shopErrVouch") });
     const terms = stampsOf(stamps);
     if (terms === "bad") return setSaid({ ok: false, text: t("stampErr") });
     const reward = inviteOf(invite);
@@ -154,7 +165,9 @@ export function ShopEdit({ slug }: { slug: string }) {
     setBusy(true);
     setSaid(null);
     try {
-      const saved = await saveMyShop(slug, typed, look, listed, summary, terms, reward, hung);
+      const words = { ...typed, pays, permits: { kinds: typed.permits, at: 0 } };
+      const saved = await saveMyShop(slug, words, look, listed, summary, terms, reward, hung);
+      setOriginal(saved.shop);
       setTyped(wordsOf(saved.shop));
       setLook(saved.shop.look);
       setListed(saved.listed);
@@ -168,6 +181,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
       if (shutOut(why)) setTrouble(why);
+      else if (code === "vouch" || code === "payemail") setSaid({ ok: false, text: t(code === "vouch" ? "shopErrVouch" : "shopErrPayEmail") });
       else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "notice" ? "shopNoticeErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
     }
     setBusy(false);
@@ -218,6 +232,7 @@ export function ShopEdit({ slug }: { slug: string }) {
         <p class="loading">{t("loading")}</p>
       ) : (
         <form
+          noValidate
           class="stack"
           onSubmit={(event) => {
             event.preventDefault();
@@ -347,6 +362,10 @@ export function ShopEdit({ slug }: { slug: string }) {
             <label class="field">
               <span class="field-label">{t("lookPhone")}</span>
               <input type="tel" name="phone" maxLength={20} autocomplete="off" value={look.phone} onInput={(event) => dress({ phone: event.currentTarget.value })} />
+            </label>
+            <label class="field">
+              <span class="field-label">{t("lookEmail")}</span>
+              <input type="email" name="email" maxLength={80} autocomplete="off" value={look.email} onInput={(event) => dress({ email: event.currentTarget.value })} />
               <span class="hint">{t("lookReachHint")}</span>
             </label>
           </section>
@@ -371,19 +390,15 @@ export function ShopEdit({ slug }: { slug: string }) {
               <span class="field-label">{t("ownerAbout")}</span>
               <textarea name="about" rows={3} maxLength={600} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
             </label>
-            <label class="field">
-              <span class="field-label">{t("ownerContact")}</span>
-              <textarea name="contact" rows={2} maxLength={300} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
-            </label>
-            <label class="field">
-              <span class="field-label">{t("ownerPay")}</span>
-              <textarea name="pay" rows={3} maxLength={600} value={typed.pay} onInput={(event) => set({ pay: event.currentTarget.value })} />
-            </label>
-            <label class="field">
-              <span class="field-label">{t("shopPermitField")}</span>
-              <input type="text" name="permit" maxLength={200} autocomplete="off" value={typed.permit} onInput={(event) => set({ permit: event.currentTarget.value })} />
-              <span class="hint">{t("shopPermitHint")}</span>
-            </label>
+            {original?.contact && (
+              <label class="field">
+                <span class="field-label">{t("ownerContactOld")}</span>
+                <textarea name="contact" rows={2} maxLength={300} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
+                <span class="hint">{t("ownerContactOldHint")}</span>
+              </label>
+            )}
+            <PayFields typed={typed} onChange={set} />
+            <PermitFields typed={typed} onChange={set} required={needsVouch(typed, original)} />
             <label class="choice choice-tick">
               <input
                 type="checkbox"

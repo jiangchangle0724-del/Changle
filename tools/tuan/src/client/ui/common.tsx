@@ -2,6 +2,9 @@
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { OrderPage } from "../../api";
+import type { PayWay } from "../../engine/pay";
+import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
 import { dollars } from "../../engine/money";
 import type { Announcement } from "../../engine/announce";
@@ -675,7 +678,7 @@ export function CopyButton({ text, label, icon }: { text: string; label: string;
 }
 
 /** The first email address in a line of text (how to pay usually has one), or null. */
-export const emailIn = (text: string): string | null => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/.exec(text)?.[0] ?? null;
+const emailIn = (text: string): string | null => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/.exec(text)?.[0] ?? null;
 
 /**
  * Text a merchant wrote, beside a button that copies it (or the part of it worth copying). Nothing
@@ -686,6 +689,101 @@ export function Copyable({ text, copy = text, label }: { text: string; copy?: st
     <div class="copyable">
       <Lines text={text} />
       <CopyButton text={copy} label={label} />
+    </div>
+  );
+}
+
+export const payLabels = {
+  cash: "payCash",
+  etransfer: "payEtransfer",
+  wechat: "payWechat",
+  alipay: "payAlipay",
+  card: "payCard",
+} as const satisfies Record<PayWay, Key>;
+
+export const permitLabels = {
+  health: "permitHealth",
+  market: "permitMarket",
+  foodsafe: "permitFoodsafe",
+  sfc: "permitSfc",
+  farmgate: "permitFarmgate",
+  smalllot: "permitSmalllot",
+  bees: "permitBees",
+  organic: "permitOrganic",
+  business: "permitBusiness",
+  cosmetic: "permitCosmetic",
+  other: "permitOther",
+} as const satisfies Record<Permit, Key>;
+
+// The order has only the public reach fields of the shop's look. Older saved orders have none.
+type ShopFact = { shop: OrderPage["shop"]; heading?: "h3" | "h4" | null };
+
+/** The shop keeps the buttons at the top and the old words in its movable contact section. */
+export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage["shop"], "look"> & { contact?: string; heading?: ShopFact["heading"] }) {
+  const buttons = look && (look.wechat || look.instagram || look.phone || look.email);
+  if (!buttons && !contact) return null;
+  return (
+    <div class="fact">
+      {Heading && <Heading>{t("contact")}</Heading>}
+      {buttons && (
+        <div class="shop-reach">
+          {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}
+          {look.phone && (
+            <a class="btn btn-quiet btn-sm" href={`tel:${look.phone}`}>
+              {t("shopCall")}
+            </a>
+          )}
+          {look.email && (
+            <a class="btn btn-quiet btn-sm" href={`mailto:${look.email.replace(/[%?#]/g, encodeURIComponent)}`}>
+              {t("writeEmail")}
+            </a>
+          )}
+          {look.instagram && (
+            <a class="btn btn-quiet btn-sm" href={`https://instagram.com/${look.instagram}`} target="_blank" rel="noopener noreferrer">
+              {t("shopInstagram")}
+            </a>
+          )}
+        </div>
+      )}
+      {contact && <Copyable text={contact} label={t("copyContact")} />}
+    </div>
+  );
+}
+
+export function PayHow({ shop: { pays, pay }, heading: Heading = "h3" }: ShopFact) {
+  if (!pays?.ways.length && !pay) return null;
+  // Only infer a payment address for an old, words-only shop.
+  const payee = !pays?.ways.length && emailIn(pay);
+  return (
+    <div class={Heading ? "fact" : "fact pay-how"}>
+      {Heading && <Heading>{t("howToPay")}</Heading>}
+      {!!pays?.ways.length && (
+        <div class="row">
+          {pays.ways.map((way) => (
+            <span key={way} class="chip">
+              {way === "card" && pays.cardFee ? t("payCardFee", { fee: pays.cardFee / 100 }) : t(payLabels[way])}
+            </span>
+          ))}
+        </div>
+      )}
+      {pays?.email && <Copyable text={pays.email} label={t("copyEtransfer")} />}
+      {pay && (pays?.ways.length ? <Lines text={pay} /> : <Copyable text={pay} copy={payee || pay} label={t(payee ? "copyEmail" : "copyPay")} />)}
+    </div>
+  );
+}
+
+export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3" }: ShopFact) {
+  if (!permits?.kinds.length && !permit) return null;
+  return (
+    <div class="fact">
+      {Heading && <Heading>{t("permit")}</Heading>}
+      <p class="lines">
+        {!Heading && `${t("permit")} · `}
+        {permits?.kinds.map((kind) => t(permitLabels[kind])).join(" · ")}
+        {!!permits?.kinds.length && permit && " · "}
+        {permit}
+      </p>
+      <p class="hint">{t("permitsNote")}</p>
     </div>
   );
 }

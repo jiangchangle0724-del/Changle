@@ -46,6 +46,7 @@ import m0043 from "../../migrations/0043_here.sql";
 import m0044 from "../../migrations/0044_first.sql";
 import m0045 from "../../migrations/0045_source.sql";
 import m0046 from "../../migrations/0046_rights.sql";
+import m0047 from "../../migrations/0047_shop_facts.sql";
 import m0048 from "../../migrations/0048_weight_unit.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
@@ -96,6 +97,7 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0044_first", m0044],
   ["0045_source", m0045],
   ["0046_rights", m0046],
+  ["0047_shop_facts", m0047],
   ["0048_weight_unit", m0048],
 ];
 

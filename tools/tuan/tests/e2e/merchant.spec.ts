@@ -886,7 +886,22 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   await page.locator('[name="shopname"]').fill("大米团");
   await page.locator('[name="kind"]').selectOption("farm");
   await page.locator('[name="about"]').fill("每周一团，周五到货。\n米面粮油和冷冻肉。");
-  await page.locator('[name="permit"]').fill("BC 农业部门许可 AG-2026-001");
+  await page.locator('[name="email"]').fill("rice@example.com");
+  for (const way of ["现金", "e-Transfer", "刷卡"]) await page.locator("label.choice", { hasText: way }).click();
+  await page.locator('[name="pay-email"]').fill("pay@example.com");
+  await page.locator('[name="card-fee"]').fill("3");
+  await page.locator('[name="pay"]').fill("转账时请备注订单号。");
+  await page.getByRole("button", { name: "卫生局营业许可" }).click();
+  await page.getByRole("button", { name: "FOODSAFE 食品安全证书" }).click();
+  await page.locator('[name="permit"]').fill("卫生局 12345");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page.getByText("填了许可，要勾上声明才能保存。")).toBeVisible();
+  const vouch = page.locator("label.choice", { hasText: "我确认以上许可信息真实有效" });
+  await vouch.click();
+  await page.locator('[name="permit"]').fill("卫生局 12345；FOODSAFE 67890");
+  await expect(page.locator('[name="vouch"]')).not.toBeChecked();
+  await vouch.click();
+  await fits(page, "the shop's payment and permit fields");
   // 每日小结: off until asked for; the whole row ticks it
   await expect(page.locator('[name="summary"]')).not.toBeChecked();
   await page.locator(".choice", { hasText: "每日小结邮件" }).click();
@@ -912,7 +927,14 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   await expect(buyer.locator(".shop-head .shop-kind-chip")).toHaveText("农场");
   await expect(buyer.locator(".shop-about-text")).toHaveText("每周一团，周五到货。\n米面粮油和冷冻肉。");
   // the permit is on the first screen
-  await expect(buyer.getByText("BC 农业部门许可 AG-2026-001")).toBeInViewport();
+  await expect(buyer.getByText("卫生局 12345；FOODSAFE 67890")).toBeInViewport();
+  await expect(buyer.getByText(/卫生局营业许可.*FOODSAFE 食品安全证书/)).toBeVisible();
+  await expect(buyer.getByText("店家自己填写，温村好物没有核实。")).toBeVisible();
+  await expect(buyer.getByRole("link", { name: "发邮件" })).toHaveAttribute("href", "mailto:rice@example.com");
+  for (const way of ["现金", "e-Transfer", "刷卡另收 3%"]) await expect(buyer.getByText(way, { exact: true })).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "复制收款邮箱" })).toBeVisible();
+  await expect(buyer.getByText("转账时请备注订单号。")).toBeVisible();
+  await fits(buyer, "the shop's permits and ways to pay");
   const taking = buyer.locator(".shop-part", { has: buyer.locator(".shop-part-title", { hasText: "正在团购" }) });
   await expect(taking.locator("li")).toHaveCount(1);
   await expect(taking.locator("li")).toContainText("下周的团");
@@ -1032,20 +1054,26 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asker.getByRole("heading", { name: "买家怎么找你、怎么付钱？" })).toBeVisible();
   await expect(asker.getByRole("button", { name: "跳过" })).toBeVisible();
   await asker.locator('[name="about"]').fill("每周三开团，周五取。");
-  await asker.locator('[name="contact"]').fill("微信 kitchen-1");
-  await asker.locator('[name="pay"]').fill("e-Transfer: kitchen@example.com");
+  await asker.locator('[name="wechat"]').fill("kitchen-1");
+  await asker.locator('[name="phone"]').fill("604-555-0198");
+  await asker.locator('[name="email"]').fill("shop@example.com");
+  await asker.locator("label.choice", { hasText: "e-Transfer" }).click();
+  await asker.locator('[name="pay-email"]').fill("kitchen@example.com");
+  await asker.locator('[name="pay"]').fill("下单后一天内转账。");
   await expect(asker.getByRole("button", { name: "下一步" })).toBeVisible();
   // kept on this phone, the step with it: back on the page later, it's where it was left
-  await expect.poll(() => asker.evaluate(() => JSON.parse(localStorage.getItem("tuan.apply") ?? "{}") as { step?: number; pay?: string })).toMatchObject({ step: 3, pay: "e-Transfer: kitchen@example.com" });
+  await expect.poll(() => asker.evaluate(() => JSON.parse(localStorage.getItem("tuan.apply") ?? "{}") as { step?: number; pay?: string })).toMatchObject({ step: 3, pay: "下单后一天内转账。" });
   await asker.reload();
   await expect(asker.getByRole("heading", { name: "买家怎么找你、怎么付钱？" })).toBeVisible();
-  await expect(asker.locator('[name="pay"]')).toHaveValue("e-Transfer: kitchen@example.com");
+  await expect(asker.locator('[name="pay"]')).toHaveValue("下单后一天内转账。");
   await asker.getByRole("button", { name: "下一步" }).click();
 
   // last: a word for the site's owner, and the declaration
   await expect(asker.getByRole("heading", { name: "最后一步" })).toBeVisible();
   await expect(progress).toHaveAttribute("aria-valuenow", "4");
   await expect(card).toContainText(name);
+  await asker.getByRole("button", { name: "卫生局营业许可" }).click();
+  await asker.locator("label.choice", { hasText: "我确认以上许可信息真实有效" }).click();
   await asker.locator('[name="note"]').fill("在三个群里接龙");
   await fits(asker, "asking for a shop: the last step");
   await asker.getByRole("button", { name: "提交申请" }).click();
@@ -1098,9 +1126,13 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asker.locator('[name="shopname"]')).toHaveValue(name);
   await expect(asker.locator('[name="slug"]')).toHaveValue(slug);
   await asker.getByRole("button", { name: "下一步" }).click();
-  await expect(asker.locator('[name="contact"]')).toHaveValue("微信 kitchen-1");
+  await expect(asker.locator('[name="wechat"]')).toHaveValue("kitchen-1");
+  await expect(asker.locator('[name="email"]')).toHaveValue("shop@example.com");
+  await expect(asker.locator('[name="pay-email"]')).toHaveValue("kitchen@example.com");
   await asker.getByRole("button", { name: "下一步" }).click();
+  await expect(asker.getByRole("button", { name: "卫生局营业许可" })).toHaveAttribute("aria-pressed", "true");
   await asker.locator('[name="permit"]').fill("Vancouver Coastal Health FP-1234");
+  await asker.locator("label.choice", { hasText: "我确认以上许可信息真实有效" }).click();
   await asker.getByText("我确认：我有所卖食品需要的许可", { exact: false }).click();
   await asker.getByRole("button", { name: "改好了，重新提交" }).click();
   await expect(asker.getByRole("heading", { name: "改好了，交上去了" })).toBeVisible();

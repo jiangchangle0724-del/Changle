@@ -38,6 +38,24 @@ async function orderRice(page: Page, url: string, who = { name: "小林", phone:
   return codeOf(page);
 }
 
+test("a buyer copies the e-Transfer email from the order's ways to pay", async ({ browser, request }) => {
+  const { slug, url } = await start(request);
+  const pays = { ways: ["cash", "etransfer", "card"], email: "transfer@example.com", cardFee: 300 };
+  const saved = await request.post(`/tuan/api/my/shops/${slug}`, {
+    headers: as(SESSION.leader),
+    data: { name: "大米团", pay: "转账时请备注订单号。", pays, look: { email: "rice@example.com" } },
+  });
+  expect(saved.ok()).toBe(true);
+  const page = await phone(browser);
+  await catchCopies(page);
+  await orderRice(page, url);
+  await expect(page.getByText("刷卡另收 3%")).toBeVisible();
+  await expect(page.getByText("转账时请备注订单号。")).toBeVisible();
+  await expect(page.getByText(pays.email)).toBeVisible();
+  await page.getByRole("button", { name: "复制收款邮箱" }).click();
+  expect(await copied(page)).toBe(pays.email);
+});
+
 test("pick counted goods and something by weight, check out for pickup, and have the order", async ({ browser, request }) => {
   const { id, url } = await start(request);
   const page = await phone(browser);
