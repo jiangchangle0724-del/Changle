@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { partsOf } from "../../../src/app/devices";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../i18n";
+import type { Trouble } from "../../../src/vault/sync";
 
 /** Re-render when the language changes. */
 export function useLang() {
@@ -159,6 +160,25 @@ export function downloadText(text: string, name: string, type: string): void {
  * Where the records stand with the server. In step, or on the way there, it is a small mark at the screen's top right,
  * out of the content's way (the screen's `.hero` holds it); anything to act on is a note in the screen itself.
  */
+/**
+ * What a person reads for each way a sync can stop (`Trouble`; "device": this browser's storage failed), in words, with
+ * what to do: a code alone says nothing to them. Every way has its words, or this does not compile.
+ */
+const SYNC_WHY: Record<Exclude<Trouble, "offline"> | "device", Key> = {
+  "wrong-vault": "syncWhyGone",
+  "server-older": "syncWhyOlder",
+  newer: "syncWhyNewer",
+  unreadable: "syncWhyUnreadable",
+  malformed: "syncWhyUnreadable",
+  "too-big": "syncWhyTooBig",
+  "quota-bytes": "syncWhyFull",
+  "quota-writes": "syncWhyWrites",
+  "bad-request": "syncWhyServer",
+  "bad-reply": "syncWhyServer",
+  busy: "syncWhyBusy",
+  device: "syncWhyDevice",
+};
+
 export function SyncLine({ sync }: { sync: Sync }) {
   if (sync === "working" || sync === "done")
     return (
@@ -168,7 +188,9 @@ export function SyncLine({ sync }: { sync: Sync }) {
       </p>
     );
   if (sync === "offline") return <Note tone="warn">{t("syncOffline")}</Note>;
-  return "pending" in sync ? <Note tone="warn">{t("syncPending", { n: sync.pending })}</Note> : <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>;
+  if ("pending" in sync) return <Note tone="warn">{t("syncPending", { n: sync.pending })}</Note>;
+  const said = Object.hasOwn(SYNC_WHY, sync.why) ? SYNC_WHY[sync.why as keyof typeof SYNC_WHY] : null;
+  return <Note tone="warn">{said ? t(said) : t("syncTrouble", { why: sync.why })}</Note>;
 }
 
 export function Shell({ back, children, heading = "ledgerTitle" }: { back: () => void; children: ComponentChildren; heading?: Key }) {

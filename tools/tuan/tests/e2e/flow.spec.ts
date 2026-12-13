@@ -654,7 +654,7 @@ test("a long note folds, every item opens its details, the top says how many hav
   await expect(page.locator("#roster")).toBeInViewport();
 });
 
-test("a shop with no cover of its own wears its goods' pictures across the top; its color where there are none", async ({ browser, request }) => {
+test("a shop with no cover of its own wears its goods' pictures across the top, and so does its card on home; its color where there are none", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const page = await phone(browser);
   await page.goto(`/tuan/s/${slug}`);
@@ -677,6 +677,12 @@ test("a shop with no cover of its own wears its goods' pictures across the top; 
   await expect(page.locator(".cover-shots img")).toHaveAttribute("src", new RegExp(photo));
   await expect(page.locator(".cover .store-blank")).toHaveCount(0);
   await fits(page, "a shop wearing its goods' pictures");
+  // and its card on home, the same
+  await page.goto("/tuan/");
+  const card = page.locator(`a.store[href$="/s/${slug}"]`);
+  await expect(card.locator(".store-cover .cover-shots img")).toHaveCount(1);
+  await expect(card.locator(".store-cover .cover-shots img")).toHaveAttribute("src", new RegExp(photo));
+  await expect(card.locator(".store-blank")).toHaveCount(0);
 });
 
 test("sheets: from the large picture to the weight picker one at a time, each closed by the back button, and one going never closes the next", async ({ browser, request }) => {

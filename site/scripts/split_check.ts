@@ -1588,6 +1588,48 @@ async function photoView(pa: Page) {
   await nap(500);
   ok((await pa.locator("dialog.split-view[open]").count()) === 0 && (await pa.locator("dialog.ui-sheet[open]").count()) === 1, "Esc closes the photo, and only the photo");
 
+  // out of its tile and back into it (motion allowed): opened, the photo starts at its tile, cut to its
+  // square, and grows; closed (✕, or pulled down), it goes back to its tile before the viewer goes
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  const thumb = (await pa.locator("dialog[open] .split-photo-tile .split-thumb").first().boundingBox())!;
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  await nap(120);
+  type Moved = { from: string; to: string; clip: string | null; going: boolean };
+  const anim = () =>
+    pa.evaluate(`(() => {
+      const a = document.querySelector(".split-view-content").getAnimations().find((x) => x.effect.getKeyframes()[0].transform);
+      const c = document.querySelector(".split-view img").getAnimations()[0];
+      return a ? { from: a.effect.getKeyframes()[0].transform, to: a.effect.getKeyframes().at(-1).transform, clip: c ? c.effect.getKeyframes()[0].clipPath : null, going: a.playState === "running" || a.playState === "finished" } : null;
+    })()`) as Promise<Moved | null>;
+  const frameNow = (await pa.locator(".split-view-frame").boundingBox())!;
+  const pw = (await pa.locator(".split-view img").evaluate((i) => parseFloat((i as HTMLImageElement).style.width))) as number;
+  const ph = (await pa.locator(".split-view img").evaluate((i) => parseFloat((i as HTMLImageElement).style.height))) as number;
+  const wantScale = Math.max(thumb.width / pw, thumb.height / ph);
+  const wantX = thumb.x + thumb.width / 2 - (frameNow.x + frameNow.width / 2);
+  const wantY = thumb.y + thumb.height / 2 - (frameNow.y + frameNow.height / 2);
+  const opening = await anim();
+  const parsed = opening?.from.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/);
+  ok(!!parsed && near(Number(parsed[1]), wantX, 2) && near(Number(parsed[2]), wantY, 2) && near(Number(parsed[3]), wantScale, 0.01) && !!opening?.clip?.startsWith("inset(") && /scale\(1\)/.test(opening.to), `opened, the photo grows out of its tile: from its tile's middle (${parsed?.[1]}, ${parsed?.[2]}, want ${wantX.toFixed(1)}, ${wantY.toFixed(1)}) at its size (${parsed?.[3]}, want ${wantScale.toFixed(3)}), cut to its square (${opening?.clip})`);
+  await nap(600);
+  ok(near((await view()).s, 1, 0.001) && (await pa.locator(".split-view-content").evaluate((el) => getComputedStyle(el).opacity)) === "1", "and once grown, it is the photo whole, as before");
+  await pa.locator(".split-view-bar").getByRole("button", { name: t("photoViewClose"), exact: true }).click();
+  await nap(80);
+  const closing = await anim();
+  const backTo = closing?.to.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/);
+  const stillOpen = await pa.locator("dialog.split-view[open]").count();
+  await nap(700);
+  ok(!!backTo && near(Number(backTo[1]), wantX, 2) && near(Number(backTo[3]), wantScale, 0.01) && stillOpen === 1 && (await pa.locator("dialog.split-view[open]").count()) === 0, `✕: it goes back into its tile (${backTo?.[1]}, scale ${backTo?.[3]}) before the viewer goes`);
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  await nap(700);
+  await drag(0, [cx, cy - 100], [cx, cy + 150], 6, 16);
+  await f.up(0);
+  await nap(80);
+  const pulled = await anim();
+  await nap(700);
+  ok(!!pulled && /scale\(0\./.test(pulled.to) && (await pa.locator("dialog.split-view[open]").count()) === 0, `pulled down: into its tile too (${pulled?.to})`);
+
   // with less motion: two taps zoom at once
   await pa.emulateMedia({ reducedMotion: "reduce" });
   await pa.locator("dialog[open] .split-photo-tile").first().click();
@@ -1825,6 +1867,8 @@ async function photos() {
   await pa.locator("dialog[open] .split-photo-tile").first().click();
   await pa.locator(".split-view img").waitFor();
   await pa.goBack();
+  // (with motion, it goes back into its tile first)
+  await pa.locator(".split-view img").waitFor({ state: "hidden" });
   await pa.locator("dialog[open] .split-photo-tile").first().waitFor();
   ok((await pa.locator(".split-view img").isVisible()) === false, "back on a photo seen whole: the sheet of photos again");
   await pa.goBack();

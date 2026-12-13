@@ -51,7 +51,7 @@ export interface NoodleView {
 }
 
 export interface PropView {
-  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder' | 'flour';
+  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder' | 'flour' | 'craft';
   w: number;
   h: number;
   x: number;
@@ -111,6 +111,11 @@ export interface SimView {
   hiddenRevealed?: readonly boolean[];
   flour?: readonly { prop: number; burst: boolean }[];
   propReturns?: readonly number[];
+  /** C31 (host-owned, optional): sneeze meters, craft thrusters, flip-zone clocks, the claw. */
+  sneezes?: readonly { meter: number; hold: number; cd: number }[];
+  crafts?: readonly { prop: number; thrust: readonly boolean[] }[];
+  flipState?: readonly { from: number; start: number }[];
+  claw?: { x: number; len: number; closed: boolean; held: number; operator: number } | null;
   /** 最新生效的检查点，没有是 -1。 */
   checkpoint: number;
   players: PlayerView[];

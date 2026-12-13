@@ -120,6 +120,11 @@ export interface Snap {
   fl?: number[];
   /** C30 return revisions: changed props teleport rather than interpolate through the grill. */
   pr?: number[];
+  /** C31: per player [meter, hold, cooldown]; per craft [prop, thrust bits]; per flip zone [from, start (-1 idle)]; claw [x, len, closed, held, operator]. */
+  sz?: number[];
+  cf?: number[];
+  fz?: number[];
+  cw?: number[];
   /** 序号，只增不减；旧的丢掉。 */
   n: number;
   /** 涨潮（A12）的水面 y，这关有涨潮才有。 */
