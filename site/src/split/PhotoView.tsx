@@ -17,6 +17,9 @@ import { doubleTap, FIT, fitted, MAX, pinch, settled, shown, zoomAt, type Box, t
 
 type Picture = { url: string; type: string } | null | undefined;
 
+/** How near the screen's edge a swipe starts for Safari to take it as back or forward. */
+const EDGE = 24;
+
 /** undefined while fetching, null when missing. Do not show a previous file during a fetch. */
 export function usePicture(ledger: string, file: string | undefined): Picture {
   const [got, setGot] = useState<{ ledger: string; file: string; picture: Picture }>();
@@ -130,13 +133,17 @@ export function PhotoView(props: Props) {
       const img = image.current;
       const next = { fw: area.clientWidth, fh: area.clientHeight, ...fitted(img?.naturalWidth ?? 0, img?.naturalHeight ?? 0, area.clientWidth, area.clientHeight) };
       if (Object.keys(next).every((k) => next[k as keyof Box] === box[k as keyof Box])) return;
-      stop(next.fw !== box.fw || next.fh !== box.fh);
-      points.clear();
+      const resized = next.fw !== box.fw || next.fh !== box.fh;
       box = next;
       if (img) {
         img.style.width = `${box.pw}px`;
         img.style.height = `${box.ph}px`;
       }
+      // (a finger still on it carries on with the new size, which its next move draws; one on its way
+      // out goes on out: stopping that would leave the viewer stuck, neither gone nor answering.
+      // DeepSeek's reading, 12-12)
+      if (exiting || points.size) return;
+      stop(resized);
       draw(settled(view, box));
     };
     const point = (e: { clientX: number; clientY: number }) => {
@@ -229,6 +236,8 @@ export function PhotoView(props: Props) {
       if (cancelled) { lastTap = null; home(settled(view, box, about), { x: 0, y: 0 }, !many && base.scale === 1 && direction === "y"); return; }
       if (!dragged && !many && e.timeStamp - downAt <= 300) {
         if (e.pointerType !== "mouse") tap(p, e.timeStamp);
+        // (caught by the tap on its way back from past an edge: let go, it goes on back)
+        if (!moving.length) home(settled(view, box, about));
         return;
       }
       lastTap = null;
@@ -285,7 +294,27 @@ export function PhotoView(props: Props) {
     area.addEventListener("dblclick", onDoubleClick);
     area.addEventListener("wheel", onWheel, { passive: false });
     node.addEventListener("keydown", onKey);
+    // An iPhone: the page's own zoom never takes a pinch or a double tap here, and a swipe from the
+    // screen's edge goes to the next photo instead of being Safari's back or forward (豆包's reading,
+    // 12-12: touch-action alone leaves WebKit its double tap, and the edge's swipe tells the page
+    // nothing). Pointer events go on as they are; a tap on a button (a PDF's) keeps its click.
+    const noZoom = (e: Event) => e.preventDefault();
+    const edges = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (t && e.cancelable && (t.clientX < EDGE || t.clientX > window.innerWidth - EDGE)) e.preventDefault();
+    };
+    const noDoubleTap = (e: TouchEvent) => {
+      if (e.cancelable && !(e.target as Element).closest("button")) e.preventDefault();
+    };
+    node.addEventListener("gesturestart", noZoom);
+    node.addEventListener("gesturechange", noZoom);
+    area.addEventListener("touchstart", edges, { passive: false });
+    area.addEventListener("touchend", noDoubleTap, { passive: false });
     return () => {
+      node.removeEventListener("gesturestart", noZoom);
+      node.removeEventListener("gesturechange", noZoom);
+      area.removeEventListener("touchstart", edges);
+      area.removeEventListener("touchend", noDoubleTap);
       stop();
       resize.disconnect();
       area.removeEventListener("load", measure, true);
