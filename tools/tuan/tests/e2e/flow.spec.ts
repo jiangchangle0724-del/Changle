@@ -1262,7 +1262,8 @@ test("grams priced per 100 g settle at the actual weight", async ({ browser, req
   await picker.getByRole("button", { name: "加入 · 预估 $11.25" }).click();
   await expect(tea).toContainText("250 g");
   await expect(picker).toHaveCount(0);
-  await info.attach("grams-buyer", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await expect(dock(page)).toContainText("$11.25");
+  await info.attach("grams-buyer", { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
   await toCheckout(page);
   await choose(page, "温哥华西区");
   await typeWho(page, "小林", "604 555 0188");
@@ -1281,5 +1282,6 @@ test("grams priced per 100 g settle at the actual weight", async ({ browser, req
   await scale.getByRole("button", { name: "保存" }).click();
   await expect(scale).toHaveCount(0);
   await page.reload();
-  await expect(line).toHaveText(/250 g · 实称 263 g\s*\$11\.84/);
+  await expect(line).toContainText("250 g · 实称 263 g");
+  await expect(page.locator(".sums-total")).toHaveText("实际金额$11.84");
 });
