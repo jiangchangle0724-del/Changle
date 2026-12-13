@@ -132,7 +132,7 @@ const FACES: Record<string, FaceBy> = {
   "ny-gongxi": "grin",
   "ny-thumbs": [[1, "wink"], [3, "grin"], [5, "wink"], [7, "grin"]],
   "ny-come-go": [[1, "smile"], [5, "smug"]],
-  "ny-mahjong": [[1, "focus"], [7, "laugh"]],
+  "ny-mahjong": [[1, "focus"], [5, "laugh"]],
   "ny-swagger": "smug",
   "ny-shout": "laugh",
   "ny-zhaocai": "grin",

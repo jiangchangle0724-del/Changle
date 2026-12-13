@@ -965,31 +965,30 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [4, 4, "收回", "Back"],
       [5, 8, "再来一遍：右、收、左、收", "Again: right, back, left, back"],
     ],
-    tip: ["笑着给大家点赞！", "Smile and give everyone a thumbs-up!"],
+    tip: ["笑着给大家点赞！坐着的话不用迈步，只左右伸手", "Smile and give everyone a thumbs-up! Sitting down, no steps: just the hands, one side then the other"],
   },
   "ny-come-go": {
     ready: ["双脚站稳，双手放在胸前", "Feet steady, hands in front of your chest"],
     counts: [
       [1, 4, "「请过来」：双手手心朝上往前伸，再往怀里招，一拍伸一拍招，两次", "'请过来' (come on in): hands out in front, palms up, then beckon them in to you: out, in, out, in"],
-      [5, 8, "「请走开」：头扭向一边，双手手心朝外往两边一推，收回，再推一次", "'请走开' (go away): turn your head away and push both hands out to the sides, palms out; in, and push again"],
+      [5, 8, "「请走开」：头偏向一边，双手手心朝外往两边推开，收回，再推一次", "'请走开' (go away): head turned away, push both hands out to the sides, palms out; in, and push again"],
     ],
     tip: ["好运请过来，霉运请走开：前四拍热情，后四拍嫌弃", "Welcome the good luck in, shoo the bad luck away: warm for four beats, snooty for four"],
   },
   "ny-mahjong": {
     ready: ["身体微微前倾，双手手心朝下放在腰前，像放在麻将桌上", "Lean in a little, hands flat at your waist, palms down, as if on a mahjong table"],
     counts: [
-      [1, 6, "搓麻将：双手平着在桌上画圈，一拍一圈，两只手反方向转", "Shuffle the tiles: circle your flat hands on the table, a circle a beat, the hands going opposite ways"],
-      [7, 7, "「胡了！」双手一下举过头顶", "'胡了!' (I win!): both hands up over your head"],
-      [8, 8, "放回桌上", "Back down to the table"],
+      [1, 4, "搓麻将：双手平着在桌上画圈，一拍一圈，两只手反方向转", "Shuffle the tiles: circle your flat hands on the table, a circle a beat, the hands going opposite ways"],
+      [5, 5, "「胡了！」双手一下举过头顶", "'胡了!' (I win!): both hands up over your head"],
+      [6, 8, "举着手开心地左右晃", "Hands up, swaying happily side to side"],
     ],
-    tip: ["姑奶奶打三十六圈都不累，你也行", "Great-auntie plays 36 rounds without a rest: so can you"],
+    tip: ["坐着的话手在腿上方搓，不用往前趴", "Sitting down, shuffle just above your lap: no need to lean in"],
   },
   "ny-swagger": {
     ready: ["站直，双手握空拳放在身体两边", "Stand tall, loose fists by your sides"],
     counts: [
-      [1, 1, "原地踏一步，右手往后、左手往前大大地摆，肩膀跟着晃", "Step on the spot, swing your right arm back and your left forward, big, the shoulders rolling with them"],
-      [2, 2, "换另一边", "Swap"],
-      [3, 8, "一拍一换，大摇大摆，越神气越好", "Swap on every beat: swagger, the prouder the better"],
+      [1, 2, "原地踏步，两只手一前一后大大地摆，肩膀跟着晃", "Step on the spot, arms swinging big, one forward and one back, shoulders rolling with them"],
+      [3, 8, "一拍一换，越神气越好", "Swap on every beat: the prouder the better"],
     ],
     tip: ["坐着就只摆手和肩膀", "Sitting down, just swing your arms and shoulders"],
   },
@@ -1033,12 +1032,12 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [4, 4, "「咚！」双手一起敲下去，身体往下一蹲", "BOOM: both down together, dipping your knees"],
       [5, 8, "再来一遍", "Again"],
     ],
-    tip: ["锣鼓一响，新年就到了", "When the drums and gongs sound, the New Year's here"],
+    tip: ["坐着不用蹲，双手往下重重一敲就行", "Sitting down, no dip: just bring both sticks down hard"],
   },
   "ny-scoop": {
     ready: ["双脚分开一点，双手手心朝上", "Feet a little apart, palms up"],
     counts: [
-      [1, 2, "弯下腰，双手在膝盖前面把好运捧起来", "Bend down and scoop up the luck in front of your knees"],
+      [1, 2, "弯腰，双手在膝盖前面捧起好运", "Bend down and scoop up the luck in front of your knees"],
       [3, 4, "捧到胸前", "Lift it to your chest"],
       [5, 6, "举过头顶", "Raise it over your head"],
       [7, 8, "双手往两边打开，把好运撒给大家", "Open your arms out and scatter the luck round everyone"],
@@ -1052,7 +1051,7 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [5, 6, "举着大圆，身体左右摇一摇", "Hold the circle up and sway left and right"],
       [7, 8, "双手收回来抱住自己", "Bring your arms down and give yourself a hug"],
     ],
-    tip: ["一家人团团圆圆，也可以抱抱旁边的人", "A round family all together: or hug the person next to you"],
+    tip: ["抱抱自己；旁边有人的话，也可以轻轻搭一下肩", "Hug yourself; or, if someone's next to you, a gentle arm round their shoulder"],
   },
   "ny-ribbon": {
     ready: ["双手举过头顶，像拿着两条红飘带", "Both hands up over your head, as if holding two red ribbons"],
@@ -1078,6 +1077,7 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [2, 2, "往左摇", "Sway to your left"],
       [3, 8, "一拍一边，接着摇", "Keep swaying, a side a beat"],
     ],
+    tip: ["坐着只摇上半身，胯不动", "Sitting down, sway just your upper body"],
   },
   "ny-knock": {
     ready: ["左手叉腰，右手握拳举在胸前", "Left hand on your hip, right fist up in front of your chest"],
@@ -1094,15 +1094,15 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [1, 1, "右手从碗里夹一个饺子", "Pick a dumpling out of the bowl with your right hand"],
       [2, 2, "送到嘴边，啊呜", "Into your mouth: yum"],
       [3, 4, "再夹一个，再吃", "Another one"],
-      [5, 8, "双手揉揉肚子转圈，头左右晃，美滋滋", "Rub your tummy round and round, head rocking, happy"],
+      [5, 8, "双手在肚子上画圈揉一揉，头左右晃，美滋滋", "Rub your tummy in circles, head rocking, happy"],
     ],
   },
   "ny-toast": {
     ready: ["双手捧着一个杯子，放在胸前", "Hold a cup in both hands in front of your chest"],
     counts: [
-      [1, 1, "举杯往前敬", "Raise it out in front: a toast"],
+      [1, 1, "双手举杯往前敬一下", "Raise it out in front: a toast"],
       [2, 2, "碰一下杯", "Clink"],
-      [3, 3, "送到嘴边，头往后一仰，干了", "To your lips, head back: bottoms up"],
+      [3, 3, "送到嘴边，仰头做出干杯的样子", "To your lips, head back: bottoms up"],
       [4, 4, "放回胸前", "Back to your chest"],
       [5, 8, "再敬一杯", "Another toast"],
     ],
@@ -1118,6 +1118,6 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [4, 4, "收回", "Back"],
       [5, 8, "再来一遍", "Again"],
     ],
-    tip: ["扭秧歌要扭腰，笑得越开心越像", "Yangge is all in the hips: the bigger the smile, the better"],
+    tip: ["扭秧歌要扭腰，笑得越开心越像；坐着不用迈步，只交替举手、扭上半身", "Yangge is all in the hips and the smile; sitting down, no steps: hands up in turn, twisting your upper body"],
   },
 };

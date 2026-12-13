@@ -81,21 +81,24 @@ S["ny-come-go"] = {
 
 const TABLE: Part = P(both(0.14, -0.28, 0.36), palms(0, -1, 0.1), elbows(0.9, -0.4, -0.2), feet(0.14), { pitch: 0.14, cPitch: 0.1, hPitch: 0.12, py: -0.06 });
 const HU: Part = P(both(0.28, 0.5, 0.12), palms(0, 0, 1), elbows(1, 0.1, -0.3), feet(0.14), { hPitch: -0.15, py: 0.01 });
+const huSway = (side: 1 | -1): Part => P(HU, { px: 0.05 * side, roll: -0.05 * side, cRoll: -0.08 * side, hRoll: 0.08 * side });
 S["ny-mahjong"] = {
   len: 8,
   groove: 0.3,
   pose: keys(BASE, 8, [
     [0, TABLE],
-    [5.5, TABLE],
-    [6, HU, "hit"],
-    [7.3, HU],
-    [7.9, TABLE],
+    [3.5, TABLE],
+    [4, HU, "hit"],
+    [5, huSway(1)],
+    [6, huSway(-1)],
+    [7, huSway(1)],
+    [7.7, TABLE],
   ]),
-  // counts 1 to 6: a circle a beat, the hands going round opposite ways
+  // counts 1 to 4: a circle a beat, the hands going round opposite ways; 5 to 8: "胡了!", hands up, happy
   extra: (p, o) => {
     const { q } = at(p);
-    if (q >= 6) return;
-    const amp = 0.09 * Math.min(1, q / 0.5) * Math.min(1, (6 - q) / 0.5);
+    if (q >= 4) return;
+    const amp = 0.09 * Math.min(1, q / 0.5) * Math.min(1, (4 - q) / 0.5);
     const a = TAU * q;
     o.hR = [o.hR[0] + amp * Math.cos(a), o.hR[1], o.hR[2] + amp * Math.sin(a)];
     o.hL = [o.hL[0] - amp * Math.cos(a), o.hL[1], o.hL[2] + amp * Math.sin(a)];

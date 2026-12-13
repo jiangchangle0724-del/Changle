@@ -307,7 +307,7 @@ const HOW: Record<string, [string, string]> = {
   "ny-gongxi": ["右拳包在左掌里，一拍一抖，给前面、右边、左边拜年，再鞠个躬", "Right fist in your left palm, shaken on every beat: a New Year greeting to the front, the right, the left, then a bow"],
   "ny-thumbs": ["往旁边跨一步，竖大拇指往前推，左右换", "Step to the side and push a thumbs-up forward, one side then the other"],
   "ny-come-go": ["双手往怀里招「请过来」，再往外一推「请走开」", "Beckon everyone in, then push the bad luck away"],
-  "ny-mahjong": ["双手平放在桌上画圈搓麻将，再举手「胡了！」", "Shuffle the mahjong tiles round on the table, then hands up: 'I win!'"],
+  "ny-mahjong": ["双手平放在桌上画圈搓麻将，再举手「胡了！」开心地晃", "Shuffle the mahjong tiles round on the table, then hands up, 'I win!', swaying happily"],
   "ny-swagger": ["原地踏步，手臂大大地摆，肩膀晃起来", "Walk on the spot, arms swinging big, shoulders rolling"],
   "ny-shout": ["双手放在嘴边喊，再双拳举过头", "Hands cupped round your mouth, shout, then both fists up"],
   "ny-zhaocai": ["一手捧着聚宝盆，另一只手往外伸、往怀里捞，左右换", "One hand holds the bowl, the other reaches out and scoops the luck in, then swap"],
