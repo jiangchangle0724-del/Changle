@@ -12,7 +12,6 @@
  */
 import { isId } from "../core/ids";
 import type { Ask } from "./door";
-import { pendingOf, type Pending } from "./erase";
 
 /**
  * A device that is signed in, as its owner sees it. `here`: the one asking. `unlocked`: the server counts it as
@@ -34,8 +33,8 @@ export type Kind = (typeof KINDS)[number] | "other";
 export type Line = { at: number; kind: Kind; here: boolean; session: string | null; label: string | null };
 
 export type Trouble = "signed-out" | "busy" | "offline" | "server";
-/** `vault`: the account holds one. `pending`: an erasing of it asked for (erase.ts). */
-export type Listing = { ok: true; devices: Device[]; lines: Line[]; wrong: number; vault: boolean; pending: Pending | null } | { ok: false; why: Trouble };
+/** `vault`: the account holds one. */
+export type Listing = { ok: true; devices: Device[]; lines: Line[]; wrong: number; vault: boolean } | { ok: false; why: Trouble };
 
 /**
  * More than the server ever sends of either (eight sessions; fifty lines, thirty wrong proofs, 240 openings by other
@@ -89,7 +88,7 @@ function readLines(sent: unknown): Line[] | null {
   return lines;
 }
 
-/** The devices, the lines, and the vault's erasing, asked for together. Either all are what they should be, or it is trouble. */
+/** The devices, the lines, and whether a vault is held, asked for together. Either all are what they should be, or it is trouble. */
 export async function listing(ask: Ask): Promise<Listing> {
   const [sessions, events, vault] = await Promise.all([ask("sessions"), ask("events"), ask("vault")]);
   for (const answer of [sessions, events, vault]) if (!answer || answer.status !== 200 || answer.json.ok !== true) return { ok: false, why: troubleOf(answer) };
@@ -97,9 +96,8 @@ export async function listing(ask: Ask): Promise<Listing> {
   const lines = readLines(events!.json.events);
   const wrong = events!.json.wrong;
   const held = vault!.json.vault;
-  const pending = pendingOf(vault!.json.erasing);
-  if (!devices || !lines || !isTime(wrong) || !(held === null || isId(held)) || pending === undefined || (held === null && pending !== null)) return { ok: false, why: "server" };
-  return { ok: true, devices, lines, wrong, vault: held !== null, pending };
+  if (!devices || !lines || !isTime(wrong) || !(held === null || isId(held))) return { ok: false, why: "server" };
+  return { ok: true, devices, lines, wrong, vault: held !== null };
 }
 
 /**

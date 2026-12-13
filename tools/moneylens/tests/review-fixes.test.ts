@@ -1,12 +1,9 @@
-import { askErase } from "../src/server/erase";
-import { request, accountWays } from "./accounthelp";
 /**
  * C14 review (the fixes for the import page's review and the third look at erasing), at 69e78eb1: the reviewer's own
  * tests, not the author's. The reviewer is Claude Sonnet 5.5, a model other than the author's (Claude Opus 5.5), on the
  * owner's word of 28 November 2026 (docs/moneylens/reviews/import-fixes.md says so).
  *
- * The remaining checks cover the object's alarm
- * while the gate keeps the account out (`wakeErase`); the marks of column names (`headerMark`); saving when this
+ * C49 removed the retired waiting-erasure checks. Remaining: column marks (`headerMark`); saving when this
  * device's copy cannot be written; PDF.js's loader, in every order of start, end and "up".
  *
  * Tests marked `todo` show a finding of the review and fail while it stands. The others pin what the review checked and
@@ -21,242 +18,15 @@ import { readAnyCsv, readCsvAs } from "../src/core/anycsv";
 import { headerMark } from "../src/core/marks";
 import type { CsvLayout } from "../src/core/model";
 import { afterSaving } from "../src/app/saving";
-import { act, signEveryoneOut, signIn, wakeErase, type Answer } from "../src/server/account";
-import type { Db } from "../src/server/chunks";
-import { ERASE_DELAY, pendingErase } from "../src/server/erase";
-import { configOf, type Gate } from "../src/server/gate";
-import { hashOf, newToken } from "../src/server/sessions";
-import { packPush } from "../src/server/wire";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
 import { Store, type Cache } from "../src/vault/sync";
-import { sqlite } from "./sqlremote";
 import { testVault } from "./vaulthelp";
-import { workerModule } from "./workermod";
 
 const A = "ureviewfixes1";
 const T0 = Date.UTC(2026, 10, 28, 14, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 const src = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-
-// ---------------------------------------------------------------------------------------------
-// Helpers for the server's side (as the earlier reviews' tests have them; none is the author's)
-// ---------------------------------------------------------------------------------------------
-
-type Store3 = ReturnType<typeof sqlite>;
-
-const askerFor =
-  (db: Store3, hash: string, config = cfg) =>
-  async (action: string, when: number, body: unknown = {}): Promise<Answer> => {
-    const bytes = new TextEncoder().encode(JSON.stringify(body));
-    return await request(db, { account: A, hash, action, body: bytes }, when, config);
-  };
-async function device(db: Store3, at: number, label = "Firefox on Linux") {
-  const hash = (await hashOf(newToken()))!;
-  const session = newId();
-  assert.equal(signIn(db, { account: A, session, hash, label, owner: false }, at, cfg.gate), "ok");
-  return { session, hash, ask: askerFor(db, hash) };
-}
-const count = (db: Store3, table: string): number => Number((db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).all()[0] as { n: number }).n);
-function push(db: Store3, hash: string, vault: string, at: number, fill: number): number {
-  const blobs = Array.from({ length: 3 }, () => new Uint8Array(64).fill(fill));
-  return act(db, { account: A, hash, action: "sync/push", body: packPush(vault, blobs.map((blob) => ({ id: newId(), base: 0, blob }))) }, at, cfg).status;
-}
-/** A vault made by its maker, who then locks it, with chunks in it; a stranger (a session that never opened the vault) asks for it to be erased in seven days. */
-async function asked(db: Store3 = sqlite()) {
-  const maker = await device(db, T0, "Safari on iPhone");
-  const vault = newId();
-  const ways = accountWays();
-  assert.equal((await maker.ask("vault/start", T0 + 1, { vault, ways })).status, 200);
-  assert.equal(push(db, maker.hash, vault, T0 + 2, 0x5a), 200);
-  assert.equal((await maker.ask("vault/lock", T0 + 3)).status, 200);
-  const stranger = await device(db, T0 + 10);
-  askErase(db, vault, stranger.session, T0 + 11);
-  return { db, maker, stranger, vault, ways, due: pendingErase(db)!.due };
-}
-const stands = (db: Store3): { vault: number; chunks: number; erasing: boolean } => ({ vault: count(db, "vault"), chunks: count(db, "chunks"), erasing: pendingErase(db) !== null });
-type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; setAlarm(at: number): Promise<void>; getAlarm(): Promise<number | null> };
-type VaultObject = { fetch(request: Request): Promise<Response>; alarm(): Promise<void> };
-const classes = workerModule() as Promise<{ VaultDO: new (ctx: { storage: Storage }, env: object) => VaultObject }>;
-
-/** The object with a stand-in for the platform's storage (a log of every alarm set), and a setting the test may change as the operator may. */
-async function object() {
-  const { VaultDO } = await classes;
-  const db = sqlite();
-  let current: number | null = null;
-  const alarms: number[] = [];
-  const storage: Storage = { sql: db.sql, transactionSync: (work) => db.atomically(work), deleteAll: async () => undefined, getAlarm: async () => current, setAlarm: async (at) => void (alarms.push(at), (current = at)) };
-  const env: Record<string, string> = { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A };
-  const vaultObject = new VaultDO({ storage }, env);
-  const send = (hash: string, action: string, body: unknown = {}) => {
-    const bytes = new TextEncoder().encode(JSON.stringify(body));
-    return vaultObject.fetch(new Request(`https://vault.internal/${action}`, { method: "POST", headers: { "x-ml-account": A, "x-ml-hash": hash, "Content-Length": String(bytes.length) }, body: bytes }));
-  };
-  return { db, env, send, alarms, alarm: () => current, fire: async () => ((current = null), vaultObject.alarm()) };
-}
-async function withClock<T>(clock: { at: number }, work: () => Promise<T>): Promise<T> {
-  const real = Date.now;
-  Date.now = () => clock.at;
-  try {
-    return await work();
-  } finally {
-    Date.now = real;
-  }
-}
-
-test("wakeErase and the door agree: for every setting and account the alarm keeps the account out exactly where a request would be turned away (403) before it reaches the vault", async () => {
-  const gates: { name: string; gate: Gate | null; owner: boolean }[] = [
-    { name: "closed", gate: { mode: "closed" }, owner: true },
-    { name: "owner, listed, the account is the owner's", gate: { mode: "owner", accounts: new Set([A]) }, owner: true },
-    { name: "owner, listed, the account is not the owner's", gate: { mode: "owner", accounts: new Set([A]) }, owner: false },
-    { name: "owner, not listed", gate: { mode: "owner", accounts: new Set(["ubbbbbb2"]) }, owner: true },
-    { name: "list, listed", gate: { mode: "list", accounts: new Set([A]) }, owner: false },
-    { name: "list, not listed", gate: { mode: "list", accounts: new Set() }, owner: false },
-    { name: "no setting to read", gate: null, owner: true },
-  ];
-  for (const { name, gate, owner } of gates) {
-    const c = await asked();
-    const holder = await device(c.db, c.due - 5000);
-    c.db.raw.prepare(`UPDATE account SET owner = ?`).run(owner ? 1 : 0);
-    const door = gate === null ? 403 : (await askerFor(c.db, holder.hash, { ...cfg, gate })("vault", c.due + 1)).status;
-    // a fresh copy of the same state for the alarm (the request above may have erased the vault when it was let in)
-    const d = await asked();
-    d.db.raw.prepare(`UPDATE account SET owner = ?`).run(owner ? 1 : 0);
-    const next = wakeErase(d.db, d.due + 1, gate);
-    if (door === 403) assert.deepEqual([next, stands(d.db).vault], [d.due + 1 + HOUR, 1], `${name}: a request is turned away; the alarm must keep out`);
-    else assert.deepEqual([next, stands(d.db).vault], [null, 0], `${name}: a request is let in; the alarm erases`);
-  }
-});
-
-test("while the gate keeps the account out: one write an hour, no line in the events, the alarm set once an hour and never set again once nothing is pending", async () => {
-  const c = await asked();
-  const shut: Gate = { mode: "closed" };
-  const events = count(c.db, "events");
-  let at = c.due + 1;
-  let wakes = 0;
-  for (; wakes < 48; wakes++) {
-    const next = wakeErase(c.db, at, shut);
-    assert.equal(next, at + HOUR);
-    at = next!;
-  }
-  assert.equal(count(c.db, "events"), events, "a line in the events log an hour");
-  assert.equal(pendingErase(c.db)!.due, at - HOUR + ERASE_DELAY);
-  // let in again within the hour: nothing is erased before the due time, and (since the fix of finding 1) the object
-  // goes on waking every hour to look at the gate, until the due time
-  const back = wakeErase(c.db, at, cfg.gate);
-  assert.equal(back, at + HOUR);
-  assert.equal(stands(c.db).vault, 1);
-  assert.equal(wakeErase(c.db, at - 2 * HOUR + ERASE_DELAY, cfg.gate), at - HOUR + ERASE_DELAY);
-  // called off: the alarm that was set wakes once more, and sets nothing
-  const holder = await device(c.db, at + 1, "Safari on iPhone");
-  assert.equal((await holder.ask("vault/open", at + 2, { vault: c.vault })).status, 200);
-  assert.equal((await holder.ask("vault/erase-cancel", at + 3, { vault: c.vault })).status, 200);
-  assert.equal(wakeErase(c.db, back!, shut), null);
-});
-
-test("an account whose own row is missing is treated as kept out: with an erasing pending, the alarm wakes every hour for good and the vault is never erased (a damaged database only: nothing here deletes the row)", async () => {
-  const c = await asked();
-  c.db.raw.prepare(`DELETE FROM account`).run();
-  let at = c.due + 1;
-  for (let i = 0; i < 24 * 30; i++) {
-    const next = wakeErase(c.db, at, cfg.gate);
-    assert.equal(next, at + HOUR);
-    at = next!;
-  }
-  assert.equal(stands(c.db).vault, 1);
-});
-
-test("an alarm that is lost or early is harmless: woken before the due time it sets itself for the hour after, or the due time if sooner, and reading the vault sets nothing twice", async () => {
-  const clock = { at: T0 };
-  await withClock(clock, async () => {
-    const o = await object();
-    const maker = await device(o.db, clock.at, "Safari on iPhone");
-    const vault = newId();
-    assert.equal((await maker.ask("vault/start", clock.at, { vault, ways: accountWays() })).status, 200);
-    assert.equal((await o.send(maker.hash, "vault/lock")).status, 200);
-    clock.at += 10;
-    const stranger = await device(o.db, clock.at);
-    askErase(o.db, vault, stranger.session, clock.at);
-  assert.equal((await o.send(stranger.hash, "vault")).status, 200);
-    const due = pendingErase(o.db)!.due;
-    const first = clock.at + HOUR;
-    assert.deepEqual(o.alarms, [first]);
-    // reading the vault again does not set it again (one is set, and sooner)
-    clock.at += 60_000;
-    assert.equal((await o.send(stranger.hash, "vault")).status, 200);
-    assert.deepEqual(o.alarms, [first]);
-    clock.at = due - 3 * 24 * HOUR;
-    await o.fire();
-    assert.deepEqual(o.alarms, [first, clock.at + HOUR]);
-    assert.equal(stands(o.db).vault, 1);
-    // within the hour of the due time, the due time
-    clock.at = due - 1000;
-    await o.fire();
-    assert.deepEqual(o.alarms.at(-1), due);
-  });
-});
-
-test("finding 1 (fixed: the object wakes every hour while an erasing is pending): the gate shut for most of the seven days, and open again before the due time, is seen; the erasing falls due seven days after the gate last kept the account out", async () => {
-  const clock = { at: T0 };
-  await withClock(clock, async () => {
-    const o = await object();
-    const maker = await device(o.db, clock.at, "Safari on iPhone");
-    const vault = newId();
-    assert.equal((await maker.ask("vault/start", clock.at, { vault, ways: accountWays() })).status, 200);
-    assert.equal((await o.send(maker.hash, "vault/lock")).status, 200);
-    clock.at += 10;
-    const stranger = await device(o.db, clock.at);
-    askErase(o.db, vault, stranger.session, clock.at);
-  assert.equal((await o.send(stranger.hash, "vault")).status, 200);
-    const due = pendingErase(o.db)!.due;
-    // the alarms the object sets, fired at their times as the platform does, up to a time
-    const runUntil = async (until: number): Promise<void> => {
-      for (let n = 0; n < 1000; n++) {
-        const at = o.alarm();
-        if (at === null || at > until) break;
-        clock.at = Math.max(clock.at, at);
-        await o.fire();
-      }
-      clock.at = until;
-    };
-    // the operator shuts the gate an hour after the erasing was asked for (he has learned of the stranger) and opens it
-    // again thirty minutes before the due time
-    await runUntil(clock.at + HOUR);
-    o.env.GATE = "closed";
-    assert.equal((await o.send(stranger.hash, "vault")).status, 403);
-    await runUntil(due - 30 * MINUTE);
-    const lastShut = pendingErase(o.db)!.due - ERASE_DELAY;
-    assert.ok(lastShut > due - 30 * MINUTE - HOUR && lastShut <= due - 30 * MINUTE, `last kept out at ${(due - lastShut) / MINUTE} minutes before the due time`);
-    o.env.GATE = "list";
-    // the holder has not yet been to look; the old due time comes, and goes, and the vault stands
-    await runUntil(due + HOUR);
-    assert.equal(stands(o.db).vault, 1, "the vault was erased at the due time: its holder was kept out by the gate for nearly all of the seven days and had thirty minutes");
-    // seven days after the gate last kept the account out, it is erased
-    await runUntil(lastShut + ERASE_DELAY);
-    assert.equal(stands(o.db).vault, 0);
-  });
-});
-
-test("signEveryoneOut holds an erasing as a sign-out does, and brings none nearer or into being", async () => {
-  const c = await asked();
-  const at = c.due - 2 * 24 * HOUR;
-  signEveryoneOut(c.db, at);
-  assert.equal(pendingErase(c.db)!.due, at + ERASE_DELAY);
-  // with no session left to end, nothing is held again
-  signEveryoneOut(c.db, at + HOUR);
-  assert.equal(pendingErase(c.db)!.due, at + ERASE_DELAY);
-  // and with no erasing, none is made
-  const none = sqlite();
-  const maker = await device(none, T0);
-  void maker;
-  signEveryoneOut(none, T0 + 5);
-  assert.equal(pendingErase(none), null);
-});
-
-// ---------------------------------------------------------------------------------------------
-// 3. The marks of column names
-// ---------------------------------------------------------------------------------------------
 
 const HOLDER_CSV = ["Date,Description for Jordan Q Example,Amount", "2026-10-01,Coffee,-4.50", "2026-10-02,Payroll,1200.00", "2026-10-03,Books,-31.25"].join("\n");
 

@@ -7,9 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
-import type { Pending } from "../../../src/app/erase";
 import { t, type Key } from "../i18n";
-import { Head, Note, dateText, named, sentences, useLang } from "./common";
+import { Head, Note, dateText, named, useLang } from "./common";
 import { MARK, Sign, deviceMark } from "./glyphs";
 
 const HAPPENED: Record<Kind, Key> = {
@@ -135,13 +134,6 @@ function OpenedList({ opened }: { opened: readonly Opened[] }) {
   );
 }
 
-/** Who asked for an erasing, in words: this device, one still signed in (its name), or one that has signed out since. */
-function askedBy(pending: Pending, devices: readonly Device[]): string {
-  if (pending.here) return t("whoHere");
-  const found = devices.find((device) => device.id === pending.session);
-  return found ? named(found.label) : pending.session === null ? t("whoOther") : t("onGone");
-}
-
 export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; signedOut: () => void }) {
   useLang();
   const [state, setState] = useState<Listing | null>(null);
@@ -245,16 +237,6 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
     <section class="hero">
       {top}
       <p class="lead">{t("devicesLead")}</p>
-
-      {state.pending && (
-        <section class="panel" aria-labelledby="erasing-title">
-          <h2 class="sub" id="erasing-title">
-            {t("erasingTitle")}
-          </h2>
-          <Note tone="warn">{sentences(t("erasingDue", { due: dateText(state.pending.due) }), t("erasingAsked", { asked: dateText(state.pending.asked), who: askedBy(state.pending, state.devices) }))}</Note>
-          <p class="hint">{sentences(t(state.pending.here ? "erasingOpenHint" : "erasingIfNotYou"), t("erasingHolds"))}</p>
-        </section>
-      )}
 
       {(state.wrong > 0 || wrong.length > 0) && (
         <section class="panel" aria-labelledby="wrong-title">

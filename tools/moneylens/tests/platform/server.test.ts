@@ -501,7 +501,10 @@ test("accountHeld validates notices and never initiates erasure or signs devices
     assert.equal((await beginVault(open, phone.jar, vault)).status, 200);
     const until = Date.now() + 3_600_000;
     assert.equal(await held(account, String(until)), 200);
-    assert.equal((await (await send(open, "/api/vault", "{}", laptop.jar)).json() as { erasing: unknown }).erasing, null);
+    const before = await (await send(open, "/api/vault", "{}", laptop.jar)).json();
+    assert.equal(await held(account, String(until)), 200);
+    assert.deepEqual(await (await send(open, "/api/vault", "{}", laptop.jar)).json(), before);
+    assert.equal(Object.hasOwn(before as object, "erasing"), false);
     // an account never here: done without complaint; what is no account or no time: thrown back, for the caller to try again
     assert.equal(await held("utestnever8", String(until)), 200);
     assert.deepEqual([await held("not an account", String(until)), await held(account, "-1"), await held(account, "soon")], [500, 500, 500]);
@@ -863,7 +866,7 @@ test("D1′ on the platform: account isolation, encrypted storage, restart, eras
     const call = (action: string, jar: Jar, body: unknown = { vault }) => send(run, `/api/${action}`, JSON.stringify(body), jar);
     const unknown = await said(await call("vault/unknown", owner.jar));
     assert.equal(unknown[0], 404);
-    for (const action of ["way", "unlock", "replace", "add", "remove", "erase-later"]) {
+    for (const action of ["way", "unlock", "replace", "add", "remove", "erase-later", "erase-cancel"]) {
       assert.deepEqual(await said(await call("vault/" + action, owner.jar)), unknown, action);
     }
     const legacy = ["passphrase", "recovery"].map((kind) => ({ wrapper: { id: newId(), vault, kind }, params: { kind }, proof: base64url(crypto.getRandomValues(new Uint8Array(32))) }));

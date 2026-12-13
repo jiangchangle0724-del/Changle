@@ -126,14 +126,14 @@ const { key } = await post("vault/open", { vault });  // 200 { key } | 404 no-va
   whatever came after them, the newest 30 wrong proofs, with `wrong`, their number in the last
   day. Read both with `src/app/devices.ts`, which takes them whole or not at all.
 
-Erasing a vault (`vault/erase`, `vault/erase-later`, `vault/erase-cancel`, each naming its vault;
-`src/server/erase.ts`, assessment 1.11): read it with `src/app/erase.ts`. A right proof calls an
-erasing off too. Every request does an erasing that is due before it answers, and the object's
-alarm does it when nobody asks. Erasing goes table by table; anything a new table holds of a vault
-has to be added to `eraseVault` (or `forgetChunks`, `forgetWays`), or it outlives the vault. And
-anything new by which one session can keep another out (a count, a cap, a way to end a session)
-has to put an erasing off with `holdErase`, or someone holding only the mailbox can use it to
-have a vault erased that its owner could not save.
+Erasing an open vault (`vault/erase`, naming its vault; `src/server/erase.ts`, assessment 1.26):
+`src/app/erase.ts` reports the result. It erases immediately, queues a confirmation letter and
+keeps retrying mail the accounts service did not take. The seven-day waiting erasure and its
+cancellation were retired in C49 (merge no earlier than 20 December 2026). The legacy `erasing`
+and `mail_asked` tables remain untouched and unread. `Internal.accountHeld` validates and
+acknowledges the main site's notices without changing anything; the accounts service still calls it.
+Erasing goes table by table: add any new vault data to `eraseVault`, `forgetChunks` or `forgetWays`.
+Deleting a changle.ca account and the weekly sweep still erase its data as before.
 
 The events log: every line is written by `note` (account.ts), which lets go of the lines too old
 and of its own kind's past the 500 (openings: one line for each session, at its latest, and eight
@@ -170,13 +170,13 @@ Cloudflare's types by `src/server/tsconfig.json` (`npm run typecheck` runs both)
 `web/app/` is the app a person sees at money.changle.ca, as far as it goes yet: the door
 (signing in, making a vault, opening it, locking, signing out), the devices that are signed
 in with what has happened on the account, importing a statement (`Import.tsx`), and erasing the
-vault (at once with it open, in seven days without it: `Erase.tsx`). Preact, built by
+vault (at once with it open: `Erase.tsx`). Preact, built by
 `scripts/build-app.mjs` into
 `dist/app`, which the Worker hands out (`src/server/worker.ts`, `page`; `assets` in
 `wrangler.jsonc`). What each step does is `src/app/door.ts`, plain functions over one way of
 asking the server, tested without a page; `src/app/idle.ts` is the fifteen minutes;
 `src/app/devices.ts` reads the list of devices and the events, and says what came of signing a
-device out; `src/app/erase.ts` asks for an erasing, and reads it; `src/app/importing.ts` is what
+device out; `src/app/erase.ts` asks for immediate erasure; `src/app/importing.ts` is what
 the import screen asks of the readers, `src/app/answers.ts` what it asks of the person (the
 questions a file leaves open, the columns the person names), `src/app/saving.ts` what it says
 once a statement is saved and sent, over `src/app/ledger.ts`. Assessments 1.10 to 1.12 have the

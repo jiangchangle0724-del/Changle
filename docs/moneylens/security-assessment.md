@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.41, 12 December 2026. It records the choices the requirements leave to this document
+Version 0.42, 12 December 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -1526,6 +1526,10 @@ device's cache on signing out (it is emptied when the account holds no vault: 1.
 
 ### 1.11 Erasing a vault (VAULT-5, VAULT-7, T-16, T-25)
 
+**C49 update (1.26):** the waiting-erasure design below is historical. Its delay, holds,
+cancellation, alarms and request letters are retired. Immediate erasure and its write-count
+carry remain; the current mail and compatibility-route behavior is specified in 1.26.
+
 `src/server/erase.ts`, with its three actions in `account.ts` and the object's alarm in
 `worker.ts`; `src/app/erase.ts` and `web/app/ui/Erase.tsx` for the app.
 
@@ -2565,6 +2569,41 @@ C39 folded the old `409 old-vault` (1.24) into `409 another-vault`, the answer t
 take as "no way in". A vault without an `account` way, if one existed, could neither be opened (`409`) nor erased from
 the app (erasing needs it open); deleting the changle.ca account would still erase it, and the
 weekly sweep after that. None can be made: `vault/start` takes only the account way.
+
+### 1.26 Waiting erasure retired (card C49)
+
+Written 12 December 2026; **must not merge before 20 December 2026**, and needs Claude's recorded
+non-author review (SEC-9). C39 removed `vault/erase-later` on 12 December: there is no production
+caller of `askErase`. A final unheld seven-day erasure could fall due on 19 December. The card's
+20 December cutoff is the release assumption, not something this branch verifies from live data.
+Earlier holds could have pushed a legacy deadline past that date: C39 preserved holds, and no
+fixed date alone proves those rows are empty. Before merge the reviewer should confirm that no
+legacy request remains pending, or explicitly accept retiring any held request. No real account
+or financial data was read to implement or test this change.
+
+Removed: asking, inspecting, holding, cancelling and settling waiting erasures, their alarm and
+request work, the cancellation action and its daily-count exception, the request letter and its
+quota, and the waiting notices and words on devices and open-vault screens. `vault/erase-cancel`
+answers exactly as an unknown action. `vault` no longer carries an `erasing` field. Historical
+`erase-asked` and `erase-cancelled` events (and old automatic-erasure lines) remain readable.
+
+Kept: opening through the account way, immediate `vault/erase` from an open session, the last
+day's carried write count, account deletion and the weekly sweep. Immediate erasure queues an
+`erased` confirmation in its transaction; the existing item 6 wire fields `asked` and `due` both
+carry the actual erasure time, preserving the service's deduplication key. A mail-queue failure
+never prevents erasure. Delivery is bounded to five seconds per attempt and retried hourly for
+thirty days. Old queued `erased` confirmations keep their original fields; old `asked` letters
+are discarded without reading the waiting-erasure table.
+
+No migration or table drop: legacy `erasing` and `mail_asked` tables remain untouched and unread.
+The service binding `Internal.accountHeld` still validates the account and nonnegative
+safe-integer time, then acknowledges without looking up an object or changing state. Removing
+it is recommended once the accounts chat retires the caller and drains queued `money-held`
+notices; removing it here would make that caller retry forever. No site files are changed.
+
+Tests use invented data: retired cancellation versus an unknown action (including local workerd),
+hold acknowledgements with no object access, unread legacy rows through requests and alarms,
+immediate-erasure mail delivery and retries, daily write accounting, and retained security history.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 
