@@ -128,6 +128,46 @@ after(async () => {
   rmSync(server.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
+test("C57 on the platform: optional answers, replacement, deletion, isolation, invitations and owner-only totals", async () => {
+  const ids = ["utestsurvey1","utestsurvey2"];
+  const run = await start(8857, {GATE:"list",ALLOWED_ACCOUNTS:ids.join(",")});
+  try {
+    const owner=await signInAs(run,ids[0]!,{master:true}), user=await signInAs(run,ids[1]!);
+    const call=(action:string,jar:Jar,body:unknown={})=>send(run,"/api/"+action,JSON.stringify(body),jar);
+    for(const action of ["survey","survey/save","survey/delete","survey/invite"]){
+      assert.deepEqual(await said(await call(action,new Map())),[401,"signed-out"]);
+      assert.deepEqual(await said(await send(run,"/api/"+action,"{}",user.jar,{origin:"https://other.invalid"})),[403,"origin"]);
+    }
+    assert.equal((await beginVault(run,user.jar,newId())).status,200);
+    const readUser=async(imports=0)=>await(await call("survey",user.jar,{imports})).json() as {answers:object;day:string|null;invite:boolean};
+    assert.equal((await readUser(1)).invite,false);assert.equal((await readUser(2)).invite,true);
+    assert.equal((await call("survey/invite",user.jar,{choice:"later"})).status,200);
+    assert.equal((await readUser(2)).invite,false);
+    for(const choice of ["answer","never"]){assert.equal((await call("survey/invite",user.jar,{choice})).status,200);assert.equal((await readUser(100)).invite,false);}
+    assert.equal((await call("survey/save",user.jar,{answers:{age:"25-34",recommend:"10",wants:["ai","other"],other:"Invented platform request"}})).status,200);
+    assert.deepEqual((await readUser()).answers,{age:"25-34",wants:["ai","other"],recommend:"10",other:"Invented platform request"});
+    assert.deepEqual((await(await call("survey",owner.jar)).json() as {answers:object}).answers,{});
+    assert.equal((await call("owner",user.jar)).status,404);
+    type Totals={counts:{question:string;answer:string;n:number}[];answered:Record<string,number>;nps:number|null};
+    const totals=async()=> (await(await call("owner",owner.jar)).json() as {survey:Totals}).survey;
+    let view=await totals();assert.equal(view.answered.age,1);assert.equal(view.answered.gender,0);assert.equal(view.answered.wants,1);assert.equal(view.nps,null,"one answer: no NPS for the owner yet");assert.equal(view.counts.some(c=>c.question==="age"),false,"one answer: no option totals yet (SHOWN_FROM)");assert.ok(view.counts.some(c=>c.question==="other"));
+    assert.equal((await call("survey/save",user.jar,{answers:{age:"35-44",recommend:"3"}})).status,200);
+    view=await totals();assert.equal(view.nps,null);assert.equal(view.answered.recommend,1);assert.equal(view.answered.wants,0);assert.equal(view.counts.some(c=>c.question==="other"),false);
+    assert.equal((await call("survey/save",user.jar,{answers:{recommend:"11"}})).status,400);
+    assert.equal((await call("survey/delete",user.jar)).status,200);
+    assert.equal((await call("survey/delete",user.jar)).status,200);
+    assert.deepEqual((await readUser()).answers,{});assert.equal((await readUser()).day,null);
+    view=await totals();assert.equal(view.nps,null);assert.ok(Object.values(view.answered).every(n=>n===0));assert.deepEqual(view.counts,[]);
+    assert.equal((await call("survey/save",user.jar,{answers:{}})).status,200);assert.deepEqual((await totals()).counts,[]);
+    await call("usage",user.jar,{"survey-done":1});
+    const shown=await(await call("owner",owner.jar)).json() as {usage:{event:string;n:number}[]};
+    assert.equal(shown.usage.find(c=>c.event==="survey-done")?.n,1);
+    assert.equal((await call("survey/save",user.jar,{answers:{city:"burnaby",recommend:"9"}})).status,200);
+    assert.equal((await fetch(`${run.base}/test/gone?id=${ids[1]}`)).status,200);
+    assert.deepEqual((await totals()).counts,[],"account deletion subtracts the last contribution");
+  } finally {await run.stop();rmSync(run.kept,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
+});
+
 test("only the app's page, the security contact, /enter and POST /api answer, with the same headers on everything", async () => {
   const none: Jar = new Map();
   for (const path of ["/index.html", "/index", "/api", "/enterprise", "/enter/", "/.well-known/security.txt/", "/.well-known/", "/API/sessions", "/assets", "/assets/", "/assets/nothing.js", "/assets/fonts", "/assets/..%2findex.html", "/assets/..%2flicences.txt", "/assets//icon.svg", "/assets/icon.svg/", "/licences", "/Licences.txt", "//"])
@@ -957,7 +997,7 @@ test("C56 on the platform: anonymous counts and feedback are session-bound and o
     shown = await read();
     assert.equal(shown.feedback.length, 5);
     assert.equal(shown.feedback.find((row) => row.text === firstText)?.contact, "invented@example.invalid");
-    assert.deepEqual(Object.keys(shown).sort(), ["feedback", "ok", "usage"]);
+    assert.deepEqual(Object.keys(shown).sort(), ["feedback", "ok", "survey", "usage"]);
     for (const row of shown.usage) {
       assert.deepEqual(Object.keys(row).sort(), ["day", "event", "n", "source"]);
       assert.match(row.day, /^\d{4}-\d{2}-\d{2}$/);

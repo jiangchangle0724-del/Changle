@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.43, 13 December 2026 / 版本 0.43，2026 年 12 月 13 日。It records the choices the requirements leave to this document
+Version 0.44, 13 December 2026 / 版本 0.44，2026 年 12 月 13 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -97,6 +97,7 @@ record of what was there and how it was tested.
 Version 0.42 adds both explicit rollback recovery choices (1.26, C50), reviewed under SEC-9 on #1509.
 版本 0.42 加入回退后的两条明确恢复出路（1.26、C50），SEC-9 审查记录在 #1509。
 Version 0.43 adds anonymous usage counts, feedback and the owner page (1.27, C56), reviewed under SEC-9 on #1581.
+Version 0.44 adds the optional survey, personal deletion and aggregate owner totals (1.28, C57). Reviewed under SEC-9 on #1583 (Claude, non-author), with fixes: a count never holds back deletion, the alarm or a save, and the owner sees a question's totals from 5 answers. / 版本 0.44 增加选填问卷、个人删除和后台合计（1.28，C57）；已在 #1583 由 Claude 作为非作者按 SEC-9 审查并修正。
 版本 0.43 加入匿名的功能用量、提意见和后台页（1.27、C56），SEC-9 审查记录在 #1581。
 
 ## 1. The vault
@@ -2657,6 +2658,24 @@ not approval.
 **验证 / Verification.** 单元测试覆盖按日和来源相加、固定名单、上限、每次刷新每个事件一行写入、按月清理及月底边界；平台测试覆盖 Origin、会话、非 owner 拒绝、owner 标记、反馈长度和次数、无保险库数据。浏览器用编造的数据提交意见、隐藏页面发送计数，并在中英文后台看到结果；新截图须逐张查看。所有数据均为编造，合并前须 Claude 作为非作者审查。
 
 Unit tests cover daily/source aggregation, the fixed event list, quotas, one row write per event per flush, retention and month-end boundaries. Platform tests cover Origin/session checks, non-owner refusal, the owner flag, feedback length/caps and exclusion of vault data. The browser check submits invented feedback, flushes counts on hiding and sees the result on the bilingual owner screen; new screenshots must be inspected. Only invented data is used. Claude's independent review remains required before merge.
+
+### 1.28 Optional survey and current-answer totals (C57)
+
+`POST /api/survey`, `survey/save`, `survey/delete` and `survey/invite` follow the existing exact-Origin, gate, body-size and session checks. Only the asking account's VaultDO is read or changed. The four new actions do not change sign-in, keys, encrypted record formats or sync. Saves and invitation changes use the account's existing daily action quota; deletion remains available at that limit. The new fixed usage event is `survey-done`.
+
+Answers are optional, with no initial answer, and stored as plain text with the UTC day answered in the person's `survey` singleton. The introduction explains operator access, totals-only use, deletion, no third-party delivery and the separate future C58 choice. The seven demographic answers can accompany monthly totals only after that later opt-in; C57 sends no spending statistics. Fixed option allowlists, at most three distinct wants and a 100-Unicode-character other line are validated server-side; unknown fields are rejected. Free text is escaped by Preact and the form warns against identifying or financial text. Privacy and data lists the answers, permits editing and deletes them without removing the vault. Delete clears the answer day and removes the corresponding aggregate counts and other line.
+
+The invitation is offered after two imports (a count read locally, never statement contents) or fourteen days after the vault-start event, whichever is earlier. An absent expired start event for an existing vault is treated as older than fourteen days. Answer / No thanks suppress it permanently; Later suppresses it for seven days. Preferences live in VaultDO, across devices, and saving/deleting answers never re-enables the invitation. The survey stays available through More and the desktop rail.
+
+Registry `survey_totals(question, answer, n)` holds marginal counts only, never a response row, account, session, answer day or cross-question demographic grouping. An empty answer string is the internal denominator for a question; wants contributes once to that denominator even when three options were chosen. Skipped / prefer-not-to-say answers contribute nowhere. Other lines are counted by identical text without any person reference. NPS is 100 times (9–10 scores minus 0–6 scores) divided by everyone who gave a score; 7–8 remain in the denominator. No scores returns null. The owner action returns only these totals, and C56's owner/session recheck after its registry RPC still applies. No public route reads the registry.
+
+Personal replacement and its aggregate deltas commit together in VaultDO (`survey_pending`). A new mutation waits if a delta is pending. Each delivery has a random independent id; Registry applies the delta and inserts its receipt atomically. An uncertain RPC reply, duplicate delivery, restart or late replay therefore cannot double count. Receipts retain only that random id, without date, contents or a link between edits, and are retained to reject replays. Before delivery the account alarm is set; an interrupted delivery is retried by the alarm or next authenticated survey request. A survey delivery failure does not block ordinary vault reads or sync. A save/delete response tries the aggregate delivery once and rechecks the session; the answers are saved either way, and a delivery that failed is the alarm's (within the hour). A failed delivery never holds back the alarm's erasing or letters. Account erasure drains pending work and subtracts the current contribution when the registry takes it, then deletes storage either way: deletion never waits on a count (the totals may then keep one stale answer set, without identity). Requests cannot mutate it while erasure runs. A total that would fall below zero is set to zero and logged rather than refusing every later change, so nobody is kept from changing or deleting answers (SEC-9 review, #1583).
+
+Analysis plan: age/work/household/home/city/income/gender describe the audience as separate option counts; wants and its optional text guide feature priorities; price describes stated willingness to pay; recommendation gives a distribution and NPS. Each question displays its own answered denominator. These are self-selected, optional responses, not a representative estimate. The owner page gets a question's option totals, and the NPS, only once 5 people answered it (`forOwner`, `SHOWN_FROM`), because below that a total is a person; how many answered is always shown. Totals seen over time can still show what a newcomer chose, and identifying text can reveal information; C58's minimum-20 spending cohorts are not implemented here. Restoring only one object's database can put personal answers and totals out of step; there is no cross-object restore transaction. Receipts grow with edits (bounded by the existing per-account mutation quota), so their storage needs monitoring.
+
+中文：四个新调用沿用 Origin、闸门、会话和大小限制。明文答案与回答日期只存在自己的 VaultDO；后台只出每题每选项计数、回答人数、NPS 和「其他」文字合计，不存按人排列的答卷。跳题不计数，多选题的回答人数每人只加一。可在隐私页改答或删答；第二次导入或建库满十四天出现邀请，「以后再说」等七天，「填一下」「不了」永久不再提示，更多页仍能进入。随机投递编号与持久待投递项防重复和重试多计，删号时先试着减计数，减不了也照样清库；合计少于 5 人的题，后台只看到回答人数。新数据流须 Claude 在 PR 上完成非作者审查。只恢复一个对象可能使两边计数不一致；随机收据不带答案或身份，保留以拒绝重放，需要监测容量。
+
+Tests use invented answers: validation, skip-all, multiple-choice denominators, replacements, deletion, NPS, replay and pending work, invitation boundaries and choices, Origin/session/isolation/owner restrictions on the platform, and the bilingual browser walk with privacy deletion and owner totals. See the PR for command outputs and inspected screenshots.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

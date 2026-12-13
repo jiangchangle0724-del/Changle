@@ -1,3 +1,4 @@
+import { SurveyPrivacy } from "./Survey";
 import { countUsage } from "./usage";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { consents, type Given } from "../../../src/app/consent";
@@ -46,7 +47,7 @@ export function ExportButtons({ onExport }: { onExport: (kind: ExportKind) => vo
   </>;
 }
 
-export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut }: { vault: OpenVault; ask?: Ask; read?: (document: Document) => void; back: () => void; erase: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, signedOut }: { vault: OpenVault; ask?: Ask; survey?: () => void; read?: (document: Document) => void; back: () => void; erase: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   const lang = useLang();
   /** What the account agreed to, and when (CON-4): read once, for the terms and notices (DOC-5). */
   const [given, setGiven] = useState<Given[]>([]);
@@ -173,6 +174,7 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
   return <Shell back={recoverBusy ? () => undefined : back} heading="privacyTitle">
     {!isDemo() && <SyncLine sync={recoverBusy ? "working" : sync} recovery />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+    {ask && !isDemo() && <SurveyPrivacy ask={ask} signedOut={signedOut} edit={survey} />}
     {problem && <Note tone="error">{t(problem)}</Note>}
     {needsRecovery && <section class="panel privacy-section" aria-labelledby="sync-recovery">
       <h2 class="sub" id="sync-recovery">{t("syncResolve")}</h2>

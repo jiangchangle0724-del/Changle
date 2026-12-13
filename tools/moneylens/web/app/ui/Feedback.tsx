@@ -4,6 +4,8 @@ import { getLang, t, type Key } from "../i18n";
 import { appVersion } from "../legal";
 import { Note, Shell, useLang } from "./common";
 import { countUsage, USAGE_EVENTS, type UsageEvent } from "./usage";
+import { OwnerSurvey } from "./Survey";
+import type { SurveyTotals } from "../../../src/server/survey-schema";
 
 export function Feedback({ ask, back, signedOut }: { ask: Ask; back: () => void; signedOut: () => void }) {
   useLang();
@@ -39,12 +41,12 @@ type Line = { day: string; text: string; contact: string; lang: string; version:
 const EVENT_LABEL: Record<UsageEvent, Key> = {
   "vault-opened": "usageVault", "import-saved": "usageImport", "sort-done": "usageSort", "lines-opened": "usageLines",
   "budget-set": "usageBudget", "goal-set": "usageGoal", "review-opened": "usageReview", "report-opened": "usageReport",
-  "export-done": "usageExport", "feedback-sent": "usageFeedback", signup: "usageSignup",
+  "export-done": "usageExport", "feedback-sent": "usageFeedback", signup: "usageSignup", "survey-done": "usageSurvey",
 };
 
 export function Owner({ ask, back, signedOut }: { ask: Ask; back: () => void; signedOut: () => void }) {
   useLang();
-  const [answer, setAnswer] = useState<{ usage: Usage[]; feedback: Line[] } | null>(null);
+  const [answer, setAnswer] = useState<{ usage: Usage[]; feedback: Line[]; survey?: SurveyTotals } | null>(null);
   const [problem, setProblem] = useState(false);
   const [loading, setLoading] = useState(true);
   const load = async () => {
@@ -53,7 +55,7 @@ export function Owner({ ask, back, signedOut }: { ask: Ask; back: () => void; si
     setLoading(false);
     if (result?.status === 401) return signedOut();
     if (result?.status !== 200 || result.json.ok !== true || !Array.isArray(result.json.usage) || !Array.isArray(result.json.feedback)) return setProblem(true);
-    setAnswer({ usage: result.json.usage as Usage[], feedback: result.json.feedback as Line[] });
+    setAnswer({ usage: result.json.usage as Usage[], feedback: result.json.feedback as Line[], survey: result.json.survey as SurveyTotals | undefined });
   };
   useEffect(() => { void load(); }, [ask]);
   const sources = new Map<string, number>();
@@ -63,6 +65,7 @@ export function Owner({ ask, back, signedOut }: { ask: Ask; back: () => void; si
     <button type="button" class="btn btn-quiet" disabled={loading} onClick={() => void load()}>{t(loading ? "working" : "ownerRefresh")}</button>
     {problem && <Note tone="error">{t("ownerFailed")}</Note>}
     {answer && <>
+      {answer.survey && <OwnerSurvey survey={answer.survey} />}
       <section class="owner-section"><h2 class="sub">{t("ownerUsage")}</h2>
         <div class="table-wrap"><table class="sample owner-table"><thead><tr><th scope="col">{t("ownerEvent")}</th><th scope="col">{t("ownerTotal")}</th></tr></thead>
           <tbody>{USAGE_EVENTS.map((event) => <tr key={event}><th scope="row">{t(EVENT_LABEL[event])}</th><td>{answer.usage.filter((row) => row.event === event).reduce((n, row) => n + row.n, 0)}</td></tr>)}</tbody>

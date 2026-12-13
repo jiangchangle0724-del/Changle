@@ -25,6 +25,8 @@
  * and the token is what is checked (ISO-2).
  */
 import { feedbackOf, signupReady, tidyUsageLimits, takeFeedback, takeUsage, type RegistryWork } from "./usage";
+import { answersOf } from "./survey-schema";
+import { invitationDue, inviteSurvey, saveSurvey, surveyOf } from "./survey";
 import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
@@ -350,7 +352,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number; registry?: RegistryWork };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -420,7 +422,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   return answer;
 }
 
-const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/erase-cancel", "vault/exported"]);
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/erase-cancel", "vault/exported", "survey/save", "survey/invite"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -440,6 +442,30 @@ function countAct(db: Db, now: number): void {
 /** What a request that has a session asks, done (`act`). */
 function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclude<ReturnType<typeof sessionFor>, Answer>): Answer {
   switch (asked.action) {
+    case "survey": {
+      const body = said(asked.body);
+      if (!body || (body.imports !== undefined && (typeof body.imports !== "number" || !Number.isSafeInteger(body.imports) || body.imports < 0))) return no(400, "bad-request");
+      const kept = surveyOf(db);
+      const made = db.sql.exec("SELECT at FROM events WHERE kind = 'vault-started' ORDER BY n DESC LIMIT 1").toArray()[0]?.at;
+      const invite = vaultHeld(db) !== null && invitationDue(typeof made === "number" ? made : 0, Number(body.imports ?? 0), kept.invitation, kept.later, now);
+      return {status: 200, json: {ok: true, answers: kept.answers, day: kept.day, invite}};
+    }
+    case "survey/save": {
+      const body = said(asked.body);
+      const answers = body && Object.keys(body).length === 1 ? answersOf(body.answers) : null;
+      if (!answers) return no(400, "bad-request");
+      if (!saveSurvey(db, answers, now)) return no(503, "try-again");
+      return {status: 200, json: {ok: true}};
+    }
+    case "survey/delete":
+      if (!saveSurvey(db, {}, now, true)) return no(503, "try-again");
+      return {status: 200, json: {ok: true}};
+    case "survey/invite": {
+      const body = said(asked.body);
+      if (!body || Object.keys(body).length !== 1 || (body.choice !== "answer" && body.choice !== "later" && body.choice !== "never")) return no(400, "bad-request");
+      inviteSurvey(db, body.choice, now);
+      return {status: 200, json: {ok: true}};
+    }
     case "usage": {
       const body = said(asked.body);
       if (!body) return no(400, "bad-request");

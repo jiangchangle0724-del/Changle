@@ -1,7 +1,7 @@
 /** C56: anonymous registry rows; quota state never leaves the account database. */
 import type { Db } from "./chunks";
 
-export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup"] as const;
+export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup", "survey-done"] as const;
 export type UsageEvent = typeof USAGE_EVENTS[number];
 export type Usage = { day: string; event: UsageEvent; source: string; n: number };
 export type Feedback = { day: string; text: string; contact: string; lang: "zh" | "en"; version: string };

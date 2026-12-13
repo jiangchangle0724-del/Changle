@@ -61,6 +61,8 @@ import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, 
 import { hashOf, newToken } from "./sessions";
 import { addUsage, addFeedback, ownerView, pruneUsage, type Usage, type Feedback } from "./usage";
 import { HEAD_MAX } from "./wire";
+import { addSurvey, pendingSurvey, saveSurvey, surveyDelivered, surveyTotals, type PendingSurvey } from "./survey";
+import { forOwner } from "./survey-schema";
 
 /** What the accounts service offers MoneyLens (site/worker, the `Handoff` entrypoint; docs/moneylens/accounts-requests.md). */
 type Accounts = {
@@ -344,7 +346,32 @@ export class VaultDO extends DurableObject<Env> {
   /** From `Internal`: the account is gone, and so is everything here. */
   async erase(): Promise<void> {
     this.noticed++;
-    await this.ctx.storage.deleteAll();
+    this.erasingSurvey = true;
+    try {
+      // The survey's totals lose this person's answers first, if the registry takes them now. A deletion is never held
+      // back for a count: should that fail, everything here still goes, and the totals keep one stale answer set (C57
+      // review).
+      const db = dbOf(this.ctx.storage);
+      try {
+        await this.deliverSurvey(db);
+        if (accountOf(db) !== null && saveSurvey(db, {}, Date.now(), true)) await this.deliverSurvey(db);
+      } catch (e) {
+        console.error("moneylens: survey totals not updated before deletion", e instanceof Error ? e.name : typeof e);
+      }
+      await this.ctx.storage.deleteAll();
+    } finally {
+      this.erasingSurvey = false;
+    }
+  }
+  private erasingSurvey = false;
+
+  /** Durable outbox: retries keep exactly the same random delivery id, even after a restart. */
+  private async deliverSurvey(db: Db): Promise<void> {
+    if (accountOf(db) === null) return;
+    const pending = pendingSurvey(db);
+    if (!pending) return;
+    await this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).survey(pending);
+    surveyDelivered(db, pending.id);
   }
 
   /**
@@ -353,6 +380,9 @@ export class VaultDO extends DurableObject<Env> {
    */
   async alarm(): Promise<void> {
     const db = dbOf(this.ctx.storage);
+    // The survey's totals are tried first, but they never hold back the erasing or the letters (C57 review).
+    let surveyLeft = false;
+    try { await this.deliverSurvey(db); } catch { surveyLeft = true; }
     // (while the gate keeps the account out, an erasing is put off rather than done: account.ts, `wakeErase`)
     const next = wakeErase(db, Date.now(), configOf(this.env)?.gate ?? null);
     // set before any letter is sent: a call to the accounts service that hangs cannot cost the erasing its alarm (the
@@ -363,6 +393,14 @@ export class VaultDO extends DurableObject<Env> {
       const again = Date.now() + MAIL_AGAIN;
       if (next === null || again < next) await this.ctx.storage.setAlarm(again);
     }
+    if (surveyLeft) await this.surveyAgain();
+  }
+
+  /** The survey's count left for the registry is tried again within the hour, unless an alarm comes sooner. */
+  private async surveyAgain(): Promise<void> {
+    const again = Date.now() + MAIL_AGAIN;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > again) await this.ctx.storage.setAlarm(again);
   }
 
   /**
@@ -427,11 +465,24 @@ export class VaultDO extends DurableObject<Env> {
           const fits = body.length <= (action === "sync/push" ? PUSH_MAX : action === "feedback" ? 16_384 : SMALL);
           if (!fits) answer = { status: 413, json: { ok: false, why: "too-big" } };
           else {
+            // An optional survey's unavailable registry must not block opening or syncing a vault.
+            // (one left from before goes first; while it can't, a change answers 503 and the alarm keeps trying)
+            if (action === "survey" || action.startsWith("survey/")) await this.deliverSurvey(db).catch(() => this.surveyAgain());
             // (MoneyLens closing: the time everything goes, as the registry has it, is what every signed-in screen is told: ADM-5)
             const told = config.closing !== null && action === "vault" ? { ...config, closing: await this.closingAt(config.closing) } : config;
             const accountKey = await prepareAccountKey(db, { account, action, body }, () => this.serverKey());
             const waited = mailWaiting(db);
-            answer = act(db, { account, hash, action, body, accountKey }, Date.now(), told);
+            answer = this.erasingSurvey ? {status: 503, json: {ok: false, why: "try-again"}} : act(db, { account, hash, action, body, accountKey }, Date.now(), told);
+            if (action === "survey/save" || action === "survey/delete") {
+              // Set before the RPC; a lost response is retried by the alarm and next request.
+              // (the answers are saved either way: a count the registry didn't take is the alarm's to send)
+              if (pendingSurvey(db)) {
+                await this.surveyAgain();
+                await this.deliverSurvey(db).catch(() => undefined);
+              }
+              const checked = sessionFor(db, {account, hash}, Date.now(), (configOf(this.env) ?? told).gate);
+              if ("status" in checked) answer = checked;
+            }
             if (answer.registry) {
               const registry = this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry"));
               const work = answer.registry;
@@ -505,6 +556,7 @@ const SWEEP_AGAIN = 24 * 3_600_000;
 
 /** The accounts that have signed in (registry.ts). One object for all of them, named "registry". */
 export class Registry extends DurableObject<Env> {
+  survey(work: PendingSurvey): void { addSurvey(this.open(), work); }
   /** Internal RPC only: never accepts identifiers, sessions, or financial contents. */
   async usage(rows: Usage[]): Promise<void> {
     addUsage(this.open(), rows);
@@ -520,7 +572,10 @@ export class Registry extends DurableObject<Env> {
     const set = await this.ctx.storage.getAlarm();
     if (set === null || set > wake) await this.ctx.storage.setAlarm(wake);
   }
-  owner(): ReturnType<typeof ownerView> { return ownerView(this.open(), Date.now()); }
+  owner(): ReturnType<typeof ownerView> & { survey: ReturnType<typeof surveyTotals> } {
+    const db = this.open();
+    return {...ownerView(db, Date.now()), survey: forOwner(surveyTotals(db))};
+  }
   /** RPC for vault objects only; never routed by the public Worker or Internal entrypoint. */
   serverKey(): Uint8Array<ArrayBuffer> {
     return serverKey(this.open());

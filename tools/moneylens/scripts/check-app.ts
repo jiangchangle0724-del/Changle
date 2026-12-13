@@ -1992,6 +1992,73 @@ try {
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
 
+  // ---- C57: all questions optional; invented answers, private listing, aggregate owner totals and deletion.
+  await page.locator(".survey-invite").waitFor();
+  await screen(page, "survey-invite-en");
+  await page.locator(".survey-invite").getByRole("button", {name:"Answer",exact:true}).click();
+  await title(page,"Help us improve").waitFor();
+  await page.locator("#survey-age").waitFor();
+  assert.equal(await page.locator("#survey-age").inputValue(),"");
+  assert.equal(await page.locator('input[name="wants"]:checked').count(),0);
+  await screen(page,"survey-en");
+  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await screen(page,"survey-zh");
+  await page.getByRole("button",{name:"English",exact:true}).click();
+  await page.locator("#survey-age").selectOption("25-34");
+  await page.locator("#survey-city").selectOption("vancouver");
+  await page.locator("#survey-recommend").selectOption("10");
+  await page.locator('input[name="wants"][value="ai"]').check();
+  await page.locator('input[name="wants"][value="bank"]').check();
+  await page.locator('input[name="wants"][value="other"]').check();
+  assert.equal(await page.locator('input[name="wants"][value="tax"]').isDisabled(),true);
+  await page.locator("#survey-other").fill("Invented C57 request: clearer help");
+  await page.getByRole("button",{name:"Save answers",exact:true}).click();
+  await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
+  await screen(page,"survey-thanks-en");
+  await place(page,"Privacy and data");
+  await page.locator(".survey-privacy").getByText("25–34",{exact:true}).waitFor();
+  await page.locator(".survey-privacy").getByText("Invented C57 request: clearer help",{exact:true}).waitFor();
+  await screen(page,"survey-privacy-en");
+  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await screen(page,"survey-privacy-zh");
+  await page.getByRole("button",{name:"English",exact:true}).click();
+  await page.getByRole("button",{name:"Change survey answers",exact:true}).click();
+  await title(page,"Help us improve").waitFor();
+  await page.waitForFunction(()=>document.querySelector<HTMLSelectElement>("#survey-age")?.value === "25-34");
+  await page.locator("#survey-age").selectOption("35-44");
+  await page.getByRole("button",{name:"Save answers",exact:true}).click();
+  await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
+  await place(page,"Owner");
+  await title(page,"Owner").waitFor();
+  // (one person answered: the owner sees how many answered, not what; the NPS waits for 5 too)
+  await page.getByText("Shown once 5 people have answered, so no one can be picked out.",{exact:true}).first().waitFor();
+  assert.equal(await page.getByText("NPS (percentage of promoters minus percentage of detractors): 100",{exact:true}).count(),0);
+  await page.getByText("Invented C57 request: clearer help",{exact:true}).waitFor();
+  await screen(page,"survey-owner-en");
+  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await screen(page,"survey-owner-zh");
+  await page.getByRole("button",{name:"English",exact:true}).click();
+  await place(page,"Privacy and data");
+  await page.getByRole("button",{name:"Delete my survey answers",exact:true}).click();
+  await page.getByText("Your survey answers and their owner totals have been deleted.",{exact:true}).waitFor();
+  await screen(page,"survey-deleted-en");
+  const deletedSurvey = await page.evaluate('fetch("/api/owner",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json()).then(j=>j.survey)') as {counts:unknown[];answered:Record<string,number>;nps:number|null};
+  assert.deepEqual(deletedSurvey.counts,[]);
+  assert.ok(Object.values(deletedSurvey.answered).every(n=>n===0));
+  assert.equal(deletedSurvey.nps,null);
+  await place(page,"Help us improve (optional, about 2 minutes)");
+  await title(page,"Help us improve").waitFor();
+  await page.locator("#survey-age").waitFor();
+  assert.equal(await page.locator("#survey-age").inputValue(),"");
+  await page.getByRole("button",{name:"Save answers",exact:true}).click(); // every question skipped
+  await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
+  await place(page,"Privacy and data");
+  await page.getByRole("button",{name:"Delete my survey answers",exact:true}).click();
+  await page.getByText("Your survey answers and their owner totals have been deleted.",{exact:true}).waitFor();
+  await place(page,"Home");
+  assert.equal(await page.locator(".survey-invite").count(),0);
+  console.log("选填问卷：跳题、改答、删除、邀请和后台合计通过 / survey: skipping, editing, deletion, invitation and owner totals passed");
+
   // ---- C56: the operator receives only anonymous counts and text deliberately sent as feedback.
   assert.equal((await page.evaluate(
     'fetch("/api/vault", { method:"POST", headers:{"Content-Type":"application/json"}, body:"{}" }).then(r => r.json())'

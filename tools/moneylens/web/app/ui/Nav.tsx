@@ -84,7 +84,7 @@ function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place
  * `lock` and `signOut` (drawn by its caller, once for each place it is in): at the foot of a computer's rail (a phone
  * reaches them through "more").
  */
-export function Nav({ at, go, places = PLACES, signOut, feedback, owner }: { at: Place; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; feedback?: () => void; owner?: () => void }) {
+export function Nav({ at, go, places = PLACES, signOut, feedback, owner, survey }: { at: Place; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; feedback?: () => void; owner?: () => void; survey?: () => void }) {
   useLang();
   const all = [...places, "more" as const];
   return (
@@ -97,6 +97,7 @@ export function Nav({ at, go, places = PLACES, signOut, feedback, owner }: { at:
         ))}
       </ul>
       {(feedback || owner) && <div class="nav-foot nav-only-rail">
+        {survey && <button type="button" class="link-btn" onClick={survey}>{t("surveyLink")}</button>}
         {feedback && <button type="button" class="link-btn" onClick={feedback}>{t("feedbackTitle")}</button>}
         {owner && <button type="button" class="link-btn" onClick={owner}>{t("ownerTitle")}</button>}
       </div>}
@@ -110,7 +111,7 @@ export function Nav({ at, go, places = PLACES, signOut, feedback, owner }: { at:
 }
 
 /** A phone's "more": the places that are not in its bar, then locking, signing out and erasing. */
-export function More({ back, go, places = PLACES, signOut, erase, feedback, owner }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; erase?: () => void; feedback?: () => void; owner?: () => void }) {
+export function More({ back, go, places = PLACES, signOut, erase, feedback, owner, survey }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; erase?: () => void; feedback?: () => void; owner?: () => void; survey?: () => void }) {
   useLang();
   return (
     <Shell back={back} heading="navMore">
@@ -124,6 +125,7 @@ export function More({ back, go, places = PLACES, signOut, erase, feedback, owne
           ))}
       </ul>
       {(feedback || owner) && <div class="more-ways">
+        {survey && <button type="button" class="btn btn-quiet" onClick={survey}>{t("surveyLink")}</button>}
         {feedback && <button type="button" class="btn btn-quiet" onClick={feedback}>{t("feedbackTitle")}</button>}
         {owner && <button type="button" class="btn btn-quiet" onClick={owner}>{t("ownerTitle")}</button>}
       </div>}
