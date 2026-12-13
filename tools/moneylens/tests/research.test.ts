@@ -182,3 +182,19 @@ test("owner reports recheck the session and owner flag after the registry RPC",a
     const result=await answer;assert.equal(result.status,revokeOwner?404:401);assert.equal((await result.text()).includes("MUST NOT RETURN"),false);
   }
 });
+
+test("after leaving, nothing kept links the person's answers to them; a cell never shown keeps no trace",()=>{
+  const db=sqlite(),ids=Array.from({length:20},()=>newId()),q={dimensions:[],months:12 as const};
+  for(const id of ids)storeResearch(db,id,rows(),NOW);
+  const lone=newId();storeResearch(db,lone,rows(300,{age:"65+",work:"retired"}),NOW);
+  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty').toArray()[0]!.n,0,"nothing shown yet: no change marks");
+  deleteResearch(db,lone);
+  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty').toArray()[0]!.n,0,"the lone person's cell leaves no trace");
+  assert.equal(researchReport(db,q,NOW).figures[0]!.contributors,20);
+  storeResearch(db,ids[0]!,rows(777),NOW);
+  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty WHERE id=?',ids[0]!).toArray()[0]!.n,1,"a shown cell counts the change");
+  deleteResearch(db,ids[0]!);
+  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty WHERE id=?',ids[0]!).toArray()[0]!.n,0,"not under the revoked id");
+  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty').toArray()[0]!.n,1,"still counted once, under a new id");
+  assert.deepEqual(researchReport(db,q,NOW).figures,[],"and the shown cell waits for 20 changes, as before");
+});

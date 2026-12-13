@@ -350,9 +350,6 @@ export class VaultDO extends DurableObject<Env> {
     this.noticed++;
     this.erasingSurvey = true;
     try {
-      // The survey's totals lose this person's answers first, if the registry takes them now. A deletion is never held
-      // back for a count: should that fail, everything here still goes, and the totals keep one stale answer set (C57
-      // review).
       const db = dbOf(this.ctx.storage);
       // Financial contributions must go before their sole deletion link. A failure keeps the link for ARCH-10 retries.
       const link=researchOf(db);
@@ -362,6 +359,9 @@ export class VaultDO extends DurableObject<Env> {
         if(deleted === "late") throw new Error("research deletion not confirmed");
         researchDeleted(db,link.id);
       }
+      // The survey's totals lose this person's answers first, if the registry takes them now. A deletion is never held
+      // back for a count: should that fail, everything here still goes, and the totals keep one stale answer set (C57
+      // review).
       try {
         await this.deliverSurvey(db);
         if (accountOf(db) !== null && saveSurvey(db, {}, Date.now(), true)) await this.deliverSurvey(db);

@@ -44,9 +44,13 @@ function tables(db: Db): void {
   db.sql.exec('CREATE TABLE IF NOT EXISTS research_release (cell TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID');
 }
 const signature = (currency: string, answers: Demographics) => JSON.stringify([currency,...DIMENSIONS.map(d=>answers[d] ?? null)]);
+/** A cell already shown counts who changed since, so its next figure can't be subtracted from the last one. A cell never
+ * shown keeps no trace of who changed: there is nothing to subtract from (C58 review). */
 function dirty(db: Db, cell: string, id: string): void {
+  const shown=db.sql.exec('SELECT cell FROM research_release').toArray().map(r=>String(r.cell)).filter(c=>c.slice(7)===cell);
+  if(!shown.length) return;
   db.sql.exec('INSERT OR IGNORE INTO research_dirty (cell,id) VALUES (?,?)',cell,id);
-  for(const r of db.sql.exec('SELECT cell FROM research_release').toArray()) if(String(r.cell).slice(7)===cell) db.sql.exec("UPDATE research_release SET data = '' WHERE cell = ?",String(r.cell));
+  for(const c of shown) db.sql.exec("UPDATE research_release SET data = '' WHERE cell = ?",c);
 }
 export function storeResearch(db: Db, id: string, rows: ResearchRow[], now: number, revision=0): boolean {
   if (!isId(id)) throw new Error("research id");
@@ -74,7 +78,12 @@ export function deleteResearch(db: Db, id: string): void {
   if (!isId(id)) throw new Error("research id");
   tables(db);
   db.atomically(() => {
-    for (const r of db.sql.exec('SELECT currency,answers FROM research_rows WHERE id = ?',id).toArray()) dirty(db,signature(String(r.currency),JSON.parse(String(r.answers)) as Demographics),id);
+    // Their changes still count toward a shown cell's 20, but under a new random id for each cell: nothing kept here
+    // links their survey answers to the revoked id, or their cells to each other (C58 review).
+    const cells=new Set(db.sql.exec('SELECT cell FROM research_dirty WHERE id = ?',id).toArray().map(r=>String(r.cell)));
+    for (const r of db.sql.exec('SELECT currency,answers FROM research_rows WHERE id = ?',id).toArray()) cells.add(signature(String(r.currency),JSON.parse(String(r.answers)) as Demographics));
+    db.sql.exec('DELETE FROM research_dirty WHERE id = ?',id);
+    for (const cell of cells) dirty(db,cell,newId());
     db.sql.exec('INSERT OR IGNORE INTO research_revoked (id) VALUES (?)',id);
     db.sql.exec('DELETE FROM research_rows WHERE id = ?',id);
     db.sql.exec('DELETE FROM research_versions WHERE id = ?',id);
