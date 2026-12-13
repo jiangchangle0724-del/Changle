@@ -5,7 +5,7 @@
  * off my ledgers). Signed in, the account's photo storage. On the phone that started the ledger, its owner's three: locking it and opening
  * it again, a new invitation, and deleting it for everyone.
  */
-import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, ListX, Lock, LockOpen, LogIn, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
@@ -205,14 +205,21 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
           {/* the owner's two. One tap locks, and the same line opens it again; changing the link is asked about first, on the invitation's own sheet */}
           {owner && made && (
             <>
-              <button type="button" className="split-field split-menu-row" disabled={locking === "busy"} onClick={() => void lock()}>
-                {locked ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />}
-                <strong>{say(lang, locked ? "unlockIt" : "lockIt")}</strong>
-                <span>{say(lang, locked ? "unlockItHint" : "lockItHint")}</span>
+              {/* while the server is asked: says so, with a still mark (nothing here turns), and can't be pressed again */}
+              <button
+                type="button"
+                className={`split-field split-menu-row${locking === "busy" ? " is-busy" : ""}`}
+                disabled={locking === "busy"}
+                aria-busy={locking === "busy" || undefined}
+                onClick={() => void lock()}
+              >
+                {locking === "busy" ? <Hourglass aria-hidden="true" /> : locked ? <LockOpen aria-hidden="true" /> : <Lock aria-hidden="true" />}
+                <strong>{say(lang, locking === "busy" ? (locked ? "unlocking" : "locking") : locked ? "unlockIt" : "lockIt")}</strong>
+                {locking !== "busy" && <span>{say(lang, locked ? "unlockItHint" : "lockItHint")}</span>}
               </button>
               {locking === "failed" && <p className="split-note">{say(lang, locked ? "unlockFailed" : "lockFailed")}</p>}
               <span className="ui-visually-hidden" role="status">
-                {locking === "failed" ? say(lang, locked ? "unlockFailed" : "lockFailed") : ""}
+                {locking === "failed" ? say(lang, locked ? "unlockFailed" : "lockFailed") : locking === "busy" ? say(lang, locked ? "unlocking" : "locking") : ""}
               </span>
               <button
                 type="button"
@@ -233,7 +240,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                     <Button tone="quiet" onClick={() => setErasing(null)}>
                       {say(lang, "keep")}
                     </Button>
-                    <Button tone="danger" disabled={erasing === "busy"} onClick={() => void erase()}>
+                    <Button tone="danger" busy={erasing === "busy"} onClick={() => void erase()}>
                       {say(lang, "eraseYes")}
                     </Button>
                   </div>
@@ -282,7 +289,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
                 <Button tone="quiet" onClick={() => setDeleting(null)}>
                   {say(lang, "keep")}
                 </Button>
-                <Button tone="danger" disabled={deleting === "busy"} onClick={() => void remove()}>
+                <Button tone="danger" busy={deleting === "busy"} onClick={() => void remove()}>
                   {say(lang, mine ? "removeMineYes" : "deleteYes")}
                 </Button>
               </div>

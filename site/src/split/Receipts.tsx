@@ -10,8 +10,8 @@
  * the tip) are recorded as one: the first takes the second in (its total with the tip, both photos),
  * and the second's row says so.
  */
-import { ReceiptText } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ReceiptText, X } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Lang } from "../i18n";
 import { useRates } from "../tools/fx";
 import { Button } from "../ui/Button";
@@ -35,7 +35,8 @@ export const RECEIPTS_MAX = 10;
 const AT_ONCE = 3;
 
 type Row = {
-  status: "sending" | "reading" | "done" | "failed";
+  /** skipped: let go while it was still going or being read, so the others needn't wait for it */
+  status: "sending" | "reading" | "done" | "failed" | "skipped";
   /** the photo's id on the server, once it is there */
   file?: string;
   /** what the reading put in (or a new expense as it starts, when nothing was read), the amount as typed since */
@@ -74,6 +75,24 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
   const ledgerNow = useRef(ledger);
   ledgerNow.current = ledger;
   const put = (n: number, to: Partial<Row>) => setRows((all) => all.map((r, i) => (i === n ? { ...r, ...to } : r)));
+  /**
+   * Skipped: the rows let go while they went or were read. Kept here as well as in the rows, so the
+   * answer that comes late (from inside the sending, a step behind what the screen shows) is known
+   * at once for one no one is waiting for.
+   */
+  const skips = useRef(new Set<number>());
+  const skipped = (n: number) => skips.current.has(n);
+  /** each photo on the server by its row, as soon as it is there (before the screen shows it) */
+  const sentFiles = useRef(new Map<number, string>());
+  const skip = (n: number) => {
+    if (skipped(n)) return;
+    skips.current.add(n);
+    // (its photo, if it got there, goes from the server again now, as a closed batch's does; one
+    // still on its way goes as it gets there)
+    const file = sentFiles.current.get(n);
+    if (file) dropPhoto(ledger.id, file);
+    setRows((all) => all.map((r, i) => (i === n ? { ...r, status: "skipped", file: undefined } : r)));
+  };
   // each time one is read: any row read that looks like one recorded, or like one before it that will
   // be, is left out (its amount emptied), unless its amount was typed; once left out, it stays so
   const mark = (all: Row[]): Row[] => {
@@ -102,15 +121,20 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
       const n = next++;
       if (n >= files.length || gone) return;
       const sent = await sendPhoto(ledger.id, files[n]);
-      if (gone) {
+      if (sent.ok) sentFiles.current.set(n, sent.file);
+      // (closed, or skipped while it went: the photo goes from the server again, as nothing keeps it)
+      if (gone || skipped(n)) {
         if (sent.ok) dropPhoto(ledger.id, sent.file);
-        return;
+        if (gone) return;
+        return one();
       }
       if (!sent.ok) put(n, { status: "failed", trouble: TROUBLE_WORD[sent.trouble] });
       else {
         put(n, { status: "reading", file: sent.file });
         const got = await readPhoto(ledger.id, sent.file);
         if (gone) return;
+        // (skipped while it was read: what was read is dropped; its photo went as it was skipped)
+        if (skipped(n)) return one();
         const filled = got && got !== "off" ? readInto(rowsNow.current[n].draft, got, ledger, ratesNow.current, Date.now()) : null;
         const to: Partial<Row> = filled && got && got !== "off" ? { status: "done", draft: filled, read: true, said: saidOf(filled, localDay(Date.now()), got.time) } : { status: "done" };
         setRows((all) => mark(all.map((r, i) => (i === n ? { ...r, ...to } : r))));
@@ -178,7 +202,9 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
         {rows.map((r, i) => {
           const scanning = r.status === "sending" || r.status === "reading";
           const name =
-            r.status === "sending"
+            r.status === "skipped"
+              ? say(lang, "receiptsSkipped")
+              : r.status === "sending"
               ? say(lang, "photoSending")
               : r.status === "reading"
                 ? say(lang, "receiptsReading")
@@ -196,7 +222,7 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
           const tip = r.draft.tip ? extrasText(toMinor(r.draft.tip, decimalsOf(r.draft.currency)), null, r.draft.currency, lang) : null;
           const about = twinSaid || (noRate ? say(lang, "receiptsNoRate", { currency: r.draft.currency }) : r.read ? [dayLabel(r.draft.date || today, today, lang), tip, r.draft.place].filter(Boolean).join(" · ") : "");
           return (
-            <li key={i} className={`split-batch-row${r.status === "failed" ? " is-off" : ""}`}>
+            <li key={i} className={`split-batch-row${r.status === "failed" || r.status === "skipped" ? " is-off" : ""}`}>
               {/* the photo, with the scan's band over it while it goes and is read */}
               <span className={`split-batch-thumb${scanning ? " is-scanning" : ""}`}>{r.file ? <Thumb ledger={ledger.id} file={r.file} lang={lang} /> : <ReceiptText aria-hidden="true" />}</span>
               <span className="split-batch-what">
@@ -209,13 +235,21 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
                   <input
                     value={r.draft.text}
                     onChange={(e) => put(i, { draft: { ...r.draft, text: asAmountText(e.target.value, decimalsOf(r.draft.currency)) }, touched: true })}
-                    inputMode="decimal"
+                    inputMode={decimalsOf(r.draft.currency) ? "decimal" : "numeric"}
+                    onKeyDown={doneLeaves}
                     enterKeyHint="done"
                     autoComplete="off"
                     placeholder="0"
                     aria-label={`${say(lang, "amount")}: ${name}`}
                   />
                 </label>
+              )}
+              {/* one still going or being read can be let go: the others are recorded without it */}
+              {scanning && (
+                <Button tone="quiet" size="sm" icon={X} onClick={() => skip(i)}>
+                  <span aria-hidden="true">{say(lang, "receiptsSkip")}</span>
+                  <span className="ui-visually-hidden">{say(lang, "receiptsSkipFor", { n: i + 1 })}</span>
+                </Button>
               )}
             </li>
           );
@@ -232,3 +266,8 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
     </div>
   );
 }
+
+/** Enter (the keyboard's 完成) puts the keyboard away; not while an input method is still putting a word together. */
+const doneLeaves = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+};

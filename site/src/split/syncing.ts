@@ -385,7 +385,7 @@ let account: string | null = null;
 export function setAccount(id: string | null) {
   if (id === account) return;
   account = id;
-  if (!id) return;
+  if (!id) return tellMine({ account: null, state: "idle" });
   void syncMine();
   wakeAll();
 }
@@ -397,9 +397,23 @@ let mining: Promise<void> | null = null;
 let mineAgain = false;
 
 /**
+ * How reading the account's ledgers is going, for the list to say so while it has none to show:
+ * for which account; "looking" while it is read the first time, "failed" when that had no answer,
+ * "done" once it was read (and from then on, for that account). ("idle": nobody signed in.) It
+ * only says how the reading goes: what is read, and what is done with it, is as it was.
+ */
+export type MineState = { account: string | null; state: "idle" | "looking" | "failed" | "done" };
+let mineState: MineState = { account: null, state: "idle" };
+function tellMine(next: MineState) {
+  if (next.account === mineState.account && next.state === mineState.state) return;
+  mineState = next;
+  for (const l of listeners) l();
+}
+
+/**
  * The phone's ledgers and the account's, made one. Asked again while it is going on, it goes once
  * more when it is done. Nothing answered: it is left for the next time (两清 opened, the page
- * back in front, signing in).
+ * back in front, signing in), and said (useMine).
  */
 export function syncMine(): Promise<void> {
   if (mining) {
@@ -409,7 +423,14 @@ export function syncMine(): Promise<void> {
   mining = (async () => {
     do {
       mineAgain = false;
-      await mineOnce();
+      const who = account;
+      // (read once for this account, it stays so: going again, as the page comes back to the
+      // front, is the list keeping up, not looking for the first time)
+      const first = !!who && !(mineState.account === who && mineState.state === "done");
+      if (who && first) tellMine({ account: who, state: "looking" });
+      const read = await mineOnce();
+      // (signed out or in as someone else meanwhile: what was found is no one's to say)
+      if (who && account === who && (read || first)) tellMine({ account: who, state: read ? "done" : "failed" });
     } while (mineAgain && account);
   })().finally(() => {
     mining = null;
@@ -417,11 +438,12 @@ export function syncMine(): Promise<void> {
   return mining;
 }
 
-async function mineOnce(): Promise<void> {
+/** One go of syncMine. False when the account's list couldn't be read. */
+async function mineOnce(): Promise<boolean> {
   const who = account;
-  if (!who) return;
+  if (!who) return false;
   const got = await mineNet.list();
-  if (got.status !== 200 || !got.data || account !== who) return;
+  if (got.status !== 200 || !got.data || account !== who) return false;
   const list = got.data;
   const theirs = new Map(list.map((m) => [m.id, m]));
 
@@ -430,7 +452,7 @@ async function mineOnce(): Promise<void> {
   for (const m of [...list].reverse()) {
     if (heldOf(m.id)) continue;
     const read = await net.read(m.id, m.key);
-    if (account !== who) return;
+    if (account !== who) return false;
     if (read.status === 200 && read.data?.ledger.id === m.id) {
       if (!heldOf(m.id)) keepHeld({ ...join(read.data, m.key), ...(m.owner ? { owner: m.owner } : {}), acct: who }, m.me);
     } else if (read.status === 404) {
@@ -442,7 +464,7 @@ async function mineOnce(): Promise<void> {
 
   // What this phone has: its own go to the account, the account's are brought up to date.
   for (const h of everyHeld()) {
-    if (account !== who) return;
+    if (account !== who) return false;
     const id = h.server.id;
     // (another account's are left alone; one not yet made goes to the account as it is made)
     if ((h.acct && h.acct !== who) || !h.made) continue;
@@ -457,6 +479,7 @@ async function mineOnce(): Promise<void> {
     }
     await sameAs(who, h, m);
   }
+  return true;
 }
 
 /** A ledger this phone has goes to the account's list (or brings it up to date there); held as the account's once the server has it. */
@@ -510,3 +533,6 @@ export const syncOf = (id: string): SyncState => running.get(id)?.state ?? IDLE;
 
 /** The same, for a screen: redraws when it changes. */
 export const useSync = (id: string): SyncState => useSyncExternalStore(subscribe, () => syncOf(id));
+
+/** How reading the account's ledgers is going (syncMine), for a screen: redraws when it changes. */
+export const useMine = (): MineState => useSyncExternalStore(subscribe, () => mineState);
