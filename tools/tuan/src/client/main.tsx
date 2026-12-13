@@ -42,6 +42,16 @@ addEventListener("pagereveal", (event: Turn) => {
   pic.style.viewTransitionName = "good-pic";
   void event.viewTransition.finished.finally(() => (pic.style.viewTransitionName = ""));
 });
+// A fold opened by a tap shows what it holds with a short rise (styles.css); one open from the start holds still.
+document.addEventListener(
+  "click",
+  (event) => {
+    const summary = event.target instanceof Element ? event.target.closest("summary") : null;
+    const fold = summary?.parentElement;
+    if (fold instanceof HTMLDetailsElement && fold.firstElementChild === summary) fold.dataset.opened = "";
+  },
+  true,
+);
 // A picture shows once it has come: styles.css fades it in rather than letting it draw in line by
 // line. (A picture's "load" doesn't bubble, so it's caught on its way down.)
 document.addEventListener(
