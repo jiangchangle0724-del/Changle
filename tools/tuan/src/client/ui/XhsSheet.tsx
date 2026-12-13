@@ -9,7 +9,7 @@ import type { PosterParts } from "./poster";
 import { PosterPicture } from "./PosterView";
 import { shopLine, shopParts } from "./ShopPoster";
 
-const words = (): XhsWords => ({
+export const xhsWords = (): XhsWords => ({
   buyTitle: (shop, title) => t("xhsBuyTitle", { shop, title }),
   shopTitle: (city, kind, shop) => city ? t("xhsShopTitle", { city, kind, shop }) : t("xhsShopTitleNoCity", { kind, shop }),
   kindWord,
@@ -92,7 +92,7 @@ export function XhsSheet({ slug, group, onClose }: { slug: string; group?: Group
 
 function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterParts }) {
   const { shop } = page;
-  const [post, setPost] = useState(() => {
+  const [post] = useState(() => {
     const places = "store" in page ? page.store : page;
     const rules = places?.rules ?? [];
     return xhsPost({
@@ -105,7 +105,7 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       pickup: places?.points.map((point) => point.name + " " + point.address) ?? [],
       delivery: rules.filter((rule) => rule.kind === "area").map((rule) => rule.label),
       posts: rules.some((rule) => rule.kind === "post"),
-    }, words());
+    }, xhsWords());
   });
   const link = new URL(parts.link);
   link.searchParams.set("from", "xhs");
@@ -128,6 +128,16 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
   return (
     <div class="stack">
       <PosterPicture name={parts.title} draw={draw} />
+      <XhsFields initial={post} />
+      <CopyButton label={t("copyLink")} text={link.href} icon={<IconLink />} />
+    </div>
+  );
+}
+
+export function XhsFields({ initial }: { initial: { title: string; body: string } }) {
+  const [post, setPost] = useState(initial);
+  return (
+    <>
       <label class="field">
         <span class="field-label xhs-label">{t("xhsTitleLabel")}<span aria-hidden="true">{[...post.title].length}/{XHS_TITLE_MAX}</span></span>
         <input type="text" maxLength={XHS_TITLE_MAX} value={post.title} onInput={(e) => setPost({ ...post, title: e.currentTarget.value })} />
@@ -139,7 +149,6 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       </label>
       <CopyButton label={t("xhsCopyBody")} text={post.body} />
       <p class="hint">{t("xhsHint")}</p>
-      <CopyButton label={t("copyLink")} text={link.href} icon={<IconLink />} />
-    </div>
+    </>
   );
 }

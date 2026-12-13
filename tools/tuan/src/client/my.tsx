@@ -18,6 +18,7 @@ import { My } from "./ui/My";
 import { MyOfferView } from "./ui/MyOffer";
 import { Customers } from "./ui/Customers";
 import { Growth } from "./ui/Growth";
+import { Weekly } from "./ui/Weekly";
 import { Report } from "./ui/Report";
 import { Payments } from "./ui/Payments";
 import { ShopEdit } from "./ui/ShopEdit";
@@ -26,6 +27,7 @@ import { ShopEdit } from "./ui/ShopEdit";
 export function MyPage({ parts, query }: { parts: string[]; query: URLSearchParams }) {
   const [, b, c, d] = parts;
   if (parts.length === 3 && b === "owner" && c === "growth") return <Growth />;
+  if (parts.length === 3 && b === "owner" && c === "weekly") return <Weekly />;
   if (parts.length === 1) return <My />;
   if (parts.length === 2 && b === "apply") return <ApplyPage />;
   if (parts.length === 3 && b === "t" && OFFER_RE.test(c)) return <MyOfferView offerId={c} />;
