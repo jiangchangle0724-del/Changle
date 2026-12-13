@@ -1,0 +1,202 @@
+{
+  "id": "space-221",
+  "v2": true,
+  "tier": 2,
+  "players": [
+    3,
+    4
+  ],
+  "world": "space",
+  "name": {
+    "zh": "舱内掌舵·舱外清障",
+    "en": "Helm and Hull"
+  },
+  "teaches": "chain",
+  "stamina": true,
+  "w": 5000,
+  "h": 4800,
+  "spawn": {
+    "x": 400,
+    "y": 2276
+  },
+  "goal": {
+    "x": 3260,
+    "y": 1200,
+    "w": 180,
+    "h": 200
+  },
+  "rects": [
+    {
+      "x": 180,
+      "y": 2396,
+      "w": 560,
+      "h": 100,
+      "kind": "ground"
+    },
+    {
+      "x": 2700,
+      "y": 2600,
+      "w": 260,
+      "h": 80,
+      "kind": "ground"
+    },
+    {
+      "x": 3000,
+      "y": 2570,
+      "w": 260,
+      "h": 80,
+      "kind": "ground"
+    },
+    {
+      "x": 3260,
+      "y": 1400,
+      "w": 180,
+      "h": 1170,
+      "kind": "wall"
+    }
+  ],
+  "crafts": [
+    {
+      "x": 330,
+      "y": 2300,
+      "w": 400,
+      "h": 100,
+      "mass": 1000,
+      "maxSpeed": 90,
+      "look": "ship",
+      "handles": [
+        {
+          "id": "up",
+          "x": 0,
+          "y": -20,
+          "w": 70,
+          "h": 30,
+          "dir": {
+            "x": 0,
+            "y": -1
+          },
+          "power": 1714,
+          "pair": "right"
+        },
+        {
+          "id": "right",
+          "x": 330,
+          "y": -20,
+          "w": 70,
+          "h": 30,
+          "dir": {
+            "x": 1,
+            "y": 0
+          },
+          "power": 561,
+          "pair": "up"
+        },
+        {
+          "id": "down",
+          "x": 170,
+          "y": -16,
+          "w": 60,
+          "h": 16,
+          "dir": {
+            "x": 0,
+            "y": 1
+          },
+          "power": 1
+        },
+        {
+          "id": "left",
+          "x": -30,
+          "y": 20,
+          "w": 30,
+          "h": 60,
+          "dir": {
+            "x": -1,
+            "y": 0
+          },
+          "power": 400,
+          "pair": "down"
+        }
+      ]
+    }
+  ],
+  "hazards": [
+    {
+      "x": 1050,
+      "y": 2050,
+      "w": 100,
+      "h": 80,
+      "kind": "zap"
+    },
+    {
+      "x": 1700,
+      "y": 2100,
+      "w": 150,
+      "h": 80,
+      "kind": "zap"
+    },
+    {
+      "x": 2100,
+      "y": 2520,
+      "w": 200,
+      "h": 100,
+      "kind": "zap"
+    }
+  ],
+  "checkpoints": [],
+  "levers": [
+    {
+      "x": 850,
+      "y": 2180,
+      "w": 100,
+      "h": 40,
+      "opens": "outer-a"
+    },
+    {
+      "x": 1450,
+      "y": 2170,
+      "w": 100,
+      "h": 40,
+      "opens": "outer-b"
+    }
+  ],
+  "gates": [
+    {
+      "id": "outer-a",
+      "x": 1100,
+      "y": 600,
+      "w": 40,
+      "h": 2000,
+      "move": {
+        "x": 0,
+        "y": 1900
+      },
+      "speed": 6000,
+      "hold": 40,
+      "grab": false
+    },
+    {
+      "id": "outer-b",
+      "x": 1800,
+      "y": 600,
+      "w": 40,
+      "h": 2000,
+      "move": {
+        "x": 0,
+        "y": 1900
+      },
+      "speed": 6000,
+      "hold": 40,
+      "grab": false
+    }
+  ],
+  "deathY": 4500,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/space-221.json",
+  "story": {
+    "zh": "舱里稳住喷口，舱外看准门栓，路过就拉。别让船蹭到电弧，过了两道门再一起爬回指挥塔。",
+    "en": "Keep the thrusters steady inside and reach for the outside latches as you pass. Clear the electric rocks and both hatches, then climb back to the command tower together."
+  }
+}
