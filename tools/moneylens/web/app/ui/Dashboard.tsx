@@ -235,14 +235,11 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
       <WalletArt />
       <p class="hint">{t("dashEmpty")}</p>
       <button type="button" class="btn btn-primary" onClick={importing}>{t("importFirst")}</button>
+      {/* (what it looks like with a statement in it, before bringing one: the demo, made-up figures, in this tab) */}
+      {!isDemo() && <a class="link-btn dashboard-demo" href="/demo">{t("dashSeeDemo")}</a>}
     </div>}
     <div class="dash-main">
       {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} />}
-      {/* (VAULT-5, C26: the quiet reminder to keep an export sits right under the month's card) */}
-      {reminder && <div class="export-reminder" inert={fanned}>
-        <p class="hint">{reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days })}</p>
-        <button type="button" class="btn btn-quiet" onClick={privacy}>{t("exportRemindButton")}</button>
-      </div>}
       {due && review && <WayIn sign={MARK.month} said={t("reviewPrompt", { month: monthName(due) })} why={t("reviewPromptWhy")} go={() => review(due)} inert={fanned} />}
       {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} inert={fanned} />}
       {currencies.map((currency) => <section class="panel dashboard-spend" key={currency} aria-labelledby={`spend-${currency}`} inert={fanned}>
@@ -254,6 +251,11 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <h2 class="sub" id={`pace-${card.currency}`}>{t("paceTitle")}{many ? ` · ${card.currency}` : ""}</h2>
         <Rhythm current={card.current} previous={card.previous} month={month} currency={card.currency} />
       </section>)}
+      {/* (VAULT-5, C26: the quiet reminder to keep an export, one line under what the month says, C54: not before it) */}
+      {reminder && <div class="export-reminder" inert={fanned}>
+        <p class="hint">{reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days })}</p>
+        <button type="button" class="btn btn-quiet" onClick={privacy}>{t("exportRemindButton")}</button>
+      </div>}
     </div>
     <div class="dash-side" inert={fanned}>
       {found.length > 0 && <section class="dashboard-insights" aria-labelledby="dashboard-insights">

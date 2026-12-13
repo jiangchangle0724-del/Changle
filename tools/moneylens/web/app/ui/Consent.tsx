@@ -83,6 +83,16 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
         </ul>
       )}
       <div class="panel consent-boxes">
+        {/* (one box that ticks the others, and unticks them: each below stays its own box, unticked until ticked, and
+            what is agreed to is still recorded one by one, CON-1; it ticks nothing optional, there being none here) */}
+        {needed.length > 1 && (
+          <div class="consent-item consent-all">
+            <label class="check">
+              <input type="checkbox" checked={all} onChange={(event) => { const on = event.currentTarget.checked; setTicked((was) => (on ? [...was.filter((one) => !needed.includes(one)), ...needed] : was.filter((one) => !needed.includes(one)))); }} disabled={busy} />
+              <span>{t("consentAll")}</span>
+            </label>
+          </div>
+        )}
         {needed.map((item) => (
           <div class="consent-item" key={item}>
             <label class="check">
@@ -99,9 +109,12 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
       </div>
       {lang === "zh" && <p class="hint">{t("consentEnglish")}</p>}
       {said && <Note tone="error">{t(said)}</Note>}
-      <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !all}>
-        {t(busy ? "consentWorking" : "consentDo")}
-      </button>
+      {/* (the way on stays in sight while the page scrolls: the reading above is long on a phone) */}
+      <div class="consent-go">
+        <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !all}>
+          {t(busy ? "consentWorking" : "consentDo")}
+        </button>
+      </div>
       <div class="ways-out">
         {needed.includes("eligibility") && (
           <button type="button" class="link-btn" onClick={() => setNotFor(true)} disabled={busy}>
