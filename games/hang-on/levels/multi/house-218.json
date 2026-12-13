@@ -1,0 +1,173 @@
+{
+  "id": "house-218",
+  "v2": true,
+  "world": "house",
+  "tier": 2,
+  "players": [
+    3,
+    4
+  ],
+  "stamina": true,
+  "w": 3500,
+  "h": 5000,
+  "spawn": {
+    "x": 820,
+    "y": 3776
+  },
+  "goal": {
+    "x": 1640,
+    "y": 160,
+    "w": 220,
+    "h": 180
+  },
+  "rects": [
+    {
+      "x": 660,
+      "y": 3800,
+      "w": 240,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1140,
+      "y": 3220,
+      "w": 220,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1140,
+      "y": 3220,
+      "w": 60,
+      "h": 630,
+      "kind": "wall",
+      "material": "wood",
+      "grab": false
+    },
+    {
+      "x": 990,
+      "y": 3730,
+      "w": 80,
+      "h": 20,
+      "until": 1.1,
+      "kind": "step",
+      "material": "wood",
+      "players": [
+        4,
+        4
+      ]
+    },
+    {
+      "x": 1360,
+      "y": 2920,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1400,
+      "y": 2620,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1440,
+      "y": 2320,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1480,
+      "y": 2020,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1520,
+      "y": 1720,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1560,
+      "y": 1420,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1600,
+      "y": 1120,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1640,
+      "y": 820,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1680,
+      "y": 520,
+      "w": 180,
+      "h": 300,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1680,
+      "y": 340,
+      "w": 180,
+      "h": 280,
+      "kind": "wall",
+      "material": "wood"
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 4600,
+  "par": {
+    "seconds": 35,
+    "deathsPerPlayer": 3
+  },
+  "peppers": [
+    {
+      "x": 850,
+      "y": 4050,
+      "w": 330,
+      "h": 240,
+      "charge": 1.5,
+      "power": 10000
+    }
+  ],
+  "name": {
+    "zh": "胡椒喷嚏顶人梯",
+    "en": "Pepper Sneeze Ladder"
+  },
+  "teaches": "chain",
+  "story": {
+    "zh": "把人梯垂进胡椒雾。憋住，松手，一声喷嚏顶上天窗！接稳同伴，再沿阁楼旧木梁轮流向上爬。",
+    "en": "Lower the ladder into the pepper cloud. Hold it, let go, and sneeze the whole chain up to the skylight! Catch your friends, then take turns climbing the old attic rafters."
+  },
+  "replay": "replays/house-218.json",
+  "flag": {
+    "x": 1750,
+    "y": 340
+  }
+}
