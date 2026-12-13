@@ -973,6 +973,7 @@ Where each order's buyer came in from (Steve's "继续，按你推荐的", 2026-
 - **The phone notes it** (`noteEntry`, `keepSource` in `src/client/api.ts`): a visit to the buyers'
   pages that starts on one of them (not come to from another page of the tool) notes its way in for
   the tab (sessionStorage): a poster's code (`?from=poster`, which the posters' QR codes carry), a
+  link from a Xiaohongshu post opened elsewhere (`?from=xhs`, which 发小红书's 复制链接 carries), a
   friend's 拼单 link (`?from=<ref>`), the tool's home, opened in WeChat or Xiaohongshu (their own
   browsers say so in their user agent), or another way; the first that holds. A group buy keeps
   the way it was first come to on this phone (a week), and a new order in it sends that
@@ -1138,6 +1139,24 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   and take its first picture from a frame that shows the tool.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+
+## 发小红书
+
+A group buy or a shop as a Xiaohongshu post, ready to go (Steve's "继续", 2026-12-13; Codex from card
+T9; `src/engine/xhs.ts`, `ui/XhsSheet.tsx`). 发小红书 sits next to 海报 on a group buy's page, in its
+send-on sheet, and on a shop's panel on the merchant's home.
+
+- **The picture**: the poster (`poster.ts`) with `code: false`: no code and no address on it, the
+  foot saying to search the shop's name on 温村好物 Van Finds instead (Xiaohongshu holds back posts that
+  send people elsewhere).
+- **The words** (`xhsPost`): a title that fits Xiaohongshu's 20 characters (the shop and the group buy,
+  else the group buy, else cut with "…"; a shop's says its kind and its first pickup city), and the
+  text: its line, the goods (six, then how many more), when it closes (or 随时都能订), how to get it
+  (pickup by city only, delivery, mail), where to find it, and up to eight tags (its kind, group buys,
+  its cities, 温哥华 大温 温村好物). Only city words come from the places (`citiesOf`: 14 Greater
+  Vancouver cities, English or Chinese, the more particular first); links, domains, emails, phone
+  numbers and WeChat IDs typed into names are taken out (`xhsText`). Both fields can be changed before
+  they're copied, and 复制链接 copies the link with `?from=xhs`.
 
 ## On the home screen
 
