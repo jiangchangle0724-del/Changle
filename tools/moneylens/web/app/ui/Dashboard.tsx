@@ -5,6 +5,7 @@ import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress 
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { insightsOf, type Insight } from "../../../src/app/insights";
 import { overviewData, paceOf, type Flow, type Share } from "../../../src/app/overview";
+import type { SharePick } from "../../../src/app/transactions";
 import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
@@ -137,9 +138,9 @@ function InsightLook({ i, card }: { i: Insight; card: MonthCard | undefined }) {
   }
 }
 
-export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, sort, review }: {
+export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: {
   store: Store | null; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
-  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void;
+  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: SharePick) => void;
 }) {
   useLang();
   // the first time the home is drawn since the page was opened, the wallet comes together; then that is taken away
@@ -185,10 +186,15 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     const start = addMonths(first, n), end = n === 0 ? today : addDays(addMonths(start, 1), -1);
     history[monthOf(start)] = summarize(data.entries, data.kindOf, { from: start, to: end });
   }
-  const shares = (currency: string): Share[] => {
-    const total = totals[currency];
+  // The category list opens the whole month's ledger, including any future-dated lines in an imported statement.
+  // The wallet and pace above still describe spending through today.
+  const monthEnd = addDays(addMonths(first, 1), -1);
+  const monthData = store ? overviewData(store, { from: first, to: monthEnd, asOf: today }) : null;
+  const monthTotals = monthData ? summarize(monthData.entries, monthData.kindOf) : {};
+  const shares = (currency: string, values = totals): Share[] => {
+    const total = values[currency];
     if (!total) return [];
-    return [...Object.entries(total.byCategory).filter(([id]) => data?.kindOf(id) === "expense").map(([category, amount]) => ({ category: category as string | null, amount })), { category: null, amount: total.unsortedOut }]
+    return [...Object.entries(total.byCategory).filter(([id]) => monthData?.kindOf(id) === "expense").map(([category, amount]) => ({ category: category as string | null, amount })), { category: null, amount: total.unsortedOut }]
       .filter((r) => r.amount !== 0).sort((a, b) => b.amount - a.amount || (a.category ?? "").localeCompare(b.category ?? ""));
   };
   const pace = (currency: string, start: Day, end: Day): number[] => {
@@ -240,7 +246,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
       {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} inert={fanned} />}
       {currencies.map((currency) => <section class="panel dashboard-spend" key={currency} aria-labelledby={`spend-${currency}`} inert={fanned}>
         <h2 class="sub" id={`spend-${currency}`}>{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>
-        <Spend rows={shares(currency)} total={totals[currency]?.spending ?? 0} currency={currency} categoryText={categoryText} />
+        <Spend rows={shares(currency, monthTotals)} total={monthTotals[currency]?.spending ?? 0} currency={currency} categoryText={categoryText} open={spent ? (category) => spent({ month, currency, category }) : undefined} />
         <button type="button" class="btn btn-quiet" onClick={overview}>{t("spendAll")}</button>
       </section>)}
       {cards.map((card) => <section class="panel dashboard-pace" key={card.currency} aria-labelledby={`pace-${card.currency}`} inert={fanned}>

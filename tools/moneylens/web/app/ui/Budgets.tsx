@@ -8,22 +8,24 @@ import { accounts, bookOf } from "../../../src/app/ledger";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
-import type { Changed } from "../../../src/app/transactions";
+import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Swatch } from "./glyphs";
 import { BudgetMeter, budgetWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
-export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export type BudgetPosition = { currency: string; category: string | null; value: string; other: boolean };
+
+export function Budgets({ vault, at, remember, spent, back, locked, gone, signedOut }: { vault: OpenVault; at?: BudgetPosition; remember?: (at: BudgetPosition) => void; spent?: (share: SharePick) => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
   const [sync, setSync] = useState<Sync>("working");
-  const [selected, setSelected] = useState("");
-  const [other, setOther] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
-  const [value, setValue] = useState("");
+  const [selected, setSelected] = useState(at?.currency ?? "");
+  const [other, setOther] = useState(at?.other ?? false);
+  const [open, setOpen] = useState<string | null>(at?.category ?? null);
+  const [value, setValue] = useState(at?.value ?? "");
   const [invalid, setInvalid] = useState(false);
   const [failed, setFailed] = useState(false);
   // a wrong amount moves the focus to its field each time (so it is read again), and a closed editor gives it back to its row
@@ -140,6 +142,9 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
     <ul class="list budget-rows">{rows.filter((c) => other || amounts.has(c.id) || averages.has(c.id)).map((c) => {
       const amount = amounts.get(c.id), average = averages.get(c.id), p = where.get(c.id);
       const editing = open === c.id, panel = "budget-" + c.id;
+      const share = { month: monthOf(today), currency, category: c.id };
+      // Budgets stop at today and floor negative spending at zero; the ledger retains the whole month's net.
+      const net = editing && spent ? listed(store, { share, most: 0 }).spent ?? 0 : 0;
       return <li key={c.id}>
         <button type="button" class={p ? `list-item pick budget-row budget-${p.state}` : "list-item pick budget-row"} ref={(el) => { if (el) rowButtons.current.set(c.id, el); else rowButtons.current.delete(c.id); }} aria-expanded={editing} aria-controls={editing ? panel : undefined} onClick={() => {
           setOpen(editing ? null : c.id); setValue(amount === undefined ? "" : toDecimalString(amount, currency)); setInvalid(false); setFailed(false);
@@ -161,6 +166,13 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
             <input id={panel + "-amount"} ref={field} inputMode="decimal" autoComplete="off" value={value} maxLength={40} aria-invalid={invalid} aria-describedby={invalid ? panel + "-error" : undefined} onInput={(e) => { setValue(e.currentTarget.value); setInvalid(false); }} />
             {invalid && <p class="field-error" id={panel + "-error"} role="alert">{t("budgetsInvalid")}</p>}
           </div>
+          {spent && <>
+            <button type="button" class="btn btn-quiet budget-lines" onClick={() => {
+              remember?.({ currency, category: c.id, value, other });
+              spent(share);
+            }}>{t("budgetsLines")}<span>{t("budgetsLinesNet", { amount: amountText(net, currency) })}</span></button>
+            {p && p.spent !== net && <p class="hint">{t("budgetsLinesDifference")}</p>}
+          </>}
           {average !== undefined && <button type="button" class="btn btn-quiet" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
           {failed && <Note tone="error">{t("budgetsFailed")}</Note>}
           <div class="row"><button type="submit" class="btn btn-primary">{t("budgetsSave")}</button>

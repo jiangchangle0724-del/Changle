@@ -11,7 +11,7 @@ import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 
-const PORT = 8802;
+const PORT = Number(process.env.MONEYLENS_TEST_PORT ?? 8802);
 const ACCOUNT = "utestaaaa1";
 // Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
 // went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
@@ -958,6 +958,35 @@ try {
   await dashboardLive(true);
   await screen(page, "home-dashboard-en");
   await page.getByRole("button", { name: "中文", exact: true }).click();
+  // C48: the home's one press opens November's five unsorted lines, with the exact figure on the row.
+  // A statement may already contain later dates of this month: the category row and ledger both count them.
+  await page.clock.setFixedTime(new Date("2026-11-10T12:00:00-08:00"));
+  await place(page, "流水");
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  const homeSpend = page.locator("button.spend-pick");
+  assert.ok((await homeSpend.boundingBox())!.height >= 44);
+  assert.equal(await homeSpend.locator(".share-go").evaluate((el) => getComputedStyle(el).opacity), "1");
+  assert.ok(await homeSpend.getAttribute("aria-describedby"));
+  await homeSpend.press("Enter");
+  await title(page, "流水").waitFor();
+  await page.locator(".ledger-only-amount").getByText("$139.10", { exact: true }).waitFor();
+  assert.equal(await page.locator("#ledger-count").innerText(), "5 笔");
+  await screen(page, "home-category-lines");
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  // The English name and description expose the same action and the same total/count.
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  assert.equal(await homeSpend.getAttribute("aria-pressed"), null);
+  assert.equal(await homeSpend.getAttribute("aria-describedby").then((id) => page.locator('[id="' + id + '"]').innerText()), "See this category's transactions for this month, and change their categories.");
+  await homeSpend.click();
+  await title(page, "Transactions").waitFor();
+  assert.equal(await page.locator(".ledger-only-amount").innerText(), "$139.10");
+  assert.equal(await page.locator("#ledger-count").innerText(), "5 transactions");
+  await page.goBack();
+  await title(page, "Your vault is open").waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
   // ---- C24: budgets. None yet: the dashboard says so and offers to set them.
   const budgetSection = page.locator(".dashboard-budgets");
   await budgetSection.getByText("还没有预算。", { exact: true }).waitFor();
@@ -974,6 +1003,39 @@ try {
   assert.equal(await feesRow.getAttribute("aria-expanded"), "true");
   await page.getByRole("button", { name: "用平均值 $1.33", exact: true }).click();
   assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "1.33");
+  // C48: the editor still edits; the separate quiet action opens this month's lines (none for fees in November).
+  await page.getByLabel("手续费和利息每月预算", { exact: true }).fill("2.50");
+  await page.getByRole("button", { name: /^看这个月的每一笔/ }).click();
+  await title(page, "流水").waitFor();
+  assert.equal(await page.locator(".ledger-only-amount").innerText(), "$0.00");
+  assert.equal(await page.locator(".line-head").count(), 0);
+  await page.getByText("这个月这一类没有交易了。", { exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "预算").waitFor();
+  assert.equal(await feesRow.getAttribute("aria-expanded"), "true");
+  assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "2.50", "a draft budget was lost on return");
+  // Positive spending as well: keep an unsaved budget while opening October's one fee and returning.
+  const showBudgetCategories = page.getByRole("button", { name: "显示其他分类", exact: true });
+  if (await showBudgetCategories.count()) await showBudgetCategories.click();
+  await page.clock.setFixedTime(new Date("2026-10-31T12:00:00-07:00"));
+  await page.getByLabel("手续费和利息每月预算", { exact: true }).fill("2.75");
+  await page.locator(".budget-lines").getByText("整月净支出 $4.00", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /^看这个月的每一笔/ }).click();
+  await title(page, "流水").waitFor();
+  await page.locator(".ledger-only").getByText("2026年10月", { exact: true }).waitFor();
+  assert.equal(await page.locator(".ledger-only-amount").innerText(), "$4.00");
+  assert.equal(await page.locator("#ledger-count").innerText(), "1 笔");
+  await screen(page, "budget-category-lines");
+  await page.goBack();
+  await title(page, "预算").waitFor();
+  assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "2.75");
+  await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
+  await page.getByLabel("手续费和利息每月预算", { exact: true }).fill("2.50");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await page.getByRole("button", { name: /^See this month's transactions/ }).waitFor();
+  await screen(page, "budget-edit-en");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page.getByRole("button", { name: "用平均值 $1.33", exact: true }).click();
   await screen(page, "budget-edit");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await feesRow.getByText("每月 $1.33", { exact: true }).waitFor();
@@ -1226,6 +1288,34 @@ try {
   await page.getByRole("heading", { name: "这个月的日子", exact: true }).waitFor();
   assert.equal(await page.locator(".rhythm .is-today").count(), 0, "a month gone by has a day marked as today");
   await page.getByText(/^有 \d+ 天一分没花/).waitFor();
+  // C48: choose another review month before drilling down; return must keep that month.
+  await page.getByLabel("月份", { exact: true }).selectOption("2026-09");
+  const septemberShare = page.locator("button.spend-pick").first();
+  const septemberAmount = (await septemberShare.locator(".spend-amount").innerText()).split(" · ")[0];
+  await septemberShare.press("Enter");
+  await title(page, "流水").waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), septemberAmount);
+  await only.getByText("2026年9月", { exact: true }).waitFor();
+  assert.ok(await page.locator(".line-head").count() > 0);
+  await page.goBack();
+  await title(page, "月度小结").waitFor();
+  assert.equal(await page.getByLabel("月份", { exact: true }).inputValue(), "2026-09", "coming back reset the chosen review month");
+  await page.getByLabel("月份", { exact: true }).selectOption("2026-10");
+  const reviewShare = page.locator("button.spend-pick").first();
+  const reviewAmount = (await reviewShare.locator(".spend-amount").innerText()).split(" · ")[0];
+  const reviewCategory = await reviewShare.locator(".spend-name").innerText();
+  await reviewShare.click();
+  await title(page, "流水").waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), reviewAmount);
+  await only.getByRole("heading").getByText(reviewCategory, { exact: true }).waitFor();
+  const reviewCount = await page.locator(".line-head").count();
+  assert.ok(reviewCount > 0);
+  assert.equal(await page.locator("#ledger-count").innerText(), `${reviewCount} 笔`);
+  await only.getByText("2026年10月", { exact: true }).waitFor();
+  await screen(page, "review-category-lines");
+  await page.goBack();
+  await title(page, "月度小结").waitFor();
+  assert.equal(await page.getByLabel("月份", { exact: true }).inputValue(), "2026-10");
   await screen(page, "review");
   await page.getByRole("button", { name: "好了", exact: true }).click();
   await title(page, "看板").waitFor();
