@@ -99,7 +99,8 @@ const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.pos
 /** One category's part of a month's money in one currency. Without kind, it is spending, as before. */
 export type SharePick = { month: string; currency: string; category: string | null; kind?: "income" };
 /** The merchant used by overviewData/findRecurring, across all months in one currency. */
-export type MerchantPick = { merchant: string; currency: string };
+/** A merchant's lines in one currency: every month, or only `month`'s (C55, from the overview's top merchants). */
+export type MerchantPick = { merchant: string; currency: string; month?: string };
 export type LinePick = SharePick | MerchantPick;
 
 /**
@@ -133,7 +134,7 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
     found = found.filter((t) => {
       const account = kept.get(t.account)!;
       // Open accounts only. Kept category lines stay in their month and currency; merchant lines span every month.
-      const within = !account.closed && account.currency === share.currency && ("merchant" in share || monthOf(t.posted) === share.month);
+      const within = !account.closed && account.currency === share.currency && (share.month === undefined || monthOf(t.posted) === share.month);
       const classified = within ? classify(t, book) : null;
       const counted = classified
         ? "merchant" in share

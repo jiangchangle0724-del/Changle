@@ -1388,6 +1388,9 @@ label.btn {
 .dashboard { gap: var(--gap-section); }
 .dashboard-month { gap: var(--space-3); }
 /* the quiet line that reminds the person to keep an export (VAULT-5), and its button */
+/* (C55: a merchant's name wraps in its own column and the amount keeps to the right, however long the name is) */
+.merchant-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--space-3); }
+.merchant-words > :last-child { white-space: nowrap; text-align: end; }
 /* (the bank's own download, step by step, under the picker) */
 .drop-help { margin-top: var(--space-3); text-align: start; }
 .drop-help-steps { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding-inline-start: var(--space-6); line-height: var(--leading); }

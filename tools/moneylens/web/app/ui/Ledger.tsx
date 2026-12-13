@@ -194,7 +194,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const merchantLines = (row: Shown): (() => void) | undefined => {
     const merchant = lineMerchant(row.txn, row.classified);
     return spent && row.txn.pair === undefined && kindOf.get(row.classified.category ?? "") !== "transfer" &&
-      !(only && "merchant" in only && fold(only.merchant) === fold(merchant) && only.currency === row.account.currency)
+      !(only && "merchant" in only && only.month === undefined && fold(only.merchant) === fold(merchant) && only.currency === row.account.currency)
       ? () => spent({ merchant, currency: row.account.currency }) : undefined;
   };
   // what went out on a day: its lines that took money out, moves between the person's own accounts left out, when they are all in one currency
@@ -211,7 +211,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {only && <section class="panel ledger-only" aria-labelledby="ledger-only">
-        <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? shownName(only.merchant, getLang(), own) : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
+        <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? <><span>{shownName(only.merchant, getLang(), own)}</span>{only.month && <span class="ledger-only-month">{monthText(only.month)}</span>}</> : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
         <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
         <p class="hint">{"merchant" in only && <>{t("ledgerCharges", { n: shown.total })} · </>}{t("ledgerShareHint")}</p>
         <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.({ filter, search, most: PAGE, open: null, entered, moved: [] }))}>{t("ledgerShareAll")}</button>
