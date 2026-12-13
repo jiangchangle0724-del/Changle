@@ -5,7 +5,7 @@ import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
 import { IconOpen, Title, TopBar, useLang } from "./common";
 import { Import } from "./Import";
-import { Ledger } from "./Ledger";
+import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
 import { Sort } from "./Sort";
 import { Review } from "./Review";
 import { Overview } from "./Overview";
@@ -44,19 +44,22 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
   const [reportPosition, setReportPosition] = useState<ReportPosition>();
   useEffect(() => {
-    const changed = (): void => setLaid(laidOf());
+    const changed = (): void => {
+      setLaid(laidOf());
+      if (laidOf() === "ledger") { setShare(history.state?.share ?? null); setLedgerPosition(ledgerPositionIn(history.state)); setAccount(null); setCard(null); }
+    };
     addEventListener("popstate", changed);
     return () => removeEventListener("popstate", changed);
   }, []);
-  const lay = (what: Laid): void => {
-    history.pushState({ moneylensDemo: what, depth: depthOf() + 1 }, "");
+  const lay = (what: Laid, kept?: { share: LinePick }): void => {
+    history.pushState({ moneylensDemo: what, depth: depthOf() + 1, ...kept }, "");
     setLaid(what);
   };
   // (as the app's own: a place takes the place of the screen laid now, and the home goes back over them all)
   const go = (place: Place): void => {
     const depth = depthOf();
     if (place === "home") return depth > 0 ? history.go(-depth) : setLaid(null);
-    if (place === "ledger") (setAccount(null), setCard(null), setShare(null));
+    if (place === "ledger") (setLedgerPosition(undefined), setAccount(null), setCard(null), setShare(null));
     // (a place opened afresh starts afresh, as in the app: only Back finds a screen as it was left)
     if (place === "overview") setOverviewMonth(undefined);
     if (place === "report") setReportPosition(undefined);
@@ -68,7 +71,12 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const moving = (place: Place): void => moveTo(() => go(place));
   const back = (): void => history.back();
   const props = { vault, back, locked: stay, gone: stay, signedOut: stay };
-  const spent = (pick: LinePick): void => moveTo(() => { setAccount(null); setCard(null); setShare(pick); lay("ledger"); });
+  const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition>();
+  const keepLedger = (position: LedgerPosition): void => {
+    setLedgerPosition(position);
+    if (laidOf() === "ledger") history.replaceState({ ...history.state, ledger: position }, "");
+  };
+  const spent = (pick: LinePick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   return <div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar />
     <Nav at={laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
@@ -79,7 +87,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         <a href="https://changle.ca/tools/finance"><span class="wide-only">{t("demoAbout")}</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg></a>
       </aside>
       {laid === "import" ? <Import {...props} ask={noServer} />
-        : laid === "ledger" ? <Ledger {...props} account={account} card={card} share={share} all={() => setShare(null)} sort={() => lay("sort")} />
+        : laid === "ledger" ? <Ledger key={JSON.stringify(share)} at={ledgerPosition} remember={keepLedger} spent={spent} {...props} account={account} card={card} share={share} all={(position) => { setLedgerPosition(position); history.replaceState({ ...history.state, share: undefined }, ""); setShare(null); }} sort={() => lay("sort")} />
         : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} at={budgetPosition} remember={setBudgetPosition} spent={spent} />
         : laid === "goals" ? <Goals {...props} />

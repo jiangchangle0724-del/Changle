@@ -3181,6 +3181,10 @@ html.moving-sort::view-transition-new(sort-card) {
   box-shadow: var(--shadow-sheet);
   scroll-snap-align: start;
 }
+.insight-list > li.insight:has(.insight-pick) { padding: 0; }
+.insight-pick { display: grid; gap: var(--space-3); min-height: var(--tap); padding: var(--space-4); height: 100%; }
+.review-changes .insight-pick { padding: 0; }
+.insight-pick > .share-go { justify-self: end; opacity: 1; }
 .insight p {
   margin: 0;
   font-size: var(--text-sm);

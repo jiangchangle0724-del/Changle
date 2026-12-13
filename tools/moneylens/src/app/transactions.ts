@@ -18,7 +18,7 @@ import { add, exponentOf, isMinor, total } from "../core/money";
 import { receivedFrom, spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { fold, tidy } from "../core/text";
-import { overviewData } from "./overview";
+import { lineMerchant } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
@@ -106,7 +106,7 @@ export type LinePick = SharePick | MerchantPick;
  * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
  * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
  * and how many there are in all. `share`: only the lines behind that figure, counted as the overview counts them
- * (`spentOn` or `receivedFrom` for income), or all charges grouped under a merchant by `overviewData`, and their
+ * (`spentOn` or `receivedFrom` for income), or all non-move lines named for a merchant by the overview, and their
  * sum (`spent`, for either kind); `keep`: lines listed
  * even when they no longer count (those the
  * person filed elsewhere while looking, so that nothing they touched jumps away).
@@ -128,17 +128,17 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
     const share = o.share;
     const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
     const kindOf = (id: string) => kinds.get(id);
-    // Use the overview's charge selection itself: aliases, dictionary names, guesses and moves agree with it.
-    const charges = "merchant" in share ? new Map(overviewData(store, { from: "0001-01-01", to: "9999-12-31", asOf: "9999-12-31" },
-      found.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency }))).charges
-      .filter((c) => fold(c.merchant) === fold(share.merchant)).map((c) => [c.id, -c.amount])) : null;
+    const merchant = "merchant" in share ? fold(share.merchant) : null;
     let sum = 0;
     found = found.filter((t) => {
       const account = kept.get(t.account)!;
       // Open accounts only. Kept category lines stay in their month and currency; merchant lines span every month.
       const within = !account.closed && account.currency === share.currency && ("merchant" in share || monthOf(t.posted) === share.month);
-      const counted = within
-        ? "merchant" in share ? charges!.get(t.id) ?? null : (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+      const classified = within ? classify(t, book) : null;
+      const counted = classified
+        ? "merchant" in share
+          ? t.pair === undefined && kindOf(classified.category ?? "") !== "transfer" && fold(lineMerchant(t, classified)) === merchant ? -t.amount : null
+          : (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classified.category, pair: t.pair, splits: t.splits }, share.category, kindOf)
         : null;
       if (counted !== null) sum = add(sum, counted);
       return counted !== null || (within && o.keep?.has(t.id) === true);

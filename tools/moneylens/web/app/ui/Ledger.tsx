@@ -2,7 +2,7 @@
 // its category and where that came from (CLS-2); a category chosen for one with one press (CLS-1), and given back to
 // the rules; a rule made from one, shown first for what it would change, and taken back (UX-6); a note. What it does
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
@@ -10,6 +10,8 @@ import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import { ownNames, shownName } from "../../../src/app/names";
+import { lineMerchant } from "../../../src/app/overview";
+import { fold } from "../../../src/core/text";
 import { tidyName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
@@ -38,25 +40,35 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
   | { kind: "learned"; id: string; was: string | null; now: string; rule: Rule; filed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
+export type LedgerPosition = { filter: string; search: string; most: number; open: string | null; entered: string | null; moved: string[] };
+/** Browser history is input too: accept only the shape this screen keeps. */
+export function ledgerPositionIn(state: unknown): LedgerPosition | undefined {
+  const p = typeof state === "object" && state !== null ? (state as { ledger?: unknown }).ledger : undefined;
+  if (typeof p !== "object" || p === null) return undefined;
+  const v = p as Partial<LedgerPosition>;
+  return typeof v.filter === "string" && typeof v.search === "string" && Number.isSafeInteger(v.most) && v.most! >= PAGE &&
+    (v.open === null || typeof v.open === "string") && (v.entered === null || typeof v.entered === "string") && Array.isArray(v.moved) && v.moved.every((id) => typeof id === "string") ? v as LedgerPosition : undefined;
+}
+
 /**
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
  * income or spending lists (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
  */
-export function Ledger({ vault, account, card = null, share = null, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: LinePick | null; all?: () => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
+export function Ledger({ vault, account, card = null, share = null, at, remember, spent, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: LinePick | null; at?: LedgerPosition; remember?: (position: LedgerPosition) => void; spent?: (pick: LinePick) => void; all?: (position: LedgerPosition) => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
-  const [filter, setFilter] = useState<string>(account ?? "");
+  const [filter, setFilter] = useState<string>(at?.filter ?? account ?? "");
   /** A category-month or a merchant, until the person asks for all transactions. */
   const [only, setOnly] = useState<LinePick | null>(share);
   /** the lines filed elsewhere while only those were shown: they stay in the list (`listed`, `keep`) */
-  const [moved, setMoved] = useState<ReadonlySet<string>>(() => new Set());
+  const [moved, setMoved] = useState<ReadonlySet<string>>(() => new Set(at?.moved));
   /** the name of the account the last one was put into (`AccountTools`), said until the person does something else */
   const [joined, setJoined] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [most, setMost] = useState(PAGE);
-  const [open, setOpen] = useState<string | null>(null);
-  const [entered, setEntered] = useState<string | null>(null);
+  const [search, setSearch] = useState(at?.search ?? "");
+  const [most, setMost] = useState(at?.most ?? PAGE);
+  const [open, setOpen] = useState<string | null>(at?.open ?? null);
+  const [entered, setEntered] = useState<string | null>(at?.entered ?? null);
   const [sync, setSync] = useState<Sync>("working");
   const [undo, setUndo] = useState<Undo | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -91,6 +103,10 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
       setSync(synced === null ? { why: "device" } : pending === 0 ? "done" : synced.ok ? { pending } : synced.why === "offline" ? "offline" : { why: synced.why });
     })();
   };
+
+  useLayoutEffect(() => {
+    remember?.({ filter, search, most, open, entered, moved: [...moved] });
+  }, [filter, search, most, open, entered, moved]);
 
   // This device's copy of the vault, in step with the server first (another device may have brought lines in).
   useEffect(() => {
@@ -175,6 +191,12 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
     at.count++;
   }
   const kindOf = new Map(book.categories.map((c) => [c.id, c.kind]));
+  const merchantLines = (row: Shown): (() => void) | undefined => {
+    const merchant = lineMerchant(row.txn, row.classified);
+    return spent && row.txn.pair === undefined && kindOf.get(row.classified.category ?? "") !== "transfer" &&
+      !(only && "merchant" in only && fold(only.merchant) === fold(merchant) && only.currency === row.account.currency)
+      ? () => spent({ merchant, currency: row.account.currency }) : undefined;
+  };
   // what went out on a day: its lines that took money out, moves between the person's own accounts left out, when they are all in one currency
   const outOn = (rows: Shown[]): string | null => {
     const currencies = new Set(rows.map((r) => r.account.currency));
@@ -192,7 +214,7 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
         <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? shownName(only.merchant, getLang(), own) : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
         <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
         <p class="hint">{"merchant" in only && <>{t("ledgerCharges", { n: shown.total })} · </>}{t("ledgerShareHint")}</p>
-        <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.())}>{t("ledgerShareAll")}</button>
+        <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.({ filter, search, most: PAGE, open: null, entered, moved: [] }))}>{t("ledgerShareAll")}</button>
       </section>}
       <div class="ledger-filters">
       <div class="field">
@@ -277,7 +299,7 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
         </div>
         {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
       </div>}
-      {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={made} /></ul>}
+      {extra && <ul class="list lines"><Line row={extra} merchantLines={merchantLines(extra)} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={made} /></ul>}
       {months.map(({ month, days, count }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub month-head" id={`month-${month}`}>
@@ -298,6 +320,7 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
                     <Line
                       key={row.txn.id}
                       row={row}
+                      merchantLines={merchantLines(row)}
                       all={!filter}
                       open={open === row.txn.id}
                       toggle={() => setOpen(open === row.txn.id ? null : row.txn.id)}
@@ -333,8 +356,9 @@ export function dayName(day: string): string {
 }
 
 /** One transaction: a line that opens to what can be done with it. */
-function Line({ row, all, open, toggle, categoryText, categories, store, own, did, made }: {
+function Line({ row, merchantLines, all, open, toggle, categoryText, categories, store, own, did, made }: {
   row: Shown;
+  merchantLines?: () => void;
   all: boolean;
   open: boolean;
   toggle: () => void;
@@ -385,6 +409,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
         <div class="editor" id={panel}>
           {txn.importId === undefined && <p class="hint">{t("whyEntered")}</p>}
           <p class="hint">{txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store)}</p>
+          {merchantLines && <button type="button" class="btn btn-quiet btn-small" onClick={merchantLines}>{t("ledgerMerchantLines", { merchant: shownName(lineMerchant(txn, classified), getLang(), own) })}</button>}
           <NameLine txn={txn} store={store} did={did} made={made} />
           {!txn.splits?.length && <fieldset class="choices">
             <legend class="field-label">{t("ledgerCategory")}</legend>

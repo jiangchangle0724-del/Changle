@@ -28,7 +28,7 @@ async function fixture() {
   return { store, line };
 }
 
-test("商户名与扣款来源一致 / personal, dictionary and guessed names match the overview's charges", async () => {
+test("商户名与扣款来源一致 / personal, dictionary and guessed merchant lines include money back, with unchanged recurring charges", async () => {
   const { store, line } = await fixture();
   assert.ok(store.add("alias", BOOK, { id: idOf(9), phrase: "INVENTED CLOUD", name: "我的云端", made: 1 }).ok);
   for (const month of ["09", "10", "11"]) {
@@ -36,8 +36,12 @@ test("商户名与扣款来源一致 / personal, dictionary and guessed names ma
   }
   // Another price group, a different account, and much older history still belong to the merchant.
   line("2024-01-02", -700, "NETFLIX", { account: B });
+  const refunds = [
+    line("2026-11-03", 500, "NETFLIX"),
+    line("2026-11-03", 600, "INVENTED CLOUD"),
+    line("2026-11-03", 700, "INVENTED MOON SERVICE"),
+  ];
   const excluded = [
-    line("2026-11-03", 1200, "NETFLIX"),
     line("2026-11-03", -1200, "NETFLIX", { account: USD }),
     line("2026-11-03", -1200, "NETFLIX", { account: CLOSED }),
     line("2026-11-03", -1200, "NETFLIX", { category: "transfer" }),
@@ -53,7 +57,9 @@ test("商户名与扣款来源一致 / personal, dictionary and guessed names ma
   assert.ok(recurring.some((r) => r.merchant === "我的云端"));
   for (const r of recurring) {
     const share: MerchantPick = { merchant: r.merchant.toLowerCase(), currency: r.currency };
-    const expected = charges.filter((c) => c.currency === r.currency && fold(c.merchant) === fold(r.merchant))
+    const refund = refunds[({ Netflix: 0, "我的云端": 1, "INVENTED MOON SERVICE": 2 } as Record<string, number>)[r.merchant]!]!;
+    assert.ok(!charges.some((c) => c.id === refund.id), "findRecurring still receives only charges");
+    const expected = [...charges.filter((c) => c.currency === r.currency && fold(c.merchant) === fold(r.merchant)), refund]
       .sort((a, b) => b.posted.localeCompare(a.posted) || a.id.localeCompare(b.id));
     const found = listed(store, { share });
     assert.deepEqual(found.rows.map((row) => row.txn.id), expected.map((c) => c.id));
@@ -62,7 +68,20 @@ test("商户名与扣款来源一致 / personal, dictionary and guessed names ma
     assert.equal(listed(store, { share, most: 1 }).spent, found.spent);
     for (const t of excluded) assert.ok(!found.rows.some((row) => row.txn.id === t.id));
   }
-  assert.equal(listed(store, { share: { merchant: "Netflix", currency: "CAD" } }).spent, 4300);
+  assert.equal(listed(store, { share: { merchant: "Netflix", currency: "CAD" } }).spent, 3800);
+});
+
+test("非周期商户的退款和零额 / a nonrecurring merchant includes income, split and zero lines, with a negative net", async () => {
+  const { store, line } = await fixture();
+  const older = line("2020-01-02", -200, "INVENTED ONEOFF");
+  const split = line("2026-11-01", -100, "INVENTED ONEOFF", { splits: [{ category: "dining", amount: -50 }, { category: "shopping", amount: -50 }] });
+  const income = line("2026-11-02", 500, "INVENTED ONEOFF", { category: "other-income" });
+  const zero = line("2026-11-03", 0, "INVENTED ONEOFF");
+  line("2026-11-04", 999, "INVENTED ONEOFF", { category: "card-payment" });
+  const found = listed(store, { share: { merchant: "invented oneoff", currency: "CAD" } });
+  assert.deepEqual(found.rows.map((r) => r.txn.id), [zero.id, income.id, split.id, older.id]);
+  assert.equal(found.spent, -200);
+  assert.equal(found.total, 4);
 });
 
 test("改名和改分类后暂留 / renamed and refiled charges stay while only current matches count", async () => {

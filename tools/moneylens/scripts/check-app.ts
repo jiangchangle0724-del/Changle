@@ -1805,6 +1805,39 @@ try {
     await page.getByText("Line entered.", { exact: true }).waitFor();
     await page.getByText("Synced", { exact: true }).waitFor();
   }
+  await page.getByRole("button", { name: "Enter a line", exact: true }).click();
+  await page.locator("#entry-day").fill("2026-11-02");
+  await page.locator("#entry-direction").selectOption("in");
+  await page.locator("#entry-amount").fill("3");
+  await page.locator("#entry-description").fill("NETFLIX");
+  await page.getByRole("button", { name: "Save this line", exact: true }).click();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  // C53: from a searched ledger, a new merchant step has all months and both directions.
+  await page.locator("#ledger-search").fill("NETFLIX");
+  if (await page.locator(".line-head").first().getAttribute("aria-expanded") !== "true") await page.locator(".line-head").first().click();
+  const sourcePanel = await page.locator(".line-head[aria-expanded=true]").getAttribute("aria-controls");
+  const merchantWay = page.getByRole("button", { name: "Every line from Netflix", exact: true });
+  assert.ok((await merchantWay.boundingBox())!.height >= 44);
+  await screen(page, "merchant-action-en");
+  await merchantWay.click();
+  await title(page, "Transactions").waitFor();
+  await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$42.00");
+  assert.equal(await page.locator(".line-head").count(), 5);
+  assert.equal(await page.locator("#ledger-search").inputValue(), "");
+  await page.locator(".line-head").first().click();
+  assert.equal(await page.getByRole("button", { name: "Every line from Netflix", exact: true }).count(), 0);
+  await screen(page, "merchant-lines-en");
+  // Reload on the new step, then Back still restores the source's search and the exact open line.
+  await page.reload();
+  await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "Transactions").waitFor();
+  await page.locator(".line-head[aria-expanded=true]").waitFor();
+  assert.equal(await page.locator(".line-head[aria-expanded=true]").getAttribute("aria-controls"), sourcePanel);
+  assert.equal(await page.locator("#ledger-search").inputValue(), "NETFLIX");
+  assert.equal(await only.count(), 0);
+  await screen(page, "merchant-back-en");
   await place(page, "Overview");
   await title(page, "Overview").waitFor();
   await page.getByLabel("Month", { exact: true }).selectOption("2026-11");
@@ -1818,17 +1851,17 @@ try {
   await recurringButton.press("Enter");
   await title(page, "Transactions").waitFor();
   await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
-  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$45.00");
-  await only.getByText(/4 charges/).waitFor();
-  assert.equal(await page.locator(".line-head").count(), 4);
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$42.00");
+  await only.getByText(/5 transactions/).waitFor();
+  assert.equal(await page.locator(".line-head").count(), 5);
   await page.reload();
   await title(page, "Transactions").waitFor();
   await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
-  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$45.00");
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$42.00");
   await screen(page, "recurring-lines-en");
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await only.getByRole("heading", { name: "网飞", exact: true }).waitFor();
-  await only.getByText(/4 笔扣款/).waitFor();
+  await only.getByText(/5 笔/).waitFor();
   await screen(page, "recurring-lines-zh");
   await page.locator(".line-head").first().click();
   const merchantNaming = page.locator(".editor .name-line");
@@ -1836,9 +1869,9 @@ try {
   await merchantNaming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await merchantNaming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await only.locator(".ledger-only-amount").filter({ hasText: /^\$0\.00$/ }).waitFor();
-  assert.equal(await page.locator(".line-head").count(), 4, "renaming hid the charges being edited");
+  assert.equal(await page.locator(".line-head").count(), 5, "renaming hid the charges being edited");
   await page.getByRole("button", { name: "撤销", exact: true }).click();
-  await only.locator(".ledger-only-amount").filter({ hasText: /^\$45\.00$/ }).waitFor();
+  await only.locator(".ledger-only-amount").filter({ hasText: /^\$42\.00$/ }).waitFor();
   await page.goBack();
   await title(page, "看板").waitFor();
   assert.equal(await page.getByLabel("月份", { exact: true }).inputValue(), "2026-11");
@@ -1870,6 +1903,62 @@ try {
   await until(page, `Math.abs(window.scrollY - ${reportPosition.top}) < 2`, "report vertical scroll restored");
   assert.ok(Math.abs(await page.locator(".report-wrap").first().evaluate((el) => el.scrollLeft) - reportPosition.left) < 2);
   await screen(page, "report-return-2025");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await place(page, "Home");
+  await title(page, "Your vault is open").waitFor();
+
+  // C53: invented category changes open the described month, with a visible chevron and description.
+  await place(page, "Transactions");
+  for (const [day, amount] of [["2026-08-03", "10"], ["2026-09-03", "10"], ["2026-10-03", "400"], ["2026-11-03", "600"]]) {
+    await page.getByRole("button", { name: "Enter a line", exact: true }).click();
+    await page.locator("#entry-day").fill(day!);
+    await page.locator("#entry-direction").selectOption("out");
+    await page.locator("#entry-amount").fill(amount!);
+    await page.locator("#entry-description").fill("INVENTED C53 DINNER");
+    await page.locator("#entry-category").selectOption("dining");
+    await page.getByRole("button", { name: "Save this line", exact: true }).click();
+    await page.getByText("Synced", { exact: true }).waitFor();
+  }
+  await place(page, "Home");
+  await title(page, "Your vault is open").waitFor();
+  const homeChange = page.locator(".dashboard-insights .insight-pick").filter({ hasText: "Eating out" });
+  assert.ok((await homeChange.boundingBox())!.height >= 44);
+  assert.equal(await homeChange.locator(".share-go").evaluate((el) => getComputedStyle(el).opacity), "1");
+  assert.ok(await homeChange.getAttribute("aria-describedby"));
+  await homeChange.scrollIntoViewIfNeeded();
+  await screen(page, "home-change-en");
+  await homeChange.press("Enter");
+  await title(page, "Transactions").waitFor();
+  await only.getByRole("heading").getByText("Eating out", { exact: true }).waitFor();
+  await only.getByText("November 2026", { exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$600.00");
+  await screen(page, "home-change-lines-en");
+  await page.goBack();
+  await title(page, "Your vault is open").waitFor();
+  await place(page, "Overview");
+  await page.getByLabel("Month", { exact: true }).selectOption("2026-10");
+  await page.getByRole("button", { name: "See October in review", exact: true }).click();
+  await title(page, "Month in review").waitFor();
+  const reviewChange = page.locator(".review-changes .insight-pick").filter({ hasText: "Eating out" });
+  assert.ok((await reviewChange.boundingBox())!.height >= 44);
+  assert.equal(await reviewChange.locator(".share-go").evaluate((el) => getComputedStyle(el).opacity), "1");
+  assert.ok(await reviewChange.getAttribute("aria-describedby"));
+  await screen(page, "review-change-en");
+  await reviewChange.click();
+  await title(page, "Transactions").waitFor();
+  await only.getByRole("heading").getByText("Eating out", { exact: true }).waitFor();
+  await only.getByText("October 2026", { exact: true }).waitFor();
+  // The earlier invented cafe line contributes $4.50 alongside the new $400 dinner.
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$404.50");
+  await page.goBack();
+  await title(page, "Month in review").waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await screen(page, "review-change-zh");
+  await page.locator(".review-changes .insight-pick").filter({ hasText: "外食" }).click();
+  await only.getByRole("heading").getByText("外食", { exact: true }).waitFor();
+  await only.getByText("2026年10月", { exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "月度小结").waitFor();
   await page.getByRole("button", { name: "English", exact: true }).click();
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
@@ -2118,6 +2207,8 @@ try {
     await homeAccounts.first().click();
     await title(demo, "流水").waitFor();
     await until(demo, 'document.querySelector("#ledger-account")?.value !== ""', "demo account selected");
+    await demo.locator(".line-head").filter({ hasText: "Demo card payment" }).first().click();
+    assert.equal(await demo.getByRole("button", { name: "这家的每一笔", exact: true }).count(), 0, "a paired move offers no merchant lines");
     await banner();
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
@@ -2132,6 +2223,20 @@ try {
     assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$182.60");
     await banner();
     await screen(demo, "demo-lines");
+    await demo.locator(".line-head").first().click();
+    const demoSource = await demo.locator(".line-head[aria-expanded=true]").getAttribute("aria-controls");
+    const demoSourceCount = await demo.locator(".line-head").count();
+    await demo.getByRole("button", { name: "这家的每一笔", exact: true }).click();
+    await title(demo, "流水").waitFor();
+    await demoOnly.locator(".hint").getByText(/^\d+ 笔 · /).waitFor();
+    assert.equal(await demoOnly.locator(".ledger-only-month").count(), 0);
+    assert.ok(await demo.locator(".line-head").count() > demoSourceCount);
+    await screen(demo, "demo-merchant-lines-zh");
+    await demo.goBack();
+    await demoOnly.getByRole("heading").getByText("买菜", { exact: true }).waitFor();
+    await demo.locator(".line-head[aria-expanded=true]").waitFor();
+    assert.equal(await demo.locator(".line-head[aria-expanded=true]").getAttribute("aria-controls"), demoSource);
+    assert.equal(await demo.locator(".line-head").count(), demoSourceCount);
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
     assert.equal(demo.url(), ORIGIN + "/demo");
@@ -2147,10 +2252,34 @@ try {
     // (and a merchant that charges again and again, every month of it; Back returns to the overview's month)
     await demo.locator(".recurring-pick").first().click();
     await title(demo, "流水").waitFor();
-    await demo.locator(".ledger-only .hint").getByText(/^\d+ 笔扣款 · /).waitFor();
+    await demo.locator(".ledger-only .hint").getByText(/^\d+ 笔 · /).waitFor();
     await demo.goBack();
     await title(demo, "看板").waitFor();
     await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "the demo overview's month kept");
+    // C53: the demo's home also opens a category change (the invented fixtures have a fall).
+    await place(demo, "首页");
+    await title(demo, "保险库打开了").waitFor();
+    const demoChange = demo.locator(".dashboard-insights .insight-pick").first();
+    await demoChange.waitFor();
+    await demoChange.scrollIntoViewIfNeeded();
+    await screen(demo, "demo-home-change-zh");
+    await demoChange.click();
+    await title(demo, "流水").waitFor();
+    await demoOnly.getByText("2026年11月", { exact: true }).waitFor();
+    await screen(demo, "demo-home-change-lines-zh");
+    await demo.goBack();
+    await title(demo, "保险库打开了").waitFor();
+    await place(demo, "看板");
+    await place(demo, "流水");
+    await demo.getByRole("button", { name: "手记一笔", exact: true }).click();
+    await demo.locator("#entry-day").fill("2026-10-03");
+    await demo.locator("#entry-direction").selectOption("out");
+    await demo.locator("#entry-amount").fill("400");
+    await demo.locator("#entry-description").fill("编造的十月晚餐 · Invented October dinner");
+    await demo.locator("#entry-category").selectOption("dining");
+    await demo.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await demo.getByText("这一笔记好了。", { exact: true }).waitFor();
+    await place(demo, "看板");
     // October told: its cover against September, its budgets as they are set now, what is paid on a schedule
     await demo.getByLabel("月份", { exact: true }).selectOption("2026-10");
     await demo.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
@@ -2160,6 +2289,16 @@ try {
     await demo.getByRole("heading", { name: "定期扣的钱", exact: true }).waitFor();
     await banner();
     await screen(demo, "demo-review");
+    const demoReviewChange = demo.locator(".review-changes .insight-pick").first();
+    await demoReviewChange.waitFor();
+    await screen(demo, "demo-review-change-zh");
+    await demoReviewChange.click();
+    await title(demo, "流水").waitFor();
+    await demoOnly.getByText("2026年10月", { exact: true }).waitFor();
+    assert.ok(await demo.locator(".line-head").count() > 0);
+    await demo.goBack();
+    await title(demo, "月度小结").waitFor();
+    assert.equal(await demo.getByLabel("月份", { exact: true }).inputValue(), "2026-10");
     await demo.goBack();
     await title(demo, "看板").waitFor();
     // C31: the demo's report, a layer of its own; its year-old line makes a second year to choose
@@ -2269,7 +2408,7 @@ try {
     await banner();
     await demo.goBack();
     await place(demo, "隐私和数据");
-    await demoCount("交易").getByText(String(beforeSample + 1), { exact: true }).waitFor(); // the original copy is back
+    await demoCount("交易").getByText(String(beforeSample), { exact: true }).waitFor(); // the original duplicate is back, and the added C53 dinner is gone
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");
     assert.deepEqual(await demo.evaluate("demoIdb"), { opens: 0, writes: 0 });

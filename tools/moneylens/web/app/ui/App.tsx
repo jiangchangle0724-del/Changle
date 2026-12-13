@@ -21,7 +21,7 @@ import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice } from "./Erase";
 import { ClosingNoNew, ClosingNotice } from "./Closing";
 import { Import } from "./Import";
-import { Ledger } from "./Ledger";
+import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
 import { Sort } from "./Sort";
 import { Review } from "./Review";
 import { Overview } from "./Overview";
@@ -189,8 +189,13 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
     if (laidOf(history.state) === "report") history.replaceState({ ...(history.state as object), report: position }, "");
   };
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
+  const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition | undefined>(() => ledgerPositionIn(history.state));
+  const keepLedger = (position: LedgerPosition): void => {
+    setLedgerPosition(position);
+    if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), ledger: position }, "");
+  };
   const spent = (share: LinePick): void => moveTo(() => {
-    setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
+    setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   });
   const lay = useCallback((what: Laid, kept?: { share?: LinePick; month?: string }) => {
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
@@ -221,7 +226,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
       else setLaid(null);
       return;
     }
-    if (place === "ledger") (setLedgerAccount(null), setLedgerCard(null), setLedgerShare(null));
+    if (place === "ledger") (setLedgerPosition(undefined), setLedgerAccount(null), setLedgerCard(null), setLedgerShare(null));
     if (place === "overview") setOverviewMonth(undefined);
     if (place === "report") setReportPosition(undefined);
     if (place === "budgets") setBudgetPosition(undefined);
@@ -235,7 +240,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
       const laid = laidOf(event.state);
       setLaid(laid);
       if (laid === "report") setReportPosition(reportIn(event.state));
-      if (laid === "ledger") setLedgerShare(shareIn(event.state));
+      if (laid === "ledger") { setLedgerShare(shareIn(event.state)); setLedgerPosition(ledgerPositionIn(event.state)); setLedgerAccount(null); setLedgerCard(null); }
       const month = laid === "overview" ? monthIn(event.state) : undefined;
       if (month !== undefined) setOverviewMonth(month);
     };
@@ -277,7 +282,8 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
         {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} all={() => {
+        {over === "ledger" && view.at === "open" && <Ledger key={JSON.stringify(ledgerShare)} at={ledgerPosition} remember={keepLedger} spent={spent} vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} all={(position) => {
+          setLedgerPosition(position);
           // (all the lines again: a page loaded again on this step shows them all too)
           if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), share: undefined }, "");
           setLedgerShare(null);

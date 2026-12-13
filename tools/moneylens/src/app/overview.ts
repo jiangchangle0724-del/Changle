@@ -1,6 +1,6 @@
 /** Read-only descriptions of the person's past, in each account's own currency (ACC-4, ACC-6). */
 import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
-import { classify, guessMerchant, type CategoryKind } from "../core/classify";
+import { classify, guessMerchant, type CategoryKind, type Classified } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import { add, total } from "../core/money";
 import { findRecurring, type Charge, type Recurring } from "../core/recurring";
@@ -62,6 +62,9 @@ export function overviewOf(store: Store, o: { month?: string; today: Day }): Ove
   return { months, month, asOf, currencies };
 }
 
+/** The merchant the overview names: the person's name, the dictionary's, or the same guess for either direction. */
+export const lineMerchant = (txn: Pick<Txn, "description">, classified: Classified): string => classified.merchant ?? guessMerchant(txn.description);
+
 /** Shared read-only classification; summarize remains the authority for splits, moves and refunds. */
 export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day }, source?: readonly { txn: Txn; currency: string }[]) {
   if (!source) {
@@ -79,7 +82,7 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day },
     const classified = classify(txn, book);
     entries.push({ posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
     if (txn.posted <= o.asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer") {
-      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: classified.merchant ?? guessMerchant(txn.description) });
+      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified) });
     }
   }
   return { entries, charges, kindOf };
