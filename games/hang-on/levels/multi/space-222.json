@@ -184,8 +184,8 @@
   },
   "teaches": "throw",
   "story": {
-    "zh": "先把接应的人送过真空带，让他倒挂在右舱口。其余人轮流跳上斜弹板，抓住队友伸出的手，再一起爬到逃生舱。",
-    "en": "Send a receiver across the vacuum and hang beneath the right hatch. Take turns on the angled spring board, catch the receiver’s hand, and climb together to the escape pod."
+    "zh": "先送队友到舱口接应，轮流踩弹板飞过去，抓住手一起进舱",
+    "en": "Send a catcher across first, then bounce off the spring board one by one into their hands."
   },
   "bouncers": [
     {

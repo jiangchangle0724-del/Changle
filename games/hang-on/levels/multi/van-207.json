@@ -125,8 +125,8 @@
   },
   "teaches": "chain",
   "story": {
-    "zh": "两座结霜码头之间没有落脚处。先把两个人甩向高处的海鸥，下面的人反抓低飞的同伴；扑翅抖手时，轮流接过整条人链。到湾口一起甩上岸，再沿湿滑的阶梯爬到灯塔。",
-    "en": "There is nowhere to land between the frosty docks. Whip the pair onto the high gull, then let the lower friend catch its low-flying partner. Pass the chain between the birds as they flap your hands loose. Leap ashore together, then climb the slippery quay steps to the lighthouse."
+    "zh": "码头间无处落脚，挂上海鸥，被抖下时换手抓另一只，一起甩上岸",
+    "en": "No footholds between the docks: ride the gulls, and when one shakes you off, grab the other."
   },
   "movers": [
     {
