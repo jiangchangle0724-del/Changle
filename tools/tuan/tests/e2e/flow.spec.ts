@@ -654,6 +654,31 @@ test("a long note folds, every item opens its details, the top says how many hav
   await expect(page.locator("#roster")).toBeInViewport();
 });
 
+test("a shop with no cover of its own wears its goods' pictures across the top; its color where there are none", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(page.locator(".cover .store-blank")).toBeVisible();
+  await expect(page.locator(".cover-shots")).toHaveCount(0);
+  // a picture on one of its goods (sent as a merchant's phone sends it, then the group buy changed to name it)
+  const jpeg = { name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") };
+  const sent = await request.post(`/tuan/api/my/shops/${slug}/photos`, { headers: as(SESSION.leader), multipart: { large: jpeg, small: jpeg } });
+  expect([200, 201], await sent.text()).toContain(sent.status());
+  const { id: photo } = (await sent.json()) as { id: string };
+  const doc = await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json();
+  const strip = <T extends { used?: unknown; sold?: unknown }>({ used: _used, sold: _sold, ...rest }: T) => rest;
+  const changed = await request.post(`/tuan/api/my/offers/${id}/doc`, {
+    headers: as(SESSION.leader),
+    data: { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, items: doc.items.map((item: { name: string; used?: unknown; sold?: unknown }) => ({ ...strip(item), ...(item.name === "五常大米 10kg" ? { photo } : {}) })), points: doc.points.map(strip), rules: doc.rules.map(strip) },
+  });
+  expect(changed.status(), await changed.text()).toBe(200);
+  await page.reload();
+  await expect(page.locator(".cover-shots img")).toHaveCount(1);
+  await expect(page.locator(".cover-shots img")).toHaveAttribute("src", new RegExp(photo));
+  await expect(page.locator(".cover .store-blank")).toHaveCount(0);
+  await fits(page, "a shop wearing its goods' pictures");
+});
+
 test("sheets: from the large picture to the weight picker one at a time, each closed by the back button, and one going never closes the next", async ({ browser, request }) => {
   const { id, url, slug } = await start(request);
   // a picture on the lamb, which is sold by weight (sent as a merchant's phone sends it, then the group buy changed to name it)
