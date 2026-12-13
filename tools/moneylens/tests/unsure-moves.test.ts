@@ -35,17 +35,19 @@ test("one side worded like a move: not paired at the import, asked; same money p
   assert.deepEqual(answerMove(store, out!.id, into!.id, true), { ok: false, why: "invalid" }, "answered already");
 });
 
-test("not the same: never asked again, and never paired by a later import", async () => {
+test("not the same: those two are never asked again or paired, and a later true other half still pairs (C46)", async () => {
   const store = await empty();
   const [out] = statement(store, "chequing", line(-50000, "TFR-TO 1234"));
   const [into] = statement(store, "savings", line(50000, "DEPOSIT", "2026-08-11"));
   assert.deepEqual(answerMove(store, out!.id, into!.id, false), { ok: true });
   assert.deepEqual(unsureMoves(store), []);
-  assert.equal(store.get(out!.id)?.unpaired, true);
-  assert.equal(store.get(into!.id)?.unpaired, true);
-  // a later statement with a line worded like a move, of the same amount, finds neither
-  statement(store, "savings", line(50000, "TRANSFER FROM CHEQUING", "2026-08-11"));
-  assert.ok(txns(store).filter((t) => t.id === out!.id || t.id === into!.id).every((t) => t.pair === undefined));
+  assert.deepEqual([store.get(out!.id)?.notWith, store.get(into!.id)?.notWith], [[into!.id], [out!.id]]);
+  assert.equal(store.get(out!.id)?.unpaired, undefined);
+  // a later statement's line worded like a move, of the same amount, is the move's other half; the deposit stays apart
+  const [later] = statement(store, "savings", line(50000, "TRANSFER FROM CHEQUING", "2026-08-11"));
+  assert.equal(store.get(out!.id)?.pair, later!.id);
+  assert.equal(store.get(into!.id)?.pair, undefined);
+  assert.deepEqual(unsureMoves(store), []);
 });
 
 test("only pairs with one worded side are asked; both worded are paired at the import; neither, nothing", async () => {

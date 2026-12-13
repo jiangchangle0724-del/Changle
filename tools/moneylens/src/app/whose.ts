@@ -56,7 +56,9 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     const found = !said ? same : named.length ? named : same.filter((account) => bankOf(account) === null);
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "number" };
   } else if (statement.parser === "csv" && layout) {
-    const found = open.filter((account) => sameLayout((account as Account & { layout?: unknown }).layout, layout));
+    // (its own layout, or one of an account put into it: `layouts`, src/app/relationships.ts)
+    const found = open.filter((account) => sameLayout((account as Account & { layout?: unknown }).layout, layout)
+      || (Array.isArray(account.layouts) && account.layouts.some((kept: unknown) => sameLayout(kept, layout))));
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "layout" };
   }
   const kind = statement.account.kind ?? kindOfCsv(statement);

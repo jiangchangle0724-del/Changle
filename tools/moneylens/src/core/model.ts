@@ -152,6 +152,11 @@ export type Account = {
   last4?: string;
   /** Other last four digits it goes by: those of accounts the person put into it (a card with a new number, `joinAccounts`). */
   also?: string[];
+  /**
+   * The CSV layouts of accounts put into it that differ from its own (`joinAccounts`): a statement in any of them,
+   * with no account number in it, is still known as this account's (`whose`). Its own layout is kept apart, as before.
+   */
+  layouts?: CsvLayout[];
   /** Left out of every total (an account the user stopped tracking). */
   closed?: boolean;
 };
@@ -189,8 +194,14 @@ export type Txn = {
   splits?: { category: string | null; amount: number; note?: string }[];
   /** The other half of a move between the user's own accounts (ACC-4): that transaction's id. */
   pair?: string;
-  /** The user said this is not a move between their accounts, so it is not offered again. */
+  /** Written by versions before C46: the user said this is no move at all, so it is never offered or paired again. */
   unpaired?: boolean;
+  /**
+   * The lines the user said are not this one's other half (answered no to the pair offered, or kept apart a pair):
+   * never paired with these, still with another (C46). Both lines name each other, so a pair stays apart while
+   * either still does, even if two devices each replaced the list.
+   */
+  notWith?: string[];
   note?: string;
 };
 
