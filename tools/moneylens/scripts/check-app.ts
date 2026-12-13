@@ -1,5 +1,6 @@
 // Browser checks use invented records only. D1′ account creation/opening plus the existing import, ledger, reports, export and demo walks.
 import assert from "node:assert/strict";
+import { HASHES } from "../src/core/consent";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
@@ -264,6 +265,10 @@ try {
   // ---- before first use (CON-1 to CON-6; assessment 1.22): what matters said first, a box for each thing agreed to,
   // none ticked, each document a tap away; someone it is not for is told so; nothing is made before all are ticked
   await title(page, "开始之前").waitFor();
+  // C58: an existing acceptance of the earlier material texts does not satisfy their new versions.
+  const olderTexts={items:[{item:"terms",version:2,hash:HASHES["terms/2/en"]!.at(-1)},{item:"privacy",version:3,hash:HASHES["privacy/3/en"]!.at(-1)}],lang:"en",app:"invented-older"};
+  await page.evaluate((body)=>fetch("/api/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json()),olderTexts);
+  await page.reload();await title(page,"开始之前").waitFor();
   const boxes = page.locator(".consent-item:not(.consent-all) input[type=checkbox]");
   const allBox = page.getByRole("checkbox", { name: "全部同意", exact: true });
   assert.equal(await boxes.count(), 5);
@@ -2039,6 +2044,29 @@ try {
   await screen(page,"survey-owner-zh");
   await page.getByRole("button",{name:"English",exact:true}).click();
   await place(page,"Privacy and data");
+  // C58: nothing ticked; a separate confirmation joins, then only suppressed figures can be read.
+  const researchSwitch=page.getByRole("switch",{name:"Join anonymous spending statistics",exact:true});
+  assert.equal(await researchSwitch.isChecked(),false);
+  await page.locator(".research-privacy summary").click();
+  await screen(page,"research-consent-en");
+  await page.getByRole("button",{name:"中文",exact:true}).click();await screen(page,"research-consent-zh");
+  await page.getByRole("button",{name:"English",exact:true}).click();
+  await researchSwitch.click();assert.equal(await researchSwitch.isChecked(),false,"confirmation before joining");
+  await page.getByRole("button",{name:"Confirm joining",exact:true}).click();
+  await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
+  assert.equal(await researchSwitch.isChecked(),true);
+  assert.ok(times("research/send")>0,"invented ended-month contributions sent after recorded consent");
+  await place(page,"Owner");await page.locator(".research-owner").getByText("Too few, or withheld to protect a smaller group.",{exact:true}).waitFor();
+  await screen(page,"research-owner-en");
+  await page.getByRole("button",{name:"中文",exact:true}).click();await screen(page,"research-owner-zh");
+  await page.getByRole("button",{name:"English",exact:true}).click();
+  await place(page,"Privacy and data");
+  await page.getByRole("switch",{name:"Join anonymous spending statistics",exact:true}).click();
+  await page.getByRole("button",{name:"Confirm leaving and delete",exact:true}).click();
+  await page.getByText("Left. Your contributions have been deleted.",{exact:true}).waitFor();
+  await screen(page,"research-left-en");
+  const noResearch=await page.evaluate('fetch("/api/research",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(r=>r.json())') as {id?:string};
+  assert.equal(noResearch.id,undefined);
   await page.getByRole("button",{name:"Delete my survey answers",exact:true}).click();
   await page.getByText("Your survey answers and their owner totals have been deleted.",{exact:true}).waitFor();
   await screen(page,"survey-deleted-en");

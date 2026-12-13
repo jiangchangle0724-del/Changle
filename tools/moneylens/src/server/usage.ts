@@ -1,11 +1,12 @@
 /** C56: anonymous registry rows; quota state never leaves the account database. */
 import type { Db } from "./chunks";
+import type { ResearchRow, ResearchQuery } from "./research-schema";
 
-export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup", "survey-done"] as const;
+export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup", "survey-done", "research-joined", "research-left"] as const;
 export type UsageEvent = typeof USAGE_EVENTS[number];
 export type Usage = { day: string; event: UsageEvent; source: string; n: number };
 export type Feedback = { day: string; text: string; contact: string; lang: "zh" | "en"; version: string };
-export type RegistryWork = { kind: "usage"; rows: Usage[] } | { kind: "feedback"; row: Feedback } | { kind: "owner" };
+export type RegistryWork = { kind: "usage"; rows: Usage[] } | { kind: "feedback"; row: Feedback } | { kind: "owner" } | {kind:"research-delete";id:string} | {kind:"research-send";id:string;revision:number;rows:ResearchRow[]} | {kind:"research-report";query:ResearchQuery};
 export const utcDay = (now: number): string => new Date(now).toISOString().slice(0, 10);
 export const sourceOf = (value: unknown): string => typeof value === "string" && /^[A-Za-z0-9-]{1,20}$/.test(value) ? value : "";
 

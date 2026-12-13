@@ -26,6 +26,8 @@
  */
 import { feedbackOf, signupReady, tidyUsageLimits, takeFeedback, takeUsage, type RegistryWork } from "./usage";
 import { answersOf } from "./survey-schema";
+import { researchOf, joinResearch, leavingResearch, queueResearchProfile, profileRevision } from "./research";
+import { contributionsOf, demographics, queryOf } from "./research-schema";
 import { invitationDue, inviteSurvey, saveSurvey, surveyOf } from "./survey";
 import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
@@ -352,7 +354,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number; registry?: RegistryWork };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite", "research", "research/join", "research/leave", "research/send", "owner/research"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -422,7 +424,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   return answer;
 }
 
-const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/erase-cancel", "vault/exported", "survey/save", "survey/invite"]);
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/erase-cancel", "vault/exported", "survey/save", "survey/invite", "research/join", "research/send"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -442,6 +444,37 @@ function countAct(db: Db, now: number): void {
 /** What a request that has a session asks, done (`act`). */
 function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclude<ReturnType<typeof sessionFor>, Answer>): Answer {
   switch (asked.action) {
+    case "research": {
+      const link=researchOf(db);
+      return {status:200,json:{ok:true,...(link && !link.leaving ? {...link,answers:demographics(surveyOf(db).answers)} : {leaving:link?.leaving ?? false})}};
+    }
+    case "research/join": {
+      if (!isUnlocked(db,session.id)) return no(423,"locked");
+      if (consentNeeded(db).length) return no(428,"consent");
+      const body=said(asked.body);
+      if(!body || !joinResearch(db,body,now)) return no(400,"bad-request");
+      return {status:200,json:{ok:true}};
+    }
+    case "research/leave": {
+      leavingResearch(db,now);
+      const link=researchOf(db);
+      return {status:200,json:{ok:true},...(link ? {registry:{kind:"research-delete" as const,id:link.id}} : {})};
+    }
+    case "research/send": {
+      if(!isUnlocked(db,session.id)) return no(423,"locked");
+      if(consentNeeded(db).length) return no(428,"consent");
+      const body=said(asked.body,65_536),link=researchOf(db);
+      if(!link || link.leaving) return no(403,"not-joined");
+      if(!body || Object.keys(body).sort().join()!=="id,rows" || body.id!==link.id) return no(400,"bad-request");
+      const rows=contributionsOf(body.rows,link.since,now);
+      if(!rows) return no(400,"bad-request");
+      return {status:200,registry:{kind:"research-send",id:link.id,revision:profileRevision(db),rows:rows.map(r=>({...r,answers:demographics(surveyOf(db).answers)}))}};
+    }
+    case "owner/research": {
+      if(!whose(db)?.owner) return no(404,"no-such-thing");
+      const query=queryOf(said(asked.body));
+      return query ? {status:200,registry:{kind:"research-report",query}} : no(400,"bad-request");
+    }
     case "survey": {
       const body = said(asked.body);
       if (!body || (body.imports !== undefined && (typeof body.imports !== "number" || !Number.isSafeInteger(body.imports) || body.imports < 0))) return no(400, "bad-request");
@@ -455,10 +488,12 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       const answers = body && Object.keys(body).length === 1 ? answersOf(body.answers) : null;
       if (!answers) return no(400, "bad-request");
       if (!saveSurvey(db, answers, now)) return no(503, "try-again");
+      queueResearchProfile(db,demographics(answers));
       return {status: 200, json: {ok: true}};
     }
     case "survey/delete":
       if (!saveSurvey(db, {}, now, true)) return no(503, "try-again");
+      queueResearchProfile(db,{});
       return {status: 200, json: {ok: true}};
     case "survey/invite": {
       const body = said(asked.body);

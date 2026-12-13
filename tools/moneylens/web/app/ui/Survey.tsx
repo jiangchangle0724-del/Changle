@@ -111,7 +111,7 @@ function useSurvey(ask: Ask, signedOut: () => void) {
   return {saved, setSaved, problem, load};
 }
 
-export function Survey({ask, back, signedOut}: {ask: Ask; back: () => void; signedOut: () => void}) {
+export function Survey({ask, back, signedOut, research}: {ask: Ask; back: () => void; signedOut: () => void; research?: () => void}) {
   useLang();
   const {saved, problem, load} = useSurvey(ask, signedOut);
   const [answers, setAnswers] = useState<Answers>({});
@@ -131,7 +131,7 @@ export function Survey({ask, back, signedOut}: {ask: Ask; back: () => void; sign
   return <Shell heading="surveyTitle" back={back}>
     <p>{t("surveyIntro")}</p><p class="hint">{t("surveyFuture")}</p>
     {problem && <><Note tone="error">{t("surveyLoadFailed")}</Note><button class="btn btn-quiet" onClick={() => void load()}>{t("retry")}</button></>}
-    {done ? <Note tone="done">{t("surveyThanks")}</Note> : !saved ? !problem && <p role="status">{t("working")}</p> :
+    {done ? <><Note tone="done">{t("surveyThanks")}</Note>{research && <ResearchOffer ask={ask} open={research} />}</> : !saved ? !problem && <p role="status">{t("working")}</p> :
       <form class="survey-form" onSubmit={e => {e.preventDefault(); void submit();}}>
         {QUESTIONS.map((q, index) => q === "wants" ?
           <fieldset class="survey-question" key={q} disabled={busy}>
@@ -227,4 +227,10 @@ export function OwnerSurvey({survey}: {survey: SurveyTotals}) {
     <h3 class="sub">{t("surveyOtherLines")}</h3>
     <ul class="owner-feedback">{survey.counts.filter(c=>c.question === "other").map(c => <li key={c.answer}><span class="feedback-words">{c.answer}</span>{" · "}{c.n}</li>)}</ul>
   </section>;
+}
+
+function ResearchOffer({ask,open}:{ask:Ask;open:()=>void}) {
+  const [show,setShow]=useState(false);
+  useEffect(()=>{let live=true;void ask("research").then(r=>{if(live && r?.status===200 && !r.json.id)setShow(true);});return()=>{live=false;};},[ask]);
+  return show?<p class="hint"><button type="button" class="link-btn" onClick={open}>{t("researchOffer")}</button></p>:null;
 }

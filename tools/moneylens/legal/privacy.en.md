@@ -1,6 +1,6 @@
 # MoneyLens Privacy Notice
 
-Draft for counsel's review, not reviewed by a lawyer. Version 3. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
+Draft for counsel's review, not reviewed by a lawyer. Version 4. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
 
 ## How your records are kept
 
@@ -23,7 +23,7 @@ The app is code we serve to your browser each time you open it. If someone who t
 
 On your own device, your browser keeps an encrypted copy of your records, so that the app opens faster, and your choice of language; neither is sent to us.
 
-We do not sell your information, show advertising, or use your financial information to train AI models. No AI provider receives it: MoneyLens does not use AI.
+We do not show advertising or use your financial information to train AI models. Optional group statistics may be sold as described below. No AI provider receives it: MoneyLens does not use AI.
 
 MoneyLens sends no email of its own. When someone asks for your vault to be erased, and again when it is erased, MoneyLens asks the changle.ca account service to email your account's address, and an address it changed from in the last 30 days. MoneyLens tells that service only the times and the short name of the device that asked; the letter has no link in it.
 
@@ -51,3 +51,17 @@ You can export your records, see your devices and the security record, sign othe
 ## Changes
 
 If this notice changes in a way that matters, you will be asked to agree again.
+
+## Usage counts and feedback
+
+To improve MoneyLens, we count fixed feature events by day and the visit source of new vaults, without account, session, device or IP identifiers. These estimates are kept for 13 months, separately from accounts. Feedback is text you deliberately send, optional contact details, day, app version and language, retained for 24 months. Only the operator sees it. Do not include card numbers, account numbers or financial amounts. Anonymous counts and feedback cannot be selected by account for deletion; contact privacy@changle.ca about identifying feedback.
+
+## Optional survey
+
+Every question may be skipped. Answers and the day answered are kept in your account's own database, readable by the operator, until you change or delete them in Privacy and data or delete your account. The owner page receives only per-question totals, shown from five answers, and the optional written requests. It receives no individual answer sheet. Count delivery is best effort and a failed deletion delivery may leave anonymous stale totals. Do not identify yourself in the written request.
+
+## Optional anonymous spending statistics
+
+Only after separate, unticked-by-default consent, your device sends each ended month's category spending net of refunds, per currency, with the seven demographic survey choices you answered. The twelve months before joining are included. Personal categories become "other". No income, transaction, merchant, note, account or balance is sent. Totals that change are replaced. The operator uses these statistics to improve MoneyLens and may sell group monthly averages to companies and researchers after counsel's review. Buyers get averages over at least 20 contributors, never individual contributions. Larger groups may be withheld to prevent subtraction or repeated updates exposing a smaller group.
+
+Contributions are readable in a separate statistics table with a random contributor number, month and currency. They contain no account, session, device, IP or time beyond the month. Your own account database holds the random deletion link; this separation is not a guarantee against re-identification. The latest 13 ended months are kept, with periodic cleanup. Switch off in Privacy and data to stop sending immediately and delete contributions; account deletion and its weekly sweep delete them first too. Failed deletion is retried before the link is discarded. Optional consent and withdrawal are recorded with text hash, time, choice, language and app version until account deletion. Already exported group averages cannot be recalled; recovery history can retain deleted data for up to 30 days. The full optional text appears beside the switch.
