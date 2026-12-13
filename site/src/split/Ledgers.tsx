@@ -9,7 +9,7 @@ import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
 import { savedName } from "../online/config";
-import { go } from "../router";
+import { go, navigate } from "../router";
 import { useStore } from "../store";
 import { CURRENCIES } from "../tools/money";
 import { Avatar } from "../account/Avatar";
@@ -23,6 +23,7 @@ import { expensesOf, MAX_MEMBERS, settlement, spent, type Ledger } from "./core"
 import { money } from "./format";
 import { standing } from "./lines";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
+import { turn } from "./turns";
 import { Invitations, PickFriends, useInvitations } from "./Friends";
 import { justStarted, pickFriends } from "./invites";
 import { Bar, FacePile } from "./parts";
@@ -130,7 +131,16 @@ function LedgerCard({ ledger, held, me, lang }: { ledger: Ledger; held: Held; me
   // (one thing at most: what didn't stick, then what hasn't gone up, then that the ledger is locked)
   const flag = held.lost.length ? "cardLost" : (held.waiting.length || !held.made) && (sync.away || sync.trouble) ? "cardUnsent" : ledger.locked !== undefined ? "cardLocked" : null;
   return (
-    <a className={`split-ledger${square ? " is-square" : ""}`} href={`/split/${ledger.id}`}>
+    <a
+      className={`split-ledger${square ? " is-square" : ""}`}
+      href={`/split/${ledger.id}`}
+      onClick={(e) => {
+        // (a new tab, a new window: the browser's own)
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        turn("next", () => navigate(`/split/${ledger.id}`), true);
+      }}
+    >
       <span className="split-ledger-text">
         <strong>{ledger.name}</strong>
         <span>
@@ -207,7 +217,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
     // the friends picked are invited once the server has it, as the person made for each
     pickFriends(ledger.id, people.flatMap((p) => (p.friend ? [{ to: p.friend.id, name: p.friend.name, member: p.id }] : [])));
     justStarted(ledger.id);
-    go({ kind: "split", id: ledger.id });
+    turn("next", () => go({ kind: "split", id: ledger.id }), true);
   };
 
   return (

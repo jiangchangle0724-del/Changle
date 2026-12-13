@@ -44,6 +44,10 @@
  *                                           it slides; followed, thrown open, tapped shut; 删除 with 撤销, 再记一笔 (and
  *                                           from 记一笔); one open at a time, closed by a scroll and by Esc; a drag
  *                                           up and down scrolls; not from the screen's edge; a mouse; axe; less motion
+ *   npx tsx scripts/split_check.ts motion   pages turning (turns.ts): starting a ledger and a ledger's card go deeper,
+ *                                           the bar's back goes back, 记一笔 comes up and goes down, the phone's own
+ *                                           back makes no turn of ours; the tabs' ink slides, a panel comes from its
+ *                                           side; with less motion, none of it
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -81,7 +85,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5976,6 +5980,92 @@ async function swiping() {
   await c.close();
 }
 
+// ---------- motion: pages turning, the tabs' ink ----------
+/**
+ * Pages turn (turns.ts): starting a ledger and opening one from the list go deeper, the bar's back goes
+ * back, 记一笔 comes up and goes down; the phone's own back makes no turn of ours. Between 账目 and 结清
+ * the ink slides under the tab chosen and the panel comes from that side. With less motion, none of it.
+ */
+async function turning() {
+  if (!local) {
+    console.log("motion: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh", "no-preference");
+  // (every turn the page asks the browser for, in order, by the way it goes)
+  await a.addInitScript(() => {
+    const w = window as unknown as { turns: string[] };
+    w.turns = [];
+    const d = document as Document & { startViewTransition?: (u: () => unknown) => unknown };
+    const own = d.startViewTransition?.bind(document);
+    if (own)
+      d.startViewTransition = (u) => {
+        w.turns.push(document.documentElement.dataset.splitTurn ?? "?");
+        return own(u);
+      };
+  });
+  const pa = await open(a, true);
+  const turns = () => pa.evaluate("window.turns.join(' ')") as Promise<string>;
+  const still = () => pa.evaluate("!document.documentElement.dataset.splitTurn") as Promise<boolean>;
+  const ink = () => pa.evaluate(`(() => { const i = document.querySelector(".split-tab-ink").getBoundingClientRect(); const t = document.querySelector('.split-tabs .ui-tab[aria-selected="true"]').getBoundingClientRect(); return [i.left - t.left, i.width - t.width]; })()`) as Promise<number[]>;
+
+  await start(pa, "转场", ["阿甲", "阿乙"]);
+  await nap(800);
+  ok((await turns()) === "next" && (await still()), `starting a ledger turns the page deeper (${await turns()}), and the turn is over`);
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  await nap(700);
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await nap(700);
+  ok((await turns()) === "next up down", `记一笔 comes up, and goes back down (${await turns()})`);
+
+  // the tabs: the ink slides under the one chosen; the panel comes from that side
+  let [dl, dw] = await ink();
+  ok(Math.abs(dl) < 1 && Math.abs(dw) < 1, `the ink is under 账目 (${dl.toFixed(1)}, ${dw.toFixed(1)})`);
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await nap(40);
+  const mid = await ink();
+  await nap(700);
+  [dl, dw] = await ink();
+  ok(mid[0] < -2 && Math.abs(dl) < 1 && Math.abs(dw) < 1 && (await pa.locator("#split-settle.is-from-end").count()) === 1, `结清: the ink slides over (${mid[0].toFixed(0)}px short of it 40ms in) and ends under it; the panel comes from the end`);
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  await nap(700);
+  ok((await pa.locator("#split-list.is-from-start").count()) === 1 && Math.abs((await ink())[0]) < 1 && (await turns()) === "next up down", "账目 again: the panel comes from the start, the ink under it; tabs turn no page");
+
+  // the bar's back, a ledger's card, the phone's own back
+  await button(pa, "back").first().click();
+  await button(pa, "start").waitFor();
+  await nap(800);
+  ok((await turns()) === "next up down back" && (await still()), `the bar's back turns the page back (${await turns()})`);
+  await pa.locator("a.split-ledger").first().click();
+  await nap(150);
+  await pa.screenshot({ path: join(out, "motion-turning-zh-390x664.png") });
+  await button(pa, "addExpense").waitFor();
+  await nap(700);
+  ok((await turns()) === "next up down back next", `a ledger's card opens it deeper (${await turns()})`);
+  await pa.goBack();
+  await button(pa, "start").waitFor();
+  await nap(800);
+  ok((await turns()) === "next up down back next" && (await still()), "the phone's own back: no turn of ours (it has its own)");
+
+  // with less motion: none of it
+  await pa.emulateMedia({ reducedMotion: "reduce" });
+  await pa.locator("a.split-ledger").first().click();
+  await button(pa, "addExpense").waitFor();
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await nap(40);
+  const jump = await ink();
+  const sliding = (await pa.evaluate(`document.querySelector("#split-settle").getAnimations().filter((x) => x.playState === "running").length`)) as number;
+  ok((await turns()) === "next up down back next" && Math.abs(jump[0]) < 1 && sliding === 0, `with less motion: no turns, the ink under 结清 at once (${jump[0].toFixed(1)}), the panel just there (${sliding} moving)`);
+  await a.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -6004,6 +6094,7 @@ if (what === "all" || what === "remind" || what === "keyboard") await keyboardin
 if (what === "all" || what === "sheet") await sheeting();
 if (what === "all" || what === "keys") await keysing();
 if (what === "all" || what === "swipe") await swiping();
+if (what === "all" || what === "motion") await turning();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

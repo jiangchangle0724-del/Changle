@@ -12,7 +12,7 @@
  * the page asks which of the people in the ledger this phone's owner is.
  */
 import { CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, LogIn, Paperclip, Plus, ReceiptText, Search, Send, Stamp, UserPlus, WifiOff, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { back, go, mark, useBackCloses } from "../router";
@@ -44,6 +44,7 @@ import { paidInOf } from "./rates";
 import { SettleView } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
+import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
 import type { Held } from "./sync";
@@ -91,6 +92,13 @@ export function LedgerPage({ id }: { id: string }) {
   /** "which one are you?" is asked when the page opens, and not again until it is opened again */
   const [asking, setAsking] = useState(true);
   const [view, setView] = useState<View>("list");
+  // which side the view on show came in from (the tab's side), for its way in; none at first
+  const was = useRef(view);
+  const cameFrom = useRef<"start" | "end" | null>(null);
+  if (was.current !== view) {
+    cameFrom.current = view === "settle" ? "end" : "start";
+    was.current = view;
+  }
   /** 记一笔 is open: for a new expense (null), or to change the one with this id */
   // (a new one can start with someone else as the one who paid: 谁该付下一笔)
   const [entry, setEntry] = useState<{ edit: string | null; payer?: string; like?: string } | null>(null);
@@ -131,7 +139,7 @@ export function LedgerPage({ id }: { id: string }) {
   // straight from its address goes to the list instead of leaving 两清. Which of the two it was is
   // read once, as the page opens: later an open sheet has an entry of its own on top of the page's.
   const fromSite = useRef(!!mark()?.inSite && !mark()?.sheet);
-  const toList = () => (fromSite.current ? back() : go({ kind: "split" }, true));
+  const toList = () => turn("back", () => (fromSite.current ? back() : go({ kind: "split" }, true)), true);
 
   if (!ledger || !held || !plan) {
     const toMine = { label: say(lang, "myLedgers"), onClick: () => go({ kind: "split" }, true) };
@@ -196,10 +204,11 @@ export function LedgerPage({ id }: { id: string }) {
       />
     );
 
-  const openEntry = (edit: string | null, payer?: string, like?: string) => {
-    setRollFrom(Math.abs(me ? (balances(ledger)[me] ?? 0) : 0));
-    setEntry({ edit, payer, like });
-  };
+  const openEntry = (edit: string | null, payer?: string, like?: string) =>
+    turn("up", () => {
+      setRollFrom(Math.abs(me ? (balances(ledger)[me] ?? 0) : 0));
+      setEntry({ edit, payer, like });
+    });
   // deleted (from 记一笔, or from its row slid aside): said, with 撤销 to bring it back
   function deleted(goneId: string) {
     toast(say(lang, "expenseDeleted"), { action: { label: say(lang, "undo"), onClick: () => record(id, { do: "back", entry: goneId }) } });
@@ -222,17 +231,21 @@ export function LedgerPage({ id }: { id: string }) {
         payer={entry.payer}
         lang={lang}
         onAgain={(e) => openEntry(null, undefined, e.id)}
-        onClose={() => {
-          setRollFrom(null);
-          setEntry(null);
-        }}
-        onSaved={(savedId) => {
-          setEntry(null);
-          setView("list");
-          if (!editing) setLanded(savedId);
-        }}
+        onClose={() =>
+          turn("down", () => {
+            setRollFrom(null);
+            setEntry(null);
+          })
+        }
+        onSaved={(savedId) =>
+          turn("down", () => {
+            setEntry(null);
+            setView("list");
+            if (!editing) setLanded(savedId);
+          })
+        }
         onDeleted={(goneId) => {
-          setEntry(null);
+          turn("down", () => setEntry(null));
           deleted(goneId);
         }}
         onSeveral={(chosen) => {
@@ -260,22 +273,18 @@ export function LedgerPage({ id }: { id: string }) {
   return (
     <div className="split-page">
       <Bar lang={lang} onBack={toList} title={ledger.name} right={<Button tone="icon" icon={Ellipsis} label={say(lang, "more")} onClick={() => setMenu(true)} />} />
-      <Tabs<View>
-        label={say(lang, "views")}
-        value={view}
+      <ViewTabs
+        lang={lang}
+        view={view}
         onChange={(v) => {
           setRollFrom(null);
           setLanded(null);
           setView(v);
         }}
-        items={[
-          { key: "list", label: say(lang, "expenses"), panelId: "split-list" },
-          { key: "settle", label: say(lang, "settle"), panelId: "split-settle" },
-        ]}
       />
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} onSignIn={sync.trouble === "signin" ? () => openSignIn() : undefined} />
       {view === "list" ? (
-        <section className="split-panel" id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
+        <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           {/* an empty ledger says so once, in the list's own empty state */}
           {hasExpenses && <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom} />}
           <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : () => setInviting("send")} />
@@ -294,7 +303,7 @@ export function LedgerPage({ id }: { id: string }) {
           />
         </section>
       ) : (
-        <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
+        <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
           <SettleView ledger={ledger} me={me} lang={lang} plan={plan} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
         </section>
       )}
@@ -691,5 +700,46 @@ export function ExpenseList({
         </section>
       ))}
     </>
+  );
+}
+
+/**
+ * 账目 and 结清: the site's tabs, with a line under the one on show that slides to the other as it
+ * changes (the tabs' own line jumps). It's put where the tab is once the page has its size, and
+ * slides from then on; with less motion it's simply there.
+ */
+function ViewTabs({ lang, view, onChange }: { lang: Lang; view: View; onChange: (v: View) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const ink = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const tab = box.current?.querySelector<HTMLElement>('.ui-tab[aria-selected="true"]');
+      const line = ink.current;
+      if (!tab || !line || !box.current) return;
+      const r = tab.getBoundingClientRect();
+      const b = box.current.getBoundingClientRect();
+      line.style.width = `${r.width}px`;
+      line.style.transform = `translateX(${r.left - b.left}px)`;
+      // (placed once without sliding: from then on it slides)
+      if (!line.classList.contains("is-placed")) requestAnimationFrame(() => line.classList.add("is-placed"));
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    if (box.current) watch.observe(box.current);
+    return () => watch.disconnect();
+  }, [view, lang]);
+  return (
+    <div className="split-tabs" ref={box}>
+      <Tabs<View>
+        label={say(lang, "views")}
+        value={view}
+        onChange={onChange}
+        items={[
+          { key: "list", label: say(lang, "expenses"), panelId: "split-list" },
+          { key: "settle", label: say(lang, "settle"), panelId: "split-settle" },
+        ]}
+      />
+      <span className="split-tab-ink" ref={ink} aria-hidden="true" />
+    </div>
   );
 }

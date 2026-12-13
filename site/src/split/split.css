@@ -929,6 +929,116 @@
   font-weight: 400;
 }
 
+/* ---------- pages turning (turns.ts): the old page goes the way the step goes, the new one comes from
+   the other side; the bar stays and its title changes in place. A turn is only made with motion allowed
+   (turns.ts doesn't make one otherwise), so these never run with less motion. ---------- */
+html[data-split-turn="next"] .split-page > .split-bar,
+html[data-split-turn="back"] .split-page > .split-bar {
+  view-transition-name: split-bar;
+}
+html[data-split-turn]::view-transition-group(split-bar) {
+  animation-duration: calc(var(--dur-enter) * 1.5);
+}
+html[data-split-turn="next"]::view-transition-old(root) {
+  animation: split-turn-to-start calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="next"]::view-transition-new(root) {
+  animation: split-turn-from-end calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation: split-turn-to-end calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="back"]::view-transition-new(root) {
+  animation: split-turn-from-start calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="up"]::view-transition-old(root) {
+  animation: none;
+}
+html[data-split-turn="up"]::view-transition-new(root) {
+  animation: split-turn-from-below calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="down"]::view-transition-old(root) {
+  z-index: 1;
+  animation: split-turn-to-below calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="down"]::view-transition-new(root) {
+  animation: none;
+}
+@keyframes split-turn-to-start {
+  to {
+    transform: translateX(-30%);
+    opacity: 0.4;
+  }
+}
+@keyframes split-turn-from-end {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes split-turn-to-end {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes split-turn-from-start {
+  from {
+    transform: translateX(-30%);
+    opacity: 0.4;
+  }
+}
+@keyframes split-turn-from-below {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes split-turn-to-below {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* 账目 and 结清 (LedgerPage.tsx, ViewTabs): the line under the one on show slides to the other; the view
+   coming in comes from that tab's side */
+.split-tabs {
+  position: relative;
+}
+.split-tabs .ui-tab[aria-selected="true"] {
+  box-shadow: none;
+}
+.split-tab-ink {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  pointer-events: none;
+}
+.split-tab-ink.is-placed {
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    width var(--dur-enter) var(--ease-out);
+}
+.split-panel.is-from-end {
+  animation: split-panel-from-end var(--dur-enter) var(--ease-out) both;
+}
+.split-panel.is-from-start {
+  animation: split-panel-from-start var(--dur-enter) var(--ease-out) both;
+}
+@keyframes split-panel-from-end {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * 2));
+  }
+}
+@keyframes split-panel-from-start {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * -2));
+  }
+}
+
 /* ---------- an expense's row slides aside (SwipeRow.tsx): 再记一笔 and 删除 behind it ---------- */
 /* (as wide as the row's own bleed past the list, and clipped there: what slides off is out of sight) */
 .split-swipe {
@@ -2908,6 +3018,9 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   }
   .split-square.is-stamping .split-seal::after {
     animation: none;
+  }
+  .split-tab-ink.is-placed {
+    transition: none;
   }
   .split-swipe-act:active {
     transform: none;
