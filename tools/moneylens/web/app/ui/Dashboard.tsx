@@ -161,6 +161,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
   const [fanned, setFanned] = useState(false);
   // (a screen wide enough for the second column: the six months open there)
   const [wide] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 1180px)").matches);
+  const insightHint = useId();
   const today = todayHere();
   const month = monthOf(today), first = `${month}-01`;
   const held = store ? accounts(store).filter((a) => !a.closed) : [];
@@ -259,11 +260,20 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
         {/* (each a card of its own: side by side under the finger on a phone, one under another beside the wallet) */}
         {/* (and so the row of cards can be scrolled from the keyboard too: it takes the focus, named by its heading) */}
-        <ul class="insight-list insight-cards" tabIndex={0} aria-labelledby="dashboard-insights">{found.map((i, n) => <li class={`insight insight-${i.kind}`} key={`${i.currency}-${i.kind}-${n}`}>
-          <InsightLook i={i} card={cards.find((c) => c.currency === i.currency)} />
-          <p>{insightText(i, categoryText)}</p>
-          {many && <p class="hint">{i.currency}</p>}
-        </li>)}</ul>
+        <span id={insightHint} class="sr-only">{t("spendOpenHint")}</span>
+        <ul class="insight-list insight-cards" tabIndex={0} aria-labelledby="dashboard-insights">{found.map((i, n) => {
+          const opens = spent && (i.kind === "rise" || i.kind === "fall");
+          const words = <>
+            <InsightLook i={i} card={cards.find((c) => c.currency === i.currency)} />
+            <p>{insightText(i, categoryText)}</p>
+            {many && <p class="hint">{i.currency}</p>}
+          </>;
+          return <li class={`insight insight-${i.kind}`} key={`${i.currency}-${i.kind}-${n}`}>
+            {opens ? <button type="button" class="share-pick insight-pick" aria-describedby={insightHint} onClick={() => spent({ month, currency: i.currency, category: i.category })}>
+              {words}<span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+            </button> : words}
+          </li>;
+        })}</ul>
       </section>}
       {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
         <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
