@@ -158,7 +158,9 @@ test("what is kept is sealed: the server and the cache hold none of it (T-6, T-2
   const everywhere = [...remote.everything(), ...a.cache.inner.everything()];
   assert.ok(everywhere.length > 6);
   for (const bytes of everywhere) {
-    for (const word of [...markers, "INVENTED", "chequing", "CAD", "4402", account, idOf(0), idOf(299), "book", `t/${account}`, "amount", "posted"]) {
+    // (short words are looked for as they would stand in a record, quoted: three or four random bytes in tens of
+    // kilobytes of sealed ones are "CAD" now and then by chance, as Codex's run of C49 found; quoted, never)
+    for (const word of [...markers, "INVENTED", "chequing", '"CAD"', '"4402"', account, idOf(0), idOf(299), '"book"', `t/${account}`, "amount", "posted"]) {
       assert.equal(includes(bytes, word), false, `"${word}" is readable where only sealed bytes may be`);
     }
   }

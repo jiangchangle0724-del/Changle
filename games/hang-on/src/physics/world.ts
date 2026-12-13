@@ -28,6 +28,7 @@
 import RAPIER from '@dimforge/rapier2d-compat';
 import { bouncerFrame, dartClock, MECHANICS } from './mechanics';
 import { bellCrossings, MECHANICS_B, shakeState, sweptPropRect } from './mechanics-b';
+import { clawHead, clawReach, clawSpeed, clawWinch, craftMass, craftMaxSpeed, flipGravity, flipReady, handleDir, handleLocal, inRect, MECHANICS_C, pepperCharge, pepperPower, rotate, sneezeDecay, sneezeDir, type FlipState } from './mechanics-c';
 import type { BouncerDef } from './level';
 import {
   CFG,
@@ -41,7 +42,7 @@ import type { AchvId } from '../achievements';
 import { FX, type CheerId, type FxId, type SimFx } from '../crowd';
 import type { EmoteId } from '../emotes';
 import type { ItemId } from '../items';
-import { forPlayers, gateAt, leverRect, opensOf, type BoulderDef, type FadingDef, type GateDef, type HazardDef, type Level, type LeverDef, type LiftDef, type MoverDef, type PendulumDef, type PlateDef, type Pt, type Rect, type SpinnerDef, type SpringDef, type VentDef, type WindDef } from './level';
+import { forPlayers, gateAt, leverRect, opensOf, type BoulderDef, type CraftDef, type FadingDef, type GateDef, type HazardDef, type Level, type LeverDef, type LiftDef, type MoverDef, type PendulumDef, type PlateDef, type Pt, type Rect, type SpinnerDef, type SpringDef, type VentDef, type WindDef } from './level';
 import { circleHitsBar, circleHitsRect, liftChairs, liftParts, moverAt, pendulumAt, scrollFrame, spinnerAngle, spinnerArm, ventColumn, ventState, windDir, windState } from './motion';
 
 type RB = RAPIER.RigidBody;
@@ -97,6 +98,9 @@ export interface Grip {
   t: number;
   /** 抓的是冰溜子（雪山，A10，`Rect.slip`）：最多抓几秒就滑。 */
   max?: number;
+  /** C31: a craft thruster handle (craft index, handle index); kind stays terrain. */
+  craft?: number;
+  handle?: number;
 }
 
 interface GripInternal extends Grip {
@@ -116,7 +120,7 @@ type ColInfo =
   | { kind: 'prop'; prop: number }
   | { kind: 'spring'; spring: number; rect: Rect }
   /** 会动的平台、会转的杆子、门：抓着算抓地形；deadly 的、写了 grab: false 的门不能抓。 */
-  | { kind: 'moving'; deadly: boolean; noGrab?: boolean };
+  | { kind: 'moving'; deadly: boolean; noGrab?: boolean; craft?: number; handle?: number };
 
 export interface Arm {
   side: -1 | 1;
@@ -249,7 +253,7 @@ export interface Noodle {
 }
 
 export interface Prop {
-  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder' | 'flour';
+  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder' | 'flour' | 'craft';
   rb: RB;
   w: number;
   h: number;
@@ -297,6 +301,14 @@ export type DronePhase = 'arrive' | 'wait' | 'carry' | 'drop' | 'leave';
 export const CLIMB: Rules = { mode: 'climb' };
 
 export type SimEvent =
+  /** C31: sneeze wind-up (hold) and the sneeze itself (fire; strong when chained; dx, dy is the push direction). */
+  | { type: 'sneeze'; player: number; phase: 'hold' | 'fire'; strong: boolean; x: number; y: number; dx: number; dy: number }
+  /** C31: a craft thruster handle starts or stops firing. */
+  | { type: 'thrust'; craft: number; handle: number; on: boolean; x: number; y: number }
+  /** C31: a flip zone starts its warning (warn) or starts turning (turn); up is the gravity sign after the turn. */
+  | { type: 'flip'; index: number; phase: 'warn' | 'turn'; up: boolean; x: number; y: number }
+  /** C31: the claw closes (with who it caught, -1 none) or opens; take is a new operator. */
+  | { type: 'claw'; phase: 'close' | 'open' | 'take'; player: number; x: number; y: number }
   | { type: 'bell'; index: number; x: number; y: number }
   | { type: 'flour'; index: number; phase: 'burst' | 'back'; x: number; y: number }
   | { type: 'grill'; index: number; x: number; y: number }
@@ -490,6 +502,17 @@ export class Sim {
   /** C30 host-owned state; hidden indices refer to the filtered level.rects. */
   readonly hiddenRevealed: boolean[] = [];
   readonly flour: { prop: number; burst: boolean; home: Pt; thrown: boolean; wasHeld: boolean; backAt: number; lostT: number }[] = [];
+  /** C31 host-owned state; each list is empty unless the level uses the field. */
+  readonly sneezes: { meter: number; hold: number; cd: number; power: number }[] = [];
+  readonly crafts: { def: CraftDef; prop: number; rb: RB; mass: number; thrust: boolean[] }[] = [];
+  readonly flipState: FlipState[] = [];
+  private readonly flipRects: Rect[] = [];
+  /** Per zone: the current turn was already announced. */
+  private readonly flipTurned: boolean[] = [];
+  /** Gravity sign at each player (1 down, -1 up); empty outside flip levels. */
+  private readonly gravSign: number[] = [];
+  claw: { x: number; len: number; closed: boolean; held: number; operator: number; aim: Pt; grab: boolean } | null = null;
+  private clawForced = -1;
   private propBefore: Pt[] = [];
   readonly propReturns: number[] = [];
   /**
@@ -616,6 +639,17 @@ export class Sim {
       this.flour.push({ prop, burst: false, home: { ...def }, thrown: false, wasHeld: false, backAt: 0, lostT: 0 });
     }
     for (const def of level.lamps ?? []) this.lamps.push({ x: def.x, y: def.y, r: def.r ?? CFG.lampR, on: !def.off });
+    (level.crafts ?? []).forEach((def, i) => this.addCraft(def, i));
+    for (const _ of level.flipZones ?? []) this.flipState.push({ from: 1, start: Infinity });
+    for (const r of level.flips ?? []) {
+      const rect: Rect = { ...r, kind: r.kind ?? 'flip', material: r.material ?? 'metal' };
+      this.addRect(rect, frictionOf(rect.material), 0);
+      this.flipRects.push(rect);
+    }
+    if (level.claw) {
+      const c = level.claw;
+      this.claw = { x: (c.rail.x1 + c.rail.x2) / 2, len: MECHANICS_C.clawMinLen, closed: false, held: -1, operator: -1, aim: { x: 0, y: 0 }, grab: false };
+    }
 
     this.setPlayers(nPlayers);
     if (level.ingot && rules.mode !== 'gold' && rules.mode !== 'rain') {
@@ -1810,6 +1844,276 @@ export class Sim {
     }
   }
 
+  // ---------------------------------------------------------------- C31 机关
+
+  /** C31 craft: one dynamic box prop; each handle is a massless sensor on the same body, grabbed like terrain. */
+  private addCraft(def: CraftDef, index: number): void {
+    const mass = craftMass(def);
+    const rb = this.world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(def.x + def.w / 2, def.y + def.h / 2)
+        .setLinearDamping(MECHANICS_C.craftDamp)
+        .setAngularDamping(MECHANICS_C.craftAngDamp)
+        .setCcdEnabled(true),
+    );
+    const col = this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(def.w / 2, def.h / 2)
+        .setMass(mass)
+        .setFriction(0.6)
+        .setCollisionGroups(groups(GROUP.PROP, GROUP.TERRAIN | GROUP.PLAYER | GROUP.PROP)),
+      rb,
+    );
+    const prop = this.props.length;
+    this.info.set(col.handle, { kind: 'prop', prop });
+    def.handles.forEach((h, j) => {
+      const at = handleLocal(def, h);
+      const hc = this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(h.w / 2, h.h / 2)
+          .setTranslation(at.x, at.y)
+          .setDensity(0)
+          .setSensor(true)
+          .setCollisionGroups(groups(GROUP.PROP, GROUP.TERRAIN | GROUP.PLAYER | GROUP.PROP)),
+        rb,
+      );
+      this.info.set(hc.handle, { kind: 'moving', deadly: false, craft: index, handle: j });
+    });
+    this.props.push({ kind: 'craft', rb, w: def.w, h: def.h, x: def.x + def.w / 2, y: def.y + def.h / 2, angle: 0 });
+    this.crafts.push({ def, prop, rb, mass, thrust: def.handles.map(() => false) });
+  }
+
+  /** A craft handle is solid only while the craft itself rests on something (riding it cannot pull you through the air). */
+  private craftRests(g: Grip): boolean {
+    if (g.craft === undefined) return true;
+    const c = this.crafts[g.craft];
+    return !!c && this.propRests(c.prop);
+  }
+
+  /** The sneeze wind-up: hands cannot let go until it fires. */
+  private sneezeLocked(p: Player): boolean {
+    return (this.sneezes[p.id]?.hold ?? 0) > 0;
+  }
+
+  /**
+   * C31 pepper fog: the meter fills over `charge` seconds inside, halves per second outside, is locked for the
+   * wind-up, then fires. Only a chained sneeze pushes: every member's body and arms get the same dv (power / chain size).
+   */
+  private tickSneezes(dt: number): void {
+    const peppers = this.level.peppers ?? [];
+    while (this.sneezes.length < this.players.length) this.sneezes.push({ meter: 0, hold: 0, cd: 0, power: MECHANICS_C.sneezePower });
+    this.players.forEach((p, i) => {
+      const s = this.sneezes[i]!;
+      if (p.dead || p.done) {
+        s.meter = 0;
+        s.hold = 0;
+        return;
+      }
+      if (s.hold > 0) {
+        s.hold -= dt;
+        if (s.hold <= 1e-9) this.sneeze(p, s);
+        return;
+      }
+      if (s.cd > 0) {
+        s.cd = Math.max(0, s.cd - dt);
+        s.meter = 0;
+        return;
+      }
+      const fog = peppers.find((r) => inRect(p.body, r));
+      if (!fog) {
+        s.meter = sneezeDecay(s.meter, dt);
+        return;
+      }
+      s.power = pepperPower(fog);
+      s.meter = Math.min(1, s.meter + dt / pepperCharge(fog));
+      if (s.meter < 1 - 1e-9) return;
+      s.meter = 1;
+      s.hold = MECHANICS_C.sneezeHold;
+      this.events.push({ type: 'sneeze', player: p.id, phase: 'hold', strong: false, x: p.body.x, y: p.body.y, dx: 0, dy: 0 });
+    });
+  }
+
+  private sneeze(p: Player, s: { meter: number; hold: number; cd: number; power: number }): void {
+    s.meter = 0;
+    s.hold = 0;
+    s.cd = MECHANICS_C.sneezeCooldown;
+    const dir = sneezeDir(p.aim);
+    const members = [...this.chainMembers(p.id)].map((i) => this.players[i]!).filter((q) => !q.dead && !q.done);
+    const strong = members.length > 1;
+    if (strong) {
+      const dv = s.power / members.length;
+      for (const q of members) this.shiftVelocity(q, dir.x * dv, dir.y * dv);
+    }
+    this.events.push({ type: 'sneeze', player: p.id, phase: 'fire', strong, x: p.body.x, y: p.body.y, dx: dir.x, dy: dir.y });
+  }
+
+  /** C31 crafts: held handles thrust through the centre of mass; coasting in zero-g damps hard. */
+  private tickCrafts(): void {
+    this.crafts.forEach((c, i) => {
+      const held = new Set<number>();
+      for (const [, e] of this.grips) {
+        const q = this.players[e.player];
+        if (e.g.craft === i && e.g.handle !== undefined && q && !q.dead && !q.done) held.add(e.g.handle);
+      }
+      c.rb.resetForces(false);
+      const angle = c.rb.rotation();
+      let any = false;
+      c.def.handles.forEach((h, j) => {
+        const partner = h.pair === undefined ? -1 : c.def.handles.findIndex((o) => o.id === h.pair);
+        const on = held.has(j) && (h.pair === undefined || (partner >= 0 && held.has(partner)));
+        if (on !== c.thrust[j]) {
+          const at = rotate(handleLocal(c.def, h), angle);
+          const t = c.rb.translation();
+          this.events.push({ type: 'thrust', craft: i, handle: j, on, x: t.x + at.x, y: t.y + at.y });
+        }
+        c.thrust[j] = on;
+        if (!on) return;
+        any = true;
+        const d = rotate(handleDir(h), angle);
+        c.rb.addForce({ x: d.x * h.power * c.mass, y: d.y * h.power * c.mass }, true);
+      });
+      const floating = !!this.props[c.prop]?.floating;
+      c.rb.setLinearDamping(floating && !any ? MECHANICS_C.craftCoastDamp : MECHANICS_C.craftDamp);
+    });
+  }
+
+  /** Crafts never go faster than maxSpeed while thrusting or floating (falling outside zero-g stays a normal fall). */
+  private capCrafts(): void {
+    for (const c of this.crafts) {
+      if (!c.thrust.some(Boolean) && !this.props[c.prop]?.floating) continue;
+      const v = c.rb.linvel();
+      const speed = Math.hypot(v.x, v.y);
+      const max = craftMaxSpeed(c.def);
+      if (speed > max) c.rb.setLinvel({ x: v.x / speed * max, y: v.y / speed * max }, true);
+    }
+  }
+
+  /** C31: a fresh grab on a flip switch starts the warning in every idle zone. */
+  private flipSwitch(): void {
+    (this.level.flipZones ?? []).forEach((z, index) => {
+      const st = this.flipState[index]!;
+      if (!flipReady(st, this.time)) return;
+      st.from = Math.sign(flipGravity(st, this.time)) || 1;
+      st.start = this.time + MECHANICS_C.flipWarn;
+      this.flipTurned[index] = false;
+      this.events.push({ type: 'flip', index, phase: 'warn', up: st.from > 0, x: z.x + z.w / 2, y: z.y + z.h / 2 });
+    });
+  }
+
+  /** The gravity multiplier at a point: 1 outside flip zones; inside, the zone's turning value. */
+  private gravityAt(q: Pt): number {
+    const zones = this.level.flipZones ?? [];
+    for (let i = 0; i < zones.length; i++) if (inRect(q, zones[i]!)) return flipGravity(this.flipState[i]!, this.time);
+    return 1;
+  }
+
+  /** C31 flip zones: gravity scale = the usual scale × the local multiplier, for players and props (not seesaws). */
+  private tickFlips(): void {
+    (this.level.flipZones ?? []).forEach((z, index) => {
+      const st = this.flipState[index]!;
+      if (!this.flipTurned[index] && this.time + 1e-9 >= st.start) {
+        this.flipTurned[index] = true;
+        this.events.push({ type: 'flip', index, phase: 'turn', up: st.from > 0, x: z.x + z.w / 2, y: z.y + z.h / 2 });
+      }
+    });
+    // A body resting while the scale passes through zero falls asleep; inside a zone keep it awake so it follows the turn.
+    const set = (rb: RB, v: number, zone: boolean): void => {
+      if (rb.gravityScale() !== v) rb.setGravityScale(v, true);
+      if (zone && rb.isSleeping()) rb.wakeUp();
+    };
+    for (const p of this.players) {
+      const g = p.dead || p.done ? 1 : this.gravityAt(p.body);
+      this.gravSign[p.id] = g < 0 ? -1 : 1;
+      if (p.dead || p.done) continue;
+      set(p.rb, (p.floating ? 0 : p.assist ? CFG.assistGravity : 1) * g, g !== 1);
+      for (const arm of p.arms) for (const rb of arm.segs) set(rb, (p.floating ? 0 : CFG.armGravity) * g, g !== 1);
+    }
+    for (const prop of this.props) {
+      if (prop.kind === 'seesaw') continue;
+      const g = this.gravityAt(prop);
+      set(prop.rb, (prop.floating ? 0 : 1) * g, g !== 1);
+    }
+  }
+
+  /** Gravity direction at a player: 1 down (every old level), -1 up inside a flipped zone. */
+  private down(p: Player): number {
+    return this.gravSign[p.id] ?? 1;
+  }
+
+  /**
+   * C31 rescue claw: the first finisher drives the cart (stick x), the rigid cable (stick y) and the jaws (either grab key).
+   * Closed jaws take the nearest body within reach (never a hand); the lift is a stiff spring with a force cap, much
+   * weaker while the held player still holds terrain or is linked to someone. A held player carried into the goal finishes.
+   */
+  private tickClaw(dt: number): void {
+    const c = this.claw!;
+    const def = this.level.claw!;
+    if (c.operator < 0 && (this.rules.mode === 'climb' || this.rules.mode === 'team')) {
+      const first = this.players.find((p) => !p.dead && !p.done && this.inGoal(p));
+      if (first) this.finish(first);
+    }
+    if (c.operator < 0 && this.finishOrder.length) {
+      c.operator = this.finishOrder[0]!;
+      const head = clawHead(def, c.x, c.len);
+      this.events.push({ type: 'claw', phase: 'take', player: c.operator, x: head.x, y: head.y });
+    }
+    const op = this.players[c.operator];
+    if (!op) return;
+    c.aim = { x: op.aim.x, y: op.aim.y };
+    c.grab = op.grab[0] || op.grab[1];
+    const x0 = c.x;
+    const len0 = c.len;
+    c.x = clamp(c.x + op.aim.x * clawSpeed(def) * dt, Math.min(def.rail.x1, def.rail.x2), Math.max(def.rail.x1, def.rail.x2));
+    c.len = clamp(c.len + op.aim.y * clawWinch(def) * dt, MECHANICS_C.clawMinLen, clawReach(def));
+    const head = clawHead(def, c.x, c.len);
+    if (c.grab && !c.closed) {
+      c.closed = true;
+      let best: Player | null = null;
+      let bestD = MECHANICS_C.clawJaw + CFG.bodyR;
+      for (const q of this.players) {
+        if (q.dead || q.done || q.id === c.operator) continue;
+        const d = dist(q.body, { x: head.x, y: head.y + CFG.bodyR });
+        if (d <= bestD) {
+          best = q;
+          bestD = d;
+        }
+      }
+      c.held = best ? best.id : -1;
+      this.events.push({ type: 'claw', phase: 'close', player: c.held, x: head.x, y: head.y });
+    } else if (!c.grab && c.closed) {
+      c.closed = false;
+      c.held = -1;
+      this.events.push({ type: 'claw', phase: 'open', player: -1, x: head.x, y: head.y });
+    }
+    // Bodies that skip control() this step keep their old user forces: clear last step's pull by hand.
+    const before = this.players[this.clawForced];
+    if (before && (before.dead || before.done || before.itemOn === 'freeze')) before.rb.resetForces(true);
+    this.clawForced = -1;
+    const q = this.players[c.held];
+    if (!q || q.dead || q.done) c.held = -1;
+    if (!q || q.dead || q.done || q.itemOn === 'freeze') return;
+    this.clawForced = q.id;
+    const anchored = this.chainMembers(q.id).size > 1 || q.arms.some((a) => a.grip && a.grip.kind !== 'player');
+    const m = CFG.bodyMass + 2 * (CFG.armSegs * CFG.segMass + CFG.handMass);
+    const v = q.rb.linvel();
+    const t = q.rb.translation();
+    const g = CFG.gravity * this.gravityAt(q.body);
+    // Damp against the head's own motion so a held body rides with the cart instead of trailing behind it.
+    const hvx = dt > 0 ? (c.x - x0) / dt : 0;
+    const hvy = dt > 0 ? (c.len - len0) / dt : 0;
+    let fx = m * (MECHANICS_C.clawKp * (head.x - t.x) - MECHANICS_C.clawKd * (v.x - hvx));
+    let fy = m * (MECHANICS_C.clawKp * (head.y + CFG.bodyR - t.y) - MECHANICS_C.clawKd * (v.y - hvy) - g);
+    const cap = (anchored ? MECHANICS_C.clawWeak : MECHANICS_C.clawLift) * m * CFG.gravity;
+    const f = Math.hypot(fx, fy);
+    if (f > cap) {
+      fx *= cap / f;
+      fy *= cap / f;
+    }
+    q.rb.addForce({ x: fx, y: fy }, true);
+    if ((this.rules.mode === 'climb' || this.rules.mode === 'team') && this.inGoal(q)) {
+      c.held = -1;
+      this.finish(q);
+    }
+  }
+
   /** 墙上灭着的灯（老宅，A10）：活着的人的身体、手，或者灯笼碰到就点着。 */
   private tickLamps(): void {
     this.lamps.forEach((l, i) => {
@@ -2218,7 +2522,7 @@ export class Sim {
 
   /** 长辈小孩模式：这会儿在往下掉（没站在东西上、不在失重区里、往下快过 assistCatchVy），手碰到就抓。 */
   private catching(p: Player): boolean {
-    return !p.ground && !p.floating && p.body.vy > CFG.assistCatchVy;
+    return !p.ground && !p.floating && p.body.vy * this.down(p) > CFG.assistCatchVy;
   }
 
   /** 这一局用不用得了道具：闯关和大团队用得了。 */
@@ -2300,6 +2604,7 @@ export class Sim {
     this.tickGates(dt);
     this.tickDrone(dt);
     this.tickZeroG();
+    if (this.level.flipZones?.length) this.tickFlips();
     this.syncTethers();
     const pulls = this.pullCounts(dt);
     for (const p of this.players) {
@@ -2310,6 +2615,7 @@ export class Sim {
     this.tickVents(dt);
     this.tickWinds(dt);
     this.tickPendulums();
+    if (this.level.peppers?.length) this.tickSneezes(dt);
     const slips = this.rules.mode === 'last';
     for (const p of this.players) {
       // 冻住的人手也冻住了：抓着的照旧抓着，没抓的抓不了
@@ -2321,7 +2627,7 @@ export class Sim {
         // 按着键就是自己在抓：自己抓住的那只手交回给按键（松开键就松手）
         if (p.grab[k]) arm.auto = false;
         if (p.grab[k] && !arm.grip && arm.slipCd <= 0) this.tryGrab(p, k);
-        else if (!p.grab[k] && arm.grip && !arm.auto) this.release(p, k, true);
+        else if (!p.grab[k] && arm.grip && !arm.auto && !this.sneezeLocked(p)) this.release(p, k, true);
         else if (p.assist && !p.grab[k] && !arm.grip && arm.slipCd <= 0 && this.catching(p)) {
           // 长辈小孩模式：掉的时候手碰到能抓的自己抓住
           this.tryGrab(p, k);
@@ -2340,13 +2646,17 @@ export class Sim {
     }
     if (this.rules.stamina) this.tickStamina(dt);
     if (this.level.bells?.length || this.level.movers?.some((m) => m.shake)) this.tickBellsAndShakes(dt);
+    if (this.crafts.length) this.tickCrafts();
+    if (this.claw) this.tickClaw(dt);
     this.moveKinematics();
     this.world.step();
+    if (this.crafts.length) this.capCrafts();
     for (const p of this.players) {
       const wasGround = p.ground;
       const vyBefore = p.body.vy;
       this.refreshPlayer(p);
-      if (!p.dead && p.ground && !wasGround && vyBefore > CFG.landSpeed) this.events.push({ type: 'land', player: p.id, speed: vyBefore });
+      const fall = vyBefore * this.down(p);
+      if (!p.dead && p.ground && !wasGround && fall > CFG.landSpeed) this.events.push({ type: 'land', player: p.id, speed: fall });
       if (p.ground) p.heldBy = null;
       p.springCd = Math.max(0, p.springCd - dt);
     }
@@ -2617,7 +2927,7 @@ export class Sim {
       // 冻住的人钉在原地，和站在地上一样实在（抓着他的人也算连上了）
       if (p.done || p.ground || p.itemOn === 'freeze') return true;
       // 抓着会动的物件（箱子、托盘、元宝）：物件得靠在实在的东西上才算（端着托盘悬在空中往上推，不能把自己推上天）
-      return p.arms.some((a) => a.grip !== null && a.grip.kind !== 'player' && (a.grip.kind !== 'prop' || this.propRests(a.grip.prop ?? -1)));
+      return p.arms.some((a) => a.grip !== null && a.grip.kind !== 'player' && (a.grip.kind !== 'prop' || this.propRests(a.grip.prop ?? -1)) && this.craftRests(a.grip));
     });
     // 抓着已经连上的人也算连上；最多 6 个人，转几圈就定了
     for (let changed = true; changed; ) {
@@ -2726,7 +3036,7 @@ export class Sim {
       const sx = t.x + arm.side * CFG.shoulderDX;
       const sy = t.y + CFG.shoulderDY;
       const dx = aimed ? p.aim.x : arm.side * CFG.restX;
-      const dy = aimed ? p.aim.y : CFG.restY;
+      const dy = aimed ? p.aim.y : CFG.restY * this.down(p);
       // 手的弹簧：手心朝「肩 + 摇杆 × reach」
       const hx = sx + dx * CFG.reach;
       const hy = sy + dy * CFG.reach;
@@ -2768,7 +3078,7 @@ export class Sim {
       const proj = col.projectPoint(h, true);
       if (!proj) return true;
       const d = proj.isInside ? 0 : dist(proj.point, h);
-      const score = d - (this.level.v2 && info.kind === 'player' && info.part === 'hand' ? 0.01 : 0);
+      const score = d - (this.level.v2 && info.kind === 'player' && info.part === 'hand' ? 0.01 : 0) - (info.kind === 'moving' && info.craft !== undefined ? 0.02 : 0);
       if (d <= reach && (!best || score < best.d)) best = { col, point: { x: proj.point.x, y: proj.point.y }, d: score, info };
       return true;
     });
@@ -2811,11 +3121,16 @@ export class Sim {
     if (info.kind === 'rope') grip.rope = info.rope;
     if (info.kind === 'noodle') grip.noodle = this.noodles.find((n) => n.id === info.noodle)?.owner;
     if (info.kind === 'prop') grip.prop = info.prop;
+    if (info.kind === 'moving' && info.craft !== undefined) {
+      grip.craft = info.craft;
+      grip.handle = info.handle;
+    }
     arm.grip = grip;
     this.grips.set(joint, { player: p.id, arm: k, g: grip });
     p.grabs++;
     p.heldBy = null;
     this.events.push({ type: 'grab', player: p.id, kind, x: point.x, y: point.y });
+    if (info.kind === 'terrain' && this.flipRects.includes(info.rect)) this.flipSwitch();
   }
 
   /**
@@ -2902,7 +3217,7 @@ export class Sim {
   private chainSupported(members: Set<number>, excluding?: GripInternal): boolean {
     return [...members].some((i) => {
       const q = this.players[i]!;
-      return q.ground || q.arms.some((a) => a.grip && a.grip !== excluding && a.grip.kind !== 'player' && (a.grip.kind !== 'prop' || this.propRests(a.grip.prop ?? -1)));
+      return q.ground || q.arms.some((a) => a.grip && a.grip !== excluding && a.grip.kind !== 'player' && (a.grip.kind !== 'prop' || this.propRests(a.grip.prop ?? -1)) && this.craftRests(a.grip));
     });
   }
 
@@ -3004,8 +3319,8 @@ export class Sim {
         if (!close) return;
         const n = manifold.normal();
         const ny = flipped ? -n.y : n.y;
-        // 法线从身体指向对方：对方在身体下面时 y 为正（y 向下）
-        if (ny > 0.5) {
+        // 法线从身体指向对方：对方在身体下面时 y 为正（y 向下）；反重力区（C31）里按那里的重力方向算
+        if (ny * this.down(p) > 0.5) {
           p.ground = true;
           const info = this.info.get(other.handle);
           if (info?.kind === 'spring') springHit = info.spring;

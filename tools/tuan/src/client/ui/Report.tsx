@@ -4,11 +4,11 @@
 // tap or slide a finger over; pickup against delivery; the goods that sold; and both as spreadsheets.
 // Only the merchant's pages download it.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ReportPage } from "../../api";
+import type { ReportPage, ReportSource } from "../../api";
 import { BASE } from "../../base";
 import { averageOf, changeOf, goodsCsv, periodsCsv, type ReportBy, type ReportPeriod, type ReportWords } from "../../engine/report";
 import { vancouverClock } from "../../engine/time";
-import { UNITS, type Unit } from "../../engine/types";
+import { UNITS, type Source, type Unit } from "../../engine/types";
 import { getMyReport, session } from "../api";
 import { t, unitName, type Key } from "../i18n";
 import { IconBack, money, qtyText, useLang, useTitle } from "./common";
@@ -87,7 +87,16 @@ export function Report({ slug }: { slug: string }) {
         </a>
       </header>
       <section class="hero">
-        <h1>{page ? t("reportOf", { shop: page.name }) : t("reportTitle")}</h1>
+        {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}
+        <h1>
+          {page ? (
+            <>
+              <span>{page.name}</span> <span>· {t("reportTitle")}</span>
+            </>
+          ) : (
+            t("reportTitle")
+          )}
+        </h1>
         <p>{t("reportLead")}</p>
       </section>
       <div class="seg" role="group" aria-label={t("reportTitle")}>
@@ -165,6 +174,8 @@ export function Report({ slug }: { slug: string }) {
               </>
             )}
           </section>
+
+          <Sources sources={page.sources} />
         </>
       )}
     </div>
@@ -222,6 +233,32 @@ function Chart({ periods, by, picked, onPick }: { periods: ReportPeriod[]; by: R
         <span>{periodName(periods[periods.length - 1], by)}</span>
       </p>
     </div>
+  );
+}
+
+const SOURCE_WORDS: Record<Source | "none", Key> = { poster: "srcPoster", friend: "srcFriend", home: "srcHome", wechat: "srcWechat", xhs: "srcXhs", other: "srcOther", none: "srcNone" };
+
+/** 订单从哪来: the stretch's orders by how their buyers came in, the most first (those from before it was kept, last), each with a bar of its share and what it came to; none till one has been kept. */
+function Sources({ sources }: { sources: ReportSource[] }) {
+  if (!sources.some((one) => one.source !== null)) return null;
+  // (the orders from before the ways in were kept, last)
+  const rows = [...sources.filter((one) => one.source !== null), ...sources.filter((one) => one.source === null)];
+  const most = Math.max(1, ...rows.map((one) => one.orders));
+  return (
+    <section class="panel">
+      <h2 class="panel-title">{t("reportSources")}</h2>
+      <p class="hint">{t("reportSourcesLead")}</p>
+      <ol class="rep-goods">
+        {rows.map((one) => (
+          <li key={one.source ?? "none"} style={{ "--w": one.orders / most }}>
+            <span class="rep-good">{t(SOURCE_WORDS[one.source ?? "none"])}</span>
+            <strong>{t("pulseOrders", { n: one.orders })}</strong>
+            <span class="hint rep-good-line">{money(one.sales)}</span>
+            <span class="rep-good-bar" aria-hidden="true" />
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

@@ -1,0 +1,203 @@
+{
+  "id": "space-222",
+  "v2": true,
+  "tier": 2,
+  "players": [
+    3,
+    4
+  ],
+  "world": "space",
+  "stamina": true,
+  "w": 4400,
+  "h": 4600,
+  "spawn": {
+    "x": 710,
+    "y": 3290
+  },
+  "goal": {
+    "x": 2400,
+    "y": 0,
+    "w": 80,
+    "h": 160
+  },
+  "rects": [
+    {
+      "kind": "ground",
+      "x": 500,
+      "y": 3314,
+      "w": 380,
+      "h": 40,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 1960,
+      "y": 2910,
+      "w": 180,
+      "h": 550,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 1830,
+      "y": 3295,
+      "w": 150,
+      "h": 755,
+      "material": "metal",
+      "grab": false
+    },
+    {
+      "kind": "ground",
+      "x": 1710,
+      "y": 4050,
+      "w": 120,
+      "h": 40,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2000,
+      "y": 2660,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2040,
+      "y": 2410,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2080,
+      "y": 2160,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2120,
+      "y": 1910,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2160,
+      "y": 1660,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2200,
+      "y": 1410,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2240,
+      "y": 1160,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2280,
+      "y": 910,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2320,
+      "y": 660,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2360,
+      "y": 410,
+      "w": 180,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2400,
+      "y": 160,
+      "w": 80,
+      "h": 250,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 1640,
+      "y": 3260,
+      "w": 100,
+      "h": 35,
+      "material": "metal"
+    }
+  ],
+  "ropes": [
+    {
+      "anchor": {
+        "x": 690,
+        "y": 2870
+      },
+      "segments": 6,
+      "segLen": 55
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "zap",
+      "x": 880,
+      "y": 4100,
+      "w": 950,
+      "h": 100
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 4640,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/space-222.json",
+  "winds": [],
+  "name": {
+    "zh": "弹板飞越真空捕虫网",
+    "en": "Vacuum Catch Net"
+  },
+  "teaches": "throw",
+  "story": {
+    "zh": "先送队友到舱口接应，轮流踩弹板飞过去，抓住手一起进舱",
+    "en": "Send a catcher across first, then bounce off the spring board one by one into their hands."
+  },
+  "bouncers": [
+    {
+      "x": 1110,
+      "y": 3750,
+      "w": 200,
+      "angle": 30,
+      "power": 1400
+    }
+  ],
+  "flag": {
+    "x": 2440,
+    "y": 160
+  }
+}

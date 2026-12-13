@@ -570,8 +570,18 @@ describe("the tool's home", () => {
       spend: null,
     });
     expect(shown.offers[0].orders).toBe(0);
-    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null }]);
+    expect(shown.shops).toEqual([{ slug: at.slug, since: expect.any(Number), name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null, shots: [] }]);
     expect(shown.now).toBeTypeOf("number");
+  });
+
+  it("says when the shop was created", async () => {
+    const before = Date.now();
+    const { slug } = await start();
+    const after = Date.now();
+    await only(slug);
+    const [shop] = (await home()).shops;
+    expect(shop.since).toBeGreaterThanOrEqual(before);
+    expect(shop.since).toBeLessThanOrEqual(after);
   });
 
   it("限时特价: the goods on sale this moment at the shops there that can be had, the soonest to end first; a group buy's sale ends for its buyers when it closes", async () => {
@@ -614,6 +624,37 @@ describe("the tool's home", () => {
     const made = await post<Made>(`/my/shops/${at.slug}/offers`, { ...doc, items: doc.items.map((item, n) => (n === 2 ? { ...item, photo } : item)) }, { session: SESSION.leader });
     await only(at.slug);
     expect((await home()).offers.map((one) => [one.id, one.photo])).toEqual([[at.id, null], [made.data.id, photo]]);
+  });
+
+  it("a shop with no cover of its own: its card wears its goods' pictures as its page does (its own goods, those still to be had first, then each group buy's first), three at most; one with a cover, none", async () => {
+    const at = await start();
+    // (pictures of its own: the photo tests count on sending theirs first)
+    const picture = async (n: number) => {
+      const jpeg = Uint8Array.from([...Uint8Array.from(atob(JPEG_BASE64), (char) => char.charCodeAt(0)), 9, n]);
+      const form = new FormData();
+      form.append("large", new File([jpeg], "large", { type: "image/jpeg" }));
+      form.append("small", new File([jpeg], "small", { type: "image/jpeg" }));
+      const sent = await worker.fetch(new Request(`https://changle.ca/tuan/api/my/shops/${at.slug}/photos`, { method: "POST", headers: { origin: "https://changle.ca", "cf-connecting-ip": network, authorization: `Bearer ${SESSION.leader}` }, body: form }), env);
+      return ((await sent.json()) as Made).id;
+    };
+    const [a, b, c, d] = [await picture(1), await picture(2), await picture(3), await picture(4)];
+    await only(at.slug);
+    const shots = async () => (await home()).shops.find((shop) => shop.slug === at.slug)?.shots;
+    expect(await shots()).toEqual([]);
+    // a group buy's goods: its first picture
+    const doc = offerDoc(Date.now() + DAY);
+    expect(said(await post(`/my/shops/${at.slug}/offers`, { ...doc, items: doc.items.map((item, n) => (n === 1 ? { ...item, photo: a } : n === 3 ? { ...item, photo: b } : item)) }, { session: SESSION.leader }))).toBe("ok");
+    expect(await shots()).toEqual([a]);
+    // its own goods before it, those still to be had first (a picture two goods share, once)
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, { session: SESSION.leader })).data.offer.title;
+    const goods = doc.items.map((item, n) => (n === 0 ? { ...item, photo: c, stock: 0 } : n === 1 || n === 2 ? { ...item, photo: d } : item));
+    expect(said(await post(`/my/offers/${store}/doc`, { ...doc, title, open: true, items: goods }, { session: SESSION.leader }))).toBe("ok");
+    expect(await shots()).toEqual([d, c, a]);
+    // a cover of its own: that, and none of these
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    expect(said(await post(`/my/shops/${at.slug}`, { ...mine.shop, look: { ...mine.shop.look, cover: b } }, { session: SESSION.leader }))).toBe("ok");
+    expect((await home()).shops.find((shop) => shop.slug === at.slug)).toMatchObject({ cover: b, shots: [] });
   });
 
   it("leaves out a shop that keeps off it or isn't live, whose links work all the same; and a group buy with its list of orders off shows no count", async () => {
@@ -1483,6 +1524,34 @@ describe("销售报表 (a shop's sales a day, week or month at a time)", () => {
     // its numbers aren't a helper's
     expect((await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: "helper@example.com" }, { session: SESSION.leader })).status).toBe(200);
     expect(said(await get(`/my/shops/${at.slug}/report`, { session: SESSION.helper }))).toBe("403 forbidden");
+  });
+
+  it("订单从哪来: a new order keeps the way its buyer came in (one of the ways there are, or none), and the report adds the stretch's orders that stand up by it, the most first", async () => {
+    const at = await start();
+    const poster = (await place(at, [["五常大米", 1000]], { source: "poster" })).data.order;
+    const poster2 = (await place(at, [["五常大米", 2000]], { name: "Leo", phone: "778 555 0199", source: "poster" })).data.order;
+    const wechat = (await place(at, [["五常大米", 1000]], { name: "王阿姨", phone: "604-555-0151", source: "wechat" })).data.order;
+    // none, and a way there isn't: kept as none
+    const none = (await place(at, [["五常大米", 1000]], { name: "李雷", phone: "604-555-0152" })).data.order;
+    const odd = (await place(at, [["五常大米", 1000]], { name: "赵六", phone: "604-555-0153", source: "billboard" })).data.order;
+    // a cancelled one isn't counted
+    const gone = (await place(at, [["五常大米", 1000]], { name: "钱七", phone: "604-555-0154", source: "home" })).data.order;
+    expect((await move(gone.code, { do: "cancel" })).status).toBe(200);
+    const kept = async (code: string) => (await env.DB.prepare("SELECT source FROM orders WHERE code = ?").bind(code).first<{ source: string | null }>())?.source;
+    expect(await kept(poster.code)).toBe("poster");
+    expect(await kept(none.code)).toBeNull();
+    expect(await kept(odd.code)).toBeNull();
+    // changing an order leaves its way in as it was
+    expect(said(await post(`/orders/${wechat.code}`, order(at, [["五常大米", 2000]], { name: "王阿姨", phone: "604-555-0151", source: "home" }), { tail: "0151" }))).toBe("ok");
+    expect(await kept(wechat.code)).toBe("wechat");
+
+    const { sources } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=week`, { session: SESSION.leader })).data;
+    const changed = (await get<OrderPage>(`/orders/${wechat.code}`, { tail: "0151" })).data.order;
+    expect(sources).toEqual([
+      { source: "poster", orders: 2, sales: poster.goods + poster2.goods },
+      { source: null, orders: 2, sales: none.goods + odd.goods },
+      { source: "wechat", orders: 1, sales: changed.goods },
+    ]);
   });
 });
 

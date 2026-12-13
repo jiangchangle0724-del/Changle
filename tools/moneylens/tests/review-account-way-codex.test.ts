@@ -181,7 +181,9 @@ test("corrupt storage returns only unavailable and logs only the error class", a
 
 
 
-test("1.24 names the missing-way response old-vault", { todo: "finding 1" }, async () => {
+// Finding 1: the security assessment's 1.24 named this answer old-vault; C39 folded it into another-vault, the answer
+// the screens already take as "no way in" (1.25). The test says what the server answers now.
+test("a vault with no account way answers another-vault (1.25; 1.24 said old-vault)", async () => {
   const f = await setup();
   await f.start();
   f.db.sql.exec("DELETE FROM ways");
@@ -189,7 +191,7 @@ test("1.24 names the missing-way response old-vault", { todo: "finding 1" }, asy
   refused(reply, 409);
   refused(await f.run("vault/erase"), 423);
   assert.equal(reply.json!.ok, false);
-  assert.equal(reply.json!.why, "old-vault");
+  assert.equal(reply.json!.why, "another-vault");
 });
 
 test("local workerd: retired actions and serverKey match the unknown route", async () => {

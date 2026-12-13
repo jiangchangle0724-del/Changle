@@ -1,0 +1,292 @@
+{
+  "id": "van-208",
+  "v2": true,
+  "tier": 2,
+  "players": [
+    1,
+    1
+  ],
+  "world": "van",
+  "stamina": true,
+  "w": 1600,
+  "h": 2200,
+  "spawn": {
+    "x": 630,
+    "y": 1900
+  },
+  "goal": {
+    "x": 780,
+    "y": 120,
+    "w": 80,
+    "h": 180
+  },
+  "rects": [
+    {
+      "kind": "wall",
+      "x": 520,
+      "y": 300,
+      "w": 80,
+      "h": 100,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 520,
+      "y": 400,
+      "w": 16,
+      "h": 140,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 520,
+      "y": 540,
+      "w": 80,
+      "h": 860,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 520,
+      "y": 1400,
+      "w": 16,
+      "h": 140,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 520,
+      "y": 1540,
+      "w": 80,
+      "h": 384,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 780,
+      "y": 300,
+      "w": 80,
+      "h": 600,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 844,
+      "y": 900,
+      "w": 16,
+      "h": 140,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 780,
+      "y": 1040,
+      "w": 80,
+      "h": 884,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 600,
+      "y": 1924,
+      "w": 180,
+      "h": 40,
+      "material": "metal"
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 2260,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/van-208.json",
+  "tide": {
+    "speed": 38,
+    "delay": 2,
+    "from": 2140,
+    "top": 340
+  },
+  "movers": [
+    {
+      "x": 600,
+      "y": 1640,
+      "w": 10,
+      "h": 48,
+      "path": [
+        {
+          "x": 600,
+          "y": 1760
+        },
+        {
+          "x": 360,
+          "y": 1760
+        },
+        {
+          "x": 360,
+          "y": 1640
+        }
+      ],
+      "speed": 160,
+      "wait": 0.7,
+      "loop": true,
+      "deadly": true,
+      "hazard": "zap",
+      "material": "metal",
+      "phase": 1.9999999999999998
+    },
+    {
+      "x": 768,
+      "y": 1520,
+      "w": 10,
+      "h": 48,
+      "path": [
+        {
+          "x": 768,
+          "y": 1640
+        },
+        {
+          "x": 1020,
+          "y": 1640
+        },
+        {
+          "x": 1020,
+          "y": 1520
+        }
+      ],
+      "speed": 180,
+      "wait": 0.7,
+      "loop": true,
+      "deadly": true,
+      "hazard": "zap",
+      "material": "metal",
+      "phase": 2.4
+    },
+    {
+      "x": 600,
+      "y": 1120,
+      "w": 10,
+      "h": 48,
+      "path": [
+        {
+          "x": 600,
+          "y": 1240
+        },
+        {
+          "x": 360,
+          "y": 1240
+        },
+        {
+          "x": 360,
+          "y": 1120
+        }
+      ],
+      "speed": 170,
+      "wait": 0.7,
+      "loop": true,
+      "deadly": true,
+      "hazard": "zap",
+      "material": "metal",
+      "phase": 1.5999999999999999
+    },
+    {
+      "x": 768,
+      "y": 960,
+      "w": 10,
+      "h": 48,
+      "path": [
+        {
+          "x": 768,
+          "y": 1080
+        },
+        {
+          "x": 1020,
+          "y": 1080
+        },
+        {
+          "x": 1020,
+          "y": 960
+        }
+      ],
+      "speed": 140,
+      "wait": 0.7,
+      "loop": true,
+      "deadly": true,
+      "hazard": "zap",
+      "material": "metal",
+      "phase": 0
+    },
+    {
+      "x": 600,
+      "y": 440,
+      "w": 10,
+      "h": 48,
+      "path": [
+        {
+          "x": 600,
+          "y": 560
+        },
+        {
+          "x": 360,
+          "y": 560
+        },
+        {
+          "x": 360,
+          "y": 440
+        }
+      ],
+      "speed": 120,
+      "wait": 0.7,
+      "loop": true,
+      "deadly": true,
+      "hazard": "zap",
+      "material": "metal",
+      "phase": 1
+    },
+    {
+      "x": 768,
+      "y": 360,
+      "w": 10,
+      "h": 48,
+      "path": [
+        {
+          "x": 768,
+          "y": 480
+        },
+        {
+          "x": 1020,
+          "y": 480
+        },
+        {
+          "x": 1020,
+          "y": 360
+        }
+      ],
+      "speed": 190,
+      "wait": 0.7,
+      "loop": true,
+      "deadly": true,
+      "hazard": "zap",
+      "material": "metal",
+      "phase": 0
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "spike",
+      "x": 520,
+      "y": 280,
+      "w": 80,
+      "h": 20
+    }
+  ],
+  "name": {
+    "zh": "涨潮集装箱速攀",
+    "en": "Rising Tide Container Sprint"
+  },
+  "teaches": "tide",
+  "story": {
+    "zh": "潮水往上涌，沿箱壁斜扑腾挪，避开带电处，钻凹槽回力气",
+    "en": "The tide is rising: lunge between container walls, dodge the live rails and rest in the grooves."
+  }
+}

@@ -161,6 +161,64 @@ export function draftLike(e: Expense, l: Ledger, now: number): Draft {
   return { ...draftOf(e, l), date: localDay(now) };
 }
 
+/**
+ * 记一笔 closed without saving after something was changed: what was typed is kept on the ledger's
+ * page (LedgerPage, in memory only: never on the phone or the server), one for each thing that can
+ * be open, and opened again for the same thing within KEPT_FOR it starts from there. Its photos are
+ * only those it started with (one sent in that opening left the server as it closed).
+ */
+export type Kept = {
+  draft: Draft;
+  /** the photos it keeps: of those it started with, the ones still on it */
+  files: string[];
+  /** a day picked by hand (a receipt read afterwards doesn't change it) */
+  dayPicked: boolean;
+  /** what it started from (startedFrom): changed since by someone else, and the kept draft is dropped */
+  from: string;
+  /** when it was closed */
+  at: number;
+};
+
+/** How long a draft closed unsaved is kept to pick up again: ten minutes. */
+export const KEPT_FOR = 10 * 60 * 1000;
+
+/** Which kept draft is whose: a ledger's new expense, a new one like another (再记一笔), or one being changed. */
+export const keptKey = (ledger: string, edit: string | null, like?: string) => `${ledger}|${edit ? `edit:${edit}` : like ? `like:${like}` : "new"}`;
+
+/** The same thing written the same way whatever order its keys came in (and nothing said of what's undefined). */
+const canon = (x: unknown) =>
+  JSON.stringify(x, (_k, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, (v as Record<string, unknown>)[k]]),
+        )
+      : v,
+  );
+
+/**
+ * What a draft started from, as a fingerprint: the expense being changed (or the one a new one is
+ * like) as the ledger had it, or "" for a new one. Who has claimed a receipt's lines is left out: a
+ * claim is recorded straight away from 记一笔 itself (ShareSheet's live lines), not kept in the draft.
+ */
+export const startedFrom = (e: Expense | undefined) => (e ? canon({ ...e, items: e.items?.map(({ by: _by, ...line }) => line) }) : "");
+
+/**
+ * Has anything been changed in 记一笔: the draft as it stands against the one it started as, and the
+ * photos it keeps against those it started with. Who shares it evenly is a set: someone left out and
+ * put back is no change.
+ */
+export function changed(now: Draft, files: string[], start: Draft, startFiles: string[]): boolean {
+  const said = (d: Draft) => canon({ ...d, among: [...d.among].sort() });
+  return said(now) !== said(start) || canon(files) !== canon(startFiles);
+}
+
+/** The kept draft to pick up: closed within KEPT_FOR, from what is still there as it was; null otherwise. */
+export function pickUp(kept: Kept | undefined, from: string, now: number): Kept | null {
+  return kept && now - kept.at >= 0 && now - kept.at <= KEPT_FOR && kept.from === from ? kept : null;
+}
+
 /** Is the draft in a currency other than the ledger's? */
 export const abroad = (d: Draft, l: Ledger) => d.currency !== l.currency;
 

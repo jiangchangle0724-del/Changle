@@ -208,7 +208,16 @@ export function Payments({ slug }: { slug: string }) {
         </a>
       </header>
       <section class="hero">
-        <h1>{page ? t("reconOf", { shop: page.name }) : t("reconTitle")}</h1>
+        {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}
+        <h1>
+          {page ? (
+            <>
+              <span>{page.name}</span> <span>· {t("reconTitle")}</span>
+            </>
+          ) : (
+            t("reconTitle")
+          )}
+        </h1>
         <p>{t("reconLead")}</p>
       </section>
       {trouble ? (

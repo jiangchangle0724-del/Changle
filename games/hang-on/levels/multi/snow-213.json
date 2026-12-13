@@ -1,0 +1,102 @@
+{
+  "id": "snow-213",
+  "v2": true,
+  "world": "snow",
+  "tier": 2,
+  "stamina": false,
+  "players": [
+    3,
+    4
+  ],
+  "w": 3000,
+  "h": 1800,
+  "spawn": {
+    "x": 550,
+    "y": 576
+  },
+  "goal": {
+    "x": 2140,
+    "y": 520,
+    "w": 240,
+    "h": 180
+  },
+  "deathY": 1840,
+  "rects": [
+    {
+      "kind": "ground",
+      "x": 400,
+      "y": 600,
+      "w": 200,
+      "h": 50,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1450,
+      "y": 700,
+      "w": 140,
+      "h": 700,
+      "material": "ice",
+      "grab": false
+    },
+    {
+      "kind": "wall",
+      "x": 1840,
+      "y": 700,
+      "w": 70,
+      "h": 700,
+      "material": "ice",
+      "grab": false
+    },
+    {
+      "kind": "ground",
+      "x": 2140,
+      "y": 700,
+      "w": 240,
+      "h": 100,
+      "material": "ice"
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "spike",
+      "x": 600,
+      "y": 1450,
+      "w": 850,
+      "h": 170
+    },
+    {
+      "kind": "spike",
+      "x": 1590,
+      "y": 1450,
+      "w": 250,
+      "h": 170
+    },
+    {
+      "kind": "spike",
+      "x": 1910,
+      "y": 1450,
+      "w": 230,
+      "h": 170
+    }
+  ],
+  "checkpoints": [],
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "name": {
+    "zh": "冰尖顶上搭索桥",
+    "en": "Rope Bridge on Ice Spires"
+  },
+  "teaches": "chain",
+  "story": {
+    "zh": "冰尖滑溜溜，搭人链荡高托前锋，互相牵拉架出冰上索桥",
+    "en": "Slick ice spires: swing a human chain up, lift the leader and hold each other like a rope bridge."
+  },
+  "replay": "replays/snow-213.json",
+  "flag": {
+    "x": 2260,
+    "y": 700
+  }
+}

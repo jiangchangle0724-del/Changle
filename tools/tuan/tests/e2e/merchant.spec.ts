@@ -359,23 +359,27 @@ test("卖出第一单: a new shop's first order is cheered once on its merchant'
   expect(made.status(), await made.text()).toBe(200);
   // (a script's browser cheers nothing: this phone says it's no script's)
   const human = () => Object.defineProperty(navigator, "webdriver", { get: () => false });
+  // a group buy, waiting for its first order on its merchant's home
+  const offer = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: as(who), data: offerDoc(Date.now() + DAY) });
+  expect(offer.status(), await offer.text()).toBe(201);
+  const { id } = (await offer.json()) as { id: string };
   const merchant = await phone(browser, { session: who });
   await merchant.addInitScript(human);
+  await merchant.clock.install();
   await merchant.goto("/tuan/my");
   await expect(merchant.locator(".panel", { hasText: name })).toBeVisible();
   await expect(merchant.getByRole("dialog")).toHaveCount(0);
 
-  // a group buy, and the first order in it
-  const offer = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: as(who), data: offerDoc(Date.now() + DAY) });
-  expect(offer.status(), await offer.text()).toBe(201);
-  const { id } = (await offer.json()) as { id: string };
+  // the first order, found by the home looking again by itself a minute on: cheered, and the
+  // toast for a new order kept off its buttons (it says the same)
   await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
   await expect.poll(async () => ((await (await request.get("/tuan/api/my", { headers: as(who) })).json()) as { shops: { firstAt: number | null }[] }).shops[0].firstAt).not.toBeNull();
-  await merchant.reload();
+  await merchant.clock.fastForward(60_000);
   const cheer = merchant.getByRole("dialog");
   await expect(cheer).toContainText("开张大吉");
   await expect(cheer.locator(".cheer-big")).toHaveText("卖出第一单啦！");
   await expect(cheer.locator(".cheer-line")).toHaveText(`「${name}」收到了第一单。把好消息发到群里，下一单来得更快。`);
+  await expect(merchant.locator(".toast")).toHaveCount(0);
   await fits(merchant, "a shop's first sale, cheered");
   // the thing to do next: its poster, for the group chats
   await cheer.getByRole("button", { name: "发到群里" }).click();

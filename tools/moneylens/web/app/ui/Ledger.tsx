@@ -40,9 +40,9 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
 
 /**
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
- * "where the money went" (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
+ * income or spending lists (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
  */
-export function Ledger({ vault, account, card = null, share = null, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: SharePick | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
+export function Ledger({ vault, account, card = null, share = null, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: SharePick | null; all?: () => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -144,9 +144,9 @@ export function Ledger({ vault, account, card = null, share = null, back, locked
   const asked = { ...(filter ? { account: filter } : {}), search, ...(only ? { share: only, keep: moved } : {}) };
   const first = listed(store, { ...asked, most });
   const shown = first.total > most && first.total - most <= SPILL ? listed(store, { ...asked, most: first.total }) : first;
-  const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search)) : duplicates;
+  const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search, r.account.currency)) : duplicates;
   const enteredRow = entered && !shown.rows.some((r) => r.txn.id === entered) ? shownOf(store, entered) : null;
-  const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search) ? enteredRow : null;
+  const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search, enteredRow.account.currency) ? enteredRow : null;
   const categoryText = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
@@ -191,7 +191,7 @@ export function Ledger({ vault, account, card = null, share = null, back, locked
         <h2 class="sub ledger-only-head" id="ledger-only"><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></h2>
         <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
         <p class="hint">{t("ledgerShareHint")}</p>
-        <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null))}>{t("ledgerShareAll")}</button>
+        <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.())}>{t("ledgerShareAll")}</button>
       </section>}
       <div class="ledger-filters">
       <div class="field">

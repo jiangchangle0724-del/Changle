@@ -12,7 +12,7 @@ import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type Help
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { OFFER_RE } from "../engine/ids";
-import type { How, ShopKind, Unit } from "../engine/types";
+import { SOURCES, type How, type ShopKind, type Source, type Unit } from "../engine/types";
 
 const memory = new Map<string, string>();
 const read = (name: string): string | null => {
@@ -436,6 +436,53 @@ export function keepFrom(offerId: string, ref: string | null): void {
   if (ref) all[offerId] = { ref, at: Date.now() };
   else delete all[offerId];
   write("tuan.from", JSON.stringify(Object.fromEntries(Object.entries(all).sort(([, a], [, b]) => b.at - a.at).slice(0, FROMS_KEPT))));
+}
+/**
+ * 订单从哪来: where this phone came in from on this visit (kept for the tab: sessionStorage), taken
+ * as the visit starts, on a page reached from outside the tool: a poster's code (?from=poster), a
+ * friend's 拼单 link (?from=<ref>), the tool's own home, opened in WeChat or in Xiaohongshu (their
+ * browsers say so), or another way. Each group buy keeps the way it was first come to (a week), and
+ * a new order in it says that one.
+ */
+const SOURCE_MS = 7 * 86_400_000;
+const SOURCES_KEPT = 30;
+type Sources = Record<string, { source: Source; at: number }>;
+function sourceNow(home: boolean): Source {
+  const from = new URLSearchParams(location.search).get("from");
+  if (from === "poster") return "poster";
+  if (from && REF_RE.test(from)) return "friend";
+  if (home) return "home";
+  if (/MicroMessenger/i.test(navigator.userAgent)) return "wechat";
+  if (/xhsdiscover|xiaohongshu/i.test(navigator.userAgent)) return "xhs";
+  return "other";
+}
+/** At every buyer's page: a visit that starts here (not come to from one of the tool's own pages) notes its way in. `home`: this is the tool's home. */
+export function noteEntry(home: boolean): void {
+  try {
+    const back = document.referrer ? new URL(document.referrer) : null;
+    const within = back !== null && back.origin === location.origin && back.pathname.startsWith(BASE);
+    if (within && sessionStorage.getItem("tuan.entry")) return;
+    sessionStorage.setItem("tuan.entry", sourceNow(home));
+  } catch {
+    // (no storage: the group buy takes its way from its own address, as it opens)
+  }
+}
+/** At a group buy's page: the way in that it keeps, if it has none from the last week yet. */
+export function keepSource(offerId: string): void {
+  const all = readJson<Sources>("tuan.sources", {});
+  if (all[offerId] && Date.now() - all[offerId].at < SOURCE_MS) return;
+  let entry: string | null = null;
+  try {
+    entry = sessionStorage.getItem("tuan.entry");
+  } catch {
+    // (as above)
+  }
+  all[offerId] = { source: (SOURCES as readonly (string | null)[]).includes(entry) ? (entry as Source) : sourceNow(false), at: Date.now() };
+  write("tuan.sources", JSON.stringify(Object.fromEntries(Object.entries(all).sort(([, a], [, b]) => b.at - a.at).slice(0, SOURCES_KEPT))));
+}
+export function sourceOf(offerId: string): Source | null {
+  const kept = readJson<Sources>("tuan.sources", {})[offerId];
+  return kept && (SOURCES as readonly string[]).includes(kept.source) && Date.now() - kept.at < SOURCE_MS ? kept.source : null;
 }
 const MY_REFS_KEPT = 100;
 export const myRefs = (): string[] => readJson<string[]>("tuan.myrefs", []).filter((ref) => typeof ref === "string");

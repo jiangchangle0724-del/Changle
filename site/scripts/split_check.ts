@@ -53,6 +53,10 @@
  *                                           a phone just signed in with nothing on it: looking, couldn't, 重试
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
  *                                           from 结清, and a new expense still comes into sight
+ *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
+ *                                           重新来; nothing kept when nothing changed; saved, it's gone
+ *   npx tsx scripts/split_check.ts tick     标成已转 from a transfer's row: a ring each, a finger ticks one (nothing opens),
+ *                                           撤销 in the toast, the last one brings the seal; a locked ledger has none
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -90,7 +94,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -1584,6 +1588,48 @@ async function photoView(pa: Page) {
   await nap(500);
   ok((await pa.locator("dialog.split-view[open]").count()) === 0 && (await pa.locator("dialog.ui-sheet[open]").count()) === 1, "Esc closes the photo, and only the photo");
 
+  // out of its tile and back into it (motion allowed): opened, the photo starts at its tile, cut to its
+  // square, and grows; closed (✕, or pulled down), it goes back to its tile before the viewer goes
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  const thumb = (await pa.locator("dialog[open] .split-photo-tile .split-thumb").first().boundingBox())!;
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  await nap(120);
+  type Moved = { from: string; to: string; clip: string | null; going: boolean };
+  const anim = () =>
+    pa.evaluate(`(() => {
+      const a = document.querySelector(".split-view-content").getAnimations().find((x) => x.effect.getKeyframes()[0].transform);
+      const c = document.querySelector(".split-view img").getAnimations()[0];
+      return a ? { from: a.effect.getKeyframes()[0].transform, to: a.effect.getKeyframes().at(-1).transform, clip: c ? c.effect.getKeyframes()[0].clipPath : null, going: a.playState === "running" || a.playState === "finished" } : null;
+    })()`) as Promise<Moved | null>;
+  const frameNow = (await pa.locator(".split-view-frame").boundingBox())!;
+  const pw = (await pa.locator(".split-view img").evaluate((i) => parseFloat((i as HTMLImageElement).style.width))) as number;
+  const ph = (await pa.locator(".split-view img").evaluate((i) => parseFloat((i as HTMLImageElement).style.height))) as number;
+  const wantScale = Math.max(thumb.width / pw, thumb.height / ph);
+  const wantX = thumb.x + thumb.width / 2 - (frameNow.x + frameNow.width / 2);
+  const wantY = thumb.y + thumb.height / 2 - (frameNow.y + frameNow.height / 2);
+  const opening = await anim();
+  const parsed = opening?.from.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/);
+  ok(!!parsed && near(Number(parsed[1]), wantX, 2) && near(Number(parsed[2]), wantY, 2) && near(Number(parsed[3]), wantScale, 0.01) && !!opening?.clip?.startsWith("inset(") && /scale\(1\)/.test(opening.to), `opened, the photo grows out of its tile: from its tile's middle (${parsed?.[1]}, ${parsed?.[2]}, want ${wantX.toFixed(1)}, ${wantY.toFixed(1)}) at its size (${parsed?.[3]}, want ${wantScale.toFixed(3)}), cut to its square (${opening?.clip})`);
+  await nap(600);
+  ok(near((await view()).s, 1, 0.001) && (await pa.locator(".split-view-content").evaluate((el) => getComputedStyle(el).opacity)) === "1", "and once grown, it is the photo whole, as before");
+  await pa.locator(".split-view-bar").getByRole("button", { name: t("photoViewClose"), exact: true }).click();
+  await nap(80);
+  const closing = await anim();
+  const backTo = closing?.to.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/);
+  const stillOpen = await pa.locator("dialog.split-view[open]").count();
+  await nap(700);
+  ok(!!backTo && near(Number(backTo[1]), wantX, 2) && near(Number(backTo[3]), wantScale, 0.01) && stillOpen === 1 && (await pa.locator("dialog.split-view[open]").count()) === 0, `✕: it goes back into its tile (${backTo?.[1]}, scale ${backTo?.[3]}) before the viewer goes`);
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  await nap(700);
+  await drag(0, [cx, cy - 100], [cx, cy + 150], 6, 16);
+  await f.up(0);
+  await nap(80);
+  const pulled = await anim();
+  await nap(700);
+  ok(!!pulled && /scale\(0\./.test(pulled.to) && (await pa.locator("dialog.split-view[open]").count()) === 0, `pulled down: into its tile too (${pulled?.to})`);
+
   // with less motion: two taps zoom at once
   await pa.emulateMedia({ reducedMotion: "reduce" });
   await pa.locator("dialog[open] .split-photo-tile").first().click();
@@ -1821,6 +1867,8 @@ async function photos() {
   await pa.locator("dialog[open] .split-photo-tile").first().click();
   await pa.locator(".split-view img").waitFor();
   await pa.goBack();
+  // (with motion, it goes back into its tile first)
+  await pa.locator(".split-view img").waitFor({ state: "hidden" });
   await pa.locator("dialog[open] .split-photo-tile").first().waitFor();
   ok((await pa.locator(".split-view img").isVisible()) === false, "back on a photo seen whole: the sheet of photos again");
   await pa.goBack();
@@ -6090,6 +6138,21 @@ async function turning() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   await nap(700);
   ok((await turns()) === "next up down", `记一笔 comes up, and goes back down (${await turns()})`);
+  // a tap on 记一笔 again as the one just closed is still going down: taken by the page under it
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  await nap(700);
+  await button(pa, "close").first().click();
+  const dock = (await button(pa, "addExpense").boundingBox())!;
+  const during = (await pa.evaluate("!!document.activeViewTransition")) as boolean;
+  await pa.mouse.click(dock.x + dock.width / 2, dock.y + dock.height / 2);
+  await pa.locator(".split-keys").waitFor({ timeout: 3000 }).catch(() => undefined);
+  const again = await pa.locator(".split-keys").isVisible();
+  ok(during && again, `记一笔 tapped again while the last one was still going down (${during ? "turning" : "already turned"}): it opens`);
+  await nap(700);
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await nap(700);
 
   // the tabs: the ink slides under the one chosen; the panel comes from that side
   let [dl, dw] = await ink();
@@ -6102,23 +6165,28 @@ async function turning() {
   ok(mid[0] < -2 && Math.abs(dl) < 1 && Math.abs(dw) < 1 && (await pa.locator("#split-settle.is-from-end").count()) === 1, `结清: the ink slides over (${mid[0].toFixed(0)}px short of it 40ms in) and ends under it; the panel comes from the end`);
   await pa.getByRole("tab", { name: t("expenses") }).click();
   await nap(700);
-  ok((await pa.locator("#split-list.is-from-start").count()) === 1 && Math.abs((await ink())[0]) < 1 && (await turns()) === "next up down", "账目 again: the panel comes from the start, the ink under it; tabs turn no page");
+  ok((await pa.locator("#split-list.is-from-start").count()) === 1 && Math.abs((await ink())[0]) < 1 && (await turns()) === "next up down up down up down", "账目 again: the panel comes from the start, the ink under it; tabs turn no page");
 
   // the bar's back, a ledger's card, the phone's own back
   await button(pa, "back").first().click();
   await button(pa, "start").waitFor();
   await nap(800);
-  ok((await turns()) === "next up down back" && (await still()), `the bar's back turns the page back (${await turns()})`);
+  ok((await turns()) === "next up down up down up down back" && (await still()), `the bar's back turns the page back (${await turns()})`);
   await pa.locator("a.split-ledger").first().click();
   await nap(150);
   await pa.screenshot({ path: join(out, "motion-turning-zh-390x664.png") });
+  // a finger mid-turn: the turn ends at once (going deeper, the page was still coming: nothing pressed)
+  const midTurn = (await pa.evaluate("!!document.activeViewTransition")) as boolean;
+  await pa.mouse.click(200, 400);
+  const ended = (await pa.evaluate("!document.activeViewTransition")) as boolean;
+  ok(midTurn && ended && (await pa.locator("dialog[open]").count()) === 0 && (await pa.locator(".split-keys").count()) === 0, "a tap while a ledger is still turning in: the turn ends there and then, and nothing is pressed");
   await button(pa, "addExpense").waitFor();
   await nap(700);
-  ok((await turns()) === "next up down back next", `a ledger's card opens it deeper (${await turns()})`);
+  ok((await turns()) === "next up down up down up down back next", `a ledger's card opens it deeper (${await turns()})`);
   await pa.goBack();
   await button(pa, "start").waitFor();
   await nap(800);
-  ok((await turns()) === "next up down back next" && (await still()), "the phone's own back: no turn of ours (it has its own)");
+  ok((await turns()) === "next up down up down up down back next" && (await still()), "the phone's own back: no turn of ours (it has its own)");
 
   // with less motion: none of it
   await pa.emulateMedia({ reducedMotion: "reduce" });
@@ -6132,7 +6200,7 @@ async function turning() {
   await nap(40);
   const jump = await ink();
   const sliding = (await pa.evaluate(`document.querySelector("#split-settle").getAnimations().filter((x) => x.playState === "running").length`)) as number;
-  ok((await turns()) === "next up down back next" && Math.abs(jump[0]) < 1 && sliding === 0, `with less motion: no turns, the ink under 结清 at once (${jump[0].toFixed(1)}), the panel just there (${sliding} moving)`);
+  ok((await turns()) === "next up down up down up down back next" && Math.abs(jump[0]) < 1 && sliding === 0, `with less motion: no turns, the ink under 结清 at once (${jump[0].toFixed(1)}), the panel just there (${sliding} moving)`);
   await a.close();
 }
 
@@ -6293,6 +6361,248 @@ async function placing() {
   await a.close();
 }
 
+// ---------- kept: 记一笔 closed unsaved keeps what was typed ----------
+/**
+ * 记一笔 closed without saving after something was typed (✕, the phone's back): opened again, what was
+ * typed is back, said under the amount, and 重新来 starts it afresh. Closed with nothing changed,
+ * nothing is said. An expense being changed keeps its own; saved, it is gone.
+ */
+async function keeping() {
+  if (!local) {
+    console.log("kept: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "草稿", ["阿甲", "阿乙"]);
+  const shown = async () => ((await amountShown(pa)) ?? "").replace(/[^\d.]/g, "");
+  const said = () => pa.getByText(t("draftBack")).count();
+
+  // a new one: typed, closed with ✕, opened again
+  await button(pa, "addExpense").click();
+  await type(pa, "42");
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  ok((await shown()) === "42" && (await said()) === 1, `typed 42, closed, opened again: 42 is back, and it says so (${await shown()})`);
+  // 重新来
+  await pa.getByRole("button", { name: t("draftFresh"), exact: true }).click();
+  await nap(200);
+  ok((await shown()) === "0" && (await said()) === 0, `重新来: empty again, said no more (${await shown()})`);
+  // closed with nothing typed: nothing kept
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  ok((await said()) === 0 && (await shown()) === "0", "closed with nothing typed: opened again, nothing kept, nothing said");
+  // the phone's back keeps it too; saved, it is gone
+  await type(pa, "18");
+  await pa.goBack();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  const backKept = (await shown()) === "18" && (await said()) === 1;
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  ok(backKept && (await said()) === 0 && (await shown()) === "0", "closed with the phone's back: kept too; saved, it is gone (opened again, empty)");
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+
+  // one being changed keeps its own
+  await pa.locator("button.split-row").first().click();
+  await pa.locator(".split-keys").waitFor();
+  await pa.locator(".split-key.is-back").click();
+  await type(pa, "5");
+  const changedTo = await shown();
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  const newOne = (await said()) === 0;
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.locator("button.split-row").first().click();
+  await pa.locator(".split-keys").waitFor();
+  ok(changedTo !== "18" && changedTo !== "18.00" && newOne && (await shown()) === changedTo && (await said()) === 1, `an expense changed (18 → ${changedTo}) and closed: a new one starts empty, and that expense opens on ${changedTo} again, saying so (${await shown()})`);
+  await pa.screenshot({ path: join(out, "kept-zh-390x664.png") });
+  await a.close();
+}
+
+// ---------- tick: 标成已转 from a transfer's row ----------
+/**
+ * A transfer is ticked off from its own row (SettleView; T3 report C1, Steve 2026-12-12): each one still
+ * to come has a ring at its start, and a finger on it (the browser's own touch input) ticks it: the row
+ * says 已转, nothing opens, a toast says so with 撤销, which puts it back. The last one ticked brings the
+ * seal. A locked ledger has no rings. axe, and a phone 320 wide.
+ */
+async function ticking() {
+  if (!local) {
+    console.log("tick: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "转账", ["阿甲", "阿乙"]);
+  await spend(pa, "90");
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const rings = pa.locator("button.split-due-ring");
+  await rings.first().waitFor();
+  const labels = (await rings.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))) as string[];
+  ok(labels.length === 2 && labels.every((l) => l?.startsWith("标成已转：") && l.includes("$30.00")), `结清: a ring at the start of each transfer still to come, saying what it does (${labels.join(" | ")})`);
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `the rings: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  const size = (await rings.first().boundingBox())!;
+  ok(size.width >= 48 && size.height >= 48, `each ring is a crowded target's size (${Math.round(size.width)}x${Math.round(size.height)})`);
+
+  // a finger on the first ring
+  const f = await fingers(pa);
+  await f.down(0, size.x + size.width / 2, size.y + size.height / 2);
+  await nap(40);
+  await f.up(0);
+  await nap(400);
+  const ticked = await pa.locator(".split-due-ring.is-paid").count();
+  const opened = await pa.locator("dialog[open]").count();
+  const toastSays = await pa.locator(".ui-toast").filter({ hasText: t("paidMarked") }).count();
+  const left = await pa.locator(".split-plan-head p").textContent();
+  await pa.screenshot({ path: join(out, "tick-zh-390x664.png") });
+  ok(ticked === 1 && (await rings.count()) === 1 && opened === 0 && toastSays === 1 && left === "还剩 1 笔", `a finger on the first ring: ticked, nothing opened, the toast says so, ${left}`);
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).click();
+  await nap(400);
+  ok((await rings.count()) === 2 && (await pa.locator(".split-due-ring.is-paid").count()) === 0, "撤销 in the toast: both still to come again");
+
+  // the row still opens the transfer
+  await pa.locator(".split-due > button.split-row").first().click();
+  await pa.locator("dialog[open]").getByRole("button", { name: t("markPaid"), exact: true }).waitFor();
+  ok(true, "the row itself still opens the transfer, with 标成已转 there too");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // both ticked: the seal
+  await rings.first().click();
+  await nap(300);
+  await rings.first().click();
+  await nap(300);
+  ok((await pa.locator(".split-square").count()) === 1 && (await pa.locator(".split-due-ring.is-paid").count()) === 2, "both ticked: 两清, and each row's ring filled");
+
+  // a phone 320 wide: the ring, the words and the amount on one row, nothing too wide
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).first().click().catch(() => undefined);
+  await nap(400);
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await nap(300);
+  const wide = (await pa.evaluate("document.scrollingElement.scrollWidth - innerWidth")) as number;
+  const row = (await pa.locator(".split-due").first().boundingBox())!;
+  await pa.screenshot({ path: join(out, "tick-en-320x568.png") });
+  const parts = await pa.locator(".split-due").first().evaluate((li) => [...li.querySelectorAll("*")].slice(0, 12).map((e) => `${e.tagName.toLowerCase()}.${(e.getAttribute("class") ?? "").split(" ")[0]} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`).join(" | "));
+  ok(wide <= 0 && row.height < 80, `320 wide: nothing too wide (${wide}), a row with its ring ${Math.round(row.height)}px tall (${parts})`);
+  await pa.setViewportSize({ width: 390, height: 664 });
+
+  // locked: no rings
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("lockIt")) }).click();
+  await pa.getByRole("button", { name: re(t("unlockIt")) }).waitFor();
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await nap(300);
+  ok((await pa.locator(".split-due-ring").count()) === 0 && (await pa.locator(".split-rows .split-row").count()) >= 2, "locked: the transfers are there, with no rings");
+  await a.close();
+}
+
+// ---------- speed: how long each tap takes to answer, on a slow phone ----------
+/**
+ * Each everyday tap, timed as the browser times it for a page's responsiveness (Event Timing: from the
+ * finger to the next frame drawn), on a phone four times slower than this machine: opening 记一笔,
+ * keys, its sheets, 记好了, the tabs, a transfer, a ring, the menu. Only alone (`speed`), as it slows
+ * the machine down; it says the slowest of each and fails past 200 ms (a page's "good" answer).
+ * Time the site as people get it: built (`npm run build`, then `npx vite preview --port 5182` and
+ * `--base http://127.0.0.1:5182`); the dev server's React is several times slower. PROFILE=1 says,
+ * for each tap, where its time went, by function.
+ */
+async function speeding() {
+  if (!local) {
+    console.log("speed: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh", "no-preference");
+  await a.addInitScript(() => {
+    const w = window as unknown as { taps: { name: string; ms: number; wait: number; work: number; at: string }[] };
+    w.taps = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as PerformanceEventTiming[]) {
+        if (!(e as PerformanceEventTiming & { interactionId?: number }).interactionId) continue;
+        const t = e.target as Element | null;
+        w.taps.push({ name: e.name, ms: Math.round(e.duration), wait: Math.round(e.processingStart - e.startTime), work: Math.round(e.processingEnd - e.processingStart), at: t ? `${t.tagName.toLowerCase()}.${(t.getAttribute("class") ?? "").split(" ")[0]}` : "" });
+      }
+    }).observe({ type: "event", durationThreshold: 16, buffered: true } as PerformanceObserverInit);
+  });
+  const pa = await open(a, true);
+  await start(pa, "快慢", ["阿甲", "阿乙"]);
+  for (let i = 1; i <= 12; i++) await spend(pa, String(20 + i));
+  const cdp = await a.newCDPSession(pa);
+  const f = await fingers(pa);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  // (PROFILE=1: where the time goes in each tap, by function, from the browser's own profiler)
+  const profiling = !!process.env.PROFILE;
+  if (profiling) await cdp.send("Profiler.enable");
+  const press = async (what: string, loc: Locator) => {
+    // (a page still turning takes a tap for itself: each tap here comes once it has turned)
+    await pa.waitForFunction("!document.activeViewTransition");
+    await loc.scrollIntoViewIfNeeded();
+    await nap(150);
+    await pa.evaluate("window.taps = []");
+    const b = (await loc.boundingBox())!;
+    if (profiling) await cdp.send("Profiler.start");
+    await f.down(0, b.x + b.width / 2, b.y + b.height / 2);
+    await nap(60);
+    await f.up(0);
+    await nap(900);
+    if (profiling) {
+      const { profile } = (await cdp.send("Profiler.stop")) as { profile: { nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number } }[]; samples: number[]; timeDeltas: number[] } };
+      const self = new Map<number, number>();
+      profile.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (profile.timeDeltas[i] ?? 0)));
+      const byName = new Map<string, number>();
+      for (const n of profile.nodes) {
+        const ms = (self.get(n.id) ?? 0) / 1000;
+        if (!ms || !n.callFrame.url) continue;
+        const k = `${n.callFrame.functionName || "(anon)"} ${n.callFrame.url.replace(/^.*\/src\//, "").replace(/\?.*$/, "").replace(/^.*node_modules\/\.vite\/deps\//, "deps/")}:${n.callFrame.lineNumber + 1}`;
+        byName.set(k, (byName.get(k) ?? 0) + ms);
+      }
+      console.log(`PROFILE ${what}: ` + [...byName].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, ms]) => `${Math.round(ms)}ms ${k}`).join(" | "));
+    }
+    const taps = (await pa.evaluate("window.taps")) as { name: string; ms: number; wait: number; work: number; at: string }[];
+    const worst = taps.sort((x, y) => y.ms - x.ms)[0];
+    return { what, ms: worst?.ms ?? 0, about: worst ? `${worst.name} on ${worst.at}: waited ${worst.wait}, worked ${worst.work}` : "under 16 ms" };
+  };
+  const seen: { what: string; ms: number; about: string }[] = [];
+  seen.push(await press("记一笔 opens", button(pa, "addExpense")));
+  await pa.locator(".split-keys").waitFor({ timeout: 8000 });
+  seen.push(await press("a key", pa.locator(".split-key", { hasText: /^4$/ })));
+  seen.push(await press("another key", pa.locator(".split-key", { hasText: /^2$/ })));
+  seen.push(await press("谁付的 opens", pa.locator("button.split-field").first()));
+  await pa.keyboard.press("Escape");
+  await nap(600);
+  seen.push(await press("记好了", button(pa, "done")));
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  seen.push(await press("结清", pa.getByRole("tab", { name: t("settle") })));
+  seen.push(await press("a transfer opens", pa.locator(".split-due > button.split-row").first()));
+  await pa.keyboard.press("Escape");
+  await nap(600);
+  seen.push(await press("a ring ticks it", pa.locator("button.split-due-ring").first()));
+  seen.push(await press("账目", pa.getByRole("tab", { name: t("expenses") })));
+  seen.push(await press("an expense opens", pa.locator("button.split-row").first()));
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  seen.push(await press("the menu opens", button(pa, "more")));
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  for (const x of seen) ok(x.ms <= 200, `on a phone four times slower, ${x.what}: ${x.ms} ms (${x.about})`);
+  await a.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -6324,6 +6634,9 @@ if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
 if (what === "all" || what === "enter") await entering();
 if (what === "all" || what === "place") await placing();
+if (what === "all" || what === "kept") await keeping();
+if (what === "all" || what === "tick") await ticking();
+if (what === "speed") await speeding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

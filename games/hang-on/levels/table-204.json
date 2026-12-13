@@ -1,0 +1,314 @@
+{
+  "id": "table-204",
+  "v2": true,
+  "tier": 2,
+  "players": [
+    1,
+    1
+  ],
+  "stamina": true,
+  "world": "table",
+  "name": {
+    "zh": "竹签雨走钢丝",
+    "en": "Skewer Rain Tightrope"
+  },
+  "teaches": "swing",
+  "story": {
+    "zh": "竹签雨斜扫，抓春卷皮反荡换手，赶在皮碎前接住下一张",
+    "en": "Skewers rain down: swing, swap hands and catch the next wrapper before it breaks."
+  },
+  "w": 5162,
+  "h": 1100,
+  "spawn": {
+    "x": 240,
+    "y": 600
+  },
+  "goal": {
+    "x": 4952,
+    "y": 360,
+    "w": 180,
+    "h": 180
+  },
+  "flag": {
+    "x": 5042,
+    "y": 540
+  },
+  "rects": [
+    {
+      "kind": "ground",
+      "x": 80,
+      "y": 624,
+      "w": 220,
+      "h": 40,
+      "material": "wood"
+    },
+    {
+      "kind": "ground",
+      "x": 4882,
+      "y": 540,
+      "w": 280,
+      "h": 44,
+      "material": "ceramic"
+    },
+    {
+      "kind": "cookie",
+      "x": 270,
+      "y": 500,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 470,
+      "y": 475,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 670,
+      "y": 450,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 870,
+      "y": 425,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 1070,
+      "y": 400,
+      "w": 88,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 1270,
+      "y": 375,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 1470,
+      "y": 350,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 1670,
+      "y": 325,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 1870,
+      "y": 300,
+      "w": 88,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 2070,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 2270,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 2470,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 2670,
+      "y": 300,
+      "w": 88,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 2870,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 3070,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 3270,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 3470,
+      "y": 300,
+      "w": 88,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 3670,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 3870,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 4070,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 4270,
+      "y": 300,
+      "w": 88,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "cookie",
+      "x": 4470,
+      "y": 300,
+      "w": 32,
+      "h": 14,
+      "material": "cloth",
+      "slip": 1
+    },
+    {
+      "kind": "ground",
+      "x": 300,
+      "y": 740,
+      "w": 120,
+      "h": 40,
+      "material": "wood",
+      "players": [
+        2,
+        6
+      ]
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "hot",
+      "x": 300,
+      "y": 880,
+      "w": 4582,
+      "h": 200
+    }
+  ],
+  "darts": [
+    {
+      "x": 1800,
+      "y": 260,
+      "vx": -650,
+      "vy": 150,
+      "period": 2.5,
+      "phase": 2.09
+    },
+    {
+      "x": 2800,
+      "y": 180,
+      "vx": -650,
+      "vy": 190,
+      "period": 2.5,
+      "phase": 1.25
+    },
+    {
+      "x": 4000,
+      "y": 290,
+      "vx": -650,
+      "vy": 150,
+      "period": 2.5,
+      "phase": 0.38
+    },
+    {
+      "x": 4900,
+      "y": 250,
+      "vx": -650,
+      "vy": 150,
+      "period": 2.5,
+      "phase": 0.52
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 1140,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/table-204.json"
+}

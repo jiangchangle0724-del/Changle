@@ -96,6 +96,17 @@ export function spentOn(e: Entry, category: string | null, kindOf: (id: string) 
   return amount === undefined || (category === null && amount === 0) ? null : amount;
 }
 
+/**
+ * What one entry adds to income (category null: unsorted money in), with the same split, move and reversal rules
+ * as summarize. Null means this entry does not contribute to that income figure.
+ */
+export function receivedFrom(e: Entry, category: string | null, kindOf: (id: string) => CategoryKind | undefined): number | null {
+  if (category !== null && kindOf(category) !== "income") return null;
+  const totals = summarize([e], kindOf)[e.currency];
+  const amount = totals === undefined ? undefined : category === null ? totals.unsortedIn : totals.byCategory[category];
+  return amount === undefined || (category === null && amount === 0) ? null : amount;
+}
+
 /** The same totals month by month: `{ "2026-10": { CAD: … }, … }`. */
 export function monthly(entries: Iterable<Entry>, kindOf: (id: string) => CategoryKind | undefined): Record<string, Record<string, Totals>> {
   const months = new Map<string, Entry[]>();

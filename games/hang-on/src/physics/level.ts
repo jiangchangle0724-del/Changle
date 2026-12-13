@@ -269,6 +269,16 @@ export interface LampDef extends Pt {
   players?: [number, number];
 }
 
+/** Picture-only moving light. path includes the starting point; speed is px/s, phase is seconds. */
+export interface LightDef {
+  path: Pt[];
+  speed: number;
+  r: number;
+  /** Close the route; otherwise travel back along the same points. */
+  loop?: boolean;
+  phase?: number;
+}
+
 /**
  * 太空站的拉杆（A10）：墙上一根把手（(x, y) 是中心，默认 44 × 14，能抓），有人的手抓着它就算拉下去了；
  * 开 `opens` 那几扇门（和踏板一样，门的 id 用空格分开）。门写 `all` 就要连着它的拉杆、踏板同时都按着才开：
@@ -281,7 +291,49 @@ export interface LeverDef extends Pt {
   players?: [number, number];
 }
 
+/** C31: pepper fog. Standing inside fills a sneeze meter over `charge` seconds; a full meter sneezes with `power`. */
+export interface PepperDef extends Rect {
+  charge?: number;
+  power?: number;
+}
+
+/** C31: one thruster handle on a craft. x/y/w/h are relative to the craft's top-left; `dir` is the local thrust direction. */
+export interface CraftHandleDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dir: Pt;
+  /** Thrust acceleration in px/s² for the craft (force = power × craft mass). */
+  power: number;
+  /** Id of a partner handle: this one only thrusts while both are held at the same time. */
+  pair?: string;
+}
+
+/** C31: a bottle or ship the players steer by holding thruster handles. */
+export interface CraftDef extends Rect {
+  mass?: number;
+  maxSpeed?: number;
+  look?: 'bottle' | 'ship';
+  handles: CraftHandleDef[];
+}
+
+/** C31: rescue claw on a rail; the first finisher operates it. */
+export interface ClawDef {
+  rail: { x1: number; x2: number; y: number };
+  reach?: number;
+  speed?: number;
+  winch?: number;
+}
+
 export interface Level {
+  /** C31: pepper fog and sneezes, thruster crafts, gravity flip zones with their switch handles, and a rescue claw. */
+  peppers?: PepperDef[];
+  crafts?: CraftDef[];
+  flipZones?: Rect[];
+  flips?: Rect[];
+  claw?: ClawDef;
   /** C30: deterministic visual-only fog, spinner bells, carryable flour and item-only grills. */
   fog?: { every: number; for: number; phase?: number };
   bells?: { spinner: number; angle: number }[];
@@ -362,6 +414,8 @@ export interface Level {
   keys?: KeyDef[];
   lanterns?: LanternDef[];
   lamps?: LampDef[];
+  /** Moving pools of light, evaluated only by the renderer from level data and sim.time. */
+  lights?: LightDef[];
   dark?: Rect[];
   /**
    * 太空站（A10）：失重区（这些矩形里没有重力，人、胳膊、物件飘着；没抓着东西时摇杆轻轻喷气挪一点）和拉杆。

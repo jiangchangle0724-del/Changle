@@ -10,6 +10,7 @@ import test from "node:test";
 import { newId } from "../src/core/ids";
 import type { Ask } from "../src/app/door";
 import { eraseNow } from "../src/app/erase";
+import { mailSent, mailToSend } from "../src/server/mail";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { packPush, unpackPushed } from "../src/server/wire";
@@ -177,4 +178,42 @@ test("legacy requested and cancelled history survives immediate erasure", async 
   assert.equal((await maker.ask("vault/erase", T0 + 4, { vault })).status, 200);
   const events = (await maker.ask("events", T0 + 5)).json!.events as { kind: string }[];
   for (const kind of ["erase-asked", "erase-cancelled", "vault-erased"]) assert.ok(events.some(line => line.kind === kind));
+});
+
+// Invented vaults, chunks and devices. Start/erase crosses midnight: the mail cap is not a calendar day.
+test("a fourth erasure in 24 hours still erases fully without a letter; after 24 hours a letter queues again", async () => {
+  const db = sqlite();
+  const first = T0 + 10;
+  for (const [i, at] of [first, first + HOUR, first + 2 * HOUR, first + DAY - 1, first + DAY + 1].entries()) {
+    const maker = await device(db, at - 2);
+    const vault = newId();
+    assert.equal((await maker.ask("vault/start", at - 1, { vault, ways: accountWays() })).status, 200);
+    assert.equal(write(db, maker, vault, at - 1, 1).status, 200);
+    const before = { events: count(db, "events"), sessions: count(db, "sessions"), account: count(db, "account") };
+    assert.deepEqual((await maker.ask("vault/erase", at, { vault })).json, { ok: true });
+    assert.deepEqual(left(db), { chunks: 0, vault: 0, ways: 0, unlocked: 0, opened: 0 });
+    assert.equal(count(db, "spent"), 1, "write allowance is still carried");
+    assert.deepEqual({ events: count(db, "events"), sessions: count(db, "sessions"), account: count(db, "account") }, { ...before, events: before.events + 1 });
+    assert.deepEqual(lines(db).at(-1), ["vault-erased", maker.session]);
+    const letters = mailToSend(db, at);
+    assert.equal(letters.length, i === 3 ? 0 : 1);
+    if (i !== 3) {
+      assert.equal(letters[0]!.facts.asked, at);
+      mailSent(db, "erased", at);
+    }
+  }
+});
+
+test("a mail queue write failure never stops erasure or its history, and rolls back its mail count", async () => {
+  const { db, maker, vault } = await withVault();
+  // Invented broken mail storage, after the mail and count would both have been written.
+  db.sql.exec(`CREATE TABLE mail_erased (asked INTEGER PRIMARY KEY, at INTEGER NOT NULL)`);
+  db.sql.exec(`CREATE TRIGGER refuse_mail_count AFTER INSERT ON mail_erased BEGIN SELECT RAISE(ABORT, 'invented mail failure'); END`);
+  assert.equal(write(db, maker, vault, T0 + 3, 2).status, 200);
+  assert.deepEqual((await maker.ask("vault/erase", T0 + 4, { vault })).json, { ok: true });
+  assert.deepEqual(left(db), { chunks: 0, vault: 0, ways: 0, unlocked: 0, opened: 0 });
+  assert.equal(count(db, "spent"), 1);
+  assert.deepEqual(lines(db).at(-1), ["vault-erased", maker.session]);
+  assert.deepEqual(mailToSend(db, T0 + 4), []);
+  assert.equal(count(db, "mail_erased"), 0);
 });

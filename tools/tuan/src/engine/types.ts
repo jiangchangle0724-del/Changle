@@ -148,6 +148,15 @@ export interface OfferBook {
 export type OrderStatus = "new" | "confirmed" | "cancelled";
 export type How = "pickup" | "delivery";
 
+/**
+ * 订单从哪来: where a buyer's phone came in from on the visit that led to an order. A poster's code
+ * (?from=poster), a friend's 拼单 link (?from=<their order's public name>), the tool's home, opened
+ * in WeChat or in Xiaohongshu (their own browsers say so), or another way (a link opened in a
+ * phone's browser, typed, kept). The first that holds, in that order.
+ */
+export const SOURCES = ["poster", "friend", "home", "wechat", "xhs", "other"] as const;
+export type Source = (typeof SOURCES)[number];
+
 export interface OrderLine {
   itemId: string;
   name: string;

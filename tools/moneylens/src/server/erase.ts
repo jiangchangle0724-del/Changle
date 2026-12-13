@@ -1,5 +1,5 @@
 /**
- * Erase an open vault (VAULT-5, VAULT-7; assessment 1.26).
+ * Erase an open vault (VAULT-5, VAULT-7; assessment 1.27).
  * Forget its chunks, account way and opened sessions, preserving the account, sessions,
  * history and the last day's writes (LIM-1). The caller holds the transaction.
  * Legacy `erasing` tables are left untouched and never read.

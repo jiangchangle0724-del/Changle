@@ -46,5 +46,22 @@ test("legacy asked letters are discarded without consulting the retired table", 
   queueMail(db, "erased", T0 + 1, T0 + 1, "Firefox on Linux");
   assert.deepEqual(mailToSend(db, T0 + 1), [{ what: "erased", facts: { asked: T0 + 1, due: T0 + 1, device: "Firefox on Linux" } }]);
   assert.equal(mailWaiting(db), 1);
-  assert.equal(tables(db), 1);
+  assert.equal(tables(db), 2);
+});
+
+// Invented times and devices; sent letters still spend the account's rolling allowance.
+test("three erased letters in rolling 24 hours, including delivered ones; a slot returns exactly after 24 hours", () => {
+  const db = sqlite(), other = sqlite();
+  for (let i = 0; i < 3; i++) {
+    const at = T0 + i * 3_600_000;
+    assert.equal(queueMail(db, "erased", at, at, "Firefox on Linux"), true);
+    assert.equal(queueMail(db, "erased", at, at, "Firefox on Linux"), true, "duplicate spends no second slot");
+    mailSent(db, "erased", at);
+  }
+  assert.equal(queueMail(db, "erased", T0 + DAY - 1, T0 + DAY - 1, "Chrome on Windows"), false);
+  assert.deepEqual(mailToSend(db, T0 + DAY - 1), []);
+  assert.equal(queueMail(other, "erased", T0 + DAY - 1, T0 + DAY - 1, "Chrome on Windows"), true, "another account has its own allowance");
+  assert.equal(queueMail(db, "erased", T0 + DAY, T0 + DAY, "Firefox on Linux"), true);
+  assert.equal(mailWaiting(db), 1);
+  assert.equal(queueMail(db, "erased", T0 + DAY + 1, T0 + DAY + 1, "Firefox on Linux"), false);
 });

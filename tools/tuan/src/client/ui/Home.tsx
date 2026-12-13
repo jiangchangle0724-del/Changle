@@ -23,6 +23,9 @@ import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** Give new shops a month in the spotlight to help them get their first orders. */
+const NEW_SHOP_DAYS = 30;
+
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
 
@@ -93,6 +96,12 @@ export function Home() {
   const remember = () => query.trim() && setRecent(rememberSearch(query.trim()));
   const offers = useMemo(() => (page?.offers ?? []).filter((offer) => (!kind || offer.shop.kind === kind) && (!q || has(q, offer.title, offer.shop.name, ...offer.goods))), [page, kind, q]);
   const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
+  // Home already lists shops newest first. Keep that order within the chosen kind.
+  const isNew = (shop: HomeShop) => page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
+  const newShops = shops.filter(isNew);
+  const storeCard = (shop: HomeShop, at: number) => (
+    <Store key={shop.slug} shop={shop} at={at} isNew={isNew(shop)} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
+  );
   // (a kind is offered only where there's something of it)
   const kinds = SHOP_KINDS.filter((each) => page?.shops.some((shop) => shop.kind === each));
   // goods: searching, the server's (until it answers, home's own found the same way); else home's own,
@@ -279,6 +288,15 @@ export function Home() {
         </section>
       )}
 
+      {!q && newShops.length > 0 && shops.length - newShops.length >= 3 && (
+        <section class="home-block" aria-labelledby="home-new">
+          <h2 class="home-title" id="home-new">
+            {t("homeNew")}
+          </h2>
+          <ul class="stores stores-row">{newShops.map(storeCard)}</ul>
+        </section>
+      )}
+
       {/* goods, pictures: the shops' own, to order any day; more than a few, a row that scrolls
           sideways, so the shops and the group buys stay near */}
       {finds.length > 0 && (
@@ -315,11 +333,7 @@ export function Home() {
               </div>
             )
           ) : (
-            <ul class="stores">
-              {shops.map((shop, at) => (
-                <Store key={shop.slug} shop={shop} at={at} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
-              ))}
-            </ul>
+            <ul class="stores">{shops.map(storeCard)}</ul>
           )}
         </section>
       )}
@@ -434,13 +448,27 @@ function Ways({ ways }: { ways: NonNullable<HomeShop["ways"]> }) {
   );
 }
 
-/** A shop as a large card dressed as its page is: its cover across the top (or its color), its logo on the cover's edge, its name and line, its kind, how its goods get to the buyer; its heart on the cover's corner (beside the card's link, not in it). */
-function Store({ shop, at, kept, onKeep }: { shop: HomeShop; at: number; kept: boolean; onKeep: (keep: boolean) => void }) {
+/** A shop as a large card dressed as its page is: its cover across the top (or its goods' pictures, or its color), its logo on the cover's edge, its name and line, its kind, how its goods get to the buyer; its heart on the cover's corner (beside the card's link, not in it). */
+function Store({ shop, at, isNew, kept, onKeep }: { shop: HomeShop; at: number; isNew: boolean; kept: boolean; onKeep: (keep: boolean) => void }) {
   const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
   return (
     <li class="store-cell" style={{ "--at": Math.min(at, 6) }}>
       <a class="store" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
-        <span class="store-cover">{shop.cover ? <img src={photoUrl(shop.cover, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" /> : <span class="store-blank" />}</span>
+        <span class="store-cover">
+          {isNew && <span class="store-new">{t("homeNewTag")}</span>}
+          {shop.cover ? (
+            <img src={photoUrl(shop.cover, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" />
+          ) : shop.shots.length ? (
+            // no cover of its own: its goods' pictures, as its page wears them
+            <span class={shop.shots.length === 3 ? "cover-shots cover-shots-3" : shop.shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
+              {shop.shots.map((photo) => (
+                <img key={photo} src={photoUrl(photo, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" />
+              ))}
+            </span>
+          ) : (
+            <span class="store-blank" />
+          )}
+        </span>
         <span class="store-logo" aria-hidden="true">
           {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>

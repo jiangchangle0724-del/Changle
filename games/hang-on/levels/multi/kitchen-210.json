@@ -1,0 +1,161 @@
+{
+  "id": "kitchen-210",
+  "v2": true,
+  "world": "kitchen",
+  "tier": 2,
+  "players": [
+    2,
+    4
+  ],
+  "stamina": true,
+  "w": 3300,
+  "h": 1600,
+  "spawn": {
+    "x": 390,
+    "y": 576
+  },
+  "goal": {
+    "x": 2860,
+    "y": 60,
+    "w": 140,
+    "h": 300
+  },
+  "rects": [
+    {
+      "x": 180,
+      "y": 600,
+      "w": 300,
+      "h": 40,
+      "kind": "ground"
+    },
+    {
+      "x": 380,
+      "y": 480,
+      "w": 60,
+      "h": 20,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 940,
+      "y": 480,
+      "w": 220,
+      "h": 24,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 1090,
+      "y": 360,
+      "w": 60,
+      "h": 20,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 1620,
+      "y": 360,
+      "w": 260,
+      "h": 24,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 1770,
+      "y": 240,
+      "w": 60,
+      "h": 20,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 2340,
+      "y": 240,
+      "w": 680,
+      "h": 40,
+      "kind": "ground",
+      "players": [
+        2,
+        2
+      ]
+    },
+    {
+      "x": 2340,
+      "y": 360,
+      "w": 680,
+      "h": 40,
+      "kind": "step",
+      "players": [
+        3,
+        4
+      ],
+      "hidden": true
+    },
+    {
+      "x": 480,
+      "y": 600,
+      "w": 140,
+      "h": 40,
+      "kind": "step",
+      "material": "wood",
+      "players": [
+        3,
+        4
+      ],
+      "hidden": true
+    },
+    {
+      "x": 620,
+      "y": 600,
+      "w": 140,
+      "h": 40,
+      "kind": "step",
+      "material": "wood",
+      "players": [
+        3,
+        4
+      ],
+      "hidden": true
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 1500,
+  "par": {
+    "seconds": 35,
+    "deathsPerPlayer": 3
+  },
+  "name": {
+    "zh": "面粉显形隐形案",
+    "en": "Flour Reveals the Board"
+  },
+  "teaches": "chain",
+  "replay": "replays/kitchen-210.json",
+  "tethers": [
+    [
+      0,
+      1
+    ],
+    [
+      2,
+      3
+    ]
+  ],
+  "flour": [
+    {
+      "x": 323,
+      "y": 565
+    },
+    {
+      "x": 270,
+      "y": 565
+    }
+  ],
+  "story": {
+    "zh": "撒面粉显出隐形案板，抓柄搭链甩过灶口，两两接力向前",
+    "en": "Throw flour to reveal the invisible boards, then swing across the stoves in pairs."
+  },
+  "flag": {
+    "x": 2930,
+    "y": 240
+  }
+}

@@ -8,6 +8,8 @@ import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
+import { MemoryRemote } from "../src/vault/memory";
+import { packPulled, packPushed, unpackPush } from "../src/server/wire";
 
 const PORT = Number(process.env.MONEYLENS_TEST_PORT ?? 8802);
 const ACCOUNT = "utestaaaa1";
@@ -697,9 +699,13 @@ try {
   assert.match(await lines.first().innerText(), /MONTHLY FEE/);
   // C29: on a Chinese page a dictionary line goes by its Chinese name, its words under it; the search finds that name
   assert.match(await lines.first().innerText(), /月费\nMONTHLY FEE/);
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("月费");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("月费");
   await lines.first().filter({ hasText: "MONTHLY FEE" }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("tim hortons");
+  // an amount finds the line of that amount, money out as well as in (2026-12-12)
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("4.00");
+  await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
+  assert.ok(!(await lines.allInnerTexts()).some((text) => text.includes("TIM HORTONS")), "an amount search listed a line of another amount");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   await lines.first().click();
   await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
@@ -727,7 +733,7 @@ try {
   await page.getByRole("textbox", { name: "备注", exact: true }).fill("coffee with Sam");
   await page.getByRole("button", { name: "存备注" }).click();
   await lines.first().filter({ hasText: "coffee with Sam" }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("sam");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("sam");
   await page.getByText("1 笔", { exact: true }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   const keptNotes = (await page.evaluate(STORED)) as Stored;
@@ -754,7 +760,7 @@ try {
   await page.locator("#entry-category").selectOption("shopping");
   await page.getByRole("button", { name: "存这一笔", exact: true }).click();
   await page.getByText("这一笔记好了。", { exact: true }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("comet notebook");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("comet notebook");
   await lines.first().filter({ hasText: "INVENTED COMET NOTEBOOK" }).filter({ hasText: "你手记的" }).waitFor();
   assert.equal(await lines.first().locator(".list-main").innerText(), "Invented Comet Notebook");
   assert.equal(await lines.first().locator(".line-words").innerText(), "INVENTED COMET NOTEBOOK");
@@ -769,7 +775,7 @@ try {
   // ---- C27: a merchant named from one of its lines. The two TIM HORTONS lines here go by the dictionary's name, their
   // words under it; named by the person, both get the name, a search finds them by it, and undo takes it back;
   // named again, then the name removed (so nothing later sees a name of the person's).
-  const searchBox = page.getByLabel("找一笔（描述或备注里的字）");
+  const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   const timLines = lines.filter({ hasText: "TIM HORTONS" });
@@ -856,7 +862,7 @@ try {
   await page.route("**/api/sync/pull", slowPull);
   await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("monthly fee");
   await lines.first().click();
   await page.getByRole("button", { name: "手续费和利息", exact: true }).click();
   await page.getByText("分到了「手续费和利息」。").waitFor();
@@ -867,7 +873,7 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("monthly fee");
   await lines.first().filter({ hasText: "手续费和利息" }).filter({ hasText: "你分的" }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   await page.goBack();
@@ -921,9 +927,9 @@ try {
   await page.getByRole("button", { name: "删掉这些重复的" }).click();
   await page.getByText("13 笔", { exact: true }).waitFor();
   assert.equal(await page.getByText(/笔重复了/).count(), 0);
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("bakery on main");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("bakery on main");
   await page.getByText("2 笔", { exact: true }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("");
   await page.getByRole("button", { name: "撤销" }).click();
   await page.getByText("16 笔", { exact: true }).waitFor();
   await page.getByText("有 3 笔重复了：同一份账单导入了两次（比如两台设备都导入了）。").waitFor();
@@ -1260,6 +1266,12 @@ try {
   assert.equal(await page.locator("#ledger-count").innerText(), "1 笔");
   await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "ledger-share");
+  // a page loaded again on this step (a phone does that to a tab left behind) keeps the category and its month
+  await page.reload();
+  await title(page, "流水").waitFor();
+  await only.getByText("2026年10月", { exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$4.00");
+  await page.getByText("已同步", { exact: true }).waitFor();
   const feeLine = page.locator("button.line-head").filter({ hasText: "MONTHLY FEE" });
   await feeLine.click();
   await page.getByRole("button", { name: "其他支出", exact: true }).click();
@@ -1275,6 +1287,55 @@ try {
   await page.goBack();
   await title(page, "看板").waitFor();
   assert.equal(await overviewMonth.inputValue(), "2026-10", "coming back, the overview forgot its month");
+  // C51: one press opens a line of income, with its total and count; reload and Back keep its kind and month.
+  const incomeRow = page.locator(".overview-shares .income-pick").first();
+  await incomeRow.waitFor();
+  const incomeCategory = await incomeRow.locator(".overview-share-words > span").first().innerText();
+  const incomeAmount = (await incomeRow.locator(".overview-share-words > span").last().innerText()).split(" · ")[0]!;
+  assert.equal(await incomeRow.locator(".share-go").evaluate((el) => getComputedStyle(el).opacity), "1");
+  assert.ok((await incomeRow.boundingBox())!.height >= 44);
+  assert.equal(await incomeRow.getAttribute("aria-pressed"), null);
+  assert.equal(await page.locator("#" + await incomeRow.getAttribute("aria-describedby")).innerText(), "看这一类这个月的每一笔，也能重新分类。");
+  await incomeRow.click();
+  await title(page, "流水").waitFor();
+  await only.getByText(incomeCategory, { exact: true }).waitFor();
+  await only.getByText("2026年10月", { exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), incomeAmount);
+  const incomeCount = await page.locator("button.line-head").count();
+  assert.ok(incomeCount > 0);
+  assert.equal(await page.locator("#ledger-count").innerText(), incomeCount + " 笔");
+  assert.equal(await page.evaluate("history.state.share.kind"), "income");
+  await page.getByText("已同步", { exact: true }).waitFor();
+  await screen(page, "ledger-income");
+  await page.reload();
+  await title(page, "流水").waitFor();
+  await only.getByText(incomeCategory, { exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), incomeAmount);
+  assert.equal(await page.locator("#ledger-count").innerText(), incomeCount + " 笔");
+  await page.locator("button.line-head").first().click();
+  await page.getByRole("button", { name: "其他收入", exact: true }).click();
+  await page.getByText("分到了「其他收入」。").waitFor();
+  assert.equal(await page.locator("button.line-head").count(), incomeCount);
+  assert.notEqual(await only.locator(".ledger-only-amount").innerText(), incomeAmount);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await only.locator(".ledger-only-amount").filter({ hasText: incomeAmount }).waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "看板").waitFor();
+  assert.equal(await overviewMonth.inputValue(), "2026-10");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  const incomeEnglish = page.locator(".overview-shares .income-pick").first();
+  assert.equal(await page.locator("#" + await incomeEnglish.getAttribute("aria-describedby")).innerText(), "See this category's transactions for this month, and change their categories.");
+  await incomeEnglish.focus();
+  await incomeEnglish.press("Enter");
+  await title(page, "Transactions").waitFor();
+  await only.getByText("October 2026", { exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), incomeAmount);
+  assert.equal(await page.locator("#ledger-count").innerText(), incomeCount === 1 ? "1 transaction" : incomeCount + " transactions");
+  await page.goBack();
+  await title(page, "Overview").waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  assert.equal(await overviewMonth.inputValue(), "2026-10");
   // (filed and put back: the same records, sent again; reading what follows must send nothing more)
   beforeOverview = times("sync/push");
   // ---- a month gone by, told (Review.tsx): October, from the overview's button (a month still going has none); its
@@ -1730,6 +1791,76 @@ try {
   await page.getByText("Synced", { exact: true }).waitFor();
   await noSecrets(page);
   await screen(page, "signed-in-again-en");
+
+  // C50：只让此页看到编造的回退，实际测试服务器不变。 Only this page sees the invented rollback; the test server stays intact.
+  const recoveryVault = (await standing(page)).vault!;
+  const rollback = new MemoryRemote(recoveryVault);
+  const rollbackEmpty = rollback.snapshot();
+  let recoveryWrites = 0;
+  const recoveredWire = async (route: Route): Promise<void> => {
+    const request = route.request();
+    if (new URL(request.url()).pathname.endsWith("/pull")) {
+      const { vault, since } = request.postDataJSON() as { vault: string; since: number };
+      await route.fulfill({ contentType: "application/octet-stream", body: Buffer.from(packPulled(await rollback.pull(vault, since))) });
+    } else {
+      const push = unpackPush(new Uint8Array(request.postDataBuffer()!));
+      assert.ok(push, "编造的恢复请求可读 / invented recovery request is readable");
+      recoveryWrites++;
+      await route.fulfill({ contentType: "application/octet-stream", body: Buffer.from(packPushed(await rollback.push(push.vault, push.writes))) });
+    }
+  };
+  await page.route("**/api/sync/*", recoveredWire);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await title(page, "Your vault is open").waitFor();
+  await page.getByRole("button", { name: "Recover after the server went back", exact: true }).click();
+  await title(page, "Privacy and data").waitFor();
+  const recovery = page.locator('section[aria-labelledby="sync-recovery"]');
+  await recovery.getByText(/records deleted on only one side may return/).waitFor();
+  await screen(page, "server-older-en");
+  await recovery.getByRole("button", { name: "Put this device's copy back", exact: true }).click();
+  assert.equal(recoveryWrites, 0, "确认前不发送 / no writes before confirmation");
+  await recovery.getByRole("button", { name: "Cancel and keep things as they are", exact: true }).click();
+  assert.deepEqual(rollback.snapshot(), rollbackEmpty);
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await recovery.getByRole("button", { name: "把这台设备的账送回服务器", exact: true }).click();
+  await screen(page, "server-older-put-confirm-zh");
+  await recovery.getByRole("button", { name: "确定合并并送回", exact: true }).click();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  assert.ok(rollback.size > 0, "本机账已送回 / the device's copy was put back");
+  assert.ok(recoveryWrites > 0);
+  assert.equal(await recovery.count(), 0);
+  rollback.restore(rollbackEmpty);
+  await page.reload();
+  await recovery.getByRole("button", { name: "改用服务器的账", exact: true }).click();
+  assert.equal(await recovery.getByRole("button", { name: "确定清本机缓存并重新取账", exact: true }).count(), 0, "先提供导出 / exports are offered first");
+  const beforeTaking = recoveryWrites;
+  for (const name of ["导出交易（CSV）", "导出分类、规则、预算和目标（JSON）"]) {
+    const button = recovery.getByRole("button", { name, exact: true });
+    await button.waitFor();
+    const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+    assert.equal(await download.failure(), null, "编造的数据导出成功 / invented data exported");
+  }
+  await recovery.getByRole("button", { name: "已提供导出，继续确认", exact: true }).click();
+  await screen(page, "server-older-take-confirm-zh");
+  await recovery.getByRole("button", { name: "取消，先保留现状", exact: true }).click();
+  assert.equal(recoveryWrites, beforeTaking, "导出与取消不发送账本 / export and cancellation do not push records");
+  assert.ok((await page.evaluate(STORED) as Stored).entries > 1, "确认前缓存仍在 / cache remains before confirmation");
+  await recovery.getByRole("button", { name: "改用服务器的账", exact: true }).click();
+  await recovery.getByRole("button", { name: "已提供导出，继续确认", exact: true }).click();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await screen(page, "server-older-take-confirm-en");
+  await recovery.getByRole("button", { name: "Confirm clear cache and fetch again", exact: true }).click();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.equal(recoveryWrites, beforeTaking, "采用服务器不上传账本 / taking server uploads no records");
+  assert.equal(await recovery.count(), 0);
+  assert.equal((await page.evaluate(STORED) as Stored).entries, 0, "编造的服务器为空，本机也为空 / invented server and device are empty");
+  await page.unroute("**/api/sync/*", recoveredWire);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.ok((await page.evaluate(STORED) as Stored).entries > 1, "实际测试服务器未变 / actual test server is intact");
+  console.log("服务器回退：两条出路、双语、确认与取消、导出先于清缓存均通过 / server rollback: both paths, both languages, confirmations, cancellation and export before clearing passed");
   await place(page, "Sign out");
   await title(page, "Bank statements, turned into a ledger you can read").waitFor();
 
@@ -1932,7 +2063,7 @@ try {
     await demo.getByRole("button", { name: "删掉这些重复的", exact: true }).click();
     await until(demo, 'Array.from(document.querySelectorAll("button")).every((b) => b.textContent !== "看看重复的")', "demo copies removed");
     // Make a visible edit; a reload must replace it with the invented vault as new.
-    await demo.getByLabel("找一笔（描述或备注里的字）", { exact: true }).fill("Entered sundry");
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true }).fill("Entered sundry");
     await demo.locator(".line-head").filter({ hasText: "Entered sundry" }).first().click();
     await demo.getByLabel("备注", { exact: true }).fill("demo edit to forget");
     await demo.getByRole("button", { name: "存备注", exact: true }).click();
@@ -2008,7 +2139,7 @@ try {
     await demo.getByRole("button", { name: "流水", exact: true }).click();
     await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
     assert.equal(await demo.getByText("demo edit to forget", { exact: true }).count(), 0);
-    await demo.getByLabel("找一笔（描述或备注里的字）", { exact: true }).fill("Lanternseed");
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true }).fill("Lanternseed");
     assert.equal(await demo.locator(".line-head").count(), 0);
     await banner();
     await demo.goBack();

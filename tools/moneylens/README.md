@@ -61,6 +61,19 @@ made with a passphrase, which went with passphrases in C39.)
 
 ## The server's side, so far
 
+When sync reports `server-older`, the home and syncing screens lead to **Privacy and data**.
+Choose **Put this device's copy back** to merge and keep records from both copies; the confirmation
+warns that records deleted on only one side may return. Or choose **Use the server's copy**:
+transactions CSV and settings JSON exports are offered first, then a separate confirmation clears
+only this device's cache and fetches the server's copy. Unsent local edits are lost on that path.
+Successful recovery reloads the screen; an offline fetch can be retried after reconnecting.
+The wire format and encryption are unchanged. See assessment 1.26 (C50; Claude SEC-9 review required).
+
+同步报 `server-older` 时，首页和同步屏幕可进入**隐私和数据**。选**把这台设备的账送回服务器**，
+合并保留两边记录，确认时说明单边删除可能回来；或选**改用服务器的账**，先提供交易 CSV 和设置 JSON
+导出，再单独确认清除本机缓存，从服务器重新取账，此路会丢失未发送修改。成功后重载；断网拉取失败
+可联网重试。传输格式和加密未改。见安全评估 1.26（C50，须 Claude 按 SEC-9 审查）。
+
 `src/server/chunks.ts`: the two calls of sync (pull and push) as the server will run them, as
 plain functions on one person's own SQLite database, which is what a Durable Object has. It is
 the rule book in `src/vault/memory.ts` over again, and `npm test` runs every test of the store
@@ -126,9 +139,13 @@ const { key } = await post("vault/open", { vault });  // 200 { key } | 404 no-va
   whatever came after them, the newest 30 wrong proofs, with `wrong`, their number in the last
   day. Read both with `src/app/devices.ts`, which takes them whole or not at all.
 
-Erasing an open vault (`vault/erase`, naming its vault; `src/server/erase.ts`, assessment 1.26):
-`src/app/erase.ts` reports the result. It erases immediately, queues a confirmation letter and
-keeps retrying mail the accounts service did not take. The seven-day waiting erasure and its
+Erasing an open vault (`vault/erase`, naming its vault; `src/server/erase.ts`, assessment 1.27):
+`src/app/erase.ts` reports the result. It erases immediately; `src/server/mail.ts` queues at most
+three confirmation letters per account in any rolling 24 hours, counting delivered letters too.
+A fourth erasure still erases normally without a letter; a slot returns after 24 hours. Queuing
+and delivery failures never stop erasure. Mail the accounts service did not take is retried.
+每个账号滚动 24 小时最多排三封确认信（已送达的也计数）；第四次仍照常清空，不排信，
+24 小时后额度恢复。排信或发信失败都不会阻止清空。 The seven-day waiting erasure and its
 cancellation were retired in C49 (merge no earlier than 20 December 2026). The legacy `erasing`
 and `mail_asked` tables remain untouched and unread. `Internal.accountHeld` validates and
 acknowledges the main site's notices without changing anything; the accounts service still calls it.
@@ -153,7 +170,7 @@ where SQLite says the table lacks it (`pragma_table_info`), and a test that drop
 something under `tools/moneylens` changes (Workers Builds: root directory `/tools/moneylens`, no
 build command, deploy command `npx wrangler deploy`, production branch `main`, no builds for
 other branches, build watch path `tools/moneylens/*`; the build image runs Node 24, CI runs
-Node 22). `wrangler.jsonc` is the Worker's settings; there are no secrets. The gate (`GATE`:
+Node 22). A build Cloudflare leaves queued (it happened to #1490 on 2026-12-12: the suite stayed "queued" with no run) is started by the next push that changes `tools/moneylens`; check the live bundle's name after a merge. `wrangler.jsonc` is the Worker's settings; there are no secrets. The gate (`GATE`:
 `closed`, `owner` or `list`) is open to the owner alone: the one account id in
 `ALLOWED_ACCOUNTS`, and only while the accounts service calls it the site owner's. Letting
 anyone else in is Steve's decision and waits for the conditions of Phase 3
@@ -200,7 +217,7 @@ is back in the app's script (the browser check looks).
 | `web/app/ui/Devices.tsx` | The devices that are signed in, what has happened (older records can name a wrong passphrase, shown apart), and signing another device out |
 | `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), and the notice shown while an erasing asked for before C39 still waits |
 | `web/app/ui/Consent.tsx` | Before first use: the five things agreed to, each a box of its own, the documents a tap away, "not for me" for whoever is not in BC or under 19 (CON-1 to CON-6). The texts are `legal/*.md` (drafts for counsel, English authoritative), taken in whole by the build (`web/app/legal.ts`); their hashes are `src/core/consent.ts`, checked against the files by `tests/consent.test.ts`; the record is `src/server/consent.ts`, and `vault/start` waits for it where `CONSENT` is "required" (wrangler.jsonc; assessment 1.22) |
-| `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`) |
+| `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`). Opened from a line of "where the money went" (the overview, the home, a month's review, a budget: `share`), only that category's lines of that month, under its total; a line filed elsewhere there stays in view (`listed`'s `share` and `keep`, `spentOn`). The category and the overview's month are kept with their steps of the browser's history, so a reload keeps them (`App.tsx`, `shareIn`, `monthIn`) |
 | `web/app/ui/Import.tsx` | Importing a statement: the account, the file, what it leaves open, the columns of a table two readings fit, the preview, saving and sending |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |

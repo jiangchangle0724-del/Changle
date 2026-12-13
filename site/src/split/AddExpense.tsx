@@ -23,7 +23,7 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";
 import { fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
-import { abroad, amountOf, blankDraft, draftLike, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, type Draft, type How } from "./draft";
+import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, startedFrom, type Draft, type How, type Kept } from "./draft";
 import { currencyName, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
 import { doneLeaves, enterGoesTo } from "./keys";
@@ -62,6 +62,12 @@ type Props = {
   onDeleted: (id: string) => void;
   /** several photos chosen at once for a new expense, to be an expense each: 几张小票 takes them from here */
   onSeveral?: (files: File[]) => void;
+  /** closed unsaved a moment ago, after something was changed: what was typed then, to start from (LedgerPage keeps it) */
+  kept?: Kept | null;
+  /** closed without saving or deleting: what to keep (null when nothing was changed) */
+  onKeep?: (kept: Kept | null) => void;
+  /** 重新来: the kept draft let go, and 记一笔 starts as it would have without it */
+  onFresh?: () => void;
 };
 
 /** A currency as these screens name it in a tight place: its name in Chinese (两 to 四 characters), its code in English. */
@@ -77,18 +83,27 @@ function TodaysRates({ onChange }: { onChange: (fx: FxState) => void }) {
   return null;
 }
 
-export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, onSaved, onDeleted, onAgain, onSeveral }: Props) {
+export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
-  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : blankDraft(ledger, me, Date.now(), payer)));
+  // What 记一笔 starts as without a kept draft: a blank one, one like another, or the expense as
+  // saved; and what that was, to tell a kept draft whose expense has changed since (draft.ts, Kept).
+  const [start] = useState(() => ({
+    draft: editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : blankDraft(ledger, me, Date.now(), payer),
+    files: editing?.files ?? [],
+    from: startedFrom(editing ?? like),
+  }));
+  // (the kept draft as it was when this opened: the page may keep another as this one closes)
+  const [kept] = useState(() => keptNow ?? null);
+  const [draft, setDraft] = useState<Draft>(() => kept?.draft ?? start.draft);
   const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(null);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
   // rest of the details). A day picked here is never replaced by one read off a receipt.
   const today = localDay(Date.now());
   const day = draft.date || localDay(editing?.at ?? Date.now());
-  const dayPicked = useRef(false);
+  const dayPicked = useRef(kept?.dayPicked ?? false);
   const [fx, setFx] = useState<FxState | null>(null);
   const amount = amountOf(draft, ledger);
   const wrong = draftProblem(draft, ledger);
@@ -104,7 +119,13 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
   // photos nothing uses (13c).
   const { me: account, status, openSignIn, signInOpen } = useAccount();
   const signedIn = status === "in";
-  const [files, setFiles] = useState<string[]>(() => editing?.files ?? []);
+  const [files, setFiles] = useState<string[]>(() => kept?.files ?? start.files);
+  const filesNow = useRef(files);
+  filesNow.current = files;
+  // saved, deleted, or started over: nothing to keep as it closes
+  const finished = useRef(false);
+  const keepNow = useRef(onKeep);
+  keepNow.current = onKeep;
   const [sending, setSending] = useState(0);
   const [photos, setPhotos] = useState(false);
   // several chosen at once, waiting to be told whether they are an expense each or this one's photos
@@ -117,6 +138,13 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
     left.current = false;
     return () => {
       left.current = true;
+      // Closed unsaved: what was typed is kept, with the photos it started with that are still on it
+      // (one sent from here goes from the server, just below); nothing, when nothing was changed.
+      if (!finished.current) {
+        const keep = filesNow.current.filter((f) => !sentHere.current.has(f));
+        const d = draftNow.current;
+        keepNow.current?.(changed(d, keep, start.draft, start.files) ? { draft: d, files: keep, dayPicked: dayPicked.current, from: start.from, at: Date.now() } : null);
+      }
       if (!saved.current) for (const f of sentHere.current) dropPhoto(ledger.id, f);
     };
   }, []);
@@ -314,10 +342,17 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
     // (a tick you feel as it lands in the list)
     haptic(12);
     saved.current = true;
+    finished.current = true;
     onSaved(id);
   };
 
   const shown = typed(draft.text, draft.currency, lang);
+  // picked up where it was left: said under the amount while it is open, with 重新来
+  const pickedUp = !!kept;
+  const startOver = () => {
+    finished.current = true;
+    onFresh?.();
+  };
   // Paid in another currency, the line under the amount says what it comes to in the ledger's, and
   // at what rate; when it can't, it says why, since that is what keeps 记好了 from being pressed.
   const rate = settled(draft.rate);
@@ -432,6 +467,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
                 icon={Trash2}
                 label={say(lang, "deleteExpense")}
                 onClick={() => {
+                  finished.current = true;
                   record(ledger.id, { do: "out", entry: editing.id, at: Date.now() });
                   onDeleted(editing.id);
                 }}
@@ -499,6 +535,14 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
             </div>
           )}
         </div>
+        {pickedUp && (
+          <div className="split-add-back">
+            <span>{say(lang, "draftBack")}</span>
+            <Button tone="quiet" size="sm" onClick={startOver}>
+              {say(lang, "draftFresh")}
+            </Button>
+          </div>
+        )}
         <div className="split-fields">
           <button type="button" className="split-field" onClick={() => setSheet("payer")}>
             <span>{say(lang, draft.refund ? "payerRefund" : "payer")}</span>

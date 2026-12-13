@@ -14,8 +14,8 @@ import { aliasFinder, classify, guessMerchant, phraseOf, previewRule, type Class
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import { isDay, monthOf, type Day } from "../core/dates";
-import { add, isMinor, total } from "../core/money";
-import { spentOn } from "../core/analytics";
+import { add, exponentOf, isMinor, total } from "../core/money";
+import { receivedFrom, spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
 import { layoutsOf, numbers } from "./relationships";
@@ -44,8 +44,43 @@ function holds(txn: Txn, words: readonly string[], name = ""): boolean {
   return words.every((w) => hay.includes(w));
 }
 
-/** Every search word in the description, memo or note, case and accents aside; no classification. */
-export const matchesSearch = (txn: Txn, search: string): boolean => holds(txn, wordsOf(search));
+/**
+ * A word of a search that is an amount: "45.67", "$1,234.50", "-12", "4567". The person may mean the money as well as
+ * the digits in the words (Steve, 2026-12-12: find the line a receipt is for), so such a word matches a line whose
+ * amount it is, either way in or out, or the line's words holding its digits, as before.
+ */
+const AMOUNT = /^[-+−]?[$€£¥]?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,4}))?$/;
+
+/** The amount word as minor units of a currency with `exponent` digits after the point, or null when it has more. */
+function minorOf(word: string, exponent: number): number | null {
+  const found = AMOUNT.exec(word);
+  if (!found) return null;
+  const fraction = (found[2] ?? "").replace(/0+$/, "");
+  if (fraction.length > exponent) return null;
+  const minor = Number(found[1]!.replace(/,/g, "") + fraction.padEnd(exponent, "0"));
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+
+/** A search read as its words, and apart from them the words that are amounts (`AMOUNT`). */
+function searchOf(search: string): { words: string[]; amounts: string[] } {
+  const tokens = search.trim().split(/\s+/).filter(Boolean);
+  const amounts = tokens.filter((token) => AMOUNT.test(token));
+  return { words: wordsOf(tokens.filter((token) => !AMOUNT.test(token)).join(" ")), amounts };
+}
+
+/** Is each amount word this line's amount (in its account's `currency`), or in the line's words? */
+const amountsHold = (txn: Txn, amounts: readonly string[], currency: string): boolean =>
+  amounts.every((word) => minorOf(word, exponentOf(currency)) === Math.abs(txn.amount) || holds(txn, wordsOf(word)));
+
+/**
+ * Every search word in the description, memo or note, case and accents aside; no classification. With the account's
+ * `currency`, a word that is an amount also finds the line of that amount (`AMOUNT`), as `listed` does.
+ */
+export const matchesSearch = (txn: Txn, search: string, currency?: string): boolean => {
+  if (currency === undefined) return holds(txn, wordsOf(search));
+  const { words, amounts } = searchOf(search);
+  return holds(txn, words) && amountsHold(txn, amounts, currency);
+};
 
 /**
  * For a search, the dictionary's merchants whose names (English, and Chinese, C29) hold one of its words, as a finder
@@ -60,25 +95,28 @@ function dictionaryFinder(words: readonly string[]): ((t: Txn) => { name: string
 
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** One category's part of a month's spending in one currency: a line of the overview's "where the money went". */
-export type SharePick = { month: string; currency: string; category: string | null };
+/** One category's part of a month's money in one currency. Without kind, it is spending, as before. */
+export type SharePick = { month: string; currency: string; category: string | null; kind?: "income" };
 
 /**
  * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
  * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
  * and how many there are in all. `share`: only the lines behind that figure, counted as the overview counts them
- * (`spentOn`), and what they add up to (`spent`); `keep`: lines listed even when they no longer count (those the
+ * (`spentOn` or `receivedFrom` for income), and what they add up to (`spent`, for either kind); `keep`: lines listed
+ * even when they no longer count (those the
  * person filed elsewhere while looking, so that nothing they touched jumps away).
  */
 export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: SharePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
   const book = bookOf(store);
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
-  const words = wordsOf(o.search ?? "");
+  // (an amount in the search finds the line of that amount too: `AMOUNT`)
+  const { words, amounts } = searchOf(o.search ?? "");
   const nameFor = words.length && book.aliases.length ? aliasFinder(book.aliases) : undefined;
   const dictionaryFor = dictionaryFinder(words);
   let found = txns(store, o.account)
     .filter((t) => kept.has(t.account))
     .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)) || (dictionaryFor !== undefined && holds(t, words, dictionaryFor(t)?.name)))
+    .filter((t) => amountsHold(t, amounts, kept.get(t.account)!.currency))
     .sort(newestFirst);
   let spent: number | undefined;
   if (o.share) {
@@ -91,7 +129,7 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
       // (the overview counts the open accounts only; a line kept stays only in its month and currency: C47, finding 2)
       const within = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month;
       const counted = within
-        ? spentOn({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+        ? (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
         : null;
       if (counted !== null) sum = add(sum, counted);
       return counted !== null || (within && o.keep?.has(t.id) === true);

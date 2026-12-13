@@ -449,6 +449,17 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   expect((await page.goto(url))?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
 });
 
+test("home: new shops wear a tag but have no separate row when every shop is new", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser);
+  await page.goto("/tuan/");
+  const tag = page.locator(`a.store[href$="/s/${slug}"] .store-new`);
+  await expect(tag).toBeVisible();
+  await expect(tag).toHaveText("新店");
+  await expect(page.getByRole("heading", { name: "新开的店" })).toHaveCount(0);
+  await fits(page, "home with a new shop");
+});
+
 test("home: the group buys open now, found by a word or a kind of shop, each card saying what it is and how it reaches you; a shop can keep off it", async ({ browser, request }) => {
   // (both engines use one database, where the other tests' group buys are open too: this run's have a word of their own, and close sooner)
   const w = word();
@@ -654,7 +665,7 @@ test("a long note folds, every item opens its details, the top says how many hav
   await expect(page.locator("#roster")).toBeInViewport();
 });
 
-test("a shop with no cover of its own wears its goods' pictures across the top; its color where there are none", async ({ browser, request }) => {
+test("a shop with no cover of its own wears its goods' pictures across the top, and so does its card on home; its color where there are none", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const page = await phone(browser);
   await page.goto(`/tuan/s/${slug}`);
@@ -677,6 +688,12 @@ test("a shop with no cover of its own wears its goods' pictures across the top; 
   await expect(page.locator(".cover-shots img")).toHaveAttribute("src", new RegExp(photo));
   await expect(page.locator(".cover .store-blank")).toHaveCount(0);
   await fits(page, "a shop wearing its goods' pictures");
+  // and its card on home, the same
+  await page.goto("/tuan/");
+  const card = page.locator(`a.store[href$="/s/${slug}"]`);
+  await expect(card.locator(".store-cover .cover-shots img")).toHaveCount(1);
+  await expect(card.locator(".store-cover .cover-shots img")).toHaveAttribute("src", new RegExp(photo));
+  await expect(card.locator(".store-blank")).toHaveCount(0);
 });
 
 test("sheets: from the large picture to the weight picker one at a time, each closed by the back button, and one going never closes the next", async ({ browser, request }) => {
@@ -1200,4 +1217,32 @@ test("商品问答: someone asks on a good's page and sees it waiting; the shop 
   await expect(answers.first()).toContainText("煮粥很香，米油多 · 商家");
   await expect(answers.nth(1)).toContainText("我煮过，很香 · 买过的 李*");
   await fits(other, "a good's questions, answered");
+});
+
+test("订单从哪来: an order says how its buyer came in (a poster's code, the tool's home, opened in WeChat), and the shop's report adds them up", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  // scanned a poster
+  await orderRice(await phone(browser), `/tuan/t/${id}?from=poster`);
+  // came in on the home page, went to the shop and its group buy from there
+  const browsing = await phone(browser);
+  await browsing.goto("/tuan/");
+  await browsing.locator(`a.store[href$="/s/${slug}"]`).click();
+  await browsing.locator(`a[href$="/t/${id}"]`).first().click();
+  await expect(browsing).toHaveURL(new RegExp(`/tuan/t/${id}$`));
+  await add(browsing, "五常大米 10kg");
+  await toCheckout(browsing);
+  await choose(browsing, "温哥华西区");
+  await typeWho(browsing, "小周", "604 555 0177");
+  await send(browsing);
+  await expect(browsing).toHaveURL(ORDER_URL);
+  // opened in WeChat (its browser says so)
+  const weChat = await phone(browser, { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50(0x18003237) NetType/WIFI Language/zh_CN" });
+  await orderRice(weChat, `/tuan/t/${id}`, { name: "王阿姨", phone: "604 555 0151" });
+
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/s/${slug}/report`);
+  const sources = merchant.locator(".panel", { hasText: "订单从哪来" });
+  await expect(sources.locator(".rep-good")).toHaveCount(3);
+  for (const way of ["扫海报", "温村好物首页", "微信里点开"]) await expect(sources.locator("li", { hasText: way })).toContainText("1 单");
+  await fits(merchant, "where a shop's orders came from");
 });

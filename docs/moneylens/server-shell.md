@@ -178,8 +178,10 @@ read or settle waiting erasures. Legacy `erasing` and `mail_asked` tables are le
 unread. Old `erase-asked` and `erase-cancelled` history lines still display.
 
 `vault/erase` still requires an open vault and erases immediately, carrying the day's write count.
-It queues the item 6 `erased` letter with both service time fields set to the erasure time. Failed
-delivery is retried hourly for thirty days; legacy `asked` letters are discarded. The
+`src/server/mail.ts` queues at most three item 6 `erased` letters per account in any rolling
+24 hours (delivered letters still count), with both service time fields set to the erasure time.
+A fourth erasure proceeds without a letter; a slot returns after 24 hours. Queue or delivery
+failures never stop erasure. Failed delivery is retried hourly for thirty days; legacy `asked` letters are discarded. The
 `Internal.accountHeld(account, until)` service route keeps its validation and successful answer,
 with no state changes, until the accounts chat removes its caller. Account deletion and the
-weekly sweep are unchanged. See security assessment 1.26 for the timing assumptions.
+weekly sweep are unchanged. See security assessment 1.27 for the timing assumptions.

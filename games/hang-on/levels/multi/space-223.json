@@ -1,0 +1,181 @@
+{
+  "id": "space-223",
+  "v2": true,
+  "tier": 2,
+  "players": [
+    2,
+    4
+  ],
+  "world": "space",
+  "stamina": true,
+  "w": 3500,
+  "h": 1800,
+  "spawn": {
+    "x": 390,
+    "y": 576
+  },
+  "goal": {
+    "x": 3150,
+    "y": 680,
+    "w": 180,
+    "h": 150
+  },
+  "rects": [
+    {
+      "x": 180,
+      "y": 600,
+      "w": 300,
+      "h": 40,
+      "kind": "ground"
+    },
+    {
+      "x": 380,
+      "y": 480,
+      "w": 60,
+      "h": 20,
+      "kind": "peg"
+    },
+    {
+      "x": 940,
+      "y": 480,
+      "w": 220,
+      "h": 24,
+      "kind": "peg",
+      "players": [
+        2,
+        2
+      ]
+    },
+    {
+      "x": 940,
+      "y": 480,
+      "w": 80,
+      "h": 24,
+      "kind": "peg",
+      "players": [
+        3,
+        4
+      ]
+    },
+    {
+      "x": 1090,
+      "y": 360,
+      "w": 60,
+      "h": 20,
+      "kind": "peg",
+      "players": [
+        2,
+        2
+      ]
+    },
+    {
+      "x": 960,
+      "y": 360,
+      "w": 60,
+      "h": 20,
+      "kind": "peg",
+      "players": [
+        3,
+        4
+      ]
+    },
+    {
+      "x": 1620,
+      "y": 360,
+      "w": 260,
+      "h": 24,
+      "kind": "peg"
+    },
+    {
+      "x": 1900,
+      "y": 420,
+      "w": 60,
+      "h": 20,
+      "kind": "peg"
+    },
+    {
+      "x": 2340,
+      "y": 540,
+      "w": 260,
+      "h": 24,
+      "kind": "peg"
+    },
+    {
+      "x": 2510,
+      "y": 660,
+      "w": 60,
+      "h": 20,
+      "kind": "peg"
+    },
+    {
+      "x": 3060,
+      "y": 660,
+      "w": 260,
+      "h": 24,
+      "kind": "peg"
+    },
+    {
+      "x": 1930,
+      "y": 340,
+      "w": 20,
+      "h": 20,
+      "kind": "peg",
+      "players": [
+        3,
+        4
+      ]
+    }
+  ],
+  "flipZones": [
+    {
+      "x": 1850,
+      "y": 80,
+      "w": 1560,
+      "h": 1600
+    }
+  ],
+  "flips": [
+    {
+      "x": 1900,
+      "y": 340,
+      "w": 20,
+      "h": 20
+    }
+  ],
+  "hazards": [
+    {
+      "x": 500,
+      "y": 90,
+      "w": 2950,
+      "h": 30,
+      "kind": "zap"
+    },
+    {
+      "x": 500,
+      "y": 1620,
+      "w": 2950,
+      "h": 30,
+      "kind": "zap"
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 1840,
+  "par": {
+    "seconds": 35,
+    "deathsPerPlayer": 3
+  },
+  "name": {
+    "zh": "重力反转双子廊",
+    "en": "Flip Corridor"
+  },
+  "teaches": "chain",
+  "story": {
+    "zh": "反应堆悬在两层电网之间。先抓住同伴荡过去，再扳下走廊中央的开关；一起绕到球的另一面，别把队友留在旧的地板上。",
+    "en": "Reactors hang between two live grids. Swing across with a friend, pull the switch halfway along, and change sides of the spheres together before the old floor becomes the ceiling."
+  },
+  "replay": "replays/space-223.json",
+  "flag": {
+    "x": 3240,
+    "y": 680
+  }
+}
