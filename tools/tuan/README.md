@@ -965,6 +965,23 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   `goodsCsv`, the same rules as the orders' file).
 - **The way in**: a tile on the merchant's home for each shop.
 
+### 订单从哪来
+
+Where each order's buyer came in from (Steve's "继续，按你推荐的", 2026-12-12; `orders.source`,
+`0045_source.sql`, `SOURCES` in `src/engine/types.ts`):
+
+- **The phone notes it** (`noteEntry`, `keepSource` in `src/client/api.ts`): a visit to the buyers'
+  pages that starts on one of them (not come to from another page of the tool) notes its way in for
+  the tab (sessionStorage): a poster's code (`?from=poster`, which the posters' QR codes carry), a
+  friend's 拼单 link (`?from=<ref>`), the tool's home, opened in WeChat or Xiaohongshu (their own
+  browsers say so in their user agent), or another way; the first that holds. A group buy keeps
+  the way it was first come to on this phone (a week), and a new order in it sends that
+  (`OrderInput.source`); changing an order leaves it as it was. Nothing about the buyer is in it.
+- **The server keeps it** as one of the ways there are, or none (orders from before it have none).
+- **The report** (`reportSourcesOf`): the orders that stand in the report's stretches by their
+  way in, how many and what they came to, the most first (those from before it, last, as 以前的单);
+  the panel shows once one has a way kept.
+
 ## 店员账号
 
 A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's staff accounts:
