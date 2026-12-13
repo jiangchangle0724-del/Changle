@@ -1884,6 +1884,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   align-items: center;
   gap: var(--space-3);
 }
+.who-card .link-btn {
+  min-width: var(--tap);
+}
 .who-mark {
   flex-shrink: 0;
   display: grid;
@@ -5022,6 +5025,20 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   gap: var(--space-3);
 }
 /* alone in the bar (nothing in the cart yet), adding fills it */
+.page-good .dock .btn {
+  padding-inline: var(--space-3);
+}
+.page-good .dock .btn-quiet {
+  background: transparent;
+  color: var(--on-press);
+}
+.choices .row-between {
+  justify-content: space-between;
+}
+.checkout-name {
+  scroll-margin-top: calc(var(--safe-top) + var(--bar-h) + var(--tap-crowded));
+}
+.detail-buy-now,
 .detail-add {
   flex: 1 1 auto;
 }

@@ -174,6 +174,8 @@ const STRINGS = {
   priceFrom: { zh: "{m} 起 / {unit}", en: "From {m} / {unit}" },
   byWeight: { zh: "按重量称重，下单是预估，称重后多退少补。", en: "Sold by weight. The order is an estimate; you pay what the scale says." },
   estimate: { zh: "预估", en: "about" },
+  buyNow: { zh: "立即购买", en: "Buy now" },
+  changePoint: { zh: "换一个", en: "Change" },
   addToCart: { zh: "加入 · {m}", en: "Add · {m}" },
   update: { zh: "更新 · {m}", en: "Update · {m}" },
   remove: { zh: "不要了", en: "Remove" },
