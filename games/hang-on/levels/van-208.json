@@ -286,7 +286,7 @@
   },
   "teaches": "tide",
   "story": {
-    "zh": "海水每秒上涨38像素。看清井壁电轨的位置，从一面箱壁斜扑到另一面，别在带电区停手；钻进三处箱角凹槽恢复握力，一路抢上顶层出口。",
-    "en": "The sea rises 38 pixels each second. Read the charged wall rails, lunge diagonally from one container wall to the other, and keep clear of the live sections. Tuck into three corner recesses to recover your grip, then sprint to the rooftop exit."
+    "zh": "潮水往上涌，沿箱壁斜扑腾挪，避开带电处，钻凹槽回力气",
+    "en": "The tide is rising: lunge between container walls, dodge the live rails and rest in the grooves."
   }
 }

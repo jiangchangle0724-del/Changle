@@ -91,8 +91,8 @@
   },
   "teaches": "chain",
   "story": {
-    "zh": "冰刺长谷里只有两根抓不住的光滑冰尖。先在起点岩沿扣出长人链，整串荡高，把前锋托上第一根冰尖；后队悬空换手爬回前锋身边，再像放风筝一样拽住彼此，架过第二根冰尖去抓对岸。",
-    "en": "Only two slick, ungrabbable ice tips rise from the spike-filled canyon. Clasp a long chain at the starting rim and swing the leader onto the first tip. Change hands while hanging to gather beside the leader, then steady one another like kites as you bridge the second tip to the far bank."
+    "zh": "冰尖滑溜溜，搭人链荡高托前锋，互相牵拉架出冰上索桥",
+    "en": "Slick ice spires: swing a human chain up, lift the leader and hold each other like a rope bridge."
   },
   "replay": "replays/snow-213.json",
   "flag": {
