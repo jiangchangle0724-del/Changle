@@ -449,6 +449,17 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   expect((await page.goto(url))?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
 });
 
+test("home: new shops wear a tag but have no separate row when every shop is new", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser);
+  await page.goto("/tuan/");
+  const tag = page.locator(`a.store[href$="/s/${slug}"] .store-new`);
+  await expect(tag).toBeVisible();
+  await expect(tag).toHaveText("新店");
+  await expect(page.getByRole("heading", { name: "新开的店" })).toHaveCount(0);
+  await fits(page, "home with a new shop");
+});
+
 test("home: the group buys open now, found by a word or a kind of shop, each card saying what it is and how it reaches you; a shop can keep off it", async ({ browser, request }) => {
   // (both engines use one database, where the other tests' group buys are open too: this run's have a word of their own, and close sooner)
   const w = word();

@@ -192,6 +192,8 @@ export interface HomeOffer {
 /** A shop the home shows, dressed as its page is (its cover, logo and color), with how many group buys it has open. */
 export interface HomeShop {
   slug: string;
+  /** when the shop was created, in milliseconds since 1970 */
+  since: number;
   name: string;
   kind: ShopKind;
   about: string;

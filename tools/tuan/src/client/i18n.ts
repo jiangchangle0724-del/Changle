@@ -322,6 +322,8 @@ const STRINGS = {
   storePausedLine: { zh: "这家店暂时不接单，过几天再来看看。", en: "This shop isn't taking orders just now. Come back in a few days." },
   homeGoods: { zh: "好物", en: "Finds" },
   homeSales: { zh: "限时特价", en: "Limited-time deals" },
+  homeNew: { zh: "新开的店", en: "New shops" },
+  homeNewTag: { zh: "新店", en: "New" },
   homeForYou: { zh: "为你推荐", en: "For you" },
   whyAgain: { zh: "你买过", en: "Had before" },
   whyKept: { zh: "你收藏过", en: "Saved" },
