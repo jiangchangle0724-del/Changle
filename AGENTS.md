@@ -25,9 +25,9 @@ Steve pays for several other AIs so each chat can hand work off and spend fewer 
 `AGENTS.md` by themselves. Hand off big, well-bounded chunks; a small edit is cheaper done directly,
 since writing the task and checking the answer cost tokens too.
 
-Which first (Steve, 2026-12-12): Codex and DeepSeek work again; use them, WorkBuddy and 豆包 as much
-as the job allows. Antigravity only when nothing else can do it. Ask Steve before bringing in an AI
-that isn't listed here.
+Which first (Steve, 2026-12-12; 2026-12-13): Codex first. DeepSeek not for now (its balance ran out
+and Steve isn't topping it up: "暂时不用deepseek了"); WorkBuddy and 豆包 as much as the job allows.
+Antigravity only when nothing else can do it. Ask Steve before bringing in an AI that isn't listed here.
 
 * **Codex** (ChatGPT): code work with clear edges: a bug, tests, a small feature, a refactor. Write a
   card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,

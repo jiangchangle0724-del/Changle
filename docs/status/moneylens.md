@@ -7,5 +7,5 @@
 - 文档：要求 `docs/moneylens.md`；`docs/moneylens/` 里有威胁模型、数据清单、安全评估（0.42）、隐私影响评估、泄露预案和演练、运维手册、成本表、名字核查、放人进来前的清单 `launch-checklist.md`；审查记录在 `docs/moneylens/reviews/` 和各个 PR。
 - 别动：`tests/golden-format.test.ts`（存下来的一块密文和一把账号钥匙，不能重新生成；格式要改只能加新版本，老的照样读）。
 - 下一步：C49（#1494，拿掉「7 天后清空」，SEC-9 审过、可以合）12-20 起合并（Steve 12-13 确认过设备页没有「保险库要被清空了」，并 main、CI 绿了就合）；合并后把设备页最上面那块旧的「口令或恢复码输错的记录」挪到下面；Phase 3 前复核邮件额度。
-- 等 Steve：`launch-checklist.md` 里要他办的（三个月真账单、恢复和删除演练、D3、律师、泄露演练签名、第二个能关停的人、后台设置）；DeepSeek 充值；GitHub 密钥扫描和推送保护开不开；用试读页面第 3 版把真 PDF 账单的「摘要」和「编出来的版本」发回来；AI 分类（D5，要花钱）。
+- 等 Steve：`launch-checklist.md` 里要他办的（三个月真账单、恢复和删除演练、D3、律师、泄露演练签名、第二个能关停的人、后台设置）；GitHub 密钥扫描和推送保护开不开；用试读页面第 3 版把真 PDF 账单的「摘要」和「编出来的版本」发回来；AI 分类（D5，要花钱）。
 - 交出去的：账号对话第 7 条（关停时发信，不急）和第 8 条（「清空了」的信写是哪台设备，C49 以后），见 `docs/moneylens/accounts-requests.md`；全站隐私政策和条款归首页对话（剩下的在 `docs/legal/site-data-inventory.md` 最后）。会员（Steve 11-26 定）：内测期间不计次，正式开放后导入一份账单前问 `MEMBER.use(uid, "moneylens")`（`docs/membership.md`）。
