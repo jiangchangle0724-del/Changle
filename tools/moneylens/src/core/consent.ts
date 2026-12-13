@@ -19,14 +19,14 @@ export const CONSENT_LANGS = ["zh", "en"] as const;
 export type ConsentLang = (typeof CONSENT_LANGS)[number];
 
 /** The version of each text shown now. */
-export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 2, privacy: 3, disclaimers: 1, import: 1, eligibility: 1 };
+export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 4, disclaimers: 1, import: 1, eligibility: 1 };
 /** The lowest version still counted as agreed to: raised with a change that matters, and everyone is asked again. */
 // (privacy 2, 2 December 2026: the letters about an erasing sent through the changle.ca account service, deletion through
 // the weekly check, and closing with sixty days' notice; a change that matters, so everyone is asked again)
 // (terms 2 and privacy 3, 3 December 2026: the changle.ca sign-in opens the vault and the server keeps its key, D1′
 // (docs/moneylens/account-key.md); the operator is able to open a vault, and nothing is lost by forgetting; a change
 // that matters, so everyone is asked again)
-export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 2, privacy: 3, disclaimers: 1, import: 1, eligibility: 1 };
+export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 4, disclaimers: 1, import: 1, eligibility: 1 };
 
 /**
  * The SHA-256 of each text, by `item/version/language`, in hex: of every version there has been, and within a version
@@ -34,6 +34,11 @@ export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 2, priva
  * file names (the review of 1.22, finding 4).
  */
 export const HASHES: Readonly<Record<string, readonly string[]>> = {
+  "terms/3/en": ["d74408e16b326f74cc4ea629f30809240dd4d339a43276227fce149ae28689e6"],
+  "terms/3/zh": ["57fcb9d7be3d23ef1eab729728d846ab663718f73640ce7bb5c8422ece13c68e"],
+  "privacy/4/en": ["b98726793914c1c8901e8727b6dde39a67304446a858f305c28ca2ead2e51076"],
+  "privacy/4/zh": ["188412a457f5244c019ef8d0b5e3c4ac06e1996fa0809878598742b0d216efe7"],
+
   "terms/1/en": ["96fb2349edb79430d9cfcbed2da95eaaf86ac5f351685eb213450ff853ffeed7"],
   "terms/1/zh": ["f0937d659bc3278cd569975bd7946ff18c3496f987f24d118f15dc57584a2fa9"],
   "terms/2/en": ["d585d02a4f240b2e8d3f91851f346331d1ec06f290474c3c1fe0d8928e1e3193"],

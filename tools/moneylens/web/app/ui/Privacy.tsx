@@ -1,4 +1,5 @@
 import { SurveyPrivacy } from "./Survey";
+import { Research } from "./Research";
 import { countUsage } from "./usage";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { consents, type Given } from "../../../src/app/consent";
@@ -175,6 +176,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     {!isDemo() && <SyncLine sync={recoverBusy ? "working" : sync} recovery />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {ask && !isDemo() && <SurveyPrivacy ask={ask} signedOut={signedOut} edit={survey} />}
+    {ask && !isDemo() && <Research ask={ask} store={store} signedOut={signedOut} />}
     {problem && <Note tone="error">{t(problem)}</Note>}
     {needsRecovery && <section class="panel privacy-section" aria-labelledby="sync-recovery">
       <h2 class="sub" id="sync-recovery">{t("syncResolve")}</h2>

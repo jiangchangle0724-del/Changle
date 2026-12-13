@@ -5,6 +5,7 @@ import { appVersion } from "../legal";
 import { Note, Shell, useLang } from "./common";
 import { countUsage, USAGE_EVENTS, type UsageEvent } from "./usage";
 import { OwnerSurvey } from "./Survey";
+import { OwnerResearch } from "./Research";
 import type { SurveyTotals } from "../../../src/server/survey-schema";
 
 export function Feedback({ ask, back, signedOut }: { ask: Ask; back: () => void; signedOut: () => void }) {
@@ -41,7 +42,7 @@ type Line = { day: string; text: string; contact: string; lang: string; version:
 const EVENT_LABEL: Record<UsageEvent, Key> = {
   "vault-opened": "usageVault", "import-saved": "usageImport", "sort-done": "usageSort", "lines-opened": "usageLines",
   "budget-set": "usageBudget", "goal-set": "usageGoal", "review-opened": "usageReview", "report-opened": "usageReport",
-  "export-done": "usageExport", "feedback-sent": "usageFeedback", signup: "usageSignup", "survey-done": "usageSurvey",
+  "export-done": "usageExport", "feedback-sent": "usageFeedback", signup: "usageSignup", "survey-done": "usageSurvey", "research-joined":"usageResearchJoined", "research-left":"usageResearchLeft",
 };
 
 export function Owner({ ask, back, signedOut }: { ask: Ask; back: () => void; signedOut: () => void }) {
@@ -65,6 +66,7 @@ export function Owner({ ask, back, signedOut }: { ask: Ask; back: () => void; si
     <button type="button" class="btn btn-quiet" disabled={loading} onClick={() => void load()}>{t(loading ? "working" : "ownerRefresh")}</button>
     {problem && <Note tone="error">{t("ownerFailed")}</Note>}
     {answer && <>
+      <OwnerResearch ask={ask} signedOut={signedOut} />
       {answer.survey && <OwnerSurvey survey={answer.survey} />}
       <section class="owner-section"><h2 class="sub">{t("ownerUsage")}</h2>
         <div class="table-wrap"><table class="sample owner-table"><thead><tr><th scope="col">{t("ownerEvent")}</th><th scope="col">{t("ownerTotal")}</th></tr></thead>

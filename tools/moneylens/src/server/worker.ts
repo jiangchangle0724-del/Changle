@@ -63,6 +63,8 @@ import { addUsage, addFeedback, ownerView, pruneUsage, type Usage, type Feedback
 import { HEAD_MAX } from "./wire";
 import { addSurvey, pendingSurvey, saveSurvey, surveyDelivered, surveyTotals, type PendingSurvey } from "./survey";
 import { forOwner } from "./survey-schema";
+import { researchOf, leavingResearch, researchDeleted, storeResearch, deleteResearch, researchReport, pruneResearch, pendingResearchProfile, profileDelivered, updateResearchProfile } from "./research";
+import type { ResearchRow, ResearchQuery, Demographics } from "./research-schema";
 
 /** What the accounts service offers MoneyLens (site/worker, the `Handoff` entrypoint; docs/moneylens/accounts-requests.md). */
 type Accounts = {
@@ -199,7 +201,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   // (an account that is not on the gate's list reaches no database at all)
   if (!listed(config.gate, cookie.account)) return refuse(403, "not-admitted", signedOut);
   const push = action === "sync/push";
-  const wrong = unfit(request, push ? BYTES_TYPE : JSON_TYPE, push ? PUSH_MAX : action === "feedback" ? 16_384 : SMALL);
+  const wrong = unfit(request, push ? BYTES_TYPE : JSON_TYPE, push ? PUSH_MAX : action === "research/send" ? 65_536 : action === "feedback" ? 16_384 : SMALL);
   if (wrong) return wrong;
   const hash = await hashOf(cookie.token);
   if (!hash) return refuse(401, "signed-out", signedOut);
@@ -352,6 +354,14 @@ export class VaultDO extends DurableObject<Env> {
       // back for a count: should that fail, everything here still goes, and the totals keep one stale answer set (C57
       // review).
       const db = dbOf(this.ctx.storage);
+      // Financial contributions must go before their sole deletion link. A failure keeps the link for ARCH-10 retries.
+      const link=researchOf(db);
+      if(link) {
+        leavingResearch(db,Date.now());
+        const deleted=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchDelete(link.id));
+        if(deleted === "late") throw new Error("research deletion not confirmed");
+        researchDeleted(db,link.id);
+      }
       try {
         await this.deliverSurvey(db);
         if (accountOf(db) !== null && saveSurvey(db, {}, Date.now(), true)) await this.deliverSurvey(db);
@@ -365,6 +375,15 @@ export class VaultDO extends DurableObject<Env> {
   }
   private erasingSurvey = false;
 
+  /** Survey edits remove/change research demographics too. This outbox never blocks a survey save. */
+  private async deliverResearchProfile(db:Db):Promise<void> {
+    const work=pendingResearchProfile(db);if(!work)return;
+    await this.surveyAgain();
+    try {
+      const done=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchProfile(work.id,work.answers,work.revision));
+      if(done!=="late") profileDelivered(db,work.delivery);
+    } catch { /* the alarm retries independently of the saved answers */ }
+  }
   /** Durable outbox: retries keep exactly the same random delivery id, even after a restart. */
   private async deliverSurvey(db: Db): Promise<void> {
     if (accountOf(db) === null) return;
@@ -385,6 +404,7 @@ export class VaultDO extends DurableObject<Env> {
     try { await this.deliverSurvey(db); } catch { surveyLeft = true; }
     // (while the gate keeps the account out, an erasing is put off rather than done: account.ts, `wakeErase`)
     const next = wakeErase(db, Date.now(), configOf(this.env)?.gate ?? null);
+    // Optional research cleanup never delays the vault alarm or letters: scheduled after their work below.
     // set before any letter is sent: a call to the accounts service that hangs cannot cost the erasing its alarm (the
     // review of the letters, finding 1); and an alarm cut off before it finished is run again by the platform
     if (next !== null) await this.ctx.storage.setAlarm(next);
@@ -394,6 +414,14 @@ export class VaultDO extends DurableObject<Env> {
       if (next === null || again < next) await this.ctx.storage.setAlarm(again);
     }
     if (surveyLeft) await this.surveyAgain();
+    await this.deliverResearchProfile(db);
+    const link=researchOf(db);
+    if(link?.leaving) {
+      try {
+        const deleted=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchDelete(link.id));
+        if(deleted === "late") await this.surveyAgain();else researchDeleted(db,link.id);
+      } catch { await this.surveyAgain(); }
+    }
   }
 
   /** The survey's count left for the registry is tried again within the hour, unless an alarm comes sooner. */
@@ -462,7 +490,7 @@ export class VaultDO extends DurableObject<Env> {
         if ("status" in first) answer = first;
         else {
           const body = new Uint8Array(await request.arrayBuffer());
-          const fits = body.length <= (action === "sync/push" ? PUSH_MAX : action === "feedback" ? 16_384 : SMALL);
+          const fits = body.length <= (action === "sync/push" ? PUSH_MAX : action === "research/send" ? 65_536 : action === "feedback" ? 16_384 : SMALL);
           if (!fits) answer = { status: 413, json: { ok: false, why: "too-big" } };
           else {
             // An optional survey's unavailable registry must not block opening or syncing a vault.
@@ -488,12 +516,31 @@ export class VaultDO extends DurableObject<Env> {
               const work = answer.registry;
               if (work.kind === "usage") await registry.usage(work.rows);
               else if (work.kind === "feedback") await registry.feedback(work.row);
-              else {
+              else if(work.kind === "research-delete") {
+                await this.surveyAgain();
+                const done=await withinMailWait(registry.researchDelete(work.id));
+                if(done === "late") answer={status:503,json:{ok:false,why:"try-again"}};
+                else {researchDeleted(db,work.id);answer={status:200,json:{ok:true}};}
+              } else if(work.kind === "research-send") {
+                await this.deliverResearchProfile(db);
+                const took=await withinMailWait(registry.researchSend(work.id,work.rows,work.revision));
+                const link=researchOf(db);
+                answer={status:took===true && link?.id===work.id && !link.leaving && !this.erasingSurvey ? 200 : 409,json:{ok:took===true && link?.id===work.id && !link.leaving && !this.erasingSurvey}};
+              } else if(work.kind === "research-report") {
+                const report=await registry.researchReport(work.query);
+                const checked=act(db,{account,hash,action:"owner/research",body},Date.now(),configOf(this.env) ?? told);
+                answer=checked.status===200 ? {status:200,json:{ok:true,report}} : checked;
+              } else {
                 const view = await registry.owner();
                 // A sign-out or owner status change during the RPC must not disclose an answer.
                 const checked = act(db, {account, hash, action: "owner", body}, Date.now(), configOf(this.env) ?? told);
                 answer = checked.status === 200 ? {status: 200, json: {ok: true, ...view}} : checked;
               }
+            }
+            if(action === "survey/save" || action === "survey/delete") await this.deliverResearchProfile(db);
+            if(action.startsWith("research/")) {
+              const checked=sessionFor(db,{account,hash},Date.now(),(configOf(this.env) ?? told).gate);
+              if("status" in checked) answer=checked;
             }
             queued = mailWaiting(db) > waited;
           }
@@ -556,6 +603,10 @@ const SWEEP_AGAIN = 24 * 3_600_000;
 
 /** The accounts that have signed in (registry.ts). One object for all of them, named "registry". */
 export class Registry extends DurableObject<Env> {
+  researchSend(id:string,rows:ResearchRow[],revision:number):boolean { return storeResearch(this.open(),id,rows,Date.now(),revision); }
+  researchDelete(id:string):void { deleteResearch(this.open(),id); }
+  researchProfile(id:string,answers:Demographics,revision:number):void { updateResearchProfile(this.open(),id,answers,Date.now(),revision); }
+  researchReport(query:ResearchQuery) { return researchReport(this.open(),query,Date.now()); }
   survey(work: PendingSurvey): void { addSurvey(this.open(), work); }
   /** Internal RPC only: never accepts identifiers, sessions, or financial contents. */
   async usage(rows: Usage[]): Promise<void> {
@@ -635,6 +686,7 @@ export class Registry extends DurableObject<Env> {
     try {
       const db = this.open();
       pruneUsage(db, Date.now());
+      pruneResearch(db, Date.now());
       closes = this.closesAt(db);
       if (closes !== null && Date.now() >= closes) {
         closed = true;

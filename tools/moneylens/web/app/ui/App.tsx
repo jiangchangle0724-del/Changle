@@ -27,6 +27,7 @@ import { Review } from "./Review";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
+import { contributeResearch } from "../../../src/app/research";
 import { Budgets, type BudgetPosition } from "./Budgets";
 import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
@@ -320,7 +321,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} survey={() => lay("survey")} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
         {over === "feedback" && view.at === "open" && <Feedback ask={ask} back={unlay} signedOut={signedOut} />}
-        {over === "survey" && view.at === "open" && <Survey ask={ask} back={unlay} signedOut={signedOut} />}
+        {over === "survey" && view.at === "open" && <Survey ask={ask} back={unlay} signedOut={signedOut} research={() => lay("privacy")} />}
         {over === "owner" && view.at === "open" && owner && <Owner ask={ask} back={unlay} signedOut={signedOut} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={startOver} elsewhere={startOver} signedOut={() => signedOut()} />}
         {(over === "doc-terms" || over === "doc-privacy" || over === "doc-disclaimers") && <LegalDoc key={over} document={over === "doc-terms" ? "terms" : over === "doc-privacy" ? "privacy" : "disclaimers"} back={unlay} />}
@@ -510,6 +511,7 @@ function Home({ ask, survey, vault, note, locked, gone, signedOut, importing, le
         const remote = new HttpRemote();
         const result = await store.sync(remote);
         if (over) return;
+        if (result.ok) void contributeResearch(store,ask).catch(() => undefined);
         if (remote.signedOut !== null) return ends.current.signedOut();
         if (remote.locked) return ends.current.locked();
         const { pending } = store.status();

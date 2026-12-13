@@ -28,6 +28,8 @@ import { HttpRemote } from "../../src/web/remote";
 import { testVault } from "../vaulthelp";
 import { isAccount } from "../../src/server/request";
 import { MAIN, ORIGIN, plainJson, start, type Server } from "./run";
+import { CONSENT_ITEMS, CURRENT, HASHES } from "../../src/core/consent";
+import { SPENDING, RESEARCH_HASH, RESEARCH_VERSION, monthAt, shiftMonth, researchCsv, type ResearchReport } from "../../src/server/research-schema";
 
 /** Two people who are let in, and one who is not. */
 const [A, B, C] = ["utestaaaa1", "utestbbbb2", "utestcccc3"];
@@ -1009,4 +1011,50 @@ test("C56 on the platform: anonymous counts and feedback are session-bound and o
     await run.stop();
     rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
+});
+
+test("C58 on the platform: separate consent, twenty contributors, private owner reports, withdrawal and account deletion",async()=>{
+  const ids=Array.from({length:21},(_,i)=>"utestresearch"+i),current=monthAt(Date.now());
+  const run=await start(8858,{GATE:"list",ALLOWED_ACCOUNTS:ids.join(",")});
+  try {
+    const owner=await signInAs(run,ids[0]!,{master:true});
+    const call=(action:string,jar:Jar,body:unknown={})=>send(run,"/api/"+action,JSON.stringify(body),jar);
+    const report=async()=>{const response=await call("owner/research",owner.jar,{dimensions:["age","work"],months:3});assert.equal(response.status,200);return (await response.json() as {report:ResearchReport}).report;};
+    const made:{jar:Jar;id:string}[]=[];
+    const payload=Array.from({length:12},(_,i)=>({month:shiftMonth(current,i-12),currency:"CAD",totals:Object.fromEntries(SPENDING.map(c=>[c,c==="groceries"?635:0]))}));
+    const consent=CONSENT_ITEMS.map(item=>({item,version:CURRENT[item],hash:HASHES[`${item}/${CURRENT[item]}/en`]!.at(-1)}));
+    for(let i=1;i<ids.length;i++) {
+      const user=await signInAs(run,ids[i]!);
+      assert.equal((await call("owner/research",user.jar,{dimensions:[],months:3})).status,404);
+      assert.equal((await call("research/join",user.jar)).status,423);
+      assert.equal((await beginVault(run,user.jar,newId())).status,200);
+      assert.equal((await call("research/send",user.jar,{id:newId(),rows:payload})).status,428,"required new legal agreement even with optional config off");
+      assert.equal((await call("consent",user.jar,{items:consent,lang:"en",app:"invented-platform"})).status,200);
+      assert.equal((await call("research/send",user.jar,{id:newId(),rows:payload})).status,403,"not joined");
+      assert.equal((await call("research/join",user.jar,{version:RESEARCH_VERSION,hash:RESEARCH_HASH.en,lang:"en",app:"invented-platform"})).status,200);
+      const own=await(await call("research",user.jar)).json() as {id:string;since:string};
+      assert.equal(typeof own.id,"string");
+      if(i===1) {
+        assert.equal((await call("research/send",user.jar,{id:newId(),rows:payload})).status,400);
+        assert.equal((await call("research/send",user.jar,{id:own.id,rows:[{...payload[0],merchant:"INVENTED"}]})).status,400);
+        assert.equal((await send(run,"/api/research/send",JSON.stringify({id:own.id,rows:payload}),user.jar,{origin:"https://foreign.invalid"})).status,403);
+      }
+      assert.equal((await call("research/send",user.jar,{id:own.id,rows:payload})).status,200);
+      made.push({jar:user.jar,id:own.id});
+      if(i===19) {const r=await report();assert.deepEqual(r.figures,[]);assert.equal(researchCsv(r).includes("635"),false);}
+    }
+    let view=await report();assert.equal(view.figures.find(f=>f.category==="groceries")!.average,635);assert.equal(view.figures[0]!.contributors,20);
+    for(const user of made)assert.equal(JSON.stringify(view).includes(user.id),false);
+    const first=made[0]!;
+    assert.equal((await call("research/leave",first.jar)).status,200);
+    assert.equal((await call("research/leave",first.jar)).status,200);
+    assert.equal((await(await call("research",first.jar)).json() as {id?:string}).id,undefined);
+    assert.equal((await call("research/send",first.jar,{id:first.id,rows:payload})).status,403);
+    assert.deepEqual((await report()).figures,[],"withdrawal invalidates old aggregates, no subtraction result");
+    // Delete all remaining accounts through the actual ARCH-10 notice, which invokes the sweep's same erase path.
+    for(let i=2;i<ids.length;i++)assert.equal((await fetch(`${run.base}/test/gone?id=${ids[i]}`)).status,200);
+    view=await report();assert.deepEqual(view.figures,[]);
+    assert.equal((await call("owner/research",new Map(),{dimensions:[],months:3})).status,401);
+    assert.equal((await call("owner/research",owner.jar,{dimensions:["age","work","home"],months:3})).status,400);
+  } finally {await run.stop();rmSync(run.kept,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
 });

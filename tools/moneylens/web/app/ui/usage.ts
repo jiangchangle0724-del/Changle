@@ -1,6 +1,6 @@
 import type { Ask } from "../../../src/app/door";
 
-export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup", "survey-done"] as const;
+export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup", "survey-done", "research-joined", "research-left"] as const;
 export type UsageEvent = (typeof USAGE_EVENTS)[number];
 /** Only counters live here. No records, identifiers or event times are accepted. */
 let counts: Partial<Record<UsageEvent, number>> = {};

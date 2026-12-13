@@ -1,0 +1,11 @@
+# Anonymous spending statistics
+
+Draft for counsel's review, not reviewed by a lawyer. Version 1. English is the authoritative text.
+
+If you join, your device works out once a month what you spent in each category (invented examples: groceries $420, eating out $180), and sends that to MoneyLens with the age, work, household, home, city, income and gender you gave in the survey, for the 12 months before you joined too. Single transactions, merchants, notes, accounts and balances are never sent. Months are updated if their totals or your survey answers change. Only months that have ended are sent, separately for each currency.
+
+What is sent is kept apart from your account. MoneyLens's operator sells averages over at least 20 people (such as "what employed people aged 25 to 34 spend eating out a month") to companies and researchers; a group of fewer than 20 gets no figure. Buyers receive group averages only, never individual contributions. Reports may withhold larger groups too, to prevent smaller groups being worked out by subtraction. A report uses people with all 12 months present, including zero spending; an update waits for at least 20 people in each affected demographic combination. These are self-selected records, not a representative survey.
+
+The operator can read the contributed totals and survey choices in storage. A random contributor number in your account's own database lets us delete your contributions. This is a deletion link, so separation does not make re-identification impossible. No account, session, device, IP address or time beyond the month is stored in a contribution. The latest 13 ended months are retained; older months are removed on writes, reports and the weekly cleanup. Infrastructure recovery history may retain deleted data for up to 30 days.
+
+You can leave any time in Privacy and data. Sending stops immediately and your contributions are deleted; deleting your account does the same, including when the weekly check finds a deletion. A failed deletion stays pending and retries; the screen confirms deletion only when it succeeds. Already exported group averages cannot be recalled. Joining is optional, starts off, and does not affect ordinary use. The operator must obtain counsel's review before any sale.

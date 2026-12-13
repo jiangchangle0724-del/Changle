@@ -1,6 +1,6 @@
 # MoneyLens Terms
 
-Draft for counsel's review, not reviewed by a lawyer. Version 2. These terms add to the changle.ca Terms of Service; for MoneyLens, where the two differ, these apply. English is the authoritative text.
+Draft for counsel's review, not reviewed by a lawyer. Version 3. These terms add to the changle.ca Terms of Service; for MoneyLens, where the two differ, these apply. English is the authoritative text.
 
 ## 1. What MoneyLens is
 
@@ -41,3 +41,7 @@ MoneyLens is free during the beta, and imports are not counted. After the beta, 
 ## 10. Contact
 
 [privacy contact, decision D3]
+
+## Optional statistics
+
+Joining anonymous spending statistics is optional and starts off. After separate consent the operator may sell monthly group averages over at least 20 people to companies and researchers. Contributions are kept apart from accounts and deleted on withdrawal or account deletion. The Privacy Notice and the separate optional text explain the data, deletion link, retention and reporting limits. Counsel must review before any sale.
