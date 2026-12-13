@@ -43,6 +43,9 @@ export function citiesOf(places: readonly string[]): CityId[] {
 
 export interface XhsInput {
   shop: string;
+  /** the shop's page as words to type, no scheme: "changle.ca/tuan/s/lele" (Steve, 2026-12-13: searching
+   * 温村好物 found nothing, so the post says where to go; words, not a link, and no code) */
+  address: string;
   kind: ShopKind;
   title: string | null;
   line: string;
@@ -64,7 +67,7 @@ export interface XhsWords {
   pickup(places: string | null): string;
   delivery: string;
   post: string;
-  find(shop: string): string;
+  find(shop: string, address: string): string;
   and: string;
   ways: string;
   city: Record<CityId, string>;
@@ -108,7 +111,7 @@ export function xhsPost(input: XhsInput, words: XhsWords): { title: string; body
   const how = [input.when, ways && words.how(ways)].filter(Boolean).join("\n");
   const head = buy !== null ? words.thisTime(buy) : input.goods.length ? words.goodsHead : "";
   const goods = input.goods.slice(0, XHS_GOODS).map(({ name, price }) => xhsText(name + " " + price));
-  const tail = [how, words.find(shop), tagsOf(input, words)].filter(Boolean).join("\n\n");
+  const tail = [how, words.find(shop, input.address), tagsOf(input, words)].filter(Boolean).join("\n\n");
   const line = [...xhsText(input.line)];
   for (;;) {
     const more = input.goods.length - goods.length;

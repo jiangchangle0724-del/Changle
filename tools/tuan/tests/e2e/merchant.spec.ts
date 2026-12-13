@@ -5,6 +5,7 @@
 // closing and opening a group buy, and the owner's panel that sets a shop up and starts a group
 // buy by hand or from a file. A phone that is signed in has the session the site would have left
 // in its storage.
+import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { encode } from "uqr";
 import { QR_OPTIONS, qrPath } from "../../src/client/ui/qr.ts";
@@ -689,7 +690,9 @@ test("发小红书: edit and copy a group buy's post, then make one for the shop
   expect(Array.from(await title.inputValue()).length).toBeLessThanOrEqual(20);
   const text = await body.inputValue();
   for (const word of ["五常大米", "温哥华", "本拿比", "#温村好物"]) expect(text).toContain(word);
-  expect(text).not.toMatch(/下单后发具体门牌|温哥华西区|http|rice-test|pay@example/);
+  // (the shop's own address as words to type, once: searching 温村好物 found nothing, Steve 2026-12-13)
+  expect(text).toContain(`浏览器打开 changle.ca/tuan/s/${slug} 就能下单`);
+  expect(text.replace(`changle.ca/tuan/s/${slug}`, "")).not.toMatch(/下单后发具体门牌|温哥华西区|http|changle\.ca|rice-test|pay@example/);
   await fits(page, "a group buy's Xiaohongshu post");
 
   await sheet.getByRole("button", { name: "复制标题" }).click();
@@ -1868,6 +1871,49 @@ test("店铺公告: the merchant hangs a notice from the shop's details; buyers 
   await buyer.reload();
   await expect(buyer.locator(".hero-offer h1")).toBeVisible();
   await expect(buyer.getByRole("note", { name: "店铺公告" })).toHaveCount(0);
+});
+
+test("店员权限: a manager can dress the shop but cannot start a group buy after that right is unticked", async ({ browser, request, browserName }) => {
+  const session = browserName === "webkit" ? SESSION.helper2 : SESSION.helper;
+  const email = browserName === "webkit" ? "helper2@example.com" : "helper@example.com";
+  const { slug, name } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 1120 } });
+  await page.goto(`/tuan/my/s/${slug}`);
+  const panel = page.locator(".panel", { has: page.locator("#helpers-title") });
+  await expect(panel.getByRole("radio", { name: /店员/ })).toBeChecked();
+  await panel.getByRole("radio", { name: /经理/ }).check();
+  await panel.locator('input[name="helper-email"]').fill(email);
+  await panel.getByRole("button", { name: "加店员" }).click();
+  const row = panel.locator(".helpers li", { hasText: email });
+  await expect(row.locator(".chip")).toHaveText("经理");
+  const edit = row.getByRole("button", { name: "权限" });
+  await edit.click();
+  const sheet = page.getByRole("dialog", { name: "权限" });
+  await expect(sheet.locator("input:checked")).toHaveCount(8);
+  await sheet.getByRole("button", { name: "店员" }).click();
+  await expect(sheet.locator("input:checked")).toHaveCount(1);
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await edit.click();
+  await expect(sheet.locator("input:checked")).toHaveCount(8);
+  await sheet.locator("label", { hasText: "商品和开团" }).click();
+  await expect(sheet.getByRole("checkbox", { name: /商品和开团/ })).not.toBeChecked();
+  await fits(page, "helper rights");
+  const scan = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(scan.violations.filter((one) => one.impact === "serious" || one.impact === "critical")).toEqual([]);
+  await test.info().attach("helper-rights", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await sheet.getByRole("button", { name: "保存权限" }).click();
+  await expect(row.locator(".chip")).toHaveText("自定义");
+  await expect(page.locator(".toast")).toHaveText("改好了");
+
+  const helper = await phone(browser, { session });
+  await helper.goto(`/tuan/my?shop=${slug}`);
+  const shop = helper.locator(".panel", { hasText: name });
+  await expect(shop.getByRole("link", { name: "装修店铺" })).toBeVisible();
+  await expect(shop.getByRole("link", { name: "开一个团" })).toHaveCount(0);
+  await fits(helper, "a helper with custom rights");
+  await row.getByRole("button", { name: `移除 ${email}` }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test("店员账号: a shop's own people add a helper by their account's email; the helper sees the shop's orders and works on them, with nothing of what runs the shop; taken out, it's gone", async ({ browser, request, browserName }) => {
