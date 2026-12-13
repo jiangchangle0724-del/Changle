@@ -383,3 +383,83 @@ function cards(ctx: CanvasRenderingContext2D, parts: PosterParts, shown: Item[],
   y += rows * cardH + Math.max(0, rows - 1) * gap;
   counted(ctx, parts, left, y, c, body);
 }
+
+/** The weekly cover uses the tool's amber even when the shops have colours of their own. */
+export async function drawCover({ title, dates, count, photos, brand, find }: {
+  title: string;
+  dates: string;
+  count: string;
+  photos: { photo: string | null; shop: string }[];
+  brand: string;
+  find: string;
+}): Promise<Blob> {
+  const c = look();
+  const display = (size: number) => `800 ${size}px ${c.display}`;
+  const body = (size: number) => `700 ${size}px ${c.body}`;
+  const shown = photos.slice(0, 4);
+  const images = await Promise.all(shown.map(({ photo }) => photo ? picture(photo) : null));
+  await Promise.allSettled([document.fonts.load(display(96), title + brand), document.fonts.load(body(36), dates + count + find)]);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  const width = W - PAD * 2;
+  ctx.fillStyle = c.bg;
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, -260, 40, W / 2, -260, 1100);
+  glow.addColorStop(0, through(c.gel, 0.26));
+  glow.addColorStop(1, through(c.gel, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.textBaseline = "top";
+  ctx.fillStyle = c.text;
+  ctx.font = display(96);
+  ctx.font = display(Math.min(96, Math.floor(96 * width / ctx.measureText(title).width)));
+  ctx.fillText(title, PAD, PAD, width);
+  ctx.fillStyle = c.text2;
+  ctx.font = body(36);
+  ctx.fillText(dates, PAD, 196, width);
+  ctx.fillStyle = deepen(c.gel, c.night, 0.5);
+  ctx.fillText(count, PAD, 252, width);
+
+  const foot = H - PAD - 150;
+  const gap = 24;
+  const top = 344;
+  const room = foot - 48 - top;
+  const tile = (width - gap) / 2;
+  const height = (room - gap) / 2;
+  shown.forEach(({ shop }, i) => {
+    // A lone tile in a row gets the whole row. A single pick fills both rows.
+    const wide = i % 2 === 0 && i === shown.length - 1;
+    const w = wide ? width : tile;
+    const h = shown.length === 1 ? room : height;
+    const x = PAD + (i % 2) * (tile + gap);
+    const y = top + (shown.length === 2 ? (room - h) / 2 : Math.floor(i / 2) * (height + gap));
+    ctx.save();
+    rounded(ctx, x, y, w, h, 32);
+    ctx.clip();
+    const img = images[i];
+    if (img) fill(ctx, img, x, y, w, h);
+    else {
+      ctx.fillStyle = c.raised;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = c.gel;
+      ctx.font = display(128);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText([...shop.trim()][0] ?? "", x + w / 2, y + h / 2);
+    }
+    ctx.restore();
+  });
+
+  ctx.fillStyle = c.text;
+  ctx.font = display(52);
+  ctx.fillText(brand, PAD, foot);
+  ctx.fillStyle = c.text2;
+  ctx.font = body(32);
+  lines(ctx, find, width, 2).forEach((line, i) => ctx.fillText(line, PAD, foot + 70 + i * 44));
+  return new Promise((done, fail) => canvas.toBlob((blob) => blob ? done(blob) : fail(new Error("no picture")), "image/png"));
+}

@@ -2571,7 +2571,7 @@ describe("the pages", () => {
 
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
     const at = await start();
-    for (const path of ["/tuan/", `/tuan/t/${at.id}`, "/tuan/o/K7M2PQ", "/tuan/o/k7m2pq", `/tuan/s/${at.slug}`, "/tuan/my", "/tuan/my/", `/tuan/my/t/${at.id}`, `/tuan/my/s/${at.slug}`]) {
+    for (const path of ["/tuan/", `/tuan/t/${at.id}`, "/tuan/o/K7M2PQ", "/tuan/o/k7m2pq", `/tuan/s/${at.slug}`, "/tuan/my", "/tuan/my/", "/tuan/my/owner/weekly", `/tuan/my/t/${at.id}`, `/tuan/my/s/${at.slug}`]) {
       const res = await open(path);
       expect([path, res.status]).toEqual([path, 200]);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);

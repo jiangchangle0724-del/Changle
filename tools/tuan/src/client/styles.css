@@ -1215,6 +1215,11 @@ a.shop-name {
   resize: vertical;
   line-height: var(--leading);
 }
+.weekly-pics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
 /* (until it has come: then it fades in, src/client/ui/Offer.tsx) */
 .photo-waiting {
   opacity: 0;
