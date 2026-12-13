@@ -1177,6 +1177,23 @@ export class Terrain {
       const color = this.leverColors[i] ?? 0xffd166;
       const cx = r.x + r.w / 2;
       const cy = r.y + r.h / 2;
+      if (this.world === 'house') {
+        // The copper rim is the real lever hitbox; the suspension chain is decoration.
+        const ceiling = Math.max(24, ...this.level.rects.filter((b) => b.x <= cx && b.x + b.w >= cx && b.y + b.h < cy - 60).map((b) => b.y + b.h));
+        g.moveTo(cx, ceiling).lineTo(cx, cy - 34).stroke({ width: 2, color: 0x6f6250 });
+        for (let y = ceiling + 8; y < cy - 34; y += 16) g.ellipse(cx, y, 3, 5).stroke({ width: 1.5, color: 0x9c8254 });
+        const hw = r.w / 2;
+        g.moveTo(cx, cy - 34).lineTo(cx - hw, cy).moveTo(cx, cy - 34).lineTo(cx + hw, cy).stroke({ width: 2, color: 0xb78b48 });
+        g.roundRect(r.x, r.y, r.w, r.h, Math.min(5, r.h / 2)).fill(on ? 0xf2d58b : 0xa67c3e).stroke({ width: 2, color: 0xefd29a });
+        g.moveTo(cx - hw, cy + r.h / 2).quadraticCurveTo(cx, cy + r.h / 2 + 18, cx + hw, cy + r.h / 2).stroke({ width: 3, color: 0xb78b48 });
+        for (const x of [cx - hw * 0.7, cx, cx + hw * 0.7]) {
+          g.roundRect(x - 3, r.y - 15, 6, 15, 2).fill(0xe9d8ab);
+          g.ellipse(x, r.y - 19, 3, 5).fill(on ? 0xffe5a0 : 0xdfa85c);
+        }
+        // A green inset marks the held state without suggesting another grab point.
+        g.circle(cx, cy, Math.min(3, r.h / 3)).fill(on ? 0x5bd96b : color);
+        return;
+      }
       rr(g, { x: cx - 18, y: cy - 30, w: 36, h: 60 }, 6).fill(0x2a2f3e).stroke({ width: 3, color });
       g.circle(cx, cy - 20, 4).fill(on ? 0x5bd96b : 0xff4d6d);
       // 把手：没拉是水平的一根，拉下去往下斜（物理上的把手不动，只是画法）

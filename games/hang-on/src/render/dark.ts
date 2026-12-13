@@ -9,7 +9,7 @@
  */
 import { Container, FillGradient, Graphics, RenderTexture, Sprite, type Renderer } from 'pixi.js';
 import type { Level, Rect } from '../physics/level';
-import { moverAt } from '../physics/motion';
+import { lightAt, moverAt } from '../physics/motion';
 import type { SimView } from './view';
 
 /** 光照图比屏幕小几倍。 */
@@ -71,7 +71,20 @@ export class Darkness {
 
   /** 每帧：world 是画世界的那个容器（镜头的平移、缩放、抖都在它上面），照它摆光照图。 */
   update(sim: SimView, world: Container, dt: number): void {
-    if (!this.rt) return;
+    const moving = sim.level.lights ?? [];
+    if (!this.rt) {
+      // Canvas still exposes the same moving circle at the same simulation time.
+      if (this.fallback && moving.length) {
+        const g = this.fallback.clear();
+        for (const r of sim.level.dark ?? []) g.rect(r.x, r.y, r.w, r.h);
+        g.fill({ color: 0x0b0b18, alpha: 0.97 });
+        for (const l of moving) {
+          const p = lightAt(l, sim.time);
+          g.circle(p.x, p.y, l.r).cut();
+        }
+      }
+      return;
+    }
     this.t += dt;
     const sx = this.rt.width / Math.max(1, this.W);
     this.inner.position.set(world.position.x * sx, world.position.y * sx);
@@ -80,7 +93,7 @@ export class Darkness {
     const shade = this.shade.clear();
     const dark = sim.level.dark ?? [];
     for (const r of dark) shade.rect(r.x, r.y, r.w, r.h);
-    if (dark.length) shade.fill(NIGHT);
+    if (dark.length) shade.fill(moving.length ? 0x080810 : NIGHT);
     const g = this.lights.clear();
     const near = (x: number, y: number, r: number): boolean => dark.some((d) => x + r > d.x && x - r < d.x + d.w && y + r > d.y && y - r < d.y + d.h);
     const light = (x: number, y: number, r: number, color: string, alpha = 1): void => {
@@ -88,6 +101,17 @@ export class Darkness {
       g.circle(x, y, r).fill({ fill: this.grad(color), alpha: Math.max(0, Math.min(1, alpha)) });
     };
     const flick = (k: number, i: number): number => (this.reduced ? 1 : 1 - k + k * (0.5 + 0.5 * Math.sin(this.t * 11 + i * 2.3) * Math.sin(this.t * 7.3 + i)));
+    // Opt-in blind rooms use only their authored light. Legacy rooms retain every existing glow.
+    if (moving.length) {
+      for (const l of moving) {
+        const p = lightAt(l, sim.time);
+        light(p.x, p.y, l.r, '#f1ffd5');
+        // Keep the pool's centre fully open even on low-resolution light maps.
+        if (near(p.x, p.y, l.r)) g.circle(p.x, p.y, l.r * 0.35).fill(0xffffff);
+      }
+      this.renderer.render({ container: this.scene, target: this.rt, clear: true });
+      return;
+    }
     // 每个人身上一圈
     for (const p of sim.players) if (!p.dead) light(p.body.x, p.body.y - 10, PLAYER_LIGHT, '#ffffff', 0.95);
     // 墙上的灯：亮的照一大片（火苗晃，光也跟着晃一点）；灭着的只有一小点，看得出那里有一盏

@@ -1,0 +1,193 @@
+{
+  "id": "snow-214",
+  "v2": true,
+  "world": "snow",
+  "tier": 2,
+  "players": [
+    2,
+    4
+  ],
+  "stamina": true,
+  "w": 3600,
+  "h": 1300,
+  "spawn": {
+    "x": 610,
+    "y": 390
+  },
+  "goal": {
+    "x": 3000,
+    "y": 70,
+    "w": 400,
+    "h": 180
+  },
+  "rects": [
+    {
+      "kind": "wall",
+      "x": 590,
+      "y": 300,
+      "w": 20,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "ground",
+      "x": 380,
+      "y": 414,
+      "w": 300,
+      "h": 40,
+      "material": "snow"
+    },
+    {
+      "kind": "ground",
+      "x": 1440,
+      "y": 170,
+      "w": 120,
+      "h": 40,
+      "material": "snow"
+    },
+    {
+      "kind": "ground",
+      "x": 2100,
+      "y": 250,
+      "w": 100,
+      "h": 40,
+      "material": "snow"
+    },
+    {
+      "kind": "ground",
+      "x": 2700,
+      "y": 250,
+      "w": 380,
+      "h": 40,
+      "material": "snow"
+    },
+    {
+      "kind": "ground",
+      "x": 680,
+      "y": 695,
+      "w": 160,
+      "h": 40,
+      "material": "snow",
+      "players": [
+        3,
+        4
+      ]
+    }
+  ],
+  "lifts": [
+    {
+      "from": {
+        "x": 950,
+        "y": 180
+      },
+      "to": {
+        "x": 1400,
+        "y": 10
+      },
+      "speed": 200,
+      "gap": 800,
+      "drop": 70,
+      "phase": 1
+    },
+    {
+      "from": {
+        "x": 665,
+        "y": 570
+      },
+      "to": {
+        "x": 1400,
+        "y": 570
+      },
+      "speed": 36,
+      "gap": 500,
+      "drop": 70,
+      "kind": "cabin",
+      "phase": 25.34777777777778
+    }
+  ],
+  "darts": [
+    {
+      "x": 1280,
+      "y": 490,
+      "vx": 700,
+      "vy": 0,
+      "period": 3.5,
+      "phase": 0.6
+    }
+  ],
+  "winds": [
+    {
+      "x": 1600,
+      "y": 0,
+      "w": 560,
+      "h": 300,
+      "dir": "right",
+      "force": 2,
+      "on": 4,
+      "off": 0.8,
+      "phase": 2
+    },
+    {
+      "x": 2200,
+      "y": 0,
+      "w": 560,
+      "h": 300,
+      "dir": "right",
+      "force": 2,
+      "on": 4,
+      "off": 0.8,
+      "phase": 2
+    },
+    {
+      "x": 1600,
+      "y": 0,
+      "w": 560,
+      "h": 300,
+      "dir": "up",
+      "force": 1.8,
+      "on": 4,
+      "off": 0.8,
+      "phase": 2
+    },
+    {
+      "x": 2200,
+      "y": 0,
+      "w": 560,
+      "h": 300,
+      "dir": "up",
+      "force": 1.8,
+      "on": 4,
+      "off": 0.8,
+      "phase": 2
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "spike",
+      "x": 800,
+      "y": 1100,
+      "w": 2700,
+      "h": 150
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 1340,
+  "par": {
+    "seconds": 50,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/snow-214.json",
+  "name": {
+    "zh": "缆车震落接力网",
+    "en": "Avalanche Cable Catch"
+  },
+  "teaches": "lift",
+  "story": {
+    "zh": "把接应者托上快索。慢车进雪崩口时，先到的伙伴扣住崖壁，伸手接回被雪球打落的人，再乘阵风跨过雪缝。",
+    "en": "Boost a catcher onto the fast cable. When the slow cabin enters the avalanche chute, the catcher grips the far cliff and catches the friend knocked off by a snowball. Cross the snow clefts together on the gusts."
+  },
+  "flag": {
+    "x": 3040,
+    "y": 250
+  }
+}
