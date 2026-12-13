@@ -22,18 +22,18 @@ function label({ kind, task }) {
 }
 
 async function probeAll() {
-  const chunks = [];
-  // Interleave level/type jobs, so an expensive pair probe starts early and its
-  // final chunks can use every idle core instead of becoming a single-worker tail.
+  const work = [];
+  // One seed per item gives exact serial stopping statistics without replaying
+  // a boundary chunk. Interleave level/type jobs to keep every CPU slot busy.
   const maxTries = Math.max(0, ...jobs.map(({ task }) => task.tries));
   for (const job of jobs) job.parts = [];
-  for (let from = 0; from < maxTries; from += 10) {
+  for (let index = 0; index < maxTries; index++) {
     jobs.forEach(({ task }, jobIndex) => {
-      if (from < task.tries) chunks.push({ jobIndex, index: from / 10, from, to: Math.min(from + 10, task.tries) });
+      if (index < task.tries) work.push({ jobIndex, index });
     });
   }
   let next = 0;
-  const runners = Array.from({ length: Math.min(threads, chunks.length) }, () => {
+  const runners = Array.from({ length: Math.min(threads, work.length) }, () => {
     const worker = new Worker(new URL('./probe.mjs', import.meta.url), { workerData: { bundle } });
     workers.push(worker);
     let failure;
@@ -41,15 +41,15 @@ async function probeAll() {
     const broke = (error) => { failure = error; rejectJob?.(error); };
     worker.on('error', broke);
     worker.on('exit', (code) => broke(new Error(`worker exited before completing its probes (code ${code})`)));
-    return async (chunk, stopWins) => {
-      const job = jobs[chunk.jobIndex];
+    return async (item) => {
+      const job = jobs[item.jobIndex];
       try {
         return await new Promise((resolve, reject) => {
           rejectJob = reject;
           if (failure) return reject(failure);
           if (aborted) return reject(new Error('aborted'));
           worker.once('message', resolve);
-          worker.postMessage({ ...job.task, from: chunk.from, to: chunk.to, stopWins });
+          worker.postMessage({ ...job.task, from: item.index, to: item.index + 1 });
         });
       } catch (error) {
         throw new Error(`${label(job)}: ${error.message}`, { cause: error });
@@ -63,11 +63,11 @@ async function probeAll() {
     // The replay thread uses one CPU slot. Once it joins the probes, release
     // that slot too; with a one-thread budget probes start after the replays.
     if (workerData.background && index >= threads - 1) await foreground;
-    while (next < chunks.length) {
-      const chunk = chunks[next++];
-      const job = jobs[chunk.jobIndex];
-      if (job.cutoff !== undefined && chunk.index > job.cutoff) continue;
-      job.parts[chunk.index] = { ...chunk, ...await run(chunk, Infinity) };
+    while (next < work.length) {
+      const item = work[next++];
+      const job = jobs[item.jobIndex];
+      if (job.cutoff !== undefined && item.index > job.cutoff) continue;
+      job.parts[item.index] = await run(item);
       // Stop scheduling beyond the serial winning prefix once that prefix is known.
       let wins = 0;
       for (let i = 0; i < job.parts.length && job.parts[i]; i++) {
@@ -77,34 +77,18 @@ async function probeAll() {
     }
   }));
 
-  const refinements = [];
-  const results = jobs.map((job, jobIndex) => {
+  const results = jobs.map((job) => {
     const total = { first: -1, wins: 0, far: -Infinity };
-    const merge = (part) => {
+    // Reduce by seed, never completion order. Later speculative attempts do
+    // not contribute to counts or far after the serial stopping point.
+    for (const part of job.parts) {
       if (total.first < 0 && part.first >= 0) total.first = part.first;
       total.wins += part.wins;
       total.far = Math.max(total.far, part.far);
-    };
-    // Reduce by seed range, never completion order. Later speculative chunks do
-    // not contribute to counts or far after the serial stopping point.
-    for (const part of job.parts) {
-      if (total.wins + part.wins >= job.task.stopWins) {
-        refinements.push({ ...part, jobIndex, stopWins: job.task.stopWins - total.wins, merge });
-        break;
-      }
-      merge(part);
+      if (total.wins >= job.task.stopWins) break;
     }
     return total;
   });
-  let refineNext = 0;
-  await Promise.all(runners.map(async (run) => {
-    while (refineNext < refinements.length) {
-      const part = refinements[refineNext++];
-      // Only a threshold-crossing chunk needs a serial prefix replay. Probes
-      // below their stopping threshold run every seed exactly once.
-      part.merge(await run(part, part.stopWins));
-    }
-  }));
   return results;
 }
 

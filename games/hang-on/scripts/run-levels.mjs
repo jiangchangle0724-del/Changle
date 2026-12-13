@@ -125,7 +125,12 @@ const materials = new Set(['cloth', 'wood', 'ceramic', 'metal', 'noodle', 'ice',
 const temporary = await mkdtemp(join(tmpdir(), 'hang-on-levels-'));
 const v2ProbeAbort = new AbortController();
 let v2ProbeTask;
-let useAllV2Threads = () => {};
+let allV2ThreadsRequested = false;
+let activateV2Pool;
+const useAllV2Threads = () => {
+  allV2ThreadsRequested = true;
+  activateV2Pool?.();
+};
 const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const finite = (n) => typeof n === 'number' && Number.isFinite(n);
 const point = (p) => assert(p && finite(p.x) && finite(p.y), 'invalid point');
@@ -2132,7 +2137,10 @@ try {
   // output and failures until the original G2 position, preserving diagnostic order.
   v2ProbeTask = probeV2Levels(v2Items.map(({ level }) => level), {
     log: (line) => v2ProbeLines.push(line), signal: v2ProbeAbort.signal,
-    background: true, onPoolReady: (useAll) => { useAllV2Threads = useAll; },
+    background: true, onPoolReady: (useAll) => {
+      activateV2Pool = useAll;
+      if (allV2ThreadsRequested) useAll();
+    },
   }).then((reports) => ({ reports }), (error) => ({ error }));
   const { runReplay } = physics;
   const entries = [];
