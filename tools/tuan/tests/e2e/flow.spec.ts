@@ -38,6 +38,41 @@ async function orderRice(page: Page, url: string, who = { name: "小林", phone:
   return codeOf(page);
 }
 
+test("示例店: marked on home and linked from 开店, with a cart to try but no checkout", async ({ browser, request }) => {
+  const { slug, url } = await start(request, { closesAt: Date.now() + 3_600_000 });
+  const name = "稻香米铺";
+  const saved = await request.post(`/tuan/api/my/shops/${slug}`, {
+    headers: as(SESSION.owner),
+    data: { name, demo: true, tagline: "每周一团，周五到货。" },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const page = await phone(browser, { viewport: { width: 390, height: 844 } });
+  const shot = async (name: string) => test.info().attach(name, { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
+  await page.goto("/tuan/");
+  const shop = page.locator(`a.store[href="/tuan/s/${slug}"]`);
+  await expect(shop.getByText("示例店", { exact: true })).toBeVisible();
+  await fits(page, "示例店 on home");
+  await shop.scrollIntoViewIfNeeded();
+  await shot("demo-home");
+  await page.getByRole("searchbox").fill(name);
+  await expect(shop.getByText("示例店", { exact: true })).toBeVisible();
+  const deal = page.locator(`a.deal-link[href="${url}"]`);
+  await expect(deal.getByText("示例店", { exact: true })).toBeVisible();
+  await deal.click();
+  await expect(page.getByText("这是示例店，给想开店的商户看效果，不能真的下单。")).toBeVisible();
+  await add(page, "五常大米 10kg");
+  await expect(dock(page).getByRole("button", { name: "示例店不能下单" })).toBeDisabled();
+  await fits(page, "示例店 with a cart");
+  await page.evaluate(() => scrollTo(0, 0));
+  await shot("demo-offer");
+
+  await page.getByRole("link", { name: "开一家自己的店" }).click();
+  await expect(page).toHaveURL(/\/tuan\/sell$/);
+  await expect(page.getByRole("heading", { name: "看看示例店" })).toBeVisible();
+  await expect(page.locator(`a[href="/tuan/s/${slug}"]`)).toContainText(name);
+  await fits(page, "示例店 on 开店");
+});
+
 test("a buyer copies the e-Transfer email from the order's ways to pay", async ({ browser, request }) => {
   const { slug, url } = await start(request);
   const pays = { ways: ["cash", "etransfer", "card"], email: "transfer@example.com", cardFee: 300 };

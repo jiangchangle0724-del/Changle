@@ -292,7 +292,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   notfound: 404,
   // fine as a request, but not as things stand
   codeused: 409, codeonce: 409, price: 409, slot: 400, slotfull: 409,
-  closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
+  demo: 409, closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
   down: 503,
@@ -710,11 +710,12 @@ async function seeGood(db: D1Database, url: URL, offerId: string, itemId: string
 /** 商品问答: a phone asks about a good (a few a day from one network); the shop's people that asked to be told are, at once. */
 async function askOne(req: Request, env: Env, ctx: ExecutionContext | undefined, offerId: string, itemId: string, now: number): Promise<Response> {
   const db = env.DB;
+  const book = await publicBook(db, offerId);
+  if (book?.shop.demo) return refuse("demo");
   const input = readQuestion(await body(req, CODE_BODY_MAX));
   if (input === "bad") return refuse("bad");
   const network = `ask:${await networkOf(req)}`;
   if ((await used(db, network, now)) >= ASKS_PER_NETWORK) return refuse("limit");
-  const book = await publicBook(db, offerId);
   const item = book?.items.find((one) => one.id === itemId);
   if (!book || !item) return refuse("notfound");
   await bump(db, network, now);
@@ -751,6 +752,8 @@ const nameOf = (who: Who): string => who.name.trim() || who.email;
 
 async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, offerId: string, now: number): Promise<Response> {
   const db = env.DB;
+  const initial = await publicBook(db, offerId);
+  if (initial?.shop.demo) return refuse("demo");
   const input = await body(req, ORDER_BODY_MAX);
   if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
   const net = await networkOf(req);
@@ -761,8 +764,9 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   if (typed !== null && (await used(db, `code:${net}`, now)) >= WRONG_PER_NETWORK) return refuse("limit");
 
   for (let tries = 0; tries < 3; tries++) {
-    const book = await publicBook(db, offerId);
+    const book = tries === 0 ? initial : await publicBook(db, offerId);
     if (!book) return refuse("notfound");
+    if (book.shop.demo) return refuse("demo");
     // the same order, sent again (a weak signal, a second tap): it's already in
     const again = await orderByKey(db, offerId, input.key);
     if (again) return json((await withOwn(db, book, again, now)) satisfies OrderPage);
@@ -972,11 +976,11 @@ async function seeForYou(req: Request, db: D1Database, now: number): Promise<Res
 /** The buyer reviews their order, once it's in their hands; once. Its shop's people are told by mail (src/server/notify.ts notifyReviews). */
 async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
   const db = env.DB;
-  const input = await body(req, REVIEW_BODY_MAX);
-  const read = readReview(input);
-  if (!read.ok) return refuse(read.error);
   const found = await findMine(req, db, code, now);
   if (found instanceof Response) return found;
+  if (found.book.shop.demo) return refuse("demo");
+  const read = readReview(await body(req, REVIEW_BODY_MAX));
+  if (!read.ok) return refuse(read.error);
   const why = reviewShut(found.order);
   if (why) return refuse(why);
   // (its pictures: ones its buyer sent from its order's page first)
@@ -1515,7 +1519,7 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   // (店铺公告 the same way: what it says and its last day, or null to take it down)
   const notice = raw && "notice" in raw ? readAnnouncement(raw.notice, Date.now()) : undefined;
   if (notice === "bad") return refuse("notice");
-  await saveShopWords(db, shop.id, read.words);
+  await saveShopWords(db, shop.id, read.words, who.owner && typeof raw?.demo === "boolean" ? raw.demo : undefined);
   if (look?.ok) await saveShopLook(db, shop.id, look.look);
   // (shown on the tool's home or not: only when it's said, as a yes or a no)
   if (typeof raw?.listed === "boolean") await setShopListed(db, shop.id, raw.listed);

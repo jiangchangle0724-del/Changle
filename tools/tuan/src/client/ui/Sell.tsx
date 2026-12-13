@@ -6,7 +6,9 @@
 import "../i18n-sell";
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { HomeShop } from "../../api";
 import { BASE } from "../../base";
+import { getHome, photoUrl } from "../api";
 import { t, type Key } from "../i18n";
 import firstEn from "../media/first-en.mp4";
 import firstEnStill from "../media/first-en.jpg";
@@ -20,7 +22,7 @@ import openEn from "../media/open-en.mp4";
 import openEnStill from "../media/open-en.jpg";
 import openZh from "../media/open-zh.mp4";
 import openZhStill from "../media/open-zh.jpg";
-import { IconCalendar, IconCheck, IconNext, svg, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, IconCalendar, IconCheck, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
 
 /** The three films, in the order the work goes: each in Chinese and English, its first picture shown until it plays. */
 const FILMS: { name: Key; line: Key; zh: Film; en: Film }[] = [
@@ -116,6 +118,7 @@ export function Sell() {
       </section>
 
       <Stage />
+      <Demos />
 
       <section class="sell-block" aria-labelledby="sell-steps">
         <h2 class="sell-h2" id="sell-steps">
@@ -197,6 +200,42 @@ export function Sell() {
         </div>
       )}
     </div>
+  );
+}
+
+function Demos() {
+  const [shops, setShops] = useState<HomeShop[]>([]);
+  useEffect(() => {
+    getHome().then(
+      (home) => setShops(home.shops.filter((shop) => shop.demo)),
+      () => setShops([]),
+    );
+  }, []);
+  if (!shops.length) return null;
+  return (
+    <section class="sell-block" aria-labelledby="sell-demos">
+      <h2 class="sell-h2" id="sell-demos">
+        {t("sellDemos")}
+      </h2>
+      <ul class="stores stores-row">
+        {shops.map((shop) => {
+          const photo = shop.cover ?? shop.shots[0];
+          return (
+            <li key={shop.slug}>
+              <a class="store" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
+                <span class="store-cover">
+                  {photo ? <img src={photoUrl(photo, false)} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}
+                </span>
+                <span class="store-body">
+                  <strong class="store-name">{shop.name}</strong>
+                  <span class="store-meta">{kindWord(shop.kind)}</span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

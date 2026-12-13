@@ -66,9 +66,9 @@ const key = () => makeCode(rand, 24);
 const DAY = 86_400_000;
 
 /** A shop of its own and a group buy in it, open for a day. `item`, `point`, `rule`: their ids, by the start of their names. */
-async function start(more: Record<string, unknown> = {}) {
+async function start(more: Record<string, unknown> = {}, demo?: boolean) {
   const slug = `rice-${makeCode(rand, 8, true)}`;
-  const shop = await post<Made>("/admin/shops", { slug, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", members: ["leader@example.com"] }, { session: SESSION.owner });
+  const shop = await post<Made>("/admin/shops", { slug, demo, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", members: ["leader@example.com"] }, { session: SESSION.owner });
   expect(said(shop)).toBe("ok");
   const made = await post<Made>(`/my/shops/${slug}/offers`, { ...offerDoc(Date.now() + DAY), ...more }, { session: SESSION.leader });
   expect(made.status).toBe(201);
@@ -481,7 +481,7 @@ describe("a shop's own page", () => {
     expect(said(draft)).toBe("ok");
     const shop = await get<ShopPage>(`/shops/${at.slug}`);
     expect(said(shop)).toBe("ok");
-    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: 0 }, stamps: null, invite: null, notice: null });
+    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", demo: false, about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: 0 }, stamps: null, invite: null, notice: null });
     expect(shop.data.offers.map((one) => [one.id, one.title, one.state])).toEqual([[later.data.id, "下周的团", "open"], [at.id, "本周大米团 · 周五到货", "closed"]]);
     // nothing about orders or buyers
     expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "opensAt", "photo", "state", "title"]);
@@ -536,10 +536,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: 0 }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", demo: false, about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: 0 }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", vouch: true, slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: expect.any(Number) }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", demo: false, about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: expect.any(Number) }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -563,6 +563,43 @@ describe("the tool's home", () => {
   const only = (...slugs: string[]) => env.DB.prepare(`UPDATE shops SET listed = 0 WHERE slug NOT IN (${slugs.map(() => "?").join(", ")})`).bind(...slugs).run();
   const home = async () => (await get<HomePage>("/home")).data;
 
+  it("示例店: only the owner marks a shop, home puts it last even when it closes first, and no orders or questions are kept", async () => {
+    const real = await start();
+    const demo = await start({ closesAt: Date.now() + 3_600_000 }, true);
+    await only(real.slug, demo.slug);
+    const edit = (at: Started, demo: boolean) => post<MyShopPage>(`/my/shops/${at.slug}`, { name: "米铺", demo }, { session: SESSION.leader });
+    expect((await edit(real, true)).data.shop.demo).toBe(false);
+    expect((await edit(demo, false)).data.shop.demo).toBe(true);
+    expect((await get<ShopPage>(`/shops/${demo.slug}`)).data.shop).toMatchObject({ name: "米铺", demo: true });
+    expect((await page(demo)).shop.demo).toBe(true);
+    const shown = await home();
+    expect(shown.shops.map((shop) => [shop.slug, shop.demo])).toEqual([[real.slug, false], [demo.slug, true]]);
+    expect(shown.offers.map((offer) => [offer.id, offer.demo])).toEqual([[real.id, false], [demo.id, true]]);
+
+    expect(said(await place(demo, [["五常大米", 1000]]))).toBe("409 demo");
+    expect(said(await post(`/offers/${demo.id}/orders`, {}))).toBe("409 demo");
+    expect((await sheets(demo)).orders).toHaveLength(0);
+    expect(await leftOf(demo, "五常大米")).toBe(40_000);
+    expect(said(await post(`/offers/${demo.id}/goods/${demo.item("五常大米")}/questions`, { words: "怎么煮？", asker: "askerbbbbbbbbbbbbb" }))).toBe("409 demo");
+    expect((await get<QuestionsPage>(`/my/shops/${demo.slug}/questions`, { session: SESSION.leader })).data.questions).toHaveLength(0);
+  });
+
+  it("示例店: the owner can switch it on and off, including for a store and orders already handed over", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 1000]])).data.order.code;
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    const leader = { session: SESSION.leader };
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, leader)).data.id;
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, leader)).data.offer.title;
+    expect(said(await post(`/my/offers/${store}/doc`, { ...offerDoc(Date.now() + DAY), title, open: true }, leader))).toBe("ok");
+    const mark = (demo: boolean) => post<MyShopPage>(`/my/shops/${at.slug}`, { name: "米铺", demo }, { session: SESSION.owner });
+    expect((await mark(true)).data.shop.demo).toBe(true);
+    expect(said(await post(`/offers/${store}/orders`, {}))).toBe("409 demo");
+    expect(said(await post(`/orders/${code}/review`, { stars: 5 }, { tail: "0134" }))).toBe("409 demo");
+    expect((await mark(false)).data.shop.demo).toBe(false);
+    expect(said(await place(at, [["五常大米", 1000]]))).toBe("ok");
+  });
+
   it("shows the group buys open now at the shops shown there, soonest to close first, with what their cards say and nothing about buyers", async () => {
     const at = await start();
     const soon = await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + 2 * 3_600_000), title: "今晚截单的团" }, { session: SESSION.leader });
@@ -576,6 +613,7 @@ describe("the tool's home", () => {
     expect(shown.offers.map((one) => one.id)).toEqual([soon.data.id, at.id]);
     expect(shown.offers[1]).toEqual({
       id: at.id,
+      demo: false,
       title: "本周大米团 · 周五到货",
       closesAt: (await page(at)).offer.closesAt,
       opensAt: null,
@@ -591,7 +629,7 @@ describe("the tool's home", () => {
       spend: null,
     });
     expect(shown.offers[0].orders).toBe(0);
-    expect(shown.shops).toEqual([{ slug: at.slug, since: expect.any(Number), name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null, shots: [] }]);
+    expect(shown.shops).toEqual([{ slug: at.slug, demo: false, since: expect.any(Number), name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null, shots: [] }]);
     expect(shown.now).toBeTypeOf("number");
   });
 

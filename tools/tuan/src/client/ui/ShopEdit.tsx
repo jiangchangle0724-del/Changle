@@ -18,7 +18,7 @@ import type { InviteTerms } from "../../engine/invite";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
 import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, getHelpers, getMyShop, moveHelper, photoUrl, saveMyShop } from "../api";
+import { ApiFail, getHelpers, getMy, getMyShop, moveHelper, photoUrl, saveMyShop } from "../api";
 import { t, type Key } from "../i18n";
 import { Announce, brandStyle, IconBack, IconCheck, kindWord, Sheet, Toast, svg, Skeleton, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
@@ -102,6 +102,8 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [original, setOriginal] = useState<ShopCard>();
   const [typed, setTyped] = useState<Words | null>(null);
   const [look, setLook] = useState<ShopLook>(LOOK);
+  const [owner, setOwner] = useState(false);
+  const [demo, setDemo] = useState(false);
   const [listed, setListed] = useState(true);
   // 每日小结: yesterday's business by mail each morning, off unless asked for
   const [summary, setSummary] = useState(false);
@@ -126,6 +128,10 @@ export function ShopEdit({ slug }: { slug: string }) {
     setTrouble(null);
     load();
   };
+  // (示例店: the tick is the site owner's only)
+  useEffect(() => {
+    void getMy().then((home) => setOwner(home.me.owner), () => setOwner(false));
+  }, []);
   useEffect(() => {
     if (trouble) return onReturn(retry);
   }, [trouble, load]);
@@ -136,6 +142,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   }, [said]);
 
   function fill(mine: MyShopPage) {
+    setDemo(mine.shop.demo);
     setOriginal(mine.shop);
     setTyped(wordsOf(mine.shop));
     setLook(mine.shop.look);
@@ -169,7 +176,7 @@ export function ShopEdit({ slug }: { slug: string }) {
     setBusy(true);
     setSaid(null);
     try {
-      const words = { ...typed, pays, permits: { kinds: typed.permits, at: 0 } };
+      const words = { ...typed, demo, pays, permits: { kinds: typed.permits, at: 0 } };
       const saved = await saveMyShop(slug, words, look, listed, summary, terms, reward, hung);
       fill(saved);
       setHelpers(saved.helpers);
@@ -418,6 +425,26 @@ export function ShopEdit({ slug }: { slug: string }) {
                 <span class="hint">{t("shopListedHint")}</span>
               </span>
             </label>
+            {owner && (
+              <label class="choice choice-tick">
+                <input
+                  type="checkbox"
+                  name="demo"
+                  checked={demo}
+                  onChange={(event) => {
+                    setDemo(event.currentTarget.checked);
+                    setSaid(null);
+                  }}
+                />
+                <span class="tick" aria-hidden="true">
+                  <IconCheck size={14} />
+                </span>
+                <span class="choice-what">
+                  {t("demoTick")}
+                  <span class="hint">{t("demoTickHint")}</span>
+                </span>
+              </label>
+            )}
             <label class="choice choice-tick">
               <input
                 type="checkbox"
