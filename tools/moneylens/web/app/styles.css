@@ -1417,6 +1417,9 @@ label.btn {
 .chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
 /* (a line that opens its category's transactions when pressed again: a chevron at its end, shown once it is forward,
    in a place every line keeps, so that the amounts stay in one column) */
+.income-pick { display: flex; align-items: center; gap: var(--space-2); }
+.income-words { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--space-2); }
+.income-pick > .share-go { opacity: 1; }
 .share-pick-go { display: flex; align-items: center; gap: var(--space-2); }
 .share-pick-go > .overview-share-words { flex: 1; min-width: 0; }
 .share-go { display: inline-grid; flex: none; color: var(--color-text-2); opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }
