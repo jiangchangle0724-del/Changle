@@ -8,14 +8,14 @@
 //   which the driver needs.
 import type { MyOfferPage } from "../../api";
 import type { CaseFill } from "../../engine/cases";
-import { amountText, dollars } from "../../engine/money";
+import { dollars } from "../../engine/money";
 import { phoneText, tailOf } from "../../engine/phone";
 import { dueOf, type ItemTotal } from "../../engine/summary";
-import { weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
+import { quantity, weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
 import { t, unitName } from "../i18n";
 
 /** "2 袋", "1.5 lb" */
-export const amountOf = (unit: Unit, qty: number): string => (weighed(unit) ? `${amountText(qty)} lb` : `${amountText(qty)} ${unitName(unit)}`);
+export const amountOf = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : `${quantity(unit, qty)} ${unitName(unit)}`);
 
 // (a phone number as people write one: src/engine/phone.ts, which a buyer's checkout uses too)
 export { phoneText };

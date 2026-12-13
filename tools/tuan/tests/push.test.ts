@@ -217,6 +217,10 @@ describe("what a phone is told", () => {
     expect(keptMessage("cheaper", "en", { ...sale, sale: { ...sale.sale, until: NOW + 72 * 3_600_000 } }, 3800, NOW).b).toBe("五常大米 10kg · $29.80 (was $38.00) · 3 days left · 大米团");
     // over: just cheaper; by the pound; back in stock
     expect(keptMessage("cheaper", "zh", sale, 3800, NOW + 25 * 3_600_000).t).toBe("你收藏的商品降价了");
+    for (const [unit, zh, en] of [["kg", "公斤", "kg"], ["g", "100克", "100 g"], ["oz", "盎司", "oz"]] as const) {
+      expect(keptMessage("back", "zh", { ...rice, unit }, 3200, NOW).b).toContain(`$32.00/${zh}`);
+      expect(keptMessage("back", "en", { ...rice, unit }, 3200, NOW).b).toContain(`$32.00/${en}`);
+    }
     const pork = { ...rice, itemId: "pork", name: "五花肉", variant: "", price: 699, unit: "lb" as const };
     expect(keptMessage("cheaper", "zh", pork, 799, NOW).b).toBe("五花肉 · $6.99/磅（原来 $7.99/磅）· 大米团");
     expect(keptMessage("back", "zh", pork, 699, NOW)).toMatchObject({ t: "你收藏的商品补货了", b: "五花肉 · $6.99/磅 · 大米团", g: "good-pork" });

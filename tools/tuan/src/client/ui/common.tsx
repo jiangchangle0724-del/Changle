@@ -6,10 +6,10 @@ import type { OrderPage } from "../../api";
 import type { PayWay } from "../../engine/pay";
 import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
-import { amountText, dollars, MILLI } from "../../engine/money";
+import { dollars } from "../../engine/money";
 import type { Announcement } from "../../engine/announce";
 import type { Color } from "../../engine/look";
-import { weighed, type ShopKind, type Unit } from "../../engine/types";
+import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
 import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
 
@@ -39,9 +39,10 @@ export function useTitle(text: string | null) {
 /** "$38.00" */
 export const money = dollars;
 /** "2", "1.5 lb": how much of something, as people say it. */
-export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${amountText(qty)} lb` : String(qty / MILLI));
-/** "$38.00 / 袋" */
-export const priceText = (price: number, unit: Unit): string => `${dollars(price)} / ${unitName(unit)}`;
+export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : quantity(unit, qty));
+export const priceSuffix = (unit: Unit): string => (weighed(unit) ? `/${priceUnit(unit)}` : ` / ${unitName(unit)}`);
+/** "$38.00 / 袋", "$4.50/100 g" */
+export const priceText = (price: number, unit: Unit): string => `${dollars(price)}${priceSuffix(unit)}`;
 
 /** A price as a shop sets it out: the dollars large, the sign and the cents smaller ("$12.50"); it reads as written. */
 export function Price({ cents }: { cents: number }) {

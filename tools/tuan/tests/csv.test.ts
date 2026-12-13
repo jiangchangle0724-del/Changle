@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { chainText } from "../src/engine/chain";
+import { ordersNotice } from "../src/engine/notice";
 import { ordersCsv, type CsvWords } from "../src/engine/csv";
 import { finalGoods, goodsOf, piecesOf } from "../src/engine/money";
 import { dueOf } from "../src/engine/summary";
@@ -11,7 +13,7 @@ const words: CsvWords = {
   headers: ["No.", "Code", "Status", "Name", "Phone", "WeChat", "How", "Place", "Address", "Note", "Item", "Unit", "Price", "Amount", "Weighed", "Comes to", "Delivery", "Off", "Given back", "To collect", "Paid", "Handed over", "Tracking", "Ordered", "Booked for"],
   status: { new: "新订单", confirmed: "已确认", cancelled: "已取消" },
   how: { pickup: "自提", delivery: "送货", post: "邮寄" },
-  unit: { each: "个", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅" },
+  unit: { each: "个", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅", kg: "公斤", g: "克", oz: "盎司" },
   yes: "是",
 };
 
@@ -109,6 +111,30 @@ describe("orders CSV", () => {
     const row = readCsv(ordersCsv(book, [order(book, 1, [line(book, "lamb", 1500, actual)])], words))[1];
     expect(row.slice(11, 16)).toEqual(["磅", "16.99", "1.5", weighed, comesTo]);
     expect(row[19]).toBe(due);
+  });
+
+  it("uses the same weights in orders, notices, chain text and CSV", () => {
+    const book = sampleBook(NOW);
+    const lines: OrderLine[] = [
+      { ...line(book, "lamb", 1500), unit: "kg" },
+      { ...line(book, "lamb", 2500, 2630), unit: "g", price: 450 },
+      { ...line(book, "lamb", 4000), unit: "oz" },
+    ];
+    const orders = [order(book, 1, lines)];
+    const notice = ordersNotice(book, orders, 1, 1).text;
+    for (const amount of ["1.5 kg", "250 g", "4 oz"]) expect(notice).toContain(amount);
+    const items = lines.map((line) => ({ ...book.items[4], unit: line.unit, price: line.price }));
+    const chain = chainText({ ...book, items }, book.shop.name, orders, "", {
+      closes: "", link: (url) => url, joined: String, none: "", least: String, perBuyer: String,
+      caseSize: String, caseShort: String, and: "、", unit: words.unit,
+    });
+    for (const text of ["1.5 公斤", "250 克", "4 盎司", "/公斤", "$4.50/100克", "/盎司"]) expect(chain).toContain(text);
+    const rows = readCsv(ordersCsv(book, orders, words)).slice(1);
+    expect(rows.map((row) => row.slice(11, 16))).toEqual([
+      ["公斤", "16.99", "1.5", "", "25.49"],
+      ["克", "4.50/100 g", "250", "263", "11.84"],
+      ["盎司", "16.99", "4", "", "67.96"],
+    ]);
   });
 
   it("keeps the stored delivery fee, including free delivery above the area's threshold", () => {

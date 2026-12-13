@@ -172,7 +172,7 @@ const STRINGS = {
   choose: { zh: "选重量：{name}", en: "Choose a weight: {name}" },
   optsLabel: { zh: "选规格：{name}", en: "Choose an option: {name}" },
   priceFrom: { zh: "{m} 起 / {unit}", en: "From {m} / {unit}" },
-  byWeight: { zh: "按磅称重，下单是预估，称重后多退少补。", en: "Sold by weight. The order is an estimate; you pay what the scale says." },
+  byWeight: { zh: "按重量称重，下单是预估，称重后多退少补。", en: "Sold by weight. The order is an estimate; you pay what the scale says." },
   estimate: { zh: "预估", en: "about" },
   addToCart: { zh: "加入 · {m}", en: "Add · {m}" },
   update: { zh: "更新 · {m}", en: "Update · {m}" },
@@ -378,7 +378,7 @@ const STRINGS = {
   free: { zh: "免费", en: "Free" },
   total: { zh: "合计", en: "Total" },
   totalEstimate: { zh: "合计（预估）", en: "Total (estimate)" },
-  weighNote: { zh: "按磅的商品称重后多退少补。", en: "Anything sold by weight is settled once it's weighed." },
+  weighNote: { zh: "按重量卖的商品称重后多退少补。", en: "Anything sold by weight is settled once it's weighed." },
 
   // ---------- checkout ----------
   checkoutTitle: { zh: "确认订单", en: "Check out" },
@@ -609,7 +609,7 @@ const STRINGS = {
   tailLocked: { zh: "试错太多次，这一单今天打不开了。明天再试，或者联系商家。", en: "Too many wrong tries: this order stays shut today. Try tomorrow, or ask the merchant." },
   payTitle: { zh: "付款", en: "Paying" },
   payMemo: { zh: "付款时在备注里写订单号", en: "Put the order code in the payment note" },
-  payWait: { zh: "有按磅的商品：等商家称重后告诉你实际金额再付。", en: "Something here is sold by weight: wait for the merchant to weigh it and tell you the amount." },
+  payWait: { zh: "有按重量卖的商品：等商家称重后告诉你实际金额再付。", en: "Something here is sold by weight: wait for the merchant to weigh it and tell you the amount." },
   finalAmount: { zh: "实际金额", en: "Final amount" },
   weighed: { zh: "实称 {w}", en: "weighed {w}" },
   whereTitle: { zh: "取货", en: "Getting it" },
@@ -682,6 +682,9 @@ const UNITS: Record<Unit, { zh: string; en: string }> = {
   pack: { zh: "包", en: "pack" },
   portion: { zh: "份", en: "portion" },
   lb: { zh: "磅", en: "lb" },
+  kg: { zh: "公斤", en: "kg" },
+  g: { zh: "克", en: "g" },
+  oz: { zh: "盎司", en: "oz" },
 };
 /** "袋", "lb" */
 export const unitName = (unit: Unit): string => UNITS[unit][lang];
