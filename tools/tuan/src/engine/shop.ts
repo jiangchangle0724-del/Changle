@@ -2,8 +2,10 @@
 // later), and what its own people may change about it themselves. Pure rules; the server keeps it
 // (src/server/store.ts).
 import { SLUG_RE } from "./ids";
+import { readPayWays } from "./pay";
+import { readPermits } from "./permits";
 import { cleanLine, cleanLines } from "./text";
-import { SHOP_KINDS, type ShopKind, type ShopStatus } from "./types";
+import { SHOP_KINDS, type Shop, type ShopKind, type ShopStatus } from "./types";
 
 export const MEMBERS_MAX = 10;
 /** An email address, loosely: the accounts themselves were checked when they signed up. */
@@ -30,14 +32,35 @@ export interface NewShop {
 }
 
 /** What a shop says about itself: everything but its address, who runs it and whether it's taking orders. */
-export type ShopWords = Pick<NewShop, "name" | "kind" | "about" | "contact" | "pay" | "permit" | "tagline">;
+export type ShopWords = Pick<NewShop, "name" | "kind" | "about" | "contact" | "pay" | "permit" | "tagline"> & Pick<Shop, "pays" | "permits">;
 
 export type ShopError = "bad" | "slug" | "name" | "members";
 export type ReadShop = { ok: true; shop: NewShop } | { ok: false; error: ShopError };
-export type ReadWords = { ok: true; words: ShopWords } | { ok: false; error: "bad" | "name" };
+export type WordsError = "bad" | "name" | "payemail" | "vouch";
+export type ReadWords = { ok: true; words: ShopWords } | { ok: false; error: WordsError };
+
+/** A merchant saving their shop or applying again. Only the server dates a statement. */
+export function readShopWords(input: unknown, previous?: Shop, now = 0): ReadWords {
+  const result = readWords(input);
+  if (!result.ok) return result;
+  const raw = input as Record<string, unknown>;
+  const { words } = result;
+  if (previous && raw.contact === undefined) words.contact = previous.contact;
+  const pays = raw.pays === undefined ? previous?.pays : readPayWays(raw.pays);
+  if (typeof pays === "string") return { ok: false, error: pays };
+  if (pays) words.pays = pays;
+  if (previous && raw.permit === undefined) words.permit = previous.permit;
+  // The editor can send the shop's full permits object. Discard any supplied timestamp.
+  const value = raw.permits;
+  const kinds = value && typeof value === "object" && "kinds" in value ? value.kinds : value;
+  const permits = readPermits(kinds, words.permit, previous ?? { permit: "" }, raw.vouch, now);
+  if (typeof permits === "string") return { ok: false, error: permits };
+  if (previous || words.permit || kinds !== undefined) words.permits = permits;
+  return result;
+}
 
 /** Check what a shop says about itself, as its own people (or the site's owner) sent it. */
-export function readShopWords(input: unknown): ReadWords {
+function readWords(input: unknown): { ok: true; words: ShopWords } | { ok: false; error: "bad" | "name" } {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "bad" };
   const raw = input as Record<string, unknown>;
   const name = cleanLine(raw.name, 40);
@@ -63,7 +86,7 @@ export function readShop(input: unknown): ReadShop {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "bad" };
   const raw = input as Record<string, unknown>;
   if (typeof raw.slug !== "string" || !SLUG_RE.test(raw.slug)) return { ok: false, error: "slug" };
-  const read = readShopWords(raw);
+  const read = readWords(raw);
   if (!read.ok) return read;
   const status = raw.status ?? "live";
   if (status !== "pending" && status !== "live" && status !== "paused") return { ok: false, error: "bad" };

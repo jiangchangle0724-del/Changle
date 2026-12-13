@@ -79,7 +79,7 @@ export interface ApiError {
 /** A group buy as anyone sees it: open, closed (by the clock or by the merchant), its shop isn't taking orders, or 定时开团: put up and still to open (src/engine/opens.ts). */
 export type OfferState = "open" | "closed" | "paused" | "soon";
 
-export interface ShopCard {
+export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
   slug: string;
   name: string;
   kind: ShopKind;
@@ -689,7 +689,10 @@ export interface BuyerOrder {
 export interface OrderPage {
   order: BuyerOrder;
   offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
-  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "invite">;
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite"> & {
+    permit?: string;
+    look?: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram">;
+  };
   point: PickupPoint | null;
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */

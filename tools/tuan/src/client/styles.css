@@ -814,6 +814,11 @@ a.shop-name {
     background-color var(--dur-enter) var(--ease-out),
     color var(--dur-enter) var(--ease-out);
 }
+.permit-options .tab {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .tab:active {
   transform: scale(0.94);
 }

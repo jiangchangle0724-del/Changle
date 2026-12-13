@@ -7,7 +7,7 @@ import type { Application } from "../../api";
 import { BASE } from "../../base";
 import { ApiFail, answerApplication } from "../api";
 import { t, whenText } from "../i18n";
-import { kindWord, Lines } from "./common";
+import { kindWord, Lines, PayHow, PermitsLine, Reach } from "./common";
 
 
 function Fact({ label, text }: { label: string; text: string }) {
@@ -60,9 +60,9 @@ function One({ application, onChange }: { application: Application; onChange: ()
         {application.email} · {whenText(application.sentAt)}
       </p>
       <Fact label={t("ownerAbout")} text={shop.about} />
-      <Fact label={t("ownerContact")} text={shop.contact} />
-      <Fact label={t("ownerPay")} text={shop.pay} />
-      <Fact label={t("shopPermitField")} text={shop.permit} />
+      <Reach look={shop.look} contact={shop.contact} heading="h4" />
+      <PayHow shop={shop} heading="h4" />
+      <PermitsLine shop={shop} heading="h4" />
       <Fact label={t("reviewNote")} text={application.note} />
       {application.state === "returned" && <Fact label={t("reviewReturn")} text={application.reply} />}
 

@@ -16,6 +16,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Application, MyHome } from "../../api";
 import { BASE } from "../../base";
 import { DECLARATION } from "../../engine/apply";
+import { readLook, type ShopLook } from "../../engine/look";
+import { readEmail } from "../../engine/shop";
 import { SLUG_RE } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { ApiFail, applyForShop, dropApply, getMy, saveApply, savedApply, session } from "../api";
@@ -24,25 +26,26 @@ import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, M
 import { confetti } from "./confetti";
 import { IconLink } from "./icons-my";
 import { SignInForm } from "./SignIn";
+import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, type Facts } from "./ShopFacts";
 
-interface Typed {
+interface Typed extends Facts {
   name: string;
   /** "" until one is chosen */
   kind: ShopKind | "";
   slug: string;
   about: string;
   contact: string;
-  pay: string;
-  permit: string;
+  reach: Pick<ShopLook, "wechat" | "phone" | "email">;
   note: string;
 }
 type Step = 1 | 2 | 3 | 4;
 const STEPS = 4;
-const EMPTY: Typed = { name: "", kind: "", slug: "", about: "", contact: "", pay: "", permit: "", note: "" };
+const EMPTY: Typed = { name: "", kind: "", slug: "", about: "", contact: "", reach: { wechat: "", phone: "", email: "" }, ...factsOf(), note: "" };
 // (the rest of what the shop says, its line and its looks, goes back as it was)
 const typedOf = (application: Application): Typed => {
-  const { slug, ...words } = application.shop;
-  return { ...words, slug, note: application.note };
+  const { look, ...words } = application.shop;
+  const { wechat, phone, email } = look;
+  return { ...words, ...factsOf(application.shop), reach: { wechat, phone, email }, note: application.note };
 };
 /** What a shop's link may be, from what was typed: lower case, no spaces. */
 const slugOf = (typed: string): string => typed.trim().toLowerCase().replace(/\s+/g, "-");
@@ -308,8 +311,9 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     if (start) return typedOf(start);
     const kept = savedApply<Partial<Typed> & { step?: number }>() ?? {};
     delete kept.step;
-    return { ...EMPTY, ...kept };
+    return { ...EMPTY, ...kept, vouch: false };
   });
+  const [oldContact] = useState(Boolean(typed.contact));
   const [step, setStep] = useState<Step>(() => {
     if (start) return 4;
     const was = savedApply<{ step?: number }>()?.step;
@@ -382,6 +386,10 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     else window.setTimeout(() => turn(2), 160);
   }
 
+  const reach = (more: Partial<Typed["reach"]>) => set({ reach: { ...typed.reach, ...more } });
+  const filled = Object.values(typed.reach).some((value) => value.trim()) || typed.contact.trim() || typed.pays.ways.length || typed.pay.trim() || typed.about.trim();
+  const mustVouch = needsVouch(typed, start?.shop);
+
   function next() {
     if (step === 1) return typed.kind && turn(2);
     if (step === 2) {
@@ -389,7 +397,13 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
       if (!SLUG_RE.test(slugOf(typed.slug))) return setProblem({ field: "slug", text: t("applyErrSlug") });
       return turn(3);
     }
-    if (step === 3) return turn(4);
+    if (step === 3) {
+      if (typed.reach.email.trim() && !readEmail(typed.reach.email)) return setProblem({ field: "send", text: t("signInErrEmail") });
+      if (!readLook(typed.reach).ok) return setProblem({ field: "send", text: t("lookErr") });
+      const pays = paymentOf(typed);
+      if (typeof pays === "string") return setProblem({ field: "send", text: payProblem(pays) });
+      return turn(4);
+    }
     void send();
   }
 
@@ -398,6 +412,9 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     if (!typed.kind) return turn(1);
     if (!typed.name.trim()) return turn(2, { field: "name", text: t("editErrName") });
     if (!SLUG_RE.test(slug)) return turn(2, { field: "slug", text: t("applyErrSlug") });
+    const pays = paymentOf(typed);
+    if (typeof pays === "string") return turn(3, { field: "send", text: payProblem(pays) });
+    if (mustVouch && !typed.vouch) return setProblem({ field: "send", text: t("shopErrVouch") });
     if (!declared) return setProblem({ field: "declare", text: t("applyErrDeclare") });
     if (!signedIn) {
       waiting.current = true;
@@ -407,13 +424,15 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     setBusy(true);
     setProblem(null);
     try {
-      await applyForShop({ ...typed, slug, declared: DECLARATION });
+      await applyForShop({ ...typed, slug, pays, declared: DECLARATION });
       if (!start) dropApply();
       setBusy(false);
       return turn("sent", null, slug);
     } catch (e) {
       const code = e instanceof ApiFail ? e.code : "failed";
       setBusy(false);
+      if (code === "payemail") return turn(3, { field: "send", text: t("shopErrPayEmail") });
+      if (code === "vouch") return setProblem({ field: "send", text: t("shopErrVouch") });
       if (code === "name") return turn(2, { field: "name", text: t("editErrName") });
       if (code === "slug" || code === "taken") return turn(2, { field: "slug", text: t(code === "taken" ? "applyErrTaken" : "applyErrSlug") });
       if (code === "signin") {
@@ -572,13 +591,24 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
             {head("applyReachTitle", "applyReachLine")}
             <div class="apply-fields">
               <label class="field">
-                <span class="field-label">{t("applyContact")}</span>
-                <textarea name="contact" rows={2} maxLength={300} placeholder={t("applyContactHint")} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
+                <span class="field-label">{t("lookWechat")}</span>
+                <input type="text" name="wechat" maxLength={40} autocomplete="off" autocapitalize="off" value={typed.reach.wechat} onInput={(event) => reach({ wechat: event.currentTarget.value })} />
               </label>
               <label class="field">
-                <span class="field-label">{t("applyPay")}</span>
-                <textarea name="pay" rows={2} maxLength={600} placeholder={t("applyPayHint")} value={typed.pay} onInput={(event) => set({ pay: event.currentTarget.value })} />
+                <span class="field-label">{t("lookPhone")}</span>
+                <input type="tel" name="phone" maxLength={20} autocomplete="off" value={typed.reach.phone} onInput={(event) => reach({ phone: event.currentTarget.value })} />
               </label>
+              <label class="field">
+                <span class="field-label">{t("lookEmail")}</span>
+                <input type="email" name="email" maxLength={80} autocomplete="off" value={typed.reach.email} onInput={(event) => reach({ email: event.currentTarget.value })} />
+              </label>
+              {oldContact && (
+                <label class="field">
+                  <span class="field-label">{t("applyContact")}</span>
+                  <textarea name="contact" rows={2} maxLength={300} placeholder={t("applyContactHint")} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
+                </label>
+              )}
+              <PayFields typed={typed} onChange={set} />
               <label class="field">
                 <span class="field-label">{t("applyAbout")}</span>
                 <textarea name="about" rows={3} maxLength={600} placeholder={t("applyAboutHint")} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
@@ -598,13 +628,7 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
             )}
             {card(true)}
             <div class="apply-fields">
-              <label class="field">
-                <span class="field-label">
-                  {t("applyPermit")} <span class="apply-tag">{t("applyOptional")}</span>
-                </span>
-                <input type="text" name="permit" maxLength={200} autocomplete="off" value={typed.permit} onInput={(event) => set({ permit: event.currentTarget.value })} />
-                <span class="hint">{t("shopPermitHint")}</span>
-              </label>
+              <PermitFields typed={typed} onChange={set} required={mustVouch} foodHint={typed.kind === "kitchen" || typed.kind === "farm"} />
               <label class="field">
                 <span class="field-label">
                   {t("applyNote")} <span class="apply-tag">{t("applyNoteTag")}</span>
@@ -638,7 +662,7 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
           <div class="apply-foot">
             {said("send")}
             <button type="submit" class="btn btn-primary btn-block btn-lg" disabled={busy}>
-              {step < 3 ? t("applyNext") : step === 3 ? t(typed.contact.trim() || typed.pay.trim() || typed.about.trim() ? "applyNext" : "applySkip") : t(!start ? "applySend" : again ? "applySendAgain" : "applySave")}
+              {step < 3 ? t("applyNext") : step === 3 ? t(filled ? "applyNext" : "applySkip") : t(!start ? "applySend" : again ? "applySendAgain" : "applySave")}
             </button>
           </div>
         )}

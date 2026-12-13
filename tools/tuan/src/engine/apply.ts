@@ -5,9 +5,10 @@
 // rooms server's door (src/server/mail.ts).
 import { SLUG_RE } from "./ids";
 import { clip, SUBJECT_MAX, TEXT_MAX } from "./notice";
-import { readShopWords, type ShopWords } from "./shop";
+import { readLook, type ShopLook } from "./look";
+import { readShopWords, type ShopWords, type WordsError } from "./shop";
 import { cleanLines } from "./text";
-import type { ShopKind } from "./types";
+import type { Shop, ShopKind } from "./types";
 
 /**
  * The wording of the declaration a merchant ticks to apply (`applyDeclare` and `applyDeclareMore` in
@@ -24,22 +25,32 @@ export interface NewApplication {
   /** the shop's address: /tuan/s/<slug> */
   slug: string;
   words: ShopWords;
+  look?: ShopLook;
   /** for the site's owner alone */
   note: string;
 }
 
-export type ApplyError = "bad" | "name" | "slug" | "declare";
+export type ApplyError = WordsError | "slug" | "declare";
 export type ReadApplication = { ok: true; application: NewApplication } | { ok: false; error: ApplyError };
 
 /** Check an application as a merchant sent it: the shop's words by the same rules as ever, an address, and the declaration ticked. */
-export function readApplication(input: unknown): ReadApplication {
+export function readApplication(input: unknown, previous?: Shop, now = 0): ReadApplication {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "bad" };
   const raw = input as Record<string, unknown>;
-  const read = readShopWords(raw);
+  const read = readShopWords(raw, previous, now);
   if (!read.ok) return read;
   if (typeof raw.slug !== "string" || !SLUG_RE.test(raw.slug)) return { ok: false, error: "slug" };
   if (raw.declared !== DECLARATION) return { ok: false, error: "declare" };
-  return { ok: true, application: { slug: raw.slug, words: read.words, note: cleanLines(raw.note, NOTE_MAX) } };
+  const application: NewApplication = { slug: raw.slug, words: read.words, note: cleanLines(raw.note, NOTE_MAX) };
+  if (raw.reach !== undefined) {
+    if (!raw.reach || typeof raw.reach !== "object" || Array.isArray(raw.reach)) return { ok: false, error: "bad" };
+    // Accept only the three contact fields. Resending must not replace the shop's photos or layout.
+    const { wechat, phone, email } = raw.reach as Record<string, unknown>;
+    const look = readLook({ ...previous?.look, wechat, phone, email });
+    if (!look.ok) return { ok: false, error: "bad" };
+    application.look = look.look;
+  }
+  return { ok: true, application };
 }
 
 /** The owner's answer: let the shop in, send the application back to be changed (saying what), or say no. */
