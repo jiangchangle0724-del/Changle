@@ -982,6 +982,22 @@ Where each order's buyer came in from (Steve's "继续，按你推荐的", 2026-
   way in, how many and what they came to, the most first (those from before it, last, as 以前的单);
   the panel shows once one has a way kept.
 
+### 站长 · 增长
+
+The whole tool's growth, for the site's owner only (Steve's "继续", 2026-12-12; Codex from card T7;
+`src/engine/growth.ts`, `ui/Growth.tsx` at `/tuan/my/owner/growth`, linked from the owner's panel):
+
+- **Adding up** (`GET /tuan/api/owner/growth?by=week|month`, `growthRowsOf`): the orders that stand,
+  in shops past review, a Vancouver day at a time (UTC-7, as the sales report); each buyer (by the
+  key of the phone number they gave) on each day they ordered, with the first order that number ever
+  placed; the shops made each day; and, as things are now, the shops open, the ones on home and the
+  ones that have sold. `growthOf` puts them into 12 weeks or 12 months: a stretch's orders, what
+  they came to, buyers, new buyers (whose first order fell in it) and new shops; the same for all 12,
+  with the buyers who came back (ordered on two days or more); and 订单从哪来 for the whole tool.
+- **Only numbers leave**: no names, phone numbers or keys. Signed out it answers 401, anyone but the
+  owner gets `forbidden`, and any other `by` gets `bad`.
+- **The page** uses the sales report's bars, change and sources (`Chart`, `Change`, `Sources`).
+
 ## 店员账号
 
 A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's staff accounts:
@@ -1010,6 +1026,19 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
 - The site's owner saving a shop again (its accounts are replaced by the ones given) leaves its
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
+
+## 新店
+
+A shop's first 30 days (Steve's "继续", 2026-12-12; Codex from cards T6 and T8):
+
+- **On home** (`ui/Home.tsx`): a shop made in the last 30 days (`HomeShop.since`, its `created_at`,
+  against the page's `now`) wears 新店 on its card. With no search, at least one new shop and at
+  least three that aren't, the new ones get a row of their own after 为你推荐 (新开的店), sliding
+  across; with fewer old ones, the list is left as it is and the new ones are just marked.
+- **On its merchant's home** (`Boost` in `ui/My.tsx`): while it's new, a live shop's panel tells
+  those who run it (not its helpers, nor the owner looking in) how many more days home marks it
+  新店, with 发海报 next to it; a shop kept off home is told buyers can't see 新店, with 去打开
+  (its shop page, where 上首页 is). `MyShop.since` and `MyShop.listed`.
 
 ## 卖出第一单
 
