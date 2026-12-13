@@ -175,7 +175,8 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     await page.locator(".hero .code").waitFor();
     await check(page, "receipt");
 
-    for (let i = 0; i < 50; i++) {
+    // (a dozen fill a phone's list; more would spend the tool's orders-an-hour cap the other tests need)
+    for (let i = 0; i < 12; i++) {
       await order(request, id, { name: "小林", phone: "60455501" + String(i).padStart(2, "0") }, [["米 1", 1000]]);
     }
     const mine = await phone(browser, { ...options, session: SESSION.helper2 });
@@ -185,7 +186,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     await mine.locator('a[href="' + path + '"]').first().waitFor();
     await check(mine, "merchant");
     await mine.goto(path);
-    await expect(mine.locator(".orders .order")).toHaveCount(51);
+    await expect(mine.locator(".orders .order")).toHaveCount(13);
     await check(mine, "orders");
     await mine.getByRole("searchbox").fill(buyer);
     await expect(mine.locator(".orders .order")).toHaveCount(1);
