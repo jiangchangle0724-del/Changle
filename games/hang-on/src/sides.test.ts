@@ -33,7 +33,7 @@ describe('难度', () => {
     expect(tierOfLevel({ ...LEVELS[0]!, tier: 2 })).toBe(2);
     // 四个人进困难：三四人的九宫涮肉锅、四人的狮门大甩鞭都在，两人的红绳双星旋不在
     const four = levelsFor('climb', 2, 'multi', null, undefined, 4).map((l) => l.id);
-    expect(four).toEqual(expect.arrayContaining(['table-201', 'van-205']));
+    expect(four).toEqual(expect.arrayContaining(['table-201', 'table-202', 'van-205', 'kitchen-211', 'snow-213', 'space-222']));
     expect(four).not.toContain('snow-215');
   });
 

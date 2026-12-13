@@ -1,0 +1,145 @@
+{
+  "id": "kitchen-211",
+  "v2": true,
+  "tier": 2,
+  "players": [
+    3,
+    4
+  ],
+  "world": "kitchen",
+  "stamina": false,
+  "w": 2600,
+  "h": 1500,
+  "spawn": {
+    "x": 600,
+    "y": 380
+  },
+  "goal": {
+    "x": 1680,
+    "y": 300,
+    "w": 80,
+    "h": 300
+  },
+  "deathY": 1500,
+  "rects": [
+    {
+      "kind": "peg",
+      "x": 525,
+      "y": 345,
+      "w": 25,
+      "h": 25,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 600,
+      "y": 897,
+      "w": 60,
+      "h": 30,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 300,
+      "y": 360,
+      "w": 30,
+      "h": 620,
+      "grab": false,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 900,
+      "y": 650,
+      "w": 30,
+      "h": 620,
+      "grab": false,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 1640,
+      "y": 600,
+      "w": 300,
+      "h": 600,
+      "material": "bamboo"
+    },
+    {
+      "kind": "wall",
+      "x": 1360,
+      "y": 1350,
+      "w": 80,
+      "h": 40,
+      "material": "metal",
+      "grab": false
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "hot",
+      "x": 300,
+      "y": 360,
+      "w": 30,
+      "h": 620
+    },
+    {
+      "kind": "hot",
+      "x": 900,
+      "y": 650,
+      "w": 30,
+      "h": 620
+    },
+    {
+      "kind": "hot",
+      "x": 1360,
+      "y": 1350,
+      "w": 80,
+      "h": 40
+    },
+    {
+      "kind": "hot",
+      "x": 1640,
+      "y": 900,
+      "w": 25,
+      "h": 300
+    }
+  ],
+  "keys": [
+    {
+      "x": 620,
+      "y": 890,
+      "opens": "steamer"
+    }
+  ],
+  "gates": [
+    {
+      "id": "steamer",
+      "x": 1380,
+      "y": 0,
+      "w": 25,
+      "h": 1350,
+      "move": {
+        "x": 380,
+        "y": 0
+      },
+      "grab": true,
+      "speed": 20
+    }
+  ],
+  "name": {
+    "zh": "深井捞汤勺",
+    "en": "Ladle from the Deep Well"
+  },
+  "teaches": "chain",
+  "story": {
+    "zh": "井壁的铜管仍在发烫。把同伴一节节放下，用空手捞起井底的汤勺钥匙，再合力收竿。把钥匙送进蒸笼锁，抓牢慢慢滑开的舱门，让整串人一起靠向出菜口。",
+    "en": "The copper pipes still burn. Lower a living fishing rod, recover the ladle key with a free hand and haul the chain back up. Carry the key to the steamer lock, then cling to its slowly opening door together until the serving ledge is within reach."
+  },
+  "checkpoints": [],
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/kitchen-211.json",
+  "flag": { "x": 1720, "y": 600 }
+}
