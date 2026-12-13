@@ -9,6 +9,9 @@
 //   /tuan/my/s/<shop>/report     销售报表: what came in a day, a week or a month at a time, and what sold
 //   /tuan/my/s/<shop>/pay        收款对账: the bank's notices pasted, matched to its orders, marked paid together
 //   /tuan/my/apply               asking to open a shop, a step at a time
+import { useLayoutEffect, useState } from "preact/hooks";
+import { address, navigate, partsOf } from "./nav";
+export { prepareMerchant } from "./api";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
 import "./i18n-my";
 import { ApplyPage } from "./ui/Apply";
@@ -41,4 +44,11 @@ export function MyPage({ parts, query }: { parts: string[]; query: URLSearchPara
     return <Editor slug={c} from={OFFER_RE.test(from) ? from : null} offerId={null} />;
   }
   return <NotFound />;
+}
+
+export function MyApp() {
+  const [path, show] = useState(address);
+  useLayoutEffect(() => navigate(show), []);
+  const url = new URL(path, location.origin);
+  return <MyPage key={path} parts={partsOf(url.pathname)} query={url.searchParams} />;
 }

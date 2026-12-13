@@ -14,7 +14,7 @@ import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -870,6 +870,70 @@ test("the owner fills the forms from a file: a shop and its group buy in one go"
   await expect(shop.locator(".mine li")).toHaveCount(2);
 });
 
+test("我的团 to 装修店铺 and back keeps the document, scroll and shop, and saving doesn't shift the button", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my?shop=${slug}`);
+  const tile = page.locator(`a.act[href="/tuan/my/s/${slug}"]`);
+  await expect(tile).toBeVisible();
+  await still(page);
+  const y = await tile.evaluate((link) => {
+    Object.assign(window, { marker: "my shops" });
+    link.scrollIntoView({ block: "center" });
+    return scrollY;
+  });
+  expect(y).toBeGreaterThan(0);
+  await tile.click();
+  await expect(page).toHaveURL(`/tuan/my/s/${slug}`);
+  const heading = page.locator("h1");
+  await expect(heading).toHaveText("装修店铺");
+  await expect(heading).toBeFocused();
+  expect(await page.evaluate(() => [(window as Window & { marker?: string }).marker, performance.getEntriesByType("navigation").length, scrollY])).toEqual(["my shops", 1, 0]);
+  await expect(page.locator('[name="shopname"]')).toHaveValue("大米团（测试）");
+
+  await expect(page.locator("html[data-flip]")).toHaveCount(0);
+  await page.goBack();
+  await expect(heading).toHaveText("我的团");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+
+  // Hold even the pointer-down request. Read the first frame after the old page unmounts.
+  const url = `**/api/my/shops/${slug}`;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(url, async (route) => {
+    await hold;
+    await route.continue();
+  });
+  const refresh = page.waitForResponse(url);
+  await tile.evaluate((link) => {
+    const changes = new MutationObserver(() => {
+      if (link.isConnected) return;
+      changes.disconnect();
+      requestAnimationFrame(() => {
+        Object.assign(window, { firstName: document.querySelector<HTMLInputElement>('[name="shopname"]')?.value ?? "" });
+      });
+    });
+    changes.observe(document.body, { childList: true, subtree: true });
+  });
+  try {
+    await tile.click();
+    await expect(heading).toHaveText("装修店铺");
+    await page.waitForFunction(() => "firstName" in window);
+    expect(await page.evaluate(() => (window as Window & { firstName?: string }).firstName)).toBe("大米团（测试）");
+  } finally {
+    release();
+  }
+  await refresh;
+  const save = page.getByRole("button", { name: "保存", exact: true });
+  await save.scrollIntoViewIfNeeded();
+  await still(page);
+  const before = await save.boundingBox();
+  await save.click();
+  await expect(page.locator(".toast")).toHaveText("存好了。");
+  await still(page);
+  expect(await save.boundingBox()).toEqual(before);
+});
+
 test("a shop's own page: the merchant says who they are, and buyers see it, with the group buys taking orders and the earlier ones", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const page = await phone(browser, { session: SESSION.leader });
@@ -882,7 +946,7 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   // a name is needed
   await page.locator('[name="shopname"]').fill(" ");
   await page.getByRole("button", { name: "保存" }).click();
-  await expect(page.locator(".problem")).toHaveText("这里要写。");
+  await expect(page.locator(".toast")).toHaveText("这里要写。");
   await page.locator('[name="shopname"]').fill("大米团");
   await page.locator('[name="kind"]').selectOption("farm");
   await page.locator('[name="about"]').fill("每周一团，周五到货。\n米面粮油和冷冻肉。");

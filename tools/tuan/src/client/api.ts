@@ -10,6 +10,7 @@ import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type BulkMove, type BulkMoved, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { OFFER_RE } from "../engine/ids";
@@ -308,6 +309,47 @@ export async function restoreSession(): Promise<void> {
   }
 }
 
+// Bind tab answers to this sign-in without copying a bearer token into session storage.
+const pending = new Map<string, Promise<unknown>>();
+
+function clearAnswers(prefix = "") {
+  for (const path of pending.keys()) if (path.startsWith(prefix)) pending.delete(path);
+  forgetAnswers(prefix);
+}
+
+export async function prepareMerchant() {
+  const token = session();
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+    const tag = Array.from(new Uint8Array(digest)).join(".");
+    if (!token || sessionStorage.getItem("tuan.sign-in") !== tag) clearAnswers();
+    sessionStorage.setItem("tuan.sign-in", tag);
+  } catch {
+    clearAnswers();
+  }
+  addEventListener("storage", (event) => {
+    if (event.key === "changle.session" || event.key === null) {
+      clearAnswers();
+      location.reload();
+    }
+  });
+}
+
+/** Pointer down and mount share one request. A write detaches older reads before they can refill the cache. */
+function merchant<T>(path: string, fresh = false): Promise<T> {
+  const underway = pending.get(path);
+  if (!fresh && underway) return underway as Promise<T>;
+  const token = session();
+  const request = ask<T>(path, { signedIn: true }).then((answer) => {
+    if (pending.get(path) === request && token && token === session()) keep(path, answer);
+    return answer;
+  }).finally(() => {
+    if (pending.get(path) === request) pending.delete(path);
+  });
+  pending.set(path, request);
+  return request;
+}
+
 async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; kept?: () => void } = {}): Promise<T> {
   let res: Response;
   try {
@@ -331,9 +373,20 @@ async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unkn
   } catch {
     throw new ApiFail(res.ok ? "failed" : res.status === 429 ? "limit" : "failed");
   }
+  if (init.signedIn && (res.status === 401 || res.status === 403 || res.status === 404)) clearAnswers();
   if (!res.ok) {
     const { error, ...detail } = data as ApiError;
     throw new ApiFail(error ?? "failed", detail);
+  }
+  // A single order can change home, the offer, customers, reports, payments and growth.
+  // The write URL need not identify its shop. Drop all related merchant answers together.
+  if (init.signedIn && init.method === "POST") {
+    if (/^\/my\/shops\/[^/]+\/(gifts|customers\/)/.test(path)) {
+      clearAnswers(path.split("/").slice(0, 4).join("/"));
+      clearAnswers("/my/offers/");
+    } else {
+      clearAnswers();
+    }
   }
   return data as T;
 }
@@ -524,7 +577,7 @@ export const lookMine = (orders: { code: string; tail: string }[]): Promise<Mine
 
 // ---------- a merchant, signed in with their changle.ca account ----------
 
-export const getMy = (): Promise<MyHome> => ask("/my", { signedIn: true });
+export const getMy = (): Promise<MyHome> => merchant("/my");
 /** What a shop says about itself, for its own people to change; and changing it. */
 /** A shop's own goods, to order any day: the id of the ones there are, or of new empty ones. */
 export const startStore = (slug: string): Promise<Made> => ask(`/my/shops/${slug}/store`, { method: "POST", body: {}, signedIn: true });
@@ -535,25 +588,25 @@ export const getMyQuestions = (slug: string): Promise<QuestionsPage> => ask(`/my
 export const moveQuestion = (id: string, move: { answer?: string; hidden?: boolean }): Promise<QuestionsPage> => ask(`/my/questions/${id}`, { method: "POST", body: move, signedIn: true });
 export const hideAnswer = (id: string, hidden: boolean): Promise<QuestionsPage> => ask(`/my/answers/${id}`, { method: "POST", body: { hidden }, signedIn: true });
 export const answerReview = (code: string, move: { reply?: string; hidden?: boolean }): Promise<MyReview> => ask(`/my/reviews/${code}`, { method: "POST", body: move, signedIn: true });
-export const getMyShop = (slug: string): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { signedIn: true });
+export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/shops/${slug}`);
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */
-export const getMyCustomers = (slug: string): Promise<CustomersPage> => ask(`/my/shops/${slug}/customers`, { signedIn: true });
+export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
-export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => ask(`/owner/growth?by=${by}`, { signedIn: true });
-export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => ask(`/my/shops/${slug}/report?by=${by}`, { signedIn: true });
+export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
+export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
 /** 收款对账: a shop's recent orders, to match the bank's notices against on this phone. */
-export const getMyPayments = (slug: string): Promise<PaymentsPage> => ask(`/my/shops/${slug}/payments`, { signedIn: true });
+export const getMyPayments = (slug: string, fresh = false): Promise<PaymentsPage> => merchant(`/my/shops/${slug}/payments`, fresh);
 /** 店员账号: helpers can be managed even without access to the rest of the shop's settings. */
-export const getHelpers = (slug: string): Promise<HelpersPage> => ask(`/my/shops/${slug}/helpers`, { signedIn: true });
+export const getHelpers = (slug: string): Promise<HelpersPage> => merchant(`/my/shops/${slug}/helpers`);
 export const moveHelper = (slug: string, what: "add" | "remove" | "rights", email: string, rights?: readonly Right[]): Promise<HelpersPage> => ask(`/my/shops/${slug}/helpers`, { method: "POST", body: { do: what, email, rights }, signedIn: true });
 /** 顾客备注和标签: a customer's note and tags, kept (by their number's last ten digits). */
 export const noteCustomer = (slug: string, key: string, note: CustomerNote): Promise<CustomerNote> => ask(`/my/shops/${slug}/customers/${key}`, { method: "POST", body: note, signedIn: true });
 export const sendMyGifts = (slug: string, terms: GiftTerms): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { method: "POST", body: terms, signedIn: true });
 export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" | "stamps" | "invite" | "notice">, look: ShopLook, listed: boolean, summary: boolean, stamps: StampTerms | null, invite: InviteTerms | null, notice: Announcement | null): Promise<MyShopPage> =>
   ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary, stamps, invite, notice }, signedIn: true });
-export const getMyOffer = (offerId: string): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { signedIn: true });
+export const getMyOffer = (offerId: string): Promise<MyOfferPage> => merchant(`/my/offers/${offerId}`);
 export const moveOffer = (offerId: string, move: OfferMove): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { method: "POST", body: move, signedIn: true });
 export const moveOrder = (code: string, move: OrderMove): Promise<Moved> => ask(`/my/orders/${code}`, { method: "POST", body: move, signedIn: true });
 /** 订单动态: what happened to an order, when, and who did it, the oldest first. */
@@ -563,7 +616,7 @@ export const answerIssue = (code: string, answer: IssueAnswer): Promise<Issue> =
 /** 订单批量操作: one move on many of a group buy's orders: how many moved, how many were passed by. */
 export const moveOrders = (offerId: string, move: BulkMove, codes: string[]): Promise<BulkMoved> => ask(`/my/offers/${offerId}/orders`, { method: "POST", body: { do: move, codes }, signedIn: true });
 /** A group buy as its document, each part under its id: to change it, or to start the next one from. */
-export const getMyDoc = (offerId: string): Promise<MyOfferDoc> => ask(`/my/offers/${offerId}/doc`, { signedIn: true });
+export const getMyDoc = (offerId: string): Promise<MyOfferDoc> => merchant(`/my/offers/${offerId}/doc`);
 /** Change a group buy: the whole document again, the parts that stay under their ids (src/engine/edit.ts). */
 export const saveMyDoc = (offerId: string, doc: unknown): Promise<MyOfferDoc> => ask(`/my/offers/${offerId}/doc`, { method: "POST", body: doc, signedIn: true });
 /** Start a group buy in a shop from the document a merchant sends (src/engine/offer.ts says what's in it). */

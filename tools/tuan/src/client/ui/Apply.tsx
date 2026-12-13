@@ -20,9 +20,10 @@ import { readLook, type ShopLook } from "../../engine/look";
 import { readEmail } from "../../engine/shop";
 import { SLUG_RE } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { ApiFail, applyForShop, dropApply, getMy, saveApply, savedApply, session } from "../api";
+import { ApiFail, applyForShop, dropApply, getMy, saveApply, savedApply } from "../api";
+import { useMerchant } from "./My";
 import { t, type Key } from "../i18n";
-import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, Skeleton, Toast, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { IconLink } from "./icons-my";
 import { SignInForm } from "./SignIn";
@@ -200,23 +201,14 @@ type Who = { state: "loading" } | { state: "out"; stale: boolean } | { state: "i
 export function ApplyPage() {
   useLang();
   useTitle(t("applyTitle"));
-  const [who, setWho] = useState<Who>(() => (session() ? { state: "loading" } : { state: "out", stale: false }));
-  async function load() {
-    if (!session()) return setWho({ state: "out", stale: false });
-    try {
-      setWho({ state: "in", home: await getMy() });
-    } catch (e) {
-      setWho(e instanceof ApiFail && e.code === "signin" ? { state: "out", stale: true } : { state: "trouble" });
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, []);
+  const { page, trouble, load } = useMerchant("/my", getMy);
+  const who: Who = trouble === "signin" || trouble === "stale" ? { state: "out", stale: trouble === "stale" }
+    : trouble ? { state: "trouble" } : page ? { state: "in", home: page } : { state: "loading" };
 
   if (who.state === "loading")
     return (
       <Frame>
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       </Frame>
     );
   if (who.state === "trouble")
@@ -323,6 +315,11 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
   const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  useEffect(() => {
+    if (problem?.field !== "send") return;
+    const timer = setTimeout(() => setProblem(null), 3500);
+    return () => clearTimeout(timer);
+  }, [problem]);
   // signed out: the sign-in is shown where the asking is sent, and sending waits for it
   const [asking, setAsking] = useState(false);
   const waiting = useRef(false);
@@ -660,8 +657,8 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
 
         {(step !== 1 || typed.kind) && !(asking && !signedIn) && (
           <div class="apply-foot">
-            {said("send")}
-            <button type="submit" class="btn btn-primary btn-block btn-lg" disabled={busy}>
+            <Toast text={problem?.field === "send" ? problem.text : null} />
+            <button type="submit" class="btn btn-primary btn-block btn-lg" aria-busy={busy} disabled={busy}>
               {step < 3 ? t("applyNext") : step === 3 ? t(filled ? "applyNext" : "applySkip") : t(!start ? "applySend" : again ? "applySendAgain" : "applySave")}
             </button>
           </div>

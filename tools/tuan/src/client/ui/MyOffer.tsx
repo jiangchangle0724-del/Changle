@@ -5,6 +5,7 @@
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { MyOfferPage, OfferMove, OrderMove } from "../../api";
+import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
 import type { CustomerNote } from "../../engine/customers";
@@ -22,18 +23,18 @@ import { dueOf, grossOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
-import { answerIssue, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders, session } from "../api";
+import { answerIssue, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
 import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, Skeleton, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
-import { offerState, onReturn, shutOut, stateLine, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
+import { offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { dingOn } from "../api";
 import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
@@ -46,10 +47,9 @@ const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup
 
 export function MyOfferView({ offerId }: { offerId: string }) {
   useLang();
-  const [page, setPage] = useState<MyOfferPage | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const { page, setPage, trouble, error, loading, load } = useMerchant(`/my/offers/${offerId}`, () => getMyOffer(offerId));
   const [tab, setTab] = useState<Tab>("orders");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(page?.offer.kind === "store" ? "unpicked" : "all");
   const [place, setPlace] = useState("");
   // 预约时间: the orders under the times they booked (the first time there are some), or in the order they came
   const [byTime, setByTime] = useState<boolean | null>(null);
@@ -80,7 +80,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   useEffect(() => {
     // (the address loses it, so a reload doesn't open the sheet again; nor a problem's order, ?issue=, nor ?new)
     const asks = new URLSearchParams(location.search);
-    if (asks.has("pick") || asks.has("issue") || asks.has("new")) history.replaceState(history.state, "", location.pathname);
+    if (asks.has("pick") || asks.has("issue") || asks.has("new")) replaceAddress(location.pathname);
   }, []);
   const [toast, setToast] = useState<string | null>(null);
   // 订单动态: the order whose timeline is open
@@ -103,57 +103,44 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   useSoundReady();
   useTitle(page ? `${page.offer.kind === "store" ? t("shopGoods") : page.offer.title} · ${t("myTitle")}` : t("myTitle"));
 
-  async function load() {
-    if (!session()) {
-      setPage(null);
-      setTrouble("signin");
-      return;
-    }
-    try {
-      const got = await getMyOffer(offerId);
-      skew.current = got.now - Date.now();
-      // a shop's own goods never close: its orders open on the ones still to hand over
-      if (!shown.current && got.offer.kind === "store") setFilter("unpicked");
-      // 订单有问题: opened from a problem's notification: the orders with one, that order's card in sight
-      if (!shown.current && asked.current && got.issues[asked.current]) {
-        const code = asked.current;
-        setFilter(got.issues[code].closed ? "all" : "issue");
-        setTimeout(() => document.getElementById(`order-${code}`)?.scrollIntoView({ block: "center" }), 0);
-      }
-      asked.current = null;
-      shown.current = true;
-      const was = known.current;
-      const fresh = was ? got.orders.filter((order) => !was.has(order.code) && order.status !== "cancelled").map((order) => order.code) : [];
-      known.current = new Set(got.orders.map((order) => order.code));
-      // 我到了: buyers who came to the pickup point since the last reading, the first of them said
-      const seen = hereSeen.current;
-      const arrived = seen ? got.orders.filter((order) => waitingHere(order, got.now) && (order.hereAt ?? 0) > (seen.get(order.code) ?? 0)) : [];
-      hereSeen.current = new Map(got.orders.map((order) => [order.code, order.hereAt ?? 0]));
-      setPage(got);
-      setTrouble(null);
-      if (fresh.length) {
-        setCame((had) => new Set([...had, ...fresh]));
-        const text = t(fresh.length === 1 ? "dingOne" : "dingMany", { n: fresh.length });
-        setToast(text);
-        setSee({ code: fresh[0], text });
-        ding(fresh.length);
-      } else if (arrived.length) {
-        const text = t("hereToast", { n: arrived[0].seq, name: arrived[0].name });
-        setToast(text);
-        setSee({ code: arrived[0].code, text });
-        ding(1);
-      }
-    } catch (e) {
-      const why = troubleOf(e);
-      // once the orders are showing, a reading that fails for a moment leaves them and says so
-      if (shown.current && !shutOut(why)) return setToast(t(why === "network" ? "netDown" : why === "down" ? "troubleDown" : "failed"));
-      shown.current = false;
-      setPage(null);
-      setTrouble(why);
-    }
-  }
   useEffect(() => {
-    void load();
+    if (!page || loading) return;
+    if (error) {
+      const why = troubleOf(error);
+      return setToast(t(why === "network" ? "netDown" : why === "down" ? "troubleDown" : "failed"));
+    }
+    skew.current = page.now - Date.now();
+    // a shop's own goods never close: its orders open on the ones still to hand over
+    if (!shown.current && page.offer.kind === "store") setFilter("unpicked");
+    // 订单有问题: opened from a problem's notification: the orders with one, that order's card in sight
+    if (!shown.current && asked.current && page.issues[asked.current]) {
+      const code = asked.current;
+      setFilter(page.issues[code].closed ? "all" : "issue");
+      setTimeout(() => document.getElementById(`order-${code}`)?.scrollIntoView({ block: "center" }), 0);
+    }
+    asked.current = null;
+    shown.current = true;
+    const was = known.current;
+    const fresh = was ? page.orders.filter((order) => !was.has(order.code) && order.status !== "cancelled").map((order) => order.code) : [];
+    known.current = new Set(page.orders.map((order) => order.code));
+    // 我到了: buyers who came to the pickup point since the last reading, the first of them said
+    const seen = hereSeen.current;
+    const arrived = seen ? page.orders.filter((order) => waitingHere(order, page.now) && (order.hereAt ?? 0) > (seen.get(order.code) ?? 0)) : [];
+    hereSeen.current = new Map(page.orders.map((order) => [order.code, order.hereAt ?? 0]));
+    if (fresh.length) {
+      setCame((had) => new Set([...had, ...fresh]));
+      const text = t(fresh.length === 1 ? "dingOne" : "dingMany", { n: fresh.length });
+      setToast(text);
+      setSee({ code: fresh[0], text });
+      ding(fresh.length);
+    } else if (arrived.length) {
+      const text = t("hereToast", { n: arrived[0].seq, name: arrived[0].name });
+      setToast(text);
+      setSee({ code: arrived[0].code, text });
+      ding(1);
+    }
+  }, [page, loading, error]);
+  useEffect(() => {
     const stop = onReturn(() => void load());
     // new orders show up by themselves while the page is being looked at, and with the sound on, while
     // it's in a tab out of sight too (a phone stops a page it isn't showing: there, on coming back)
@@ -162,7 +149,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       stop();
       clearInterval(timer);
     };
-  }, []);
+  }, [load]);
   useEffect(() => {
     if (!toast) return;
     // (the one that can be taken back stays a little longer)
@@ -174,7 +161,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     return (
       <div class="page">
         <TopBar />
-        {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} /> : <p class="loading">{t("loading")}</p>}
+        {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} /> : <Skeleton />}
       </div>
     );
   }
@@ -962,7 +949,7 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
       title={t("arrivedSheetTitle")}
       onClose={onClose}
       footer={
-        <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => onSend(note.trim())}>
+        <button type="button" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy} onClick={() => onSend(note.trim())}>
           {t("arrivedSend")}
         </button>
       }
@@ -1327,7 +1314,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
           {problem}
         </p>
       ) : !steps ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : (
         <>
           <ol class="timeline">
@@ -1372,7 +1359,7 @@ function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Orde
       title={t("issueAnswerTitle", { n: order.seq, name: order.name })}
       onClose={onClose}
       footer={
-        <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={save}>
+        <button type="button" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy} onClick={save}>
           {t("issueSave")}
         </button>
       }
@@ -1432,7 +1419,7 @@ function Track({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
               {t("trackClear")}
             </button>
           )}
-          <button type="button" class="btn btn-primary grow" disabled={busy || !typed.trim()} onClick={() => onSave(typed.trim())}>
+          <button type="button" class="btn btn-primary grow" aria-busy={busy} disabled={busy || !typed.trim()} onClick={() => onSave(typed.trim())}>
             {t("trackSave")}
           </button>
         </div>
@@ -1464,7 +1451,7 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
       title={t("weighTitle", { name: order.name })}
       onClose={onClose}
       footer={
-        <button type="button" class="btn btn-primary btn-block" disabled={busy || bad} onClick={() => onSave(weights)}>
+        <button type="button" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy || bad} onClick={() => onSave(weights)}>
           {t("weighSave")}
         </button>
       }

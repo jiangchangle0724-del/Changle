@@ -7,18 +7,19 @@
 // on how it's doing, as a shop admin's home does (Shopify): today, the last seven days, what's
 // waiting, what sells best (src/engine/pulse.ts).
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { Application, MyHome, MyOffer, MyQuestion, MyReview, MyShop } from "../../api";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import type { Application, MyOffer, MyQuestion, MyReview, MyShop } from "../../api";
 import { can } from "../../engine/helpers";
 import { REPLY_MAX } from "../../engine/review";
 import { ANSWER_MAX } from "../../engine/questions";
 import type { Pulse } from "../../engine/pulse";
 import { weighed } from "../../engine/types";
+import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { answerReview, ApiFail, dingOn, getMy, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
-import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, Skeleton, useKept, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
 import { IconBox, IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
@@ -49,6 +50,23 @@ export function onReturn(again: () => void): () => void {
     document.removeEventListener("visibilitychange", seen);
     window.removeEventListener("pageshow", shown);
   };
+}
+
+/** Keep a first reading through a brief outage, but never after access is refused.
+ * Signing in from the trouble panel starts a first read even if the page opened signed out. */
+export function useMerchant<T>(path: string | null, read: () => Promise<T>) {
+  const [signedIn, setSignedIn] = useState(() => !!session());
+  const { data, setData, error, reload, loading } = useKept(signedIn ? path : null, read);
+  const why = !path ? null : !signedIn ? "signin" : error ? troubleOf(error) : null;
+  const trouble = why && (!data || shutOut(why)) ? why : null;
+  useEffect(() => {
+    if (trouble && shutOut(trouble)) setData(null);
+  }, [trouble]);
+  const load = useCallback(() => {
+    if (signedIn !== !!session()) return setSignedIn(!signedIn);
+    if (signedIn) return reload();
+  }, [signedIn, reload]);
+  return { page: trouble ? null : data, setPage: setData, trouble, load, loading, error };
 }
 
 /** What a merchant's page says in place of its content. `home`: it's the merchant's home, where a shop is asked for. */
@@ -261,7 +279,7 @@ function ReviewsDesk({ slug, name, owner, onClose, onChange }: { slug: string; n
           {t("failed")}
         </p>
       ) : reviews === null ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : reviews.length === 0 ? (
         <p class="hint">{t("reviewsNone")}</p>
       ) : (
@@ -304,7 +322,7 @@ function QuestionsDesk({ slug, name, onClose, onChange }: { slug: string; name: 
           {t("failed")}
         </p>
       ) : questions === null ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : questions.length === 0 ? (
         <p class="hint">{t("askDeskNone")}</p>
       ) : (
@@ -697,8 +715,6 @@ function StoreStart({ slug }: { slug: string }) {
 export function My() {
   useLang();
   useTitle(t("myTitle"));
-  const [home, setHome] = useState<MyHome | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   // new orders at a shop not shown: the toast that says so takes you to it
   const [see, setSee] = useState<{ slug: string; text: string } | null>(null);
@@ -711,43 +727,30 @@ export function My() {
     const asked = new URLSearchParams(location.search).get("shop");
     if (asked === null) return;
     keepMyShop(asked);
-    history.replaceState(history.state, "", location.pathname);
+    replaceAddress(location.pathname);
   }, []);
   /** each group buy's orders at the last look (null before the first) */
   const counts = useRef<Map<string, number> | null>(null);
   useSoundReady();
 
-  async function load() {
-    if (!session()) {
-      setHome(null);
-      setTrouble("signin");
-      return;
-    }
-    try {
-      const got = await getMy();
-      const offers = got.shops.flatMap((shop) => shop.offers);
-      const was = counts.current;
-      const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
-      const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
-      counts.current = new Map(offers.map((offer) => [offer.id, offer.orders]));
-      setHome(got);
-      setTrouble(null);
-      if (n > 0) {
-        setCame((had) => new Set([...had, ...more.map((offer) => offer.id)]));
-        const text = t(n === 1 ? "dingOne" : "dingMany", { n });
-        const at = got.shops.find((shop) => shop.offers.some((offer) => offer.id === more[0].id));
-        setSee(at ? { slug: at.slug, text } : null);
-        setToast(text);
-        ding(n);
-      }
-    } catch (e) {
-      const why = troubleOf(e);
-      if (shutOut(why)) setHome(null);
-      setTrouble(why);
-    }
-  }
+  const { page: home, trouble, load, loading } = useMerchant("/my", getMy);
   useEffect(() => {
-    void load();
+    if (!home || loading) return;
+    const offers = home.shops.flatMap((shop) => shop.offers);
+    const was = counts.current;
+    const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
+    const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
+    counts.current = new Map(offers.map((offer) => [offer.id, offer.orders]));
+    if (n > 0) {
+      setCame((had) => new Set([...had, ...more.map((offer) => offer.id)]));
+      const text = t(n === 1 ? "dingOne" : "dingMany", { n });
+      const at = home.shops.find((shop) => shop.offers.some((offer) => offer.id === more[0].id));
+      setSee(at ? { slug: at.slug, text } : null);
+      setToast(text);
+      ding(n);
+    }
+  }, [home, loading]);
+  useEffect(() => {
     const stop = onReturn(() => void load());
     // new orders come up by themselves while it's looked at (and in a tab out of sight, with the sound on)
     const timer = setInterval(() => (document.visibilityState === "visible" || dingOn()) && !document.querySelector(".sheet") && void load(), HOME_LOOK_MS);
@@ -755,7 +758,7 @@ export function My() {
       stop();
       clearInterval(timer);
     };
-  }, []);
+  }, [load]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3500);
@@ -775,7 +778,7 @@ export function My() {
         {taking && <DingRow say={setToast} />}
       </section>
 
-      {trouble && (!home || shutOut(trouble)) ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <p class="loading">{t("loading")}</p>}
+      {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <Skeleton />}
 
       {home?.applications && home.applications.length > 0 && <Review applications={home.applications} onChange={() => void load()} />}
       {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyIntro />)}

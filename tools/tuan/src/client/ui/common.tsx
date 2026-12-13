@@ -1,7 +1,8 @@
 // The parts every page of 跟一单 uses: the bar at the top, a sheet that rises from the bottom, a
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { kept } from "../kept";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import type { PayWay } from "../../engine/pay";
 import type { Permit } from "../../engine/permits";
@@ -318,6 +319,24 @@ const IconGlobe = () =>
     </>,
     2,
   );
+/** Leave a quick merchant request alone. A slower one gets the page's usual list shapes. */
+export function Skeleton() {
+  const [show, setShow] = useState(false);
+  useLayoutEffect(() => {
+    const timer = window.setTimeout(() => setShow(true), 150);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!show) return <span hidden data-waiting />;
+  return (
+    <div data-waiting class="ghosts skeleton" role="status" aria-busy="true" aria-label={t("loading")}>
+      <span class="ghost-title" />
+      <span class="ghost-card" />
+      <span class="ghost-card" />
+      <span class="ghost-card" />
+    </div>
+  );
+}
+
 /**
  * A page while it comes: the shapes it will have, shimmering, and "opening" to a screen reader.
  * `offer`: a group buy or a good, its picture across the top and its menu; `shop`: a shop, its
@@ -839,4 +858,39 @@ export function ArrivedNote({ line, note, children }: { line: string; note: stri
       </div>
     </div>
   );
+}
+
+/** Show the last answer during a refresh. A slower request for an earlier page or period loses. */
+export function useKept<T>(key: string | null, load: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(() => key ? kept<T>(key) : null);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(!!key);
+  const current = useRef(load);
+  current.current = load;
+  const request = useRef(0);
+  const reload = useCallback(async () => {
+    const id = ++request.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const answer = await current.current();
+      if (request.current === id) setData(answer);
+    } catch (e) {
+      if (request.current === id) setError(e);
+    } finally {
+      if (request.current === id) setLoading(false);
+    }
+  }, []);
+  useLayoutEffect(() => {
+    setData(key ? kept<T>(key) : null);
+    if (key) void reload();
+    return () => { request.current++; };
+  }, [key]);
+  // A write made over a kept answer wins over its still-pending refresh.
+  const replace = useCallback((next: Parameters<typeof setData>[0]) => {
+    request.current++;
+    setLoading(false);
+    setData(next);
+  }, []);
+  return { data, setData: replace, error, loading, reload };
 }
