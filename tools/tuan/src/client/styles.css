@@ -1739,6 +1739,7 @@ a.shop-name {
   opacity: 0;
 }
 .tick {
+  pointer-events: none;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -2752,7 +2753,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   .stepper-new,
   .hero p.placed,
   .cheer-big,
-  .pay-pop .tick {
+  html .pay-pop .tick {
     animation-name: fade;
   }
   .placed-ring {
