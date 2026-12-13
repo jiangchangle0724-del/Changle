@@ -1,7 +1,8 @@
 // 集点卡 (Steve's "继续", 2026-12-04): a shop may give a coupon for every so many orders a phone
 // number has had from it, as a tea shop's stamp card does. The merchant says how many orders fill a
 // card, what its coupon takes off and from how much goods; an order counts once it's in the buyer's
-// hands (handed over, not cancelled), from the day the card was started. A coupon goes on the next
+// hands (handed over, not cancelled), from the day the card was started, and, where the merchant
+// says so (Steve, 2026-12-13: not a $1 order), only from so much goods. A coupon goes on the next
 // order at that shop, at its checkout, as the code 集点卡: one an order, checked by the order's phone
 // number (src/engine/order.ts takeOrder, src/server/store.ts before).
 
@@ -19,6 +20,9 @@ export interface StampTerms {
   need: number;
   off: number;
   min: number;
+  /** an order counts only from this much goods (cents: after its deals and what was given back,
+      delivery aside); absent for any order (src/server/store.ts STAMPS_OF) */
+  each?: number;
 }
 
 /** A buyer's card at a shop: the orders toward the next coupon, and the coupons they have to use. */
@@ -34,9 +38,10 @@ export function readStampTerms(input: unknown): StampTerms | null | "bad" {
   if (input === null || input === undefined || input === "") return null;
   if (typeof input !== "object" || Array.isArray(input)) return "bad";
   const raw = input as Record<string, unknown>;
-  if (!whole(raw.need, STAMP_NEED_MIN, STAMP_NEED_MAX) || !whole(raw.off, 1, MONEY_MAX) || !whole(raw.min, 0, MONEY_MAX)) return "bad";
+  const each = raw.each ?? 0;
+  if (!whole(raw.need, STAMP_NEED_MIN, STAMP_NEED_MAX) || !whole(raw.off, 1, MONEY_MAX) || !whole(raw.min, 0, MONEY_MAX) || !whole(each, 0, MONEY_MAX)) return "bad";
   if (raw.min > 0 && raw.min <= raw.off) return "bad";
-  return { need: raw.need, off: raw.off, min: raw.min };
+  return { need: raw.need, off: raw.off, min: raw.min, ...(each > 0 ? { each } : {}) };
 }
 
 /** A card as the database keeps it (JSON, "" for none): the same rules, and none for one that doesn't hold. */

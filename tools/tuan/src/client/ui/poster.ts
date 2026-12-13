@@ -19,9 +19,11 @@ export interface PosterParts {
   link: string;
   /** "长按识别二维码" */
   scan: string;
-  /** Leave the code and address off a Xiaohongshu picture and say how to find the shop instead. */
+  /** Leave the code off a Xiaohongshu picture and say how to get there instead: a line ("浏览器打开就能下单")
+   * and, under it, the shop's address as words to type ("changle.ca/tuan/s/lele"; Steve, 2026-12-13). */
   code?: boolean;
   find?: string;
+  address?: string;
   /** "温村好物" */
   brand: string;
   /** a shop's cover, across the top, and its logo, a round over the cover's edge */
@@ -59,6 +61,18 @@ function deepen(color: string, toward: string, share: number): string {
 function through(color: string, alpha: number): string {
   const a = rgb(color);
   return a ? `rgb(${a.join(" ")} / ${alpha})` : color;
+}
+
+/** A shop's address as words to type: heavy, as large as fits the line (44px, down to 28), in `color`. */
+function addressLine(ctx: CanvasRenderingContext2D, address: string, x: number, y: number, width: number, color: string, family: string): void {
+  let size = 44;
+  ctx.font = `800 ${size}px ${family}`;
+  while (size > 28 && ctx.measureText(address).width > width) {
+    size -= 2;
+    ctx.font = `800 ${size}px ${family}`;
+  }
+  ctx.fillStyle = color;
+  ctx.fillText(address, x, y, width);
 }
 
 /** Lines that fit `width`: Chinese breaks between any two characters, other words at their spaces; past `most` lines the last ends in "…". */
@@ -247,6 +261,9 @@ export async function drawPoster(parts: PosterParts): Promise<Blob> {
     lines(ctx, parts.scan, bx - PAD - 32, 2).forEach((line, n) => ctx.fillText(line, PAD, footTop + 128 + n * 44));
     ctx.font = body(600, 26);
     ctx.fillText(lines(ctx, parts.link.replace(/^https?:\/\//, ""), bx - PAD - 32, 1)[0] ?? "", PAD, footTop + QR - 30);
+  } else if (parts.address) {
+    ctx.fillText(lines(ctx, parts.find ?? "", W - PAD * 2, 1)[0] ?? "", PAD, footTop + 64);
+    addressLine(ctx, parts.address, PAD, footTop + 104, W - PAD * 2, ink, c.body);
   } else {
     lines(ctx, parts.find ?? "", W - PAD * 2, 2).forEach((line, n) => ctx.fillText(line, PAD, footTop + 70 + n * 44));
   }
@@ -382,4 +399,89 @@ function cards(ctx: CanvasRenderingContext2D, parts: PosterParts, shown: Item[],
   });
   y += rows * cardH + Math.max(0, rows - 1) * gap;
   counted(ctx, parts, left, y, c, body);
+}
+
+/** The weekly cover uses the tool's amber even when the shops have colours of their own. */
+export async function drawCover({ title, dates, count, photos, brand, find, address }: {
+  title: string;
+  dates: string;
+  count: string;
+  photos: { photo: string | null; shop: string }[];
+  brand: string;
+  find: string;
+  /** the address to type, under `find` */
+  address?: string;
+}): Promise<Blob> {
+  const c = look();
+  const display = (size: number) => `800 ${size}px ${c.display}`;
+  const body = (size: number) => `700 ${size}px ${c.body}`;
+  const shown = photos.slice(0, 4);
+  const images = await Promise.all(shown.map(({ photo }) => photo ? picture(photo) : null));
+  await Promise.allSettled([document.fonts.load(display(96), title + brand), document.fonts.load(body(36), dates + count + find)]);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  const width = W - PAD * 2;
+  ctx.fillStyle = c.bg;
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, -260, 40, W / 2, -260, 1100);
+  glow.addColorStop(0, through(c.gel, 0.26));
+  glow.addColorStop(1, through(c.gel, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.textBaseline = "top";
+  ctx.fillStyle = c.text;
+  ctx.font = display(96);
+  ctx.font = display(Math.min(96, Math.floor(96 * width / ctx.measureText(title).width)));
+  ctx.fillText(title, PAD, PAD, width);
+  ctx.fillStyle = c.text2;
+  ctx.font = body(36);
+  ctx.fillText(dates, PAD, 196, width);
+  ctx.fillStyle = deepen(c.gel, c.night, 0.5);
+  ctx.fillText(count, PAD, 252, width);
+
+  const foot = H - PAD - 150;
+  const gap = 24;
+  const top = 344;
+  const room = foot - 48 - top;
+  const tile = (width - gap) / 2;
+  const height = (room - gap) / 2;
+  shown.forEach(({ shop }, i) => {
+    // A lone tile in a row gets the whole row. A single pick fills both rows.
+    const wide = i % 2 === 0 && i === shown.length - 1;
+    const w = wide ? width : tile;
+    const h = shown.length === 1 ? room : height;
+    const x = PAD + (i % 2) * (tile + gap);
+    const y = top + (shown.length === 2 ? (room - h) / 2 : Math.floor(i / 2) * (height + gap));
+    ctx.save();
+    rounded(ctx, x, y, w, h, 32);
+    ctx.clip();
+    const img = images[i];
+    if (img) fill(ctx, img, x, y, w, h);
+    else {
+      ctx.fillStyle = c.raised;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = c.gel;
+      ctx.font = display(128);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText([...shop.trim()][0] ?? "", x + w / 2, y + h / 2);
+    }
+    ctx.restore();
+  });
+
+  ctx.fillStyle = c.text;
+  ctx.font = display(52);
+  ctx.fillText(brand, PAD, foot);
+  ctx.fillStyle = c.text2;
+  ctx.font = body(32);
+  if (address) {
+    ctx.fillText(lines(ctx, find, width, 1)[0] ?? "", PAD, foot + 64);
+    addressLine(ctx, address, PAD, foot + 104, width, deepen(c.gel, c.night, 0.5), c.body);
+  } else lines(ctx, find, width, 2).forEach((line, i) => ctx.fillText(line, PAD, foot + 70 + i * 44));
+  return new Promise((done, fail) => canvas.toBlob((blob) => blob ? done(blob) : fail(new Error("no picture")), "image/png"));
 }

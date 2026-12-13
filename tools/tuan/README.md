@@ -416,9 +416,14 @@ they agree after a crowd of orders, changes and cancellations at once.
   wrong number get the same answer. While the group buy is open, and until the order is marked
   paid or handed over, the buyer can change or cancel it.
 - **A merchant** signs in with their changle.ca account (email code), right on the merchant's
-  page (`src/client/ui/SignIn.tsx`): it asks the site's own sign-in (`POST /api/auth/code`, then
-  `/api/auth/verify`, the rooms server's, as the site's sign-in does) and keeps the session where
-  the site keeps it (`changle.session`), so the site is signed in too. An email with no account
+  page (`src/client/ui/SignIn.tsx`): it asks the site's own sign-in at the rooms server
+  (`https://rooms.changle.ca/api/auth/code`, then `/api/auth/verify`, as the site's sign-in does;
+  changle.ca's own `/api` is the site's pages, which answer a POST with 405; the page's CSP allows
+  that one address) and keeps the session where the site keeps it (`changle.session`), so the site
+  is signed in too; the rooms server keeps it in its cookie as well. A merchant's page that opens
+  with no session asks the rooms server for the one in its cookie first (`restoreSession`, as the
+  site does: Safari wipes a site's storage after a week away), so a code is asked for only when
+  there's none. An email with no account
   yet is sent to the site to make one (signing up asks for a profile). The page sends the session
   the site keeps on the phone (`Authorization: Bearer …`); this Worker asks the rooms server
   (`site/worker`) whose it is, Worker to Worker through the `ROOMS` binding (`GET /api/me`), and
@@ -998,6 +1003,11 @@ The whole tool's growth, for the site's owner only (Steve's "继续", 2026-12-12
 - **Only numbers leave**: no names, phone numbers or keys. Signed out it answers 401, anyone but the
   owner gets `forbidden`, and any other `by` gets `bad`.
 - **The page** uses the sales report's bars, change and sources (`Chart`, `Change`, `Sources`).
+- **开店** (2026-12-13, Codex from card T11): a stretch's shops that asked (an application, by when
+  the shop first asked), were let in (an accepted application by its answer; a shop the owner made,
+  by when it was made) and made a first sale (`first_order_at`), and the 12 stretches' totals; 新店 is
+  the same count as 开了店. While applications wait, a button to the owner's home to answer them.
+  How many people see `/tuan/sell` is in Cloudflare's visitor statistics, not here.
 
 ## 店员账号
 
@@ -1139,6 +1149,22 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   and take its first picture from a frame that shows the tool.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+
+## 每周好物合集
+
+The week's group buys and new shops as one Xiaohongshu post, for the site's owner (Steve's "继续",
+2026-12-13; Codex from card T10; `src/engine/weekly.ts`, `ui/Weekly.tsx` at `/tuan/my/owner/weekly`,
+linked from the owner's panel). Steve posts it once a week, and every shop in it gets seen.
+
+- **The picks** (`weeklyPicks`, from home's data): group buys taking orders, the soonest to close
+  first, then those opening within seven days; two a shop, eight in all; then the week's new shops
+  that have no group buy in it.
+- **The pictures**: a cover (`drawCover`: 本周温村好物, the week's dates, how many shops and group buys,
+  four of their pictures) and each pick's poster without its code (as 发小红书's), drawn one at a time;
+  saved one by one, or all at once where the phone can share files.
+- **The words** (`weeklyPost`): a title that fits, a line a group buy (its shop, its title, when it
+  closes or opens, its cities), the new shops, where to find them, and the tags; through `xhsText`
+  and `citiesOf` as 发小红书's, so no address, link or contact goes out. Editable before copying.
 
 ## 发小红书
 

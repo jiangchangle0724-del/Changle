@@ -142,6 +142,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     <section class="panel">
       <h2 class="panel-title">{t("ownerTitle")}</h2>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
+      <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>
 
       <div class="stack">
         <label class="btn btn-quiet file-pick">

@@ -203,28 +203,31 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   expect(await serious(helper), "a group buy's orders, as a helper").toEqual([]);
   expect((await request.post(`/tuan/api/my/shops/${at.slug}/helpers`, { headers: as(SESSION.leader), data: { do: "remove", email: helping.email } })).ok()).toBe(true);
 
-  // asking to open a shop: the way in, then each step (signed out: nothing is sent)
+  // asking to open a shop: the way in, signing in first (signed out), then each step, signed in (nothing is sent)
   const visitor = await phone(browser, { session: SESSION.visitor });
   await visitor.goto("/tuan/my");
   await expect(visitor.locator(".apply-intro")).toBeVisible();
   expect(await serious(visitor), "the way in to asking for a shop").toEqual([]);
   const out = await phone(browser);
-  const look = async (where: string) => expect(await serious(out), where).toEqual([]);
   await out.goto("/tuan/my");
   await expect(out.locator(".apply-ask")).toBeVisible();
-  await look("the merchant's home, signed out");
+  expect(await serious(out), "the merchant's home, signed out").toEqual([]);
   await out.goto("/tuan/my/apply");
-  await expect(out.locator(".kind-tiles")).toBeVisible();
+  await expect(out.getByRole("heading", { name: "先登录" })).toBeVisible();
+  expect(await serious(out), "asking for a shop, signed out: signing in first").toEqual([]);
+  const look = async (where: string) => expect(await serious(visitor), where).toEqual([]);
+  await visitor.goto("/tuan/my/apply");
+  await expect(visitor.locator(".kind-tiles")).toBeVisible();
   await look("asking for a shop: what it sells");
-  await out.getByRole("button", { name: "农场" }).click();
-  await expect(out.locator('[name="shopname"]')).toBeVisible();
-  await out.locator('[name="shopname"]').fill("山上农场");
+  await visitor.getByRole("button", { name: "农场" }).click();
+  await expect(visitor.locator('[name="shopname"]')).toBeVisible();
+  await visitor.locator('[name="shopname"]').fill("山上农场");
   await look("asking for a shop: its name and link");
-  await out.locator('[name="slug"]').fill("hill-farm-a11y");
-  await out.getByRole("button", { name: "下一步" }).click();
-  await expect(out.locator('[name="contact"]')).toBeVisible();
+  await visitor.locator('[name="slug"]').fill("hill-farm-a11y");
+  await visitor.getByRole("button", { name: "下一步" }).click();
+  await expect(visitor.locator('[name="contact"]')).toBeVisible();
   await look("asking for a shop: reaching it and paying");
-  await out.getByRole("button", { name: "跳过" }).click();
-  await expect(out.locator('[name="note"]')).toBeVisible();
+  await visitor.getByRole("button", { name: "跳过" }).click();
+  await expect(visitor.locator('[name="note"]')).toBeVisible();
   await look("asking for a shop: the last step");
 });

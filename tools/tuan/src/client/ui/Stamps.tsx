@@ -7,8 +7,12 @@ import type { StampTerms } from "../../engine/stamps";
 import { t } from "../i18n";
 import { IconCheck, money, svg } from "./common";
 
-/** A shop's card in a line: 每满 5 单送 $5.00 券, and from how much where it says. */
-export const stampTermsText = (terms: StampTerms): string => (terms.min ? t("stampEveryMin", { need: terms.need, off: money(terms.off), min: money(terms.min) }) : t("stampEvery", { need: terms.need, off: money(terms.off) }));
+/** A shop's card in a line: 每满 5 单送 $5.00 券, and from how much where it says (an order counting from so much, the coupon usable from so much). */
+export function stampTermsText(terms: StampTerms): string {
+  const words = { need: terms.need, off: money(terms.off), min: money(terms.min), each: money(terms.each ?? 0) };
+  if (terms.each) return t(terms.min ? "stampEveryEachMin" : "stampEveryEach", words);
+  return t(terms.min ? "stampEveryMin" : "stampEvery", words);
+}
 
 /** A little card with a tick, for the tag. */
 const IconStamp = ({ size = 14 }: { size?: number }) =>

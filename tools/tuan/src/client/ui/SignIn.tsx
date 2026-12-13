@@ -1,11 +1,15 @@
 // Signing in on a merchant's page, without going to the site and back: the site's own sign-in
-// (a code by email, site/worker/hub.ts: POST /api/auth/code, then /api/auth/verify), asked from
-// here, and the session kept where the site keeps it, so both are signed in. An email with no
-// account yet gets one at changle.ca, where signing up asks for a little more (the profile).
+// (a code by email, site/worker/hub.ts: POST /api/auth/code, then /api/auth/verify, at the rooms
+// server, accountServer in ../api.ts), asked from here, and the session kept where the site keeps it,
+// so both are signed in (the rooms server keeps it in its cookie too). An email with no account yet
+// gets one right here (Steve, 2026-12-13: a merchant signs up before asking for a shop): the few
+// things the site's sign-up needs (POST /api/auth/signup with the code's ticket: a name, a phone, a
+// city, who they are, 19 or older); the rest of the profile (a picture) is at changle.ca, any time.
 
 import { useEffect, useRef, useState } from "preact/hooks";
+import { accountServer } from "../api";
 import { getLang, t } from "../i18n";
-import { useLang } from "./common";
+import { IconCheck, useLang } from "./common";
 
 /** What the site's sign-in answers when it says no, as words. */
 const WORDS: Record<string, Parameters<typeof t>[0]> = {
@@ -22,11 +26,11 @@ const WORDS: Record<string, Parameters<typeof t>[0]> = {
   network: "netDown",
 };
 
-async function account<T>(path: "code" | "verify", body: Record<string, string>): Promise<T> {
+async function account<T>(path: "code" | "verify" | "signup", body: Record<string, unknown>): Promise<T> {
   let res: Response;
   try {
     // (the site's sign-in also keeps a cookie of its own, as when signing in on the site)
-    res = await fetch(`/api/auth/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "include", cache: "no-store" });
+    res = await fetch(`${accountServer()}/api/auth/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "include", cache: "no-store" });
   } catch {
     throw new Error("network");
   }
@@ -42,7 +46,8 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [fresh, setFresh] = useState(false);
+  /** the code was right and the address has no account yet: the ticket to make one with */
+  const [ticket, setTicket] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
   const codeField = useRef<HTMLInputElement>(null);
 
@@ -87,7 +92,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
         setBusy(false);
         return onIn();
       }
-      setFresh(true);
+      if (typeof got.ticket === "string") setTicket(got.ticket);
     } catch (e) {
       say(e);
       setCode("");
@@ -95,14 +100,19 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
     setBusy(false);
   }
 
-  if (fresh) {
+  if (ticket) {
     return (
-      <div class="signin">
-        <p>{t("signInNew", { email: sentTo ?? "" })}</p>
-        <a class="btn btn-primary" href="/login">
-          {t("signInGo")}
-        </a>
-      </div>
+      <SignUp
+        email={sentTo ?? ""}
+        ticket={ticket}
+        onIn={onIn}
+        onStale={() => {
+          setTicket(null);
+          setSentTo(null);
+          setCode("");
+          setProblem(t("signUpErrTicket"));
+        }}
+      />
     );
   }
 
@@ -155,6 +165,117 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
           </button>
         </div>
       )}
+    </form>
+  );
+}
+
+/** The site's sign-up: who they are, as the site asks it (site/worker/hub.ts profileFields), "private" for rather not say. */
+const GENDERS = [
+  ["female", "signUpFemale"],
+  ["male", "signUpMale"],
+  ["nonbinary", "signUpNonbinary"],
+  ["private", "signUpPrivate"],
+] as const;
+/** What the site's sign-up says no for, as words. */
+const SIGN_UP_WORDS: Record<string, Parameters<typeof t>[0]> = {
+  name: "signUpErrName",
+  phone: "signUpErrPhone",
+  city: "signUpErrCity",
+  gender: "signUpErrGender",
+  adult: "signUpErrAdult",
+  exists: "signUpErrExists",
+  banned: "signInErrBanned",
+  network: "netDown",
+};
+
+/** An address with no account yet: the few things the site's sign-up needs, then in (the session kept as a sign-in's is). */
+function SignUp({ email, ticket, onIn, onStale }: { email: string; ticket: string; onIn: () => void; onStale: () => void }) {
+  useLang();
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [gender, setGender] = useState("");
+  const [adult, setAdult] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function sign() {
+    if (busy) return;
+    if (!name.trim()) return setProblem(t("signUpErrName"));
+    if (!gender) return setProblem(t("signUpErrGender"));
+    if (!adult) return setProblem(t("signUpErrAdult"));
+    setBusy(true);
+    setProblem(null);
+    try {
+      // (a picture's color for the profile, as the site picks one; the picture itself is at changle.ca)
+      const got = await account<{ token?: string }>("signup", { ticket, name: name.trim(), phone: phone.trim(), city: city.trim(), gender, bio: "", ac: Math.floor(Math.random() * 10), adult: true });
+      if (!got.token) throw new Error("failed");
+      try {
+        localStorage.setItem("changle.session", got.token);
+      } catch {
+        setBusy(false);
+        return void setProblem(t("signInErrStore"));
+      }
+      setBusy(false);
+      return onIn();
+    } catch (e) {
+      const said = e instanceof Error ? e.message : "";
+      setBusy(false);
+      if (said === "ticket") return onStale();
+      setProblem(t(SIGN_UP_WORDS[said] ?? "failed"));
+    }
+  }
+
+  return (
+    <form
+      class="signin"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void sign();
+      }}
+    >
+      <p>{t("signUpLead", { email })}</p>
+      <label class="field">
+        <span class="field-label">{t("signUpName")}</span>
+        <input type="text" name="signup-name" autocomplete="name" maxLength={20} value={name} onInput={(event) => setName(event.currentTarget.value)} />
+      </label>
+      <label class="field">
+        <span class="field-label">{t("signUpPhone")}</span>
+        <input type="tel" name="signup-phone" autocomplete="tel" inputMode="tel" maxLength={24} value={phone} onInput={(event) => setPhone(event.currentTarget.value)} />
+      </label>
+      <label class="field">
+        <span class="field-label">{t("signUpCity")}</span>
+        <input type="text" name="signup-city" autocomplete="address-level2" maxLength={40} value={city} onInput={(event) => setCity(event.currentTarget.value)} />
+      </label>
+      <fieldset class="choices">
+        <legend class="field-label">{t("signUpGender")}</legend>
+        {GENDERS.map(([value, words]) => (
+          <label key={value} class="choice">
+            <input type="radio" name="signup-gender" checked={gender === value} onChange={() => setGender(value)} />
+            <span class="choice-what">
+              <strong>{t(words)}</strong>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <label class="choice choice-tick">
+        <input type="checkbox" name="signup-adult" checked={adult} onChange={(event) => setAdult(event.currentTarget.checked)} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+        <span class="choice-what">
+          <strong>{t("signUpAdult")}</strong>
+        </span>
+      </label>
+      {problem && (
+        <p class="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <button type="submit" class="btn btn-primary" disabled={busy}>
+        {busy ? t("signUpBusy") : t("signUpGo")}
+      </button>
+      <p class="hint">{t("signUpLater")}</p>
     </form>
   );
 }

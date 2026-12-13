@@ -2,7 +2,7 @@
 // what came in and was left; then where it went, what was unlike the usual, its days, how its budgets ended and what is
 // paid on a schedule. Read-only, like the overview and the year report it sits beside: reading it changes nothing.
 // Vault lifetime follows the year report.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import type { SharePick } from "../../../src/app/transactions";
 import { reviewable, reviewOf, type Change, type MonthReview } from "../../../src/app/review";
@@ -178,7 +178,7 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
         ) : (
           <ul class="review-changes">
             {r.changes.map((c) => (
-              <ChangeTold key={c.category} c={c} month={monthName(month)} categoryText={categoryText} />
+              <ChangeTold key={c.category} c={c} month={monthName(month)} categoryText={categoryText} open={spent ? () => spent({ month, currency: c.currency, category: c.category }) : undefined} />
             ))}
           </ul>
         )}
@@ -230,11 +230,11 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
 }
 
 /** What was unlike the usual in one category: its swatch and how far off, the two amounts as bars, and in words. */
-function ChangeTold({ c, month, categoryText }: { c: Change; month: string; categoryText: (id: string | null) => string }) {
+function ChangeTold({ c, month, categoryText, open }: { c: Change; month: string; categoryText: (id: string | null) => string; open?: () => void }) {
+  const hint = useId();
   const n = c.usual === 0 ? 0 : Math.round((Math.abs(c.now - c.usual) / c.usual) * 100);
   const amount = (v: number): string => amountText(v, c.currency);
-  return (
-    <li class={`insight insight-${c.kind}`}>
+  const words = <>
       <div class="insight-top">
         <Swatch category={c.category} />
         <strong class={`insight-figure ${c.kind === "rise" ? "is-up" : "is-down"}`} aria-hidden="true">
@@ -244,6 +244,13 @@ function ChangeTold({ c, month, categoryText }: { c: Change; month: string; cate
       </div>
       <Pair a={c.now} b={c.usual} aName={month} bName={t("insightUsual")} tone={`is-${c.kind}`} />
       <p>{t(c.kind === "rise" ? "reviewRise" : "reviewFall", { category: categoryText(c.category), now: amount(c.now), usual: amount(c.usual), n })}</p>
-    </li>
-  );
+  </>;
+  return <li class={`insight insight-${c.kind}`}>
+    {open ? <>
+      <span id={hint} class="sr-only">{t("spendOpenHint")}</span>
+      <button type="button" class="share-pick insight-pick" onClick={open} aria-describedby={hint}>
+        {words}<span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+      </button>
+    </> : words}
+  </li>;
 }

@@ -279,6 +279,34 @@ export function session(): string {
   }
 }
 
+/**
+ * Where the site's own sign-in answers (the rooms server, site/worker: a code by email, then the
+ * code checked; and a sign-in kept in its cookie). The site asks it at rooms.changle.ca; changle.ca's
+ * own /api is the site's pages, which say no to a POST. On a test server (127.0.0.1) a page asks its
+ * own address, where the tests answer for the site.
+ */
+export const accountServer = (): string => (/(^|\.)changle\.ca$/.test(location.hostname) ? "https://rooms.changle.ca" : "");
+
+/**
+ * No sign-in on this phone: Safari wipes a site's storage after a week away. The rooms server keeps
+ * the sign-in in a cookie of its own too (site/worker/index.ts, `cs`), and gives it back, as the
+ * site's pages ask it to (site/src/account/AccountContext.tsx), so a merchant signed in at changle.ca
+ * needn't ask for a code again. Asked once as a merchant's page opens, for three seconds at most.
+ */
+export async function restoreSession(): Promise<void> {
+  const server = accountServer();
+  if (session() || !server) return;
+  try {
+    const got = await Promise.race([
+      fetch(`${server}/api/auth/restore`, { method: "POST", credentials: "include", cache: "no-store" }).then((res) => (res.status === 200 ? (res.json() as Promise<{ token?: unknown }>) : null)),
+      new Promise<null>((done) => setTimeout(() => done(null), 3000)),
+    ]);
+    if (got && typeof got.token === "string" && /^[A-Za-z0-9_-]{20,80}$/.test(got.token) && !session()) localStorage.setItem("changle.session", got.token);
+  } catch {
+    // (offline, or no storage: signed out, as it was)
+  }
+}
+
 async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; kept?: () => void } = {}): Promise<T> {
   let res: Response;
   try {

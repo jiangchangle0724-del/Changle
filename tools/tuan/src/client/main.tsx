@@ -9,7 +9,7 @@
 import { render, type VNode } from "preact";
 import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
-import { noteEntry } from "./api";
+import { noteEntry, restoreSession } from "./api";
 import { t } from "./i18n";
 import { Home, NotFound } from "./ui/Home";
 import { OfferView } from "./ui/Offer";
@@ -118,6 +118,7 @@ function later(load: () => Promise<VNode>): void {
       ),
   );
 }
-if (parts[0] === "my") later(() => import("./my").then(({ MyPage }) => <MyPage parts={parts} query={query} />));
+// (a merchant's page: the sign-in the site keeps in its cookie, if this phone lost its own, comes back as it loads)
+if (parts[0] === "my") later(() => Promise.all([import("./my"), restoreSession()]).then(([{ MyPage }]) => <MyPage parts={parts} query={query} />));
 else if (parts.length === 1 && parts[0] === "sell") later(() => import("./ui/Sell").then(({ Sell }) => <Sell />));
 else render(<Page />, root);

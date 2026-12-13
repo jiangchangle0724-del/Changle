@@ -34,15 +34,18 @@ interface StampsTyped {
   need: number;
   off: string;
   min: string;
+  /** the least an order's goods come to, to count (blank: any order) */
+  each: string;
 }
 const STAMP_NEEDS = [2, 3, 4, 5, 6, 8, 10];
-const stampsTyped = (terms: StampTerms | null): StampsTyped => ({ on: terms !== null, need: terms?.need ?? 5, off: terms ? centsText(terms.off) : "5", min: terms?.min ? centsText(terms.min) : "" });
+const stampsTyped = (terms: StampTerms | null): StampsTyped => ({ on: terms !== null, need: terms?.need ?? 5, off: terms ? centsText(terms.off) : "5", min: terms?.min ? centsText(terms.min) : "", each: terms?.each ? centsText(terms.each) : "" });
 /** The terms typed, or "bad" where they don't hold (a coupon takes something off, less than its minimum). */
 function stampsOf(typed: StampsTyped): StampTerms | null | "bad" {
   if (!typed.on) return null;
   const off = cents(typed.off);
   const min = typed.min.trim() ? cents(typed.min) : 0;
-  return off !== null && min !== null && off > 0 && (min === 0 || min > off) ? { need: typed.need, off, min } : "bad";
+  const each = typed.each.trim() ? cents(typed.each) : 0;
+  return off !== null && min !== null && each !== null && off > 0 && (min === 0 || min > off) ? { need: typed.need, off, min, ...(each > 0 ? { each } : {}) } : "bad";
 }
 
 /** 邀请有礼 as the page holds it: on or not, the coupon's amounts as typed, and how long it's good for. */
@@ -569,6 +572,11 @@ function StampsPanel({ name, typed, onChange }: { name: string; typed: StampsTyp
               <input type="text" name="stamps-off" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.off} aria-invalid={terms === "bad" && !(cents(typed.off) ?? 0) ? "true" : undefined} onInput={(event) => onChange({ off: event.currentTarget.value })} />
             </label>
           </div>
+          <label class="field">
+            <span class="field-label">{t("shopStampsEach")}</span>
+            <input type="text" name="stamps-each" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.each} aria-invalid={terms === "bad" && typed.each.trim() !== "" && cents(typed.each) === null ? "true" : undefined} onInput={(event) => onChange({ each: event.currentTarget.value })} />
+            <span class="hint">{t("shopStampsEachHint")}</span>
+          </label>
           <label class="field">
             <span class="field-label">{t("shopStampsMin")}</span>
             <input type="text" name="stamps-min" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.min} onInput={(event) => onChange({ min: event.currentTarget.value })} />

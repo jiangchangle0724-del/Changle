@@ -9,7 +9,10 @@ import type { PosterParts } from "./poster";
 import { PosterPicture } from "./PosterView";
 import { shopLine, shopParts } from "./ShopPoster";
 
-const words = (): XhsWords => ({
+/** A shop's page as words to type (a post's picture and text carry no link and no code): Steve, 2026-12-13. */
+export const addressOf = (slug: string): string => `changle.ca/tuan/s/${slug}`;
+
+export const xhsWords = (): XhsWords => ({
   buyTitle: (shop, title) => t("xhsBuyTitle", { shop, title }),
   shopTitle: (city, kind, shop) => city ? t("xhsShopTitle", { city, kind, shop }) : t("xhsShopTitleNoCity", { kind, shop }),
   kindWord,
@@ -20,7 +23,7 @@ const words = (): XhsWords => ({
   pickup: (places) => places ? t("xhsPickup", { places }) : t("xhsPickupSome"),
   delivery: t("xhsDelivery"),
   post: t("xhsPost"),
-  find: (name) => t("xhsFind", { name }),
+  find: (_shop, address) => t("xhsFind", { address }),
   and: t("chainAnd"),
   ways: t("xhsWays"),
   city: {
@@ -92,11 +95,12 @@ export function XhsSheet({ slug, group, onClose }: { slug: string; group?: Group
 
 function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterParts }) {
   const { shop } = page;
-  const [post, setPost] = useState(() => {
+  const [post] = useState(() => {
     const places = "store" in page ? page.store : page;
     const rules = places?.rules ?? [];
     return xhsPost({
       shop: shop.name,
+      address: addressOf(shop.slug),
       kind: shop.kind,
       title: "offer" in page ? page.offer.title : null,
       line: shop.tagline || firstSentence(shopLine(shop)),
@@ -105,7 +109,7 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       pickup: places?.points.map((point) => point.name + " " + point.address) ?? [],
       delivery: rules.filter((rule) => rule.kind === "area").map((rule) => rule.label),
       posts: rules.some((rule) => rule.kind === "post"),
-    }, words());
+    }, xhsWords());
   });
   const link = new URL(parts.link);
   link.searchParams.set("from", "xhs");
@@ -116,7 +120,8 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       ...parts,
       code: false,
       more: (n) => t("xhsMore", { n }),
-      find: t("xhsFind", { name: xhsText(shop.name) }),
+      find: t("posterOpen"),
+      address: addressOf(shop.slug),
       shop: xhsText(parts.shop),
       title: xhsText(parts.title),
       closes: xhsText(parts.closes),
@@ -128,6 +133,16 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
   return (
     <div class="stack">
       <PosterPicture name={parts.title} draw={draw} />
+      <XhsFields initial={post} />
+      <CopyButton label={t("copyLink")} text={link.href} icon={<IconLink />} />
+    </div>
+  );
+}
+
+export function XhsFields({ initial }: { initial: { title: string; body: string } }) {
+  const [post, setPost] = useState(initial);
+  return (
+    <>
       <label class="field">
         <span class="field-label xhs-label">{t("xhsTitleLabel")}<span aria-hidden="true">{[...post.title].length}/{XHS_TITLE_MAX}</span></span>
         <input type="text" maxLength={XHS_TITLE_MAX} value={post.title} onInput={(e) => setPost({ ...post, title: e.currentTarget.value })} />
@@ -139,7 +154,6 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       </label>
       <CopyButton label={t("xhsCopyBody")} text={post.body} />
       <p class="hint">{t("xhsHint")}</p>
-      <CopyButton label={t("copyLink")} text={link.href} icon={<IconLink />} />
-    </div>
+    </>
   );
 }

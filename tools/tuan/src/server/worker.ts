@@ -10,6 +10,7 @@
 //   /tuan/sitemap.xml                         the shops search engines may list, and the 开店 page (the site's robots.txt points here)
 //   /tuan/o/<code>                            an order
 //   /tuan/my/apply                            asking to open a shop, a step at a time (src/client/ui/Apply.tsx)
+//   /tuan/my/owner/weekly                     the weekly Xiaohongshu roundup for the site owner
 //   /tuan/my, /tuan/my/t/<id>                 a merchant's home (where an account without a shop asks for one, and the
 //                                             site's owner answers), and one group buy's orders and sheets
 //   /tuan/my/new/<shop>, /tuan/my/t/<id>/edit starting a group buy in a shop, and changing one
@@ -1790,13 +1791,14 @@ async function answerApplication(req: Request, env: Env, ctx: ExecutionContext |
  * The page itself: never kept by a phone, and nothing on it may run but the site's own files and
  * one thing of Cloudflare's: the visitor statistics it adds to every page of changle.ca (Web
  * Analytics, from static.cloudflareinsights.com, reporting to this site's own /cdn-cgi/rum or to
- * cloudflareinsights.com). An order's address holds its code, so no other site is told where a
- * visitor came from. Not for search engines, home aside: a group buy is for the people its link
+ * cloudflareinsights.com). It talks to one other address: the site's own sign-in at rooms.changle.ca,
+ * where a merchant signs in (src/client/ui/SignIn.tsx). An order's address holds its code, so no
+ * other site is told where a visitor came from. Not for search engines, home aside: a group buy is for the people its link
  * was sent to, an order for its buyer, and a merchant's pages for the merchant.
  */
 const PAGE_HEADERS: Record<string, string> = {
   "cache-control": "no-store",
-  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com https://rooms.changle.ca; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
   "x-robots-tag": "noindex, nofollow",
@@ -1928,6 +1930,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
     if (n === 3 && b === "owner" && parts[2] === "growth") return shell(env, url, null, 200);
+    if (n === 3 && b === "owner" && parts[2] === "weekly") return shell(env, url, null, 200);
     const group = b === "t" && OFFER_RE.test(parts[2] ?? "");
     // home; asking to open a shop; a group buy's orders; changing it; starting one in a shop; what a shop says about itself; its customers (顾客名单)
     if (n === 1 || (n === 2 && b === "apply") || (n === 3 && group) || (n === 4 && group && parts[3] === "edit") || (n === 3 && (b === "new" || b === "s") && SLUG_RE.test(parts[2])) || (n === 4 && b === "s" && SLUG_RE.test(parts[2]) && parts[3] === "customers")) return shell(env, url, null, 200);

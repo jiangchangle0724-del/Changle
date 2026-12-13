@@ -574,7 +574,7 @@ test("picking up: the buyer's pickup code opens their order on the merchant's pa
   await expect(buyer.locator(".pickup-code")).toHaveCount(0);
 });
 
-test("signing in right on the merchant's page: a code by email, a wrong one, then in; an email with no account yet goes to the site", async ({ browser, request }) => {
+test("signing in right on the merchant's page: a code by email, a wrong one, then in; an email with no account yet signs up right there", async ({ browser, request }) => {
   const { id } = await start(request);
   const page = await phone(browser);
   // the site's own sign-in (site/worker/hub.ts), as it answers: the code is said, as a test server does
@@ -602,21 +602,43 @@ test("signing in right on the merchant's page: a code by email, a wrong one, the
   await expect(page.locator(".hero h1")).toHaveText("本周大米团 · 周五到货");
   expect(await page.evaluate(() => localStorage.getItem("changle.session"))).toBe(SESSION.leader);
 
-  // an email that has no account yet: made at the site
+  // an email that has no account yet: made right here, with what the site's sign-up needs, then in
   const other = await phone(browser);
+  const signedUp: Record<string, unknown>[] = [];
   await other.route("**/api/auth/**", (route) => {
-    const body = route.request().postDataJSON() as Record<string, string>;
-    return route.request().url().endsWith("/code") ? route.fulfill({ json: { sent: true } }) : route.fulfill({ json: { ticket: "t".repeat(32), email: body.email } });
+    const path = new URL(route.request().url()).pathname;
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    if (path === "/api/auth/code") return route.fulfill({ json: { sent: true } });
+    if (path === "/api/auth/verify") return route.fulfill({ json: { ticket: "t".repeat(32), email: body.email } });
+    signedUp.push(body);
+    if (String(body.phone).replace(/\D/g, "").length < 7) return route.fulfill({ status: 400, json: { error: "phone" } });
+    return route.fulfill({ json: { token: SESSION.visitor, user: { id: "uvisitor" } } });
   });
   await other.goto("/tuan/my");
   await other.getByRole("textbox", { name: "邮箱" }).fill("new@example.com");
   await other.getByRole("button", { name: "发验证码" }).click();
   await other.getByRole("textbox", { name: "验证码" }).fill("123456");
   await other.getByRole("button", { name: "登录", exact: true }).click();
-  await expect(other.getByText("new@example.com 还没有 changle.ca 账号")).toBeVisible();
-  await expect(other.getByRole("link", { name: "去 changle.ca 登录", exact: true })).toHaveAttribute("href", "/login");
-  expect(await other.evaluate(() => localStorage.getItem("changle.session"))).toBeNull();
-  await fits(other, "signing in, no account yet");
+  await expect(other.getByText("new@example.com 还没有 changle.ca 账号。填这几项就注册好了，接着往下走。")).toBeVisible();
+  await fits(other, "signing up, no account yet");
+  // each of what it needs, said where it's missing
+  await other.getByRole("button", { name: "注册，接着往下走" }).click();
+  await expect(other.getByRole("alert")).toHaveText("写上你的名字。");
+  await other.getByRole("textbox", { name: "你的名字" }).fill("小周");
+  await other.getByRole("textbox", { name: "手机号" }).fill("604");
+  await other.getByRole("textbox", { name: "所在城市" }).fill("Richmond");
+  await other.getByRole("radio", { name: "不想说" }).check();
+  await other.getByRole("button", { name: "注册，接着往下走" }).click();
+  await expect(other.getByRole("alert")).toHaveText("需要年满 19 岁。");
+  await other.getByText("我已年满 19 岁").click();
+  await other.getByRole("button", { name: "注册，接着往下走" }).click();
+  await expect(other.getByRole("alert")).toHaveText("手机号不对。");
+  await other.getByRole("textbox", { name: "手机号" }).fill("604 555 0177");
+  await other.getByRole("button", { name: "注册，接着往下走" }).click();
+  // in: the site's sign-up got its ticket and what was typed, and the session is kept where the site keeps it
+  await expect.poll(() => other.evaluate(() => localStorage.getItem("changle.session"))).toBe(SESSION.visitor);
+  expect(signedUp.at(-1)).toMatchObject({ ticket: "t".repeat(32), name: "小周", phone: "604 555 0177", city: "Richmond", gender: "private", adult: true, bio: "" });
+  expect(signedUp.at(-1)?.ac).toEqual(expect.any(Number));
 });
 
 test("sending a group buy on: the 接龙 text for a group chat, and a poster with a code to scan", async ({ browser, request, baseURL }) => {
@@ -667,7 +689,9 @@ test("发小红书: edit and copy a group buy's post, then make one for the shop
   expect(Array.from(await title.inputValue()).length).toBeLessThanOrEqual(20);
   const text = await body.inputValue();
   for (const word of ["五常大米", "温哥华", "本拿比", "#温村好物"]) expect(text).toContain(word);
-  expect(text).not.toMatch(/下单后发具体门牌|温哥华西区|http|rice-test|pay@example/);
+  // (the shop's own address as words to type, once: searching 温村好物 found nothing, Steve 2026-12-13)
+  expect(text).toContain(`浏览器打开 changle.ca/tuan/s/${slug} 就能下单`);
+  expect(text.replace(`changle.ca/tuan/s/${slug}`, "")).not.toMatch(/下单后发具体门牌|温哥华西区|http|changle\.ca|rice-test|pay@example/);
   await fits(page, "a group buy's Xiaohongshu post");
 
   await sheet.getByRole("button", { name: "复制标题" }).click();
@@ -1107,7 +1131,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asker.getByRole("heading", { name: "这个账号已经有店了。" })).toBeVisible();
 });
 
-test("asking for a shop signed out: every step filled in first, then signing in where it's sent, and it's sent", async ({ browser, browserName }) => {
+test("asking for a shop signed out: signing in comes first, then every step, and it's sent", async ({ browser, browserName }) => {
   const session = browserName === "webkit" ? SESSION.asker6 : SESSION.asker5;
   const email = browserName === "webkit" ? "asker6@example.com" : "asker5@example.com";
   const slug = `out-${word()}`;
@@ -1121,6 +1145,15 @@ test("asking for a shop signed out: every step filled in first, then signing in 
   });
   await page.goto("/tuan/my");
   await page.getByRole("link", { name: /还没有店？/ }).click();
+  // signing in comes first: no step to fill in before it
+  await expect(page.getByRole("heading", { name: "先登录" })).toBeVisible();
+  await expect(page.locator(".kind-tiles")).toHaveCount(0);
+  await fits(page, "asking for a shop: signing in first");
+  await page.getByRole("textbox", { name: "邮箱" }).fill(email);
+  await page.getByRole("button", { name: "发验证码" }).click();
+  await page.getByRole("textbox", { name: "验证码" }).fill("424242");
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  // then the steps
   await page.getByRole("button", { name: "烘焙甜点" }).click();
   await page.locator('[name="shopname"]').fill("周末烘焙");
   await page.locator('[name="slug"]').fill(slug);
@@ -1128,14 +1161,6 @@ test("asking for a shop signed out: every step filled in first, then signing in 
   await page.getByRole("button", { name: "跳过" }).click();
   await page.getByText("我确认：我有所卖食品需要的许可", { exact: false }).click();
   await page.getByRole("button", { name: "提交申请" }).click();
-  // signing in comes last, right here
-  await expect(page.getByText("最后，用 changle.ca 的账号登录，就交上去了。")).toBeVisible();
-  await expect(page.getByRole("button", { name: "提交申请" })).toHaveCount(0);
-  await fits(page, "asking for a shop: signing in to send it");
-  await page.getByRole("textbox", { name: "邮箱" }).fill(email);
-  await page.getByRole("button", { name: "发验证码" }).click();
-  await page.getByRole("textbox", { name: "验证码" }).fill("424242");
-  await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
   await expect(page.getByText(`站长看过以后，结果会发到 ${email}。`)).toBeVisible();
   await page.getByRole("link", { name: "我的团" }).click();
@@ -1932,11 +1957,19 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
   await page.getByRole("link", { name: "看全站增长" }).click();
   await expect(page.getByRole("heading", { name: "站长 · 增长" })).toBeVisible();
   await expect(page.locator(".rep-total")).toHaveText(/^[1-9]\d*$/);
-  await expect(page.getByText("这 12 周")).toBeVisible();
+  await expect(page.getByText("这 12 周", { exact: true })).toBeVisible();
   await expect(page.getByText("订单从哪来", { exact: true })).toBeVisible();
   await expect(page.getByText("扫海报", { exact: true })).toBeVisible();
+  const funnel = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "开店", exact: true }) });
+  for (const label of ["申请", "开了店", "卖出第一单"]) {
+    await expect(funnel.getByText(label, { exact: true })).toBeVisible();
+  }
+  await expect(funnel.getByText(/^这 12 周：申请 \d+ 家，开了 \d+ 家，卖出第一单 \d+ 家$/)).toBeVisible();
   await fits(page, "owner growth by week");
+  await funnel.evaluate(panel => panel.scrollIntoView({ block: "center" }));
+  await test.info().attach("开店", { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
   await page.getByRole("button", { name: "按月" }).click();
-  await expect(page.getByText("这 12 个月")).toBeVisible();
+  await expect(page.getByText("这 12 个月", { exact: true })).toBeVisible();
+  await expect(funnel.getByText(/^这 12 个月：申请/)).toBeVisible();
   await fits(page, "owner growth by month");
 });
