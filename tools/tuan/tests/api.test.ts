@@ -2402,7 +2402,9 @@ describe("who may do what", () => {
   });
 
   it("shows a merchant their shops and group buys, with what's come in", async () => {
+    const before = Date.now();
     const at = await start();
+    const after = Date.now();
     await place(at, [["五常大米", 2000]]);
     const code = (await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0177" })).data.order.code;
     await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0188" });
@@ -2412,8 +2414,13 @@ describe("who may do what", () => {
     const home = (await get<MyHome>("/my", { session: SESSION.leader })).data;
     expect(home.me).toEqual({ name: "团长", email: "leader@example.com", owner: false });
     const shop = home.shops.find((s) => s.slug === at.slug)!;
-    expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live" });
+    expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live", listed: true });
+    expect(shop.since).toBeGreaterThanOrEqual(before);
+    expect(shop.since).toBeLessThanOrEqual(after);
     expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), opensAt: null, orders: 2, fresh: 2, issues: 0, total: 7600 + 1350 }]);
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    expect(said(await post(`/my/shops/${at.slug}`, { ...mine.shop, listed: false }, { session: SESSION.leader }))).toBe("ok");
+    expect((await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((s) => s.slug === at.slug)?.listed).toBe(false);
 
     // someone with an account and no shop here sees none of it
     expect((await get<MyHome>("/my", { session: SESSION.visitor })).data.shops.some((s) => s.slug === at.slug)).toBe(false);
