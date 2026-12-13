@@ -22,6 +22,7 @@ import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
 import { IconBox, IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
+import { XhsButton, XhsSheet } from "./XhsSheet";
 import { Cheer, cheerDue } from "./Cheer";
 import { GiftSheet } from "./Gifts";
 import { OwnerPanel } from "./Owner";
@@ -522,6 +523,7 @@ function Boost({ shop, now, onShare }: { shop: MyShop; now: number; onShare: () 
 
 function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void; onCheer: () => void }) {
   const [poster, setPoster] = useState(false);
+  const [xhs, setXhs] = useState(false);
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
@@ -584,6 +586,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
               <span>{t("shopPoster")}</span>
             </button>
           )}
+          {shop.status !== "pending" && <XhsButton onClick={() => setXhs(true)} />}
         </div>
       )}
       {/* what buyers say: its stars, how many wait for an answer; the way to answer them */}
@@ -635,6 +638,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
           <IconNext size={16} />
         </a>
       )}
+      {xhs && <XhsSheet slug={shop.slug} onClose={() => setXhs(false)} />}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {cheer && (
         <Cheer

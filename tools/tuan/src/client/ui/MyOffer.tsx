@@ -27,8 +27,10 @@ import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
+import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
 import { offerState, onReturn, shutOut, stateLine, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
 import { ding, DingRow, useSoundReady } from "./ding";
@@ -65,6 +67,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   /** in WeChat, which can't save a file: where to export it instead */
   const [elsewhere, setElsewhere] = useState(false);
   const [poster, setPoster] = useState(false);
+  const [xhs, setXhs] = useState(false);
   const [arriving, setArriving] = useState(false);
   // at the pickup point: what was typed or scanned (a buyer's pickup code opens this page with ?pick=<code>), or null
   const [picking, setPicking] = useState<string | null>(() => {
@@ -426,6 +429,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t("posterButton")}</span>
             </button>
           )}
+          {shared && <XhsButton onClick={() => setXhs(true)} />}
           {shared && (
             <a class="act" href={`${BASE}/t/${offer.id}`}>
               <IconEye />
@@ -836,11 +840,16 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 <IconPoster />
                 <span>{t("posterButton")}</span>
               </button>
+              <XhsButton onClick={() => {
+                setSendOn(false);
+                setXhs(true);
+              }} />
               <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />
             </div>
           </div>
         </Sheet>
       )}
+      {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: offerParts(page, link) }} onClose={() => setXhs(false)} />}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
       {picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
       {/* 订单批量操作: how many picked, and what to do with them together */}
@@ -971,6 +980,21 @@ const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offe
  * the first four goods that can still be had, and a code that opens the link. In WeChat it's saved
  * or sent by pressing and holding it; elsewhere also by a button.
  */
+function offerParts(page: MyOfferPage, link: string): PosterParts {
+  const open = page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
+  return {
+    shop: page.shop.name,
+    title: page.offer.title,
+    // (定时开团: while it's still to open, the poster says when that is)
+    closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
+    items: open.map((item) => ({ name: fullName(item), price: `${money(item.price)} / ${unitName(item.unit)}`, photo: item.photo })),
+    more: (n) => t("posterMore", { n }),
+    link,
+    scan: t("posterScan"),
+    brand: t("posterBrand"),
+  };
+}
+
 function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string; onClose: () => void }) {
   return (
     <PosterView
@@ -978,18 +1002,7 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
       onClose={onClose}
       draw={async () => {
         const { drawPoster } = await import("./poster");
-        const open = page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
-        return drawPoster({
-          shop: page.shop.name,
-          title: page.offer.title,
-          // (定时开团: while it's still to open, the poster says when that is)
-          closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
-          items: open.map((item) => ({ name: fullName(item), price: `${money(item.price)} / ${unitName(item.unit)}`, photo: item.photo })),
-          more: (n) => t("posterMore", { n }),
-          link,
-          scan: t("posterScan"),
-          brand: t("posterBrand"),
-        });
+        return drawPoster(offerParts(page, link));
       }}
     />
   );
