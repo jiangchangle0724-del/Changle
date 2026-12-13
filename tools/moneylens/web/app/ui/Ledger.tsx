@@ -4,7 +4,7 @@
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
-import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
+import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type SharePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -38,12 +38,19 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
   | { kind: "learned"; id: string; was: string | null; now: string; rule: Rule; filed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
-/** `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). */
-export function Ledger({ vault, account, card = null, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
+/**
+ * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
+ * "where the money went" (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
+ */
+export function Ledger({ vault, account, card = null, share = null, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: SharePick | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
   const [filter, setFilter] = useState<string>(account ?? "");
+  /** one category's spending in a month, the only lines shown, until the person asks for all of them */
+  const [only, setOnly] = useState<SharePick | null>(share);
+  /** the lines filed elsewhere while only those were shown: they stay in the list (`listed`, `keep`) */
+  const [moved, setMoved] = useState<ReadonlySet<string>>(() => new Set());
   /** the name of the account the last one was put into (`AccountTools`), said until the person does something else */
   const [joined, setJoined] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -134,7 +141,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
   // (the names the person gave are shown as written; the dictionary's in the page's language)
   const own = new Set(book.aliases.map((a) => a.name));
   const held = accounts(store);
-  const asked = { ...(filter ? { account: filter } : {}), search };
+  const asked = { ...(filter ? { account: filter } : {}), search, ...(only ? { share: only, keep: moved } : {}) };
   const first = listed(store, { ...asked, most });
   const shown = first.total > most && first.total - most <= SPILL ? listed(store, { ...asked, most: first.total }) : first;
   const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search)) : duplicates;
@@ -143,6 +150,11 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
   const categoryText = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
+  };
+  // (a line filed elsewhere while one category is shown stays where the person is looking)
+  const made = (next: Undo): void => {
+    if (only && (next.kind === "choice" || next.kind === "learned" || next.kind === "unpaired")) setMoved((was) => new Set(was).add(next.id));
+    setUndo(next);
   };
   const did = (outcome: { ok: true } | { ok: false; why: string }): boolean => {
     setFailed(outcome.ok ? null : outcome.why);
@@ -175,6 +187,12 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       {head}
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+      {only && <section class="panel ledger-only" aria-labelledby="ledger-only">
+        <h2 class="sub ledger-only-head" id="ledger-only"><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></h2>
+        <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
+        <p class="hint">{t("ledgerShareHint")}</p>
+        <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null))}>{t("ledgerShareAll")}</button>
+      </section>}
       <div class="ledger-filters">
       <div class="field">
         <label class="field-label sr-only" for="ledger-account">
@@ -215,9 +233,9 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
         setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
       <p class="hint" id="ledger-count" role="status">
-        {shown.total === 0 ? t(search ? "ledgerNoMatch" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
+        {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "ledgerShareNone" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
       </p>
-      {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
+      {!only && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {undo && (
         <div class="row">
@@ -247,7 +265,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
           )}
         </div>
       )}
-      {copies.length > 0 && <div class="panel">
+      {!only && copies.length > 0 && <div class="panel">
         <Note tone="warn">{t("ledgerTwice", { n: copies.length })}</Note>
         <div class="row">
           <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeTwice} onClick={() => setSeeTwice(!seeTwice)}>{t("ledgerSeeTwice")}</button>
@@ -258,7 +276,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
         </div>
         {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
       </div>}
-      {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={setUndo} /></ul>}
+      {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={made} /></ul>}
       {months.map(({ month, days, count }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub month-head" id={`month-${month}`}>
@@ -287,7 +305,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
                       store={store}
                       own={own}
                       did={did}
-                      made={setUndo}
+                      made={made}
                     />
                   ))}
                 </ul>
