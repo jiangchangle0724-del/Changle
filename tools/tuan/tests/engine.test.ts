@@ -416,7 +416,7 @@ describe("starting a group buy", () => {
     expect(item({ name: " " })).toBe("item 1");
     expect(item({ price: 16.99 })).toBe("item 1");
     expect(item({ price: -1 })).toBe("item 1");
-    expect(item({ unit: "kg" })).toBe("item 1");
+    expect(item({ unit: "mg" })).toBe("item 1");
     expect(item({ unit: "bag", step: 500 })).toBe("item 1"); // half a bag
     expect(item({ unit: "lb", step: 250 })).toBe("ok");
     expect(item({ unit: "lb", step: 100 })).toBe("item 1");

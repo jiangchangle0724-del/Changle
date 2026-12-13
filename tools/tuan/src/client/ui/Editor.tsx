@@ -19,7 +19,7 @@ import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
-import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
+import { fullName, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
@@ -135,6 +135,8 @@ export function cents(text: string): number | null {
   return value <= MONEY_MAX ? value : null;
 }
 export const centsText = (value: number): string => (value % 100 === 0 ? String(value / 100) : (value / 100).toFixed(2));
+const WEIGHT_LABEL: Record<WeightUnit, Key> = { lb: "unitLb", kg: "unitKg", g: "unitG", oz: "unitOz" };
+
 /** "2", "1.5": thousandths of the unit. Null when it isn't an amount. */
 function amount(text: string): number | null {
   const m = /^(\d{1,6})(?:\.(\d{1,3}))?$/.exec(text.trim().replace(",", "."));
@@ -500,11 +502,11 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
     multi: multiKey(was?.multi ?? null),
     unit: was?.unit ?? ("each" as Unit),
-    step: was && weighed(was.unit) ? was.step : 500,
-    least: was && weighed(was.unit) && was.least !== was.step ? amountText(was.least) : "",
-    stock: was?.stock == null ? "" : amountText(was.stock),
-    perBuyer: was?.perBuyer == null ? "" : amountText(was.perBuyer),
-    case: was?.case == null ? "" : amountText(was.case),
+    step: was && weighed(was.unit) ? was.step : WEIGHED_STEPS.lb[0],
+    least: was && weighed(was.unit) && was.least !== was.step ? quantity(was.unit, was.least) : "",
+    stock: was?.stock == null ? "" : quantity(was.unit, was.stock),
+    perBuyer: was?.perBuyer == null ? "" : quantity(was.unit, was.perBuyer),
+    case: was?.case == null ? "" : quantity(was.unit, was.case),
     allergens: was?.allergens ?? "",
   }));
   // asked for the next option while this one has none: it needs one first
@@ -512,7 +514,15 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const [tried, setTried] = useState(false);
   const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
 
-  const byWeight = weighed(typed.unit);
+  const unit = typed.unit;
+  const byWeight = weighed(unit);
+  const chooseUnit = (next: Unit) => set({ unit: next, step: weighed(next) ? WEIGHED_STEPS[next][0] : MILLI, least: "" });
+  const readAmount = (text: string) => {
+    const value = amount(text);
+    if (value === null || !byWeight) return value;
+    const qty = (value * WEIGHTS[unit].scale) / MILLI;
+    return Number.isInteger(qty) ? qty : null;
+  };
   const step = byWeight ? typed.step : MILLI;
   const sold = item?.sold ?? 0;
   const price = cents(typed.price);
@@ -523,11 +533,11 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const saleFrom = fromField(typed.saleFrom);
   const saleUntil = fromField(typed.saleUntil);
   // counted things come one at a time; a counted item that was made needing more keeps that
-  const least = byWeight ? (typed.least.trim() ? amount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
-  const stock = typed.stock.trim() ? amount(typed.stock) : null;
-  const perBuyer = typed.perBuyer.trim() ? amount(typed.perBuyer) : null;
-  const size = typed.case.trim() ? amount(typed.case) : null;
-  const inSteps = t(byWeight ? "editErrSteps" : "editErrWhole", { step: amountText(step) });
+  const least = byWeight ? (typed.least.trim() ? readAmount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
+  const stock = typed.stock.trim() ? readAmount(typed.stock) : null;
+  const perBuyer = typed.perBuyer.trim() ? readAmount(typed.perBuyer) : null;
+  const size = typed.case.trim() ? readAmount(typed.case) : null;
+  const inSteps = t(byWeight ? "editErrSteps" : "editErrWhole", { step: quantity(unit, step) });
   const wrong = {
     name: typed.name.trim() ? null : tried ? t("editErrName") : "",
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
@@ -535,7 +545,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     salePrice: !selling ? null : salePrice === null || salePrice < 1 ? t("editErrPrice") : price !== null && salePrice >= price ? t("editErrSale") : null,
     saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= Date.now() ? t("editErrSalePast") : null,
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
-    stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: amountText(sold) }) : null,
+    stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: quantity(unit, sold) }) : null,
     perBuyer: !typed.perBuyer.trim() ? null : perBuyer === null || perBuyer > QTY_MAX || perBuyer % step !== 0 ? inSteps : least !== null && perBuyer < least ? t("editErrPerBuyerLow") : null,
     case: !typed.case.trim() ? null : size === null || size > STOCK_MAX || size % step !== 0 ? inSteps : size <= step ? t("editErrCaseSmall") : null,
   };
@@ -562,7 +572,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
 
   return (
     <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={done} />}>
-      {item?.used && <p class="hint">{t("editUsedItem", { sold: amountText(sold) })}</p>}
+      {item?.used && <p class="hint">{t("editUsedItem", { sold: quantity(unit, sold) })}</p>}
       <PhotoField slug={slug} photo={photo} onChange={setPhoto} />
       {/* its other pictures: buyers swipe through them all in its details */}
       {photo && (
@@ -578,7 +588,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       <Field label={t("editVariant")} problem={noOption && !typed.variant.trim() ? t("editErrVariant") : null} hint={t("editVariantHint")}>
         <input type="text" name="item-variant" maxLength={VARIANT_MAX} autocomplete="off" data-autofocus={from ? "" : undefined} value={typed.variant} aria-invalid={noOption && !typed.variant.trim() ? "true" : undefined} onInput={(event) => set({ variant: event.currentTarget.value })} />
       </Field>
-      <Field label={t("editPrice")} problem={wrong.price}>
+      <Field label={byWeight ? t("pricePer", { per: unit === "g" ? `100 ${unitName(unit)}` : unitName(unit) }) : t("editPrice")} problem={wrong.price}>
         <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
       </Field>
       {/* its price before (划线价): buyers see it struck through, and what they save */}
@@ -613,14 +623,26 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
         </>
       )}
       <Field label={t("editUnit")} hint={byWeight ? t("editUnitWeighed") : undefined}>
-        <select name="item-unit" value={typed.unit} disabled={item?.used} onChange={(event) => set({ unit: event.currentTarget.value as Unit })}>
-          {UNITS.map((unit) => (
+        <select name="item-unit" value={byWeight ? "weight" : unit} disabled={item?.used} onChange={(event) => chooseUnit(event.currentTarget.value === "weight" ? "lb" : event.currentTarget.value as Unit)}>
+          {UNITS.filter((one) => !weighed(one)).map((unit) => (
             <option key={unit} value={unit}>
               {soldBy(unit)}
             </option>
           ))}
+          <option value="weight">{t("weight")}</option>
         </select>
       </Field>
+      {byWeight && (
+        <fieldset class="choices" disabled={item?.used}>
+          <legend class="field-label">{t("weightUnit")}</legend>
+          {UNITS.filter(weighed).map((one) => (
+            <label class="choice" key={one}>
+              <input type="radio" name="weight-unit" value={one} checked={unit === one} onChange={() => chooseUnit(one)} />
+              <span>{t(WEIGHT_LABEL[one])}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {/* 多件优惠: whole things only; buyers see it on the good and in the cart, and it comes off by itself */}
       {!byWeight && (
         <Field label={t("editMulti")} hint={t("editMultiHint")}>
@@ -638,17 +660,17 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       {byWeight && (
         <Field label={t("editStep")}>
           <select name="item-step" value={String(typed.step)} onChange={(event) => set({ step: Number(event.currentTarget.value) })}>
-            {WEIGHED_STEPS.map((one) => (
+            {WEIGHED_STEPS[unit].map((one) => (
               <option key={one} value={String(one)}>
-                {amountText(one)} lb
+                {quantity(unit, one)} {unit}
               </option>
             ))}
           </select>
         </Field>
       )}
       {byWeight && (
-        <Field label={t("editLeast")} problem={wrong.least} hint={t("editOptional")}>
-          <input type="text" name="item-least" inputMode="decimal" maxLength={7} autocomplete="off" placeholder={amountText(step)} value={typed.least} aria-invalid={wrong.least ? "true" : undefined} onInput={(event) => set({ least: event.currentTarget.value })} />
+        <Field label={t("editLeast", { unit })} problem={wrong.least} hint={t("editOptional")}>
+          <input type="text" name="item-least" inputMode="decimal" maxLength={7} autocomplete="off" placeholder={quantity(unit, step)} value={typed.least} aria-invalid={wrong.least ? "true" : undefined} onInput={(event) => set({ least: event.currentTarget.value })} />
         </Field>
       )}
       <Field label={t("editSection")} hint={t("editSectionHint")}>

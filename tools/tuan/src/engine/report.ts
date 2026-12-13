@@ -1,6 +1,5 @@
-import { amountText } from "./money";
 import { vancouverDay, vancouverTime } from "./time";
-import type { How, Unit } from "./types";
+import { quantity, type How, type Unit } from "./types";
 
 export type ReportBy = "day" | "week" | "month";
 /** How many periods a report shows: 30 days, 12 weeks, 12 months. The one now is the last. */
@@ -142,6 +141,6 @@ export function periodsCsv(report: Report, words: ReportWords): string {
 
 export function goodsCsv(goods: readonly ReportGood[], words: ReportWords): string {
   return csv(words.goods, goods.map(good => [
-    text(good.name), words.unit[good.unit], amountText(good.qty), String(good.orders), money(good.amount),
+    text(good.name), words.unit[good.unit], quantity(good.unit, good.qty), String(good.orders), money(good.amount),
   ]));
 }

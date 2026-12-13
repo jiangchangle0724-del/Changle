@@ -1,7 +1,7 @@
 // The words of the merchant's pages, in Chinese and in English. They come with those pages, in
 // the script of their own (src/client/my.tsx), so a buyer's phone never downloads them; t() in
 // src/client/i18n.ts reads them once this has run. The words both kinds of page use are there.
-import type { Unit } from "../engine/types";
+import type { Unit, WeightUnit } from "../engine/types";
 import { addStrings, getLang } from "./i18n";
 
 export const MY_STRINGS = {
@@ -227,7 +227,7 @@ export const MY_STRINGS = {
   goodsAsOrdered: { zh: "商品（按下单量）", en: "Goods (as ordered)" },
   weigh: { zh: "称重", en: "Weigh" },
   weighTitle: { zh: "称重：{name}", en: "Weigh: {name}" },
-  weighHint: { zh: "填秤上的重量（磅）。留空表示还没称。", en: "Enter what the scale says, in pounds. Leave it empty if it isn't weighed yet." },
+  weighHint: { zh: "填秤上的重量（{unit}）。留空表示还没称。", en: "Enter what the scale says, in {unit}. Leave it empty if it isn't weighed yet." },
   weighOrdered: { zh: "订了 {w}", en: "ordered {w}" },
   weighSave: { zh: "保存", en: "Save" },
   weighBad: { zh: "请填 0 到 999 之间的数字，最多三位小数。", en: "Enter a number from 0 to 999, with at most three decimals." },
@@ -321,10 +321,17 @@ export const MY_STRINGS = {
   editErrVariant: { zh: "先给这一种写个规格，比如 40cm。", en: "Give this one an option first, such as 40cm." },
   editAgainOption: { zh: "再加一种规格", en: "Add another option" },
   editPrice: { zh: "价格（加元）", en: "Price (CAD)" },
+  weight: { zh: "按重量卖（称重）", en: "By weight (weighed)" },
+  weightUnit: { zh: "单位", en: "Unit" },
+  unitLb: { zh: "磅 lb", en: "Pounds (lb)" },
+  unitKg: { zh: "公斤 kg", en: "Kilograms (kg)" },
+  unitG: { zh: "克 g（按每 100 克定价）", en: "Grams (g, priced per 100 g)" },
+  unitOz: { zh: "盎司 oz", en: "Ounces (oz)" },
+  pricePer: { zh: "价格（每{per}）", en: "Price (per {per})" },
   editUnit: { zh: "怎么卖", en: "Sold" },
   editUnitWeighed: { zh: "买家选重量，看到的是预估金额；称重以后在订单里填实际重量。", en: "Buyers choose a weight and see an estimate; after weighing, enter the real weight on the order." },
   editStep: { zh: "每次加减", en: "In steps of" },
-  editLeast: { zh: "最少买几磅", en: "Least per order, in lb" },
+  editLeast: { zh: "最少买多少（{unit}）", en: "Least per order ({unit})" },
   editOptional: { zh: "选填", en: "Optional" },
   editSection: { zh: "分类", en: "Section" },
   editSectionHint: { zh: "选填。同一类的排在一起，比如：牛肉、蔬菜。", en: "Optional. Items in one section are listed together: Beef, Vegetables." },
@@ -1056,13 +1063,13 @@ export const MY_STRINGS = {
 
 addStrings(MY_STRINGS);
 
-const SOLD_BY: Record<Unit, { zh: string; en: string }> = {
+type CountUnit = Exclude<Unit, WeightUnit>;
+const SOLD_BY: Record<CountUnit, { zh: string; en: string }> = {
   each: { zh: "按个卖", en: "One at a time" },
   box: { zh: "按盒卖", en: "By the box" },
   bag: { zh: "按袋卖", en: "By the bag" },
   pack: { zh: "按包卖", en: "By the pack" },
   portion: { zh: "按份卖", en: "By the portion" },
-  lb: { zh: "按磅卖（称重）", en: "By the pound (weighed)" },
 };
-/** How an item is sold, as a merchant chooses it: "按袋卖", "By the pound (weighed)". */
-export const soldBy = (unit: Unit): string => SOLD_BY[unit][getLang()];
+/** How an item is sold, as a merchant chooses it: "按袋卖", "By the bag". */
+export const soldBy = (unit: CountUnit): string => SOLD_BY[unit][getLang()];

@@ -9,10 +9,10 @@ import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { multiKey } from "../../engine/multi";
-import { weighed } from "../../engine/types";
+import { priceUnit, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
 import { soldWords, t, unitName } from "../i18n";
-import { IconPlus, Price, qtyText, Stepper, useDrawn, Was } from "./common";
+import { IconPlus, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
 import { multiText } from "./Deals";
 import { SaleTag } from "./Sale";
 
@@ -88,7 +88,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
               </strong>
               <span class="good-unit">{after}</span>
             </>
-          ))(all.some((one) => one.price !== low) ? t("priceFrom", { m: "\u0000", unit: unitName(good.unit) }).split("\u0000") : ["", ` / ${unitName(good.unit)}`])}
+          ))(all.some((one) => one.price !== low) ? t("priceFrom", { m: "\u0000", unit: weighed(good.unit) ? priceUnit(good.unit) : unitName(good.unit) }).split("\u0000") : ["", priceSuffix(good.unit)])}
           {/* (its price before, where its options cost the same) */}
           {all.every((one) => one.price === low) && <Was price={low} compareAt={good.compareAt} />}
         </span>
