@@ -153,7 +153,7 @@ where SQLite says the table lacks it (`pragma_table_info`), and a test that drop
 something under `tools/moneylens` changes (Workers Builds: root directory `/tools/moneylens`, no
 build command, deploy command `npx wrangler deploy`, production branch `main`, no builds for
 other branches, build watch path `tools/moneylens/*`; the build image runs Node 24, CI runs
-Node 22). `wrangler.jsonc` is the Worker's settings; there are no secrets. The gate (`GATE`:
+Node 22). A build Cloudflare leaves queued (it happened to #1490 on 2026-12-12: the suite stayed "queued" with no run) is started by the next push that changes `tools/moneylens`; check the live bundle's name after a merge. `wrangler.jsonc` is the Worker's settings; there are no secrets. The gate (`GATE`:
 `closed`, `owner` or `list`) is open to the owner alone: the one account id in
 `ALLOWED_ACCOUNTS`, and only while the accounts service calls it the site owner's. Letting
 anyone else in is Steve's decision and waits for the conditions of Phase 3
@@ -200,7 +200,7 @@ is back in the app's script (the browser check looks).
 | `web/app/ui/Devices.tsx` | The devices that are signed in, what has happened (older records can name a wrong passphrase, shown apart), and signing another device out |
 | `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), and the notice shown while an erasing asked for before C39 still waits |
 | `web/app/ui/Consent.tsx` | Before first use: the five things agreed to, each a box of its own, the documents a tap away, "not for me" for whoever is not in BC or under 19 (CON-1 to CON-6). The texts are `legal/*.md` (drafts for counsel, English authoritative), taken in whole by the build (`web/app/legal.ts`); their hashes are `src/core/consent.ts`, checked against the files by `tests/consent.test.ts`; the record is `src/server/consent.ts`, and `vault/start` waits for it where `CONSENT` is "required" (wrangler.jsonc; assessment 1.22) |
-| `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`) |
+| `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`). Opened from a line of "where the money went" (the overview, the home, a month's review, a budget: `share`), only that category's lines of that month, under its total; a line filed elsewhere there stays in view (`listed`'s `share` and `keep`, `spentOn`). The category and the overview's month are kept with their steps of the browser's history, so a reload keeps them (`App.tsx`, `shareIn`, `monthIn`) |
 | `web/app/ui/Import.tsx` | Importing a statement: the account, the file, what it leaves open, the columns of a table two readings fit, the preview, saving and sending |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
