@@ -152,26 +152,26 @@ function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
 
 /** The step the demo is showing: walking like the crowd (a moment), or a punch (a tag or a passer-by hit); for a few seconds. */
 function useDemoStep(demo: { view: RoomView } | null): number {
-  const [step, setStep] = useState(-1);
+  const round = demo?.view.round;
+  const [lit, setLit] = useState<{ step: number; round?: number } | null>(null);
   const events = demo?.view.game?.events ?? [];
-  const latest = events.length ? events[events.length - 1].id : 0;
+  const latest = events.at(-1)?.id ?? 0;
   const moment = demo?.view.game?.moment?.kind ?? null;
   const seen = useRef(latest);
   useEffect(() => {
-    const fresh = events.filter((event) => event.id > seen.current);
-    seen.current = latest;
-    if (!fresh.some((event) => event.t === "tag" || event.t === "foul")) return;
-    setStep(1);
-    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
-    return () => window.clearTimeout(timer);
-  }, [latest]);
+    if (freshEvents(events, seen).some((event) => event.t === "tag" || event.t === "foul")) {
+      setLit({ step: 1, round });
+    }
+  }, [latest, round]);
   useEffect(() => {
-    if (!moment) return;
-    setStep(0);
-    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
+    if (moment) setLit({ step: 0, round });
+  }, [moment, round]);
+  useEffect(() => {
+    if (!lit || lit.round !== round) return;
+    const timer = window.setTimeout(() => setLit(null), DEMO_STEP_MS);
     return () => window.clearTimeout(timer);
-  }, [moment]);
-  return step;
+  }, [lit, round]);
+  return lit && lit.round === round ? lit.step : -1;
 }
 
 /** how long a step stays lit as the demo shows it */
