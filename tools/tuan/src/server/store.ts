@@ -1023,35 +1023,43 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
     return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null, shots: [] };
   });
   // no cover of its own: its goods' pictures, as its page wears them (Shop.tsx): its own goods, those
-  // still to be had first, then the first of each group buy's, those open now before those to come
-  const bare = new Set(shops.filter((shop) => !shop.cover).map((shop) => shop.slug));
-  const worn = new Map<string, string[]>();
-  const wear = (slug: string, photo: unknown) => {
-    if (!bare.has(slug) || typeof photo !== "string" || !PHOTO_RE.test(photo)) return;
-    const list = worn.get(slug) ?? [];
-    if (!list.includes(photo)) worn.set(slug, [...list, photo]);
-  };
-  const dressed = () => {
+  // still to be had first, then the first of each group buy's, those open now (soonest to close first)
+  // before those to come (soonest to open first); a few more than shown, for pictures two goods share
+  const bare = shopRows.filter((row) => !lookOf(text(row.look)).cover).map((row) => text(row.id));
+  if (bare.length) {
+    const { results } = await db
+      .prepare(
+        `SELECT slug, photo FROM (
+           SELECT slug, photo, ROW_NUMBER() OVER (PARTITION BY slug ORDER BY rank, gone, due, offer_id, pos) AS k FROM (
+             SELECT s.slug, f.kind, f.id AS offer_id, i.photo, i.pos,
+               ROW_NUMBER() OVER (PARTITION BY f.id ORDER BY i.pos) AS nth,
+               CASE WHEN f.kind = 'store' THEN 0 WHEN f.opens_at IS NULL OR f.opens_at <= ?1 THEN 1 ELSE 2 END AS rank,
+               CASE WHEN f.kind = 'store' AND i.stock IS NOT NULL AND i.stock - i.sold < COALESCE(i.least, 0) THEN 1 ELSE 0 END AS gone,
+               CASE WHEN f.opens_at IS NOT NULL AND f.opens_at > ?1 THEN f.opens_at ELSE f.closes_at END AS due
+             FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+             WHERE s.id IN (${bare.map((_, n) => `?${n + 2}`).join(", ")}) AND f.status = 'open' AND i.photo IS NOT NULL AND (f.kind = 'store' OR (f.kind = 'group' AND f.closes_at > ?1))
+           ) WHERE kind = 'store' OR nth = 1
+         ) WHERE k <= ${HOME_SHOTS * 3} ORDER BY slug, k`,
+      )
+      .bind(now, ...bare)
+      .all<Row>();
+    const worn = new Map<string, string[]>();
+    for (const row of results) {
+      const list = worn.get(text(row.slug)) ?? [];
+      if (typeof row.photo === "string" && PHOTO_RE.test(row.photo) && !list.includes(row.photo)) worn.set(text(row.slug), [...list, row.photo]);
+    }
     for (const shop of shops) shop.shots = (worn.get(shop.slug) ?? []).slice(0, HOME_SHOTS);
-    return shops;
-  };
+  }
   // how each shop's own goods get to the buyer, while they take orders
   const stores = (await db.prepare("SELECT f.id, s.slug FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1").all<Row>()).results;
   if (stores.length) {
     const storeIds = stores.map((row) => text(row.id));
     const at = storeIds.map(() => "?").join(", ");
-    // (and the pictures of the bare shops' own goods)
-    const bareStores = stores.filter((row) => bare.has(text(row.slug))).map((row) => text(row.id));
-    const [storePoints, storeRules, storeShots] = await db.batch<Row>([
+    const [storePoints, storeRules] = await db.batch<Row>([
       db.prepare(`SELECT offer_id, COUNT(*) AS n FROM pickup_points WHERE offer_id IN (${at}) GROUP BY offer_id`).bind(...storeIds),
       db.prepare(`SELECT offer_id, kind, label FROM delivery_rules WHERE offer_id IN (${at}) ORDER BY offer_id, pos`).bind(...storeIds),
-      ...(bareStores.length
-        ? [db.prepare(`SELECT offer_id, photo FROM items WHERE offer_id IN (${bareStores.map(() => "?").join(", ")}) AND photo IS NOT NULL ORDER BY offer_id, (stock IS NOT NULL AND stock - sold < COALESCE(least, 0)), pos`).bind(...bareStores)]
-        : []),
     ]);
     const storeOf = new Map(stores.map((row) => [text(row.slug), text(row.id)]));
-    const slugOf = new Map(stores.map((row) => [text(row.id), text(row.slug)]));
-    for (const row of storeShots?.results ?? []) wear(slugOf.get(text(row.offer_id)) ?? "", row.photo);
     for (const shop of shops) {
       const id = storeOf.get(shop.slug);
       if (!id) continue;
@@ -1059,7 +1067,7 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
       shop.ways = { pickups: num(storePoints.results.find((count) => count.offer_id === id)?.n ?? 0), areas: rules.filter((rule) => rule.kind !== "post").map((rule) => text(rule.label)), post: rules.some((rule) => rule.kind === "post") };
     }
   }
-  if (!rows.length) return { offers: [], shops: dressed() };
+  if (!rows.length) return { offers: [], shops };
 
   const ids = rows.map((row) => text(row.id));
   const marks = ids.map(() => "?").join(", ");
@@ -1094,9 +1102,7 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
       spend: spendSteps(dealsIn(row.deals, MONEY_MAX))[0] ?? null,
     };
   });
-  // (each group buy's first picture, in the order home has them: open now, soonest to close; then to come, soonest to open)
-  for (const offer of offers) wear(offer.shop.slug, offer.photo);
-  return { offers, shops: dressed() };
+  return { offers, shops };
 }
 
 /** A shop's group buys as anyone may see them (no drafts), the one that closes last first. */
