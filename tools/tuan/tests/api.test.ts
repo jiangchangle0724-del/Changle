@@ -3318,41 +3318,41 @@ describe("the daily counts", () => {
   });
 });
 
+interface Pushed {
+  endpoint: string;
+  headers: Record<string, string>;
+  body: string;
+}
+const pushed = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/pushes")).json()) as Pushed[];
+const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+const b64u = (data: Uint8Array) => btoa(String.fromCharCode(...data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const hkdf = async (salt: Uint8Array, ikm: Uint8Array, info: string | Uint8Array, length: number) =>
+  new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: typeof info === "string" ? new TextEncoder().encode(info) : info }, await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]), length * 8));
+
+/** A phone that subscribed: its subscription as its browser would send it, and what it makes of a push to it (RFC 8291, the phone's side). */
+async function phone(name: string) {
+  const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+  const point = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+  const auth = crypto.getRandomValues(new Uint8Array(16));
+  const endpoint = `https://push.test/${name}-${makeCode(rand, 8)}`;
+  const sub = { endpoint, keys: { p256dh: b64u(point), auth: b64u(auth) } };
+  async function read(push: Pushed): Promise<{ t: string; b: string; u: string; g: string; a?: { action: string; title: string }[]; k?: string }> {
+    const body = bytes(push.body);
+    const salt = body.slice(0, 16);
+    const theirs = body.slice(21, 21 + body[20]);
+    const them = await crypto.subtle.importKey("raw", theirs, { name: "ECDH", namedCurve: "P-256" }, false, []);
+    const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: them } as unknown as SubtleCryptoDeriveKeyAlgorithm, pair.privateKey, 256));
+    const info = new Uint8Array([...new TextEncoder().encode("WebPush: info\0"), ...point, ...theirs]);
+    const ikm = await hkdf(auth, shared, info, 32);
+    const key = await crypto.subtle.importKey("raw", await hkdf(salt, ikm, "Content-Encoding: aes128gcm\0", 16), "AES-GCM", false, ["decrypt"]);
+    const padded = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: await hkdf(salt, ikm, "Content-Encoding: nonce\0", 12) }, key, body.slice(21 + body[20])));
+    return JSON.parse(new TextDecoder().decode(padded.slice(0, padded.lastIndexOf(2))));
+  }
+  return { endpoint, sub, read };
+}
+const to = (all: Pushed[], endpoint: string) => all.filter((one) => one.endpoint === endpoint);
+
 describe("手机推送", () => {
-  interface Pushed {
-    endpoint: string;
-    headers: Record<string, string>;
-    body: string;
-  }
-  const pushed = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/pushes")).json()) as Pushed[];
-  const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-  const b64u = (data: Uint8Array) => btoa(String.fromCharCode(...data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const hkdf = async (salt: Uint8Array, ikm: Uint8Array, info: string | Uint8Array, length: number) =>
-    new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: typeof info === "string" ? new TextEncoder().encode(info) : info }, await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]), length * 8));
-
-  /** A phone that subscribed: its subscription as its browser would send it, and what it makes of a push to it (RFC 8291, the phone's side). */
-  async function phone(name: string) {
-    const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
-    const point = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
-    const auth = crypto.getRandomValues(new Uint8Array(16));
-    const endpoint = `https://push.test/${name}-${makeCode(rand, 8)}`;
-    const sub = { endpoint, keys: { p256dh: b64u(point), auth: b64u(auth) } };
-    async function read(push: Pushed): Promise<{ t: string; b: string; u: string; g: string; a?: { action: string; title: string }[]; k?: string }> {
-      const body = bytes(push.body);
-      const salt = body.slice(0, 16);
-      const theirs = body.slice(21, 21 + body[20]);
-      const them = await crypto.subtle.importKey("raw", theirs, { name: "ECDH", namedCurve: "P-256" }, false, []);
-      const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: them } as unknown as SubtleCryptoDeriveKeyAlgorithm, pair.privateKey, 256));
-      const info = new Uint8Array([...new TextEncoder().encode("WebPush: info\0"), ...point, ...theirs]);
-      const ikm = await hkdf(auth, shared, info, 32);
-      const key = await crypto.subtle.importKey("raw", await hkdf(salt, ikm, "Content-Encoding: aes128gcm\0", 16), "AES-GCM", false, ["decrypt"]);
-      const padded = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: await hkdf(salt, ikm, "Content-Encoding: nonce\0", 12) }, key, body.slice(21 + body[20])));
-      return JSON.parse(new TextDecoder().decode(padded.slice(0, padded.lastIndexOf(2))));
-    }
-    return { endpoint, sub, read };
-  }
-  const to = (all: Pushed[], endpoint: string) => all.filter((one) => one.endpoint === endpoint);
-
   it("gives the public half of the Worker's key, the same each time", async () => {
     const one = await get<PushKey>("/push");
     expect(one.status).toBe(200);
@@ -4168,14 +4168,28 @@ describe("店员账号 (a shop's helpers)", () => {
 });
 
 describe("卖出第一单 (a shop's first sale)", () => {
+  it("keeps one first sale and sends exactly one first-sale push for simultaneous orders", async () => {
+    const at = await start();
+    await pushed();
+    const mine = await phone("first");
+    const session = SESSION.leader;
+    expect((await post<PushState>("/my/push", { do: "on", sub: mine.sub, lang: "zh" }, { session })).status).toBe(200);
+    const orders = await Promise.all([place(at, [["五常大米", 1000]]), place(at, [["五常大米", 2000]])]);
+    expect(orders.map((one) => one.status)).toEqual([201, 201]);
+    const shop = (await get<MyHome>("/my", { session })).data.shops.find((one) => one.slug === at.slug);
+    expect(shop?.firstAt).toBeTypeOf("number");
+    const messages = await Promise.all(to(await pushed(), mine.endpoint).map(mine.read));
+    expect(messages).toHaveLength(2);
+    expect(messages.filter((one) => one.t.startsWith("卖出第一单啦"))).toHaveLength(1);
+  });
+
   it("keeps when a shop's first order came in, for its home to cheer: none before, the first's time after, the same after the next; its helpers' homes and a shop that sold before it was kept say nothing", async () => {
     const at = await start();
     const first = async (session: string) => (await get<MyHome>("/my", { session })).data.shops.find((one) => one.slug === at.slug)?.firstAt;
     expect(await first(SESSION.leader)).toBeNull();
     const before = Date.now();
     expect((await place(at, [["五常大米", 1000]])).status).toBe(201);
-    // (kept after the answer went out, with the phones told)
-    await expect.poll(() => first(SESSION.leader)).not.toBeNull();
+    expect(await first(SESSION.leader)).not.toBeNull();
     const when = (await first(SESSION.leader))!;
     expect(when).toBeGreaterThanOrEqual(before);
     expect(when).toBeLessThanOrEqual(Date.now());

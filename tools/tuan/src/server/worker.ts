@@ -120,7 +120,6 @@ import {
   keepPhoto,
   loadBook,
   markNoticed,
-  markFirstOrder,
   markHere,
   markOrder,
   membersOf,
@@ -776,7 +775,8 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy)) {
+    const { inserted, first } = await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy);
+    if (inserted) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));
       if (ctx) ctx.waitUntil(told);
@@ -785,7 +785,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
       if (order) {
         await stepped(db, order.code, "placed", null, now);
         // (and the phones of the shop's people that asked are told at once, the same way; and the friend's whose link it was)
-        await afterwards(ctx, tellMerchants(env, book, order, now));
+        await afterwards(ctx, tellMerchants(env, book, order, now, first));
         if (invitedBy) await afterwards(ctx, tellInviter(env, book, invitedBy, order, now));
         return json((await withOwn(db, book, order, now)) satisfies OrderPage, 201);
       }
@@ -1306,9 +1306,7 @@ async function minePush(req: Request, env: Env, now: number): Promise<Response> 
 }
 
 /** A new order: the phones of the shop's people that asked hear of it at once, each with a pass to confirm it from there. */
-async function tellMerchants(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
-  // (卖出第一单: the shop's first order is kept, phones or none, for its home to cheer)
-  const first = await markFirstOrder(env.DB, book.shop.id, now);
+async function tellMerchants(env: Env, book: OfferBook, order: Order, now: number, first: boolean): Promise<void> {
   // (店员账号: its helpers hear of a new order too, after the ones that run it)
   const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
   if (!subs.length) return;

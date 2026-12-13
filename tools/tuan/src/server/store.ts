@@ -787,11 +787,11 @@ function refusedByTable(e: unknown): false {
 }
 
 /**
- * Keep a new order. False when it didn't go in: something in it ran out a moment ago, the group
+ * Keep a new order. inserted is false when it didn't go in: something in it ran out a moment ago, the group
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null): Promise<boolean> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null): Promise<{ inserted: boolean; first: boolean }> {
   try {
     const done = await db.batch([
       db
@@ -805,12 +805,20 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
              AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
         )
         .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy),
+      // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
+      // before another order can arrive. Shops with older sales keep their null timestamp.
+      db.prepare(
+        `UPDATE shops SET first_order_at = ?2
+         WHERE id = (SELECT f.shop_id FROM offers f JOIN orders o ON o.offer_id = f.id WHERE o.code = ?1)
+           AND first_order_at IS NULL
+           AND (SELECT COUNT(*) FROM (SELECT 1 FROM orders o JOIN offers f ON f.id = o.offer_id WHERE f.shop_id = shops.id LIMIT 2)) = 1`,
+      ).bind(code, now),
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
     ]);
-    return done[0].meta.changes === 1;
+    return { inserted: done[0].meta.changes === 1, first: done[1].meta.changes === 1 };
   } catch (e) {
-    return refusedByTable(e);
+    return { inserted: refusedByTable(e), first: false };
   }
 }
 
@@ -1319,21 +1327,6 @@ export async function summaryDue(db: D1Database, today: string, limit: number): 
   const { results } = await db.prepare("SELECT id, name FROM shops WHERE summary = 1 AND status = 'live' AND (summary_day IS NULL OR summary_day < ?) ORDER BY id LIMIT ?").bind(today, limit).all<Row>();
   return results.map((row) => ({ id: text(row.id), name: text(row.name) }));
 }
-/**
- * 卖出第一单: an order just went in; when it's the shop's only order so far, the time is kept and
- * true comes back. A shop that sold before this was kept keeps null: its first order is history.
- */
-export async function markFirstOrder(db: D1Database, shopId: string, now: number): Promise<boolean> {
-  const done = await db
-    .prepare(
-      `UPDATE shops SET first_order_at = ?2 WHERE id = ?1 AND first_order_at IS NULL
-         AND (SELECT COUNT(*) FROM (SELECT 1 FROM orders o JOIN offers f ON f.id = o.offer_id WHERE f.shop_id = ?1 LIMIT 2)) = 1`,
-    )
-    .bind(shopId, now)
-    .run();
-  return (done.meta.changes ?? 0) === 1;
-}
-
 /** Today's is done (sent, or nothing to say). */
 export async function markSummary(db: D1Database, shopId: string, today: string): Promise<void> {
   await db.prepare("UPDATE shops SET summary_day = ? WHERE id = ?").bind(today, shopId).run();
