@@ -7,6 +7,8 @@ import type { StampTerms } from "./stamps";
 import type { SlotPlan } from "./slots";
 import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
+import type { PayWays } from "./pay";
+import type { Permits } from "./permits";
 import type { Multi } from "./multi";
 import type { Sale } from "./sale";
 
@@ -33,7 +35,9 @@ export interface Shop {
   contact: string;
   /** how to pay the merchant, as the merchant wrote it */
   pay: string;
+  pays?: PayWays;
   permit: string;
+  permits?: Permits;
   status: ShopStatus;
   /** one line under its name */
   tagline: string;

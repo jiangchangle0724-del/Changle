@@ -27,7 +27,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, Copyable, emailIn, Ghosts, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, Price, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Announce, ArrivedNote, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, Lines, money, PayHow, PermitsLine, Price, priceText, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -668,24 +668,9 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
           <h2 class="panel-title">{page.shop.name}</h2>
           <p class="hint">{kindWord(page.shop.kind)}</p>
           {page.shop.about && <Lines text={page.shop.about} />}
-          {page.shop.contact && (
-            <div class="fact">
-              <h3>{t("contact")}</h3>
-              <Copyable text={page.shop.contact} label={t("copyContact")} />
-            </div>
-          )}
-          {page.shop.pay && (
-            <div class="fact">
-              <h3>{t("howToPay")}</h3>
-              <Copyable text={page.shop.pay} copy={emailIn(page.shop.pay) ?? page.shop.pay} label={t(emailIn(page.shop.pay) ? "copyEmail" : "copyPay")} />
-            </div>
-          )}
-          {page.shop.permit && (
-            <div class="fact">
-              <h3>{t("permit")}</h3>
-              <Lines text={page.shop.permit} />
-            </div>
-          )}
+          <Reach look={page.shop.look} contact={page.shop.contact} />
+          <PayHow shop={page.shop} />
+          <PermitsLine shop={page.shop} />
           <a class="btn btn-quiet btn-block" href={`${BASE}/s/${page.shop.slug}`}>
             {t("shopMore")}
           </a>
@@ -1540,7 +1525,7 @@ function Checkout({
         </dl>
         {estimate && <p class="hint">{t("weighNote")}</p>}
         <p class="hint">{t("payNow")}</p>
-        {page.shop.pay && <Lines text={page.shop.pay} class="pay-how" />}
+        <PayHow shop={page.shop} heading={null} />
       </section>
 
       {problems.form && (

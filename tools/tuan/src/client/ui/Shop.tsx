@@ -25,7 +25,7 @@ import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
-import { Announce, brandStyle, Copyable, CopyButton, emailIn, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
@@ -161,8 +161,6 @@ export function ShopView({ slug }: { slug: string }) {
   // 定时开团: the ones put up ahead, the soonest to open first, after the ones taking orders
   const coming = page.offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
   const past = page.offers.filter((offer) => offer.state !== "open" && offer.state !== "soon");
-  const payee = emailIn(shop.pay);
-  const reach = look.wechat || look.instagram || look.phone;
   const store = page.store;
   /** A good's amount in the cart: kept at once, where their page will find it. */
   const put = (good: ShopGood, qty: number) => {
@@ -291,22 +289,12 @@ export function ShopView({ slug }: { slug: string }) {
         )
       : () => null,
     contact:
-      shop.contact || shop.pay
+      shop.contact || shop.pay || shop.pays?.ways.length
         ? () => (
             <section class="shop-part" key="contact">
               <h2 class="shop-part-title">{t("shopReach")}</h2>
-              {shop.contact && (
-                <div class="fact">
-                  <h3>{t("contact")}</h3>
-                  <Copyable text={shop.contact} label={t("copyContact")} />
-                </div>
-              )}
-              {shop.pay && (
-                <div class="fact">
-                  <h3>{t("howToPay")}</h3>
-                  <Copyable text={shop.pay} copy={payee ?? shop.pay} label={t(payee ? "copyEmail" : "copyPay")} />
-                </div>
-              )}
+              <Reach contact={shop.contact} />
+              <PayHow shop={shop} />
             </section>
           )
         : () => null,
@@ -356,11 +344,7 @@ export function ShopView({ slug }: { slug: string }) {
           {open.length > 0 && t("homeShopOpen", { n: open.length })}
         </p>
         {/* (its permit on the first screen, whatever order its parts are in) */}
-        {shop.permit && (
-          <p class="hint">
-            {t("permit")} · {shop.permit}
-          </p>
-        )}
+        <PermitsLine shop={shop} heading={null} />
         {/* what buyers say, the way to their reviews */}
         {page.reviews.count > 0 && (
           <button type="button" class="how-chip" onClick={() => document.getElementById("reviews")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
@@ -385,21 +369,7 @@ export function ShopView({ slug }: { slug: string }) {
         <StampTag terms={page.shop.stamps} />
         <InviteTag terms={page.shop.invite} />
         {store && <Coupons offerId={store.id} coupons={store.coupons} />}
-        {reach && (
-          <div class="shop-reach">
-            {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}
-            {look.instagram && (
-              <a class="btn btn-quiet btn-sm" href={`https://instagram.com/${look.instagram}`} target="_blank" rel="noopener noreferrer">
-                {t("shopInstagram")}
-              </a>
-            )}
-            {look.phone && (
-              <a class="btn btn-quiet btn-sm" href={`tel:${look.phone}`}>
-                {t("shopCall")}
-              </a>
-            )}
-          </div>
-        )}
+        <Reach look={look} heading={null} />
       </section>
 
       {shown.length ? shown : <p class="hint center">{t("shopNoParts")}</p>}

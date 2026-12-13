@@ -225,7 +225,7 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await look("asking for a shop: its name and link");
   await visitor.locator('[name="slug"]').fill("hill-farm-a11y");
   await visitor.getByRole("button", { name: "下一步" }).click();
-  await expect(visitor.locator('[name="contact"]')).toBeVisible();
+  await expect(visitor.locator('[name="email"]')).toBeVisible();
   await look("asking for a shop: reaching it and paying");
   await visitor.getByRole("button", { name: "跳过" }).click();
   await expect(visitor.locator('[name="note"]')).toBeVisible();

@@ -3,14 +3,17 @@
 // the merchant, nobody else.
 import { announcedNow } from "./announce";
 import { slotDays, slotOf } from "./slots";
-import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow } from "../api";
+import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow, ShopCard } from "../api";
 import { couponsOf, hasCodes, spendSteps } from "./deals";
 import { lineAmount } from "./money";
 import { isSoon, opensAhead } from "./opens";
 import { buyerMayChange, isOpen, leftOf } from "./order";
 import { tailOf } from "./phone";
 import { pricedAt } from "./sale";
-import type { OfferBook, Order } from "./types";
+import type { OfferBook, Order, Shop } from "./types";
+
+/** A shop as anyone sees it (店铺公告: its notice only while it hangs). */
+export const cardOf = (shop: Shop, now: number): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, pays: shop.pays, permit: shop.permit, permits: shop.permits, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now) });
 
 /** paused: its shop isn't taking orders; soon: 定时开团, put up and still to open (src/engine/opens.ts). */
 export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): OfferState => (book.shop.status !== "live" ? "paused" : isOpen(book, now) ? "open" : isSoon(book.offer, now) ? "soon" : "closed");
@@ -23,7 +26,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
-    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now) },
+    shop: cardOf(shop, now),
     offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived },
     items: book.items.map((item) => ({
       id: item.id,
@@ -96,10 +99,15 @@ export function buyerOrder(order: Order): BuyerOrder {
 /** An order's own page, for whoever holds its code and the phone number's last four digits. */
 export function orderPage(book: OfferBook, order: Order, now: number): OrderPage {
   const { shop, offer } = book;
+  const { wechat, phone, email, instagram } = shop.look;
   return {
     order: buyerOrder(order),
     offer: { id: offer.id, kind: offer.kind, title: offer.title, closesAt: offer.closesAt, state: stateOf(book, now), arrived: offer.arrived },
-    shop: { slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, invite: shop.invite ?? null },
+    shop: {
+      slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, invite: shop.invite ?? null,
+      pays: shop.pays, permits: shop.permits, permit: shop.permit || undefined,
+      look: wechat || phone || email || instagram ? { wechat, phone, email, instagram } : undefined,
+    },
     point: book.points.find((p) => p.id === order.pickupId) ?? null,
     rule: book.rules.find((r) => r.id === order.ruleId) ?? null,
     mayChange: buyerMayChange(book, order, now),
