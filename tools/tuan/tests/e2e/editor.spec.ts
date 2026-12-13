@@ -84,7 +84,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await field(page, "item-name").fill("手切羊肉片");
   await field(page, "item-price").fill("16.99");
   await expect(field(page, "item-least")).toHaveCount(0);
-  await field(page, "item-unit").selectOption("lb");
+  await field(page, "item-unit").selectOption("weight");
   await expect(page.getByText("买家选重量，看到的是预估金额；称重以后在订单里填实际重量。")).toBeVisible();
   await expect(field(page, "item-step")).toHaveValue("500");
   await field(page, "item-least").fill("1");
@@ -97,7 +97,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(page.locator(".sheet .problem")).toHaveText("要是 0.5 的整数倍。");
   await field(page, "item-stock").fill("");
   await done(page).click();
-  await expect(row(page, "手切羊肉片")).toContainText("$16.99 / 磅 · 蛋肉 · 一箱 30");
+  await expect(row(page, "手切羊肉片")).toContainText("$16.99/lb · 蛋肉 · 一箱 30");
 
   // the second: when it closes, and where the goods are picked up or brought; the phone's back
   // button is a step back, the page's address the same
@@ -231,7 +231,7 @@ test("the next one starts from the last: a week on, a few words changed, kept as
   await expect(page.locator(".sheet")).toHaveCount(0);
   await expect(row(page, "东北珍珠米")).toHaveCount(0);
   await row(page, "手切羊肉片").click();
-  await expect(field(page, "item-unit")).toHaveValue("lb");
+  await expect(field(page, "item-unit")).toHaveValue("weight");
   await expect(field(page, "item-least"), "no less than a pound, as it was").toHaveValue("1");
   await expect(page.locator(".sheet").getByRole("button", { name: "下移" })).toBeDisabled();
   for (let n = 0; n < 3; n++) await page.locator(".sheet").getByRole("button", { name: "上移" }).click();
@@ -433,8 +433,8 @@ test("on a small phone, and in English: the editor fits, and everything to tap i
   await fits(page, "a group buy being changed, in English");
   await row(page, "手切羊肉片").click();
   await expect(page.locator(".sheet h2")).toHaveText("Change the item");
-  await expect(field(page, "item-unit").locator("option:checked")).toHaveText("By the pound (weighed)");
-  await expect(page.getByText("Least per order, in lb")).toBeVisible();
+  await expect(field(page, "item-unit").locator("option:checked")).toHaveText("By weight (weighed)");
+  await expect(page.getByText("Least per order (lb)")).toBeVisible();
   await fits(page, "an item sold by weight, in English");
 });
 
@@ -1610,4 +1610,35 @@ test("a roster choice alone survives reloading a new group buy", async ({ browse
   await toStep(page, "发布");
   await page.locator(".wiz-more summary").click();
   await expect(field(page, "roster")).toHaveValue("anon");
+});
+
+test("grams priced per 100 g keep their step and minimum after saving", async ({ browser, request }, info) => {
+  const { id } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  const edit = `/tuan/my/t/${id}/edit`;
+  await page.goto(edit);
+  await page.getByRole("button", { name: "加商品" }).click();
+  await field(page, "item-name").fill("茉莉花茶");
+  await field(page, "item-unit").selectOption("weight");
+  await expect(page.getByRole("radio", { name: "磅 lb" })).toBeChecked();
+  await field(page, "item-least").fill("1");
+  const grams = page.getByRole("radio", { name: /克 g/ });
+  await grams.check();
+  await expect(field(page, "item-least")).toHaveValue("");
+  await expect(field(page, "item-step").locator("option:checked")).toHaveText("100 g");
+  await expect(page.getByText("价格（每100 克）")).toBeVisible();
+  await field(page, "item-price").fill("4.50");
+  await field(page, "item-step").selectOption({ label: "50 g" });
+  await field(page, "item-least").fill("100");
+  await done(page).click();
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(ID);
+  await page.goto(edit);
+  await row(page, "茉莉花茶").click();
+  await expect(grams).toBeChecked();
+  await expect(field(page, "item-step").locator("option:checked")).toHaveText("50 g");
+  await expect(field(page, "item-least")).toHaveValue("100");
+  await field(page, "item-unit").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await fits(page, "grams in the item sheet");
+  await info.attach("grams-editor", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
 });

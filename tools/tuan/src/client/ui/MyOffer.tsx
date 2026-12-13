@@ -20,7 +20,7 @@ import { phoneKey } from "../../engine/phone";
 import { dueOf, grossOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
-import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
+import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders, session } from "../api";
 import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
@@ -1434,15 +1434,17 @@ function Track({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
 
 function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; onSave: (lines: { itemId: string; actual: number | null }[]) => void; onClose: () => void }) {
   const lines = order.lines.filter((line) => weighed(line.unit));
-  const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((line) => [line.itemId, line.actual === null ? "" : String(line.actual / MILLI)])));
-  /** thousandths of a pound, null for empty, NaN for something that isn't a weight */
-  const read = (text: string): number | null => {
+  const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((line) => [line.itemId, line.actual === null ? "" : quantity(line.unit, line.actual)])));
+  /** thousandths of the price unit, null for empty, NaN for something that isn't a weight */
+  const read = (unit: Unit, text: string): number | null => {
     const tidy = text.trim().replace(",", ".");
     if (!tidy) return null;
-    const pounds = /^\d{1,3}(\.\d{0,3})?$/.test(tidy) ? Number(tidy) : NaN;
-    return Number.isNaN(pounds) || pounds > 999 ? NaN : Math.round(pounds * MILLI);
+    const valid = unit === "g" ? /^\d{1,5}(\.\d?)?$/ : /^\d{1,3}(\.\d{0,3})?$/;
+    if (!weighed(unit) || !valid.test(tidy)) return NaN;
+    const qty = weightOf(unit, Number(tidy));
+    return qty > 999 * MILLI ? NaN : qty;
   };
-  const weights = lines.map((line) => ({ itemId: line.itemId, actual: read(typed[line.itemId] ?? "") }));
+  const weights = lines.map((line) => ({ itemId: line.itemId, actual: read(line.unit, typed[line.itemId] ?? "") }));
   const bad = weights.some((weight) => Number.isNaN(weight.actual));
   return (
     <Sheet
@@ -1454,16 +1456,16 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
         </button>
       }
     >
-      <p class="hint">{t("weighHint")}</p>
       {lines.map((line) => {
-        const actual = read(typed[line.itemId] ?? "");
+        const actual = read(line.unit, typed[line.itemId] ?? "");
         const wrong = Number.isNaN(actual);
         return (
           <label class="field" key={line.itemId}>
             <span class="field-label">
               {line.name} · {t("weighOrdered", { w: amountOf(line.unit, line.qty) })}
             </span>
-            <input type="text" name={`w-${line.itemId}`} inputMode="decimal" maxLength={7} autocomplete="off" placeholder="lb" value={typed[line.itemId] ?? ""} aria-invalid={wrong ? "true" : undefined} onInput={(event) => setTyped({ ...typed, [line.itemId]: event.currentTarget.value })} />
+            <span class="hint">{t("weighHint", { unit: line.unit })}</span>
+            <input type="text" name={`w-${line.itemId}`} inputMode="decimal" maxLength={7} autocomplete="off" placeholder={line.unit} value={typed[line.itemId] ?? ""} aria-invalid={wrong ? "true" : undefined} onInput={(event) => setTyped({ ...typed, [line.itemId]: event.currentTarget.value })} />
             {wrong ? <span class="problem">{t("weighBad")}</span> : actual !== null && <span class="hint">{money(lineAmount(line.price, actual))}</span>}
           </label>
         );

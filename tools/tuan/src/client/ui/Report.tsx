@@ -8,7 +8,7 @@ import type { ReportPage, ReportSource } from "../../api";
 import { BASE } from "../../base";
 import { averageOf, changeOf, goodsCsv, periodsCsv, type ReportBy, type ReportPeriod, type ReportWords } from "../../engine/report";
 import { vancouverClock } from "../../engine/time";
-import { UNITS, type Source, type Unit } from "../../engine/types";
+import { UNITS, weighed, type Source, type Unit } from "../../engine/types";
 import { getMyReport, session } from "../api";
 import { t, unitName, type Key } from "../i18n";
 import { IconBack, money, qtyText, useLang, useTitle } from "./common";
@@ -278,7 +278,7 @@ function Split({ report }: { report: ReportPage["report"] }) {
   );
 }
 
-const soldText = (unit: Unit, qty: number): string => `${qtyText(unit, qty)}${unit === "lb" ? "" : ` ${unitName(unit)}`}`;
+const soldText = (unit: Unit, qty: number): string => `${qtyText(unit, qty)}${weighed(unit) ? "" : ` ${unitName(unit)}`}`;
 
 const words = (): ReportWords => ({
   periods: [t("reportColPeriod"), t("reportColOrders"), t("reportColSales"), t("reportColAvg")],
