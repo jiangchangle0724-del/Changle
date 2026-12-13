@@ -63,7 +63,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/ip-check.mjs` | 法律线：docs/ 之外不出现原版的名字 |
 | `proto/` | 最早的 Verlet 软体手感原型，零依赖，留作参照（`node proto/sim.test.mjs`） |
 
-`npm run levels` 的 v2 探针按关、种类和段分给 `availableParallelism()` 个线程，用 `HANG_ON_LEVELS_THREADS=1` 可串行跑，种子、次数与结果顺序不变。
+`npm run levels` 的 v2 探针按关、种类和段分批交给 `availableParallelism()` 个线程（回放时留一个 CPU 槽位给主线程，回放后用满），用 `HANG_ON_LEVELS_THREADS=1` 可串行跑，种子、次数与结果顺序不变。
 
 ## 命令
 

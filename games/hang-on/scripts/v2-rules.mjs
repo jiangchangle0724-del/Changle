@@ -912,7 +912,7 @@ export function evaluateV2ProbeResult(level, probeReport) {
   return errors;
 }
 
-/** Queue whole probes, never attempts: early stopping and far/first/wins stay serial. */
+/** Concurrent probes with seed-ordered reduction: early stopping and first/wins/far stay serial. */
 export async function probeV2Levels(levels, {
   coopTries = V2_LIMITS.coopCounterProbeTries,
   soloTries = V2_LIMITS.soloProbeTries,
@@ -922,13 +922,15 @@ export async function probeV2Levels(levels, {
   threads = Number(process.env.HANG_ON_LEVELS_THREADS ?? availableParallelism()),
   log = () => {},
   signal,
+  background = false,
+  onPoolReady = () => {},
 } = {}) {
   if (!Number.isInteger(threads) || threads < 1) throw new Error('HANG_ON_LEVELS_THREADS must be a positive integer');
   signal?.throwIfAborted();
   if (!levels.length) return [];
   const temporary = await mkdtemp(join(tmpdir(), 'hang-on-v2-levels-'));
-  const workers = [];
-  const cancel = () => { for (const worker of workers) void worker.terminate(); };
+  let worker;
+  const cancel = () => worker?.postMessage({ abort: true });
   signal?.addEventListener('abort', cancel, { once: true });
   try {
     const bundle = join(temporary, 'physics.mjs');
@@ -978,34 +980,23 @@ export async function probeV2Levels(levels, {
       return report;
     });
     log(`\nv2 levels probe (${levels.length} levels, ${threads} threads)`);
-    let next = 0;
-    await Promise.all(Array.from({ length: Math.min(threads, jobs.length) }, async () => {
-      const worker = new Worker(new URL('./probe.mjs', import.meta.url), { workerData: { bundle: pathToFileURL(bundle).href } });
-      workers.push(worker);
-      // Listen from construction, including startup/import errors between jobs.
-      let rejectJob;
-      let failure;
-      const broke = (error) => { failure = error; rejectJob?.(error); };
-      worker.on('error', broke);
-      worker.on('exit', (code) => broke(new Error(`worker exited before completing its probes (code ${code})`)));
-      while (next < jobs.length) {
-        const { kind, task, save } = jobs[next++];
-        try {
-          const result = await new Promise((resolveJob, reject) => {
-            rejectJob = reject;
-            if (failure) return reject(failure);
-            worker.once('message', resolveJob);
-            worker.postMessage({ ...task, from: 0, to: task.tries });
-          });
-          save(result);
-        } catch (error) {
-          throw new Error(`${task.level.id}: ${kind}${task.section === undefined ? '' : ` S${task.section + 1}`} probe failed: ${error.message}`, { cause: error });
-        } finally {
-          rejectJob = undefined;
-          worker.removeAllListeners('message');
-        }
-      }
-    }));
+    const results = await new Promise((resolveJob, reject) => {
+      let settled = false;
+      worker = new Worker(new URL('./v2-probe-worker.mjs', import.meta.url), {
+        workerData: { bundle: pathToFileURL(bundle).href, threads, background, jobs: jobs.map(({ kind, task }) => ({ kind, task })) },
+      });
+      worker.once('message', (response) => {
+        settled = true;
+        if (response.error) reject(new Error(response.error));
+        else resolveJob(response.results);
+      });
+      worker.once('error', reject);
+      worker.once('exit', (code) => {
+        if (!settled) reject(new Error(`v2 probe coordinator exited before completing its probes (code ${code})`));
+      });
+      onPoolReady(() => worker.postMessage({ foreground: true }));
+    });
+    results.forEach((result, index) => jobs[index].save(result));
     // Workers may finish in any order; reports, errors and output follow the input order.
     reports.forEach((report, index) => {
       report.errors = evaluateV2ProbeResult(levels[index], report);
@@ -1017,7 +1008,7 @@ export async function probeV2Levels(levels, {
     return reports;
   } finally {
     signal?.removeEventListener('abort', cancel);
-    await Promise.all(workers.map((worker) => worker.terminate()));
+    await worker?.terminate();
     await rm(temporary, { recursive: true, force: true });
   }
 }

@@ -39,13 +39,17 @@ test('v2 workers match serial probe counts, first/far, verdicts and ordered mess
     baseV2Level({ id: 'parallel-four', players: [4, 4] }),
     baseV2Level({ ...flat, id: 'parallel-four-clears', players: [4, 4] }),
     baseV2Level({ ...flat, id: 'parallel-skip', players: [1, 1], tier: 0 }),
+    baseV2Level({ ...flat, id: 'parallel-boundary', players: [1, 1], goal: { x: 0, y: 200, w: 1100, h: 300 } }),
   ];
-  for (const countAllSolo of [false, true]) {
-    const options = { coopTries: 12, soloTries: 12, soloMaxWins: 2, seconds: 0.5, countAllSolo };
+  for (const [countAllSolo, soloMaxWins] of [[false, 2], [false, 10], [true, 2]]) {
+    const options = { coopTries: 12, soloTries: 12, soloMaxWins, seconds: 0.5, countAllSolo };
     const serial = [];
     for (const level of levels) serial.push(await probeV2WithPhysics(physics, level, options));
     const oneLog = [], parallelLog = [];
-    const one = await probeV2Levels(levels, { ...options, threads: 1, log: (line) => oneLog.push(line) });
+    const one = await probeV2Levels(levels, {
+      ...options, threads: 1, background: true, onPoolReady: (useAll) => useAll(),
+      log: (line) => oneLog.push(line),
+    });
     const parallel = await probeV2Levels(levels, { ...options, threads: 3, log: (line) => parallelLog.push(line) });
     expect(one).toEqual(serial);
     expect(parallel).toEqual(serial);
@@ -53,6 +57,7 @@ test('v2 workers match serial probe counts, first/far, verdicts and ordered mess
     expect(serial[0].soloMash.wins).toBeGreaterThan(2);
     expect(serial[2].fourPlayerPair.sections[0].wins).toBe(0);
     expect(serial[3].errors.length).toBeGreaterThan(0);
+    expect(serial[5].soloMash.wins).toBe(countAllSolo ? 12 : soloMaxWins + 1);
   }
 });
 
@@ -64,7 +69,7 @@ test('v2 worker failure identifies the level and probe and closes the pool', asy
 
 test('v2 workers can be cancelled when earlier level validation fails', async () => {
   const abort = new AbortController();
-  const pending = probeV2Levels([baseV2Level()], { threads: 2, signal: abort.signal });
+  const pending = probeV2Levels([baseV2Level()], { threads: 2, background: true, signal: abort.signal });
   const timer = setTimeout(() => abort.abort(), 500);
   try {
     await expect(pending).rejects.toThrow();
