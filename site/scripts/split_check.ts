@@ -55,6 +55,8 @@
  *                                           from 结清, and a new expense still comes into sight
  *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
  *                                           重新来; nothing kept when nothing changed; saved, it's gone
+ *   npx tsx scripts/split_check.ts tick     标成已转 from a transfer's row: a ring each, a finger ticks one (nothing opens),
+ *                                           撤销 in the toast, the last one brings the seal; a locked ledger has none
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -92,7 +94,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -6366,6 +6368,86 @@ async function keeping() {
   await a.close();
 }
 
+// ---------- tick: 标成已转 from a transfer's row ----------
+/**
+ * A transfer is ticked off from its own row (SettleView; T3 report C1, Steve 2026-12-12): each one still
+ * to come has a ring at its start, and a finger on it (the browser's own touch input) ticks it: the row
+ * says 已转, nothing opens, a toast says so with 撤销, which puts it back. The last one ticked brings the
+ * seal. A locked ledger has no rings. axe, and a phone 320 wide.
+ */
+async function ticking() {
+  if (!local) {
+    console.log("tick: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "转账", ["阿甲", "阿乙"]);
+  await spend(pa, "90");
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const rings = pa.locator("button.split-due-ring");
+  await rings.first().waitFor();
+  const labels = (await rings.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))) as string[];
+  ok(labels.length === 2 && labels.every((l) => l?.startsWith("标成已转：") && l.includes("$30.00")), `结清: a ring at the start of each transfer still to come, saying what it does (${labels.join(" | ")})`);
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `the rings: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  const size = (await rings.first().boundingBox())!;
+  ok(size.width >= 48 && size.height >= 48, `each ring is a crowded target's size (${Math.round(size.width)}x${Math.round(size.height)})`);
+
+  // a finger on the first ring
+  const f = await fingers(pa);
+  await f.down(0, size.x + size.width / 2, size.y + size.height / 2);
+  await nap(40);
+  await f.up(0);
+  await nap(400);
+  const ticked = await pa.locator(".split-due-ring.is-paid").count();
+  const opened = await pa.locator("dialog[open]").count();
+  const toastSays = await pa.locator(".ui-toast").filter({ hasText: t("paidMarked") }).count();
+  const left = await pa.locator(".split-plan-head p").textContent();
+  await pa.screenshot({ path: join(out, "tick-zh-390x664.png") });
+  ok(ticked === 1 && (await rings.count()) === 1 && opened === 0 && toastSays === 1 && left === "还剩 1 笔", `a finger on the first ring: ticked, nothing opened, the toast says so, ${left}`);
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).click();
+  await nap(400);
+  ok((await rings.count()) === 2 && (await pa.locator(".split-due-ring.is-paid").count()) === 0, "撤销 in the toast: both still to come again");
+
+  // the row still opens the transfer
+  await pa.locator(".split-due > button.split-row").first().click();
+  await pa.locator("dialog[open]").getByRole("button", { name: t("markPaid"), exact: true }).waitFor();
+  ok(true, "the row itself still opens the transfer, with 标成已转 there too");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // both ticked: the seal
+  await rings.first().click();
+  await nap(300);
+  await rings.first().click();
+  await nap(300);
+  ok((await pa.locator(".split-square").count()) === 1 && (await pa.locator(".split-due-ring.is-paid").count()) === 2, "both ticked: 两清, and each row's ring filled");
+
+  // a phone 320 wide: the ring, the words and the amount on one row, nothing too wide
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).first().click().catch(() => undefined);
+  await nap(400);
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await nap(300);
+  const wide = (await pa.evaluate("document.scrollingElement.scrollWidth - innerWidth")) as number;
+  const row = (await pa.locator(".split-due").first().boundingBox())!;
+  await pa.screenshot({ path: join(out, "tick-en-320x568.png") });
+  const parts = await pa.locator(".split-due").first().evaluate((li) => [...li.querySelectorAll("*")].slice(0, 12).map((e) => `${e.tagName.toLowerCase()}.${(e.getAttribute("class") ?? "").split(" ")[0]} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`).join(" | "));
+  ok(wide <= 0 && row.height < 80, `320 wide: nothing too wide (${wide}), a row with its ring ${Math.round(row.height)}px tall (${parts})`);
+  await pa.setViewportSize({ width: 390, height: 664 });
+
+  // locked: no rings
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("lockIt")) }).click();
+  await pa.getByRole("button", { name: re(t("unlockIt")) }).waitFor();
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await nap(300);
+  ok((await pa.locator(".split-due-ring").count()) === 0 && (await pa.locator(".split-rows .split-row").count()) >= 2, "locked: the transfers are there, with no rings");
+  await a.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -6398,6 +6480,7 @@ if (what === "all" || what === "motion") await turning();
 if (what === "all" || what === "enter") await entering();
 if (what === "all" || what === "place") await placing();
 if (what === "all" || what === "kept") await keeping();
+if (what === "all" || what === "tick") await ticking();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);
