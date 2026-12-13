@@ -138,9 +138,12 @@ export function PayCodeSet({ ledger, member, me, lang, invite = false }: { ledge
           </span>
         </div>
       ) : (
-        <Button tone="quiet" size="sm" icon={QrCode} onClick={() => input.current?.click()} disabled={state === "reading"} aria-busy={state === "reading" || undefined}>
-          {say(lang, invite ? "codeAddMine" : "codeAdd")}
-        </Button>
+        <>
+          <Button tone="quiet" size="sm" icon={QrCode} onClick={() => input.current?.click()} disabled={state === "reading"} aria-busy={state === "reading" || undefined}>
+            {say(lang, "codeAdd")}
+          </Button>
+          {invite && <p className="split-note">{say(lang, "codeAddMine")}</p>}
+        </>
       )}
       <p className={`split-note${state && state !== "reading" ? " is-off" : ""}`} role="status">
         {status}
