@@ -1,0 +1,8 @@
+// The rooms server's stand-in for the demo videos (demo/videos.mjs), under the real one's name so
+// this tool's bindings reach it. It knows the demo's made-up accounts and nothing else. Never published.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "changle-rooms",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-26"
+}
