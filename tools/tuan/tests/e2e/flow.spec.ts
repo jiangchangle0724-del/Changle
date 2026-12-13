@@ -162,7 +162,7 @@ test("pick counted goods and something by weight, check out for pickup, and have
   await expect(page.locator(".hero .hint")).toContainText("第 1 位");
   await expect(page.locator(".live")).toHaveText("实时更新");
   await expect(page.locator(".sums-total")).toHaveText("合计（预估）$128.49");
-  await expect(page.getByText("有按磅的商品：等商家称重后告诉你实际金额再付。")).toBeVisible();
+  await expect(page.getByText("有按重量卖的商品：等商家称重后告诉你实际金额再付。")).toBeVisible();
   await expect(page.locator(".pay-how .lines")).toHaveText("e-Transfer: pay@example.com\n备注里写订单号");
   await expect(page.getByRole("heading", { name: "自提 · 大学区" })).toBeVisible();
   await expect(page.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*× 2 袋\s*\$76\.00/, /土鸡蛋 30 枚\s*× 2 盒\s*\$27\.00/, /手切羊肉片\s*× 1\.5 lb\s*\$25\.49/]);
@@ -1265,6 +1265,43 @@ test("订单从哪来: an order says how its buyer came in (a poster's code, a X
   await expect(sources.locator(".rep-good")).toHaveCount(4);
   for (const way of ["扫海报", "小红书里点开", "温村好物首页", "微信里点开"]) await expect(sources.locator("li", { hasText: way })).toContainText("1 单");
   await fits(merchant, "where a shop's orders came from");
+});
+
+test("grams priced per 100 g settle at the actual weight", async ({ browser, request }, info) => {
+  const { id, url } = await start(request, { items: [{ name: "茉莉花茶", price: 450, unit: "g", step: 500, least: 1000 }] });
+  const page = await phone(browser);
+  await page.goto(url);
+  const tea = row(page, "茉莉花茶");
+  await expect(tea).toContainText("$4.50/100 g");
+  await tea.getByRole("button", { name: "选重量：茉莉花茶" }).click();
+  const picker = page.getByRole("dialog");
+  await expect(picker.locator(".step-n")).toHaveText("100 g");
+  for (let i = 0; i < 3; i++) await picker.getByRole("button", { name: "增加 茉莉花茶" }).click();
+  await picker.getByRole("button", { name: "加入 · 预估 $11.25" }).click();
+  await expect(tea).toContainText("250 g");
+  await expect(picker).toHaveCount(0);
+  await expect(dock(page)).toContainText("$11.25");
+  await info.attach("grams-buyer", { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
+  await toCheckout(page);
+  await choose(page, "温哥华西区");
+  await typeWho(page, "小林", "604 555 0188");
+  await send(page);
+  await expect(page).toHaveURL(ORDER_URL);
+  const line = page.locator(".sum-lines li");
+  await expect(line).toHaveText(/250 g\s*\$11\.25/);
+
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${id}`);
+  await merchant.getByRole("button", { name: "称重", exact: true }).click();
+  const scale = merchant.getByRole("dialog");
+  await expect(scale).toContainText("填秤上的重量（g）");
+  await scale.getByPlaceholder("g", { exact: true }).fill("263");
+  await expect(scale.getByText("$11.84")).toBeVisible();
+  await scale.getByRole("button", { name: "保存" }).click();
+  await expect(scale).toHaveCount(0);
+  await page.reload();
+  await expect(line).toContainText("250 g · 实称 263 g");
+  await expect(page.locator(".sums-total")).toHaveText("实际金额$11.84");
 });
 
 test("anonymous buyer events respect Global Privacy Control and link to privacy", async ({ browser, request }) => {

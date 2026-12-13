@@ -1,8 +1,8 @@
 import { clockOf } from "./slots";
-import { amountText, lineAmount } from "./money";
+import { lineAmount } from "./money";
 import { dueOf } from "./summary";
 import { vancouverClock } from "./time";
-import type { How, OfferBook, Order, OrderStatus, Unit } from "./types";
+import { priceUnit, quantity, type How, type OfferBook, type Order, type OrderStatus, type Unit } from "./types";
 
 /** The words the file is written in (the page gives them in the reader's language). */
 export interface CsvWords {
@@ -44,8 +44,8 @@ export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvW
       rows.push([
         String(order.seq), order.code, words.status[order.status], text(order.name),
         ...(at === 0 ? [phone(order.phone), text(order.wechat), words.how[order.how === "delivery" && book.rules.find((rule) => rule.id === order.ruleId)?.kind === "post" ? "post" : order.how], text(place), text(order.how === "delivery" ? order.address : ""), text(order.note)] : Array<string>(6).fill("")),
-        text(line.name), words.unit[line.unit], money(line.price), amountText(line.qty),
-        line.actual === null ? "" : amountText(line.actual), money(lineAmount(line.price, line.actual ?? line.qty)),
+        text(line.name), words.unit[line.unit], line.unit === "g" ? `${money(line.price)}/${priceUnit(line.unit)}` : money(line.price), quantity(line.unit, line.qty),
+        line.actual === null ? "" : quantity(line.unit, line.actual), money(lineAmount(line.price, line.actual ?? line.qty)),
         // (what deals took off: 满减 and a code, src/engine/deals.ts; what the shop gave back for a problem, 退款入账; what's to collect is after both)
         ...(at === 0 ? [money(order.fee), order.off ? money(order.off) : "", order.refunded ? money(order.refunded) : "", money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", text(order.track), vancouverClock(order.createdAt), order.slotAt != null && order.slotEnd != null ? `${vancouverClock(order.slotAt)}–${clockOf(order.slotEnd)}` : ""] : Array<string>(9).fill("")),
       ]);

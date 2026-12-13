@@ -42,6 +42,8 @@ Always:
 | [T17](T17-events.md) | 匿名统计: buyers' moments counted on our own server (no names, numbers or addresses; GPC and robots skipped; 180 days), four new panels on 增长, and a 隐私说明 page | `events.ts`, `0049_events.sql`, `track.ts`, `POST /tuan/api/e`, `Growth.tsx`, `Privacy.tsx`, one call on each buyer page, their tests | sent 2026-12-13 |
 | [T18](T18-demo-photos.md) | 示例店的照片: 27 imagegen pictures for three example shops, served from `/tuan/demo/` | `src/client/demo/`, `scripts/build.mjs` | sent 2026-12-13 |
 | [T19](T19-flow-audit.md) | 流程体检: six main flows (buyer by link, buyer from home, asking for a shop, first group buy, running orders, dressing the shop) photographed step by step on a phone, counted and timed, with the ten things most worth simplifying | `tests/e2e/audit.spec.ts` (AUDIT=1 only), `docs/audit/tuan-2026-12-13/` | sent 2026-12-13 |
+| [T20](T20-buyer-fewer-steps.md) | 买家少走几步: 立即购买 on a good's page; checkout folds the other points once one is chosen and brings the name field into view; a single point is chosen already | `GoodPage.tsx`, `Offer.tsx` (checkout), keys in `i18n.ts`, flow tests | written 2026-12-13, after T16 and T17 |
+| [T21](T21-merchant-fewer-steps.md) | 商家少走几步: 保存，再加一个; the first pickup point inline; 装修店铺 in sections with a save bar; apply suggests a link and has three steps; bulk moves keep their orders | `Editor.tsx`, `ShopEdit.tsx`, `Apply.tsx`, `MyOffer.tsx` (bulk), `slug.ts`, keys in `i18n-my.ts`, their tests | written 2026-12-13, after T15 |
 
 What to send Codex, one card at a time:
 

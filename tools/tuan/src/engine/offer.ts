@@ -7,7 +7,7 @@ import { readSale } from "./sale";
 import { PHOTO_RE } from "./ids";
 import { MILLI, QTY_MAX } from "./money";
 import { cleanLine, cleanLines } from "./text";
-import { isUnit, weighed, type DeliveryRule, type Item, type PickupPoint, type Roster } from "./types";
+import { isUnit, weighed, type WeightUnit, type DeliveryRule, type Item, type PickupPoint, type Roster } from "./types";
 
 export const TITLE_MAX = 60;
 export const OFFER_NOTE_MAX = 2000;
@@ -31,8 +31,13 @@ export const STORE_TITLE = "店里的商品 · Our goods";
 export const MONEY_MAX = 1_000_000;
 /** The most of one thing a group buy may list: 100,000 units. */
 export const STOCK_MAX = 100_000 * MILLI;
-/** Steps a weighed item may be sold in: quarter, half and whole pounds. */
-export const WEIGHED_STEPS: readonly number[] = [250, 500, 1000];
+/** Thousandths of the price unit, default first. */
+export const WEIGHED_STEPS: Record<WeightUnit, readonly number[]> = {
+  lb: [500, 250, 1000],
+  kg: [500, 100, 250, 1000],
+  g: [1000, 500, 2500, 5000],
+  oz: [1000, 500, 2000, 4000],
+};
 
 export type NewItem = Omit<Item, "id" | "sold">;
 export type NewPoint = Omit<PickupPoint, "id">;
@@ -81,9 +86,9 @@ function readItem(input: unknown): NewItem | null {
   if (!name || !whole(raw.price, 0, MONEY_MAX)) return null;
   const unit = raw.unit ?? "each";
   if (!isUnit(unit)) return null;
-  // whole things come one at a time; weight comes by the half pound unless the merchant says otherwise
-  const step = raw.step ?? (weighed(unit) ? 500 : MILLI);
-  if (!whole(step, 1, MILLI) || (weighed(unit) ? !WEIGHED_STEPS.includes(step) : step !== MILLI)) return null;
+  const steps = weighed(unit) ? WEIGHED_STEPS[unit] : [MILLI];
+  const step = raw.step ?? steps[0];
+  if (typeof step !== "number" || !steps.includes(step)) return null;
   const stock = raw.stock ?? null;
   if (stock !== null && (!whole(stock, 0, STOCK_MAX) || stock % step !== 0)) return null;
   // one step is the least anyone can order, unless the merchant sets the bar higher (no less than a pound, say)
