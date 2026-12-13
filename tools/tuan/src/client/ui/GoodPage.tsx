@@ -13,14 +13,14 @@ import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
-import { soldWords, t, unitName } from "../i18n";
+import { soldWords, t } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner } from "./Shop";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
-import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, Lines, money, Price, qtyText, Roll, Sheet, Stepper, svg, TopBar, Was } from "./common";
+import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, Lines, money, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, svg, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -146,7 +146,7 @@ export function GoodPage(props: GoodPageProps) {
           <strong>
             <Price cents={item.price} />
           </strong>
-          <span> / {unitName(item.unit)}</span>
+          <span>{priceSuffix(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}

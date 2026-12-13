@@ -10,7 +10,7 @@ import { dueOf } from "./summary";
 import type { Sale } from "./sale";
 import { vancouverDay, vancouverHour } from "./time";
 import { clockOf, momentText, slotOf, slotText } from "./slots";
-import { weighed, type OfferBook, type Order, type Unit } from "./types";
+import { priceUnit, weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
 /**
@@ -297,7 +297,7 @@ export function opensMessage(lang: PushLang, offer: { id: string; title: string;
 export function keptMessage(news: "cheaper" | "back", lang: PushLang, good: KeptNow, was: number, now: number): PushMessage {
   const zh = lang === "zh";
   const name = `${good.name}${good.variant ? ` ${good.variant}` : ""}`;
-  const per = (cents: number) => `${dollars(cents)}${weighed(good.unit) ? (zh ? "/磅" : "/lb") : ""}`;
+  const per = (cents: number) => `${dollars(cents)}${weighed(good.unit) ? `/${priceUnit(good.unit, zh)}` : ""}`;
   const onSale = good.sale !== null && good.sale.from <= now && now < good.sale.until;
   const hours = onSale && good.sale ? Math.max(1, Math.ceil((good.sale.until - now) / 3_600_000)) : 0;
   const left = zh ? (hours < 48 ? `${hours} 小时` : `${Math.ceil(hours / 24)} 天`) : hours < 48 ? `${hours} h` : `${Math.ceil(hours / 24)} days`;

@@ -4,7 +4,7 @@ import type { Multi } from "./multi";
 import { amountText, dollars } from "./money";
 import { leftOf } from "./order";
 import { onSale } from "./sale";
-import { fullName, weighed, type OfferBook, type Order, type Unit } from "./types";
+import { fullName, priceUnit, quantity, weighed, WEIGHTS, type WeightUnit, type OfferBook, type Order, type Unit } from "./types";
 
 /** The words the text is written in (the page gives them in the merchant's language, filled in). */
 export interface ChainWords {
@@ -34,7 +34,7 @@ export interface ChainWords {
   multi?: (multi: Multi) => string;
   /** Between the goods of one order: "、", ", ". */
   and: string;
-  unit: Record<Unit, string>;
+  unit: Record<Exclude<Unit, WeightUnit> | "lb", string> & Partial<Record<WeightUnit, string>>;
 }
 
 /** One line of text: what a merchant or a buyer typed never breaks the layout of the message. */
@@ -51,7 +51,10 @@ export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pic
   const steps = spendSteps(book.deals ?? []);
   const out = [`【${flat(shop)}】${flat(offer.title)}`, ...(words.opens ? [words.opens] : []), words.closes, ...(steps.length && words.deals ? [words.deals(steps)] : []), words.link(link), ""];
 
-  const qty = (unit: Unit, amount: number): string => (weighed(unit) ? `${amountText(amount)} ${words.unit[unit]}` : amountText(amount));
+  const zh = words.unit.lb === WEIGHTS.lb.zh;
+  const label = (unit: Unit) => words.unit[unit] ?? (weighed(unit) && zh ? WEIGHTS[unit].zh : unit);
+  const per = (unit: Unit) => (weighed(unit) ? priceUnit(unit, zh) : label(unit));
+  const qty = (unit: Unit, amount: number): string => (weighed(unit) ? `${quantity(unit, amount)} ${label(unit)}` : amountText(amount));
   const sections: string[] = [];
   for (const item of book.items) if (!sections.includes(item.section)) sections.push(item.section);
   for (const section of sections) {
@@ -62,12 +65,12 @@ export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pic
     for (const item of here) {
       // (a case: how much it holds while nobody has ordered, then what it still wants; nothing once it's just full)
       const fill = item.case === null ? null : caseFill(item.case, item.sold);
-      const withUnit = (amount: number) => `${amountText(amount)} ${words.unit[item.unit]}`;
+      const withUnit = (amount: number) => `${quantity(item.unit, amount)} ${label(item.unit)}`;
       const casing = !fill ? "" : fill.full === 0 && fill.part === 0 ? words.caseSize(withUnit(fill.size)) : fill.short > 0 ? words.caseShort(withUnit(fill.short)) : "";
       // (on sale as the text is made: its sale's price, and its price before and the sale's end first in what's said of it)
       const on = now !== undefined && onSale(item, now);
       const terms = [on && words.sale ? words.sale(dollars(item.price), item.sale!.until) : "", item.multi && words.multi ? words.multi(item.multi) : "", item.least > item.step ? words.least(qty(item.unit, item.least)) : "", item.perBuyer !== null ? words.perBuyer(qty(item.unit, item.perBuyer)) : "", casing].filter(Boolean);
-      out.push(`· ${flat(fullName(item))} ${dollars(on ? item.sale!.price : item.price)}/${words.unit[item.unit]}${terms.length ? `（${terms.join(words.and)}）` : ""}`);
+      out.push(`· ${flat(fullName(item))} ${dollars(on ? item.sale!.price : item.price)}/${per(item.unit)}${terms.length ? `（${terms.join(words.and)}）` : ""}`);
     }
   }
 

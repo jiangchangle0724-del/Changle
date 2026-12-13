@@ -1,6 +1,6 @@
 // What a group buy is made of. Plain data: no browser and no Cloudflare in src/engine.
-// Money is whole cents (CAD). Amounts of goods are whole thousandths of the item's unit
-// (1500 = 1.5 lb, 2000 = 2 bags). Times are milliseconds since 1970.
+// Money is whole cents (CAD). Amounts are whole thousandths of the item's price unit
+// (1500 = 1.5 lb, 2500 = 250 g, 2000 = 2 bags). Times are milliseconds since 1970.
 import type { Announcement } from "./announce";
 import type { InviteTerms } from "./invite";
 import type { StampTerms } from "./stamps";
@@ -12,11 +12,22 @@ import type { Permits } from "./permits";
 import type { Multi } from "./multi";
 import type { Sale } from "./sale";
 
-/** How a thing is sold. Only "lb" is weighed: its price is per pound and its amount is an estimate until the merchant weighs it. */
-export const UNITS = ["each", "box", "bag", "pack", "portion", "lb"] as const;
+/** How a thing is sold. Weighed amounts are estimates until the merchant weighs them. */
+export const UNITS = ["each", "box", "bag", "pack", "portion", "lb", "kg", "g", "oz"] as const;
 export type Unit = (typeof UNITS)[number];
 export const isUnit = (value: unknown): value is Unit => (UNITS as readonly unknown[]).includes(value);
-export const weighed = (unit: Unit): boolean => unit === "lb";
+/** Stored thousandths per displayed unit. A gram is 1/100 of the price unit. */
+export const WEIGHTS = {
+  lb: { scale: 1000, per: "lb", zh: "磅" },
+  kg: { scale: 1000, per: "kg", zh: "公斤" },
+  g: { scale: 10, per: "100 g", zh: "克" },
+  oz: { scale: 1000, per: "oz", zh: "盎司" },
+} as const;
+export type WeightUnit = keyof typeof WEIGHTS;
+export const weighed = (unit: Unit): unit is WeightUnit => Object.hasOwn(WEIGHTS, unit);
+export const quantity = (unit: Unit, qty: number): string => String(qty / (weighed(unit) ? WEIGHTS[unit].scale : 1000));
+export const weightOf = (unit: WeightUnit, value: number): number => Math.round(value * WEIGHTS[unit].scale);
+export const priceUnit = (unit: WeightUnit, zh = false): string => (zh ? (unit === "g" ? "100克" : WEIGHTS[unit].zh) : WEIGHTS[unit].per);
 
 /** What kind of shop it is, in the order the forms list them (the first three were the only ones before 2026-11-29). */
 export const SHOP_KINDS = ["kitchen", "bakery", "handmade", "care", "farm", "leader", "other"] as const;
@@ -93,7 +104,7 @@ export interface Item {
   photo: string | null;
   /** its other pictures, after `photo` (src/engine/offer.ts PHOTOS_MORE at most): its details swipe through them all */
   photos: string[];
-  /** cents for one unit */
+  /** cents for one price unit (100 g for grams) */
   price: number;
   /** its price before (a compare-at price, 划线价), struck through beside the price for buyers: cents, above the price, or null */
   compareAt: number | null;

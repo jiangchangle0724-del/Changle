@@ -28,7 +28,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, Lines, money, PayHow, PermitsLine, Price, priceText, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Announce, ArrivedNote, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, Lines, money, PayHow, PermitsLine, Price, priceText, priceSuffix, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -841,7 +841,7 @@ function ItemRow({ item, options, qtyOf, onChoose, qty, before, room, open, canM
           <strong>
             <Price cents={item.price} />
           </strong>
-          <span> / {unitName(item.unit)}</span>
+          <span>{priceSuffix(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && <SaleTag sale={item.sale} />}
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
@@ -940,7 +940,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
         <strong>
             <Price cents={item.price} />
           </strong>
-        <span> / {unitName(item.unit)}</span>
+        <span>{priceSuffix(item.unit)}</span>
         <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
         {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
       </p>
