@@ -119,6 +119,8 @@ type Slot = {
   /** `work` sealed, as of when it was sealed. Current when `local.content.records === work`. */
   local?: Sealed;
   sent?: Sealed;
+  /** 恢复时使旧的在途写入失效。 Fence an old in-flight write during recovery. */
+  fence?: boolean;
 };
 
 const isVersion = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
@@ -431,6 +433,30 @@ export class Store {
     return this.inTurn(() => this.run(remote));
   }
 
+  /** 明确选择恢复：两边的记录都留下，单边删除会回来。 Explicit recovery: union, including one-sided deletions. */
+  putBack(remote: Remote): Promise<Synced> {
+    return this.inTurn(() => this.run(remote, true));
+  }
+
+  /** 导出已提供并确认后才调用；只清本机副本。 Call only after offering exports and confirmation; local copy only. */
+  useServer(remote: Remote): Promise<Synced> {
+    return this.inTurn(async () => {
+      // 清除失败时内存不变；成功后旧任务不能再把缓存写回来。 Keep memory on failure; queued flushes cannot restore old data.
+      await this.cache.clear();
+      this.slots.clear();
+      this.where.clear();
+      this.many.clear();
+      this.merged.clear();
+      this.touched.clear();
+      this.dropped.clear();
+      this.unanswered.clear();
+      this.owed = [];
+      this.cursor = this.savedCursor = this.spoiled = 0;
+      this.changes += 1;
+      return this.run(remote);
+    });
+  }
+
   private inTurn<T>(job: () => Promise<T>): Promise<T> {
     const turn = this.queue.then(job, job);
     this.queue = turn.catch(() => undefined);
@@ -446,7 +472,7 @@ export class Store {
         const work = slot.work;
         if (slot.local?.content.records === work || stuck.has(slot.id)) continue;
         const from = slot.base?.content.records;
-        if (!differs(work, from)) {
+        if (!slot.fence && !differs(work, from)) {
           // nothing of this device's is in it
           if (slot.local) {
             slot.local = undefined;
@@ -466,6 +492,7 @@ export class Store {
         const blob = await sealContent(this.vault, slot.id, content);
         if (blob) {
           slot.local = { blob, content };
+          slot.fence = false;
           this.touched.add(slot.id);
           continue;
         }
@@ -525,7 +552,7 @@ export class Store {
     }
   }
 
-  private async run(remote: Remote): Promise<Synced> {
+  private async run(remote: Remote, recovering = false): Promise<Synced> {
     const clashes: Clash[] = this.owed.splice(0);
     let received = 0;
     let sent = 0;
@@ -534,7 +561,7 @@ export class Store {
     /** Ask for everything in the next round: the digest did not add up. (Kept apart from the cursor, which only moves when a pull is taken.) */
     let recount = false;
     for (let round = 0; round < ROUNDS; round++) {
-      const everything = recount || this.cursor === 0;
+      const everything = recovering || recount || this.cursor === 0;
       await this.seal();
 
       // What changed on the server since this device last looked.
@@ -570,8 +597,8 @@ export class Store {
       // Is this device's picture of the server right? Everything it believes the server holds, with what it was just sent:
       // the marks of all of it, combined, must be the server's own.
       const marks = new Map<string, string>();
-      for (const slot of this.slots.values()) if (slot.base) marks.set(slot.id, markOf(slot.base.blob));
-      if (everything) {
+      for (const slot of this.slots.values()) if (!recovering && slot.base) marks.set(slot.id, markOf(slot.base.blob));
+      if (everything && !recovering) {
         // The server has just listed all it holds. A chunk this device had from it and that is not in the list is gone.
         const gone = [...marks.keys()].filter((id) => !got.has(id));
         if (gone.length) return fail("server-older", gone);
@@ -585,9 +612,20 @@ export class Store {
         continue;
       }
       // The server's count never goes back. A place behind this device's own, with nothing else amiss, is a server whose count did.
-      if (cursor < this.cursor) return fail("server-older");
-      const taken = await this.take([...got.values()], clashes);
+      if (!recovering && cursor < this.cursor) return fail("server-older");
+      const taken = await this.take([...got.values()], clashes, recovering);
       if (!taken.ok) return fail(taken.why, taken.chunks);
+      if (recovering) {
+        // 完整校验之后才重新基于服务器；缺失的块保留本机全部记录。 Rebase only after full validation; keep absent chunks locally.
+        for (const slot of this.slots.values()) {
+          if (got.has(slot.id)) continue;
+          slot.fence = !!slot.sent;
+          slot.base = slot.local = slot.sent = undefined;
+          slot.version = 0;
+          this.unanswered.delete(slot.id);
+          this.touched.add(slot.id);
+        }
+      }
       received += taken.count;
       this.cursor = cursor;
       recount = false;
@@ -637,7 +675,7 @@ export class Store {
         // which is merged first. (One that came with nothing is a chunk this device had and the server no longer holds:
         // the next look at the server finds that, and says so.)
         if (answer.is === "stale") {
-          const merged = await this.take(answer.theirs, clashes);
+          const merged = await this.take(answer.theirs, clashes, recovering);
           if (!merged.ok) return fail(merged.why, merged.chunks);
           received += merged.count;
         }
@@ -680,16 +718,17 @@ export class Store {
    * Takes chunks the server sent. All are opened first: if one cannot be used, none is applied.
    * Then each replaces this device's copy, or is merged with it when this device has changes.
    */
-  private async take(chunks: readonly RemoteChunk[], clashes: Clash[]): Promise<{ ok: true; count: number } | { ok: false; why: Trouble; chunks?: string[] }> {
+  private async take(chunks: readonly RemoteChunk[], clashes: Clash[], recovering = false): Promise<{ ok: true; count: number } | { ok: false; why: Trouble; chunks?: string[] }> {
     const opened: { chunk: RemoteChunk; content: Content }[] = [];
     const bad: Record<"newer" | "unreadable" | "malformed", string[]> = { newer: [], unreadable: [], malformed: [] };
     for (const chunk of chunks) {
       const slot = this.slots.get(chunk.id);
-      if (slot?.base && chunk.version === slot.version && equal(chunk.blob, slot.base.blob)) continue; // what this device already has
-      if (slot && chunk.version <= slot.version) return { ok: false, why: "server-older", chunks: [chunk.id] };
+      // 恢复时本机删除也要与未变的服务器块取并集。 Recovery must union local deletions even with an unchanged server chunk.
+      if (slot?.base && chunk.version === slot.version && equal(chunk.blob, slot.base.blob) && (!recovering || (!slot.sent && !differs(slot.work, slot.base.content.records)))) continue;
+      if (!recovering && slot && chunk.version <= slot.version) return { ok: false, why: "server-older", chunks: [chunk.id] };
       // The very copy this device has, under a later number. A server that keeps its numbers gives one copy one number,
       // and taking this for "the chunk has moved on" would give up a sent copy that can still arrive.
-      if (slot?.base && markOf(chunk.blob) === markOf(slot.base.blob)) return { ok: false, why: "bad-reply", chunks: [chunk.id] };
+      if (!recovering && slot?.base && markOf(chunk.blob) === markOf(slot.base.blob)) return { ok: false, why: "bad-reply", chunks: [chunk.id] };
       const content = await openContent(this.vault, chunk.id, chunk.blob);
       if (!content.ok) {
         bad[content.why].push(chunk.id);
@@ -700,7 +739,7 @@ export class Store {
       // that the name has dropped off the end of that list. A copy that does not is an older one handed back, or one that
       // was never built on this device's, and merging it as if it were newer would remove records.
       const mine = slot?.base?.content;
-      if (mine && content.content.n - mine.n < HISTORY && !content.content.history.includes(mine.rev)) return { ok: false, why: "server-older", chunks: [chunk.id] };
+      if (!recovering && mine && content.content.n - mine.n < HISTORY && !content.content.history.includes(mine.rev)) return { ok: false, why: "server-older", chunks: [chunk.id] };
       opened.push({ chunk, content: content.content });
     }
     for (const why of ["newer", "unreadable", "malformed"] as const) if (bad[why].length) return { ok: false, why, chunks: bad[why] };
@@ -714,8 +753,13 @@ export class Store {
         this.slots.set(chunk.id, { id: chunk.id, group: content.group, version: chunk.version, base: copy, work: content.records });
         continue;
       }
-      let from = slot.base?.content.records;
-      if (slot.sent) {
+      let from = recovering ? undefined : slot.base?.content.records;
+      if (recovering) {
+        // 即使合并后与服务器相同，也写一个新版本，挡住先前超时的请求。 Write a new version even if equal, fencing timed-out requests.
+        slot.fence = !!slot.sent;
+        slot.sent = undefined;
+        this.unanswered.delete(slot.id);
+      } else if (slot.sent) {
         const mine = slot.sent;
         if (equal(chunk.blob, mine.blob)) {
           // the copy this device sent arrived, as it was

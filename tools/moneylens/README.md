@@ -61,6 +61,19 @@ made with a passphrase, which went with passphrases in C39.)
 
 ## The server's side, so far
 
+When sync reports `server-older`, the home and syncing screens lead to **Privacy and data**.
+Choose **Put this device's copy back** to merge and keep records from both copies; the confirmation
+warns that records deleted on only one side may return. Or choose **Use the server's copy**:
+transactions CSV and settings JSON exports are offered first, then a separate confirmation clears
+only this device's cache and fetches the server's copy. Unsent local edits are lost on that path.
+Successful recovery reloads the screen; an offline fetch can be retried after reconnecting.
+The wire format and encryption are unchanged. See assessment 1.26 (C50; Claude SEC-9 review required).
+
+同步报 `server-older` 时，首页和同步屏幕可进入**隐私和数据**。选**把这台设备的账送回服务器**，
+合并保留两边记录，确认时说明单边删除可能回来；或选**改用服务器的账**，先提供交易 CSV 和设置 JSON
+导出，再单独确认清除本机缓存，从服务器重新取账，此路会丢失未发送修改。成功后重载；断网拉取失败
+可联网重试。传输格式和加密未改。见安全评估 1.26（C50，须 Claude 按 SEC-9 审查）。
+
 `src/server/chunks.ts`: the two calls of sync (pull and push) as the server will run them, as
 plain functions on one person's own SQLite database, which is what a Durable Object has. It is
 the rule book in `src/vault/memory.ts` over again, and `npm test` runs every test of the store

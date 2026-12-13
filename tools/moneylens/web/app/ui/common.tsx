@@ -1,7 +1,7 @@
 // The parts every screen of the app uses: the bar at the top, a field for a secret, a button that
 // copies, a line that says what went wrong.
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { createContext, type ComponentChildren } from "preact";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { partsOf } from "../../../src/app/devices";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../i18n";
@@ -179,7 +179,11 @@ const SYNC_WHY: Record<Exclude<Trouble, "offline"> | "device", Key> = {
   device: "syncWhyDevice",
 };
 
-export function SyncLine({ sync }: { sync: Sync }) {
+/** 所有同步屏幕通往同一处恢复入口。 All syncing screens use the same recovery destination. */
+export const SyncRecovery = createContext<(() => void) | null>(null);
+
+export function SyncLine({ sync, recovery = false }: { sync: Sync; recovery?: boolean }) {
+  const resolve = useContext(SyncRecovery);
   if (sync === "working" || sync === "done")
     return (
       <p class={sync === "done" ? "sync-state" : "sync-state is-syncing"} role="status">
@@ -190,7 +194,10 @@ export function SyncLine({ sync }: { sync: Sync }) {
   if (sync === "offline") return <Note tone="warn">{t("syncOffline")}</Note>;
   if ("pending" in sync) return <Note tone="warn">{t("syncPending", { n: sync.pending })}</Note>;
   const said = Object.hasOwn(SYNC_WHY, sync.why) ? SYNC_WHY[sync.why as keyof typeof SYNC_WHY] : null;
-  return <Note tone="warn">{said ? t(said) : t("syncTrouble", { why: sync.why })}</Note>;
+  return <>
+    <Note tone="warn">{said ? t(said) : t("syncTrouble", { why: sync.why })}</Note>
+    {sync.why === "server-older" && !recovery && resolve && <button type="button" class="btn btn-quiet" onClick={resolve}>{t("syncResolve")}</button>}
+  </>;
 }
 
 export function Shell({ back, children, heading = "ledgerTitle" }: { back: () => void; children: ComponentChildren; heading?: Key }) {

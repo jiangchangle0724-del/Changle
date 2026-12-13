@@ -12,7 +12,7 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { amountText, IconOpen, Note, SyncLine, Title, todayHere, TopBar, useLang } from "./common";
+import { amountText, IconOpen, Note, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
 import { dayText } from "./meters";
 import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
@@ -244,7 +244,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar />
       {at && <Nav at={at} go={(place) => moveTo(() => go(place))} signOut={leaving} />}
       <main class="main" key={over ? "devices" : view.at}>
@@ -281,7 +281,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
       </footer>
-    </div>
+    </div></SyncRecovery.Provider>
   );
 }
 
@@ -495,7 +495,7 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
       ) : "pending" in sync ? (
         <Note tone="warn">{t("syncPending", { n: sync.pending })}</Note>
       ) : (
-        <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>
+        <SyncLine sync={sync} />
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}

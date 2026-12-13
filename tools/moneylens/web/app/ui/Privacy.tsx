@@ -61,6 +61,10 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
   const [allImports, setAllImports] = useState(false);
   const [undos, setUndos] = useState<Undo[]>([]);
   const [problem, setProblem] = useState<Key | null>(null);
+  const [needsRecovery, setNeedsRecovery] = useState(false);
+  const [choice, setChoice] = useState<"put" | "export" | "take" | null>(null);
+  const [recoverBusy, setRecoverBusy] = useState(false);
+  const resolving = useRef(false);
   const alive = useRef(true);
   const round = useRef(0);
   const ends = useRef({ locked, gone, signedOut });
@@ -85,7 +89,8 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
       setVersion((v) => v + 1);
       if (n !== round.current) return;
       const pending = store.status().pending;
-      setSync(synced === null ? { why: "device" } : pending === 0 ? "done" : synced.ok ? { pending } : synced.why === "offline" ? "offline" : { why: synced.why });
+      if (synced && !synced.ok && synced.why === "server-older") setNeedsRecovery(true);
+      setSync(synced === null ? { why: "device" } : !synced.ok ? synced.why === "offline" ? "offline" : { why: synced.why } : pending === 0 ? "done" : { pending });
     })();
   };
   useEffect(() => {
@@ -108,6 +113,31 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
   if (room === "taken" || room === "broken") return <Shell back={back} heading="privacyTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
   if (room === null) return <Shell back={back} heading="privacyTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
   const { store } = room;
+  const resolve = async (takeServer: boolean): Promise<void> => {
+    if (resolving.current) return;
+    resolving.current = true;
+    setRecoverBusy(true);
+    setProblem(null);
+    ++round.current;
+    const remote = roomRemote();
+    try {
+      const result = await (takeServer ? store.useServer(remote) : store.putBack(remote));
+      if (!alive.current) return;
+      if (takeServer) setUndos([]);
+      if (remote.signedOut !== null) return ends.current.signedOut();
+      if (remote.locked) return ends.current.locked();
+      if (!result.ok && result.why === "wrong-vault") return ends.current.gone();
+      // 重新打开也运行账本的关系校验，并丢掉旧屏幕的撤销状态。 Reopening reconciles relationships and drops stale undo state.
+      if (result.ok) return location.reload();
+      setSync(result.why === "offline" ? "offline" : { why: result.why });
+      setChoice(null);
+    } catch {
+      if (alive.current) setSync({ why: "device" });
+    } finally {
+      resolving.current = false;
+      if (alive.current) { setRecoverBusy(false); setVersion((v) => v + 1); }
+    }
+  };
   const held = accounts(store);
   const lines = txns(store);
   const history = imports(store).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
@@ -132,27 +162,52 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
   const exportFile = (kind: ExportKind): void => {
     if (!makeExport(store, kind)) return setProblem("privacyExportFailed");
     setProblem(null);
-    keep(store); // (the record of this export goes to the server with the rest)
+    if (needsRecovery) {
+      // 提供导出不能默默选择恢复或写回账本。 Offering an export must not implicitly choose recovery or push records.
+      void store.flush().catch(() => alive.current && setProblem("syncWhyDevice"));
+      setVersion((v) => v + 1);
+    } else keep(store); // (the record of this export goes to the server with the rest)
   };
-  return <Shell back={back} heading="privacyTitle">
-    {!isDemo() && <SyncLine sync={sync} />}
+  return <Shell back={recoverBusy ? () => undefined : back} heading="privacyTitle">
+    {!isDemo() && <SyncLine sync={recoverBusy ? "working" : sync} recovery />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {problem && <Note tone="error">{t(problem)}</Note>}
-    <section class="panel privacy-section" aria-labelledby="privacy-stored">
+    {needsRecovery && <section class="panel privacy-section" aria-labelledby="sync-recovery">
+      <h2 class="sub" id="sync-recovery">{t("syncResolve")}</h2>
+      <div class="privacy-section" inert={recoverBusy}>
+        <p>{t("syncPutCopy")}</p>
+        <button type="button" class="btn btn-primary" onClick={() => setChoice("put")}>{t("syncPut")}</button>
+        <p>{t("syncTakeCopy")}</p>
+        <button type="button" class="btn btn-quiet" onClick={() => setChoice("export")}>{t("syncTake")}</button>
+        {choice === "export" && <div class="privacy-section">
+          <p>{t("syncExportFirst")}</p>
+          <ExportButtons onExport={exportFile} />
+          <button type="button" class="btn btn-quiet" onClick={() => setChoice("take")}>{t("syncExportOffered")}</button>
+        </div>}
+        {(choice === "put" || choice === "take") && <div class="privacy-section">
+          <p role="status">{t(choice === "put" ? "syncPutConfirm" : "syncTakeConfirm")}</p>
+          <div class="row">
+            <button type="button" class={choice === "take" ? "btn btn-danger" : "btn btn-primary"} onClick={() => void resolve(choice === "take")}>{t(choice === "put" ? "syncPutYes" : "syncTakeYes")}</button>
+            <button type="button" class="btn btn-quiet" onClick={() => setChoice(null)}>{t("syncCancel")}</button>
+          </div>
+        </div>}
+      </div>
+    </section>}
+    <section class="panel privacy-section" aria-labelledby="privacy-stored" inert={recoverBusy}>
       <h2 class="sub" id="privacy-stored">{t("privacyStored")}</h2>
       <Stored store={store} live />
       {!isDemo() && <p>{t("privacyStorageCopy")}</p>}
     </section>
-    <section class="panel privacy-section" aria-labelledby="privacy-export">
+    <section class="panel privacy-section" aria-labelledby="privacy-export" inert={recoverBusy}>
       <h2 class="sub" id="privacy-export">{t("privacyExport")}</h2>
       <ExportButtons onExport={exportFile} />
       <p>{t("privacyExportCopy")}</p>
     </section>
-    <section class="panel privacy-section" aria-labelledby="privacy-correct">
+    <section class="panel privacy-section" aria-labelledby="privacy-correct" inert={recoverBusy}>
       <h2 class="sub" id="privacy-correct">{t("privacyCorrect")}</h2>
       <p>{t("privacyCorrectCopy")}</p>
     </section>
-    <section class="panel privacy-section" aria-labelledby="privacy-imports">
+    <section class="panel privacy-section" aria-labelledby="privacy-imports" inert={recoverBusy}>
       <h2 class="sub" id="privacy-imports">{t("privacyImports")}</h2>
       {history.length === 0 && <p class="hint">{t("privacyNoImports")}</p>}
       {/* (each import on two lines, its bin at the row's end; the latest few, and the rest when asked for) */}
@@ -170,11 +225,11 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
       {!allImports && history.length > FEW && <button type="button" class="btn btn-quiet" onClick={() => setAllImports(true)}>{t("privacyAllImports", { n: history.length })}</button>}
       {undos.map((u) => <div class="privacy-section" key={u.record.id}><Note>{t("privacyRemoved", { n: u.removed.length })}</Note><button type="button" class="btn btn-quiet" onClick={() => undo(u)}>{t("privacyUndo")}</button></div>)}
     </section>
-    <section class="panel privacy-section" aria-labelledby="privacy-ai">
+    <section class="panel privacy-section" aria-labelledby="privacy-ai" inert={recoverBusy}>
       <h2 class="sub" id="privacy-ai">{t("privacyAiTitle")}</h2>
       <p>{t("privacyAiCopy")}</p>
     </section>
-    {read && <section class="panel privacy-section" aria-labelledby="privacy-legal">
+    {read && <section class="panel privacy-section" aria-labelledby="privacy-legal" inert={recoverBusy}>
       <h2 class="sub" id="privacy-legal">{t("privacyLegal")}</h2>
       <p>{t("privacyLegalCopy")}</p>
       <ul class="list">
@@ -188,7 +243,7 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
         })}
       </ul>
     </section>}
-    {!isDemo() && <section class="panel privacy-section" aria-labelledby="privacy-erase">
+    {!isDemo() && <section class="panel privacy-section" aria-labelledby="privacy-erase" inert={recoverBusy}>
       <h2 class="sub" id="privacy-erase">{t("privacyErase")}</h2>
       <button type="button" class="btn btn-danger" onClick={erase}>{t("privacyEraseLink")}</button>
       <p>{t("privacyEraseCopy")}</p>
