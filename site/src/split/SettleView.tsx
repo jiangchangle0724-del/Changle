@@ -7,7 +7,7 @@
  * leaves them, a row each that opens their statement (people.ts). At its foot, 总结: what the ledger
  * came to (summary.ts).
  */
-import { Check, CircleAlert, Copy, ImageOff, Mail, MessageCircle, Scale, Sparkles } from "lucide-react";
+import { Check, Circle, CircleAlert, CircleCheck, Copy, ImageOff, Mail, MessageCircle, Scale, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
@@ -25,7 +25,7 @@ import { CATEGORY_WORD, dayLabel, nameFor, paysLine, personLine, personStands, s
 import { GRAPH, graphOf } from "./graph";
 import { markOf, peopleOf, statementOf, tonesOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
-import { copyText, keepInSight, KindMark, SendLink, tokenMs, useKeyboardUp } from "./parts";
+import { copyText, keepInSight, KindMark, SendLink, Tick, tokenMs, useKeyboardUp } from "./parts";
 import { doneLeaves, enterGoesTo } from "./keys";
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { remindNet } from "./net";
@@ -94,6 +94,8 @@ export function SettleView({
     };
   }, [reminding, ledgerKey, onServer, ledger.id]);
   const [, setReminded] = useState(0);
+  /** the transfer just ticked off on its row: its ring fills as it lands */
+  const [justPaid, setJustPaid] = useState<string | null>(null);
   // (each time a transfer is opened its reminder starts afresh: what came of an email sent before isn't said again)
   const [opened, setOpened] = useState(0);
   // the keyboard up for a field on the transfer: 标成已转 steps aside meanwhile, so it doesn't sit
@@ -129,8 +131,35 @@ export function SettleView({
   if (!expensesOf(ledger).length) return <EmptyState icon={Scale} title={say(lang, "noSettle")} body={say(lang, "noSettleBody")} />;
 
   const left = plan.steps.filter((s) => !s.paid).length;
+  // 标成已转 from the row itself (the touch round, T3 report C1; Steve, 2026-12-12): a ring at its
+  // start, ticked with one tap, as a list of things to do is; 撤销 in the toast that says so. The row
+  // still opens the transfer, for its amount to copy, how to pay and a reminder. (A locked ledger and a
+  // 查看链接 can't mark one: no rings there.)
+  const markPaid = (r: Line) => {
+    // (the same id on the phone of the one who paid and of the one paid: marked on both, it counts once)
+    const id = paidId(ledger, r);
+    if (!record(ledger.id, { do: "transfer", transfer: { id, at: Date.now(), from: r.from, to: r.to, amount: r.amount } })) {
+      toast(say(lang, "notSaved"), { tone: "warning" });
+      return;
+    }
+    // (a tick you feel; the last one's seal comes with a thud of its own)
+    haptic(12);
+    setJustPaid(id);
+    toast(say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
+  };
   const row = (r: Line, key: string) => (
-    <li key={key}>
+    <li key={key} className={mayChange ? "split-due" : undefined}>
+      {mayChange &&
+        (r.paid ? (
+          <span className={`split-due-ring is-paid${r.paid === justPaid ? " is-fresh" : ""}`} aria-hidden="true">
+            <CircleCheck />
+          </span>
+        ) : (
+          <button type="button" className="split-due-ring" aria-label={say(lang, "markPaidFor", { line: paysLine(ledger, r.from, r.to, me, lang), amount: money(r.amount, ledger.currency, lang) })} onClick={() => markPaid(r)}>
+            <Circle aria-hidden="true" />
+            <Tick />
+          </button>
+        ))}
       <button
         type="button"
         className="split-row"
@@ -143,7 +172,7 @@ export function SettleView({
         <span className="split-row-text">
           <strong>{paysLine(ledger, r.from, r.to, me, lang)}</strong>
           <span className={r.paid ? "is-paid" : undefined}>
-            {r.paid && <Check aria-hidden="true" />}
+            {r.paid && !mayChange && <Check aria-hidden="true" />}
             {say(lang, r.paid ? "paid" : "notPaid")}
             {/* (reminded from this phone: when) */}
             {!r.paid && !viewing && r.to === me && remindedWhen(ledger.id, r.from, lang)}

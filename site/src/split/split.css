@@ -934,6 +934,66 @@
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
 }
+/* 标成已转 from the row (SettleView; the touch round, T3 report C1): a ring at a transfer's start,
+   ticked with one tap; the row after it still opens the transfer. The ring reaches into the list's
+   bleed at the start, so the words stand where every other row's do */
+.split-due {
+  display: flex;
+  align-items: center;
+}
+.split-due > .split-row {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin-inline-start: 0;
+  padding-inline-start: var(--space-1);
+}
+.split-due-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  margin-inline-start: calc(-1 * var(--space-3));
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.split-due-ring svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+button.split-due-ring:active {
+  color: var(--color-success);
+  background: var(--color-line-soft);
+}
+@media (hover: hover) {
+  button.split-due-ring:hover {
+    color: var(--color-success);
+  }
+}
+/* ticked: the ring filled with the colour that means done, and the one just ticked comes in with a
+   little give */
+.split-due-ring.is-paid {
+  color: var(--color-success);
+  cursor: default;
+}
+.split-due-ring.is-fresh svg {
+  animation: split-pop var(--dur-emphasis) var(--ease-pop) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-due-ring.is-fresh svg {
+    animation: none;
+  }
+}
 /* paid in another currency: what was paid, small, under what it counts for */
 .split-row-amount small {
   color: var(--color-text-2);

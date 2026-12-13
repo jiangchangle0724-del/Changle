@@ -629,6 +629,9 @@ export const W = {
   notPaid: { zh: "还没转", en: "Not yet" },
   markPaid: { zh: "标成已转", en: "Mark as paid" },
   undoPaid: { zh: "撤销已转", en: "Undo paid" },
+  // the ring at a transfer's start (SettleView): what it does, for a screen reader; and the toast once it's done
+  markPaidFor: { zh: "标成已转：{line}，{amount}", en: "Mark as paid: {line}, {amount}" },
+  paidMarked: { zh: "标成已转了", en: "Marked as paid" },
   copyAmount: { zh: "复制金额", en: "Copy the amount" },
   // 收款方式 (2026-11-26): how someone takes money, for whoever pays them
   payLabel: { zh: "收款方式", en: "Payment details" },
