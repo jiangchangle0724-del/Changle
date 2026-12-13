@@ -1864,3 +1864,45 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   const home = await request.get("/tuan/api/my", { headers: as(session) });
   expect(((await home.json()) as { shops: { slug: string }[] }).shops.some((one) => one.slug === slug)).toBe(false);
 });
+
+test("a new shop can share its poster from home or turn its listing back on", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const headers = as(SESSION.leader);
+  const path = `/tuan/api/my/shops/${slug}`;
+  const made = await request.post(`${path}/offers`, { headers, data: offerDoc(Date.now() + DAY) });
+  expect(made.status(), await made.text()).toBe(201);
+
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my?shop=${slug}`);
+  const strip = page.locator(".panel", { has: page.getByRole("heading", { name, exact: true }) }).locator(".boost");
+  await expect(strip.locator(".boost-tag")).toHaveText("新店");
+  await expect(strip.getByText("首页上挂着「新店」，还有 30 天")).toBeVisible();
+  await fits(page, "a new shop on home");
+  await strip.getByRole("button", { name: "发海报" }).click();
+  await expect(page.getByRole("dialog", { name: "分享海报" })).toBeVisible();
+
+  const { shop } = await (await request.get(path, { headers })).json();
+  const kept = await request.post(path, { headers, data: { ...shop, listed: false } });
+  expect(kept.ok(), await kept.text()).toBe(true);
+  await page.reload();
+  await expect(strip.getByText("没上首页，顾客看不到「新店」")).toBeVisible();
+  await expect(strip.getByRole("link", { name: "去打开" })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
+  await fits(page, "a new shop off home");
+});
+
+test("the owner sees whole-tool growth by week and month on a phone", async ({ browser, request }) => {
+  const { id } = await start(request);
+  await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["五常大米", 1000]], { source: "poster" });
+  const page = await phone(browser, { session: SESSION.owner });
+  await page.goto("/tuan/my");
+  await page.getByRole("link", { name: "看全站增长" }).click();
+  await expect(page.getByRole("heading", { name: "站长 · 增长" })).toBeVisible();
+  await expect(page.locator(".rep-total")).toHaveText(/^[1-9]\d*$/);
+  await expect(page.getByText("这 12 周")).toBeVisible();
+  await expect(page.getByText("订单从哪来", { exact: true })).toBeVisible();
+  await expect(page.getByText("扫海报", { exact: true })).toBeVisible();
+  await fits(page, "owner growth by week");
+  await page.getByRole("button", { name: "按月" }).click();
+  await expect(page.getByText("这 12 个月")).toBeVisible();
+  await fits(page, "owner growth by month");
+});

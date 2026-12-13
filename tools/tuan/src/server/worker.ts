@@ -45,6 +45,7 @@
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
+//   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
 //   POST /tuan/api/my/shops/<slug>/customers/<number> 顾客备注和标签: a customer's { note, tags } (src/engine/customers.ts)
@@ -76,7 +77,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -99,6 +100,7 @@ import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, typ
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { helperMay, helperShut, type MemberRole } from "../engine/helpers";
+import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
@@ -189,6 +191,7 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
+  growthRowsOf,
   reportDaysOf,
   reportGoodsOf,
   reportSourcesOf,
@@ -1910,6 +1913,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
+    if (n === 3 && b === "owner" && parts[2] === "growth") return shell(env, url, null, 200);
     const group = b === "t" && OFFER_RE.test(parts[2] ?? "");
     // home; asking to open a shop; a group buy's orders; changing it; starting one in a shop; what a shop says about itself; its customers (顾客名单)
     if (n === 1 || (n === 2 && b === "apply") || (n === 3 && group) || (n === 4 && group && parts[3] === "edit") || (n === 3 && (b === "new" || b === "s") && SLUG_RE.test(parts[2])) || (n === 4 && b === "s" && SLUG_RE.test(parts[2]) && parts[3] === "customers")) return shell(env, url, null, 200);
@@ -2051,6 +2055,15 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
     if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
+  }
+  if (n === 2 && a === "owner" && b === "growth" && get) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    const by = url.searchParams.get("by") ?? "week";
+    if (by !== "week" && by !== "month") return refuse("bad");
+    const rows = await growthRowsOf(db, reportFrom(by, now), now);
+    return json({ growth: growthOf(rows, by, now), sources: rows.sources, now } satisfies GrowthPage);
   }
   if (a === "my" || a === "admin") {
     const who = await signedIn(req, env, ctx, now);

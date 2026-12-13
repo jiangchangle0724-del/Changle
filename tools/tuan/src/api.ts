@@ -15,6 +15,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { SlotDay } from "./engine/slots";
 import type { Pulse } from "./engine/pulse";
@@ -342,6 +343,12 @@ export interface PayOrder {
 export interface PaymentsPage {
   name: string;
   orders: PayOrder[];
+  now: number;
+}
+
+export interface GrowthPage {
+  growth: Growth;
+  sources: ReportSource[];
   now: number;
 }
 
@@ -728,6 +735,10 @@ export interface MyOffer {
 }
 
 export interface MyShop {
+  /** when the shop came (ms), for its first 30 days marked 新店 */
+  since: number;
+  /** whether the shop is shown on home */
+  listed: boolean;
   slug: string;
   name: string;
   kind: ShopKind;

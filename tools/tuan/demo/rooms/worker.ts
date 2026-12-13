@@ -2,11 +2,13 @@
 // door that sends nothing. The accounts are made up (example.com), as in tests/rooms/worker.ts.
 import { WorkerEntrypoint } from "cloudflare:workers";
 
-export const SESSION = { owner: "demo-session-owner-0000000", amei: "demo-session-amei-00000000" } as const;
+export const SESSION = { owner: "demo-session-owner-0000000", amei: "demo-session-amei-00000000", ameiEn: "demo-session-amei-en-00000" } as const;
 
 const ACCOUNTS: Record<string, { id: string; name: string; email: string; master: boolean }> = {
   [SESSION.owner]: { id: "udemoown", name: "Steve", email: "owner@example.com", master: true },
   [SESSION.amei]: { id: "udemoame", name: "阿梅", email: "amei@example.com", master: false },
+  // (the same merchant, as the English videos name her)
+  [SESSION.ameiEn]: { id: "udemoaen", name: "Amei", email: "amei@example.com", master: false },
 };
 
 export class Mail extends WorkerEntrypoint {
