@@ -570,7 +570,7 @@ describe("the tool's home", () => {
       spend: null,
     });
     expect(shown.offers[0].orders).toBe(0);
-    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null }]);
+    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null, shots: [] }]);
     expect(shown.now).toBeTypeOf("number");
   });
 
@@ -614,6 +614,37 @@ describe("the tool's home", () => {
     const made = await post<Made>(`/my/shops/${at.slug}/offers`, { ...doc, items: doc.items.map((item, n) => (n === 2 ? { ...item, photo } : item)) }, { session: SESSION.leader });
     await only(at.slug);
     expect((await home()).offers.map((one) => [one.id, one.photo])).toEqual([[at.id, null], [made.data.id, photo]]);
+  });
+
+  it("a shop with no cover of its own: its card wears its goods' pictures as its page does (its own goods, those still to be had first, then each group buy's first), three at most; one with a cover, none", async () => {
+    const at = await start();
+    // (pictures of its own: the photo tests count on sending theirs first)
+    const picture = async (n: number) => {
+      const jpeg = Uint8Array.from([...Uint8Array.from(atob(JPEG_BASE64), (char) => char.charCodeAt(0)), 9, n]);
+      const form = new FormData();
+      form.append("large", new File([jpeg], "large", { type: "image/jpeg" }));
+      form.append("small", new File([jpeg], "small", { type: "image/jpeg" }));
+      const sent = await worker.fetch(new Request(`https://changle.ca/tuan/api/my/shops/${at.slug}/photos`, { method: "POST", headers: { origin: "https://changle.ca", "cf-connecting-ip": network, authorization: `Bearer ${SESSION.leader}` }, body: form }), env);
+      return ((await sent.json()) as Made).id;
+    };
+    const [a, b, c, d] = [await picture(1), await picture(2), await picture(3), await picture(4)];
+    await only(at.slug);
+    const shots = async () => (await home()).shops.find((shop) => shop.slug === at.slug)?.shots;
+    expect(await shots()).toEqual([]);
+    // a group buy's goods: its first picture
+    const doc = offerDoc(Date.now() + DAY);
+    expect(said(await post(`/my/shops/${at.slug}/offers`, { ...doc, items: doc.items.map((item, n) => (n === 1 ? { ...item, photo: a } : n === 3 ? { ...item, photo: b } : item)) }, { session: SESSION.leader }))).toBe("ok");
+    expect(await shots()).toEqual([a]);
+    // its own goods before it, those still to be had first (a picture two goods share, once)
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, { session: SESSION.leader })).data.offer.title;
+    const goods = doc.items.map((item, n) => (n === 0 ? { ...item, photo: c, stock: 0 } : n === 1 || n === 2 ? { ...item, photo: d } : item));
+    expect(said(await post(`/my/offers/${store}/doc`, { ...doc, title, open: true, items: goods }, { session: SESSION.leader }))).toBe("ok");
+    expect(await shots()).toEqual([d, c, a]);
+    // a cover of its own: that, and none of these
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    expect(said(await post(`/my/shops/${at.slug}`, { ...mine.shop, look: { ...mine.shop.look, cover: b } }, { session: SESSION.leader }))).toBe("ok");
+    expect((await home()).shops.find((shop) => shop.slug === at.slug)).toMatchObject({ cover: b, shots: [] });
   });
 
   it("leaves out a shop that keeps off it or isn't live, whose links work all the same; and a group buy with its list of orders off shows no count", async () => {

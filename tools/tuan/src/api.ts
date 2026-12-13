@@ -205,6 +205,8 @@ export interface HomeShop {
   reviews: number;
   /** while its own goods take orders, how they get to the buyer (its card says it, as a delivery app's says its fee): pickup points, the areas it delivers to, by post or not */
   ways: { pickups: number; areas: string[]; post: boolean } | null;
+  /** no cover of its own: its goods' pictures, three at most, as its page wears them (its own goods, those still to be had first, then each group buy's first); none when it has a cover */
+  shots: string[];
 }
 
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */

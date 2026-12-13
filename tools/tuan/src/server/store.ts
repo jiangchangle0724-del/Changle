@@ -996,6 +996,8 @@ export async function setShopListed(db: D1Database, shopId: string, listed: bool
 
 /** Group buys put up ahead (定时开团) that home shows, at most: a place of their own, so the ones open now never crowd them out. */
 const HOME_SOON_MAX = 12;
+/** A shop's card on home with no cover of its own wears its goods' pictures, as its page does (Shop.tsx): this many at most. */
+const HOME_SHOTS = 3;
 
 /**
  * The tool's home: the group buys open now at live shops that are shown there, soonest to close
@@ -1018,18 +1020,38 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
   for (const row of rows) if (opened(row, now)) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
   const shops = shopRows.map((row): HomeShop => {
     const look = lookOf(text(row.look));
-    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null };
+    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null, shots: [] };
   });
+  // no cover of its own: its goods' pictures, as its page wears them (Shop.tsx): its own goods, those
+  // still to be had first, then the first of each group buy's, those open now before those to come
+  const bare = new Set(shops.filter((shop) => !shop.cover).map((shop) => shop.slug));
+  const worn = new Map<string, string[]>();
+  const wear = (slug: string, photo: unknown) => {
+    if (!bare.has(slug) || typeof photo !== "string" || !PHOTO_RE.test(photo)) return;
+    const list = worn.get(slug) ?? [];
+    if (!list.includes(photo)) worn.set(slug, [...list, photo]);
+  };
+  const dressed = () => {
+    for (const shop of shops) shop.shots = (worn.get(shop.slug) ?? []).slice(0, HOME_SHOTS);
+    return shops;
+  };
   // how each shop's own goods get to the buyer, while they take orders
   const stores = (await db.prepare("SELECT f.id, s.slug FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1").all<Row>()).results;
   if (stores.length) {
     const storeIds = stores.map((row) => text(row.id));
     const at = storeIds.map(() => "?").join(", ");
-    const [storePoints, storeRules] = await db.batch<Row>([
+    // (and the pictures of the bare shops' own goods)
+    const bareStores = stores.filter((row) => bare.has(text(row.slug))).map((row) => text(row.id));
+    const [storePoints, storeRules, storeShots] = await db.batch<Row>([
       db.prepare(`SELECT offer_id, COUNT(*) AS n FROM pickup_points WHERE offer_id IN (${at}) GROUP BY offer_id`).bind(...storeIds),
       db.prepare(`SELECT offer_id, kind, label FROM delivery_rules WHERE offer_id IN (${at}) ORDER BY offer_id, pos`).bind(...storeIds),
+      ...(bareStores.length
+        ? [db.prepare(`SELECT offer_id, photo FROM items WHERE offer_id IN (${bareStores.map(() => "?").join(", ")}) AND photo IS NOT NULL ORDER BY offer_id, (stock IS NOT NULL AND stock - sold < COALESCE(least, 0)), pos`).bind(...bareStores)]
+        : []),
     ]);
     const storeOf = new Map(stores.map((row) => [text(row.slug), text(row.id)]));
+    const slugOf = new Map(stores.map((row) => [text(row.id), text(row.slug)]));
+    for (const row of storeShots?.results ?? []) wear(slugOf.get(text(row.offer_id)) ?? "", row.photo);
     for (const shop of shops) {
       const id = storeOf.get(shop.slug);
       if (!id) continue;
@@ -1037,7 +1059,7 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
       shop.ways = { pickups: num(storePoints.results.find((count) => count.offer_id === id)?.n ?? 0), areas: rules.filter((rule) => rule.kind !== "post").map((rule) => text(rule.label)), post: rules.some((rule) => rule.kind === "post") };
     }
   }
-  if (!rows.length) return { offers: [], shops };
+  if (!rows.length) return { offers: [], shops: dressed() };
 
   const ids = rows.map((row) => text(row.id));
   const marks = ids.map(() => "?").join(", ");
@@ -1072,7 +1094,9 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
       spend: spendSteps(dealsIn(row.deals, MONEY_MAX))[0] ?? null,
     };
   });
-  return { offers, shops };
+  // (each group buy's first picture, in the order home has them: open now, soonest to close; then to come, soonest to open)
+  for (const offer of offers) wear(offer.shop.slug, offer.photo);
+  return { offers, shops: dressed() };
 }
 
 /** A shop's group buys as anyone may see them (no drafts), the one that closes last first. */
