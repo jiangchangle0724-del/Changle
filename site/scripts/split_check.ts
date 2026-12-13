@@ -53,6 +53,8 @@
  *                                           a phone just signed in with nothing on it: looking, couldn't, 重试
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
  *                                           from 结清, and a new expense still comes into sight
+ *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
+ *                                           重新来; nothing kept when nothing changed; saved, it's gone
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -90,7 +92,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -6293,6 +6295,77 @@ async function placing() {
   await a.close();
 }
 
+// ---------- kept: 记一笔 closed unsaved keeps what was typed ----------
+/**
+ * 记一笔 closed without saving after something was typed (✕, the phone's back): opened again, what was
+ * typed is back, said under the amount, and 重新来 starts it afresh. Closed with nothing changed,
+ * nothing is said. An expense being changed keeps its own; saved, it is gone.
+ */
+async function keeping() {
+  if (!local) {
+    console.log("kept: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "草稿", ["阿甲", "阿乙"]);
+  const shown = async () => ((await amountShown(pa)) ?? "").replace(/[^\d.]/g, "");
+  const said = () => pa.getByText(t("draftBack")).count();
+
+  // a new one: typed, closed with ✕, opened again
+  await button(pa, "addExpense").click();
+  await type(pa, "42");
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  ok((await shown()) === "42" && (await said()) === 1, `typed 42, closed, opened again: 42 is back, and it says so (${await shown()})`);
+  // 重新来
+  await pa.getByRole("button", { name: t("draftFresh"), exact: true }).click();
+  await nap(200);
+  ok((await shown()) === "0" && (await said()) === 0, `重新来: empty again, said no more (${await shown()})`);
+  // closed with nothing typed: nothing kept
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  ok((await said()) === 0 && (await shown()) === "0", "closed with nothing typed: opened again, nothing kept, nothing said");
+  // the phone's back keeps it too; saved, it is gone
+  await type(pa, "18");
+  await pa.goBack();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  const backKept = (await shown()) === "18" && (await said()) === 1;
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  ok(backKept && (await said()) === 0 && (await shown()) === "0", "closed with the phone's back: kept too; saved, it is gone (opened again, empty)");
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+
+  // one being changed keeps its own
+  await pa.locator("button.split-row").first().click();
+  await pa.locator(".split-keys").waitFor();
+  await pa.locator(".split-key.is-back").click();
+  await type(pa, "5");
+  const changedTo = await shown();
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  const newOne = (await said()) === 0;
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.locator("button.split-row").first().click();
+  await pa.locator(".split-keys").waitFor();
+  ok(changedTo !== "18" && changedTo !== "18.00" && newOne && (await shown()) === changedTo && (await said()) === 1, `an expense changed (18 → ${changedTo}) and closed: a new one starts empty, and that expense opens on ${changedTo} again, saying so (${await shown()})`);
+  await pa.screenshot({ path: join(out, "kept-zh-390x664.png") });
+  await a.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -6324,6 +6397,7 @@ if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
 if (what === "all" || what === "enter") await entering();
 if (what === "all" || what === "place") await placing();
+if (what === "all" || what === "kept") await keeping();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

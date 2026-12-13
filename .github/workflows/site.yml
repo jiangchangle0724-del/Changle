@@ -70,6 +70,7 @@ jobs:
       - run: npx tsx tests/split-swipe.test.ts
       - run: npx tsx tests/split-zoom.test.ts
       - run: npx tsx tests/split-keys.test.ts
+      - run: npx tsx tests/split-kept.test.ts
       - run: npx tsx tests/figure.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-figure.test.ts
