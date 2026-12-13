@@ -125,6 +125,16 @@ export function Payments({ slug }: { slug: string }) {
     if (sure.length) ring.current = setTimeout(sold, (sure.length - 1) * 200 + 400);
   }
 
+  function resetMatches() {
+    clearTimeout(ring.current);
+    matched.current.clear();
+    setChanged(new Set());
+    setFound(null);
+    setChosen(new Set());
+    setMarked(new Set());
+    setPopped(new Map());
+  }
+
   async function mark() {
     if (!page || !chosen.size) return;
     setBusy(true);
@@ -213,11 +223,7 @@ export function Payments({ slug }: { slug: string }) {
               <textarea name="paste" rows={found ? 4 : 8} maxLength={PASTE_MAX} spellcheck={false} autocomplete="off" placeholder={t("reconPasteHint")} value={text} disabled={busy} onInput={(event) => {
                 // (matches read from other words go, ticks with them: match again)
                 setText(event.currentTarget.value);
-                if (found) {
-                  setFound(null);
-                  setChosen(new Set());
-                  setMarked(new Set());
-                }
+                if (found) resetMatches();
               }} />
             </label>
             <p class="hint pay-private">{t("reconPrivate")}</p>
@@ -232,9 +238,7 @@ export function Payments({ slug }: { slug: string }) {
                   disabled={busy}
                   onClick={() => {
                     setText("");
-                    setFound(null);
-                    setChosen(new Set());
-                    setMarked(new Set());
+                    resetMatches();
                   }}
                 >
                   {t("reconAgain")}

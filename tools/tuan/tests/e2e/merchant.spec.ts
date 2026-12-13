@@ -252,6 +252,33 @@ test("the link to share, closing a group buy and opening it again, and a draft",
   expect((await offerOf(request, draft.id)).offer.state).toBe("open");
 });
 
+test("收款对账: editing or clearing the paste cancels the pending ring", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  const { order: lin } = await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.clock.install();
+  await page.goto(`/tuan/my/s/${slug}/pay`);
+  const paste = page.locator('[name="paste"]');
+  await paste.click();
+  await page.evaluate(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      document.body.dataset.notes = String(Number(document.body.dataset.notes ?? 0) + 1);
+      start.call(this, when);
+    };
+  });
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  for (const action of ["edit", "clear", "keep"]) {
+    await paste.fill(`$38.00 ${lin.code}`);
+    await page.getByRole("button", { name: "对一对" }).click();
+    await expect(page.locator(".pay-row input")).toBeChecked();
+    if (action === "edit") await paste.fill("changed");
+    if (action === "clear") await page.getByRole("button", { name: "再贴一批" }).click();
+    await page.clock.runFor(600);
+    expect(await page.locator("body").getAttribute("data-notes")).toBe(action === "keep" ? "3" : null);
+  }
+});
+
 test("收款对账: a buyer increasing the order after matching leaves it unpaid", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const who = { name: "小林", phone: "604-555-0188" };
