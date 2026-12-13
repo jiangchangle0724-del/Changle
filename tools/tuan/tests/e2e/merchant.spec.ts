@@ -1014,7 +1014,12 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.getByRole("link", { name: "我的团" }).click();
   await expect(panel.locator(".chip")).toHaveText("待审核");
 
-  // let in
+  // Let in while this phone stays on the pending shop's home.
+  await asker.evaluate(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => false });
+  });
+  const cheer = () => asker.evaluate((slug) => localStorage.getItem("tuan.cheered." + slug), slug);
+  expect(await cheer()).toBeNull();
   await owner.reload();
   await asking.getByRole("button", { name: "通过", exact: true }).click();
   await expect(asking.getByText("通过以后这家店马上开通，会发邮件告诉申请人。")).toBeVisible();
@@ -1022,8 +1027,9 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asking).toHaveCount(0);
 
   // open: its page is there, and under it the way in for the next merchant
-  await asker.reload();
+  await asker.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(panel.locator(".chip")).toHaveCount(0);
+  await expect.poll(cheer).toBe("waiting");
   await panel.getByRole("link", { name: "看店铺主页" }).click();
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
   await expect(asker.getByText("Vancouver Coastal Health FP-1234")).toBeVisible();

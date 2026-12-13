@@ -502,7 +502,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
   const [cheer, setCheer] = useState(false);
   useEffect(() => {
     if (!owner && cheerDue(shop, Date.now())) setCheer(true);
-  }, [shop.firstAt]);
+  }, [shop.firstAt, shop.status, shop.role, shop.slug, owner]);
   const [desk, setDesk] = useState(false);
   // 商品问答: what buyers ask about its goods
   const [asking, setAsking] = useState(false);
