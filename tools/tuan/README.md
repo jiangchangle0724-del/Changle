@@ -934,6 +934,9 @@ Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
   the last 90 days (3000 at most), what each comes to and where it stands.
 - **The way in**: a tile on the merchant's home for each shop, with how many orders wait to be paid
   (a helper's home too), and a link beside 批量操作 on a group buy's orders while some are unpaid.
+- **对上收款**, one of the plan's four moments: the sure ones tick themselves one by one, a fifth of a
+  second apart, then a till rings, three notes rising (`sold()` in `ui/ding.tsx`, off with the
+  merchant's sound switch; with reduced motion the ticks only fade in).
 
 ## 销售报表
 
