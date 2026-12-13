@@ -144,7 +144,8 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
 
 function Shares({ heading, rows, currency, categoryText, open }: { heading: Key; rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
   // (a share is of what went the usual way, so that the shares add up to a whole; a category where more went back than
-  // came, a refund of income say, is shown with its amount only: no share and no bar)
+  // came, a refund of income say, is shown with its amount only: no share and no bar. It still opens its lines, as
+  // every line of the ring does: C47, finding 1)
   const largest = Math.max(0, ...rows.map((r) => r.amount));
   const total = rows.reduce((sum, r) => sum + Math.max(0, r.amount), 0);
   return <section class="panel overview-shares">
@@ -157,7 +158,7 @@ function Shares({ heading, rows, currency, categoryText, open }: { heading: Key;
         {r.amount > 0 && <svg class="overview-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width={r.amount / largest * 100} height={1} /></svg>}
       </>;
       return <li class="overview-share" key={r.category ?? "unsorted"}>
-        {open && r.amount > 0 ? <button type="button" class="share-pick income-pick" aria-describedby={"income-open-" + currency} onClick={() => open(r.category)}>
+        {open ? <button type="button" class="share-pick income-pick" aria-describedby={"income-open-" + currency} onClick={() => open(r.category)}>
           <div class="income-words">{words}</div>
           <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
         </button> : words}

@@ -1286,7 +1286,7 @@ try {
   await page.goBack();
   await title(page, "看板").waitFor();
   assert.equal(await overviewMonth.inputValue(), "2026-10", "coming back, the overview forgot its month");
-  // C51: one press opens positive income, with its total and count; reload and Back keep its kind and month.
+  // C51: one press opens a line of income, with its total and count; reload and Back keep its kind and month.
   const incomeRow = page.locator(".overview-shares .income-pick").first();
   await incomeRow.waitFor();
   const incomeCategory = await incomeRow.locator(".overview-share-words > span").first().innerText();
