@@ -7,7 +7,7 @@
 // on how it's doing, as a shop admin's home does (Shopify): today, the last seven days, what's
 // waiting, what sells best (src/engine/pulse.ts).
 import type { ComponentChildren } from "preact";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Application, MyOffer, MyQuestion, MyReview, MyShop } from "../../api";
 import { can } from "../../engine/helpers";
 import { REPLY_MAX } from "../../engine/review";
@@ -750,7 +750,7 @@ export function My() {
       ding(n);
     }
   }, [home, loading]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stop = onReturn(() => void load());
     // new orders come up by themselves while it's looked at (and in a tab out of sight, with the sound on)
     const timer = setInterval(() => (document.visibilityState === "visible" || dingOn()) && !document.querySelector(".sheet") && void load(), HOME_LOOK_MS);
