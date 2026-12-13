@@ -8,13 +8,21 @@
  * the days close, and at least one of the two lines must read like a move (its wording, or the
  * bank's own type for it). When both read like one the pair is `sure` and can be applied without
  * asking; when only one does it is a suggestion for the user to confirm. Two lines that merely
- * share an amount are never paired.
+ * share an amount are never paired. A payment's words (PAYMENT, THANK YOU) make a pair sure only
+ * when the money goes into a card: a bill paid from one account and pay that came into another,
+ * the same amount, are two things (DeepSeek's review, 2026-12-12), so between two accounts that are
+ * not cards both lines must read like a transfer for it.
+ *
+ * Each line goes in one pair at most, the closest days first (`pairMoves`). That can leave out a
+ * pair a different choice would have made (four lines of one amount in a few days); it is kept so,
+ * because the closest days are the likeliest pair, and a pair left out is only counted as spent and
+ * earned, where a wrong one would hide both.
  */
 import { dayNumber, type Day } from "./dates";
 import type { AccountKind } from "./model";
 import { fold } from "./text";
 
-export type Leg = { id: string; account: string; posted: Day; amount: number; description: string; memo?: string; type?: string; pair?: string; unpaired?: boolean };
+export type Leg = { id: string; account: string; posted: Day; amount: number; description: string; memo?: string; type?: string; pair?: string; unpaired?: boolean; notWith?: readonly string[] };
 
 export type Pairing = {
   /** The line that left an account, and the line that arrived in another. */
@@ -30,10 +38,17 @@ export type Pairing = {
 const MOVE_WORDS =
   /(?:^| )(?:TRANSFER|TRANSFERT|TRANSFERS|TFR|TRF|XFER|XFR|E TRANSFER|E TFR|ETRANSFER|ETFR|ETRF|VIREMENT|PAYMENT|PAIEMENT|PYMT|PMT|PAYT|THANK YOU|MERCI)(?: |$)/;
 const MOVE_TYPES = new Set(["XFER", "PAYMENT"]);
+/** The words of a transfer, not of a payment: the ones that make a pair between two accounts that are not cards sure. */
+const TRANSFER_WORDS = /(?:^| )(?:TRANSFER|TRANSFERT|TRANSFERS|TFR|TRF|XFER|XFR|E TRANSFER|E TFR|ETRANSFER|ETFR|ETRF|VIREMENT)(?: |$)/;
 
 /** Does this line read like a move between accounts or a card payment? */
 export function looksLikeMove(line: { description: string; memo?: string; type?: string }): boolean {
   return (!!line.type && MOVE_TYPES.has(line.type)) || MOVE_WORDS.test(fold(`${line.description} ${line.memo ?? ""}`));
+}
+
+/** Does it read like a transfer, not only a payment (the bank's type XFER, or a transfer's words)? */
+function readsAsTransfer(line: { description: string; memo?: string; type?: string }): boolean {
+  return line.type === "XFER" || TRANSFER_WORDS.test(fold(`${line.description} ${line.memo ?? ""}`));
 }
 
 /**
@@ -71,12 +86,16 @@ export function pairMoves(legs: readonly Leg[], accounts: Readonly<Record<string
       const delta = dayNumber(into.posted) - day;
       if (delta > window) break;
       if (into.account === out.account) continue;
+      // (the person said these two are not one move: either line saying so is enough)
+      if (out.notWith?.includes(into.id) || into.notWith?.includes(out.id)) continue;
       const days = Math.abs(delta);
       if (days > window) continue;
       const inMove = looksLikeMove(into);
       if (!outMove && !inMove) continue;
-      const card = from.kind === "credit" || accounts[into.account]!.kind === "credit";
-      candidates.push({ out: out.id, in: into.id, days, kind: card ? "card-payment" : "transfer", sure: outMove && inMove, at: out.posted });
+      // (a card payment is money into the card; money out of one, a cash advance, is a transfer)
+      const card = accounts[into.account]!.kind === "credit";
+      const sure = outMove && inMove && (card || (readsAsTransfer(out) && readsAsTransfer(into)));
+      candidates.push({ out: out.id, in: into.id, days, kind: card ? "card-payment" : "transfer", sure, at: out.posted });
     }
   }
   candidates.sort((a, b) => Number(b.sure) - Number(a.sure) || a.days - b.days || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) || (a.out < b.out ? -1 : a.out > b.out ? 1 : 0) || (a.in < b.in ? -1 : a.in > b.in ? 1 : 0));

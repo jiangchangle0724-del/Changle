@@ -70,10 +70,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     const pick = new URLSearchParams(location.search).get("pick");
     return pick === null ? null : tidyOrderCode(pick);
   });
+  // 开团三步: just put up (the editor's ?new), it opens on sending it to the group chats
+  const [sendOn, setSendOn] = useState(() => new URLSearchParams(location.search).has("new"));
   useEffect(() => {
-    // (the address loses it, so a reload doesn't open the sheet again; nor a problem's order, ?issue=)
+    // (the address loses it, so a reload doesn't open the sheet again; nor a problem's order, ?issue=, nor ?new)
     const asks = new URLSearchParams(location.search);
-    if (asks.has("pick") || asks.has("issue")) history.replaceState(history.state, "", location.pathname);
+    if (asks.has("pick") || asks.has("issue") || asks.has("new")) history.replaceState(history.state, "", location.pathname);
   }, []);
   const [toast, setToast] = useState<string | null>(null);
   // 订单动态: the order whose timeline is open
@@ -824,6 +826,28 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </Sheet>
       )}
       {/* (a shop's own goods: the shop's poster, its goods on it and a code to its page) */}
+      {sendOn && shared && !store && (
+        <Sheet title={t("sendOnTitle")} onClose={() => setSendOn(false)}>
+          <div class="stack">
+            <p class="hint">{t("sendOnLine")}</p>
+            <div class="acts">
+              <CopyButton text={chainOf(page, link)} label={t("chainButton")} icon={<IconChat />} />
+              <button
+                type="button"
+                class="act"
+                onClick={() => {
+                  setSendOn(false);
+                  setPoster(true);
+                }}
+              >
+                <IconPoster />
+                <span>{t("posterButton")}</span>
+              </button>
+              <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />
+            </div>
+          </div>
+        </Sheet>
+      )}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
       {picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
       {/* 订单批量操作: how many picked, and what to do with them together */}

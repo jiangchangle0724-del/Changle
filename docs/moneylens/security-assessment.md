@@ -2530,8 +2530,8 @@ unlocked; making and opening again gives the same records. Through the platform
 (`tests/platform/server.test.ts`): the key kept across the server stopping and starting. In the
 browser (`npm run test:app`): a vault made without a passphrase, opened by itself on reload and
 after signing in again, and an old vault erased and started again. Written by Codex, reviewed by
-Claude Opus 5.5 (SEC-9, `reviews/c38-account-key-claude.md`). A second look at the server half by
-another model is still to come (Antigravity's quota is out until 5 December).
+Claude Opus 5.5 (SEC-9, `reviews/c38-account-key-claude.md`). The second look at the server half by
+another model came on 12 December 2026, after C39: Codex, approve (`reviews/c42-account-way-codex.md`).
 
 ### 1.25 The old ways in taken out (card C39)
 
@@ -2561,7 +2561,8 @@ What real vaults hold has a fixed test of its own: one chunk and one account way
 invented keys, must keep opening (`tests/golden-format.test.ts`; it replaces `tests/golden.ts`,
 which held a passphrase vault).
 
-A vault without an `account` way, if one existed, could neither be opened (`409`) nor erased from
+C39 folded the old `409 old-vault` (1.24) into `409 another-vault`, the answer the screens already
+take as "no way in". A vault without an `account` way, if one existed, could neither be opened (`409`) nor erased from
 the app (erasing needs it open); deleting the changle.ca account would still erase it, and the
 weekly sweep after that. None can be made: `vault/start` takes only the account way.
 

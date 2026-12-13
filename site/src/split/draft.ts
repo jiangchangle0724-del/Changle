@@ -152,6 +152,15 @@ export function draftOf(e: Expense, l: Ledger): Draft {
   };
 }
 
+/**
+ * A new expense like one already in the ledger (再记一笔: the same breakfast every morning of a
+ * trip): everything as that one has it, but spent today. Its photos stay with it (they're kept
+ * outside the draft).
+ */
+export function draftLike(e: Expense, l: Ledger, now: number): Draft {
+  return { ...draftOf(e, l), date: localDay(now) };
+}
+
 /** Is the draft in a currency other than the ledger's? */
 export const abroad = (d: Draft, l: Ledger) => d.currency !== l.currency;
 

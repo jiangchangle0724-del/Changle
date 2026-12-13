@@ -63,6 +63,9 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
         sfx.spotted();
         sfx.thud(0.35);
         buzz([40, 50, 90]);
+      } else if (event.t === "foul" && event.onYou) {
+        sfx.thud(0.35);
+        buzz([40, 50, 90]);
       } else if (event.t === "foul" && (screen || event.byYou)) {
         sfx.oops();
         sfx.thud(0.32);

@@ -5,13 +5,14 @@
 // ones to check are said why, and one button marks the ticked ones paid, a group buy at a time, the
 // way the bulk move on a group buy's orders does (their buyers' phones told). The pasted text is read
 // on the phone and never sent anywhere. Only the merchant's pages download it.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PaymentsPage, PayOrder } from "../../api";
 import { BASE } from "../../base";
 import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from "../../engine/reconcile";
 import { ApiFail, getMyPayments, moveOrders, session } from "../api";
 import { t } from "../i18n";
 import { IconBack, IconCheck, money, Toast, useLang, useTitle } from "./common";
+import { sold, useSoundReady } from "./ding";
 import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
 
 /** The most codes one bulk move takes (the server's own limit). */
@@ -51,6 +52,14 @@ export function Payments({ slug }: { slug: string }) {
   const [toast, setToast] = useState<string | null>(null);
   // (just marked: the orders that turned paid, which tick themselves)
   const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
+  // 对上收款, one of the plan's four moments: the ones that agree tick themselves one by one, then a
+  // till's ring (each matching a round of its own, so the ticks play again; the sound, the
+  // merchant's to turn off, ding.tsx)
+  const [round, setRound] = useState(0);
+  const [popped, setPopped] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const ring = useRef<ReturnType<typeof setTimeout>>();
+  useSoundReady();
+  useEffect(() => () => clearTimeout(ring.current), []);
 
   async function load(): Promise<PaymentsPage | null> {
     if (!session()) {
@@ -85,8 +94,14 @@ export function Payments({ slug }: { slug: string }) {
     const matches = matchNotices(notices, orders);
     const list: Found[] = notices.map((notice, at) => ({ notice, matches: matches.filter((one) => one.notice === at) }));
     setFound(list);
-    setChosen(new Set(matches.filter((one) => one.kind === "sure" && one.code).map((one) => one.code!)));
+    const sure = matches.filter((one) => one.kind === "sure" && one.code).map((one) => one.code!);
+    setChosen(new Set(sure));
     setMarked(new Set());
+    setRound((n) => n + 1);
+    setPopped(new Map(sure.map((code, n) => [code, n])));
+    clearTimeout(ring.current);
+    // (once the last tick is in: each a fifth of a second after the one before)
+    if (sure.length) ring.current = setTimeout(sold, (sure.length - 1) * 200 + 400);
   }
 
   async function mark() {
@@ -213,7 +228,7 @@ export function Payments({ slug }: { slug: string }) {
                   </p>
                   <ul class="pay-list">
                     {found.map((one, at) => (
-                      <NoticeRow key={at} found={one} byCode={byCode} chosen={chosen} marked={marked} busy={busy} onPick={(code, on) => setChosen((had) => {
+                      <NoticeRow key={`${round}-${at}`} found={one} byCode={byCode} chosen={chosen} marked={marked} popped={popped} busy={busy} onPick={(code, on) => setChosen((had) => {
                         const next = new Set(had);
                         if (on) next.add(code);
                         else next.delete(code);
@@ -240,7 +255,7 @@ export function Payments({ slug }: { slug: string }) {
 }
 
 /** One payment: who paid what and their message, then each order it matched with a tick, or why it needs a look. */
-function NoticeRow({ found, byCode, chosen, marked, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; marked: ReadonlySet<string>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
+function NoticeRow({ found, byCode, chosen, marked, popped, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; marked: ReadonlySet<string>; popped: ReadonlyMap<string, number>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
   const { notice, matches } = found;
   const sure = matches.some((one) => one.kind === "sure");
   const look = matches.some((one) => one.kind === "look");
@@ -256,7 +271,7 @@ function NoticeRow({ found, byCode, chosen, marked, busy, onPick }: { found: Fou
         if ((one.kind === "sure" || one.kind === "look") && order) {
           return (
             <label key={at} class="pay-match">
-              <span class="cust-pick">
+              <span class={popped.has(order.code) ? "cust-pick pay-pop" : "cust-pick"} style={popped.has(order.code) ? { "--n": popped.get(order.code) } : undefined}>
                 <input type="checkbox" checked={chosen.has(order.code)} disabled={busy} aria-label={t("reconPickLabel", { n: order.seq, name: order.name })} onChange={(event) => onPick(order.code, event.currentTarget.checked)} />
                 <span class="tick" aria-hidden="true">
                   <IconCheck size={14} />
@@ -301,7 +316,9 @@ function whyOf(match: Match, notice: Notice, order: PayOrder | undefined): strin
             ? t("reconLookNoAmount")
             : match.why === "name"
               ? t("reconLookName")
-              : t("reconLookOnly")) + together
+              : match.why === "mixed"
+                ? t("reconLookMixed")
+                : t("reconLookOnly")) + together
       );
     case "already":
       return t("reconAlready");

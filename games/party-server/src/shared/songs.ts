@@ -8,7 +8,9 @@
 // the Ketchup Song's hands, Gee's crab step, 海草舞's seaweed arms and 極楽浄土's kimono sleeves (the
 // moves: shared/songmoves.ts).
 // Their parts were placed from the songs' timed lyrics. The other six dance a few of the library's
-// easiest moves, two 8-counts each, round and round (`pattern`).
+// easiest moves, two 8-counts each, round and round (`pattern`). Five New Year songs (12 December:
+// 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration) have dances of their own made from their words
+// (拜年, 招财, 千纸鹤, 敲门, 饺子, 举杯, 烟花), listed first from December to February.
 // Every song's beat was measured in its video (2026-11-11 and 12, in a browser: the video played
 // silently and its onsets fitted to a grid, the tempo and beat 0 to within ~10 ms), so a song starts
 // as soon as a phone picks it: nobody taps along to find its beat (Steve, 2026-11-12: the players
@@ -52,6 +54,14 @@ export interface Song {
   calls?: true;
   /** the moves its teaching goes through, when not all of them (a caller's song says the rest as it goes) */
   teach?: string[];
+  /**
+   * A song played by hand that slows down as it goes (Celebration): how late (ms) its beat comes
+   * from its grid at beats of its dance, in straight lines between them, level beyond the last. The
+   * TV moves the dance's beat along with it (songDrift), as it does when a video drifts.
+   */
+  drift?: readonly (readonly [beat: number, ms: number])[];
+  /** a New Year song: listed first from December to February (跨年, 春节) */
+  festive?: true;
   difficulty: Difficulty;
 }
 
@@ -99,6 +109,29 @@ const GJ_VERSE: Step[] = [["gj-step", 16], ["gj-butterfly", 16], ["gj-peek", 8],
 const GJ_CHORUS: Step[] = [["gj-sing", 8], ["gj-voice", 8], ["gj-dance", 8], ["gj-bloom", 8]];
 
 const AINI_CHORUS: Step[] = [["aini-jianzi", 8], ["heel-tap", 8], ["aini-jianzi", 8], ["aini-skip-turn", 8]];
+
+/** 恭喜发财's chorus, a move a line: 发财, 精彩, 请过来 / 请走开, 礼多人不怪 */
+const GXFC_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-thumbs", 8], ["ny-come-go", 8], ["kms-bow", 8]];
+/** its build to the chorus: 大摇大摆, 恭喜发财, 喊得够豪迈 */
+const GXFC_BUILD: Step[] = [["ny-swagger", 16], ["ny-gongxi", 8], ["ny-shout", 8]];
+/** 好运来's chorus: 好运来, 喜和爱, 好运来, 通四海 */
+const HYL_CHORUS: Step[] = [["ny-scoop", 8], ["aini-heart", 8], ["ny-scoop", 8], ["ny-circle", 8]];
+/**
+ * its verse, four lines a half and each half's last line 10 beats (the song puts in a bar of two):
+ * 千纸鹤 红飘带, 好运来, 勤劳, 笑逐颜开; 中国结 剪彩, 好运来, 凤舞龙腾, 百花盛开
+ */
+const HYL_VERSE: Step[] = [["ny-crane", 8], ["ny-ribbon", 8], ["ny-thumbs", 8], ["ny-lantern", 10], ["ny-ribbon", 8], ["ny-scoop", 8], ["ny-firework", 8], ["gj-bloom", 10]];
+/** 拜新年's chorus: 拜新年, 红红火火, 拜新年, 团圆 */
+const BXN_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-firework", 8], ["ny-gongxi", 8], ["ny-circle", 8]];
+/** its verses' second half: 红灯笼, 年夜饭, 心相连, 送祝福 */
+const BXN_HOME: Step[] = [["ny-lantern", 8], ["ny-dumpling", 8], ["aini-heart", 8], ["ny-gongxi", 8]];
+/** 欢乐中国年's chorus: 恭喜, 五谷丰登, 恭喜, 歌声; 欢乐, 笑声, 欢乐, 红红火火 */
+const HLZGN_HUANLE: Step[] = [["ny-firework", 8], ["zx-wave-high", 8], ["ny-firework", 8], ["ny-lantern", 8]];
+const HLZGN_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-scoop", 8], ["ny-gongxi", 8], ["zx-wave-high", 8], ...HLZGN_HUANLE];
+/** its verses */
+const HLZGN_VERSE: Step[] = [["ny-scoop", 8], ["ny-zhaocai", 8], ["ny-thumbs", 8], ["ny-drum", 8]];
+/** Celebration's "Celebration, let's all celebrate…" */
+const CELEB_CHORUS: Step[] = [["ny-firework", 8], ["ny-toast", 8], ["ny-firework", 8], ["ny-toast", 8]];
 
 /**
  * A caller's dance (Song.calls) from its calls: each call's move from the beat it's called (on the
@@ -606,11 +639,272 @@ export const SONGS: readonly Song[] = [
     pattern: [["clap-2x", 2], ["side-step-touch", 2], ["raise-arms", 2], ["alternating-reach", 2]],
     difficulty: "easy",
   },
+  // The New Year songs (12 December): each video's beat measured the same way, the dances laid
+  // along the songs' timed lyrics (欢乐中国年 and Celebration have none: along their sections).
+  {
+    id: "song-gong-xi-fa-cai",
+    title_zh: "恭喜发财",
+    title_en: "Gong Xi Fa Cai",
+    artist_zh: "刘德华",
+    artist_en: "Andy Lau",
+    videoId: "8pifUrKaQQI",
+    // (132 BPM from 0.268 s, the dance from its beat 8 to 436. The choruses start on 56, 196, 352
+    // and 388; the music stops for half a phrase after three of them, "再来" in the last, so the
+    // phrases after them start four beats later)
+    bpm: 132,
+    firstBeatMs: 3904,
+    aligned: true,
+    festive: true,
+    beats: 428,
+    dance: [
+      // intro: the salute, the gongs and drums, the luck scooped in
+      ["ny-gongxi", 16],
+      ["ny-drum", 16],
+      ["ny-zhaocai", 16],
+      ...GXFC_CHORUS,
+      ["ny-gongxi", 4, 5],
+      // verse, a move a wish: the girls' weddings, the children's brains, the great-aunt's 36 rounds of mahjong, the great-uncle's business
+      ["aini-heart", 16],
+      ["ny-thumbs", 16],
+      ["ny-mahjong", 16],
+      ["ny-zhaocai", 16],
+      ...GXFC_BUILD,
+      ["ny-gongxi", 8],
+      ...GXFC_CHORUS,
+      ["ny-gongxi", 4, 5],
+      // the interlude
+      ["ny-firework", 16],
+      ["ny-drum", 16],
+      ["ny-swagger", 16],
+      ["ny-shout", 8],
+      // verse 2 (two wishes), the build, two choruses ("再来" between), the end
+      ["aini-heart", 16],
+      ["ny-thumbs", 16],
+      ...GXFC_BUILD,
+      ...GXFC_CHORUS,
+      ["ny-shout", 4, 5],
+      ...GXFC_CHORUS,
+      ["ny-firework", 8],
+      ["ny-gongxi", 8],
+    ],
+    // (its teaching: the chorus, the mahjong, the shout; the rest are easy to follow)
+    teach: ["ny-gongxi", "ny-thumbs", "ny-come-go", "kms-bow", "ny-mahjong", "ny-shout"],
+    difficulty: "easy",
+  },
+  {
+    id: "song-hao-yun-lai",
+    title_zh: "好运来",
+    title_en: "Hao Yun Lai (Good Luck Comes)",
+    artist_zh: "祖海",
+    artist_en: "Zu Hai",
+    videoId: "a8Z4A1Qz0ro",
+    // (111.99 BPM from 0.521 s, the dance from its beat 13, the song's first line, to 385. The song
+    // puts in a bar of two beats twice a verse, so its parts keep to its lines, not to 8-counts)
+    bpm: 111.99,
+    firstBeatMs: 7486,
+    aligned: true,
+    calls: true,
+    festive: true,
+    beats: 372,
+    dance: [
+      ...HYL_CHORUS,
+      ["ny-ribbon", 8],
+      ...HYL_VERSE,
+      ...HYL_CHORUS,
+      ["ny-lantern", 20],
+      ...HYL_VERSE,
+      ...HYL_CHORUS,
+      ["ny-zhaocai", 8],
+      ...HYL_CHORUS.slice(1),
+      // the interlude, the last chorus, the outro, the last 好运来
+      ["ny-lantern", 12],
+      ["ny-firework", 16],
+      ...HYL_CHORUS,
+      ["ny-gongxi", 16],
+      ["ny-scoop", 4],
+    ],
+    teach: ["ny-scoop", "aini-heart", "ny-circle", "ny-crane", "ny-ribbon"],
+    difficulty: "easy",
+  },
+  {
+    id: "song-bai-xin-nian",
+    title_zh: "拜新年",
+    title_en: "Bai Xin Nian (New Year Greetings)",
+    artist_zh: "凤凰传奇",
+    artist_en: "Phoenix Legend",
+    videoId: "lXhqWyEb0kw",
+    // (106 BPM from 0.031 s, the dance from its beat 10, the intro's "拜新年", to 378; the choruses
+    // start on 114, 226, 290 and 322)
+    bpm: 106,
+    firstBeatMs: 5691,
+    aligned: true,
+    festive: true,
+    beats: 368,
+    dance: [
+      ["ny-gongxi", 8],
+      ["ny-lantern", 16],
+      ["ny-firework", 16],
+      // verse: 走过一个冬天, 敲敲门, 点点头 眨眨眼, 尝一个饺子, then home
+      ["ny-lantern", 8],
+      ["ny-knock", 8],
+      ["gee-sparkle", 8],
+      ["ny-dumpling", 8],
+      ...BXN_HOME,
+      ...BXN_CHORUS,
+      ["ny-drum", 16],
+      // verse 2: 乐呵呵的一年, 举起杯, 敬一杯 干一杯, 身体健康, then home
+      ["ny-lantern", 8],
+      ["ny-toast", 16],
+      ["ny-thumbs", 8],
+      ...BXN_HOME,
+      ...BXN_CHORUS,
+      // the rap: 花炮, 秧歌 舞狮舞龙, 幸福来报到, 叫上全家
+      ["ny-firework", 8],
+      ["yangge-twist", 8],
+      ["ny-zhaocai", 8],
+      ["ny-circle", 8],
+      ...BXN_CHORUS,
+      ...BXN_CHORUS,
+      ["ny-lantern", 8],
+      ["ny-firework", 8],
+      ["ny-gongxi", 8],
+    ],
+    teach: ["ny-gongxi", "ny-firework", "ny-circle", "ny-knock", "ny-dumpling", "ny-toast"],
+    difficulty: "easy",
+  },
+  {
+    id: "song-huan-le-zhong-guo-nian",
+    title_zh: "欢乐中国年",
+    title_en: "Huan Le Zhong Guo Nian (Happy Chinese New Year)",
+    artist_zh: "孙悦",
+    artist_en: "Sun Yue",
+    videoId: "pYNc_Qx9DO8",
+    // (129.27 BPM from 0.315 s, the dance from its beat 13 to 541. No timed lyrics: its sections
+    // from where the music changes. Every phrase starts on a beat 5 of its grid, the chorus after
+    // the music's stop on 84 and 276)
+    bpm: 129.27,
+    firstBeatMs: 6349,
+    aligned: true,
+    festive: true,
+    beats: 528,
+    dance: [
+      ["ny-drum", 16],
+      ["ny-gongxi", 16],
+      ["ny-lantern", 8],
+      ...HLZGN_VERSE,
+      ...HLZGN_CHORUS,
+      ["ny-drum", 16],
+      ["ny-lantern", 16],
+      ...HLZGN_VERSE,
+      ...HLZGN_VERSE,
+      ...HLZGN_VERSE,
+      ...HLZGN_CHORUS,
+      ...HLZGN_CHORUS,
+      ["ny-lantern", 16],
+      ["ny-drum", 16],
+      ...HLZGN_CHORUS,
+      ...HLZGN_HUANLE,
+      ["ny-gongxi", 8],
+    ],
+    teach: ["ny-drum", "ny-gongxi", "ny-scoop", "zx-wave-high", "ny-firework"],
+    difficulty: "easy",
+  },
+  {
+    id: "song-celebration",
+    title_zh: "Celebration",
+    title_en: "Celebration",
+    artist_zh: "Kool & The Gang",
+    artist_en: "Kool & The Gang",
+    videoId: "3GwjfUFyY6M",
+    // (120.73 BPM from 0.272 s, the dance from its beat 32, once the band is in, to 504. Played by
+    // hand: from its beat 270 or so the band slows, a whole beat behind the grid by the end, so the
+    // TV follows its drift (measured in 8-beat windows, 2026-12-12). Its lines placed from a timed
+    // copy of the album's version, 2.5 s earlier than this video)
+    bpm: 120.73,
+    firstBeatMs: 16175,
+    aligned: true,
+    festive: true,
+    beats: 472,
+    drift: [
+      [0, 0],
+      [36, 10],
+      [60, -10],
+      [68, -40],
+      [108, 10],
+      [124, 10],
+      [140, -40],
+      [156, -40],
+      [196, 10],
+      [204, 40],
+      [236, 0],
+      [244, 30],
+      [260, 30],
+      [276, 90],
+      [324, 210],
+      [380, 240],
+      [412, 347],
+      [420, 407],
+      [444, 417],
+      [460, 487],
+      [468, 492],
+    ],
+    dance: [
+      ["ymca-groove", 16],
+      // "Yahoo! This is your celebration", "Celebrate good times, come on"
+      ["ny-firework", 24],
+      ["disco-point", 32],
+      // "There's a party goin' on right here…", the chorus, "It's time to come together", "Everyone around the world"
+      ["ymca-groove", 32],
+      ...CELEB_CHORUS,
+      ["ny-circle", 16],
+      ["zx-wave-high", 16],
+      // "Yahoo! It's a celebration", "Celebrate good times"
+      ["ny-firework", 24],
+      ["disco-point", 16],
+      ["ny-toast", 16],
+      ["ymca-groove", 40],
+      // the break (the drums out)
+      ["ny-circle", 16],
+      ["zx-wave-high", 16],
+      ["ny-circle", 16],
+      // verse 2, the chorus
+      ["ymca-groove", 32],
+      ...CELEB_CHORUS,
+      ["disco-point", 8],
+      // "We're gonna have a good time tonight", and to the end
+      ["ny-toast", 16],
+      ["zx-wave-high", 16],
+      ["ny-toast", 16],
+      ["disco-point", 16],
+      ["ny-firework", 16],
+      ["ny-toast", 8],
+    ],
+    teach: ["ymca-groove", "ny-firework", "disco-point", "ny-toast", "ny-circle"],
+    difficulty: "easy",
+  },
 ];
 
 const byId = new Map(SONGS.map((s) => [s.id, s]));
 export const songById = (id: string): Song | null => byId.get(id) ?? null;
 export const isSongId = (id: string) => id.startsWith(SONG_PREFIX);
+
+/** How late (ms) the song's beat comes from its grid at a beat of its dance: 0 for a steady song (Song.drift). */
+export function songDrift(song: Song, beat: number): number {
+  const d = song.drift;
+  if (!d || d.length === 0) return 0;
+  if (!(beat > d[0]![0])) return d[0]![1];
+  for (let i = 1; i < d.length; i++) {
+    const [b1, m1] = d[i]!;
+    if (beat <= b1) {
+      const [b0, m0] = d[i - 1]!;
+      return m0 + ((m1 - m0) * (beat - b0)) / (b1 - b0);
+    }
+  }
+  return d[d.length - 1]![1];
+}
+
+/** In December, January and February the New Year songs come first. */
+export const festiveSeason = (month: number) => month === 11 || month === 0 || month === 1;
 
 /** The song's move and its count on each beat of its dance: its own dance's, or its pattern's, round and round. */
 export function songBeat(song: Song, beat: number): { move: string; count: number } {

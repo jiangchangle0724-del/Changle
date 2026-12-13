@@ -17,7 +17,7 @@ import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Results, type RoutineInfo, t
 import { starsOf } from "../shared/stars";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
 import { goldOk } from "../shared/taps";
-import { SONGS, type Song } from "../shared/songs";
+import { SONGS, songDrift, type Song } from "../shared/songs";
 import { METRONOME_ID } from "../shared/catalog";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
 import { anyGl, canCoach, doingAt, glowOf } from "./coach/index";
@@ -242,7 +242,9 @@ function songTick() {
     const z = st.phase === "dancing" && tube.playing ? tube.zero(600) : null;
     const local = performance.now();
     if (z !== null && local - songAtSent > 600) {
-      sock?.send({ t: "songAt", startAt: z + (r.introMs ?? cur.show.introMs) });
+      const intro = r.introMs ?? cur.show.introMs;
+      // (a song that drifts: its beat where the video is now)
+      sock?.send({ t: "songAt", startAt: z + intro + songDrift(cur.song, (pageClock() - z - intro) / cur.show.beatMs) });
       songAtSent = local;
     }
     return;
@@ -276,7 +278,8 @@ function songTick() {
     const z = tube.zero();
     const local = performance.now();
     if (z !== null && local - songAtSent > 1500) {
-      const measured = z + introOf(cur.show, a);
+      // (a song played by hand that slows down: the beat follows it, from where the dance is now)
+      const measured = z + introOf(cur.show, a) + songDrift(cur.song, (pageClock() - start) / cur.show.beatMs);
       if (Math.abs(measured - st.routineStartAt) >= SONG_SYNC_MS) {
         sock?.send({ t: "songAt", startAt: measured });
         songAtSent = local;

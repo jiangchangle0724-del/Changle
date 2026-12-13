@@ -193,6 +193,9 @@ crowd is simple stand-ins in each look's colours, and the flat arena (no WebGL) 
 Steve, 2026-11-12: polish the details the way the Steam party game this one was modelled on does
 them (PR #5 studied its trailer). What makes that game work, and what this one does now:
 
+* **Passers-by punch too.** About every 12 seconds outside crowd moments, one swings at someone
+  in reach. It looks like any other punch. Both go down on a hit, nobody scores or changes bodies,
+  and only the person hit learns it was a passer-by.
 * **Passers-by who move like people** (`crowdStep` and `nextPlan` in `src/engine`). Each has a plan:
   walk somewhere at its own pace (three kinds of people, from strollers to the ones in a hurry), stand
   a while (looking around, or at whoever is closest, as if chatting), tag along behind someone walking

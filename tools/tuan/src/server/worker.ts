@@ -120,6 +120,7 @@ import {
   keepPhoto,
   loadBook,
   markNoticed,
+  markFirstOrder,
   markHere,
   markOrder,
   membersOf,
@@ -1306,11 +1307,13 @@ async function minePush(req: Request, env: Env, now: number): Promise<Response> 
 
 /** A new order: the phones of the shop's people that asked hear of it at once, each with a pass to confirm it from there. */
 async function tellMerchants(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
+  // (卖出第一单: the shop's first order is kept, phones or none, for its home to cheer)
+  const first = await markFirstOrder(env.DB, book.shop.id, now);
   // (店员账号: its helpers hear of a new order too, after the ones that run it)
   const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
   if (!subs.length) return;
   const keys = await pushKeys(env.DB, now);
-  const sends = await Promise.all(subs.map(async (sub) => ({ sub, message: { ...newOrderMessage(sub.lang, book, order), k: await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now) } })));
+  const sends = await Promise.all(subs.map(async (sub) => ({ sub, message: { ...newOrderMessage(sub.lang, book, order, first), k: await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now) } })));
   await sendPushes(env, sends, now, true);
 }
 

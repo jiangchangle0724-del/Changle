@@ -22,6 +22,7 @@ import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
 import { IconBox, IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
+import { Cheer, cheerDue } from "./Cheer";
 import { GiftSheet } from "./Gifts";
 import { OwnerPanel } from "./Owner";
 import { Review } from "./Review";
@@ -497,6 +498,11 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
 
 function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
+  // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx)
+  const [cheer, setCheer] = useState(false);
+  useEffect(() => {
+    if (!owner && cheerDue(shop, Date.now())) setCheer(true);
+  }, [shop.firstAt]);
   const [desk, setDesk] = useState(false);
   // 商品问答: what buyers ask about its goods
   const [asking, setAsking] = useState(false);
@@ -602,6 +608,16 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
         </a>
       )}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
+      {cheer && (
+        <Cheer
+          shop={shop}
+          onShare={() => {
+            setCheer(false);
+            setPoster(true);
+          }}
+          onClose={() => setCheer(false)}
+        />
+      )}
       {gifting && <GiftSheet slug={shop.slug} name={shop.name} onClose={() => setGifting(false)} />}
       {asking && <QuestionsDesk slug={shop.slug} name={shop.name} onClose={() => setAsking(false)} onChange={onChange} />}
       {desk && <ReviewsDesk slug={shop.slug} name={shop.name} owner={owner} onClose={() => setDesk(false)} onChange={onChange} />}

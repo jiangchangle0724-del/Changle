@@ -203,9 +203,15 @@ test("card on either side, manual choice, separation, undo and future imports", 
   assert.equal(store.get(b.id)?.pair, a.id);
   assert.equal(store.get(b.id)?.unpaired, undefined);
   assert.ok(setUnpaired(store, b.id, a.id, true).ok);
+  assert.deepEqual([store.get(a.id)?.notWith, store.get(b.id)?.notWith], [[b.id], [a.id]]);
+  // a later import: those two are never paired again, but the card's line may pair with a true other half (C46);
+  // the chequing line the person filed as groceries is theirs, and stays as they filed it (CLS-1)
   importMoves(store, "savings", move(100), move(-100));
-  assert.ok(txns(store).every((t) => !t.pair));
-  for (const line of [a, b]) assert.equal(store.get(line.id)?.unpaired, true);
+  const later = txns(store).filter((t) => t.id !== a.id && t.id !== b.id && t.amount === -100);
+  assert.equal(later.length, 1);
+  assert.equal(store.get(a.id)?.pair, later[0]!.id);
+  assert.equal(store.get(b.id)?.pair, undefined);
+  for (const line of [a, b]) assert.equal(store.get(line.id)?.unpaired, undefined);
 });
 
 test("removing an imported copy frees its partner", async () => {

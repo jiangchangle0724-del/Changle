@@ -304,6 +304,23 @@ const HOW: Record<string, [string, string]> = {
   "gj-voice": ["右手放在耳朵后面像在听，再往前伸出去，再回来听", "Right hand cupped behind your ear, listening; hold it out to everyone; back to listening"],
   "gj-dance": ["双手往上举成 V，再张开双臂抬一边膝盖，左右换", "Arms up in a V, then arms out wide with a knee up, one side then the other"],
   "gj-bloom": ["双手合在胸前像花苞，慢慢往上打开像花开，再张开摇", "Hands together at your chest like a bud, opening slowly up over your head like a flower, then arms wide, swaying"],
+  "ny-gongxi": ["右拳包在左掌里，一拍一抖，给前面、右边、左边拜年，再鞠个躬", "Right fist in your left palm, shaken on every beat: a New Year greeting to the front, the right, the left, then a bow"],
+  "ny-thumbs": ["往旁边跨一步，竖大拇指往前推，左右换", "Step to the side and push a thumbs-up forward, one side then the other"],
+  "ny-come-go": ["双手往怀里招「请过来」，再往外一推「请走开」", "Beckon everyone in, then push the bad luck away"],
+  "ny-mahjong": ["双手平放在桌上画圈搓麻将，再举手「胡了！」开心地晃", "Shuffle the mahjong tiles round on the table, then hands up, 'I win!', swaying happily"],
+  "ny-swagger": ["原地踏步，手臂大大地摆，肩膀晃起来", "Walk on the spot, arms swinging big, shoulders rolling"],
+  "ny-shout": ["双手放在嘴边喊，再双拳举过头", "Hands cupped round your mouth, shout, then both fists up"],
+  "ny-zhaocai": ["一手捧着聚宝盆，另一只手往外伸、往怀里捞，左右换", "One hand holds the bowl, the other reaches out and scoops the luck in, then swap"],
+  "ny-firework": ["双手合着从下往上冲，在头顶砰地张开，闪着落下来", "Hands together, shooting up, bursting open over your head, twinkling down"],
+  "ny-drum": ["右手敲、左手敲，双手举高，「咚」地一起敲下去", "Right, left, both sticks up, and BOOM, both together"],
+  "ny-scoop": ["弯腰把好运捧起来，举过头顶，再撒给大家", "Bend down and scoop up the luck, lift it high, then scatter it round"],
+  "ny-circle": ["双臂往上画一个大圆，在头顶摇一摇，再抱住自己", "Draw a big circle up over your head, sway with it, then hug yourself"],
+  "ny-ribbon": ["双手举过头顶甩红飘带，左右摇", "Hands up over your head waving red ribbons, swaying side to side"],
+  "ny-crane": ["双手在胸前叠千纸鹤，再像翅膀一样张开扇", "Fold a paper crane at your chest, then open your arms like wings and flap"],
+  "ny-lantern": ["双拳举在头两边像提灯笼，左右摇", "Fists up by your head like holding lanterns, swaying side to side"],
+  "ny-knock": ["右拳敲两下门，再换左拳，另一只手叉腰", "Knock twice with your right fist, then twice with your left, the other hand on your hip"],
+  "ny-dumpling": ["左手端碗，右手夹饺子吃两个，再揉揉肚子", "Bowl in your left hand, two dumplings into your mouth with your right, then rub your tummy"],
+  "ny-toast": ["双手举杯往前敬，碰杯，仰头干了", "Raise your cup in both hands, clink, head back, bottoms up"],
 };
 
 export function moveHow(m: Move): string {

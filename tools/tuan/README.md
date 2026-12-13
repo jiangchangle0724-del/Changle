@@ -859,6 +859,26 @@ sums (应收, 已收款, with 已退回 said beside them; `Summary.refunded`), t
 shop's 生意 numbers and its morning mail (on the order's own day), what a customer has spent (顾客名单),
 the export (a 退回 column before 应收), and the buyer's own page (商家已退回) and list.
 
+## 开团三步
+
+A new group buy is written a step at a time, as the plan's bar asks ("a grandmother who can't use a
+computer can open one", Claude doc「温村好物 升级与赚钱方案」; Steve's "继续", 2026-12-12,
+`ui/Editor.tsx`). Changing one already put up, a draft or a shop's own goods stays one page with
+every part of it there.
+
+- **The steps**, across the top, each a tap away, the one being written lit and those before it
+  ticked: 商品 (its name, a note, the goods, or the last one to start from), 时间和取货 (when it
+  opens and closes, pickup points, delivery and post, 预约时间), 发布 (one look at what it comes to,
+  each line back to its step; the deals, codes and who's in folded under 更多设置, none of it
+  needed; 存成草稿 too).
+- **The thumb's button** stays at the bottom (下一步, 上一步, then 开始接单 or 发布预告). 下一步 says
+  the first thing missing in this step or one before it and stays; the server's reasons for refusing
+  (`STEP_OF`) take the page to their step.
+- **The phone's back button** is a step back, as in an app: past the first step the page's history
+  holds one step (`wiz`) for all of them; a sheet over a step adds its own, and back closes the sheet.
+- **Put up**, its page opens on sending it on (`/tuan/my/t/<id>?new`, which the address then
+  loses): 「开团了！发到群里吧」 with the group-chat text to copy, the poster and the link.
+
 ## 定时开团和开团提醒
 
 A group buy can be put up ahead and open by itself (Steve's "继续", 2026-12-10, as a drop on Shopify
@@ -914,6 +934,9 @@ Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
   the last 90 days (3000 at most), what each comes to and where it stands.
 - **The way in**: a tile on the merchant's home for each shop, with how many orders wait to be paid
   (a helper's home too), and a link beside 批量操作 on a group buy's orders while some are unpaid.
+- **对上收款**, one of the plan's four moments: the sure ones tick themselves one by one, a fifth of a
+  second apart, then a till rings, three notes rising (`sold()` in `ui/ding.tsx`, off with the
+  merchant's sound switch; with reduced motion the ticks only fade in).
 
 ## 销售报表
 
@@ -962,6 +985,26 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
 - The site's owner saving a shop again (its accounts are replaced by the ones given) leaves its
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
+
+## 卖出第一单
+
+A new shop's first order is cheered once on its merchant's home, and the poster to send to the group
+chats is one tap away (Steve's "继续", 2026-12-12: `ui/Cheer.tsx`, `shops.first_order_at`,
+`0044_first.sql`; one of the 四个招牌时刻 in the plan, Claude doc「温村好物 升级与赚钱方案」).
+
+- **Kept** when the order goes in (`markFirstOrder`, with the phones told): the shop's time is set
+  only when that order is its only one. A shop that sold before this was kept stays null, and so
+  never cheers.
+- **The push**: the first order's says 「卖出第一单啦 · 本周大米团」 and opens the merchant's home
+  (`/tuan/my`) instead of the group buy.
+- **The home** (`MyShop.firstAt`; null for helpers): a phone that saw the shop with no order yet
+  notes it as waiting (`tuan.cheered.<slug>` in localStorage); once the first order is in, and for a
+  week, that phone shows a sheet once: the placed order's tick drawn big, a burst of paper from it,
+  「卖出第一单啦！」, and 「发到群里」, which opens the shop's poster. Not in the site owner's view,
+  and not in a script's browser (`navigator.webdriver`: the tests say they're a person for the one
+  test that checks it).
+- **Posters** (`poster.ts`): the code to scan holds the address with `?from=poster`, which the
+  site's product numbers will count as where a visit came from; the foot shows it plain.
 
 ## 我到了
 

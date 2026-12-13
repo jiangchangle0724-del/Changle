@@ -13,11 +13,12 @@
 import { aliasFinder, classify, guessMerchant, phraseOf, previewRule, type Classified, type Rule } from "../core/classify";
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
-import { isDay, type Day } from "../core/dates";
-import { isMinor, total } from "../core/money";
+import { isDay, monthOf, type Day } from "../core/dates";
+import { add, isMinor, total } from "../core/money";
+import { spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
-import { numbers } from "./relationships";
+import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
@@ -59,23 +60,45 @@ function dictionaryFinder(words: readonly string[]): ((t: Txn) => { name: string
 
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** One category's part of a month's spending in one currency: a line of the overview's "where the money went". */
+export type SharePick = { month: string; currency: string; category: string | null };
+
 /**
  * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
  * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
- * and how many there are in all.
+ * and how many there are in all. `share`: only the lines behind that figure, counted as the overview counts them
+ * (`spentOn`), and what they add up to (`spent`); `keep`: lines listed even when they no longer count (those the
+ * person filed elsewhere while looking, so that nothing they touched jumps away).
  */
-export function listed(store: Store, o: { account?: string; search?: string; most?: number } = {}): { rows: Shown[]; total: number } {
+export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: SharePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
   const book = bookOf(store);
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
   const words = wordsOf(o.search ?? "");
   const nameFor = words.length && book.aliases.length ? aliasFinder(book.aliases) : undefined;
   const dictionaryFor = dictionaryFinder(words);
-  const found = txns(store, o.account)
+  let found = txns(store, o.account)
     .filter((t) => kept.has(t.account))
     .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)) || (dictionaryFor !== undefined && holds(t, words, dictionaryFor(t)?.name)))
     .sort(newestFirst);
+  let spent: number | undefined;
+  if (o.share) {
+    const share = o.share;
+    const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
+    const kindOf = (id: string) => kinds.get(id);
+    let sum = 0;
+    found = found.filter((t) => {
+      const account = kept.get(t.account)!;
+      // (the overview counts the open accounts only)
+      const counted = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month
+        ? spentOn({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+        : null;
+      if (counted !== null) sum = add(sum, counted);
+      return counted !== null || o.keep?.has(t.id) === true;
+    });
+    spent = sum;
+  }
   const most = Math.max(0, Math.floor(o.most ?? 200));
-  return { rows: found.slice(0, most).map((txn) => ({ txn, account: kept.get(txn.account)!, classified: classify(txn, book) })), total: found.length };
+  return { rows: found.slice(0, most).map((txn) => ({ txn, account: kept.get(txn.account)!, classified: classify(txn, book) })), total: found.length, ...(spent === undefined ? {} : { spent }) };
 }
 
 /** One transaction as shown, or null when the vault does not hold it. */
@@ -246,24 +269,33 @@ const changeStep = (store: Store, id: string, fields: Record<string, Json | unde
   const before = Object.fromEntries(Object.keys(fields).map((key) => [key, was[key]]));
   return { run: () => store.change(id, fields), undo: () => { store.change(id, before); } };
 };
+/** A line's `notWith` with `id` added (`true`) or taken out; an empty list is no list. */
+const notWith = (txn: Value | undefined, id: string, add: boolean): string[] | undefined => {
+  const had = Array.isArray(txn?.notWith) ? txn.notWith.filter((n): n is string => typeof n === "string") : [];
+  const next = add ? [...new Set([...had, id])].sort() : had.filter((n) => n !== id);
+  return next.length ? next : undefined;
+};
+
 /**
  * The person's answer to two lines `unsureMoves` offers. Yes: one move, each keeps the other's id (as `pairSavedMoves`
- * writes them). No: neither is offered or paired again (`unpaired`, as "these are two separate transactions" leaves
- * them). Only a pair offered now: one already answered, or no longer free, is `invalid`.
+ * writes them). No: these two are not one move, each names the other in `notWith`; either may still pair with another
+ * line, a later statement's too (C46). Only a pair offered now: one already answered, or no longer free, is `invalid`.
  */
 export function answerMove(store: Store, out: string, into: string, same: boolean): Whole {
   if (!unsureMoves(store).some((pair) => pair.out === out && pair.in === into)) return { ok: false, why: "invalid" };
-  return whole(same ? [changeStep(store, out, { pair: into }), changeStep(store, into, { pair: out })] : [changeStep(store, out, { unpaired: true }), changeStep(store, into, { unpaired: true })]);
+  return whole(same ? [changeStep(store, out, { pair: into }), changeStep(store, into, { pair: out })]
+    : [changeStep(store, out, { notWith: notWith(store.get(out), into, true) }), changeStep(store, into, { notWith: notWith(store.get(into), out, true) })]);
 }
 
-/** Reject a move, or undo that rejection while both lines are still free. */
+/** Keep apart a pair ("these are two separate transactions"), or undo that while both lines are still free. */
 export function setUnpaired(store: Store, id: string, other: string, reject: boolean): Whole {
   const steps: Step[] = [];
   for (const [line, partner] of [[id, other], [other, id]] as const) {
     const txn = store.get(line);
     if (!txn || store.kind(line) !== "txn" || line === partner) return { ok: false, why: "invalid" };
-    if (reject ? txn.pair !== partner : txn.pair !== undefined || !txn.unpaired || txn.splits !== undefined) return { ok: false, why: "invalid" };
-    steps.push(changeStep(store, line, { pair: reject ? undefined : partner, unpaired: reject ? true : undefined }));
+    const apart = Array.isArray(txn.notWith) && txn.notWith.includes(partner);
+    if (reject ? txn.pair !== partner : txn.pair !== undefined || !apart || txn.splits !== undefined) return { ok: false, why: "invalid" };
+    steps.push(changeStep(store, line, { pair: reject ? undefined : partner, notWith: notWith(txn, partner, reject) }));
   }
   return whole(steps);
 }
@@ -346,9 +378,12 @@ function moveInto(store: Store, keep: string, others: readonly string[]): Whole 
   for (const t of storedTxns(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
   for (const r of imports(store)) if (gone.has(r.account)) steps.push(changeStep(store, r.id, { account: keep }));
   for (const kind of ["goal", "rule"]) for (const v of store.list(kind)) if (typeof v.account === "string" && gone.has(v.account)) steps.push(changeStep(store, v.id, { account: keep }));
-  // (the layout a CSV was read with stays known, when only one of the others had it)
+  // (the layout a CSV was read with stays known, when only one of the others had it; every other one, in `layouts`)
   const layout = store.get(keep)?.layout === undefined ? others.map((id) => store.get(id)?.layout).find((kept) => kept !== undefined) : undefined;
   if (layout !== undefined) steps.push(changeStep(store, keep, { layout }));
+  // (the others in the order of their ids, as the reconciling pass takes them: the same list on every device)
+  const layouts = layoutsOf(layout ?? store.get(keep)?.layout, [store.get(keep), ...[...others].sort().map((id) => store.get(id))]);
+  if (JSON.stringify(layouts ?? []) !== JSON.stringify(store.get(keep)?.layouts ?? [])) steps.push(changeStep(store, keep, { layouts }));
   const kept = store.get(keep);
   const had = new Set(numbers(kept).filter((n) => n !== kept?.last4));
   const also = new Set(had);

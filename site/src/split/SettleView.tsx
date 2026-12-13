@@ -26,6 +26,7 @@ import { GRAPH, graphOf } from "./graph";
 import { markOf, peopleOf, statementOf, tonesOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
 import { copyText, keepInSight, KindMark, SendLink, tokenMs, useKeyboardUp } from "./parts";
+import { doneLeaves, enterGoesTo } from "./keys";
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { remindNet } from "./net";
 import { contactOf, isEmail, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref, type Contact } from "./remind";
@@ -305,6 +306,8 @@ function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledger: Led
   const debtor = ledger.members.find((m) => m.id === line.from);
   const name = debtor?.name ?? "";
   const [contact, setContact] = useState<Contact>(() => contactOf(name));
+  /** the phone's 下一项 goes to the email; the email's 完成 only puts the keyboard away (a reminder is sent by its own buttons) */
+  const emailField = useRef<HTMLInputElement>(null);
   useEffect(() => setContact(contactOf(name)), [name]);
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
   useEffect(() => {
@@ -348,11 +351,11 @@ function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledger: Led
       </h3>
       <label className="split-field">
         <span>{say(lang, "remindPhone")}</span>
-        <input type="tel" inputMode="tel" autoComplete="off" value={contact.phone} maxLength={30} placeholder={say(lang, "remindPhoneHint")} onChange={(e) => change({ phone: e.target.value })} />
+        <input type="tel" inputMode="tel" autoComplete="off" value={contact.phone} maxLength={30} placeholder={say(lang, "remindPhoneHint")} onChange={(e) => change({ phone: e.target.value })} enterKeyHint="next" onKeyDown={enterGoesTo(() => emailField.current)} />
       </label>
       <label className="split-field">
         <span>{say(lang, "remindEmail")}</span>
-        <input type="email" inputMode="email" autoComplete="off" autoCapitalize="off" spellCheck={false} value={contact.email} maxLength={120} placeholder={say(lang, "remindEmailHint")} onChange={(e) => change({ email: e.target.value })} />
+        <input ref={emailField} type="email" inputMode="email" autoComplete="off" autoCapitalize="off" spellCheck={false} value={contact.email} maxLength={120} placeholder={say(lang, "remindEmailHint")} onChange={(e) => change({ email: e.target.value })} enterKeyHint="done" onKeyDown={doneLeaves} />
       </label>
       <div className="split-remind-send">
         {isPhone(contact.phone) ? (

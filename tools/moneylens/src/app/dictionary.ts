@@ -582,7 +582,8 @@ export const DICTIONARY: readonly DictionaryEntry[] = [
   { phrase: "RETURNED ITEM FEE", name: "Returned Item Fee", category: "fees" },
   // C41 (2026-12-12): gathered from public pages by Gemini with Google Search, each row checked by Claude; where each came
   // from is docs/codex-tasks/moneylens/C41-merchants.jsonl, and what was left out and why is C41-left-out.jsonl.
-  { phrase: "2000 SUPERMARKET", name: "2000 Supermarket", category: "groceries" },
+  { phrase: "2000 SUPERMARKET", name: "Supermarket 2000", category: "groceries" },
+  { phrase: "SUPERMARKET 2000", name: "Supermarket 2000", category: "groceries" },
   { phrase: "ANNA S CAKE HOUSE", name: "Anna's Cake House", category: "groceries" },
   { phrase: "ANNAS CAKE HOUSE", name: "Anna's Cake House", category: "groceries" },
   { phrase: "BETA5 CHOCOLATES", name: "BETA5 Chocolates", category: "groceries" },

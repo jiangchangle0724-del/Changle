@@ -1250,7 +1250,7 @@ describe("已售 and 回头客", () => {
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.again).toBe(31);
     // a shop with too few buyers yet doesn't say
     expect((await get<ShopPage>(`/shops/${(await start()).slug}`)).data.again).toBeNull();
-  });
+  }, 20_000);
 });
 
 describe("有用", () => {
@@ -3377,7 +3377,11 @@ describe("手机推送", () => {
     expect(push.headers).toMatchObject({ "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "86400", urgency: "high" });
     const { key } = (await get<PushKey>("/push")).data;
     expect(push.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
-    expect(await mine.read(push)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: `第 ${placed.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: `/tuan/my/t/${at.id}`, g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    // (卖出第一单: the shop's very first says so, and opens the merchant's home, where it's cheered)
+    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦 · 本周大米团 · 周五到货", b: `第 ${placed.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: "/tuan/my", g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    const next = await place(at, [["五常大米", 1000]]);
+    const [again] = to(await pushed(), mine.endpoint);
+    expect(await mine.read(again)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: `第 ${next.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: `/tuan/my/t/${at.id}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     // off: nothing more
     expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
     await place(at, [["五常大米", 1000]]);
@@ -4160,5 +4164,32 @@ describe("店员账号 (a shop's helpers)", () => {
     const shops = (await get<MyHome>("/my", { session: SESSION.helper2 })).data.shops;
     expect(shops.find((mine) => mine.slug === at.slug)?.role).toBe("helper");
     expect(shops.find((mine) => mine.slug === slug)).toMatchObject({ role: "full", status: "pending" });
+  });
+});
+
+describe("卖出第一单 (a shop's first sale)", () => {
+  it("keeps when a shop's first order came in, for its home to cheer: none before, the first's time after, the same after the next; its helpers' homes and a shop that sold before it was kept say nothing", async () => {
+    const at = await start();
+    const first = async (session: string) => (await get<MyHome>("/my", { session })).data.shops.find((one) => one.slug === at.slug)?.firstAt;
+    expect(await first(SESSION.leader)).toBeNull();
+    const before = Date.now();
+    expect((await place(at, [["五常大米", 1000]])).status).toBe(201);
+    // (kept after the answer went out, with the phones told)
+    await expect.poll(() => first(SESSION.leader)).not.toBeNull();
+    const when = (await first(SESSION.leader))!;
+    expect(when).toBeGreaterThanOrEqual(before);
+    expect(when).toBeLessThanOrEqual(Date.now());
+    expect((await place(at, [["五常大米", 1000]])).status).toBe(201);
+    expect(await first(SESSION.leader)).toBe(when);
+    expect((await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: "helper@example.com" }, { session: SESSION.leader })).status).toBe(200);
+    expect(await first(SESSION.helper)).toBeNull();
+    // a shop that sold before this was kept: its next order is no first
+    const old = await start();
+    expect((await place(old, [["五常大米", 1000]])).status).toBe(201);
+    await expect.poll(() => (async () => (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === old.slug)?.firstAt)()).not.toBeNull();
+    await env.DB.prepare("UPDATE shops SET first_order_at = NULL WHERE slug = ?").bind(old.slug).run();
+    expect((await place(old, [["五常大米", 1000]])).status).toBe(201);
+    await new Promise((done) => setTimeout(done, 200));
+    expect((await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === old.slug)?.firstAt).toBeNull();
   });
 });

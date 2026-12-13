@@ -8,7 +8,7 @@
  * Starting one needs a changle.ca sign-in, and then the account keeps its ledgers; joining one
  * from an invitation doesn't. It has no card on the Tools tab yet: its address is the only way in.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { setLight } from "../lib/motion";
 import "../ui/base.css";
@@ -21,6 +21,7 @@ import { heldOf } from "./store";
 import { holdSheets } from "./sheetdrag";
 import { setAccount, startSyncing, syncMine } from "./syncing";
 import { Viewing } from "./ViewLink";
+import { arrive } from "./turns";
 
 export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   // a tool's light is amber: the room takes it while 两清 is open
@@ -30,6 +31,9 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   }, []);
   // what this phone recorded and couldn't send goes up while 两清 is open, whichever screen is showing
   useEffect(() => startSyncing(), []);
+  // a page turning (turns.ts) goes on once the new page is in: a ledger opened, the list back; or 两清 closed
+  useLayoutEffect(() => arrive(), [id]);
+  useLayoutEffect(() => () => arrive(), []);
   // its sheets follow the finger: dragged down, thrown away, sprung back (sheetdrag.ts)
   useEffect(() => holdSheets(), []);
   // Signed in, the account's ledgers and this phone's are made one: now, when the sign-in changes,

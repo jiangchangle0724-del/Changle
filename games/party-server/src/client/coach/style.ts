@@ -60,6 +60,13 @@ const STYLES: Record<string, Style> = {
   "song-waka-waka": { outfit: { dye: { top: "#ffd84a", topLight: "#1fa35b", pants: "#1fa35b", headband: "#1fa35b", hair: "#b8742e" }, wear: [] }, big: 1.25, face: "grin" },
   "song-uptown-funk": { outfit: { dye: { top: "#e8333c", topLight: "#e8333c", lapel: "#16141f", pants: "#16141f", hat: "#16141f" }, wear: ["lapels", "cap"], short: true }, big: 1.3, face: "smug" },
   "song-cant-stop-the-feeling": { outfit: { dye: { top: "#ffd84a", topLight: "#ffffff", pants: "#3d5ea8", headband: "#ff5fa2" }, wear: [] }, big: 1.2, face: "grin" },
+  // the New Year songs: red and gold. 恭喜发财's tang jacket, 好运来's red dress, 拜新年's festival
+  // red, 欢乐中国年's qipao red, Celebration's disco gold behind shades
+  "song-gong-xi-fa-cai": { outfit: { dye: { top: "#d7262e", topLight: "#ffd84a", pants: "#1c1a26", waist: "#ffd84a", headband: "#ffd84a" }, wear: [] }, big: 1.3, face: "grin" },
+  "song-hao-yun-lai": { outfit: { dye: { top: "#e8323c", topLight: "#ffd84a", pants: "#efbe9c", skirt: "#e8323c", headband: "#ffd84a", flower: "#ffd84a" }, wear: ["skirt", "flower"] }, big: 1.2, face: "smile" },
+  "song-bai-xin-nian": { outfit: { dye: { top: "#ff3d6e", topLight: "#ffd84a", pants: "#16141f", headband: "#ffd84a", flower: "#ffd84a" }, wear: ["flower"] }, big: 1.3, face: "grin" },
+  "song-huan-le-zhong-guo-nian": { outfit: { dye: { top: "#c8102e", topLight: "#ffd84a", pants: "#efbe9c", skirt: "#c8102e", headband: "#ffd84a", flower: "#ffd84a" }, wear: ["skirt", "bow"] }, big: 1.2, face: "smile" },
+  "song-celebration": { outfit: { dye: { top: "#ffd84a", topLight: "#ff5fa2", pants: "#6b2fa3", headband: "#ff5fa2" }, wear: ["shades"] }, big: 1.3, face: "grin" },
   "song-gokuraku-jodo": {
     outfit: { dye: { top: "#6b2fa3", topLight: "#ffd84a", pants: "#2a1d3a", skirt: "#6b2fa3", sleeve: "#9a5fd6", waist: "#ffd84a", headband: "#ff4f7b", flower: "#ff4f7b" }, wear: ["kimono", "skirt", "flower"] },
     big: 1.2,
@@ -121,6 +128,24 @@ const FACES: Record<string, FaceBy> = {
   "gj-bloom": "shy",
   "gj-sing": "grin",
   "gj-dance": "laugh",
+  // the New Year songs
+  "ny-gongxi": "grin",
+  "ny-thumbs": [[1, "wink"], [3, "grin"], [5, "wink"], [7, "grin"]],
+  "ny-come-go": [[1, "smile"], [5, "smug"]],
+  "ny-mahjong": [[1, "focus"], [5, "laugh"]],
+  "ny-swagger": "smug",
+  "ny-shout": "laugh",
+  "ny-zhaocai": "grin",
+  "ny-firework": [[1, "focus"], [3, "wow"], [5, "focus"], [7, "wow"]],
+  "ny-drum": [[1, "focus"], [4, "laugh"], [5, "focus"], [8, "laugh"]],
+  "ny-scoop": [[1, "focus"], [5, "grin"]],
+  "ny-circle": [[1, "smile"], [7, "shy"]],
+  "ny-ribbon": "grin",
+  "ny-crane": [[1, "focus"], [3, "smile"]],
+  "ny-lantern": "grin",
+  "ny-knock": [[1, "smile"], [3, "grin"]],
+  "ny-dumpling": [[1, "grin"], [5, "laugh"]],
+  "ny-toast": [[1, "smile"], [3, "wink"], [4, "grin"]],
 };
 
 /** The song a move of its own dance belongs to, for a page that shows moves alone (the library's are the coach's own). */

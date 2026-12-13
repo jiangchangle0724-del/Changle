@@ -383,7 +383,17 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   at a time (today by default), at most one category and one area, free or at most $20. Without
   `lang`, the browser's first language decides (Chinese if Chinese, English otherwise), and a few lines
   of script then follow the language chosen on changle.ca (`lazysusan.settings.v1`). Plain HTML, every
-  filter a link; `noindex` for now. With `q` (2 December, a plain form at the top: `src/search.ts`), the
+  filter a link. Since C13, only the unfiltered first day shown (no `day`, or that first day's date)
+  and `?day=weekend`, in Chinese and English, are indexable. `readView` decides: a category, area,
+  price, search, later day or map keeps the robots `noindex` meta, as do all other pages and the
+  page before the first run. Unread parameters (`from`, `utm_*`, `isappinstalled`) change nothing.
+  `Head.index` defaults to false; `shell()` omits the robots meta only when true, and escapes each
+  `Head.alternates` hreflang and address. These four views have their own canonical and Open Graph
+  URL: `https://changle.ca/go/?lang=zh|en` or
+  `https://changle.ca/go/?day=weekend&lang=zh|en` (day before lang, no other parameters), three
+  alternates (`zh`, `en`, `x-default`, the last without lang), a title and description in the
+  served language with the list's count and the weekend heading's dates, and the default picture
+  (`https://changle.ca/og/default.png`). Other views keep their titles. With `q` (2 December, a plain form at the top: `src/search.ts`), the
   page searches every day shown instead of one: every word typed (at most six, 60 characters) must be
   in an event's names, summaries, place, address, kind, area, source or "free" (folded: case, accents,
   full width), or a word that means the same in the other language (圣诞 and christmas); a Chinese word
@@ -549,6 +559,10 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   `permissions-policy`: where the reader is for the map alone, no camera, microphone or payment.
   A page that needs something from another site has to be added to the policy, or the browser
   refuses it without a word.
+- `GET /go/sitemap.xml`: just the four indexable addresses above, each with its view's `zh`, `en`
+  and `x-default` alternates (`xhtml:link`); `lastmod` is the published list's `generatedAt` date,
+  omitted before anything is published. XML (including escaped query separators),
+  `application/xml; charset=utf-8`, `cache-control: public, max-age=3600`.
 - `GET /go/api/events?from=YYYY-MM-DD&to=YYYY-MM-DD&cat=a,b&area=x,y&tag=free,kids`
 - `GET /go/api/events.ics` with the same filters: a calendar to subscribe to (`src/ics.ts`, task C6),
   named by its filters in Chinese and English (`玩什么 · What's On · 亲子家庭 Family & Kids`).

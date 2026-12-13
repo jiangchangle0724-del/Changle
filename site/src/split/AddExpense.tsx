@@ -9,8 +9,8 @@
  * expense each (几张小票, Receipts.tsx) or this one's photos. A receipt read that looks like one
  * already recorded says so in place of the line under the amount (twins.ts).
  */
-import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, CopyPlus, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
@@ -23,14 +23,15 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";
 import { fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
-import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, type Draft, type How } from "./draft";
+import { abroad, amountOf, blankDraft, draftLike, draftOf, draftProblem, extrasOf, extrasOver, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, type Draft, type How } from "./draft";
 import { currencyName, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
+import { doneLeaves, enterGoesTo } from "./keys";
 import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "./lines";
 import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, type Detail } from "./ops";
 import { CATEGORIES, type Category } from "./categories";
 import { guessed } from "./kinds";
-import { Bar, Face, KIND_ICONS, Keypad } from "./parts";
+import { Bar, Face, KIND_ICONS, Keypad, useSwipeDelete } from "./parts";
 import { megabytes, TROUBLE_WORD, WARN_AT } from "./photos";
 import { PhotoButton, PhotoPicker, PhotosSheet } from "./Photos";
 import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
@@ -51,6 +52,10 @@ type Props = {
   editing?: Expense;
   /** for a new one, who paid to start with (谁该付下一笔: whoever owes the most); you when there is none */
   payer?: string;
+  /** for a new one, the expense it starts as a copy of (再记一笔), spent today */
+  like?: Expense;
+  /** while changing one: 再记一笔, a new expense like it (the same as sliding its row aside) */
+  onAgain?: (e: Expense) => void;
   lang: Lang;
   onClose: () => void;
   onSaved: (id: string) => void;
@@ -72,11 +77,11 @@ function TodaysRates({ onChange }: { onChange: (fx: FxState) => void }) {
   return null;
 }
 
-export function AddExpense({ ledger, me, editing, payer, lang, onClose, onSaved, onDeleted, onSeveral }: Props) {
+export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, onSaved, onDeleted, onAgain, onSeveral }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
-  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : blankDraft(ledger, me, Date.now(), payer)));
+  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : blankDraft(ledger, me, Date.now(), payer)));
   const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(null);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
@@ -266,6 +271,9 @@ export function AddExpense({ ledger, me, editing, payer, lang, onClose, onSaved,
     });
   };
 
+  // a swipe across the amount deletes its last digit, as a calculator's does
+  const swipe = useSwipeDelete(() => type("back"));
+
   // Today's rates are asked for while the currency is being picked, the rate looked at, or a rate
   // waited for; an expense in the currency and at the rate of the last one asks for nothing.
   const wantsRates = sheet === "currency" || sheet === "rate" || draft.asking;
@@ -417,6 +425,7 @@ export function AddExpense({ ledger, me, editing, payer, lang, onClose, onSaved,
                 <ChevronDown aria-hidden="true" />
               </Button>
             </span>
+            {editing && onAgain && <Button tone="icon" icon={CopyPlus} label={say(lang, "again")} onClick={() => onAgain(editing)} />}
             {editing && (
               <Button
                 tone="icon"
@@ -432,7 +441,7 @@ export function AddExpense({ ledger, me, editing, payer, lang, onClose, onSaved,
         }
       />
       <div className="split-add-main">
-        <div className={`split-add-amount${comes ? " is-abroad" : sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`}>
+        <div className={`split-add-amount${comes ? " is-abroad" : sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`} {...swipe}>
           <output
             className={`split-figure ${sizeClass(shown)}${draft.text ? "" : " is-empty"}${justRead && fresh ? " is-just-read" : ""}`}
             aria-label={say(lang, "amount")}
@@ -796,6 +805,10 @@ function DetailsSheet({
 }) {
   const over = extrasOver(draft);
   const guess = guessed(draft);
+  /** the text fields in the order shown (备注, then where and how it was paid): 下一项 goes down them, the last one's key is 完成 */
+  const lines = useRef<(HTMLInputElement | null)[]>([]);
+  const last = DETAILS.length;
+  const enterIn = (i: number) => (i < last ? enterGoesTo(() => lines.current[i + 1]) : doneLeaves);
   return (
     <Sheet
       open={open}
@@ -812,17 +825,26 @@ function DetailsSheet({
       <div className="split-details">
         <label className="split-field">
           <span>{say(lang, "note")}</span>
-          <input value={draft.note} onChange={(e) => onNote(e.target.value)} maxLength={NOTE_MAX} placeholder={say(lang, "noteHint")} enterKeyHint="next" autoComplete="off" />
+          <input ref={(el) => void (lines.current[0] = el)} value={draft.note} onChange={(e) => onNote(e.target.value)} onKeyDown={enterIn(0)} maxLength={NOTE_MAX} placeholder={say(lang, "noteHint")} enterKeyHint="next" autoComplete="off" />
         </label>
         <label className="split-field">
           <span>{say(lang, "spentDay")}</span>
           <input type="date" value={day} min="2000-01-01" max={today} onChange={(e) => isDay(e.target.value) && e.target.value <= today && onDay(e.target.value)} />
         </label>
         {/* where it was bought and how it was paid: read off its receipt, or typed; each may stay empty */}
-        {DETAILS.map((k) => (
+        {DETAILS.map((k, i) => (
           <label key={k} className="split-field">
             <span>{say(lang, LINE_WORDS[k][0])}</span>
-            <input value={draft[k]} onChange={(e) => onLines({ [k]: e.target.value })} maxLength={DETAIL_MAX} placeholder={say(lang, LINE_WORDS[k][1])} enterKeyHint="next" autoComplete="off" />
+            <input
+              ref={(el) => void (lines.current[i + 1] = el)}
+              value={draft[k]}
+              onChange={(e) => onLines({ [k]: e.target.value })}
+              onKeyDown={enterIn(i + 1)}
+              maxLength={DETAIL_MAX}
+              placeholder={say(lang, LINE_WORDS[k][1])}
+              enterKeyHint={i + 1 < last ? "next" : "done"}
+              autoComplete="off"
+            />
           </label>
         ))}
         {/* 分类: one of the seven, or none (then its words say which it counts as, kinds.ts); the one picked is let go with a second tap */}
@@ -854,6 +876,7 @@ function DetailsSheet({
               <input
                 value={draft[k]}
                 onChange={(e) => onExtras({ [k]: asAmountText(e.target.value, decimalsOf(draft.currency)) })}
+                onKeyDown={doneLeaves}
                 inputMode="decimal"
                 enterKeyHint="done"
                 autoComplete="off"
@@ -985,11 +1008,6 @@ function PayerSheet({ open, onClose, ledger, me, lang, title, draft, onChange }:
     </Sheet>
   );
 }
-
-/** The keyboard's own "done" key puts the keyboard away, so the screen under it is back in view. */
-const doneLeaves = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-  if (e.key === "Enter") e.currentTarget.blur();
-};
 
 /**
  * Shared by whom, and how: evenly, by shares, by typed amounts, or 按小票 (一起认领: by its

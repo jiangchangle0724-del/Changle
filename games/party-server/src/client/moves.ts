@@ -102,7 +102,7 @@ function render() {
   main.append(pickList(MOVES, (m) => `${difficultyName(m.difficulty)} · ${bodyHint(m)}`));
   // the songs' own dances, song by song
   for (const song of SONGS.filter((s) => s.dance)) {
-    main.append(el("h2", "moves-song", `${songTitle(song)} · ${tr("原版舞", "its own dance")}`));
+    main.append(el("h2", "moves-song", `${songTitle(song)} · ${song.festive ? tr("新年舞", "a New Year dance") : tr("原版舞", "its own dance")}`));
     main.append(pickList(songMoves(song).flatMap((id) => moveById(id) ?? []), (m) => bodyHint(m)));
   }
   app.append(main);

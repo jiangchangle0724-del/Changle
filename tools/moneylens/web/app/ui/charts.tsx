@@ -2,7 +2,7 @@
 // Tables and lists retain all the figures, including refunds and negative totals.
 import type { Flow, Share } from "../../../src/app/overview";
 import { getLang, t } from "../i18n";
-import { useState } from "preact/hooks";
+import { useId, useState } from "preact/hooks";
 import { amountText, moneyText } from "./common";
 import { categoryClass } from "./category";
 import { Swatch } from "./glyphs";
@@ -18,10 +18,13 @@ export { categoryClass };
  * The month's spending as a ring of its categories, and every category's figures in a list under it. Pointing at or
  * pressing a part of the ring, or a line of the list, brings that category forward and says its figures in the ring's
  * middle, where the whole month's total otherwise stands (the list says the same, so it is a picture with words).
+ * `open`: pressing a line of the list that is already forward opens that category's lines (the transactions screen,
+ * only them), where each can be filed again; a chevron shows on the line then, and a screen reader is told.
  */
-export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string }) {
+export function Ring({ rows, total, currency, categoryText, open }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
   // the category brought forward ("" for what is not sorted), or none
   const [at, setAt] = useState<string | null>(null);
+  const goHint = useId();
   // A signed part cannot be represented as an arc of a whole. Show its exact net in the list instead.
   const drawable = total > 0 && rows.every((r) => r.amount >= 0);
   const parts = rows.filter((r) => r.amount > 0);
@@ -42,7 +45,7 @@ export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; t
           const key = r.category ?? "";
           // (a little paper between one category and the next, when there is more than one)
           const drawn = parts.length > 1 ? Math.max(0.25, share - 0.7) : share;
-          return <circle key={key} class={`chart-segment ${categoryClass(r.category)}${at === null ? "" : at === key ? " is-at" : " is-dim"}`} cx={120} cy={120} r={94} fill="none" stroke-width={24} pathLength={100} stroke-dasharray={`${drawn} ${100 - drawn}`} stroke-dashoffset={-start} transform="rotate(-90 120 120)" onPointerEnter={() => setAt(key)} onPointerDown={() => setAt(at === key ? null : key)} />;
+          return <circle key={key} class={`chart-segment ${categoryClass(r.category)}${at === null ? "" : at === key ? " is-at" : " is-dim"}`} cx={120} cy={120} r={94} fill="none" stroke-width={24} pathLength={100} stroke-dasharray={`${drawn} ${100 - drawn}`} stroke-dashoffset={-start} transform="rotate(-90 120 120)" onPointerEnter={(e) => { if (e.pointerType === "mouse") setAt(key); }} onPointerDown={() => setAt(at === key ? null : key)} />;
         })}
       </svg>
       {forward ? <div class="chart-ring-total"><span class="hint">{categoryText(forward.category)}</span><strong>{amountText(forward.amount, currency)}</strong><span class="hint">{percentOf(forward.amount)}</span></div>
@@ -55,9 +58,18 @@ export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; t
       // on a phone, where nothing hovers, this is the way to light the ring from the list. A tap or a key puts it back;
       // a mouse, whose hovering already brought it forward, keeps it there)
       return <li class={`overview-share${at === key ? " is-at" : ""}`} key={key} onPointerEnter={(e) => { if (e.pointerType === "mouse" && drawable && r.amount > 0) setAt(key); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
-        {drawable && r.amount > 0 ? <button type="button" class="share-pick" aria-pressed={at === key} onClick={(e) => setAt((e as unknown as PointerEvent).pointerType === "mouse" || at !== key ? key : null)}>{words}</button> : words}
+        {drawable && r.amount > 0 ? <button type="button" class={open ? "share-pick share-pick-go" : "share-pick"} aria-pressed={at === key} aria-describedby={open && at === key ? goHint : undefined}
+          onClick={(e) => {
+            // (pressed again while forward: its lines; a mouse brought it forward by pointing, so its first press opens them)
+            if (open && at === key) return open(r.category);
+            setAt((e as unknown as PointerEvent).pointerType === "mouse" || at !== key ? key : null);
+          }}>
+          {words}
+          {open && <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>}
+        </button> : words}
       </li>;
     })}</ul>}
+    {open && <span id={goHint} class="sr-only">{t("shareOpenHint")}</span>}
   </div>;
 }
 

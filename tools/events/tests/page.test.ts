@@ -1,9 +1,10 @@
 // The page at changle.ca/go: one day at a time, filtered by category, area and price, in Chinese or
 // English, with everything from a source escaped. Hand-made events, no network.
 import { env } from "cloudflare:workers";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import siteTokens from "../../../site/src/styles/tokens.css?raw";
-import { CSS, pickLang, renderPage, SCRIPT, TOKENS, weekendOf } from "../src/page";
+import { CSS, pickLang, renderPage, SCRIPT, shell, TOKENS, weekendOf } from "../src/page";
+import { esc } from "../src/labels";
 import { picKey } from "../src/pictures";
 import { slugOf } from "../src/share";
 import { LIVE_KEY } from "../src/publish";
@@ -78,7 +79,7 @@ describe("the page", () => {
   it("opens on today, in time order, with the ones running since an earlier day folded below", () => {
     const html = render();
     expect(html).toContain('<html lang="zh-CN" data-lang="zh" data-today="2026-11-14">');
-    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).not.toContain('<meta name="robots"');
     expect(html).toContain("<h2>今天 11月14日 周六</h2>");
     // timed by time, then all day, then time to be announced; the night before ended at 2 am
     expect(parts(html)).toEqual([["Family Storytime", "春节书法课", "Late Show", "Craft Fair", "&#60;script&#62;alert(1)&#60;/script&#62;"], ["Lantern Walk"]]);
@@ -551,5 +552,135 @@ describe("pictures that don't come, and moving between pages (3 December 2026)",
     expect(CSS).toContain("@view-transition{navigation:auto}");
     expect(CSS).toContain("::view-transition-old(root),::view-transition-new(root){animation-duration:var(--dur-enter);animation-timing-function:var(--ease-out)}");
     expect(CSS).toContain("@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}");
+  });
+});
+
+describe("C13: the bilingual hub and weekend in search", () => {
+  const meta = (html: string) => html.slice(html.indexOf("<head>"), html.indexOf("</head>"));
+  const get = (path: string, headers: Record<string, string> = {}) =>
+    worker.fetch(new Request(`https://changle.ca${path}`, { headers }) as Request<unknown, IncomingRequestCfProperties>, env);
+  const views = [
+    { day: "", lang: "zh", n: 6, title: `大温这两周去哪玩：${events.length} 个活动 · 玩什么`, description: "温哥华、列治文、本拿比……演唱会、市集、展览、亲子，每天早上更新，中英双语，免费看。" },
+    { day: "", lang: "en", n: 6, title: `Things to do in Greater Vancouver: ${events.length} events · What's On`, description: "Concerts, markets, shows, family days and more across Vancouver, Richmond, Burnaby and beyond, updated every morning, free." },
+    { day: "weekend", lang: "zh", n: 5, title: "温哥华这周末去哪玩：5 个活动 · 玩什么", description: "这个周末（11月14日–15日）大温的演唱会、市集、展览、亲子活动，按时间排好，每天早上更新。" },
+    { day: "weekend", lang: "en", n: 5, title: "Things to do in Vancouver this weekend: 5 events · What's On", description: "This weekend (14 Nov–15 Nov) around Greater Vancouver: concerts, markets, shows and family days, in order, updated every morning." },
+  ] as const;
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await env.CACHE.delete(LIVE_KEY);
+  });
+
+  it.each(views)("$day / $lang has its clean canonical, alternates and counted metadata", ({ day, lang, n, title, description }) => {
+    const query = day ? `day=${day}&lang=${lang}` : `lang=${lang}`;
+    const html = render(query, lang);
+    const head = meta(html);
+    const base = `https://changle.ca/go/${day ? "?day=weekend" : ""}`;
+    const address = (l: string) => `${base}${day ? "&" : "?"}lang=${l}`;
+    expect(head).not.toContain('<meta name="robots"');
+    expect(head).toContain(`<link rel="canonical" href="${esc(address(lang))}">`);
+    expect(head.split('<link rel="alternate"').length - 1).toBe(3);
+    for (const l of ["zh", "en", "x-default"]) {
+      expect(head).toContain(`<link rel="alternate" hreflang="${l}" href="${esc(l === "x-default" ? base : address(l))}">`);
+    }
+    expect(head).toContain(`<title>${esc(title)}</title>`);
+    expect(head).toContain(`<meta name="description" content="${esc(description)}">`);
+    for (const [property, value] of [["title", title], ["description", description], ["url", address(lang)], ["image", "https://changle.ca/og/default.png"]]) {
+      expect(head).toContain(`<meta property="og:${property}" content="${esc(value)}">`);
+    }
+    expect(count(html)).toBe(String(n));
+    for (const extra of ["from=qr", "from=singlemessage", "utm_source=x&utm_campaign=search", "isappinstalled=0"]) {
+      expect(meta(render(`${query}&${extra}`, lang))).toBe(head);
+    }
+    if (!day) expect(meta(render(`${query}&day=2026-11-14`, lang))).toBe(head);
+  });
+
+  it("the hub's title counts the two weeks' events (its words say 这两周); the day's head still counts the day", () => {
+    const later = { ...events[0], id: "x:later", start: "2026-11-20T19:00:00-08:00", end: "2026-11-20T21:00:00-08:00" };
+    const html = render("lang=zh", "zh", { ...pub, events: [...events, later], count: events.length + 1 });
+    expect(meta(html)).toContain(`<title>大温这两周去哪玩：${events.length + 1} 个活动 · 玩什么</title>`);
+    expect(count(html)).toBe(count(render("lang=zh")));
+  });
+
+  it("uses the served language, including when the browser picks it, with no noindex header", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    await env.CACHE.put(LIVE_KEY, JSON.stringify(pub));
+    for (const { day, lang, title } of views) {
+      const res = await get(`/go/${day ? "?day=weekend" : ""}`, { "accept-language": lang });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-robots-tag")).toBeNull();
+      expect(meta(await res.text())).toContain(`<title>${esc(title)}</title>`);
+    }
+  });
+
+  it.each(["cat=concerts", "area=richmond", "price=free", "price=20", "q=jazz", "q=%21", "view=map", "day=2026-11-15"])("keeps %s out of search in both languages", (query) => {
+    for (const lang of ["zh", "en"] as const) {
+      for (const prefix of ["", "day=weekend&"]) {
+        // A weekend's own day wins if supplied first, so test a later day on its own.
+        if (prefix && query.startsWith("day=")) continue;
+        const head = meta(render(`${prefix}${query}`, lang));
+        expect(head).toContain('<meta name="robots" content="noindex">');
+        expect(head).not.toContain('rel="alternate"');
+        expect(head).toContain(`<title>${lang === "zh" ? "玩什么 · 大温这两周去哪玩" : "What&#39;s On · Greater Vancouver"}</title>`);
+      }
+    }
+  });
+
+  it("keeps the first-run, event, saved-list, weekly, form, admin, offline and preview pages private from search", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    await env.CACHE.put(LIVE_KEY, JSON.stringify(pub));
+    for (const lang of ["zh", "en"] as const) {
+      for (const path of [`/go/e/${slugOf("vpl:2")}`, `/go/e/missing`, `/go/s/${slugOf("vpl:2")}`, "/go/weekly", "/go/submit", "/go/admin", "/go/offline", "/go/preview"]) {
+        const res = await get(`${path}?lang=${lang}`);
+        expect(meta(await res.text()), path).toContain('<meta name="robots" content="noindex');
+      }
+      for (const query of ["", "day=weekend"]) {
+        expect(meta(render(query, lang, null))).toContain('<meta name="robots" content="noindex">');
+      }
+    }
+  });
+
+  it("counts an empty published view as zero, keeps the weekend's existing dates, and escapes head values", () => {
+    for (const lang of ["zh", "en"] as const) {
+      for (const day of ["", "day=weekend"]) {
+        const head = meta(render(day, lang, { ...pub, events: [], count: 999 }));
+        expect(head).not.toContain('<meta name="robots"');
+        expect(head).toContain(lang === "zh" ? "：0 个活动" : ": 0 events");
+      }
+      const sunday = Date.parse("2026-11-15T16:00:00Z");
+      const html = render("day=weekend", lang, pub, sunday);
+      expect(meta(html)).toContain(lang === "zh" ? "这个周末（11月15日）" : "This weekend (15 Nov)");
+    }
+    const html = shell("en", "/go/", "", "", { alternates: [['zh\"<', 'https://example.com/?a=1&b=\"<']] });
+    expect(meta(html)).toContain('<meta name="robots" content="noindex">');
+    expect(meta(html)).toContain('<link rel="alternate" hreflang="zh&#34;&#60;" href="https://example.com/?a=1&#38;b=&#34;&#60;">');
+  });
+
+  it.each([true, false])("sitemap has only the four addresses, their alternates, and lastmod only when published (%s)", async (published) => {
+    if (published) await env.CACHE.put(LIVE_KEY, JSON.stringify(pub));
+    const res = await get("/go/sitemap.xml");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+    const xml = await res.text();
+    expect(xml).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?><urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9" xmlns:xhtml="http:\/\/www.w3.org\/1999\/xhtml">/);
+    expect(xml.endsWith("</urlset>")).toBe(true);
+    // Balanced entries and XML-safe ampersands, checked without a regex parser.
+    const entries = xml.split("<url>").slice(1);
+    expect(entries).toHaveLength(4);
+    expect(xml.split("</url>").length - 1).toBe(4);
+    const expected = ["https://changle.ca/go/?lang=zh", "https://changle.ca/go/?lang=en", "https://changle.ca/go/?day=weekend&amp;lang=zh", "https://changle.ca/go/?day=weekend&amp;lang=en"];
+    expect(entries.map((entry) => entry.split("<loc>")[1].split("</loc>")[0])).toEqual(expected);
+    for (const [i, entry] of entries.entries()) {
+      const base = `https://changle.ca/go/${i >= 2 ? "?day=weekend" : ""}`;
+      expect(entry.split('<xhtml:link ').length - 1).toBe(3);
+      for (const lang of ["zh", "en", "x-default"]) {
+        const href = lang === "x-default" ? base : `${base}${i >= 2 ? "&amp;" : "?"}lang=${lang}`;
+        expect(entry).toContain(`<xhtml:link rel="alternate" hreflang="${lang}" href="${href}"/>`);
+      }
+      if (published) expect(entry).toContain("<lastmod>2026-11-14</lastmod>");
+      else expect(entry).not.toContain("<lastmod>");
+    }
+    expect(xml.replaceAll("&amp;", "")).not.toContain("&");
   });
 });

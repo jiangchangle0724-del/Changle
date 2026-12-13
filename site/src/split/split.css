@@ -474,6 +474,18 @@
   align-self: center;
   margin-top: auto;
 }
+/* a phone just signed in, the account's ledgers on their way: what it is doing, then the shape of the cards */
+.split-finding {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.split-finding-text {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
 /* a ledger on its way from the server: the shape of the page it is about to be */
 .split-arriving {
   display: grid;
@@ -929,11 +941,172 @@
   font-weight: 400;
 }
 
+/* ---------- pages turning (turns.ts): the old page goes the way the step goes, the new one comes from
+   the other side; the bar stays and its title changes in place. A turn is only made with motion allowed
+   (turns.ts doesn't make one otherwise), so these never run with less motion. ---------- */
+html[data-split-turn="next"] .split-page > .split-bar,
+html[data-split-turn="back"] .split-page > .split-bar {
+  view-transition-name: split-bar;
+}
+html[data-split-turn]::view-transition-group(split-bar) {
+  animation-duration: calc(var(--dur-enter) * 1.5);
+}
+html[data-split-turn="next"]::view-transition-old(root) {
+  animation: split-turn-to-start calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="next"]::view-transition-new(root) {
+  animation: split-turn-from-end calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation: split-turn-to-end calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="back"]::view-transition-new(root) {
+  animation: split-turn-from-start calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="up"]::view-transition-old(root) {
+  animation: none;
+}
+html[data-split-turn="up"]::view-transition-new(root) {
+  animation: split-turn-from-below calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="down"]::view-transition-old(root) {
+  z-index: 1;
+  animation: split-turn-to-below calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn="down"]::view-transition-new(root) {
+  animation: none;
+}
+@keyframes split-turn-to-start {
+  to {
+    transform: translateX(-30%);
+    opacity: 0.4;
+  }
+}
+@keyframes split-turn-from-end {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes split-turn-to-end {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes split-turn-from-start {
+  from {
+    transform: translateX(-30%);
+    opacity: 0.4;
+  }
+}
+@keyframes split-turn-from-below {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes split-turn-to-below {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* 账目 and 结清 (LedgerPage.tsx, ViewTabs): the line under the one on show slides to the other; the view
+   coming in comes from that tab's side */
+.split-tabs {
+  position: relative;
+}
+.split-tabs .ui-tab[aria-selected="true"] {
+  box-shadow: none;
+}
+.split-tab-ink {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  pointer-events: none;
+}
+.split-tab-ink.is-placed {
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    width var(--dur-enter) var(--ease-out);
+}
+.split-panel.is-from-end {
+  animation: split-panel-from-end var(--dur-enter) var(--ease-out) both;
+}
+.split-panel.is-from-start {
+  animation: split-panel-from-start var(--dur-enter) var(--ease-out) both;
+}
+@keyframes split-panel-from-end {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * 2));
+  }
+}
+@keyframes split-panel-from-start {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * -2));
+  }
+}
+
+/* ---------- an expense's row slides aside (SwipeRow.tsx): 再记一笔 and 删除 behind it ---------- */
+/* (as wide as the row's own bleed past the list, and clipped there: what slides off is out of sight) */
+.split-swipe {
+  position: relative;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--r-small);
+  overflow: hidden;
+}
+/* across is the row's; up and down, and two fingers, the browser's */
+.split-swipe-face {
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+}
+/* behind the row at its end, uncovered as it slides (the part in sight is set as it moves) */
+.split-swipe-acts {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  clip-path: inset(0 0 0 100%);
+  visibility: hidden;
+}
+.split-swipe-act {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  width: calc(var(--tap) * 1.75);
+  min-height: var(--tap);
+  padding: var(--space-1);
+  border: 0;
+  font: 700 var(--text-xs) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-swipe-act svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.split-swipe-act.is-again {
+  color: var(--color-text);
+  background: var(--color-raised);
+}
+.split-swipe-act.is-delete {
+  color: var(--color-on-danger);
+  background: var(--color-danger);
+}
+.split-swipe-act:active {
+  transform: scale(0.96);
+}
+
 /* motion one of three: an expense just recorded comes down into the list under a wash of the light */
 .split-rows > .is-landing {
   animation: split-land var(--dur-emphasis) var(--ease-out) both;
 }
-.split-rows > .is-landing > .split-row {
+.split-rows > .is-landing .split-row {
   animation: split-lit calc(var(--dur-emphasis) * 3) var(--ease-out) both;
 }
 @keyframes split-land {
@@ -1064,6 +1237,7 @@
   position: relative;
 }
 .split-claim-tap {
+  position: relative;
   display: grid;
   gap: var(--space-2);
   width: 100%;
@@ -1468,6 +1642,8 @@
   gap: var(--space-1);
   margin: var(--space-6) 0 var(--space-4);
   text-align: center;
+  /* (a swipe across it deletes a digit, parts.tsx: across is the page's, and up and down, and two fingers, the browser's) */
+  touch-action: pan-y pinch-zoom;
 }
 /* The currency the amount is typed in sits in the bar's corner: a quiet pill with the arrow of
    something that opens. Beside the bin (an expense being changed) the two share the corner, and
@@ -2002,19 +2178,92 @@ label.split-field:focus-within {
   background: transparent;
   cursor: pointer;
 }
-/* one photo whole: as wide as the sheet, as tall as it is (the view the focus moves to: no ring of its own) */
-.split-photo-whole:focus {
+/* Whole-screen photos. A real backdrop layer fades under the finger on Safari too; the dialog's
+   transparent native backdrop still makes the sheet underneath inert. All motion is in move.ts. */
+.split-view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  background: transparent;
+  font: inherit;
+  overscroll-behavior: none;
+}
+.split-view[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.split-view:focus {
   outline: none;
 }
-.split-photo-whole img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--r-panel);
+.split-view::backdrop {
+  background: var(--color-bg);
+  opacity: 0;
 }
-.split-photo-whole > .split-thumb {
+.split-view-shade {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg);
+  pointer-events: none;
+}
+.split-view-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) var(--space-2);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.split-view-bar .ui-button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.split-view-frame {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  margin-bottom: var(--safe-bottom);
+  touch-action: none;
+}
+.split-view-frame * {
+  touch-action: none;
+}
+.split-view-content {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform-origin: center;
+  will-change: transform;
+}
+.split-view-content img {
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  pointer-events: none;
+}
+.split-view-content > .split-thumb {
+  width: min(50%, var(--page-max));
+  height: auto;
   aspect-ratio: 3 / 4;
-  border-radius: var(--r-panel);
+}
+.split-view-content > .split-note {
+  padding: var(--gutter);
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-view-content {
+    will-change: auto;
+  }
 }
 /* the sheet's foot: why the last photo didn't go (or that there is no room for more), then the button */
 .split-photos-foot {
@@ -2201,6 +2450,17 @@ label.split-field:focus-within {
 .split-menu-row > strong + svg {
   margin-inline-start: auto;
 }
+/* locking or opening, the server asked: the line says so with a still mark, and is quiet as a
+   disabled one is (its words still read) */
+.split-menu-row.is-busy {
+  cursor: default;
+}
+.split-menu-row.is-busy > strong {
+  color: var(--color-text-2);
+}
+.split-menu-row.is-busy > svg:first-child {
+  color: var(--color-text-3);
+}
 /* the sheet's last line has nothing under it to be ruled off from */
 .split-menu-row:last-child {
   border-bottom: 0;
@@ -2223,6 +2483,7 @@ label.split-field:focus-within {
   max-height: calc(4 * (var(--tap-crowded) + var(--space-2)) + 3 * var(--space-2));
 }
 .split-key {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: var(--tap);
@@ -2264,6 +2525,16 @@ label.split-field:focus-within {
 .split-key.is-plus {
   grid-area: plus;
   color: var(--gel);
+}
+/* an iPhone's tick (parts.tsx, Tick): a label over the whole button, the switch it flips out of sight */
+.split-tick {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: inherit;
+}
+.split-tick input {
+  display: none;
 }
 /* amounts being added up, under what they come to: the + keeps its spaces, the line its one line */
 .split-add-sum {
@@ -2770,6 +3041,12 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   }
   .split-square.is-stamping .split-seal::after {
     animation: none;
+  }
+  .split-tab-ink.is-placed {
+    transition: none;
+  }
+  .split-swipe-act:active {
+    transform: none;
   }
   .split-review-page > *,
   .split-review-bar-fill,

@@ -219,7 +219,16 @@ instead, `site/src/party/dj/`.)
   drawn from the video in a browser): the horse ride and the lasso, "Eh~ Sexy Lady"'s hands-on-hips
   hip shake, the tour bus's disco point, little PSY's groove, the strut across the disco.
   Their parts were placed from the songs' timed lyrics. The other six are danced with a few of the
-  library's easiest moves, two 8-counts each, round and round (`pattern`). Every song's beat was
+  library's easiest moves, two 8-counts each, round and round (`pattern`). Five New Year songs
+  (12-12: 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration; `Song.festive`) have dances made from
+  their words, 17 moves of their own that can all be danced sitting down (拱手拜年, 招财进宝, 搓麻将,
+  千纸鹤, 敲敲门, 吃饺子, 举杯, 放烟花…; key frames in `src/client/coach/newyearmoves.ts`), sharing a
+  few with the other songs (a shared move looks like the first song that dances it). From December
+  to February the phones list them first, as 新年舞. 好运来 puts in a two-beat bar twice a verse, so
+  its parts keep to its lines (`calls`); 恭喜发财 stops for half a phrase after its choruses. Celebration
+  was played by hand and slows by a whole beat over its second half: its `Song.drift` says how late
+  its beat comes at points through the dance, and the TV adds that when it tells the room where the
+  beat is (`songDrift` in `songAt`), so the dance slows with the band. Every song's beat was
   measured in its video (the video played silently in a browser, its onsets fitted to a grid: the
   tempo, and beat 0 to within ~10 ms; the six on 12 Nov), so a song starts the moment it's picked:
   nobody taps along to find its beat. Fast songs at half their tempo. The host picks one
@@ -269,7 +278,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams: 150 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs: 162 tests
 npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
