@@ -44,7 +44,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `music.html` + `src/dev/music.ts` | 背景音乐试听页：选场景、拖紧张、点事件，40 秒演示，能离线导出 WAV |
 | `src/look.ts` | 换装的选项（帽子、眼镜、眼睛、脸、袖子、嗓子）和中英名字，手柄页和主机共用 |
 | `src/i18n.ts` | 中文 / English：`tr()`、`data-en`、语言键 |
-| `src/levels.ts` | 关卡表：`levels/*.json`（C1 的 12 关，13 号往后是难关）按 id 末尾的号排，最后是彩蛋关「桌上杂技」；`levelsFor(玩法)` 给每种玩法自己的一串（大团队是 `levels/team/`，坐不住是场地）；节日关 `levels/fest/` 节日那几天排在简单那一串最前面 |
+| `src/levels.ts` | 关卡表：`levels/*.json`（C1 的 12 关，旧关 7 号起归中等，v2 关归困难）按 id 末尾的号排，最后是彩蛋关「桌上杂技」；`levelsFor(玩法)` 给每种玩法自己的一串（大团队是 `levels/team/`，坐不住是场地）；节日关 `levels/fest/` 节日那几天排在简单那一串最前面 |
 | `src/fest.ts`、`src/render/festive.ts` | 节日关（11-26）：哪天是哪个节日（春节、中秋、圣诞、万圣节，按本地日期；`?fest=xmas` 当成圣诞、`?fest=none` 不要节日），画面上挂的装饰（灯笼、彩灯、南瓜灯、月亮、烟花、孔明灯、蝙蝠）。`src/fest.test.ts` 测日历和节日关排在哪（CONTRACTS「节日关契约」） |
 | `src/server/` | 房间服务（A2）：`worker.ts` 是 Cloudflare Worker 和 Durable Object `HangOnRoom`，`room.ts` 是房间逻辑（纯，有测试）。Cloudflare 只做三件事：发房间码、交换 WebRTC 信令、直连失败时中转输入。联机桌（A15）：`GET /hang-on/api/rooms/CODE` 回这局在大厅、在玩还是结束了；主机连房间带钥匙，一局只有一个主机（另一台是 `hostTaken`）。闪退自动记录（11-25）：`reports.ts` 和 Durable Object `HangOnReports`（一个盒子），页面那头是 `src/report.ts`，见 CONTRACTS「闪退记录契约」。每日一关的排行榜（11-26）：`board.ts` 和 Durable Object `HangOnBoard`（一个盒子），`POST/GET /hang-on/api/daily`，见 CONTRACTS「每日一关契约」 |
 | `editor/index.html` + `src/editor/` | 关卡编辑器（11-26）：`/hang-on/editor/`，画关、试玩、分享（整关在链接里）；`model.ts` 是关和工具（`model.test.ts` 测它），`main.ts` 画和点、试玩、分享、草稿和「我的关」。见 CONTRACTS「关卡编辑器契约」 |
@@ -93,7 +93,9 @@ npm run reports     # 闪退自动记录：线上的页面报过哪些毛病（n
 
 ## 玩法（A7）
 
-大厅里开局前先选单人还是多人（没人点过就跟着人数走），多人再选玩法：一起闯关、大团队（4 到 6 个人的大关，C9 做好才出）、比谁先（各跑各的，或者甜队对咸队）、坐不住（摔了不复活，平台会塌，一个地方抓久了手会滑，最后挂着的赢）、抢金元宝（只有你一个人抓着元宝时攒时间，攒够 5 秒赢一局，先赢 5 局的赢）。闯关和比谁先最后选难度：简单（1 到 6 关和彩蛋关）、中等（7 到 12 关）、困难（13 号往后）。
+大厅里开局前先选单人还是多人（没人点过就跟着人数走），多人再选玩法：一起闯关、大团队（4 到 6 个人的大关，C9 做好才出）、比谁先（各跑各的，或者甜队对咸队）、坐不住（摔了不复活，平台会塌，一个地方抓久了手会滑，最后挂着的赢）、抢金元宝（只有你一个人抓着元宝时攒时间，攒够 5 秒赢一局，先赢 5 局的赢）。闯关和比谁先最后选难度：简单（旧关 1 到 6 号和彩蛋关，显式 `tier: 0` 的旧关照旧）、中等（旧关 7 号起，含原困难关；显式 `tier: 1` 照旧）、困难（`v2: true`、`tier: 2` 的 24 个新关）。单人困难只有 table-204、van-208、kitchen-212、snow-216、house-220；多人困难按房间人数筛。旧关显式 `tier: 2` 也归中等，关卡自己的手酸、检查点、死亡预算和回放设置保持原样。每日一关仍用重排前的 26 关，节日档不变。
+
+Easy keeps the original levels 1–6, the bonus level and older levels explicitly marked `tier: 0`. Medium contains the older levels from 7 onward, including former Hard levels; explicit `tier: 1` stays Medium. Hard contains the 24 new 2.0 levels (`v2: true`, `tier: 2`), filtered by player count. Solo Hard has five levels: table-204, van-208, kitchen-212, snow-216 and house-220. Older levels marked `tier: 2` also move to Medium. Each level keeps its original stamina, checkpoints, death budget and replay settings. The daily pool stays at its original 26 levels, and the Holiday tier is unchanged.
 最多 6 个人：电视局 6 个手柄，手机局房主加 5 部手机。规则在 `CONTRACTS.md`「玩法契约」；主机页 `?mode=race&teams=1`、`?mode=last`、`?mode=gold`、`?side=solo&tier=2` 直接开到那里。
 
 单人和多人「一起闯关」的难度排选「🎉 节日 / Holiday」，全年可用 ‹ › 按圣诞、春节、万圣节、中秋的顺序只玩这四关；节日期间「简单」仍把当期节日关放在最前面。

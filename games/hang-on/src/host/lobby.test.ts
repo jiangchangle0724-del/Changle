@@ -150,6 +150,21 @@ it('真实开始按钮经过房间阶段机进入倒数，顶栏回大厅返回 
   expect(host.phase).toBe('lobby');
 });
 
+it('老困难在中等大厅开局仍用 hard 手酸；原中等和 v2 的规则也不变', async () => {
+  for (const [id, label, stamina] of [
+    ['table-14', '中等', 'hard'], ['kitchen-29', '中等', 'hard'],
+    ['van-07', '中等', 'medium'], ['kitchen-212', '困难', 'hard'],
+  ] as const) {
+    host.sim.destroy();
+    await boot(`?side=solo&level=${id}&fest=none`);
+    expect(host.level.id).toBe(id);
+    harness.elements.get('startBtn')!.click();
+    expect(host.phase).toBe('countdown');
+    expect(harness.elements.get('countLevel')!.textContent).toMatch(new RegExp(`^${label} · `));
+    expect(host.sim.rules.stamina, id).toBe(stamina);
+  }
+});
+
 // C4 found nextBtn went back to the lobby; it now starts the next level's countdown straight from results.
 it('结算页点下一关直接开始第 2 关倒数', async () => {
   harness.elements.get('startBtn')!.click();

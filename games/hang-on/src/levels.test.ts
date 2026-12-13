@@ -1,8 +1,49 @@
 import { describe, expect, test } from 'vitest';
-import { DAILY_LEVELS, LEVELS, levelForPlayers, levelsFor, MULTI_LEVELS, soloLevel, SOLO_LEVELS, TEAM_LEVELS } from './levels';
+import { DAILY_LEVELS, dailyLevel, LEVELS, levelForPlayers, levelsFor, MULTI_LEVELS, ruleTierOfLevel, soloLevel, SOLO_LEVELS, TEAM_LEVELS, tierOfLevel } from './levels';
+import { dailyIndex } from './daily';
 import type { Level } from './physics/level';
 
 const fixture = (id: string, players: [number, number]): Level => ({ ...LEVELS[0]!, id, tier: 2, v2: true, players });
+
+describe('C35 大厅难度重排', () => {
+  test('旧困难都进中等，所有 v2 关留在困难；原规则档不变', () => {
+    const all = [...LEVELS, ...MULTI_LEVELS];
+    expect(all.filter((l) => l.v2)).toHaveLength(24);
+    for (const l of all) {
+      const n = Number(/(\d+)$/.exec(l.id)?.[1] ?? Infinity);
+      const before = l.tier ?? (n <= 6 ? 0 : n <= 12 ? 1 : 2);
+      expect(ruleTierOfLevel(l), l.id).toBe(before);
+      expect(tierOfLevel(l), l.id).toBe(l.v2 ? 2 : Math.min(before, 1));
+    }
+    expect(levelsFor('climb', 1).map((l) => l.id)).toEqual(expect.arrayContaining(['table-14', 'van-24', 'kitchen-29', 'snow-36', 'house-42']));
+    expect(levelsFor('climb', 1, 'multi').map((l) => l.id)).toEqual(['multi-04', 'multi-05', 'multi-06', 'multi-07', 'multi-08', 'multi-09']);
+    for (const t of [0, 1] as const) expect(tierOfLevel({ ...LEVELS[0]!, id: 'old-99', tier: t })).toBe(t);
+  });
+
+  test('多人每档的关数和困难清单随 2、3、4 人筛选；5、6 人困难仍为空', () => {
+    const expected = [
+      [2, ['table-202', 'table-203', 'van-206', 'van-207', 'kitchen-210', 'snow-214', 'snow-215', 'house-219', 'space-223']],
+      [3, ['table-201', 'table-202', 'van-206', 'van-207', 'kitchen-209', 'kitchen-210', 'kitchen-211', 'snow-213', 'snow-214', 'house-217', 'house-218', 'house-219', 'space-221', 'space-222', 'space-223']],
+      [4, ['table-201', 'table-202', 'van-205', 'van-206', 'kitchen-209', 'kitchen-210', 'kitchen-211', 'snow-213', 'snow-214', 'house-217', 'house-218', 'space-221', 'space-222', 'space-223', 'space-224']],
+      [5, []], [6, []],
+    ] as const;
+    for (const [n, hard] of expected) {
+      const list = (t: 0 | 1 | 2) => levelsFor('climb', t, 'multi', null, undefined, n);
+      expect([list(0).length, list(1).length, list(2).length]).toEqual([3, 6, hard.length]);
+      expect(list(2).map((l) => l.id)).toEqual(hard);
+    }
+  });
+
+  test('每日一关保持重排前的 26 关、顺序和连续三年每一天的选关', () => {
+    // 从 C35 前 origin/main 保存的池；不能改成从新大厅档推导。
+    const before = ['table-01', 'table-02', 'table-03', 'table-04', 'table-05', 'van-07', 'van-08', 'van-09', 'van-11', 'van-12', 'kitchen-25', 'kitchen-26', 'kitchen-27', 'kitchen-28', 'snow-31', 'snow-32', 'snow-33', 'snow-34', 'house-37', 'house-38', 'house-39', 'house-40', 'space-43', 'space-44', 'space-45', 'space-46'];
+    expect(DAILY_LEVELS.map((l) => l.id)).toEqual(before);
+    for (let i = 0; i < 1096; i++) {
+      const day = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+      expect(dailyLevel(day).id, day).toBe(before[dailyIndex(day, before.length)]);
+    }
+  });
+});
 
 describe('v2 按人数选关', () => {
   test('单人池剔除必须同时拉远处双拉杆的两关、一个人在出生的地方挪不动的三关（C24，solo: false），其余旧关保留', () => {
