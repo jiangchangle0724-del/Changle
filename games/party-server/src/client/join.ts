@@ -9,7 +9,7 @@
 // (docs/codex-tasks/dance-C4-phone-screen.md): this page keeps the timing and leaves the look to it.
 import type { RoomState } from "../../../party-base/src/index";
 import { METRONOME_ID, ROUTINES } from "../shared/catalog";
-import { SONGS } from "../shared/songs";
+import { SONGS, festiveSeason, type Song } from "../shared/songs";
 import type { HostAction, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runEnd, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
 import { shareButton } from "./share";
@@ -873,12 +873,14 @@ function routinePicker(): HTMLElement {
   const box = el("div", "picker");
   box.append(el("p", "picker-title", tr("热歌（电视上放 YouTube 原版）", "Songs (the real ones, from YouTube on the TV)")));
   const songs = el("div", "picker-list");
-  // (the songs with their own famous dance first)
-  for (const song of [...SONGS].sort((a, b) => Number(!!b.aligned) - Number(!!a.aligned))) {
+  // (the songs with their own famous dance first; from December to February the New Year songs before them)
+  const festive = festiveSeason(new Date().getMonth());
+  const rank = (s: Song) => (festive && s.festive ? 2 : s.aligned ? 1 : 0);
+  for (const song of [...SONGS].sort((a, b) => rank(b) - rank(a))) {
     const b = el("button", song.id === pick ? "pick is-on" : "pick");
     b.setAttribute("aria-pressed", String(song.id === pick));
     b.append(el("span", "pick-name", `${songTitle(song)} · ${songArtist(song)}`));
-    const own = song.aligned ? ` · ${tr("原版舞", "its own dance")}` : "";
+    const own = song.festive ? ` · ${tr("新年舞", "a New Year dance")}` : song.aligned ? ` · ${tr("原版舞", "its own dance")}` : "";
     b.append(el("span", "pick-meta", `${difficultyName(song.difficulty)} · ${Math.round(song.bpm)} BPM${own}`));
     b.onclick = () => openSheet(song.id);
     songs.append(b);
