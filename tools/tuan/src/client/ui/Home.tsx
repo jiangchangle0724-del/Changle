@@ -1,3 +1,4 @@
+import { track } from "../track";
 // Home: what's open now, to browse and search. The group buys open at the shops that are shown
 // here (a merchant can keep theirs off: ShopEdit.tsx), soonest to close first, as cards with their
 // first picture; the shops, each saying how its goods get to the buyer and kept on this phone with
@@ -59,6 +60,7 @@ export function Home() {
   // the shops kept on this phone
   const [kept, setKept] = useState(keptShops);
   const keep = (shop: HomeShop, on: boolean) => {
+    if (on) track({ kind: "keep", page: "home", shop: shop.slug });
     setKept(keepShop(shop.slug, on, { name: shop.name, kind: shop.kind, logo: shop.logo, color: shop.color }));
     // (上新提醒 on: this one joins it, or leaves)
     void keptShopToo(shop.slug, on);
@@ -148,6 +150,10 @@ export function Home() {
     goods.filter((good) => !onSale.has(`${good.offerId}:${good.id}`)),
     (good) => `${good.offerId}\n${good.name}`,
   );
+  const matches = shops.length + offers.length + finds.length;
+  useEffect(() => {
+    if (page && q && found?.q === q) track({ kind: "search", page: "home", q, n: matches });
+  }, [found, !!page]);
   const nothing = page !== null && !shops.length && !offers.length && !goods.length;
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);
@@ -390,6 +396,7 @@ export function Home() {
       )}
 
       <p class="foot">{t("footMoney")}</p>
+      <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
       <TabBar at="home" />
     </div>
   );

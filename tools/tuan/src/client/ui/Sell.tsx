@@ -1,3 +1,4 @@
+import { track } from "../track";
 // 开店 (/tuan/sell): for whoever might open a shop here, what it is and why, the tool at work in three
 // short films (the demo films, tools/tuan/demo: 开团三步, 卖出第一单, 收款对账, in the reader's
 // language), the three steps to open, what comes with a shop, the money, the questions people ask,
@@ -92,7 +93,10 @@ export function Sell() {
   }, []);
 
   return (
-    <div class="page sell">
+    <div class="page sell" onClickCapture={event => {
+      if (event.target instanceof Element && event.target.closest("a")?.getAttribute("href") === APPLY)
+        track({ kind: "sell", page: "sell", what: "open" });
+    }}>
       <TopBar />
       <section class="sell-hero">
         <h1 class="sell-h1">
@@ -282,6 +286,7 @@ function Stage() {
           preload="none"
           playsInline
           controls={playing}
+          onPlay={() => track({ kind: "sell", page: "sell", what: "play" })}
           onEnded={() => setPlaying(false)}
           {...{ "webkit-playsinline": "", "x5-playsinline": "" }}
         />

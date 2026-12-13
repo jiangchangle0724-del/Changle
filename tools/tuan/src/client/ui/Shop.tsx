@@ -1,3 +1,4 @@
+import { track } from "../track";
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
 // Steve 2026-11-29: each of 温村好物's shops decorates its own): its cover across the top (or its
 // color), its logo on the cover's edge, its name, its line and buttons to reach it; then the parts it
@@ -181,6 +182,7 @@ export function ShopView({ slug }: { slug: string }) {
     const next = { ...cart };
     if (qty > 0) next[good.id] = qty;
     else delete next[good.id];
+    if (qty > (cart[good.id] ?? 0)) track({ kind: "add", page: "shop", shop: slug, offer: store.id, item: good.id });
     setCart(next);
     saveCart(store.id, next);
   };
@@ -346,6 +348,7 @@ export function ShopView({ slug }: { slug: string }) {
             name={shop.name}
             kept={kept}
             onKeep={(on) => {
+              if (on) track({ kind: "keep", page: "shop", shop: slug });
               setKept(keepShop(slug, on, { name: shop.name, kind: shop.kind, logo: look.logo, color: look.color }).includes(slug));
               // (上新提醒 on: this one joins it, or leaves)
               void keptShopToo(slug, on);

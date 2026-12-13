@@ -4460,6 +4460,49 @@ describe("站长 · 增长", () => {
   type GrowthPage = import("../src/api").GrowthPage;
   const path = "/owner/growth";
   const owner = { session: SESSION.owner };
+  it("keeps anonymous events, limits each device and returns only period counts", async () => {
+    const device = "d_abcdefghijklmnop";
+    const send = async (events: unknown, agent = "Safari", ip = network) => {
+      const req = new Request("https://changle.ca/tuan/api/e", {
+        method: "POST", cf: { city: "Richmond" },
+        headers: { "content-type": "application/json", "user-agent": agent, "cf-connecting-ip": ip },
+        body: JSON.stringify({ device, session: "s_qrstuvwxyzabcdef", source: "xhs", lang: "zh", events }),
+      });
+      expect((await worker.fetch(req, env)).status).toBe(204);
+    };
+    const view = { kind: "view", page: "buy", shop: "tea" };
+    await send([view], "Playwright");
+    await send([view], "HeadlessChrome");
+    await send([view], "Safari", "160.79.111.255");
+    await send([view], "Safari", "153.61.223.255");
+    await send(null);
+    await send([view, view, { ...view, page: "shop" }, { ...view, kind: "add" },
+      { ...view, kind: "checkout" }, { ...view, kind: "order", page: "order", code: "SECRET" },
+      { kind: "search", page: "home", q: "茶", n: 0 }]);
+    const rows = (await env.DB.prepare("SELECT * FROM events WHERE device=?").bind(device).all()).results;
+    expect(rows).toHaveLength(7);
+    expect(rows[0].city).toBe("Richmond");
+    expect(JSON.stringify(rows)).not.toContain(network);
+    expect(JSON.stringify(rows)).not.toContain("SECRET");
+    const data = (await get<GrowthPage>(path, owner)).data;
+    expect(JSON.stringify(data)).not.toContain(device);
+    expect(data.events.at(-1)).toEqual({
+      funnel: [1, 1, 1, 1],
+      sources: [{ source: "xhs", devices: 1, orders: 1 }],
+      searches: [{ q: "茶", searches: 1, misses: 1 }],
+      shops: [{ shop: "tea", views: 1, adds: 1, orders: 1 }],
+    });
+    expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);
+    for (let i = 0; i < 14; i++) await send(Array(20).fill(view));
+    await send(Array(13).fill(view));
+    await send([view]);
+    const count = () => env.DB.prepare("SELECT count(*) AS n FROM events WHERE device=?").bind(device).first("n");
+    expect(await count()).toBe(300);
+    await env.DB.prepare("UPDATE events SET at=? WHERE device=? AND kind='order'").bind(Date.now() - 181 * DAY, device).run();
+    await worker.scheduled({} as ScheduledController, env);
+    expect(await count()).toBe(299);
+  });
+
 
   it("requires the owner and a week or month", async () => {
     expect(said(await get(path))).toBe("401 signin");

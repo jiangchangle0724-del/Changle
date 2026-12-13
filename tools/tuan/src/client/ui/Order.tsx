@@ -1,3 +1,4 @@
+import { track as trackEvent, watchLink } from "../track";
 // An order's own page: what was ordered, where it goes, how to pay (with the order code to put in
 // the payment note), and, while the group buy is open, changing or cancelling it. It opens with
 // the last four digits of the phone number it was placed with: this phone remembers them for its
@@ -38,12 +39,13 @@ function InvitePanel({ page }: { page: OrderPage }) {
   const share = async () => {
     try {
       await navigator.share({ title: `${shop.name} · ${offer.title}`, text: t("inviteText", { shop: shop.name }), url: link });
+      trackEvent({ kind: "share", page: "order", what: "link" });
     } catch {
       // (put away without sending: nothing to do)
     }
   };
   return (
-    <section class="panel invite">
+    <section class="panel invite" onClickCapture={e => { if (e.target instanceof Element && e.target.closest(".copy button")) watchLink(e.currentTarget, "order"); }}>
       <h2 class="panel-title">{t("inviteTitle")}</h2>
       <div class="invite-row">
         <span class="invite-faces" aria-hidden="true">
@@ -168,6 +170,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   useEffect(() => {
     if (!fresh || cheered.current || !tick.current) return;
     cheered.current = true;
+    if (page) trackEvent({ kind: "order", page: "order", shop: page.shop.slug, offer: page.offer.id, n: page.order.goods });
     confetti(tick.current);
   });
 

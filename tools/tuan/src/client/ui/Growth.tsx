@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import type { GrowthPage } from "../../api";
 import { BASE } from "../../base";
 import type { GrowthBy } from "../../engine/growth";
 import { getGrowth } from "../api";
@@ -56,7 +57,7 @@ function Figures({ by }: { by: GrowthBy }) {
         <div class="rep-nums">
           <Stat label="growthBuyers" value={current.buyers} />
           <Stat label="growthNewBuyers" value={current.newBuyers} />
-          <Stat label="growthShops" value={current.shops} />
+          <Stat label="growthNewShops" value={current.shops} />
         </div>
         {index > 0 && <p class="hint">{t("reportColSales")} <Change sales={current.sales} before={periods[index - 1].sales} /></p>}
         <Chart periods={periods} by={by} picked={index} onPick={setPicked} />
@@ -69,7 +70,7 @@ function Figures({ by }: { by: GrowthBy }) {
           <Stat label="growthBuyers" value={total.buyers} />
           <Stat label="growthNewBuyers" value={total.newBuyers} />
           <Stat label="growthAgain" value={total.again} />
-          <Stat label="growthShops" value={total.shops} />
+          <Stat label="growthNewShops" value={total.shops} />
         </div>
       </section>
       <section class="panel">
@@ -92,6 +93,56 @@ function Figures({ by }: { by: GrowthBy }) {
         </div>
       </section>
       <Sources sources={page.sources} />
+      {page.events?.[index] && <Activity counts={page.events[index]} />}
     </>
+  );
+}
+
+const sourceLabels = { poster: "srcPoster", friend: "srcFriend", home: "srcHome", wechat: "srcWechat", xhs: "srcXhs", other: "srcOther" } as const;
+
+function Activity({ counts }: { counts: GrowthPage["events"][number] }) {
+  const { funnel, sources, searches, shops } = counts;
+  const empty = <p class="hint">{t("growthEmpty")}</p>;
+  return (
+    <div class="stack" data-activity="">
+      <section class="panel">
+        <h2 class="panel-title">{t("growthFunnel")}</h2>
+        <ol class="rep-goods">
+          {t("growthFunnelSteps").split(" · ").map((label, i) => (
+            <li key={label}>
+              <span>{label}</span>
+              <strong>{i > 0 && <span class="hint">{funnel[i - 1] ? Math.round(100 * funnel[i] / funnel[i - 1]) + "%" : "—"} · </span>}{funnel[i]}</strong>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthSources")}</h2>
+        {!sources.length ? empty : <ol class="rep-goods">
+          {sources.map(row => <li key={row.source}>
+            <span class="rep-good">{t(sourceLabels[row.source])}</span>
+            <span>{t("growthTraffic", { d: row.devices, o: row.orders })}</span>
+          </li>)}
+        </ol>}
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthSearches")}</h2>
+        {!searches.length ? empty : <ol class="rep-goods">
+          {searches.map(row => <li key={row.q}>
+            <span class="rep-good">{row.q}</span>
+            <strong>{row.misses > 0 && <span class="hint">{t("growthNoFind")} {row.misses} · </span>}{row.searches}</strong>
+          </li>)}
+        </ol>}
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthShops")}</h2>
+        {!shops.length ? empty : <ol class="rep-goods">
+          {shops.map(row => <li key={row.shop}>
+            <span class="rep-good">{row.shop}</span>
+            <span>{t("growthShopCounts", { v: row.views, a: row.adds, o: row.orders })}</span>
+          </li>)}
+        </ol>}
+      </section>
+    </div>
   );
 }
