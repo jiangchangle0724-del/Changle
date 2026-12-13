@@ -23,6 +23,7 @@ import { audible, installAudioUnlock, loadVoices, watchAudible } from "../sound"
 import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
 
 export interface Session {
+  generation: number;
   view: RoomView | null;
   status: ConnectionState;
   fatal: "noRoom" | "full" | "identity" | null;
@@ -48,6 +49,7 @@ export interface NetStats {
 const FRAMES_KEPT = 20;
 
 function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (status: ConnectionState) => void) => RoomConnection, key: string): Session {
+  const [generation, setGeneration] = useState(0);
   const [view, setView] = useState<RoomView | null>(null);
   const [status, setStatus] = useState<ConnectionState>("connecting");
   const [fatal, setFatal] = useState<Session["fatal"]>(null);
@@ -61,8 +63,12 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     let gap = false;
     let hiddenAt = document.hidden ? Date.now() : null;
     const asleep = () => hiddenAt !== null && Date.now() - hiddenAt > 3_000;
+    const markGap = () => {
+      if (!gap) setGeneration((n) => n + 1);
+      gap = true;
+    };
     const visibility = () => {
-      if (asleep()) gap = true;
+      if (asleep()) markGap();
       hiddenAt = document.hidden ? Date.now() : null;
     };
     document.addEventListener("visibilitychange", visibility);
@@ -92,7 +98,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
           resetFrameClock(clock);
           late.current = [];
         }
-        if (next === "offline") gap = true;
+        if (next === "offline") markGap();
         setStatus(next);
       }
     );
@@ -106,7 +112,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   }, [key]);
   const send = useCallback((message: ClientMsg) => connection.current?.send(message) ?? false, []);
   const net = { trip: connection.current?.roundTrip?.() ?? 0, late: late.current.length ? Math.max(...late.current) : 0 };
-  return { view, status, fatal, receivedAt, offset: offset.current, net, send };
+  return { generation, view, status, fatal, receivedAt, offset: offset.current, net, send };
 }
 
 export function useRoomSession(code: string, role: Role, lang: Lang): Session {
@@ -240,7 +246,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   }, [view?.ended]);
 
   const fatalText = session.fatal ? t(session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
-  if (props.role === "screen") return <TvPage view={view} receivedAt={session.receivedAt} net={session.net} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
+  if (props.role === "screen") return <TvPage generation={session.generation} view={view} receivedAt={session.receivedAt} net={session.net} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
   return <PhoneRoom {...props} session={session} table={table} fatalText={fatalText} />;
 }
 
@@ -385,7 +391,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   return (
     <>
     <main class="room-play" inert={upright}>
-      <Play view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} coach={props.practice} fullGuide={home.wanted ? home.show : undefined}>
+      <Play generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} coach={props.practice} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
             {t("reconnecting")}

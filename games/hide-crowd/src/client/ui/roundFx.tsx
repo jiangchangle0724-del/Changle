@@ -15,6 +15,7 @@ import { buzz, installAudioUnlock, loadVoices, say, setMusicMood, sfx, startMusi
 /** the round's last this many seconds, the music is tense */
 const TENSE_S = 30;
 import { Icon, type IconName } from "./chrome";
+import { callQueue } from "../callQueue";
 import { freshEvents } from "../fresh";
 import { QUESTS } from "./quest";
 
@@ -313,28 +314,14 @@ function runName(streak: number): string {
  * one that can). Before the voice has loaded, the synthesised stinger instead. The one who made it
  * feels it too.
  */
-export function useCallout(events: readonly EventView[], hears: { screen: boolean; screens: number }): Callout | null {
+export function useCallout(events: readonly EventView[], hears: { screen: boolean; screens: number }, round: number, session: number, finished: boolean): Callout | null {
   const last = events.length ? events[events.length - 1].id : 0;
   const seen = useRef(last);
   const [shown, setShown] = useState<Callout | null>(null);
-  const waiting = useRef<{ callout: Callout; mine: boolean }[]>([]);
-  const timer = useRef(0);
-  const busy = useRef(false);
   const hearing = useRef(hears);
   hearing.current = hears;
-  useEffect(() => {
-    loadVoices(BASE);
-    return () => window.clearTimeout(timer.current);
-  }, []);
-  /** the next call up: on screen, said, felt; then the one after it, CALL_MS on */
-  const next = () => {
-    const item = waiting.current.shift();
-    if (!item) {
-      busy.current = false;
-      setShown(null);
-      return;
-    }
-    busy.current = true;
+  const [queue] = useState(() => callQueue<{ callout: Callout; mine: boolean }>((item) => {
+    if (!item) return setShown(null);
     setShown(item.callout);
     // (and if the sound was only unlocked since the round began, or a line didn't come, it loads now)
     loadVoices(BASE);
@@ -343,25 +330,27 @@ export function useCallout(events: readonly EventView[], hears: { screen: boolea
       if (!say(item.callout.call)) sfx.callout(TIER[item.callout.call]);
     }
     if (item.callout.you && item.callout.call !== "shutdown") buzz([20, 40, 20, 40, 70]);
-    timer.current = window.setTimeout(next, CALL_MS);
-  };
+  }, CALL_MS, CALLS_WAITING));
+  useEffect(() => { loadVoices(BASE); }, []);
+  // Allow the last live call during landing, then yield to replay or results.
+  useEffect(() => () => queue.reset(), [round, session, finished]);
   useEffect(() => {
     const fresh = freshEvents(events, seen);
-    if (!fresh.length) return;
+    if (!fresh.length || finished) return;
+    const waiting: { callout: Callout; mine: boolean }[] = [];
     for (const event of fresh) {
       if (!event.call) continue;
       const mine = event.byYou || event.onYou;
       if (event.ended) {
-        waiting.current.push({
+        waiting.push({
           callout: { call: "shutdown", who: event.who, you: event.byYou, id: event.id * 2, sub: t("callShutdownOf", { name: event.whom ?? "?", run: runName(event.ended) }) },
           mine
         });
       }
-      waiting.current.push({ callout: { call: event.call, who: event.who, whom: event.whom, you: event.byYou, onYou: event.onYou, id: event.id * 2 + 1 }, mine });
+      waiting.push({ callout: { call: event.call, who: event.who, whom: event.whom, you: event.byYou, onYou: event.onYou, id: event.id * 2 + 1 }, mine });
     }
-    if (waiting.current.length > CALLS_WAITING) waiting.current.splice(0, waiting.current.length - CALLS_WAITING);
-    if (!busy.current) next();
-  }, [last]);
+    if (waiting.length) queue.add(waiting);
+  }, [last, finished]);
   return shown;
 }
 

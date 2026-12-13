@@ -319,7 +319,7 @@ function ReplayOverlay(props: { playing: Playing | null }) {
   );
 }
 
-function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number; net?: NetStats }) {
+function TvRound({ generation, view, receivedAt, net }: { generation: number; view: RoomView; receivedAt: number; net?: NetStats }) {
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
@@ -327,7 +327,6 @@ function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number
   const shown = arenaEvents(game);
   const feasted = useFeast(game.events);
   const drill = useDrill(game, receivedAt);
-  const callout = useCallout(game.events, { screen: true, screens: view.screens });
   useFinalCall(view, true);
   const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, true);
   const fooled = useFooledCall(view.round, game.events, { screen: true, screens: view.screens });
@@ -338,6 +337,7 @@ function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number
   const clip = useHighlight(game, receivedAt, view.round);
   const replay = useReplay(clip, game.phase === "over" && landed, view.round, replayHit);
   const playing = replay.playing;
+  const callout = useCallout(game.events, { screen: true, screens: view.screens }, view.round, generation, !!playing || (game.phase === "over" && landed));
   const over = game.phase === "over" && view.result && landed && replay.done;
   // the penalty takes the screen first, then the results
   const [stampDone, setStampDone] = useState(false);
@@ -441,7 +441,7 @@ function tvAwards(view: RoomView) {
   return view.players.filter((player) => player.inRound || player.rank !== undefined).length > 5 ? awards.slice(0, 4) : awards;
 }
 
-export function TvPage({ view, receivedAt, net, table, notice }: { view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
+export function TvPage({ generation, view, receivedAt, net, table, notice }: { generation: number; view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
   useEffect(() => {
     document.documentElement.classList.add("is-tv");
     return () => document.documentElement.classList.remove("is-tv");
@@ -459,7 +459,7 @@ export function TvPage({ view, receivedAt, net, table, notice }: { view: RoomVie
     );
   return (
     <main class={`tv is-${view.phase}`} data-phase={view.phase}>
-      {view.game ? <TvRound view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} />}
+      {view.game ? <TvRound generation={generation} view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} />}
     </main>
   );
 }

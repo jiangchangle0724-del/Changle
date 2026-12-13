@@ -211,6 +211,8 @@ export function useClock(game: GameView | null, receivedAt: number): number {
 }
 
 export function Play(props: {
+  generation: number;
+  landed: boolean;
   view: RoomView;
   game: GameView;
   receivedAt: number;
@@ -273,7 +275,7 @@ export function Play(props: {
   const notice = useNotice(game.events, me, game.arena);
   const drill = useDrill(game, props.receivedAt);
   // (the announcer is the big screen's, when one can be heard: a silent one, and the phones say every call)
-  const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens });
+  const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens }, view.round, props.generation, game.phase === "over" && props.landed);
   useFinalCall(view, false);
   const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, false);
   const fooled = useFooledCall(view.round, game.events, { screen: false, screens: view.screens });
