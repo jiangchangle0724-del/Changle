@@ -19,9 +19,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # One phone engine a job, side by side: each starts its own local Worker, so the tool's daily caps
+  # (300 pictures, 300 orders) are counted for one engine's tests, and the run takes half as long.
   test:
+    name: test (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     defaults:
       run:
         working-directory: tools/tuan
@@ -33,15 +40,18 @@ jobs:
           cache: npm
           cache-dependency-path: tools/tuan/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # (types and the Worker's own tests once: they don't depend on the browser)
       - run: npm run typecheck
+        if: matrix.browser == 'chromium'
       - run: npm test
-      - run: npx playwright test
+        if: matrix.browser == 'chromium'
+      - run: npx playwright test --project=${{ matrix.browser }}
         env:
           CI: "1"
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: tools/tuan/playwright-report
           retention-days: 7
