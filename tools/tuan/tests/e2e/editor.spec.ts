@@ -1788,7 +1788,9 @@ test("AI 帮我写 stays hidden even with a photo when the shop home has AI off"
   await expect(page.getByText("AI 帮我写")).toHaveCount(0);
 });
 
-test("AI 帮我写 fills blanks, offers a replacement and keeps edits when busy", async ({ browser, request }, info) => {
+test("AI 帮我写 fills blanks, offers a replacement and keeps edits when busy", async ({ browser, request, browserName }, info) => {
+  // (once page.route is on, Playwright's WebKit sends a picture's upload without its body; uploads in WebKit are covered by the photo tests above)
+  test.skip(browserName === "webkit", "Playwright's WebKit drops an upload's body while page.route is on");
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 } });
   await page.route("**/tuan/api/my", async (route) => {
