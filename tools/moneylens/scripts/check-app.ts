@@ -275,6 +275,8 @@ try {
   for (const box of [...await boxes.all(), allBox]) assert.equal(await box.isChecked(), false, "no box is ticked for the person");
   assert.ok(await page.getByRole("button", { name: "同意，继续", exact: true }).isDisabled());
   // C54: the way on is in sight before any scrolling, and "agree to all" ticks the five and unticks them; each stays its own
+  // (the page settles first: on a slow CI runner the sticky bar was measured mid-layout once, 12-13)
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent?.trim() === "同意，继续" && b.getBoundingClientRect().bottom <= innerHeight), undefined, { timeout: 5_000 }).catch(() => undefined);
   const goBox = (await page.getByRole("button", { name: "同意，继续", exact: true }).boundingBox())!;
   assert.ok(goBox.y + goBox.height <= page.viewportSize()!.height, "the button is in sight before scrolling");
   await allBox.check();
