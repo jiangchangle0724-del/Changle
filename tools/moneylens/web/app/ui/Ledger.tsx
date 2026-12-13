@@ -144,9 +144,9 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
   const asked = { ...(filter ? { account: filter } : {}), search, ...(only ? { share: only, keep: moved } : {}) };
   const first = listed(store, { ...asked, most });
   const shown = first.total > most && first.total - most <= SPILL ? listed(store, { ...asked, most: first.total }) : first;
-  const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search)) : duplicates;
+  const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search, r.account.currency)) : duplicates;
   const enteredRow = entered && !shown.rows.some((r) => r.txn.id === entered) ? shownOf(store, entered) : null;
-  const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search) ? enteredRow : null;
+  const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search, enteredRow.account.currency) ? enteredRow : null;
   const categoryText = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");

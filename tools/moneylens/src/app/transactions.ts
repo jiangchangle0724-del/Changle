@@ -14,7 +14,7 @@ import { aliasFinder, classify, guessMerchant, phraseOf, previewRule, type Class
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import { isDay, monthOf, type Day } from "../core/dates";
-import { add, isMinor, total } from "../core/money";
+import { add, exponentOf, isMinor, total } from "../core/money";
 import { spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
@@ -44,8 +44,43 @@ function holds(txn: Txn, words: readonly string[], name = ""): boolean {
   return words.every((w) => hay.includes(w));
 }
 
-/** Every search word in the description, memo or note, case and accents aside; no classification. */
-export const matchesSearch = (txn: Txn, search: string): boolean => holds(txn, wordsOf(search));
+/**
+ * A word of a search that is an amount: "45.67", "$1,234.50", "-12", "4567". The person may mean the money as well as
+ * the digits in the words (Steve, 2026-12-12: find the line a receipt is for), so such a word matches a line whose
+ * amount it is, either way in or out, or the line's words holding its digits, as before.
+ */
+const AMOUNT = /^[-+−]?[$€£¥]?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,4}))?$/;
+
+/** The amount word as minor units of a currency with `exponent` digits after the point, or null when it has more. */
+function minorOf(word: string, exponent: number): number | null {
+  const found = AMOUNT.exec(word);
+  if (!found) return null;
+  const fraction = (found[2] ?? "").replace(/0+$/, "");
+  if (fraction.length > exponent) return null;
+  const minor = Number(found[1]!.replace(/,/g, "") + fraction.padEnd(exponent, "0"));
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+
+/** A search read as its words, and apart from them the words that are amounts (`AMOUNT`). */
+function searchOf(search: string): { words: string[]; amounts: string[] } {
+  const tokens = search.trim().split(/\s+/).filter(Boolean);
+  const amounts = tokens.filter((token) => AMOUNT.test(token));
+  return { words: wordsOf(tokens.filter((token) => !AMOUNT.test(token)).join(" ")), amounts };
+}
+
+/** Is each amount word this line's amount (in its account's `currency`), or in the line's words? */
+const amountsHold = (txn: Txn, amounts: readonly string[], currency: string): boolean =>
+  amounts.every((word) => minorOf(word, exponentOf(currency)) === Math.abs(txn.amount) || holds(txn, wordsOf(word)));
+
+/**
+ * Every search word in the description, memo or note, case and accents aside; no classification. With the account's
+ * `currency`, a word that is an amount also finds the line of that amount (`AMOUNT`), as `listed` does.
+ */
+export const matchesSearch = (txn: Txn, search: string, currency?: string): boolean => {
+  if (currency === undefined) return holds(txn, wordsOf(search));
+  const { words, amounts } = searchOf(search);
+  return holds(txn, words) && amountsHold(txn, amounts, currency);
+};
 
 /**
  * For a search, the dictionary's merchants whose names (English, and Chinese, C29) hold one of its words, as a finder
@@ -73,12 +108,14 @@ export type SharePick = { month: string; currency: string; category: string | nu
 export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: SharePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
   const book = bookOf(store);
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
-  const words = wordsOf(o.search ?? "");
+  // (an amount in the search finds the line of that amount too: `AMOUNT`)
+  const { words, amounts } = searchOf(o.search ?? "");
   const nameFor = words.length && book.aliases.length ? aliasFinder(book.aliases) : undefined;
   const dictionaryFor = dictionaryFinder(words);
   let found = txns(store, o.account)
     .filter((t) => kept.has(t.account))
     .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)) || (dictionaryFor !== undefined && holds(t, words, dictionaryFor(t)?.name)))
+    .filter((t) => amountsHold(t, amounts, kept.get(t.account)!.currency))
     .sort(newestFirst);
   let spent: number | undefined;
   if (o.share) {
