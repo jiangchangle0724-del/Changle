@@ -44,6 +44,7 @@
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
+//   POST /tuan/api/my/shops/<slug>/ai/item    suggest listing text from a photo of the goods
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
@@ -108,6 +109,7 @@ import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
+import { describeItem } from "./claude";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
@@ -118,7 +120,7 @@ import {
   before,
   cancelOrder,
   decideApplication,
-  hasPhoto,
+  hasPhoto, ownsPhoto, takeAiUse, monthlyAiUses, itemSections,
   homeBook,
   insertApplication,
   insertOffer,
@@ -281,6 +283,12 @@ const PHOTOS_ALL = "photo:all";
 /** The most a weighed line may turn out to be: 999 lb. */
 const WEIGHT_MAX = 999 * MILLI;
 
+declare global {
+  interface Env {
+    ANTHROPIC_API_KEY?: string;
+  }
+}
+
 const HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: HEADERS });
 
@@ -296,7 +304,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   demo: 409, closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
-  down: 503,
+  down: 503, off: 503, ai: 502,
 };
 const refuse = (error: ApiErrorCode, more: Omit<ApiError, "error"> = {}) => json({ error, ...more } satisfies ApiError, STATUS[error]);
 const refused = ({ error, items, min, prices }: Refused) => refuse(error, { ...(items ? { items } : {}), ...(min === undefined ? {} : { min }), ...(prices ? { prices } : {}) });
@@ -1756,6 +1764,30 @@ async function applyForShop(req: Request, env: Env, ctx: ExecutionContext | unde
 
 // ---------- pictures of the goods ----------
 
+async function writeItem(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  if (!env.ANTHROPIC_API_KEY) return refuse("off");
+
+  const { photo, lang, note = "" } = (await body(req, 2_000)) ?? {};
+  if (typeof photo !== "string" || !PHOTO_RE.test(photo) || (lang !== "zh" && lang !== "en") ||
+      typeof note !== "string" || note.length > 60) return refuse("bad");
+  if (!(await ownsPhoto(db, shop.id, photo))) return refuse("bad");
+  const { value, metadata } = await env.PHOTOS.getWithMetadata<{ type?: string }>(photoKey(photo, false), "arrayBuffer");
+  if (!value) return refuse("bad");
+  const type = metadata?.type === "image/webp" ? "image/webp" : "image/jpeg";
+  const sections = await itemSections(db, shop.id);
+  if (!(await takeAiUse(db, vancouverDay(now), shop.id))) return json({ error: "busy" }, 429);
+  try {
+    const item = await describeItem(env.ANTHROPIC_API_KEY, value, type, shop.kind, sections, lang, note.trim());
+    return item ? json(item) : json({ error: "photo" }, 422);
+  } catch {
+    return refuse("ai");
+  }
+}
+
 /** A merchant sends a picture of their goods: the two copies their phone made, kept once by the large one's name. */
 async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
@@ -2094,7 +2126,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     const rows = await growthRowsOf(db, reportFrom(by, now), now);
     const growth = growthOf(rows, by, now);
     const events = await eventCounts(db, growth.periods, now);
-    return json({ growth, events, sources: rows.sources, now } satisfies GrowthPage);
+    const uses = await monthlyAiUses(db, vancouverDay(now));
+    const aiUses = uses || env.ANTHROPIC_API_KEY ? uses : null;
+    return json({ growth, events, aiUses, sources: rows.sources, now } satisfies GrowthPage);
   }
   if (a === "my" || a === "admin") {
     const who = await signedIn(req, env, ctx, now);
@@ -2106,7 +2140,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       return refuse("notfound");
     }
     if (n === 1 && get) {
-      const home: MyHome = { me: { name: who.name, email: who.email, owner: who.owner }, shops: await shopsOf(db, who.email, who.owner, now), now };
+      const home: MyHome = { ai: !!env.ANTHROPIC_API_KEY, me: { name: who.name, email: who.email, owner: who.owner }, shops: await shopsOf(db, who.email, who.owner, now), now };
       if (who.owner) {
         // (where the mail about a new application goes)
         await sawOwner(db, who.email, now);
@@ -2121,6 +2155,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "offers" && post) return startOffer(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "helpers" && (get || post)) return moveHelper(req, db, who, c, now);
+    if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "ai" && parts[4] === "item" && post) return writeItem(req, env, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "photos" && post) return takePhoto(req, env, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "store" && post) return myStore(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "gifts") {

@@ -1554,6 +1554,37 @@ export async function decideApplication(db: D1Database, shopId: string, decision
   return (answered.meta.changes ?? 0) > 0;
 }
 
+// Reserve before sending. Both limits are checked in the same write, even across Workers.
+export async function takeAiUse(db: D1Database, day: string, shopId: string): Promise<boolean> {
+  const result = await db.prepare(`
+    INSERT INTO ai_uses (day, shop_id, n)
+    SELECT ?1, ?2, 1 WHERE (SELECT COALESCE(SUM(n), 0) FROM ai_uses WHERE day = ?1) < 400
+    ON CONFLICT(day, shop_id) DO UPDATE SET n = n + 1 WHERE n < 40
+  `).bind(day, shopId).run();
+  return result.meta.changes === 1;
+}
+
+export async function monthlyAiUses(db: D1Database, day: string): Promise<number> {
+  return num(await db.prepare("SELECT SUM(n) AS uses FROM ai_uses WHERE day BETWEEN ? AND ?")
+    .bind(day.slice(0, 7) + "-01", day).first<number>("uses"));
+}
+
+export async function itemSections(db: D1Database, shopId: string): Promise<string[]> {
+  const { results } = await db.prepare(`
+    SELECT DISTINCT i.section FROM items i JOIN offers o ON o.id = i.offer_id
+    WHERE o.shop_id = ? AND i.section != ''
+  `).bind(shopId).all<{ section: string }>();
+  return results.map(row => row.section);
+}
+
+export async function ownsPhoto(db: D1Database, shopId: string, id: string): Promise<boolean> {
+  // Reviews and order issues also use the shop's id. Never send buyer uploads to Claude.
+  return !!(await db.prepare(`
+    SELECT 1 FROM photos WHERE shop_id = ? AND id = ?
+    AND NOT EXISTS (SELECT 1 FROM review_uploads WHERE photo_id = photos.id)
+  `).bind(shopId, id).first());
+}
+
 // ---------- pictures of the goods (src/server/photos.ts) ----------
 
 /** A picture an order's buyer sent for its review (评价带照片): noted, so the review may name it. */

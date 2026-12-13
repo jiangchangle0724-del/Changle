@@ -20,7 +20,7 @@ import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
-import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer } from "../api";
+import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
@@ -491,8 +491,9 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
  */
-function ItemSheet({ slug, item, from, previous, sections, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
+function ItemSheet({ slug, ai, item, from, previous, sections, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
   slug: string;
+  ai?: boolean;
   item: ItemDraft | null;
   from?: ItemDraft;
   previous?: ItemDraft;
@@ -532,6 +533,58 @@ function ItemSheet({ slug, item, from, previous, sections, canUp, canDown, onSav
   const [noOption, setNoOption] = useState(false);
   const [tried, setTried] = useState(false);
   const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
+
+  // Only new group buys already loaded /my. For an existing document, ask when there's a photo.
+  const firstPhoto = photo ?? more[0];
+  const home = useMerchant(ai === undefined && firstPhoto ? "/my" : null, getMy);
+  const canWrite = (ai ?? home.page?.ai) && firstPhoto;
+  const lang = useLang();
+  const [writing, setWriting] = useState(false);
+  const [writeProblem, setWriteProblem] = useState<Key | null>(null);
+  const [suggestions, setSuggestions] = useState<{ name: string; detail: string } | null>(null);
+  const request = useRef(0);
+  useLayoutEffect(() => {
+    setWriting(false);
+    setSuggestions(null);
+    setWriteProblem(null);
+    return () => { request.current++; };
+  }, [firstPhoto]);
+
+  async function write() {
+    if (!canWrite || writing) return;
+    const id = ++request.current;
+    setWriting(true);
+    setWriteProblem(null);
+    try {
+      const answer = await writeItem(slug, { photo: firstPhoto, note: typed.name, lang });
+      if (id !== request.current) return;
+      // Keep any changes made while the answer was on its way.
+      setTyped((now) => ({
+        ...now,
+        name: now.name.trim() ? now.name : answer.name,
+        detail: now.detail.trim() ? now.detail : answer.detail,
+        section: now.section.trim() ? now.section : answer.section,
+      }));
+      setSuggestions({ name: answer.name, detail: answer.detail });
+    } catch (e) {
+      if (id !== request.current) return;
+      const code = e instanceof ApiFail ? e.code : null;
+      setWriteProblem(code === "photo" ? "editAiPhoto" : code === "busy" ? "editAiBusy" : "editAiFailed");
+    } finally {
+      if (id === request.current) setWriting(false);
+    }
+  }
+
+  function suggestion(field: "name" | "detail") {
+    const value = suggestions?.[field];
+    if (!canWrite || !value || typed[field] === value || writing) return null;
+    return (
+      <div class="copyable">
+        <span class="hint lines">{value}</span>
+        <button type="button" class="btn btn-quiet btn-sm" onClick={() => set({ [field]: value })}>{t("editAiUse")}</button>
+      </div>
+    );
+  }
 
   const unit = typed.unit;
   const byWeight = weighed(unit);
@@ -600,9 +653,19 @@ function ItemSheet({ slug, item, from, previous, sections, canUp, canDown, onSav
           <PhotoAlbum slug={slug} photos={more} max={PHOTOS_MORE} name="item-more-photo" onChange={setMore} />
         </div>
       )}
+      {canWrite && (
+        <div class="field">
+          <button type="button" class="btn btn-quiet btn-block" aria-busy={writing} disabled={writing} onClick={() => void write()}>
+            {t("editAi")}
+          </button>
+          {suggestions && <p class="hint" role="status">{t("editAiCheck")}</p>}
+          {writeProblem && <p class="problem" role="alert">{t(writeProblem)}</p>}
+        </div>
+      )}
       <Field label={t("editName")} problem={wrong.name}>
-        <input type="text" name="item-name" maxLength={60} autocomplete="off" data-autofocus={item || from ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
+        <input type="text" name="item-name" class={writing ? "skeleton" : undefined} maxLength={60} autocomplete="off" data-autofocus={item || from ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
       </Field>
+      {suggestion("name")}
       {/* its option: goods of one name with options are one good with a choice for buyers */}
       <Field label={t("editVariant")} problem={noOption && !typed.variant.trim() ? t("editErrVariant") : null} hint={t("editVariantHint")}>
         <input type="text" name="item-variant" maxLength={VARIANT_MAX} autocomplete="off" data-autofocus={from ? "" : undefined} value={typed.variant} aria-invalid={noOption && !typed.variant.trim() ? "true" : undefined} onInput={(event) => set({ variant: event.currentTarget.value })} />
@@ -701,8 +764,9 @@ function ItemSheet({ slug, item, from, previous, sections, canUp, canDown, onSav
         </datalist>
       </Field>
       <Field label={t("editDetail")}>
-        <textarea name="item-detail" rows={2} maxLength={300} value={typed.detail} onInput={(event) => set({ detail: event.currentTarget.value })} />
+        <textarea name="item-detail" class={writing ? "skeleton" : undefined} rows={2} maxLength={300} value={typed.detail} onInput={(event) => set({ detail: event.currentTarget.value })} />
       </Field>
+      {suggestion("detail")}
       <Field label={t("editStock", { unit: unitName(typed.unit) })} problem={wrong.stock} hint={t("editStockHint")}>
         <input type="text" name="item-stock" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.stock} aria-invalid={wrong.stock ? "true" : undefined} onInput={(event) => set({ stock: event.currentTarget.value })} />
       </Field>
@@ -1598,6 +1662,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           {sheet?.kind === "item" && shop && (
             <ItemSheet
               slug={shop.slug}
+              ai={home.page?.ai}
               key={`${sheet.at}:${sheet.after}`}
               item={sheet.at === null ? null : draft.items[sheet.at]}
               from={sheet.from}
