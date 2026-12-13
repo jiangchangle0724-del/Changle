@@ -102,7 +102,7 @@ function Figures({ by }: { by: GrowthBy }) {
         <div class="rep-nums">
           <Stat label="growthLive" value={now.live} />
           <Stat label="growthListed" value={now.listed} />
-          <Stat label="growthSold" value={now.sold} />
+          <Stat label="growthHaveSold" value={now.sold} />
         </div>
       </section>
       <Sources sources={page.sources} />
