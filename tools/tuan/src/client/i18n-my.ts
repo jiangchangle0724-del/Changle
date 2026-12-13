@@ -227,6 +227,8 @@ export const MY_STRINGS = {
   wizBack: { zh: "上一步", en: "Back" },
   wizCheck: { zh: "最后看一眼", en: "One last look" },
   wizNoTitle: { zh: "还没写团名", en: "No name yet" },
+  editOtherDraft: { zh: "你还有一个没写完的团「{title}」", en: "You have another one half-written, “{title}”" },
+  editOtherDraftBack: { zh: "换回那个", en: "Back to that one" },
   wizGoods: { zh: "商品 {n} 样", en: "Goods: {n}" },
   wizCloses: { zh: "{when} 截单", en: "Closes {when}" },
   wizOpens: { zh: "{when} 开团", en: "Opens {when}" },

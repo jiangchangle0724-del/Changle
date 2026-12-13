@@ -208,7 +208,7 @@ test("the next one starts from the last: a week on, a few words changed, kept as
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/t/${id}`);
   await page.getByRole("link", { name: "再开一团" }).click();
-  await expect(page).toHaveURL(new RegExp(`/tuan/my/new/${slug}\\?from=${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/new/${slug}$`));
   await expect(field(page, "title")).toHaveValue("本周大米团 · 周五到货");
   await expect(page.locator(".row-btn")).toHaveCount(5);
   // the same day of the week and time of day, the first that is ahead
@@ -1539,4 +1539,27 @@ test("定时开团 on home: the group buys put up ahead in a row of their own, e
   await card.locator("a").click();
   await expect(buyer).toHaveURL(new RegExp(`${at.url}$`));
   await expect(buyer.locator(".opening")).toBeVisible();
+});
+
+test("再开一团 keeps edits across reload and offers the earlier local draft", async ({ browser, request }) => {
+  const { slug, id } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await field(page, "title").fill("苹果团");
+  await page.getByRole("button", { name: "加商品" }).click();
+  await field(page, "item-name").fill("苹果");
+  await field(page, "item-price").fill("5");
+  await done(page).click();
+  await expect(row(page, "苹果")).toBeVisible();
+  await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("link", { name: "再开一团" }).click();
+  await expect(field(page, "title")).toHaveValue("本周大米团 · 周五到货");
+  await field(page, "title").fill("下周大米团");
+  await page.reload();
+  await expect(field(page, "title")).toHaveValue("下周大米团");
+  await expect(page.getByText(/你还有一个没写完的团「苹果团」/)).toBeVisible();
+  await page.getByRole("button", { name: "换回那个" }).click();
+  await expect(field(page, "title")).toHaveValue("苹果团");
+  await expect(row(page, "苹果")).toBeVisible();
+  await expect(page.locator(".row-btn")).toHaveCount(1);
 });

@@ -950,6 +950,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
   const [store, setStore] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [other, setOther] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   /** starting one: this account runs no shop at that address */
@@ -1022,9 +1023,21 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         // (the latest group buy: not the shop's own goods)
         const latest = mine.offers.find((offer) => offer.kind === "group");
         setLast(latest ? { id: latest.id, title: latest.title } : null);
-        const before = from ? null : kept(mine.slug);
-        setPicked(before !== null);
-        setDraft(from ? draftFrom(await getMyDoc(from), true) : (before ?? blank(Date.now())));
+        const before = kept(mine.slug);
+        const aside = kept(mine.slug + ".aside");
+        if (from) {
+          const copy = draftFrom(await getMyDoc(from), true);
+          if (before && !aside) saveDraft(mine.slug + ".aside", before);
+          setOther(aside ?? before);
+          setDraft(copy);
+          const url = new URL(location.href);
+          url.searchParams.delete("from");
+          history.replaceState(history.state, "", url);
+        } else {
+          setOther(aside);
+          setPicked(before !== null);
+          setDraft(before ?? blank(Date.now()));
+        }
       }
       loaded.current = true;
       setTrouble(null);
@@ -1055,6 +1068,17 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     }
     setBusy(false);
   }
+  function restoreOther() {
+    if (!other || !shop) return;
+    saveDraft(shop.slug, other);
+    dropDraft(shop.slug + ".aside");
+    setDraft(other);
+    setOther(null);
+    setPicked(true);
+    setSaid(null);
+    go(1);
+  }
+
   function startOver() {
     if (shop) dropDraft(shop.slug);
     setDraft(blank(Date.now()));
@@ -1121,7 +1145,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setSaid(null);
     try {
       const id = offerId ? (await saveMyDoc(offerId, checked.doc)).offer.id : (await startOffer(shop.slug, checked.doc)).id;
-      if (!offerId) dropDraft(shop.slug);
+      if (!offerId) {
+        if (other) {
+          saveDraft(shop.slug, other);
+          dropDraft(shop.slug + ".aside");
+        } else dropDraft(shop.slug);
+      }
       // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
       location.assign(`${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
     } catch (e) {
@@ -1207,6 +1236,14 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <p class="loading">{t("loading")}</p>
       ) : (
         <>
+          {other && (
+            <p class="hint">
+              {t("editOtherDraft", { title: other.title.trim() || t("wizNoTitle") })}{" "}
+              <button type="button" class="link-btn" onClick={restoreOther}>
+                {t("editOtherDraftBack")}
+              </button>
+            </p>
+          )}
           {guided && <StepBar step={step} onGo={go} />}
 
           {shows(1) && (
