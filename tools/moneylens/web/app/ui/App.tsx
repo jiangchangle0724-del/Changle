@@ -96,9 +96,10 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const shareIn = (state: unknown): SharePick | null => {
   const kept = typeof state === "object" && state !== null ? (state as { share?: unknown }).share : undefined;
   if (typeof kept !== "object" || kept === null) return null;
-  const { month, currency, category } = kept as Record<string, unknown>;
+  const { month, currency, category, kind } = kept as Record<string, unknown>;
   return typeof month === "string" && MONTH.test(month) && typeof currency === "string" && /^[A-Z]{3}$/.test(currency) && (category === null || (typeof category === "string" && category.length <= 100))
-    ? { month, currency, category } : null;
+    && (kind === undefined || kind === "income")
+    ? { month, currency, category, ...(kind === "income" ? { kind } : {}) } : null;
 };
 const monthIn = (state: unknown): string | undefined => {
   const month = typeof state === "object" && state !== null ? (state as { month?: unknown }).month : undefined;

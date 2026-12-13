@@ -15,7 +15,7 @@ import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import { isDay, monthOf, type Day } from "../core/dates";
 import { add, exponentOf, isMinor, total } from "../core/money";
-import { spentOn } from "../core/analytics";
+import { receivedFrom, spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
 import { layoutsOf, numbers } from "./relationships";
@@ -95,14 +95,15 @@ function dictionaryFinder(words: readonly string[]): ((t: Txn) => { name: string
 
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** One category's part of a month's spending in one currency: a line of the overview's "where the money went". */
-export type SharePick = { month: string; currency: string; category: string | null };
+/** One category's part of a month's money in one currency. Without kind, it is spending, as before. */
+export type SharePick = { month: string; currency: string; category: string | null; kind?: "income" };
 
 /**
  * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
  * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
  * and how many there are in all. `share`: only the lines behind that figure, counted as the overview counts them
- * (`spentOn`), and what they add up to (`spent`); `keep`: lines listed even when they no longer count (those the
+ * (`spentOn` or `receivedFrom` for income), and what they add up to (`spent`, for either kind); `keep`: lines listed
+ * even when they no longer count (those the
  * person filed elsewhere while looking, so that nothing they touched jumps away).
  */
 export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: SharePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
@@ -128,7 +129,7 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
       // (the overview counts the open accounts only; a line kept stays only in its month and currency: C47, finding 2)
       const within = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month;
       const counted = within
-        ? spentOn({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+        ? (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
         : null;
       if (counted !== null) sum = add(sum, counted);
       return counted !== null || (within && o.keep?.has(t.id) === true);

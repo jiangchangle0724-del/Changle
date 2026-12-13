@@ -21,7 +21,7 @@ const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "ov
 
 /**
  * `review`: the review of a month gone by (Review.tsx), offered when the month shown is one. `spent`: a category's lines
- * of the month shown, opened from its line of "where the money went" (the transactions screen, Ledger.tsx). `at`: the
+ * of the month shown, opened from either category list (the transactions screen, Ledger.tsx). `at`: the
  * month shown first (none: the latest), and `chosen`, told each month the person picks: so that coming back from a
  * screen laid over this one (those lines, a review) finds the month they left.
  */
@@ -121,7 +121,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           <h2 class="sub">{t("overviewSpending")}</h2>
           <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
         </section>
-        <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} />
+        <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
         <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>
           <h2 class="sub" id={`flow-${c.currency}`}>{t("overviewFlow")}</h2>
@@ -142,7 +142,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
   </Shell>;
 }
 
-function Shares({ heading, rows, currency, categoryText }: { heading: Key; rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string }) {
+function Shares({ heading, rows, currency, categoryText, open }: { heading: Key; rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
   // (a share is of what went the usual way, so that the shares add up to a whole; a category where more went back than
   // came, a refund of income say, is shown with its amount only: no share and no bar)
   const largest = Math.max(0, ...rows.map((r) => r.amount));
@@ -152,10 +152,17 @@ function Shares({ heading, rows, currency, categoryText }: { heading: Key; rows:
     {rows.length === 0 ? <p class="hint">{t("overviewNoShares")}</p> : <ul class="list">{rows.map((r) => {
       const pct = total > 0 && r.amount > 0 ? r.amount / total * 100 : null;
       const percent = pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
-      return <li class="overview-share" key={r.category ?? "unsorted"}>
+      const words = <>
         <div class="overview-share-words"><span>{categoryText(r.category)}</span><span>{r.amount > 0 ? `${amountText(r.amount, currency)} · ${percent}` : moneyText(r.amount, currency)}</span></div>
         {r.amount > 0 && <svg class="overview-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width={r.amount / largest * 100} height={1} /></svg>}
+      </>;
+      return <li class="overview-share" key={r.category ?? "unsorted"}>
+        {open && r.amount > 0 ? <button type="button" class="share-pick income-pick" aria-describedby={"income-open-" + currency} onClick={() => open(r.category)}>
+          <div class="income-words">{words}</div>
+          <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+        </button> : words}
       </li>;
     })}</ul>}
+    {open && <span class="sr-only" id={"income-open-" + currency}>{t("spendOpenHint")}</span>}
   </section>;
 }
