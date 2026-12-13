@@ -4579,3 +4579,23 @@ describe("站长 · 增长", () => {
     expect(await thisWeek()).toMatchObject({ applied: applied + 1, waiting, opened: opened + 1, sold: sold + 1 });
   });
 });
+
+describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
+  it("a good with a long name still has its page's counts, and a long phrase still finds it", async () => {
+    // 30 Chinese characters: 90 bytes
+    const long = "东北五常稻花香大米新米上市真空包装十公斤装每袋都是今年新米";
+    const at = await start({ items: [{ section: "米面", name: long, variant: "10kg", price: 9800, unit: "bag" }, { section: "米面", name: long, variant: "5kg", price: 5200, unit: "bag" }] });
+    const shown = (await get<OfferPage>(`/offers/${at.id}`)).data;
+    const [big] = shown.items;
+    const placed = await post<OrderPage>(`/offers/${at.id}/orders`, { key: key(), name: "王小美", phone: "604-555-0131", how: "pickup", pickupId: shown.points[0].id, lines: [{ itemId: big.id, qty: 1000 }] });
+    expect(said(placed)).toBe("ok");
+    const talk = await get<GoodTalk>(`/offers/${at.id}/goods/${big.id}`);
+    expect(said(talk)).toBe("ok");
+    expect(talk.data.sold).toBe(1);
+    // the whole long name typed, and a long part of it, find both of its options; so do Latin letters in any case
+    const find = async (q: string) => (await get<SearchPage>(`/search?q=${encodeURIComponent(q)}`)).data;
+    expect((await find(long)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg", "5kg"]);
+    expect((await find(long.slice(4, 24))).goods.filter((good) => good.name === long)).toHaveLength(2);
+    expect((await find(`${long.slice(0, 20)} 10KG`)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg"]);
+  });
+});
