@@ -12,6 +12,7 @@
     "typecheck": "wrangler types > /dev/null && tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
     "test": "node scripts/build.mjs && vitest run && node --test tests/design.test.mjs",
     "test:e2e": "playwright test",
+    "demo": "node demo/videos.mjs",
     "deploy": "wrangler deploy"
   },
   "dependencies": {

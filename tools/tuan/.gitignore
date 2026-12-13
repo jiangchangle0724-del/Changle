@@ -8,3 +8,6 @@ worker-configuration.d.ts
 # made by `npm run test:e2e`
 playwright-report/
 test-results/
+# made by `npm run demo` (demo/README.md)
+demo/out/
+demo/.state/
