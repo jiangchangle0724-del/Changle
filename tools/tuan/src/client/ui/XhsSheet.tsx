@@ -54,6 +54,10 @@ const words = (): XhsWords => ({
   },
 });
 
+/** To the end of its first sentence, an English one too ("We bake. Pickup Fridays." → "We bake."). (No look-behind:
+    an iPhone before iOS 16.4 can't read one.) */
+const firstSentence = (text: string): string => /^.*?\.(?=\s)/.exec(text)?.[0] ?? text;
+
 export function XhsButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" class="act" onClick={onClick}>
@@ -95,7 +99,7 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       shop: shop.name,
       kind: shop.kind,
       title: "offer" in page ? page.offer.title : null,
-      line: shop.tagline || shopLine(shop).split(/(?<=\.)\s+/, 1)[0],
+      line: shop.tagline || firstSentence(shopLine(shop)),
       goods: parts.items,
       when: "offer" in page ? parts.closes : page.store ? t("xhsAnyDay") : null,
       pickup: places?.points.map((point) => point.name + " " + point.address) ?? [],
