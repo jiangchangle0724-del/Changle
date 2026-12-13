@@ -667,7 +667,9 @@ test("发小红书: edit and copy a group buy's post, then make one for the shop
   expect(Array.from(await title.inputValue()).length).toBeLessThanOrEqual(20);
   const text = await body.inputValue();
   for (const word of ["五常大米", "温哥华", "本拿比", "#温村好物"]) expect(text).toContain(word);
-  expect(text).not.toMatch(/下单后发具体门牌|温哥华西区|http|rice-test|pay@example/);
+  // (the shop's own address as words to type, once: searching 温村好物 found nothing, Steve 2026-12-13)
+  expect(text).toContain(`浏览器打开 changle.ca/tuan/s/${slug} 就能下单`);
+  expect(text.replace(`changle.ca/tuan/s/${slug}`, "")).not.toMatch(/下单后发具体门牌|温哥华西区|http|changle\.ca|rice-test|pay@example/);
   await fits(page, "a group buy's Xiaohongshu post");
 
   await sheet.getByRole("button", { name: "复制标题" }).click();

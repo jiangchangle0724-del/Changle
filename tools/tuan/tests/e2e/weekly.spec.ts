@@ -26,7 +26,9 @@ test("the owner can save a weekly cover and posters and copy the edited post", a
   const text = await body.inputValue();
   expect(text).toContain(buy);
   expect(text).toContain("#温村好物");
-  expect(text).not.toMatch(/http|changle\.ca|温哥华西区|rice-test|pay@example/);
+  // (the site's address as words, once: searching 温村好物 found nothing, Steve 2026-12-13; nothing else that leads away)
+  expect(text).toContain("浏览器打开 changle.ca/tuan，搜店名就能下单");
+  expect(text.replace("changle.ca/tuan", "")).not.toMatch(/http|changle\.ca|温哥华西区|rice-test|pay@example/);
   await fits(page, "weekly roundup");
   await body.fill(text + "\n周五见！");
   await page.getByRole("button", { name: "复制正文" }).click();

@@ -9,6 +9,9 @@ import type { PosterParts } from "./poster";
 import { PosterPicture } from "./PosterView";
 import { shopLine, shopParts } from "./ShopPoster";
 
+/** A shop's page as words to type (a post's picture and text carry no link and no code): Steve, 2026-12-13. */
+export const addressOf = (slug: string): string => `changle.ca/tuan/s/${slug}`;
+
 export const xhsWords = (): XhsWords => ({
   buyTitle: (shop, title) => t("xhsBuyTitle", { shop, title }),
   shopTitle: (city, kind, shop) => city ? t("xhsShopTitle", { city, kind, shop }) : t("xhsShopTitleNoCity", { kind, shop }),
@@ -20,7 +23,7 @@ export const xhsWords = (): XhsWords => ({
   pickup: (places) => places ? t("xhsPickup", { places }) : t("xhsPickupSome"),
   delivery: t("xhsDelivery"),
   post: t("xhsPost"),
-  find: (name) => t("xhsFind", { name }),
+  find: (_shop, address) => t("xhsFind", { address }),
   and: t("chainAnd"),
   ways: t("xhsWays"),
   city: {
@@ -97,6 +100,7 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
     const rules = places?.rules ?? [];
     return xhsPost({
       shop: shop.name,
+      address: addressOf(shop.slug),
       kind: shop.kind,
       title: "offer" in page ? page.offer.title : null,
       line: shop.tagline || firstSentence(shopLine(shop)),
@@ -116,7 +120,8 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       ...parts,
       code: false,
       more: (n) => t("xhsMore", { n }),
-      find: t("xhsFind", { name: xhsText(shop.name) }),
+      find: t("posterOpen"),
+      address: addressOf(shop.slug),
       shop: xhsText(parts.shop),
       title: xhsText(parts.title),
       closes: xhsText(parts.closes),

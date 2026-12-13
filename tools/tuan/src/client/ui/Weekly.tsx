@@ -10,7 +10,7 @@ import { IconBack, money, useLang, useTitle } from "./common";
 import { troubleOf, TroublePanel, type Trouble } from "./My";
 import type { PosterParts } from "./poster";
 import { shopParts } from "./ShopPoster";
-import { XhsFields, xhsWords } from "./XhsSheet";
+import { addressOf, XhsFields, xhsWords } from "./XhsSheet";
 
 function words(): WeeklyWords {
   const { city, and, tags } = xhsWords();
@@ -96,7 +96,7 @@ async function roundup(home: HomePage, progress: (text: string) => void, stopped
       }
       tile.photo = parts.cover ?? parts.items.find((item) => item.photo)?.photo ?? null;
       const blob = await drawPoster({
-        ...parts, code: false, find: t("xhsFind", { name }),
+        ...parts, code: false, find: t("posterOpen"), address: addressOf(shop.slug),
         shop: xhsText(parts.shop), title: xhsText(parts.title), closes: xhsText(parts.closes),
         story: xhsText(parts.story ?? ""),
         items: parts.items.map((item) => ({ ...item, name: xhsText(item.name) })),
@@ -114,7 +114,7 @@ async function roundup(home: HomePage, progress: (text: string) => void, stopped
     const cover = await drawCover({
       title, dates: t("weeklyCoverDates", { from, to }),
       count: t("weeklyCoverCount", { shops: input.kinds.length, buys: buys.length }),
-      photos, brand: t("posterBrand"), find: t("weeklyFind"),
+      photos, brand: t("posterBrand"), find: t("weeklyOpen"), address: "changle.ca/tuan",
     });
     pictures.unshift(await picture(cover, title, 1));
   } catch (e) {
