@@ -34,6 +34,11 @@ export const W = {
   nothingYet: { zh: "还没记账", en: "Nothing recorded yet" },
   cardUnsent: { zh: "有改动还没发出去", en: "Changes not sent yet" },
   cardLost: { zh: "有改动没存上", en: "Some changes weren't saved" },
+  // a phone just signed in, with none of its own yet: the account's being read, or not to be had
+  findingLedgers: { zh: "正在找你的账本", en: "Finding your ledgers" },
+  ledgersUnfound: { zh: "没找到你的账本", en: "Couldn't get your ledgers" },
+  ledgersUnfoundBody: { zh: "没连上，账本还在云端。有网了再试。", en: "Couldn't connect. Your ledgers are still online, so try again with a signal." },
+  ledgersRetry: { zh: "重试", en: "Try again" },
 
   // starting a ledger
   ledgerName: { zh: "账本叫什么", en: "What's it called" },
@@ -146,6 +151,10 @@ export const W = {
   severalApart: { zh: "分开记 {n} 笔", en: "Record {n} expenses" },
   severalOne: { zh: "都放在这一笔", en: "All on this one" },
   receiptsFailed: { zh: "照片没传上去", en: "The photo didn't go" },
+  // one still going or being read, let go so the others can be recorded without it
+  receiptsSkip: { zh: "跳过", en: "Skip" },
+  receiptsSkipFor: { zh: "跳过第 {n} 张", en: "Skip receipt {n}" },
+  receiptsSkipped: { zh: "跳过了，不记这张", en: "Skipped, left out" },
   receiptsSave: { zh: "记上 {n} 笔", en: "Record {n}" },
   receiptsSaveOne: { zh: "记上 1 笔", en: "Record 1" },
   receiptsSaved: { zh: "记上了 {n} 笔", en: "{n} recorded" },
@@ -517,6 +526,8 @@ export const W = {
   lockItHint: { zh: "只能看，不能改", en: "Read-only" },
   unlockIt: { zh: "打开账本", en: "Unlock the ledger" },
   unlockItHint: { zh: "大家又能改", en: "Editable" },
+  locking: { zh: "正在锁上…", en: "Locking…" },
+  unlocking: { zh: "正在打开…", en: "Unlocking…" },
   lockFailed: { zh: "没连上，没锁上。再试一次。", en: "Couldn't connect, so it isn't locked. Try again." },
   unlockFailed: { zh: "没连上，还锁着。再试一次。", en: "Couldn't connect, so it's still locked. Try again." },
   lockedPeople: { zh: "账本锁上了，成员改不了。", en: "This ledger is locked, so its people can't be changed." },
