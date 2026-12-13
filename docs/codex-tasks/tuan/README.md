@@ -44,6 +44,8 @@ Always:
 | [T19](T19-flow-audit.md) | 流程体检: six main flows (buyer by link, buyer from home, asking for a shop, first group buy, running orders, dressing the shop) photographed step by step on a phone, counted and timed, with the ten things most worth simplifying | `tests/e2e/audit.spec.ts` (AUDIT=1 only), `docs/audit/tuan-2026-12-13/` | sent 2026-12-13, merged #1561 |
 | [T20](T20-buyer-fewer-steps.md) | 买家少走几步: 立即购买 on a good's page; checkout folds the other points once one is chosen and brings the name field into view; a single point is chosen already | `GoodPage.tsx`, `Offer.tsx` (checkout), keys in `i18n.ts`, flow tests | written 2026-12-13, merged #1568 |
 | [T21](T21-merchant-fewer-steps.md) | 商家少走几步: 保存，再加一个; the first pickup point inline; 装修店铺 in sections with a save bar; apply suggests a link and has three steps; bulk moves keep their orders | `Editor.tsx`, `ShopEdit.tsx`, `Apply.tsx`, `MyOffer.tsx` (bulk), `slug.ts`, keys in `i18n-my.ts`, their tests | written 2026-12-13, merged #1571 |
+| [T22](T22-sheets-you-can-catch.md) | 抓得住的面板: a sheet pulled while still rising follows the finger from where it is; pulled up it gives (0.2) instead of stopping dead; a flick is read over the last 100ms (0.5 px/ms); the scrim lightens with the pull; closed while rising, its sinking copy starts where it was | `common.tsx` (`Sheet`'s pull handlers, `sinkAway`), flow tests | written 2026-12-13 |
+| [T23](T23-motion-finishing.md) | 动效收尾: toasts fade away (transitions, interruptible); a count's digits roll in over `--dur-enter`; a fold the person opens shows its content with a rise; 装修店铺's chevrons turn | `common.tsx` (`Toast`), `main.tsx` (one listener), `styles.css`, merchant tests | written 2026-12-13 |
 
 What to send Codex, one card at a time:
 
