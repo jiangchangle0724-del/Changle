@@ -870,7 +870,7 @@ test("the owner fills the forms from a file: a shop and its group buy in one go"
   await expect(shop.locator(".mine li")).toHaveCount(2);
 });
 
-test("我的团 to 装修店铺 and back keeps the document, scroll and shop, and saving doesn't shift the button", async ({ browser, request }) => {
+test("我的团 to 装修店铺 and back keeps the document, scroll and shop, and saving doesn't shift the form", async ({ browser, request }) => {
   const { slug } = await start(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my?shop=${slug}`);
@@ -924,14 +924,16 @@ test("我的团 to 装修店铺 and back keeps the document, scroll and shop, an
     release();
   }
   await refresh;
+  await expect(page.locator(".shop-save")).toHaveCount(0);
+  await page.locator("label.pick", { hasText: "手作暖调" }).click();
   const save = page.getByRole("button", { name: "保存", exact: true });
   await save.scrollIntoViewIfNeeded();
   await still(page);
-  const before = await save.boundingBox();
+  const before = await page.locator(".preview").boundingBox();
   await save.click();
-  await expect(page.locator(".toast")).toHaveText("存好了。");
+  await expect(page.locator(".toast")).toContainText("存好了。");
   await still(page);
-  expect(await save.boundingBox()).toEqual(before);
+  expect(await page.locator(".preview").boundingBox()).toEqual(before);
 });
 
 test("a shop's own page: the merchant says who they are, and buyers see it, with the group buys taking orders and the earlier ones", async ({ browser, request }) => {
@@ -944,6 +946,7 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   await expect(page.locator('[name="shopname"]')).toHaveValue("大米团（测试）");
   await expect(page.locator('[name="contact"]')).toHaveValue("微信 rice-test");
   // a name is needed
+  await page.locator("summary").getByText("店铺资料", { exact: true }).click();
   await page.locator('[name="shopname"]').fill(" ");
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.locator(".toast")).toHaveText("这里要写。");
@@ -951,6 +954,7 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   await page.locator('[name="kind"]').selectOption("farm");
   await page.locator('[name="about"]').fill("每周一团，周五到货。\n米面粮油和冷冻肉。");
   await page.locator('[name="email"]').fill("rice@example.com");
+  await page.locator("summary").getByText("收款和许可", { exact: true }).click();
   for (const way of ["现金", "e-Transfer", "刷卡"]) await page.locator("label.choice", { hasText: way }).click();
   await page.locator('[name="pay-email"]').fill("pay@example.com");
   await page.locator('[name="card-fee"]').fill("3");
@@ -968,6 +972,7 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   await fits(page, "the shop's payment and permit fields");
   // 每日小结: off until asked for; the whole row ticks it
   await expect(page.locator('[name="summary"]')).not.toBeChecked();
+  await page.locator("summary").getByText("每日小结", { exact: true }).click();
   await page.locator(".choice", { hasText: "每日小结邮件" }).click();
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.getByText("存好了。")).toBeVisible();
@@ -1037,13 +1042,16 @@ test("dressing a shop: a style, a color, a type, a cover and logo, a line, the p
   await expect(page.locator(".preview-cover img")).toBeVisible();
   await page.locator('input[name="logo"]').setInputFiles(jpeg);
   await expect(page.locator(".preview .shop-logo img")).toBeVisible();
+  await page.locator("summary").getByText("店铺资料", { exact: true }).click();
   await page.locator('input[name="tagline"]').fill(line);
   await expect(page.locator(".preview-line")).toHaveText(line);
   // about first, and no group buys on it
+  await page.locator("summary").getByText("门面", { exact: true }).click();
   await page.getByRole("button", { name: "把「关于我们」往上移" }).click();
   await page.locator("label.part-pick", { hasText: "正在团购" }).click();
   await page.locator('input[name="gallery-photo"]').setInputFiles(jpeg);
   await expect(page.locator(".album-pic")).toHaveCount(1);
+  await page.locator("summary").getByText("店铺资料", { exact: true }).click();
   await page.locator('input[name="wechat"]').fill("soap_lab");
   await page.locator('select[name="kind"]').selectOption("care");
   await fits(page, "dressing a shop");
@@ -1112,10 +1120,10 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(card).toContainText(name);
   await expect(card).toContainText(`changle.ca/tuan/s/${slug}`);
   await fits(asker, "asking for a shop: its name and link");
-  await asker.getByRole("button", { name: "下一步" }).click();
+  await asker.locator(".wiz-more summary").click();
 
   // how buyers reach it and pay: all of it can wait
-  await expect(asker.getByRole("heading", { name: "买家怎么找你、怎么付钱？" })).toBeVisible();
+  await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
   await expect(asker.getByRole("button", { name: "跳过" })).toBeVisible();
   await asker.locator('[name="about"]').fill("每周三开团，周五取。");
   await asker.locator('[name="wechat"]').fill("kitchen-1");
@@ -1126,15 +1134,15 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.locator('[name="pay"]').fill("下单后一天内转账。");
   await expect(asker.getByRole("button", { name: "下一步" })).toBeVisible();
   // kept on this phone, the step with it: back on the page later, it's where it was left
-  await expect.poll(() => asker.evaluate(() => JSON.parse(localStorage.getItem("tuan.apply") ?? "{}") as { step?: number; pay?: string })).toMatchObject({ step: 3, pay: "下单后一天内转账。" });
+  await expect.poll(() => asker.evaluate(() => JSON.parse(localStorage.getItem("tuan.apply") ?? "{}") as { step?: number; pay?: string })).toMatchObject({ step: 2, pay: "下单后一天内转账。" });
   await asker.reload();
-  await expect(asker.getByRole("heading", { name: "买家怎么找你、怎么付钱？" })).toBeVisible();
+  await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
   await expect(asker.locator('[name="pay"]')).toHaveValue("下单后一天内转账。");
   await asker.getByRole("button", { name: "下一步" }).click();
 
   // last: a word for the site's owner, and the declaration
   await expect(asker.getByRole("heading", { name: "最后一步" })).toBeVisible();
-  await expect(progress).toHaveAttribute("aria-valuenow", "4");
+  await expect(progress).toHaveAttribute("aria-valuenow", "3");
   await expect(card).toContainText(name);
   await asker.getByRole("button", { name: "卫生局营业许可" }).click();
   await asker.locator("label.choice", { hasText: "我确认以上许可信息真实有效" }).click();
@@ -1189,7 +1197,6 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.getByRole("button", { name: "改店名" }).click();
   await expect(asker.locator('[name="shopname"]')).toHaveValue(name);
   await expect(asker.locator('[name="slug"]')).toHaveValue(slug);
-  await asker.getByRole("button", { name: "下一步" }).click();
   await expect(asker.locator('[name="wechat"]')).toHaveValue("kitchen-1");
   await expect(asker.locator('[name="email"]')).toHaveValue("shop@example.com");
   await expect(asker.locator('[name="pay-email"]')).toHaveValue("kitchen@example.com");
@@ -1255,7 +1262,6 @@ test("asking for a shop signed out: signing in comes first, then every step, and
   await page.locator('[name="shopname"]').fill("周末烘焙");
   await page.locator('[name="slug"]').fill(slug);
   await page.getByRole("button", { name: "下一步" }).click();
-  await page.getByRole("button", { name: "跳过" }).click();
   await page.getByText("我确认：我有所卖食品需要的许可", { exact: false }).click();
   await page.getByRole("button", { name: "提交申请" }).click();
   await expect(page.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
@@ -1663,6 +1669,7 @@ test("on a small phone: the merchant's pages fit, and everything to tap is big e
   await expect(page.getByRole("button", { name: "建店并开团" })).toBeVisible();
   await fits(page, "the owner's panel with a file read in");
   await page.goto(`/tuan/my/s/${slug}`);
+  await page.locator("summary").getByText("店铺资料", { exact: true }).click();
   await expect(page.locator('[name="shopname"]')).toBeVisible();
   await fits(page, "what a shop says about itself");
   await page.goto(`/tuan/s/${slug}`);
@@ -1776,6 +1783,8 @@ test("订单批量操作: the merchant picks several orders and confirms them, t
   await fits(merchant, "orders picked to move together");
   await merchant.locator(".bulk-dock").getByRole("button", { name: "确认" }).click();
   await expect(merchant.getByText("确认了 2 单")).toBeVisible();
+  await expect(merchant.locator(".bulk-dock")).toContainText("还是这 2 单");
+  await merchant.getByRole("button", { name: "全不选" }).click();
   await expect(merchant.locator(".order.order-ok")).toHaveCount(2);
   await expect(merchant.locator(".bulk-dock")).toHaveCount(0);
   // all of them, handed over
@@ -1905,6 +1914,7 @@ test("店铺公告: the merchant hangs a notice from the shop's details; buyers 
   const at = await start(request);
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/s/${at.slug}`);
+  await merchant.locator("summary").getByText("公告", { exact: true }).click();
   const hang = merchant.getByRole("checkbox", { name: /在店铺页顶上挂一条公告/ });
   await hang.check();
   // nothing said yet: it isn't saved, and says why
@@ -1929,6 +1939,7 @@ test("店铺公告: the merchant hangs a notice from the shop's details; buyers 
   // read again, it's still hung; taken down, nobody sees it
   await merchant.reload();
   await expect(merchant.locator('textarea[name="notice-text"]')).toHaveValue("本周六休息\n周日照常接单");
+  await merchant.locator("summary").getByText("公告", { exact: true }).click();
   await hang.uncheck();
   await merchant.getByRole("button", { name: "保存", exact: true }).click();
   await expect(merchant.getByText("存好了。")).toBeVisible();
@@ -1943,6 +1954,7 @@ test("店员权限: a manager can dress the shop but cannot start a group buy af
   const { slug, name } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 1120 } });
   await page.goto(`/tuan/my/s/${slug}`);
+  await page.locator("summary").getByText("店员", { exact: true }).click();
   const panel = page.locator(".panel", { has: page.locator("#helpers-title") });
   await expect(panel.getByRole("radio", { name: /店员/ })).toBeChecked();
   await panel.getByRole("radio", { name: /经理/ }).check();
@@ -1994,6 +2006,7 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   // the one who runs the shop: its helpers, under its details; what a helper sees of buyers said before the field
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/s/${slug}`);
+  await page.locator("summary").getByText("店员", { exact: true }).click();
   const panel = page.locator(".panel", { has: page.getByRole("heading", { name: "店员", exact: true }) });
   await expect(panel.locator(".helpers-see")).toHaveText("店员能看到订单上顾客的名字、电话和地址。只加你信得过的人。");
   await expect(panel.locator(".helpers li")).toHaveCount(0);
@@ -2056,6 +2069,7 @@ test("店员账号: a shop's own people add a helper by their account's email; t
 
   // taken out: the shop is gone from the helper's home, and its orders are closed to them
   await page.goto(`/tuan/my/s/${slug}`);
+  await page.locator("summary").getByText("店员", { exact: true }).click();
   await panel.getByRole("button", { name: `移除 ${email}` }).click();
   await expect(panel.locator(".helpers li")).toHaveCount(0);
   await helper.goto(`/tuan/my/t/${id}`);
@@ -2087,6 +2101,85 @@ test("a new shop can share its poster from home or turn its listing back on", as
   await expect(strip.getByText("没上首页，顾客看不到「新店」")).toBeVisible();
   await expect(strip.getByRole("link", { name: "去打开" })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
   await fits(page, "a new shop off home");
+});
+
+test("装修店铺 opens one section at a time and offers the saved shop from its toast", async ({ browser, request }, info) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}`);
+  const sections = page.locator("details.shop-section");
+  const current = page.locator("details.shop-section[open] > summary");
+  await expect(sections).toHaveCount(7);
+  await expect(current.locator("strong")).toHaveText("门面");
+  const bar = page.locator(".shop-save");
+  await expect(bar).toHaveCount(0);
+  for (const title of ["收款和许可", "集点卡和邀请有礼", "公告", "每日小结", "店员", "店铺资料"]) {
+    await sections.locator("summary").getByText(title, { exact: true }).click();
+    await expect(current).toHaveCount(1);
+    await expect(current.locator("strong")).toHaveText(title);
+  }
+  await expect(bar).toHaveCount(0);
+  await page.locator('[name="tagline"]').fill("每周五取货，欢迎来选米");
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(bar).toBeInViewport();
+  await expect(bar).toHaveCSS("position", "fixed");
+  await fits(page, "shop sections with save bar");
+  await info.attach("shop-save", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await bar.getByRole("button", { name: "保存" }).click();
+  await expect(bar).toHaveCount(0);
+  await page.locator(".toast").getByRole("button", { name: "查看店铺" }).click();
+  await expect(page).toHaveURL(`/tuan/s/${slug}`);
+  await expect(page.locator(".shop-tagline")).toHaveText("每周五取货，欢迎来选米");
+});
+
+test("周末烘焙 gets an editable link and can go straight to the declaration", async ({ browser }, info) => {
+  const page = await phone(browser, { session: SESSION.visitor });
+  await page.goto("/tuan/my/apply");
+  await page.getByRole("button", { name: "烘焙甜点" }).click();
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "3");
+  const name = page.locator('[name="shopname"]');
+  const slug = page.locator('[name="slug"]');
+  await name.fill("周末烘焙");
+  await expect(slug).toHaveValue(/^bakery-[a-z0-9]{4}$/);
+  await expect(page.getByText("先帮你起了一个，可以改")).toBeVisible();
+  await expect(page.locator('[name="email"]')).toBeHidden();
+  await fits(page, "suggested link");
+  await info.attach("apply-link", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await slug.fill("weekend-bakes");
+  await name.fill("周末烘焙坊");
+  await expect(slug).toHaveValue("weekend-bakes");
+  await page.getByRole("button", { name: "下一步" }).click();
+  await expect(page.locator('[name="note"]')).toBeVisible();
+});
+
+test("批量处理 keeps exactly the same orders through confirmation and payment until done", async ({ browser, request }) => {
+  const { id } = await start(request);
+  for (const [name, tail] of [["小林", "71"], ["小李", "72"], ["小白", "73"]]) {
+    await order(request, id, { name, phone: `604 555 01${tail}` }, [["五常大米 10kg", 1000]]);
+  }
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/t/${id}`);
+  const startBulk = page.getByRole("button", { name: "批量处理" });
+  await startBulk.click();
+  const dock = page.locator(".bulk-dock");
+  for (const name of ["小林", "小李"]) await page.locator(".order", { hasText: name }).locator(".order-pick").click();
+  for (const [action, message] of [["确认", "确认了 2 单"], ["已收款", "2 单标为已收款"]]) {
+    await dock.getByRole("button", { name: action }).click();
+    await expect(page.locator(".toast")).toContainText(message);
+    await expect(dock).toContainText("还是这 2 单");
+    for (const name of ["小林", "小李", "小白"]) {
+      await expect(page.locator(".order", { hasText: name }).getByRole("checkbox")).toBeChecked({ checked: name !== "小白" });
+    }
+  }
+  await fits(page, "continued selection");
+  await dock.getByRole("button", { name: "已取货" }).click();
+  await expect(page.locator(".toast")).toContainText("2 单标为已取货");
+  await expect(dock).toHaveCount(0);
+  await page.getByRole("button", { name: "全选" }).click();
+  await page.getByRole("button", { name: "完成" }).click();
+  await startBulk.click();
+  await expect(dock).toHaveCount(0);
+  await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
 });
 
 test("the owner sees whole-tool growth by week and month on a phone", async ({ browser, request }) => {

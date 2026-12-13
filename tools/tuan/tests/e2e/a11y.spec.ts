@@ -13,6 +13,7 @@ async function serious(page: Page): Promise<string[]> {
 }
 
 test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and own page, the cart, checkout and an order", async ({ browser, request }) => {
+  test.slow(); // Run the complete series of axe scans even on slower CI machines.
   const at = await start(request);
   const id = await storeOf(request, at.slug);
   const buyer = await phone(browser);
@@ -131,11 +132,13 @@ test("a merchant's shop skeleton has no serious accessibility findings", async (
   } finally {
     release();
   }
+  await page.locator("summary").getByText("店铺资料", { exact: true }).click();
   await expect(page.locator('[name="shopname"]')).toBeVisible();
   await page.context().close();
 });
 
 test("a merchant's screens: their home, a group buy's orders and sheets, the editor, dressing a shop", async ({ browser, request, browserName }) => {
+  test.slow(); // Run the complete series of axe scans even on slower CI machines.
   const at = await start(request);
   await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);
   const page = await phone(browser, { session: SESSION.leader });
@@ -182,7 +185,12 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.goto(`/tuan/my/s/${at.slug}`);
   await expect(page.locator(".panel").first()).toBeVisible();
   await scan("dressing a shop");
+  for (const section of ["店铺资料", "收款和许可", "集点卡和邀请有礼", "每日小结"]) {
+    await page.locator("summary").getByText(section, { exact: true }).click();
+    await scan(section);
+  }
   // 店铺公告: the notice being written, with how buyers will see it
+  await page.locator("summary").getByText("公告", { exact: true }).click();
   await page.getByRole("checkbox", { name: /在店铺页顶上挂一条公告/ }).check();
   await page.locator('textarea[name="notice-text"]').fill("本周六休息");
   await expect(page.locator(".panel .announce")).toBeVisible();
@@ -213,6 +221,7 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   const helping = browserName === "webkit" ? { session: SESSION.helper2, email: "helper2@example.com" } : { session: SESSION.helper, email: "helper@example.com" };
   expect((await request.post(`/tuan/api/my/shops/${at.slug}/helpers`, { headers: as(SESSION.leader), data: { do: "add", email: helping.email } })).ok()).toBe(true);
   await page.goto(`/tuan/my/s/${at.slug}`);
+  await page.locator("summary").getByText("店员", { exact: true }).click();
   await expect(page.locator(".helpers li")).toHaveCount(1);
   await page.locator(".helpers").scrollIntoViewIfNeeded();
   await scan("a shop's helpers");
@@ -246,7 +255,7 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await visitor.locator('[name="shopname"]').fill("山上农场");
   await look("asking for a shop: its name and link");
   await visitor.locator('[name="slug"]').fill("hill-farm-a11y");
-  await visitor.getByRole("button", { name: "下一步" }).click();
+  await visitor.locator(".wiz-more summary").click();
   await expect(visitor.locator('[name="email"]')).toBeVisible();
   await look("asking for a shop: reaching it and paying");
   await visitor.getByRole("button", { name: "跳过" }).click();

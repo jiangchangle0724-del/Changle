@@ -6,6 +6,7 @@
 // about it, how to reach it and pay it, its permit, and whether the home shows it. Its address, who
 // runs it and whether it's taking orders stay the site owner's to change. Its helpers (店员账号:
 // src/engine/helpers.ts) are its own people's to add and take out, each at once, under the form.
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { HelpersPage, MyShopPage, ShopCard } from "../../api";
 import { BASE } from "../../base";
@@ -20,7 +21,7 @@ import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "..
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, getHelpers, getMy, getMyShop, moveHelper, photoUrl, saveMyShop } from "../api";
 import { t, type Key } from "../i18n";
-import { Announce, brandStyle, IconBack, IconCheck, kindWord, Sheet, Toast, svg, Skeleton, useLang, useTitle } from "./common";
+import { Announce, brandStyle, IconBack, IconCheck, kindWord, payLabels, permitLabels, Sheet, Toast, svg, Skeleton, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
@@ -94,8 +95,33 @@ const COLOR_WORDS: Record<Color, Key> = { amber: "colorAmber", coral: "colorCora
 const FONT_WORDS: Record<ShopLook["font"], Key> = { sans: "fontSans", serif: "fontSerif" };
 const PART_WORDS: Record<Part, Key> = { goods: "shopGoods", buys: "shopBuys", about: "shopAbout", gallery: "shopGallery", hours: "shopHours", contact: "shopReach" };
 
+/** Native named disclosures keep a single panel open, including the separately saved helpers. */
+function ShopSection({ title, caption, first, children }: { title: Key; caption: string; first?: boolean; children: ComponentChildren }) {
+  return (
+    <details
+      class="shop-section"
+      name="shop-settings"
+      id={title}
+      open={first}
+      onToggle={(event) => {
+        const section = event.currentTarget;
+        if (section.open && section.firstElementChild === document.activeElement && section.getBoundingClientRect().top < 0) section.scrollIntoView();
+      }}
+    >
+      <summary>
+        <span>
+          <strong>{t(title)}</strong>
+          <span class="hint">{caption}</span>
+        </span>
+        {svg(20, <path d="M6.5 9.5L12 15l5.5-5.5" />)}
+      </summary>
+      <div class="stack">{children}</div>
+    </details>
+  );
+}
+
 export function ShopEdit({ slug }: { slug: string }) {
-  useLang();
+  const lang = useLang();
   const helpersOnly = new URLSearchParams(location.search).get("helpers") === "1";
   const title = t(helpersOnly ? "rightPeople" : "shopEditTitle");
   useTitle(title);
@@ -124,6 +150,8 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const dirty = useRef(false);
+  const revision = useRef(0);
+  const [unsaved, setUnsaved] = useState(false);
   const retry = () => {
     setTrouble(null);
     load();
@@ -159,28 +187,41 @@ export function ShopEdit({ slug }: { slug: string }) {
     if ("shop" in page) fill(page);
   }, [page]);
 
+  function invalid(title: Key, message: string) {
+    const section = document.getElementById(title);
+    if (section instanceof HTMLDetailsElement) {
+      section.open = true;
+      section.scrollIntoView();
+    }
+    setSaid(message);
+  }
+
   async function save() {
-    if (!typed) return;
-    if (!typed.name.trim()) return setSaid(t("editErrName"));
-    if (look.email.trim() && !readEmail(look.email)) return setSaid(t("signInErrEmail"));
+    if (!typed || !unsaved || busy) return;
+    const saving = revision.current;
+    if (!typed.name.trim()) return invalid("lookWords", t("editErrName"));
+    if (look.email.trim() && !readEmail(look.email)) return invalid("lookWords", t("signInErrEmail"));
     const pays = paymentOf(typed);
-    if (typeof pays === "string") return setSaid(payProblem(pays));
-    if (!typed.vouch && needsVouch(typed, original)) return setSaid(t("shopErrVouch"));
+    if (typeof pays === "string") return invalid("shopPayPermits", payProblem(pays));
+    if (!typed.vouch && needsVouch(typed, original)) return invalid("shopPayPermits", t("shopErrVouch"));
     const terms = stampsOf(stamps);
-    if (terms === "bad") return setSaid(t("stampErr"));
+    if (terms === "bad") return invalid("shopRewards", t("stampErr"));
     const reward = inviteOf(invite);
-    if (reward === "bad") return setSaid(t("inviteErr"));
+    if (reward === "bad") return invalid("shopRewards", t("inviteErr"));
     const hung = noticeOf(notice);
-    if (hung === "bad") return setSaid(t("shopNoticeErr"));
+    if (hung === "bad") return invalid("shopAnnouncements", t("shopNoticeErr"));
     dirty.current = true;
     setBusy(true);
     setSaid(null);
     try {
       const words = { ...typed, demo, pays, permits: { kinds: typed.permits, at: 0 } };
       const saved = await saveMyShop(slug, words, look, listed, summary, terms, reward, hung);
-      fill(saved);
-      setHelpers(saved.helpers);
-      setSaid(t("shopSaved"));
+      // Don't replace edits made while this save was in flight.
+      if (saving === revision.current) {
+        fill(saved);
+        setUnsaved(false);
+        setSaid(t("shopSaved"));
+      }
     } catch (e) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
@@ -191,6 +232,8 @@ export function ShopEdit({ slug }: { slug: string }) {
     setBusy(false);
   }
   const changed = () => {
+    revision.current++;
+    setUnsaved(true);
     dirty.current = true;
     setSaid(null);
   };
@@ -216,7 +259,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   const listedParts = [...look.parts, ...PARTS.filter((part) => !look.parts.includes(part))];
 
   return (
-    <div class="page page-grouped">
+    <div class={unsaved ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
         <a class="bar-back" href={`${BASE}/my`}>
           <IconBack />
@@ -247,255 +290,279 @@ export function ShopEdit({ slug }: { slug: string }) {
             void save();
           }}
         >
-          {/* the top of its page as it is now */}
-          <div class={`preview ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}`} style={brandStyle(look.color)} aria-label={t("lookPreview")} role="img">
-            <span class="preview-cover">{look.cover ? <img src={photoUrl(look.cover, false)} alt="" /> : <span class="store-blank" />}</span>
-            <span class="preview-body">
-              <span class="shop-logo">{look.logo ? <img src={photoUrl(look.logo, true)} alt="" /> : ([...typed.name.trim()][0] ?? "")}</span>
-              <strong class="preview-name">{typed.name}</strong>
-              {typed.tagline && <span class="preview-line">{typed.tagline}</span>}
-              <span class="shop-kind-chip">{kindWord(typed.kind)}</span>
-            </span>
-          </div>
-
-          {/* 店铺公告: first, as the thing changed most often */}
-          <NoticePanel
-            typed={notice}
-            onChange={(more) => {
-              setNotice({ ...notice, ...more });
-              changed();
-            }}
-          />
-
-          <section class="panel">
-            <h2 class="panel-title">{t("lookTheme")}</h2>
-            <div class="picks" role="radiogroup" aria-label={t("lookTheme")}>
-              {THEMES.map((theme) => (
-                <label key={theme} class={look.theme === theme ? "pick pick-on" : "pick"}>
-                  <input type="radio" name="theme" value={theme} checked={look.theme === theme} onChange={() => dress({ theme })} />
-                  <span class={theme === "warm" ? "pick-art theme-warm" : theme === "bold" ? "pick-art theme-bold" : "pick-art theme-clean"} style={brandStyle(look.color)} aria-hidden="true">
-                    <span class="pick-band" />
-                    <span class="pick-dot" />
-                    <span class="pick-line" />
-                    <span class="pick-line pick-line-short" />
-                  </span>
-                  {t(THEME_WORDS[theme])}
-                </label>
-              ))}
+          <ShopSection title="shopFront" caption={[t(THEME_WORDS[look.theme]), t(COLOR_WORDS[look.color]), look.cover && t("shopHasCover")].filter(Boolean).join(" · ")} first>
+            {/* the top of its page as it is now */}
+            <div class={`preview ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}`} style={brandStyle(look.color)} aria-label={t("lookPreview")} role="img">
+              <span class="preview-cover">{look.cover ? <img src={photoUrl(look.cover, false)} alt="" /> : <span class="store-blank" />}</span>
+              <span class="preview-body">
+                <span class="shop-logo">{look.logo ? <img src={photoUrl(look.logo, true)} alt="" /> : ([...typed.name.trim()][0] ?? "")}</span>
+                <strong class="preview-name">{typed.name}</strong>
+                {typed.tagline && <span class="preview-line">{typed.tagline}</span>}
+              </span>
             </div>
-          </section>
 
-          <section class="panel">
-            <h2 class="panel-title">{t("lookColor")}</h2>
-            <div class="swatches" role="radiogroup" aria-label={t("lookColor")}>
-              {COLORS.map((color) => (
-                <label key={color} class={look.color === color ? "swatch swatch-on" : "swatch"} style={brandStyle(color)}>
-                  <input type="radio" name="color" value={color} checked={look.color === color} aria-label={t(COLOR_WORDS[color])} onChange={() => dress({ color })} />
-                  {look.color === color && <IconCheck size={18} />}
-                </label>
-              ))}
-            </div>
-          </section>
-
-          <section class="panel">
-            <h2 class="panel-title">{t("lookFont")}</h2>
-            <div class="picks picks-two" role="radiogroup" aria-label={t("lookFont")}>
-              {FONTS.map((font) => (
-                <label key={font} class={look.font === font ? "pick pick-on" : "pick"}>
-                  <input type="radio" name="font" value={font} checked={look.font === font} onChange={() => dress({ font })} />
-                  <span class={font === "serif" ? "pick-type font-serif" : "pick-type"} aria-hidden="true">
-                    {typed.name.trim() ? [...typed.name.trim()].slice(0, 4).join("") : t("brand")} Aa
-                  </span>
-                  {t(FONT_WORDS[font])}
-                </label>
-              ))}
-            </div>
-          </section>
-
-          <section class="panel stack">
-            <PhotoField slug={slug} photo={look.cover} onChange={(cover) => dress({ cover })} label="lookCover" name="cover" wide />
-            <p class="hint">{t("lookCoverHint")}</p>
-            <PhotoField slug={slug} photo={look.logo} onChange={(logo) => dress({ logo })} label="lookLogo" name="logo" />
-            <label class="field">
-              <span class="field-label">{t("lookTagline")}</span>
-              <input type="text" name="tagline" maxLength={60} autocomplete="off" value={typed.tagline} onInput={(event) => set({ tagline: event.currentTarget.value })} />
-              <span class="hint">{t("lookTaglineHint")}</span>
-            </label>
-          </section>
-
-          <section class="panel">
-            <h2 class="panel-title">{t("lookParts")}</h2>
-            <p class="hint">{t("lookPartsHint")}</p>
-            <ul class="parts">
-              {listedParts.map((part) => {
-                const on = look.parts.includes(part);
-                const at = look.parts.indexOf(part);
-                return (
-                  <li key={part} class={on ? "part" : "part part-off"}>
-                    <label class="choice choice-tick part-pick">
-                      <input type="checkbox" name={`part-${part}`} checked={on} onChange={() => toggle(part)} />
-                      <span class="tick" aria-hidden="true">
-                        <IconCheck size={14} />
-                      </span>
-                      <span class="choice-what">{t(PART_WORDS[part])}</span>
-                    </label>
-                    <button type="button" class="icon-btn" aria-label={t("lookPartUp", { part: t(PART_WORDS[part]) })} disabled={!on || at === 0} onClick={() => move(part, -1)}>
-                      {svg(20, <path d="M6.5 14.5L12 9l5.5 5.5" />)}
-                    </button>
-                    <button type="button" class="icon-btn" aria-label={t("lookPartDown", { part: t(PART_WORDS[part]) })} disabled={!on || at === look.parts.length - 1} onClick={() => move(part, 1)}>
-                      {svg(20, <path d="M6.5 9.5L12 15l5.5-5.5" />)}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          <Gallery slug={slug} photos={look.gallery} onChange={(gallery) => dress({ gallery })} />
-
-          <section class="panel stack">
-            <label class="field">
-              <span class="field-label">{t("shopHours")}</span>
-              <textarea name="hours" rows={2} maxLength={HOURS_MAX} value={look.hours} onInput={(event) => dress({ hours: event.currentTarget.value })} />
-              <span class="hint">{t("lookHoursHint")}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{t("lookWechat")}</span>
-              <input type="text" name="wechat" maxLength={40} autocomplete="off" autocapitalize="off" value={look.wechat} onInput={(event) => dress({ wechat: event.currentTarget.value })} />
-            </label>
-            <label class="field">
-              <span class="field-label">{t("lookInstagram")}</span>
-              <input type="text" name="instagram" maxLength={60} autocomplete="off" autocapitalize="off" value={look.instagram} onInput={(event) => dress({ instagram: event.currentTarget.value })} />
-            </label>
-            <label class="field">
-              <span class="field-label">{t("lookPhone")}</span>
-              <input type="tel" name="phone" maxLength={20} autocomplete="off" value={look.phone} onInput={(event) => dress({ phone: event.currentTarget.value })} />
-            </label>
-            <label class="field">
-              <span class="field-label">{t("lookEmail")}</span>
-              <input type="email" name="email" maxLength={80} autocomplete="off" value={look.email} onInput={(event) => dress({ email: event.currentTarget.value })} />
-              <span class="hint">{t("lookReachHint")}</span>
-            </label>
-          </section>
-
-          <section class="panel stack">
-            <h2 class="panel-title">{t("lookWords")}</h2>
-            <label class="field">
-              <span class="field-label">{t("ownerName")}</span>
-              <input type="text" name="shopname" maxLength={40} autocomplete="off" value={typed.name} onInput={(event) => set({ name: event.currentTarget.value })} />
-            </label>
-            <label class="field">
-              <span class="field-label">{t("ownerKind")}</span>
-              <select name="kind" value={typed.kind} onChange={(event) => set({ kind: event.currentTarget.value as ShopKind })}>
-                {SHOP_KINDS.map((each) => (
-                  <option key={each} value={each}>
-                    {kindWord(each)}
-                  </option>
+            <section class="panel">
+              <h2 class="panel-title">{t("lookTheme")}</h2>
+              <div class="picks" role="radiogroup" aria-label={t("lookTheme")}>
+                {THEMES.map((theme) => (
+                  <label key={theme} class={look.theme === theme ? "pick pick-on" : "pick"}>
+                    <input type="radio" name="theme" value={theme} checked={look.theme === theme} onChange={() => dress({ theme })} />
+                    <span class={theme === "warm" ? "pick-art theme-warm" : theme === "bold" ? "pick-art theme-bold" : "pick-art theme-clean"} style={brandStyle(look.color)} aria-hidden="true">
+                      <span class="pick-band" />
+                      <span class="pick-dot" />
+                      <span class="pick-line" />
+                      <span class="pick-line pick-line-short" />
+                    </span>
+                    {t(THEME_WORDS[theme])}
+                  </label>
                 ))}
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label">{t("ownerAbout")}</span>
-              <textarea name="about" rows={3} maxLength={600} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
-            </label>
-            {original?.contact && (
-              <label class="field">
-                <span class="field-label">{t("ownerContactOld")}</span>
-                <textarea name="contact" rows={2} maxLength={300} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
-                <span class="hint">{t("ownerContactOldHint")}</span>
-              </label>
-            )}
-            <PayFields typed={typed} onChange={set} />
-            <PermitFields typed={typed} onChange={set} required={needsVouch(typed, original)} />
-            <label class="choice choice-tick">
-              <input
-                type="checkbox"
-                name="listed"
-                checked={listed}
-                onChange={(event) => {
-                  setListed(event.currentTarget.checked);
-                  changed();
-                }}
-              />
-              <span class="tick" aria-hidden="true">
-                <IconCheck size={14} />
-              </span>
-              <span class="choice-what">
-                {t("shopListed")}
-                <span class="hint">{t("shopListedHint")}</span>
-              </span>
-            </label>
-            {owner && (
+              </div>
+            </section>
+
+            <section class="panel">
+              <h2 class="panel-title">{t("lookColor")}</h2>
+              <div class="swatches" role="radiogroup" aria-label={t("lookColor")}>
+                {COLORS.map((color) => (
+                  <label key={color} class={look.color === color ? "swatch swatch-on" : "swatch"} style={brandStyle(color)}>
+                    <input type="radio" name="color" value={color} checked={look.color === color} aria-label={t(COLOR_WORDS[color])} onChange={() => dress({ color })} />
+                    {look.color === color && <IconCheck size={18} />}
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <section class="panel">
+              <h2 class="panel-title">{t("lookFont")}</h2>
+              <div class="picks picks-two" role="radiogroup" aria-label={t("lookFont")}>
+                {FONTS.map((font) => (
+                  <label key={font} class={look.font === font ? "pick pick-on" : "pick"}>
+                    <input type="radio" name="font" value={font} checked={look.font === font} onChange={() => dress({ font })} />
+                    <span class={font === "serif" ? "pick-type font-serif" : "pick-type"} aria-hidden="true">
+                      {typed.name.trim() ? [...typed.name.trim()].slice(0, 4).join("") : t("brand")} Aa
+                    </span>
+                    {t(FONT_WORDS[font])}
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <section class="panel stack">
+              <PhotoField slug={slug} photo={look.cover} onChange={(cover) => dress({ cover })} label="lookCover" name="cover" wide />
+              <p class="hint">{t("lookCoverHint")}</p>
+              <PhotoField slug={slug} photo={look.logo} onChange={(logo) => dress({ logo })} label="lookLogo" name="logo" />
+            </section>
+
+            <section class="panel">
+              <h2 class="panel-title">{t("lookParts")}</h2>
+              <p class="hint">{t("lookPartsHint")}</p>
+              <ul class="parts">
+                {listedParts.map((part) => {
+                  const on = look.parts.includes(part);
+                  const at = look.parts.indexOf(part);
+                  return (
+                    <li key={part} class={on ? "part" : "part part-off"}>
+                      <label class="choice choice-tick part-pick">
+                        <input type="checkbox" name={`part-${part}`} checked={on} onChange={() => toggle(part)} />
+                        <span class="tick" aria-hidden="true">
+                          <IconCheck size={14} />
+                        </span>
+                        <span class="choice-what">{t(PART_WORDS[part])}</span>
+                      </label>
+                      <button type="button" class="icon-btn" aria-label={t("lookPartUp", { part: t(PART_WORDS[part]) })} disabled={!on || at === 0} onClick={() => move(part, -1)}>
+                        {svg(20, <path d="M6.5 14.5L12 9l5.5 5.5" />)}
+                      </button>
+                      <button type="button" class="icon-btn" aria-label={t("lookPartDown", { part: t(PART_WORDS[part]) })} disabled={!on || at === look.parts.length - 1} onClick={() => move(part, 1)}>
+                        {svg(20, <path d="M6.5 9.5L12 15l5.5-5.5" />)}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            <Gallery slug={slug} photos={look.gallery} onChange={(gallery) => dress({ gallery })} />
+
+            <section class="panel stack">
               <label class="choice choice-tick">
                 <input
                   type="checkbox"
-                  name="demo"
-                  checked={demo}
+                  name="listed"
+                  checked={listed}
                   onChange={(event) => {
-                    setDemo(event.currentTarget.checked);
-                    setSaid(null);
+                    setListed(event.currentTarget.checked);
+                    changed();
                   }}
                 />
                 <span class="tick" aria-hidden="true">
                   <IconCheck size={14} />
                 </span>
                 <span class="choice-what">
-                  {t("demoTick")}
-                  <span class="hint">{t("demoTickHint")}</span>
+                  {t("shopListed")}
+                  <span class="hint">{t("shopListedHint")}</span>
                 </span>
               </label>
-            )}
-            <label class="choice choice-tick">
-              <input
-                type="checkbox"
-                name="summary"
-                checked={summary}
-                onChange={(event) => {
-                  setSummary(event.currentTarget.checked);
-                  changed();
-                }}
-              />
-              <span class="tick" aria-hidden="true">
-                <IconCheck size={14} />
-              </span>
-              <span class="choice-what">
-                {t("shopSummary")}
-                <span class="hint">{t("shopSummaryHint")}</span>
-              </span>
-            </label>
-            <p class="hint">{t("shopEditNote")}</p>
-          </section>
+              {owner && (
+                <label class="choice choice-tick">
+                  <input
+                    type="checkbox"
+                    name="demo"
+                    checked={demo}
+                    onChange={(event) => {
+                      setDemo(event.currentTarget.checked);
+                      changed();
+                    }}
+                  />
+                  <span class="tick" aria-hidden="true">
+                    <IconCheck size={14} />
+                  </span>
+                  <span class="choice-what">
+                    {t("demoTick")}
+                    <span class="hint">{t("demoTickHint")}</span>
+                  </span>
+                </label>
+              )}
+              <p class="hint">{t("shopEditNote")}</p>
+            </section>
+          </ShopSection>
 
-          <StampsPanel
-            name={typed.name}
-            typed={stamps}
-            onChange={(more) => {
-              setStamps({ ...stamps, ...more });
-              changed();
-            }}
-          />
+          <ShopSection title="lookWords" caption={[typed.name, kindWord(typed.kind)].filter(Boolean).join(" · ")}>
+            <section class="panel stack">
+              <label class="field">
+                <span class="field-label">{t("ownerName")}</span>
+                <input type="text" name="shopname" maxLength={40} autocomplete="off" value={typed.name} onInput={(event) => set({ name: event.currentTarget.value })} />
+              </label>
+              <label class="field">
+                <span class="field-label">{t("ownerKind")}</span>
+                <select name="kind" value={typed.kind} onChange={(event) => set({ kind: event.currentTarget.value as ShopKind })}>
+                  {SHOP_KINDS.map((each) => (
+                    <option key={each} value={each}>
+                      {kindWord(each)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">{t("lookTagline")}</span>
+                <input type="text" name="tagline" maxLength={60} autocomplete="off" value={typed.tagline} onInput={(event) => set({ tagline: event.currentTarget.value })} />
+                <span class="hint">{t("lookTaglineHint")}</span>
+              </label>
+              <label class="field">
+                <span class="field-label">{t("ownerAbout")}</span>
+                <textarea name="about" rows={3} maxLength={600} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
+              </label>
+              {original?.contact && (
+                <label class="field">
+                  <span class="field-label">{t("ownerContactOld")}</span>
+                  <textarea name="contact" rows={2} maxLength={300} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
+                  <span class="hint">{t("ownerContactOldHint")}</span>
+                </label>
+              )}
+              <label class="field">
+                <span class="field-label">{t("shopHours")}</span>
+                <textarea name="hours" rows={2} maxLength={HOURS_MAX} value={look.hours} onInput={(event) => dress({ hours: event.currentTarget.value })} />
+                <span class="hint">{t("lookHoursHint")}</span>
+              </label>
+              <label class="field">
+                <span class="field-label">{t("lookWechat")}</span>
+                <input type="text" name="wechat" maxLength={40} autocomplete="off" autocapitalize="off" value={look.wechat} onInput={(event) => dress({ wechat: event.currentTarget.value })} />
+              </label>
+              <label class="field">
+                <span class="field-label">{t("lookInstagram")}</span>
+                <input type="text" name="instagram" maxLength={60} autocomplete="off" autocapitalize="off" value={look.instagram} onInput={(event) => dress({ instagram: event.currentTarget.value })} />
+              </label>
+              <label class="field">
+                <span class="field-label">{t("lookPhone")}</span>
+                <input type="tel" name="phone" maxLength={20} autocomplete="off" value={look.phone} onInput={(event) => dress({ phone: event.currentTarget.value })} />
+              </label>
+              <label class="field">
+                <span class="field-label">{t("lookEmail")}</span>
+                <input type="email" name="email" maxLength={80} autocomplete="off" value={look.email} onInput={(event) => dress({ email: event.currentTarget.value })} />
+                <span class="hint">{t("lookReachHint")}</span>
+              </label>
+            </section>
+          </ShopSection>
 
-          <InviteGiftPanel
-            slug={slug}
-            name={typed.name}
-            typed={invite}
-            onChange={(more) => {
-              setInvite({ ...invite, ...more });
-              changed();
-            }}
-          />
+          <ShopSection title="shopPayPermits" caption={[...typed.pays.ways.map((way) => t(payLabels[way])), ...typed.permits.map((kind) => t(permitLabels[kind]))].join(lang === "zh" ? "、" : ", ") || typed.pay || typed.permit || t("shopUnset")}>
+            <section class="panel stack">
+              <PayFields typed={typed} onChange={set} />
+              <PermitFields typed={typed} onChange={set} required={needsVouch(typed, original)} />
+            </section>
+          </ShopSection>
 
-          <Toast text={said} />
-          <button type="submit" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy}>
-            {t("editSave")}
-          </button>
-          <a class="btn btn-quiet btn-block" href={`${BASE}/s/${slug}`}>
-            {t("shopViewPublic")}
-          </a>
+          <ShopSection title="shopRewards" caption={[stamps.on && t("shopStamps"), invite.on && t("shopInvite")].filter(Boolean).join(" · ") || t("shopOff")}>
+            <StampsPanel
+              name={typed.name}
+              typed={stamps}
+              onChange={(more) => {
+                setStamps({ ...stamps, ...more });
+                changed();
+              }}
+            />
+
+            <InviteGiftPanel
+              slug={slug}
+              name={typed.name}
+              typed={invite}
+              onChange={(more) => {
+                setInvite({ ...invite, ...more });
+                changed();
+              }}
+            />
+          </ShopSection>
+
+          <ShopSection title="shopAnnouncements" caption={notice.on ? notice.text.trim() || t("shopOn") : t("shopOff")}>
+            <NoticePanel
+              typed={notice}
+              onChange={(more) => {
+                setNotice({ ...notice, ...more });
+                changed();
+              }}
+            />
+          </ShopSection>
+
+          <ShopSection title="shopDaily" caption={t(summary ? "shopOn" : "shopOff")}>
+            <section class="panel stack">
+              <label class="choice choice-tick">
+                <input
+                  type="checkbox"
+                  name="summary"
+                  checked={summary}
+                  onChange={(event) => {
+                    setSummary(event.currentTarget.checked);
+                    changed();
+                  }}
+                />
+                <span class="tick" aria-hidden="true">
+                  <IconCheck size={14} />
+                </span>
+                <span class="choice-what">
+                  {t("shopSummary")}
+                  <span class="hint">{t("shopSummaryHint")}</span>
+                </span>
+              </label>
+            </section>
+          </ShopSection>
+
+          <Toast text={said} action={!unsaved ? t("shopView") : undefined} onAction={() => location.assign(`${BASE}/s/${slug}`)} />
+          {unsaved && (
+            <div class="dock shop-save">
+              <button type="submit" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy}>
+                {t("editSave")}
+              </button>
+            </div>
+          )}
         </form>
       )}
-      {/* 店员账号: under the form, kept by itself */}
-      {helpers && !trouble && <HelpersPanel slug={slug} helpers={helpers} onChange={(next) => { dirty.current = true; setHelpers(next); }} />}
+      {helpers && !trouble && (
+        <ShopSection title="helpersTitle" caption={String(helpers.length)} first={helpersOnly}>
+          <HelpersPanel slug={slug} helpers={helpers} onChange={(next) => { dirty.current = true; setHelpers(next); }} />
+        </ShopSection>
+      )}
+      {typed && !trouble && (
+        <a class="btn btn-quiet btn-block" href={`${BASE}/s/${slug}`}>
+          {t("shopViewPublic")}
+        </a>
+      )}
     </div>
   );
 }
