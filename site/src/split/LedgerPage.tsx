@@ -131,6 +131,15 @@ export function LedgerPage({ id }: { id: string }) {
   // left it. (An expense just recorded then comes into sight from there: ExpenseList's landing.)
   const covered = !!entry || reviewing || !!receipts;
   const left = useRef<Record<View, number>>({ list: 0, settle: 0 });
+  // (the browser's own putting back of the page, as the entry 记一笔 made in the history comes off,
+  // would undo an expense just recorded coming into sight: while a ledger is open, it says itself)
+  useLayoutEffect(() => {
+    const was = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => {
+      history.scrollRestoration = was;
+    };
+  }, []);
   // (both before paint: the scroll a shorter page makes as it comes is never taken for where it was left)
   useLayoutEffect(() => {
     if (covered) return;

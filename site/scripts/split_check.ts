@@ -1533,27 +1533,35 @@ async function photoView(pa: Page) {
   ok(fromEdge?.[2] === true && fromMiddle?.[2] === false && touched.filter((h) => h[0] === "end").every((h) => h[1] === true), `a swipe from the screen's edge is the viewer's (${JSON.stringify(fromEdge)}), one from the middle is not held (${JSON.stringify(fromMiddle)}), and a touch's end never leaves the page a double tap`);
 
   // turned (the frame resized) while a photo is on its way out: it still goes, and the next one answers
+  // (the second is a PDF: from it to the third, a photo)
+  await drag(0, [cx + 100, cy], [cx - 60, cy], 3, 16);
+  await f.up(0);
+  await nap(900);
   await drag(0, [cx + 100, cy], [cx - 60, cy], 3, 16);
   await f.up(0);
   await nap(40);
   await pa.setViewportSize({ width: 390, height: 600 });
   await nap(900);
   const turned = await said();
-  await tap(cx, cy - 40);
+  const shorter = (await pa.locator(".split-view-frame").boundingBox())!;
+  const [sx, sy] = [shorter.x + shorter.width / 2, shorter.y + shorter.height / 2];
+  await tap(sx, sy);
   await nap(80);
-  await tap(cx, cy - 40);
+  await tap(sx, sy);
   await nap(900);
   const answers = await view();
+  await tap(sx, sy);
+  await nap(80);
+  await tap(sx, sy);
+  await nap(900);
   await pa.setViewportSize({ width: 390, height: 664 });
   await nap(400);
-  await tap(cx, cy);
-  await nap(80);
-  await tap(cx, cy);
-  await nap(900);
-  ok(turned === "2 / 10" && answers.s > 2, `the screen changed size as a photo went: the next one came (${turned}) and answers two taps (${answers.s.toFixed(2)})`);
-  await drag(0, [cx - 100, cy], [cx + 60, cy], 3, 16);
-  await f.up(0);
-  await nap(900);
+  ok(turned === "3 / 10" && answers.s > 2, `the screen changed size as a photo went: the next one came (${turned}) and answers two taps (${answers.s.toFixed(2)})`);
+  for (let i = 0; i < 2; i++) {
+    await drag(0, [cx - 100, cy], [cx + 60, cy], 3, 16);
+    await f.up(0);
+    await nap(900);
+  }
 
   // down: it closes; the sheet under it never moved; the focus is on its tile
   await drag(0, [cx, cy - 100], [cx, cy + 150], 6, 16);
@@ -1581,9 +1589,11 @@ async function photoView(pa: Page) {
   await pa.locator("dialog[open] .split-photo-tile").first().click();
   await pa.locator(".split-view img").waitFor();
   await nap(400);
-  await tap(cx, cy);
+  const fr2 = (await pa.locator(".split-view-frame").boundingBox())!;
+  const [rx, ry] = [fr2.x + fr2.width / 2, fr2.y + fr2.height / 2];
+  await tap(rx, ry);
   await nap(80);
-  await tap(cx, cy);
+  await tap(rx, ry);
   await nap(40);
   ok(near((await view()).s, 2.5, 0.01), `with less motion, two taps: zoomed at once (${(await view()).s.toFixed(2)})`);
   await pa.keyboard.press("Escape");
@@ -6277,8 +6287,9 @@ async function placing() {
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   await nap(600);
-  const landed = (await pa.evaluate(`(() => { const r = document.querySelector(".split-rows .is-landing, .split-rows li:first-child")?.getBoundingClientRect(); return r ? r.top >= 0 && r.bottom <= innerHeight : false; })()`)) as boolean;
-  ok(landed, `an expense recorded from down there still comes into sight (${await y()})`);
+  const box = await pa.locator("button.split-row", { hasText: "77" }).boundingBox();
+  const tall = (await pa.evaluate("innerHeight")) as number;
+  ok(!!box && box.y >= 0 && box.y + box.height <= tall, `an expense recorded from down there is in sight where it lands (${box ? Math.round(box.y) : "none"} of ${tall}, the page at ${await y()})`);
   await a.close();
 }
 
