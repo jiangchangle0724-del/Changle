@@ -15,11 +15,11 @@ import type { StampTerms } from "../../engine/stamps";
 import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
 import type { InviteTerms } from "../../engine/invite";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
-import { HELPERS_MAX, type Helper } from "../../engine/helpers";
+import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, getMyShop, moveHelper, photoUrl, saveMyShop, session } from "../api";
+import { ApiFail, getHelpers, getMyShop, moveHelper, photoUrl, saveMyShop, session } from "../api";
 import { t, type Key } from "../i18n";
-import { Announce, brandStyle, IconBack, IconCheck, kindWord, svg, useLang, useTitle } from "./common";
+import { Announce, brandStyle, IconBack, IconCheck, kindWord, Sheet, Toast, svg, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
@@ -91,7 +91,9 @@ const PART_WORDS: Record<Part, Key> = { goods: "shopGoods", buys: "shopBuys", ab
 
 export function ShopEdit({ slug }: { slug: string }) {
   useLang();
-  useTitle(t("shopEditTitle"));
+  const helpersOnly = new URLSearchParams(location.search).get("helpers") === "1";
+  const title = t(helpersOnly ? "rightPeople" : "shopEditTitle");
+  useTitle(title);
   const [typed, setTyped] = useState<Words | null>(null);
   const [look, setLook] = useState<ShopLook>(LOOK);
   const [listed, setListed] = useState(true);
@@ -104,7 +106,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   // 店铺公告: the line hung at the top of its page
   const [notice, setNotice] = useState<NoticeTyped>(() => noticeTyped(null));
   // 店员账号: the accounts that help at it
-  const [helpers, setHelpers] = useState<Helper[]>([]);
+  const [helpers, setHelpers] = useState<Helper[]>();
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -113,6 +115,12 @@ export function ShopEdit({ slug }: { slug: string }) {
   async function load() {
     if (!session()) return setTrouble("signin");
     try {
+      if (helpersOnly) {
+        setHelpers((await getHelpers(slug)).helpers);
+        loaded.current = true;
+        setTrouble(null);
+        return;
+      }
       const mine = await getMyShop(slug);
       setTyped(wordsOf(mine.shop));
       setLook(mine.shop.look);
@@ -154,6 +162,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       setStamps(stampsTyped(saved.stamps));
       setInvite(inviteTyped(saved.invite ?? null));
       setNotice(noticeTyped(saved.notice ?? null));
+      setHelpers(saved.helpers);
       setSaid({ ok: true, text: t("shopSaved") });
     } catch (e) {
       const why = troubleOf(e);
@@ -193,8 +202,8 @@ export function ShopEdit({ slug }: { slug: string }) {
         </a>
       </header>
       <section class="hero">
-        <h1>{t("shopEditTitle")}</h1>
-        <p>{t("lookLead")}</p>
+        <h1>{title}</h1>
+        {!helpersOnly && <p>{t("lookLead")}</p>}
       </section>
       {trouble === "forbidden" || trouble === "notfound" ? (
         <div class="empty">
@@ -205,7 +214,7 @@ export function ShopEdit({ slug }: { slug: string }) {
         </div>
       ) : trouble ? (
         <TroublePanel trouble={trouble} onRetry={() => void load()} />
-      ) : !typed ? (
+      ) : helpersOnly && helpers ? null : !typed ? (
         <p class="loading">{t("loading")}</p>
       ) : (
         <form
@@ -447,7 +456,7 @@ export function ShopEdit({ slug }: { slug: string }) {
         </form>
       )}
       {/* 店员账号: under the form, kept by itself */}
-      {typed && !trouble && <HelpersPanel slug={slug} helpers={helpers} onChange={setHelpers} />}
+      {helpers && !trouble && <HelpersPanel slug={slug} helpers={helpers} onChange={setHelpers} />}
     </div>
   );
 }
@@ -461,12 +470,27 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
-  async function move(what: "add" | "remove", who: string) {
+  const [manager, setManager] = useState(false);
+  const [editing, setEditing] = useState<Helper | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  async function move(what: "add" | "remove" | "rights", who: string, rights?: readonly Right[]) {
     setBusy(true);
     setSaid(null);
     try {
-      onChange((await moveHelper(slug, what, who)).helpers);
-      if (what === "add") setEmail("");
+      const next = what === "add" ? (manager ? MANAGER : CLERK) : rights;
+      onChange((await moveHelper(slug, what, who, next)).helpers);
+      if (what === "add") {
+        setEmail("");
+        setManager(false);
+      } else if (what === "rights") {
+        setEditing(null);
+        setToast(t("rightsSaved"));
+      }
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setSaid(why === "email" ? t("helperErrEmail") : why === "helper" ? t("helperErrOwn") : why === "helpers" ? t("helperErrMany", { n: HELPERS_MAX }) : t(why === "network" ? "netDown" : "failed"));
@@ -478,13 +502,28 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
       <h2 class="panel-title" id="helpers-title">
         {t("helpersTitle")}
       </h2>
-      <p class="hint">{t("helpersLine")}</p>
+      <p class="hint">{t("helperRightsHint")}</p>
       <p class="helpers-see">{t("helpersSee")}</p>
       {helpers.length > 0 && (
         <ul class="helpers">
           {helpers.map((one) => (
             <li key={one.email}>
-              <span class="helper-email">{one.email}</span>
+              <span class="helper-email">
+                {one.email}
+                <br />
+                <span class="chip">{t(one.rights.length === MANAGER.length ? "presetManager" : one.rights.length === 1 && one.rights.includes("handle") ? "presetClerk" : "presetCustom")}</span>
+              </span>
+              <button
+                type="button"
+                class="btn btn-quiet btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setSaid(null);
+                  setEditing(one);
+                }}
+              >
+                {t("helperRights")}
+              </button>
               <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={t("helperRemoveOf", { email: one.email })} onClick={() => void move("remove", one.email)}>
                 {t("helperRemove")}
               </button>
@@ -518,17 +557,92 @@ function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Help
             />
             <span class="hint">{t("helpersHow")}</span>
           </label>
+          <fieldset class="choices">
+            <legend class="field-label">{t("helperRights")}</legend>
+            <div class="fields-two">
+              <label class="choice" title={t("helpersLine")}>
+                <input type="radio" name="helper-preset" value="clerk" checked={!manager} onChange={() => setManager(false)} />
+                <span class="choice-what">
+                  {t("presetClerk")}
+                  <span class="hint">{t("presetClerkHint")}</span>
+                </span>
+              </label>
+              <label class="choice">
+                <input type="radio" name="helper-preset" value="manager" checked={manager} onChange={() => setManager(true)} />
+                <span class="choice-what">
+                  {t("presetManager")}
+                  <span class="hint">{t("presetManagerHint")}</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
           <button type="button" class="btn btn-quiet btn-block" disabled={busy || !email.trim()} onClick={() => void move("add", email)}>
             {t("helperAdd")}
           </button>
         </>
       )}
-      {said && (
+      {editing ? (
+        <RightsSheet helper={editing} busy={busy} error={said} onClose={() => setEditing(null)} onSave={(rights) => void move("rights", editing.email, rights)} />
+      ) : said && (
         <p class="problem" role="alert">
           {said}
         </p>
       )}
+      <Toast text={toast} />
     </section>
+  );
+}
+
+const RIGHT_WORDS: Record<Right, [Key, Key]> = {
+  handle: ["rightHandle", "rightHandleHint"],
+  cancel: ["rightCancel", "rightCancelHint"],
+  goods: ["rightGoods", "rightGoodsHint"],
+  page: ["rightPage", "rightPageHint"],
+  customers: ["rightCustomers", "rightCustomersHint"],
+  talk: ["rightTalk", "rightTalkHint"],
+  numbers: ["rightNumbers", "rightNumbersHint"],
+  people: ["rightPeople", "rightPeopleHint"],
+};
+
+function RightsSheet({ helper, busy, error, onClose, onSave }: { helper: Helper; busy: boolean; error: string | null; onClose: () => void; onSave: (rights: readonly Right[]) => void }) {
+  const [rights, setRights] = useState<readonly Right[]>(helper.rights);
+  return (
+    <Sheet
+      title={t("helperRights")}
+      onClose={onClose}
+      footer={
+        <>
+          {error && <p class="problem" role="alert">{error}</p>}
+          <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => onSave(rights)}>
+            {t("rightsSave")}
+          </button>
+        </>
+      }
+    >
+      <p class="helper-email">{helper.email}</p>
+      <div class="fields-two">
+        <button type="button" class="btn btn-quiet" onClick={() => setRights(CLERK)}>{t("presetClerk")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => setRights(MANAGER)}>{t("presetManager")}</button>
+      </div>
+      <div class="choices">
+        {RIGHTS.map((right) => {
+          const [label, hint] = RIGHT_WORDS[right];
+          const checked = rights.includes(right);
+          return (
+            <label key={right} class="choice choice-tick">
+              <input type="checkbox" name={right} checked={checked} onChange={() => setRights(checked ? rights.filter((one) => one !== right) : [...rights, right])} />
+              <span class="tick" aria-hidden="true">
+                <IconCheck size={14} />
+              </span>
+              <span class="choice-what">
+                {t(label)}
+                <span class="hint">{t(hint)}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </Sheet>
   );
 }
 

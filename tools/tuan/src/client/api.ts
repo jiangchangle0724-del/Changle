@@ -7,6 +7,7 @@ import type { Announcement } from "../engine/announce";
 import type { InviteTerms } from "../engine/invite";
 import type { Issue, IssueAnswer, NewIssue } from "../engine/issue";
 import type { StampTerms } from "../engine/stamps";
+import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type BulkMove, type BulkMoved, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
@@ -544,8 +545,9 @@ export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => ask(`/ow
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => ask(`/my/shops/${slug}/report?by=${by}`, { signedIn: true });
 /** 收款对账: a shop's recent orders, to match the bank's notices against on this phone. */
 export const getMyPayments = (slug: string): Promise<PaymentsPage> => ask(`/my/shops/${slug}/payments`, { signedIn: true });
-/** 店员账号: add a helper by the email of their changle.ca account, or take one out; the shop's helpers after it. */
-export const moveHelper = (slug: string, what: "add" | "remove", email: string): Promise<HelpersPage> => ask(`/my/shops/${slug}/helpers`, { method: "POST", body: { do: what, email }, signedIn: true });
+/** 店员账号: helpers can be managed even without access to the rest of the shop's settings. */
+export const getHelpers = (slug: string): Promise<HelpersPage> => ask(`/my/shops/${slug}/helpers`, { signedIn: true });
+export const moveHelper = (slug: string, what: "add" | "remove" | "rights", email: string, rights?: readonly Right[]): Promise<HelpersPage> => ask(`/my/shops/${slug}/helpers`, { method: "POST", body: { do: what, email, rights }, signedIn: true });
 /** 顾客备注和标签: a customer's note and tags, kept (by their number's last ten digits). */
 export const noteCustomer = (slug: string, key: string, note: CustomerNote): Promise<CustomerNote> => ask(`/my/shops/${slug}/customers/${key}`, { method: "POST", body: note, signedIn: true });
 export const sendMyGifts = (slug: string, terms: GiftTerms): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { method: "POST", body: terms, signedIn: true });

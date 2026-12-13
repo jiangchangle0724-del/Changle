@@ -8,7 +8,7 @@ import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
-import type { Helper, HelperError, MemberRole } from "./engine/helpers";
+import type { Helper, HelperError, MemberRole, Right } from "./engine/helpers";
 import type { OfferError } from "./engine/offer";
 import type { RefusalCode } from "./engine/order";
 import type { ShopError } from "./engine/shop";
@@ -619,7 +619,7 @@ export interface MyShopPage {
   /** 店铺公告: the notice it hung, with its last day (one whose day has passed too, to hang again), or none */
   notice?: Announcement | null;
   /** 店员账号: its helpers, in the order they were added (src/engine/helpers.ts) */
-  helpers: Helper[];
+  helpers?: Helper[];
 }
 
 /** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */
@@ -751,6 +751,7 @@ export interface MyShop {
   status: ShopStatus;
   /** 店员账号: this account's part in it. A helper gets its group buys and what waits to be done, and nothing of how it's doing (its numbers, reviews and questions come empty). */
   role: MemberRole;
+  rights: readonly Right[];
   /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
   dressed: boolean;
   /** 卖出第一单: when its first order came in (null: none yet, a helper's view, or before this was kept) */
@@ -837,6 +838,7 @@ export interface MyOfferPage {
   reminders: number;
   /** 店员账号: this account's part in its shop (a helper confirms, marks paid and handed over, weighs and gives tracking numbers; the rest isn't theirs) */
   role: MemberRole;
+  rights: readonly Right[];
   summary: Summary;
   now: number;
 }

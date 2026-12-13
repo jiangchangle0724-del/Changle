@@ -59,7 +59,7 @@
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
 //   POST /tuan/api/my/shops/<slug>            change it: name, kind, a line under its name, about, contact, how to pay, permit, how its page is dressed, whether home shows it (not its address, who runs it, or whether it's live)
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
-//   POST /tuan/api/my/shops/<slug>/helpers    店员账号: add a helper by their account's email, or take one out ({ do: add | remove, email }; src/engine/helpers.ts)
+//   GET,POST /tuan/api/my/shops/<slug>/helpers 店员权限: list helpers, add, remove or change rights
 //   GET  /tuan/api/my/offers/<id>             every order in it, and the sheets (src/engine/summary.ts)
 //   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back; opennow: 定时开团, open one put up ahead now
 //   POST /tuan/api/my/offers/<id>/orders      订单批量操作: one move on many of its orders ({ do: confirm | paid | picked, codes })
@@ -102,8 +102,8 @@ import { cleanLine, cleanLines } from "../engine/text";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
-import { helperMay, helperShut, type MemberRole } from "../engine/helpers";
 import { readEvents } from "../engine/events";
+import { CLERK, RIGHTS, can, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
@@ -154,7 +154,7 @@ import {
   helpersOf,
   fullMembers,
   addHelper,
-  dropHelper,
+  changeHelper,
   goodsOf,
   homeStores,
   saleGoods,
@@ -548,7 +548,7 @@ const proofOf = (input: Record<string, unknown>): string | null => {
 async function myGifts(db: D1Database, who: Who, slug: string, now: number, shop?: Shop): Promise<Response> {
   const found = shop ?? (await shopBySlug(db, slug));
   if (!found) return refuse("notfound");
-  if (!(await runs(db, who, found.id))) return refuse("forbidden");
+  if (!(await may(db, who, found.id, "customers"))) return refuse("forbidden");
   const [buyers, batches, sends, invites] = await Promise.all([giftBuyers(db, found.id, now), giftBatches(db, found.id, GIFT_BATCHES_SHOWN), sendsSince(db, found.id, vancouverTime(vancouverDay(now), 0, 0)), inviteGiftsOf(db, found.id)]);
   return json({ buyers, batches, left: Math.max(0, GIFT_SENDS_A_DAY - sends), invites } satisfies GiftsPage);
 }
@@ -557,7 +557,7 @@ async function myGifts(db: D1Database, who: Who, slug: string, now: number, shop
 async function sendMyGifts(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
   if (shop.status !== "live") return refuse("forbidden");
   const terms = readGift(await body(req, REVIEW_BODY_MAX));
   if (terms === "bad") return refuse("gift");
@@ -578,7 +578,7 @@ const PAY_ORDERS_MAX = 3000;
 async function noteCustomer(req: Request, db: D1Database, who: Who, slug: string, key: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
   const note = readCustomerNote(await body(req, REVIEW_BODY_MAX));
   if (note === "bad") return refuse("bad");
   if (!(await isCustomer(db, shop.id, key))) return refuse("notfound");
@@ -593,7 +593,7 @@ const QUESTIONS_SHOWN = 100;
 async function myQuestions(db: D1Database, who: Who, slug: string): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "talk"))) return refuse("forbidden");
   return json({ questions: await shopQuestions(db, shop.id, QUESTIONS_SHOWN) } satisfies QuestionsPage);
 }
 
@@ -603,7 +603,8 @@ async function moveAsked(req: Request, db: D1Database, who: Who, kind: "question
     .prepare(kind === "question" ? "SELECT shop_id FROM questions WHERE id = ?" : "SELECT q.shop_id FROM answers a JOIN questions q ON q.id = a.question_id WHERE a.id = ?")
     .bind(id)
     .first<{ shop_id: string }>();
-  if (!row || !(await runs(db, who, row.shop_id))) return refuse("notfound");
+  if (!row) return refuse("notfound");
+  if (!(await may(db, who, row.shop_id, "talk"))) return refuse((await isMember(db, row.shop_id, who.email)) ? "forbidden" : "notfound");
   const input = await body(req, REVIEW_BODY_MAX);
   if (!input) return refuse("bad");
   if (kind === "question" && "answer" in input) {
@@ -623,7 +624,7 @@ async function moveAsked(req: Request, db: D1Database, who: Who, kind: "question
 async function myCustomers(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
   return json({ name: shop.name, ...(await customersOf(db, shop.id, now, CUSTOMERS_SHOWN)) } satisfies CustomersPage);
 }
 
@@ -635,19 +636,19 @@ async function myCustomers(db: D1Database, who: Who, slug: string, now: number):
 async function myPayments(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await roleAt(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "handle"))) return refuse("forbidden");
   return json({ name: shop.name, orders: await payOrdersOf(db, shop.id, now - PAY_DAYS * 86_400_000, PAY_ORDERS_MAX), now } satisfies PaymentsPage);
 }
 
 /**
  * 销售报表 (src/engine/report.ts): a shop's orders added up a day at a time in the database, from the
  * stretch before the report's periods on; then the report, a day, week or month at a time (?by=),
- * and its goods. For those who run the shop: its numbers aren't a helper's.
+ * and its goods. Requires the numbers right.
  */
 async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "numbers"))) return refuse("forbidden");
   const asked = url.searchParams.get("by") ?? "week";
   if (asked !== "day" && asked !== "week" && asked !== "month") return refuse("bad");
   const [days, goods, sources] = await Promise.all([reportDaysOf(db, shop.id, reportSince(asked, now)), reportGoodsOf(db, shop.id, reportFrom(asked, now), REPORT_GOODS), reportSourcesOf(db, shop.id, reportFrom(asked, now))]);
@@ -657,7 +658,7 @@ async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: n
 async function myStore(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
   if (shop.status === "pending") return refuse("forbidden");
   return json({ id: await insertStore(db, shop.id, makeCode(rand, OFFER_LENGTH, true), now) } satisfies Made);
 }
@@ -1100,8 +1101,9 @@ async function answerIssueOf(req: Request, env: Env, ctx: ExecutionContext | und
   const code = tidyOrderCode(codeText);
   const order = ORDER_RE.test(code) ? await orderByCode(db, code) : null;
   const book = order && (await loadBook(db, order.offerId));
-  // (someone else's order, an order with no problem and no order at all are answered alike)
-  const was = order && book && (await runs(db, who, book.shop.id)) ? await orderIssue(db, code) : null;
+  // Keep order codes private outside the shop.
+  if (book && !(await may(db, who, book.shop.id, "cancel"))) return refuse((await isMember(db, book.shop.id, who.email)) ? "forbidden" : "notfound");
+  const was = order && book ? await orderIssue(db, code) : null;
   if (!order || !book || !was) return refuse("notfound");
   // (what it gave back: no more than the order came to before anything was)
   const answer = readIssueAnswer(input, grossOf(order));
@@ -1125,7 +1127,7 @@ async function tellIssueAnswer(env: Env, book: OfferBook, order: Order, issue: I
 async function myReviews(db: D1Database, who: Who, slug: string): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "talk"))) return refuse("forbidden");
   // (seen here by its people is as good as told by mail; the site's owner only looking isn't)
   if (await isMember(db, shop.id, who.email)) await markReviewsNoticed(db, shop.id, Date.now());
   return json({ reviews: await allReviews(db, shop.id) });
@@ -1137,7 +1139,8 @@ async function answerOne(req: Request, db: D1Database, who: Who, code: string, n
   if (!input) return refuse("bad");
   const review = ORDER_RE.test(code) ? await orderReview(db, code) : null;
   // (a review that isn't theirs and no review at all are answered alike)
-  if (!review || !(await runs(db, who, review.shopId))) return refuse("notfound");
+  if (!review) return refuse("notfound");
+  if (!(await may(db, who, review.shopId, "talk"))) return refuse((await isMember(db, review.shopId, who.email)) ? "forbidden" : "notfound");
   if ("hidden" in input) {
     if (!who.owner) return refuse("forbidden");
     if (typeof input.hidden !== "boolean") return refuse("bad");
@@ -1396,30 +1399,35 @@ async function signedIn(req: Request, env: Env, ctx: ExecutionContext | undefine
   return refuse(asked.error);
 }
 
-/** May this account look after this shop? Those who run it, and the site's owner. */
-const runs = async (db: D1Database, who: Who, shopId: string): Promise<boolean> => (await roleAt(db, who, shopId)) === "full";
-/** 店员账号 (src/engine/helpers.ts): an account's part in a shop: everything (one that runs it, and the site's owner), a helper's, or none. */
-const roleAt = async (db: D1Database, who: Who, shopId: string): Promise<MemberRole | null> => (who.owner ? "full" : memberRole(db, shopId, who.email));
+const roleAt = async (db: D1Database, who: Who, shopId: string) =>
+  who.owner ? { role: "full" as const, rights: RIGHTS } : memberRole(db, shopId, who.email);
+
+async function may(db: D1Database, who: Who, shopId: string, right: Right): Promise<boolean> {
+  const member = await roleAt(db, who, shopId);
+  return !!member && can(member.rights, right);
+}
 
 async function myOffer(db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  // (店员账号: a helper sees a group buy's orders too; not one still being written)
-  const role = await roleAt(db, who, book.shop.id);
-  if (!role || (role === "helper" && book.offer.status === "draft")) return refuse("forbidden");
+  const member = await roleAt(db, who, book.shop.id);
+  if (!member) return refuse("forbidden");
+  const { role, rights } = member;
+  const goods = can(rights, "goods");
+  if (!goods && book.offer.status === "draft") return refuse("forbidden");
   // (开团提醒: counted only while it's still to open)
-  const [orders, repeats, notes, issues, reminders] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId)]);
+  const [orders, repeats, notes, issues, reminders] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), can(rights, "customers") ? notesOfOffer(db, offerId) : {}, issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId)]);
   // seen here is as good as told by mail
   await markNoticed(db, offerId, null);
   // (…and of its 满减 and codes, the ones buyers see on its page: a code handed out by hand stays with those who run the shop)
-  const deals = role === "helper" ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
-  return json({ ...book, deals, orders, repeats, notes, issues, reminders, role, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  const deals = !goods ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
+  return json({ ...book, deals, orders, repeats, notes, issues, reminders, role, rights, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
   const read = readOffer(await body(req, OFFER_BODY_MAX), now);
   if (!read.ok) return refuse(read.error, read.at === undefined ? {} : { at: read.at });
   for (let tries = 0; tries < 3; tries++) {
@@ -1447,7 +1455,7 @@ function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: n
 async function myDoc(db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, book.shop.id, "goods"))) return refuse("forbidden");
   const [used, uses] = await Promise.all([usedOf(db, offerId), codeUses(db, offerId)]);
   return json(docOf(book, used, uses, now) satisfies MyOfferDoc);
 }
@@ -1456,7 +1464,7 @@ async function myDoc(db: D1Database, who: Who, offerId: string, now: number): Pr
 async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, book.shop.id, "goods"))) return refuse("forbidden");
   const plan = planEdit(book, await usedOf(db, offerId), await body(req, OFFER_BODY_MAX), now);
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
@@ -1468,35 +1476,36 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
 async function myShop(db: D1Database, who: Who, slug: string): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
-  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers: await helpersOf(db, shop.id) } satisfies MyShopPage);
+  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers: (await may(db, who, shop.id, "people")) ? await helpersOf(db, shop.id) : undefined } satisfies MyShopPage);
 }
 
-/**
- * 店员账号: one of the accounts that run a shop adds a helper by their changle.ca account's email, or
- * takes one out. Not an account that runs it already, and no more than a shop may have. The helpers
- * there are after it.
- */
+/** 店员权限: list and manage helpers independently of access to shop settings. */
 async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "people"))) return refuse("forbidden");
+  if (req.method === "GET") return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
   const input = await body(req, ORDER_BODY_MAX);
-  if (!input || (input.do !== "add" && input.do !== "remove")) return refuse("bad");
+  if (!input || (input.do !== "add" && input.do !== "remove" && input.do !== "rights")) return refuse("bad");
   const email = readEmail(input.email);
   if (!email) return refuse("email");
-  if (input.do === "add") {
+  const rights = input.do === "add" && input.rights === undefined ? CLERK : readRights(input.rights);
+  if (input.do === "remove") {
+    if (!(await changeHelper(db, shop.id, email, null))) return refuse("notfound");
+  } else if (!rights) return refuse("bad");
+  else if (input.do === "add") {
     const shut = helperShut(email, await fullMembers(db, shop.id), (await helpersOf(db, shop.id)).map((one) => one.email));
     if (shut) return refuse(shut);
-    await addHelper(db, shop.id, email, now);
-  } else await dropHelper(db, shop.id, email);
+    await addHelper(db, shop.id, email, now, rights);
+  } else if (!(await changeHelper(db, shop.id, email, rights))) return refuse("notfound");
   return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
 }
 
 async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
   const raw = await body(req, ORDER_BODY_MAX);
   const read = readShopWords(raw);
   if (!read.ok) return refuse(read.error);
@@ -1534,7 +1543,7 @@ async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefin
   if (input.do === "arrived" && input.note !== undefined && typeof input.note !== "string") return refuse("bad");
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
+  if (!(await may(db, who, book.shop.id, "goods"))) return refuse("forbidden");
   if (input.do === "arrived" || input.do === "unarrived") await setArrived(db, offerId, input.do === "arrived" ? { at: now, note } : null);
   else if (input.do === "opennow") {
     // 现在就开团: one put up ahead opens now, and the phones that asked hear at once (one that wasn't waiting stays as it is)
@@ -1625,10 +1634,10 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
     const order = await orderByCode(db, code);
     const book = order && (await loadBook(db, order.offerId));
     // (someone else's order and no order at all are answered alike: a code isn't confirmed to anyone but its shop)
-    const role = order && book ? await roleAt(db, who, book.shop.id) : null;
-    if (!order || !book || !role) return refuse("notfound");
-    // (店员账号: a helper confirms, marks paid and handed over, weighs and gives tracking numbers; cancelling isn't theirs)
-    if (role === "helper" && !helperMay(input?.do)) return refuse("forbidden");
+    const member = order && book ? await roleAt(db, who, book.shop.id) : null;
+    if (!order || !book || !member) return refuse("notfound");
+    const right = typeof input?.do === "string" ? rightForMove(input.do) : null;
+    if (right ? !can(member.rights, right) : member.role !== "full") return refuse("forbidden");
     const got = await applyMove(env, ctx, book, order, input, now, nameOf(who));
     if (typeof got === "string") return refuse(got);
     if (got) return json({ order: got } satisfies Moved);
@@ -1663,8 +1672,8 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
   if (!input || !(BULK_MOVES as readonly unknown[]).includes(input.do) || !codes.length || codes.length > BULK_MAX || new Set(codes).size !== codes.length || !codes.every((one) => ORDER_RE.test(one))) return refuse("bad");
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  // (a helper's moves, all three)
-  if (!(await roleAt(db, who, book.shop.id))) return refuse("forbidden");
+  const right = rightForMove(String(input.do));
+  if (!right || !(await may(db, who, book.shop.id, right))) return refuse("forbidden");
   const move = { do: input.do, on: true };
   /** Already as the move would leave it. */
   const already = (order: Order) => (move.do === "confirm" ? order.status === "confirmed" : move.do === "paid" ? order.paidAt !== null : order.pickedAt !== null);
@@ -1754,7 +1763,8 @@ async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: nu
   const db = env.DB;
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  // (goods' pictures, and the shop's own: its cover, logo and album, which 店铺设置 covers)
+  if (!(await may(db, who, shop.id, "goods")) && !(await may(db, who, shop.id, "page"))) return refuse("forbidden");
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
   const id = await photoId(copies.large);
@@ -2111,7 +2121,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (post) return saveMyShop(req, db, who, c);
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "offers" && post) return startOffer(req, db, who, c, now);
-    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "helpers" && post) return moveHelper(req, db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "helpers" && (get || post)) return moveHelper(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "photos" && post) return takePhoto(req, env, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "store" && post) return myStore(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "gifts") {
