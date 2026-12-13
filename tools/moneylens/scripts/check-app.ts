@@ -1259,6 +1259,12 @@ try {
   assert.equal(await page.locator("#ledger-count").innerText(), "1 笔");
   await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "ledger-share");
+  // a page loaded again on this step (a phone does that to a tab left behind) keeps the category and its month
+  await page.reload();
+  await title(page, "流水").waitFor();
+  await only.getByText("2026年10月", { exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$4.00");
+  await page.getByText("已同步", { exact: true }).waitFor();
   const feeLine = page.locator("button.line-head").filter({ hasText: "MONTHLY FEE" });
   await feeLine.click();
   await page.getByRole("button", { name: "其他支出", exact: true }).click();

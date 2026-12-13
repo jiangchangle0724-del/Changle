@@ -308,9 +308,15 @@ if (process.env.C47_BROWSER === "1") {
       assert.equal(await page.locator("#overview-month").inputValue(), "2026-10");
       await page.goForward(); await page.locator(".ledger-only").waitFor();
       assert.equal(await page.locator(".ledger-only-amount").innerText(), "$1.11");
+      // (since this review, the step keeps its category and the overview's step its month: a reload keeps both)
+      await page.reload(); await page.locator(".ledger-only").waitFor();
+      assert.equal(await page.locator(".ledger-only-amount").innerText(), "$1.11");
+      await page.getByRole("button", { name: "All transactions", exact: true }).click();
       await page.reload(); await page.locator("#ledger-count").waitFor();
-      assert.equal(await page.locator(".ledger-only").count(), 0); // existing account-filter policy: reload starts with all lines
+      assert.equal(await page.locator(".ledger-only").count(), 0); // all the lines asked for stay all the lines
       assert.equal(await page.locator("#ledger-count").innerText(), "3 transactions");
+      await page.goBack(); await page.locator("#overview-month").waitFor();
+      assert.equal(await page.locator("#overview-month").inputValue(), "2026-10");
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });

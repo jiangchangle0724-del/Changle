@@ -87,6 +87,24 @@ const depthOf = (state: unknown): number => {
   return typeof depth === "number" && Number.isInteger(depth) && depth > 0 ? depth : 1;
 };
 
+/**
+ * What a laid step of the browser's history keeps besides its screen, so that the page loaded again on it (a phone
+ * does that to a tab left behind), or "forward" to it, shows the same: the category a ledger was opened for
+ * (`share`), the month an overview showed (`month`). No amounts, only which.
+ */
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const shareIn = (state: unknown): SharePick | null => {
+  const kept = typeof state === "object" && state !== null ? (state as { share?: unknown }).share : undefined;
+  if (typeof kept !== "object" || kept === null) return null;
+  const { month, currency, category } = kept as Record<string, unknown>;
+  return typeof month === "string" && MONTH.test(month) && typeof currency === "string" && /^[A-Z]{3}$/.test(currency) && (category === null || (typeof category === "string" && category.length <= 100))
+    ? { month, currency, category } : null;
+};
+const monthIn = (state: unknown): string | undefined => {
+  const month = typeof state === "object" && state !== null ? (state as { month?: unknown }).month : undefined;
+  return typeof month === "string" && MONTH.test(month) ? month : undefined;
+};
+
 /** The one way this page asks the server anything. Made once: a new one at every drawing would start the page over each time. */
 const SERVER = askOver();
 
@@ -138,14 +156,20 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   const [ledgerCard, setLedgerCard] = useState<Lifted | null>(null);
   // (or the category of the overview's "where the money went" it was opened from, only its lines; and the month the
   // person chose on the overview, which it shows again when they come back to it from a screen laid over it)
-  const [ledgerShare, setLedgerShare] = useState<SharePick | null>(null);
-  const [overviewMonth, setOverviewMonth] = useState<string | undefined>(undefined);
+  // (both kept with their step of the history too: `shareIn`, `monthIn`)
+  const [ledgerShare, setLedgerShare] = useState<SharePick | null>(() => laidOf(history.state) === "ledger" ? shareIn(history.state) : null);
+  const [overviewMonth, setOverviewMonth] = useState<string | undefined>(() => laidOf(history.state) === "overview" ? monthIn(history.state) : undefined);
+  /** The month the overview shows, kept with its step of the history as well. */
+  const keepMonth = (month: string): void => {
+    setOverviewMonth(month);
+    if (laidOf(history.state) === "overview") history.replaceState({ ...(history.state as object), month }, "");
+  };
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
   const spent = (share: SharePick): void => moveTo(() => {
-    setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger");
+    setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   });
-  const lay = useCallback((what: Laid) => {
-    history.pushState({ moneylens: what, depth: depthOf(history.state) + 1 }, "");
+  const lay = useCallback((what: Laid, kept?: { share?: SharePick; month?: string }) => {
+    history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
     setLaid(what);
   }, []);
   /** A laid screen in place of the one laid now, on the same step: "back" from it goes where that one went back to. */
@@ -182,7 +206,13 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   }, []);
   useEffect(() => {
     // (back from that step closes it, and forward to it again opens it again)
-    const moved = (event: PopStateEvent): void => setLaid(laidOf(event.state));
+    const moved = (event: PopStateEvent): void => {
+      const laid = laidOf(event.state);
+      setLaid(laid);
+      if (laid === "ledger") setLedgerShare(shareIn(event.state));
+      const month = laid === "overview" ? monthIn(event.state) : undefined;
+      if (month !== undefined) setOverviewMonth(month);
+    };
     window.addEventListener("popstate", moved);
     return () => window.removeEventListener("popstate", moved);
   }, []);
@@ -221,13 +251,17 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
         {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} sort={() => lay("sort")} />}
+        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} all={() => {
+          // (all the lines again: a page loaded again on this step shows them all too)
+          if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), share: undefined }, "");
+          setLedgerShare(null);
+        }} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} sort={() => lay("sort")} />}
         {over === "sort" && view.at === "open" && <Sort vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} at={budgetPosition} remember={setBudgetPosition} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={setOverviewMonth} back={unlay} report={() => lay("report")} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => lay("report")} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} picked={setReviewMonth} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} />}
