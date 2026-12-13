@@ -712,8 +712,6 @@ ul {
   background: var(--color-raised);
   color: var(--color-text-3);
 }
-/* an erasing asked for, and what can be done about it here */
-.erasing,
 .closing {
   display: flex;
   flex-direction: column;
@@ -722,30 +720,6 @@ ul {
 /* MoneyLens closing (ADM-5): above the screen it is shown on, apart from it */
 .closing {
   margin-block-end: var(--space-4);
-}
-/* how long is left to call an erasing off: a mark for each of its days, those gone by in warning, and the words */
-.erase-days {
-  display: grid;
-  gap: var(--space-2);
-}
-.erase-track {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  column-gap: var(--space-1);
-  height: var(--space-1);
-}
-.erase-track span {
-  border-radius: var(--r-pill);
-  background: var(--color-line);
-}
-.erase-track .is-gone {
-  background: var(--color-warning);
-}
-.erase-left {
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  font-weight: 600;
 }
 /* back to the screen behind this one */
 /* a screen's head (common.tsx, Head): the way back, a round button level with the title, as the bar's language is */

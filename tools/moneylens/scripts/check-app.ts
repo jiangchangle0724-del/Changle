@@ -4,8 +4,6 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page, type Route } from "playwright-core";
-import { partsOf } from "../src/app/devices";
-import { labelOf } from "../src/server/request";
 import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
@@ -150,7 +148,7 @@ try {
     assert.equal(times("vault/exported"), before + n, `the server was told more than once (${where})`);
   };
   /** What the server says of this browser's session, asked from the page as the page asks. */
-  const standing = (page: Page): Promise<{ status: number; vault?: string | null; unlocked?: boolean; erasing?: unknown }> =>
+  const standing = (page: Page): Promise<{ status: number; vault?: string | null; unlocked?: boolean }> =>
     page.evaluate(`fetch("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(async (r) => ({ status: r.status, ...(await r.json()) }))`) as Promise<{ status: number; vault?: string | null; unlocked?: boolean }>;
   /**
    * Waits until the page says so, asking from here again and again. (The browser's own waiting asks from inside the
@@ -388,6 +386,9 @@ try {
 
   // Closing notices survive account opening, and a closing service still refuses new vaults.
   const real = await page.evaluate(`fetch("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(r => r.json())`) as Record<string, unknown>;
+  assert.equal(Object.hasOwn(real, "erasing"), false, "vault no longer advertises waiting erasure");
+  assert.equal(await page.locator(".erasing, .erase-days").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "不清空了", exact: true }).count(), 0);
   const closes = Date.UTC(2027, 2, 1, 8);
   await page.route("**/api/vault", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...real, closing: closes }) }));
   await page.reload();

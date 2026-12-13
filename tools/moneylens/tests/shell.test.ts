@@ -488,7 +488,7 @@ test("the vault and its chunks: started once, and synced through the frames", as
   const me = await enter(db, A, T0, cfg);
   const now = T0 + 1000;
   const [vault, other] = [newId(), newId()];
-  assert.deepEqual(ask(db, A, me.hash, "vault", now, cfg).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: LIMITS.vaultBytes, writesPerDay: 10 }, consent: [], closing: null });
+  assert.deepEqual(ask(db, A, me.hash, "vault", now, cfg).json, { ok: true, vault: null, unlocked: false, ways: [], limits: { vaultBytes: LIMITS.vaultBytes, writesPerDay: 10 }, consent: [], closing: null });
   const ways = accountWays();
   const start = (id: unknown, input: unknown = ways): Promise<Answer> => asking(db, A, me.hash, "vault/start", now, cfg, json(JSON.stringify({ vault: id, ways: input })));
   for (const body of ["", "{}", "[]", `{"vault":5}`, `{"vault":"short"}`, JSON.stringify({ vault })]) assert.deepEqual(why(await asking(db, A, me.hash, "vault/start", now, cfg, json(body))), [400, "bad-request"], body);

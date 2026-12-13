@@ -49,7 +49,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { newId } from "../core/ids";
 import { LIMITS } from "../vault/protocol";
-import { ACTIONS, accountOf, act, heldElsewhere, prepareAccountKey, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
+import { ACTIONS, accountOf, act, prepareAccountKey, sessionFor, signEveryoneOut, signIn, type Answer, type SignIn } from "./account";
 import { mailSent, mailToSend, mailWaiting, type Facts, type What } from "./mail";
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
@@ -332,36 +332,18 @@ export class VaultDO extends DurableObject<Env> {
     signEveryoneOut(dbOf(this.ctx.storage), Date.now());
   }
 
-  /**
-   * From `Internal`: the main site kept the account out until `until`, so an erasing asked for is put off (account.ts,
-   * `heldElsewhere`). No notice for a sign-in to wait on: a hold opens and ends no session.
-   */
-  hold(until: number): void {
-    heldElsewhere(dbOf(this.ctx.storage), until, Date.now());
-  }
-
   /** From `Internal`: the account is gone, and so is everything here. */
   async erase(): Promise<void> {
     this.noticed++;
     await this.ctx.storage.deleteAll();
   }
 
-  /**
-   * The alarm an erasing set (erase.ts): the vault is erased when it is due, and the alarm is set again when it is not
-   * yet. And the letters about an erasing that wait (mail.ts) are sent, and tried again within the hour while one is left.
-   */
+  /** Retry undelivered erasure letters. Set the next alarm before calling the service. */
   async alarm(): Promise<void> {
     const db = dbOf(this.ctx.storage);
-    // (while the gate keeps the account out, an erasing is put off rather than done: account.ts, `wakeErase`)
-    const next = wakeErase(db, Date.now(), configOf(this.env)?.gate ?? null);
-    // set before any letter is sent: a call to the accounts service that hangs cannot cost the erasing its alarm (the
-    // review of the letters, finding 1); and an alarm cut off before it finished is run again by the platform
-    if (next !== null) await this.ctx.storage.setAlarm(next);
-    if (mailWaiting(db) > 0 && (await this.sendMail(db))) {
-      // (a letter left is tried again within the hour: set again only when the erasing's own alarm is not as soon)
-      const again = Date.now() + MAIL_AGAIN;
-      if (next === null || again < next) await this.ctx.storage.setAlarm(again);
-    }
+    if (mailWaiting(db) === 0) return;
+    await this.ctx.storage.setAlarm(Date.now() + MAIL_AGAIN);
+    await this.sendMail(db);
   }
 
   /**
@@ -433,13 +415,8 @@ export class VaultDO extends DurableObject<Env> {
             answer = act(db, { account, hash, action, body, accountKey }, Date.now(), told);
             queued = mailWaiting(db) > waited;
           }
-          // An erasing asked for wakes this object every hour, and when it is due (account.ts, `nextWake`). An alarm
-          // that could not be set is not the request's failure: the erasing is kept, every request checks for one that
-          // is due, and the next time the vault is read its alarm is set again. Set only when none is set, or one is set
-          // for later: reading the vault is open to every signed-in session, and setting an alarm writes (the review of
-          // the erasing, finding 5a). An alarm set earlier wakes the object, which sets the next (`alarm`).
-          // A letter left waiting is tried again within the hour, by the same alarm (one set only if none is, or a later one).
-          const wake = answer.wake ?? (mailWaiting(db) > 0 ? Date.now() + MAIL_AGAIN : undefined);
+          // Retry mail within the hour; do not rewrite an earlier alarm on every request.
+          const wake = mailWaiting(db) > 0 ? Date.now() + MAIL_AGAIN : undefined;
           if (wake !== undefined) {
             try {
               const set = await this.ctx.storage.getAlarm();
@@ -448,10 +425,7 @@ export class VaultDO extends DurableObject<Env> {
               console.error("moneylens: alarm not set", e instanceof Error ? e.name : typeof e);
             }
           }
-          // A letter about an erasing that this request queued (asked for, or done as it fell due) goes before the
-          // answer, so that the account's mailbox hears of it at once, and after the alarm above, so that a call that
-          // hangs cannot cost the erasing its alarm. One the service did not take is tried again by the alarm, never by
-          // every request that comes meanwhile.
+          // Send the immediate erasure confirmation after setting the retry alarm.
           if (queued) await this.sendMail(db);
         }
       }
@@ -644,15 +618,11 @@ export class Internal extends WorkerEntrypoint<Env> {
     await accountChanged(doorsOf(this.env), id);
   }
 
-  /**
-   * The main site kept the account out until `until` (milliseconds; it may be past): an erasing asked for falls due no
-   * sooner than seven days after it (accounts-requests.md, item 5). A hold only ever puts an erasing off, so one that
-   * comes late or twice does no harm. An id or a time that is not one is thrown back, as the other notices do.
-   */
+  /** Compatibility with the accounts service (item 5): validate and acknowledge; no state changes. */
   async accountHeld(id: string, until: number): Promise<void> {
     if (!isAccount(id)) throw new Error("not an account");
     if (typeof until !== "number" || !Number.isSafeInteger(until) || until < 0) throw new Error("not a time");
-    await this.env.VAULTS.get(this.env.VAULTS.idFromName(id)).hold(until);
+    // C49 retired waiting erasures. Keep acknowledging until the caller retires these notices.
   }
 
   /** How many accounts have signed in to MoneyLens and are still noted: a number, and nothing about any of them (ADM-1). */

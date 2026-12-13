@@ -42,6 +42,25 @@
 
 - `docs/briefs/README.md`：表里一行
 
+## C49 follow-up / C49 审查跟进（2026-12-12）
+
+Read Claude's SEC-9 review on #1494. Merged `origin/main` into the existing C49 branch in a new
+`changle-c49b` worktree. C50 keeps assessment 0.42 / 1.26; C49 is now 0.43 / 1.27, including code
+comments and the task card. `src/server/mail.ts` caps queued `erased` letters at three per account
+in rolling 24 hours, including letters already delivered. A fourth erasure still clears the
+vault and records its event without queuing mail; the allowance returns after 24 hours. Invented
+tests cover this boundary and queue-write failure; existing object tests cover delivery failure
+and retries. Keep #1494 draft. Steve's legacy-notice check and the 2026-12-20 Vancouver earliest
+merge date remain with the reviewer; no production vault was inspected.
+
+已读 Claude 在 #1494 的 SEC-9 审查，并在新的 `changle-c49b` worktree 把 main 并入 C49 原分支。
+C50 的 1.26 保留；C49 全部改成 0.43 / 1.27。排信上限在 `src/server/mail.ts`，每账号滚动
+24 小时最多三封，已送达的也计数；第四次仍清空并记历史，只不排信，24 小时后额度恢复。
+测试全用编造数据，覆盖第四次、24 小时后、排信失败；原对象测试保留发信失败重试。
+PR 继续草稿，不合并；Steve 看设备页旧通知、最早 12-20（温哥华）两项仍由审查方处理，未看生产保险库。
+
+Validation / 验证：Node v22.23.5；npm ci（0 vulnerabilities）、typecheck、npm test（1053/1053）、test:server（22/22）、design（13/13）、test:app（75 pictures）全部通过。服务器首轮遇到共用资源重建的 404 和 Windows 临时目录 EBUSY，浏览器结束后单独完整重跑通过；原始失败及重跑结果一起贴 #1494。
+
 ## 先读
 
 - `docs/status/moneylens.md`，然后是这份档案的「定过的事」和「现在」

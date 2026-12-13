@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.42, 12 December 2026 / 版本 0.42，2026 年 12 月 12 日。It records the choices the requirements leave to this document
+Version 0.43, 12 December 2026 / 版本 0.43，2026 年 12 月 12 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -96,6 +96,10 @@ card C39): sections 1.2 to 1.5, 1.9, 1.20 and 1.21 describe code that is gone, a
 record of what was there and how it was tested.
 Version 0.42 adds both explicit rollback recovery choices (1.26, C50), pending SEC-9 review.
 版本 0.42 加入回退后的两条明确恢复出路（1.26、C50），待 SEC-9 审查。
+Version 0.43 retires waiting erasure (1.27, C49) and caps queued erasure confirmations at three
+per account in any rolling 24 hours, following Claude's SEC-9 review of PR #1494.
+版本 0.43 退役等待清空（1.27、C49），按 #1494 的 Claude SEC-9 审查，每个账号滚动 24 小时
+最多排入三封清空确认信；第四次仍照常清空，不排信。
 
 ## 1. The vault
 
@@ -1533,6 +1537,10 @@ device's cache on signing out (it is emptied when the account holds no vault: 1.
 
 ### 1.11 Erasing a vault (VAULT-5, VAULT-7, T-16, T-25)
 
+**C49 update (1.27):** the waiting-erasure design below is historical. Its delay, holds,
+cancellation, alarms and request letters are retired. Immediate erasure and its write-count
+carry remain; the current mail and compatibility-route behavior is specified in 1.27.
+
 `src/server/erase.ts`, with its three actions in `account.ts` and the object's alarm in
 `worker.ts`; `src/app/erase.ts` and `web/app/ui/Erase.tsx` for the app.
 
@@ -2639,6 +2647,48 @@ not approval.
 丢回复、错误/无法打开的回复、迟到删除、清缓存和断网重试。`scripts/check-app.ts` 用编造数据检查
 双语、确认/取消、清除前两种导出、无障碍、减少动态效果和浏览器存储。合并前须 Claude Code 独立
 审查（SEC-9）；本条只记录实现，不代表批准。
+
+### 1.27 Waiting erasure retired (card C49)
+
+Written 12 December 2026; **must not merge before 20 December 2026**, and needs Claude's recorded
+non-author review (SEC-9). C39 removed `vault/erase-later` on 12 December: there is no production
+caller of `askErase`. A final unheld seven-day erasure could fall due on 19 December. The card's
+20 December cutoff is the release assumption, not something this branch verifies from live data.
+Earlier holds could have pushed a legacy deadline past that date: C39 preserved holds, and no
+fixed date alone proves those rows are empty. Before merge the reviewer should confirm that no
+legacy request remains pending, or explicitly accept retiring any held request. No real account
+or financial data was read to implement or test this change.
+
+Removed: asking, inspecting, holding, cancelling and settling waiting erasures, their alarm and
+request work, the cancellation action and its daily-count exception, the request letter and its
+quota, and the waiting notices and words on devices and open-vault screens. `vault/erase-cancel`
+answers exactly as an unknown action. `vault` no longer carries an `erasing` field. Historical
+`erase-asked` and `erase-cancelled` events (and old automatic-erasure lines) remain readable.
+
+Kept: opening through the account way, immediate `vault/erase` from an open session, the last
+day's carried write count, account deletion and the weekly sweep. Immediate erasure queues at most three
+`erased` confirmations per account in any rolling 24 hours. `src/server/mail.ts` keeps this
+count separately from pending mail, so delivered letters still count; entries expire exactly
+24 hours after queuing. A fourth erasure within that window erases and records its event as
+before, but queues no letter and does not extend the window. A later erasure can queue again
+once a slot expires. Queuing and its count are atomic within the erasure transaction; the existing item 6 wire fields
+`asked` and `due` both
+carry the actual erasure time, preserving the service's deduplication key. A mail-queue failure
+never prevents erasure. Delivery is bounded to five seconds per attempt and retried hourly for
+thirty days. Old queued `erased` confirmations keep their original fields; old `asked` letters
+are discarded without reading the waiting-erasure table.
+
+No migration or table drop: legacy `erasing` and `mail_asked` tables remain untouched and unread.
+The service binding `Internal.accountHeld` still validates the account and nonnegative
+safe-integer time, then acknowledges without looking up an object or changing state. Removing
+it is recommended once the accounts chat retires the caller and drains queued `money-held`
+notices; removing it here would make that caller retry forever. No site files are changed.
+
+Tests use invented data: retired cancellation versus an unknown action (including local workerd),
+hold acknowledgements with no object access, unread legacy rows through requests and alarms,
+immediate-erasure mail delivery and retries, the fourth erasure without mail and a later one
+after 24 hours with mail (including delivered letters in the count), queue and delivery failures
+that never stop erasure, daily write accounting, and retained security history.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

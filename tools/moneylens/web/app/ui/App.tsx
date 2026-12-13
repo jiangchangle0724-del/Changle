@@ -3,7 +3,6 @@ import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type
 import type { ConsentItem } from "../../../src/core/consent";
 import { Consent, LegalDoc } from "./Consent";
 import { WalletArt } from "./art";
-import { listing } from "../../../src/app/devices";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
 import { answerMove, mergeAccounts, sameAccounts, twice, type SharePick } from "../../../src/app/transactions";
@@ -18,7 +17,7 @@ import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 import { Devices } from "./Devices";
-import { EraseNow, ErasingNotice } from "./Erase";
+import { EraseNow } from "./Erase";
 import { ClosingNoNew, ClosingNotice } from "./Closing";
 import { Import } from "./Import";
 import { Ledger } from "./Ledger";
@@ -486,7 +485,6 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
         {t("homeTitle")}
       </Title>
       {note && <Note tone="done">{t(note)}</Note>}
-      <ErasingNotice ask={ask} vault={vault.id} signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (
         <SyncLine sync="working" />
       ) : sync === "done" ? (

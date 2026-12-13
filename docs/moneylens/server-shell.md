@@ -169,3 +169,19 @@ The five obligations in `reviews/sessions.md`, and from the review of #782: guar
 count against overflow, and test on the platform what Node's SQLite cannot show (the types a
 BLOB comes back as, the limits at their largest sizes, a failed write undone, what is still
 there after a restart, what a call is billed, a stored number that is not a number).
+
+## Waiting erasure retired (C49)
+
+Merge no earlier than 2026-12-20, after Claude's SEC-9 review. `vault/erase-cancel` now answers
+exactly as an unknown action; `vault` no longer returns `erasing`. Requests and alarms no longer
+read or settle waiting erasures. Legacy `erasing` and `mail_asked` tables are left untouched and
+unread. Old `erase-asked` and `erase-cancelled` history lines still display.
+
+`vault/erase` still requires an open vault and erases immediately, carrying the day's write count.
+`src/server/mail.ts` queues at most three item 6 `erased` letters per account in any rolling
+24 hours (delivered letters still count), with both service time fields set to the erasure time.
+A fourth erasure proceeds without a letter; a slot returns after 24 hours. Queue or delivery
+failures never stop erasure. Failed delivery is retried hourly for thirty days; legacy `asked` letters are discarded. The
+`Internal.accountHeld(account, until)` service route keeps its validation and successful answer,
+with no state changes, until the accounts chat removes its caller. Account deletion and the
+weekly sweep are unchanged. See security assessment 1.27 for the timing assumptions.

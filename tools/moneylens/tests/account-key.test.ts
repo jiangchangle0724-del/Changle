@@ -5,7 +5,6 @@ import { draftAccount, keep, open, standing, type Ask } from "../src/app/door";
 import { newId } from "../src/core/ids";
 import { act, prepareAccountKey, signIn, type Asked } from "../src/server/account";
 import { vaultHeld } from "../src/server/chunks";
-import { askErase, pendingErase } from "../src/server/erase";
 import { configOf } from "../src/server/gate";
 import { registryTables, serverKey } from "../src/server/registry";
 import { endSession, hashOf, newToken } from "../src/server/sessions";
@@ -103,15 +102,12 @@ test("D1′: only one account way with a canonical base64 32-byte key can start 
   }
 });
 
-test("D1′: opening unlocks only the asking session, counts daily writes, and never cancels an erasing", async () => {
+test("D1′: opening unlocks only the asking session, counts daily writes", async () => {
   const f = await fixture(3), maker = await f.device(), other = await f.device();
   const made = await draftAccount();
   assert.equal(await keep(maker.ask, made), "ok");
   assert.equal((await other.send("vault/erase", { vault: made.vault.id })).status, 423);
-  askErase(f.db, made.vault.id, other.session, T + 1);
-  const pending = pendingErase(f.db);
   assert.equal((await other.send("vault/open", { vault: made.vault.id })).status, 200);
-  assert.deepEqual(pendingErase(f.db), pending);
   await maker.send("vault/lock");
   assert.equal((await maker.send("vault")).json!.unlocked, false);
   assert.equal((await other.send("vault")).json!.unlocked, true);
@@ -134,7 +130,7 @@ test("D1′: expired, signed-out, other-account and gated requests cannot open, 
   assert.equal((await maker.send("vault/open", { vault: made.vault.id }, T + 31 * 60_000)).status, 401);
 });
 
-test("D1′: erased and replaced vaults cannot release a prepared key; due erasing runs before account opening", async () => {
+test("D1′: erased and replaced vaults cannot release a prepared key", async () => {
   const f = await fixture(), d = await f.device();
   const made = await draftAccount();
   assert.equal(await keep(d.ask, made), "ok");
@@ -146,10 +142,6 @@ test("D1′: erased and replaced vaults cannot release a prepared key; due erasi
   const fresh = crypto.getRandomValues(new Uint8Array(32));
   assert.equal((await d.send("vault/start", { vault: made.vault.id, ways: [{ kind: "account", key: encoded(fresh) }] })).status, 200);
   assert.equal(act(f.db, prepared, T + 3, f.config).status, 409);
-  const nowPrepared = await d.prepare("vault/open", { vault: made.vault.id });
-  askErase(f.db, made.vault.id, d.session, T + 3);
-  f.db.sql.exec("UPDATE erasing SET due = ?", T + 4);
-  assert.equal(act(f.db, nowPrepared, T + 5, f.config).status, 404);
 });
 
 test("D1′: device creation, sync and reopening through the server preserve records and nonexportable keys", async () => {

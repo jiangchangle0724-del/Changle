@@ -6,8 +6,7 @@
  * The database holds five things: whose it is and whether the owner signed in to it (one row),
  * the sessions (sessions.ts), the vault's sealed chunks (chunks.ts), the ways into the vault
  * (ways.ts: the wrapped keys, and what a session has to show to be given one), and a log of
- * security events (SEC-17) with no contents: what happened, when, and in which session. And,
- * when one is asked for, an erasing of the vault and when it is due (erase.ts). A database nobody has
+ * security events (SEC-17) with no contents: what happened, when, and in which session. A database nobody has
  * signed in to has no tables at all, and a request that reaches one writes none (`act` answers
  * that nobody is signed in): an address someone made up costs a read and leaves nothing behind.
  *
@@ -27,11 +26,11 @@
 import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
-import { cancelErase, carrySpent, eraseVault, holdErase, pendingErase, settleErase, type Erasing } from "./erase";
+import { carrySpent, eraseVault } from "./erase";
 import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
-import { checkSession, crowded, endAllSessions, endSession, listSessions, openSession, sessionTables, type Session } from "./sessions";
+import { checkSession, endAllSessions, endSession, listSessions, openSession, sessionTables, type Session } from "./sessions";
 import { accountWay, openAccountWay, sealAccountWay, startAccountWay, type AccountPrepared, isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, tidyUnlocked, unlockedSessions, unlockMaker, wayTables } from "./ways";
 import { packPulled, packPushed, unpackPush } from "./wire";
 
@@ -152,75 +151,6 @@ function shownEvents(db: Db, session: string): { at: number; kind: string; sessi
   return [...lines.entries()].sort(([a], [b]) => b - a).map(([, line]) => line);
 }
 
-/** An erasing as a session is shown it: when it was asked for and when it is due, and by which session (`here`: this one). Not which vault. */
-const shownErase = (erasing: Erasing, session: string) => ({ asked: erasing.asked, due: erasing.due, session: erasing.session, here: erasing.session === session });
-
-/**
- * Erases the vault when its erasing is due, with its line in the events log (in no session's name: the delay did it),
- * all in one transaction. Done before every request is answered, and by the object's alarm (worker.ts): the alarm is
- * what keeps the seven days whether or not anyone comes back, and the check before every request is what keeps them
- * if an alarm is lost. Returns when the erasing asked for is due, for the alarm, or null when none is.
- */
-export function dueErase(db: Db, now: number): number | null {
-  if (!isSetUp(db) || !isTime(now)) return null;
-  return db.atomically(() => {
-    const settled = settleDue(db, now);
-    return settled === "erased" ? null : settled;
-  });
-}
-
-/** `dueErase`'s work, inside a transaction already begun: "erased" when the vault went now. */
-function settleDue(db: Db, now: number): number | null | "erased" {
-  const asked = pendingErase(db);
-  const settled = settleErase(db, now, () => vaultHeld(db));
-  if ("due" in settled) return settled.due;
-  if (settled.did === "erased") {
-    note(db, "vault-erased", null, now);
-    // (and the letter that it was, to the account's address: mail.ts. A letter is no reason to keep a vault: one that
-    // cannot be queued is let go of, and the erasing stands; the review of the letters, finding 3)
-    try {
-      if (asked) queueMail(db, "erased", asked.asked, now, askedFrom(db, asked));
-    } catch {
-      console.error("moneylens: erase mail not queued");
-    }
-    return "erased";
-  }
-  return null;
-}
-
-/** The label of the device that asked for an erasing, from its line in the events log; "" once that line is gone. */
-function askedFrom(db: Db, erasing: Erasing): string {
-  eventShape(db);
-  const row = db.sql.exec(`SELECT label FROM events WHERE kind = 'erase-asked' AND at = ? ORDER BY n DESC LIMIT 1`, erasing.asked).toArray()[0];
-  return typeof row?.label === "string" ? row.label : "";
-}
-
-/**
- * The object's alarm (worker.ts): `dueErase`, unless the operator's gate keeps the account out. While it does, no
- * request reaches the vault and nobody can call an erasing off, so the gate is one more way of keeping the holder out
- * (the third look at erasing, finding 1): the erasing is put off as for the others. The gate is looked at every hour
- * while an erasing is pending, whether or not it is due (`nextWake`; the review of the fixes, finding 1: a gate shut
- * for most of the seven days and open again before the due time is seen too), so that an erasing falls due seven
- * days, less an hour at most, after the gate last kept the account out. A gate that cannot be read (`null`: the Worker
- * is not set up) keeps everyone out. Returns when to wake next, or null.
- */
-export function wakeErase(db: Db, now: number, gate: Gate | null): number | null {
-  if (!isSetUp(db) || !isTime(now)) return null;
-  const held = whose(db);
-  if (gate !== null && held !== null && admits(gate, held.id, held.owner)) {
-    const due = dueErase(db, now);
-    return due === null ? null : nextWake(due, now);
-  }
-  return db.atomically(() => {
-    if (pendingErase(db) === null) return null;
-    holdErase(db, now);
-    return now + HOUR;
-  });
-}
-
-/** When an object with an erasing due at `due` is to wake next: at the due time, or within the hour to look at the gate. */
-export const nextWake = (due: number, now: number): number => Math.min(due, now + HOUR);
-
 // ---------------------------------------------------------------------------------------------
 // Signing in
 // ---------------------------------------------------------------------------------------------
@@ -280,15 +210,11 @@ export function signIn(db: Db, made: SignIn, now: number, gate: Gate): "ok" | "n
         wayTables(db);
         db.sql.exec(`INSERT INTO account (one, id, owner) VALUES (1, ?, ?)`, made.account, made.owner ? 1 : 0);
       }
-      // (a session pushed out to make room is someone kept out: an erasing asked for waits, erase.ts)
-      if (!first && crowded(db, now)) holdErase(db, now);
       if (!openSession(db, { id: made.session, hash: made.hash, label: made.label }, now)) throw REFUSED;
       // (whether it is the owner's is what the accounts service says now, not what it said last time)
       db.sql.exec(`UPDATE account SET owner = ? WHERE one = 1`, made.owner ? 1 : 0);
       note(db, "sign-in", { id: made.session, label: made.label }, now);
       // (and so is everyone kept from signing in while the count is full: until it frees, nothing is added to it)
-      const full = signInsFullUntil(db, now);
-      if (full !== null) holdErase(db, full);
     });
   } catch (error) {
     if (error === REFUSED) return "refused";
@@ -303,33 +229,9 @@ export function signEveryoneOut(db: Db, now: number): void {
   db.atomically(() => {
     if (endAllSessions(db) > 0 && isTime(now)) {
       note(db, "email-changed", null, now);
-      // every device signed out is a way of keeping the holder out, as one session signing out another is (1.11; the
-      // third look at erasing, finding 2): an erasing asked for falls due no sooner than seven days from now
-      holdErase(db, now);
     }
     tidyUnlocked(db);
   });
-}
-
-/**
- * The furthest ahead the main site is taken at its word that it keeps an account out: its longest hold is a day (no
- * more handoff codes until the next day), so a time further off than two days is a mistake, counted as two days from
- * now. An erasing is never put off past a year this way, nor left with a due time that cannot be read back.
- */
-export const HELD_MOST = 2 * 24 * 3_600_000;
-
-/**
- * From the main site, through `Internal` (accounts-requests.md, item 5): it kept this account out until `until`, a time
- * in milliseconds that may already be past. It would give no more sign-in codes or handoff codes for a while, turned a
- * code away after too many wrong tries, signed the account's phones out, or shut the account out. Each is a way of
- * keeping the holder of a way in out, as the ones here are (erase.ts; assessment 1.11): an erasing asked for falls due
- * no sooner than seven days after `until` (or after `HELD_MOST` from `now`, if that is sooner). Nothing else changes,
- * and an account that was never set up here is left as it is (no table is made for it). True: an erasing was put off.
- */
-export function heldElsewhere(db: Db, until: number, now: number): boolean {
-  if (!isTime(until) || !isTime(now) || !isTime(now + HELD_MOST)) throw new Error("hold");
-  if (!isSetUp(db)) return false;
-  return db.atomically(() => holdErase(db, Math.min(until, now + HELD_MOST)));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -342,13 +244,11 @@ export function heldElsewhere(db: Db, until: number, now: number): boolean {
  */
 export type Asked = { account: string; hash: string; action: string; body: Uint8Array; accountKey?: AccountPrepared | null };
 /**
- * What is answered: a status with JSON, or with a frame (wire.ts). `signedOut`: the cookie is to be cleared. `wake`:
- * an erasing is asked for, and the object's alarm is to be set no later than this: the due time, or within the hour
- * (`nextWake`, worker.ts).
+ * What is answered: a status with JSON, or with a frame (wire.ts). `signedOut`: the cookie is to be cleared.
  */
-export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
+export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -405,19 +305,17 @@ export function sessionFor(db: Db, asked: Pick<Asked, "account" | "hash">, now: 
 export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   const session = sessionFor(db, asked, now, config.gate);
   if ("status" in session) return session;
-  dueErase(db, now);
   // (so many writes a day besides chunks, for actions only a holder of a way in can make succeed: `ACTS_A_DAY`. A vault
   // started again where one is held writes nothing and is not counted: anyone signed in can ask that, and would
   // otherwise spend the owner's count; the second look at the fixes, finding 1)
   const counted = COUNTED.has(asked.action) && (asked.action !== "vault/start" || vaultHeld(db) === null);
-  const callsOff = asked.action === "vault/erase-cancel" && pendingErase(db) !== null;
-  if (counted && !callsOff && actsToday(db, now) >= config.actsPerDay) return { status: 429, json: { ok: false, why: "slow-down" } };
+  if (counted && actsToday(db, now) >= config.actsPerDay) return { status: 429, json: { ok: false, why: "slow-down" } };
   const answer = acted(db, asked, now, config, session);
   if (counted && answer.status >= 200 && answer.status < 300) countAct(db, now);
   return answer;
 }
 
-const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/erase-cancel", "vault/exported"]);
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/exported"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -452,13 +350,11 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
     }
     case "sessions/end": {
       const body = said(asked.body);
-      // (a session signed out by another is someone kept out: an erasing asked for waits, erase.ts)
       if (body?.others === true) {
         const ended = db.atomically(() => {
           const ended = endAllSessions(db, session.id);
           if (ended) {
             note(db, "sessions-ended", session, now);
-            holdErase(db, now);
           }
           tidyUnlocked(db);
           return ended;
@@ -470,19 +366,15 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
         if (!endSession(db, body.id)) return false;
         lock(db, body.id as string);
         note(db, "session-ended", session, now);
-        if (body.id !== session.id) holdErase(db, now);
         return true;
       });
       if (!ended) return no(404, "no-session");
       return { status: 200, json: { ok: true, ended: 1 }, ...(body.id === session.id ? { signedOut: true } : {}) };
     }
     case "vault": {
-      // (an erasing asked for is shown to every signed-in device, VAULT-7; and its alarm is set again, should it have been lost)
-      const erasing = pendingErase(db);
       return {
         status: 200,
-        json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id), consent: config.consent ? consentNeeded(db) : [], closing: config.closing },
-        ...(erasing ? { wake: nextWake(erasing.due, now) } : {}),
+        json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, consent: config.consent ? consentNeeded(db) : [], closing: config.closing },
       };
     }
     case "vault/start": {
@@ -528,7 +420,6 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
         note(db, "unlocked", session, now);
         tidyUnlocked(db);
       });
-      // Account sign-in is no proof of a personally held secret: keep a pending erasing.
       return { status: 200, json: { ok: true, key: prepared.key } };
     }
     case "vault/lock":
@@ -548,23 +439,14 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       db.atomically(() => {
         eraseVault(db);
         note(db, "vault-erased", session, now);
+        // A mail failure must never prevent erasure. Delivery is retried by the object.
+        try {
+          queueMail(db, "erased", now, now, session.label);
+        } catch {
+          console.error("moneylens: erase mail not queued");
+        }
       });
       return { status: 200, json: { ok: true } };
-    }
-    case "vault/erase-cancel": {
-      // (of the vault named, like the other two: a device calls off the erasing of the vault it has open)
-      const body = said(asked.body);
-      if (!body || !isId(body.vault)) return no(400, "bad-request");
-      const held = vaultHeld(db);
-      if (held === null) return no(404, "no-vault");
-      if (held !== body.vault) return no(409, "another-vault");
-      if (!isUnlocked(db, session.id)) return no(423, "locked");
-      const cancelled = db.atomically(() => {
-        if (!cancelErase(db)) return false;
-        note(db, "erase-cancelled", session, now);
-        return true;
-      });
-      return cancelled ? { status: 200, json: { ok: true } } : no(404, "no-erase");
     }
     case "consent": {
       // What a person agreed to (CON-4; consent.ts): all of it or nothing, a line of the log when anything new was.
