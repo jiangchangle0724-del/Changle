@@ -409,10 +409,11 @@ export function LotCall(props: { view: RoomView }) {
  * A trickster (捣蛋鬼) drew a punch: on the big screen (and a phone with no big screen in the room),
  * 被骗了！ in the middle for a moment, with the trickster's name (never who threw it).
  */
-export function useFooledCall(events: EventView[], options: { screen: boolean; screens: number }): { id: number; who: string } | null {
+export function useFooledCall(round: number, events: EventView[], options: { screen: boolean; screens: number }): { id: number; who: string } | null {
   const [shown, setShown] = useState<{ id: number; who: string } | null>(null);
   const seen = useRef(events.length ? events[events.length - 1].id : 0);
   const latest = events.length ? events[events.length - 1].id : 0;
+  useEffect(() => setShown(null), [round]);
   useEffect(() => {
     const fresh = freshEvents(events, seen);
     if (!fresh.length) return;
@@ -420,9 +421,12 @@ export function useFooledCall(events: EventView[], options: { screen: boolean; s
     const event = [...fresh].reverse().find((item) => item.t === "fooled");
     if (!event) return;
     setShown({ id: event.id, who: event.who ?? "" });
-    const timer = setTimeout(() => setShown((now) => (now?.id === event.id ? null : now)), FOOLED_SHOWN_MS);
-    return () => clearTimeout(timer);
   }, [latest]);
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setShown((now) => (now?.id === shown.id ? null : now)), FOOLED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [shown?.id]);
   return shown;
 }
 
@@ -452,10 +456,11 @@ export function named(avatars: AvatarView[]): AvatarView[] {
  * Overtime, as it starts: a banner in the middle (加时赛！ and why) for a few seconds on every screen,
  * and the announcer's "Overtime!" on the big screen and the phones of those still playing.
  */
-export function useOvertimeCall(game: GameView, final: boolean, screen: boolean): { id: number; final: boolean } | null {
+export function useOvertimeCall(round: number, game: GameView, final: boolean, screen: boolean): { id: number; final: boolean } | null {
   const event = [...game.events].reverse().find((item) => item.t === "overtime");
   const [shown, setShown] = useState<{ id: number; final: boolean } | null>(null);
   const seen = useRef(event?.id ?? 0);
+  useEffect(() => setShown(null), [round]);
   useEffect(() => {
     // (numbered below the last seen: another round's, as in freshEvents)
     if (event && event.id < seen.current) seen.current = 0;
@@ -466,9 +471,12 @@ export function useOvertimeCall(game: GameView, final: boolean, screen: boolean)
     if (screen || game.me) {
       if (!say("overtime")) sfx.callout(4);
     }
-    const timer = setTimeout(() => setShown(null), OVERTIME_SHOWN_MS);
-    return () => clearTimeout(timer);
   }, [event?.id]);
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setShown((now) => (now?.id === shown.id ? null : now)), OVERTIME_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [shown?.id]);
   return shown;
 }
 

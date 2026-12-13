@@ -329,8 +329,8 @@ function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number
   const drill = useDrill(game, receivedAt);
   const callout = useCallout(game.events, { screen: true, screens: view.screens });
   useFinalCall(view, true);
-  const overtime = useOvertimeCall(game, !!view.knockout?.final, true);
-  const fooled = useFooledCall(game.events, { screen: true, screens: view.screens });
+  const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, true);
+  const fooled = useFooledCall(view.round, game.events, { screen: true, screens: view.screens });
   const intro = game.phase === "playing" && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS;
   // (the last blow lands, in slow motion, then the round's best moment plays again, before the penalty
   // and the results take the screen)

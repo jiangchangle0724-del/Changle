@@ -275,8 +275,8 @@ export function Play(props: {
   // (the announcer is the big screen's, when one can be heard: a silent one, and the phones say every call)
   const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens });
   useFinalCall(view, false);
-  const overtime = useOvertimeCall(game, !!view.knockout?.final, false);
-  const fooled = useFooledCall(game.events, { screen: false, screens: view.screens });
+  const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, false);
+  const fooled = useFooledCall(view.round, game.events, { screen: false, screens: view.screens });
   const meScore = view.players.find((player) => player.you);
   const trickster = !!me?.trickster;
   const coach = useCoach(game, !!props.coach && !!me);
