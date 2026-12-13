@@ -99,8 +99,10 @@ const shareIn = (state: unknown): LinePick | null => {
   const merchant = (kept as Record<string, unknown>).merchant;
   if (merchant !== undefined) {
     const currency = (kept as Record<string, unknown>).currency;
+    const month = (kept as Record<string, unknown>).month;
     return typeof merchant === "string" && merchant.trim().length > 0 && merchant.length <= 200 && typeof currency === "string" && /^[A-Z]{3}$/.test(currency)
-      ? { merchant, currency } : null;
+      && (month === undefined || (typeof month === "string" && MONTH.test(month)))
+      ? { merchant, currency, ...(typeof month === "string" ? { month } : {}) } : null;
   }
   const { month, currency, category, kind } = kept as Record<string, unknown>;
   return typeof month === "string" && MONTH.test(month) && typeof currency === "string" && /^[A-Z]{3}$/.test(currency) && (category === null || (typeof category === "string" && category.length <= 100))

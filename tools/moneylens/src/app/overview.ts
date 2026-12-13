@@ -3,6 +3,7 @@ import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
 import { classify, guessMerchant, type CategoryKind, type Classified } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import { add, total } from "../core/money";
+import { fold } from "../core/text";
 import { findRecurring, type Charge, type Recurring } from "../core/recurring";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
@@ -10,6 +11,8 @@ import { accounts, bookOf, txns } from "./ledger";
 
 export type Share = { category: string | null; amount: number };
 export type Flow = { month: string; income: number; spending: number; net: number };
+/** A merchant's month: money out less money back, and how many lines (the lines `listed` shows for its `MerchantPick`). */
+export type MerchantMonth = { merchant: string; amount: number; lines: number };
 export type CurrencyView = {
   currency: string;
   totals: Totals;
@@ -18,6 +21,8 @@ export type CurrencyView = {
   flow: Flow[];
   recurring: Recurring[];
   recurringYearly: number;
+  /** C55: the month's top merchants by money out less money back, at most 5; none whose lines net to zero or less. */
+  merchants: MerchantMonth[];
 };
 export type Overview = { months: string[]; month: string | null; asOf: Day | null; currencies: CurrencyView[] };
 
@@ -48,6 +53,20 @@ export function overviewOf(store: Store, o: { month?: string; today: Day }): Ove
     rows.push({ category: null, amount: kind === "expense" ? totals.unsortedOut : totals.unsortedIn });
     return rows.filter((r) => r.amount !== 0).sort((a, b) => b.amount - a.amount || (a.category ?? "").localeCompare(b.category ?? ""));
   };
+  // (the month's lines by merchant, by the same rule as a merchant's lines, C53: not a move, not a transfer category)
+  const book = bookOf(store);
+  const merchants = (currency: string): MerchantMonth[] => {
+    const by = new Map<string, MerchantMonth>();
+    for (const txn of lines) {
+      if (txn.posted < first || txn.posted > last || kept.get(txn.account)!.currency !== currency || txn.pair !== undefined) continue;
+      const classified = classify(txn, book);
+      if (kindOf(classified.category ?? "") === "transfer") continue;
+      const name = lineMerchant(txn, classified), key = fold(name);
+      const was = by.get(key);
+      by.set(key, was ? { merchant: was.merchant, amount: add(was.amount, -txn.amount), lines: was.lines + 1 } : { merchant: name, amount: -txn.amount, lines: 1 });
+    }
+    return [...by.values()].filter((m) => m.amount > 0).sort((a, b) => b.amount - a.amount || (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0)).slice(0, 5);
+  };
   const currencies = [...new Set(entries.map((e) => e.currency))].sort((a, b) => (chosen[b]?.count ?? 0) - (chosen[a]?.count ?? 0) || a.localeCompare(b)).map((currency): CurrencyView => {
     const totals = chosen[currency] ?? empty();
     const flow: Flow[] = [];
@@ -57,7 +76,7 @@ export function overviewOf(store: Store, o: { month?: string; today: Day }): Ove
       flow.push({ month: m, income: t.income, spending: t.spending, net: t.net });
     }
     const found = recurring.filter((r) => r.currency === currency);
-    return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)) };
+    return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)), merchants: merchants(currency) };
   });
   return { months, month, asOf, currencies };
 }

@@ -121,6 +121,19 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           <h2 class="sub">{t("overviewSpending")}</h2>
           <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
         </section>
+        {c.merchants.length > 0 && <section class="panel overview-merchants" aria-labelledby={`merchants-${c.currency}`}>
+          <h2 class="sub" id={`merchants-${c.currency}`}>{t("overviewMerchants")}</h2>
+          <ul class="list">{c.merchants.map((m) => {
+            const words = <span class="overview-share-words merchant-words"><span>{shownName(m.merchant, getLang(), own)}</span><span>{amountText(m.amount, c.currency)} · {m.lines === 1 ? t("savedOneLine") : t("savedLines", { n: m.lines })}</span></span>;
+            return <li class="overview-share" key={m.merchant}>
+              {spent ? <button type="button" class="share-pick income-pick" aria-describedby={`merchants-open-${c.currency}`} onClick={() => (pin(), spent({ merchant: m.merchant, currency: c.currency, month: view.month! }))}>
+                <span class="income-words">{words}</span>
+                <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+              </button> : words}
+            </li>;
+          })}</ul>
+          {spent && <span class="sr-only" id={`merchants-open-${c.currency}`}>{t("merchantsOpenHint")}</span>}
+        </section>}
         <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category, kind: "income" })) : undefined} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
         <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>

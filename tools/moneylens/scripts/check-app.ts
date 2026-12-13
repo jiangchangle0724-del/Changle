@@ -2270,9 +2270,10 @@ try {
     await place(demo, "看板");
     await demo.getByLabel("月份", { exact: true }).waitFor();
     await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "demo month");
-    await demo.getByText(/RUFFLECLOUD/i).waitFor();
-    await demo.getByText(/BELLFERN/i).waitFor();
-    await demo.getByText(/MOSSPARCEL/i).waitFor();
+    // (in the list of charges that come back: since C55 a big one can be among the month's top merchants as well)
+    await demo.locator("li.recurring").getByText(/RUFFLECLOUD/i).waitFor();
+    await demo.locator("li.recurring").getByText(/BELLFERN/i).waitFor();
+    await demo.locator("li.recurring").getByText(/MOSSPARCEL/i).waitFor();
     await demo.getByText(/每年 ·/).waitFor();
     await banner();
     await screen(demo, "demo-overview");
@@ -2283,8 +2284,34 @@ try {
     await demo.goBack();
     await title(demo, "看板").waitFor();
     await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "the demo overview's month kept");
+    // C55: the month's top merchants, at most five, largest first; one opens that merchant's lines of the month, and what
+    // they add up to is the line's amount; Back returns to the same month
+    const demoMerchants = demo.locator(".overview-merchants .income-pick");
+    await demoMerchants.first().waitFor();
+    assert.ok(await demoMerchants.count() <= 5);
+    const demoMerchantAmount = (await demoMerchants.first().locator(".overview-share-words > span").last().innerText()).split(" · ")[0]!;
+    assert.ok((await demoMerchants.first().boundingBox())!.height >= 44);
+    await screen(demo, "demo-overview-merchants");
+    await demoMerchants.first().click();
+    await title(demo, "流水").waitFor();
+    await demoOnly.getByText("2026年11月", { exact: true }).waitFor();
+    assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), demoMerchantAmount);
+    await demo.goBack();
+    await title(demo, "看板").waitFor();
+    await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "the demo overview's month kept after a merchant");
     // C53: the demo's home also opens a category change (the invented fixtures have a fall).
     await place(demo, "首页");
+    await title(demo, "保险库打开了").waitFor();
+    // C55: the next 7 days of recurring charges on the demo's home (its rent, phone, transit and two subscriptions fall
+    // due from November 28 to December 5); one opens that merchant's lines
+    const demoComing = demo.locator(".dashboard-coming .income-pick");
+    assert.equal(await demoComing.count(), 5);
+    await demoComing.first().getByText(/月窝房租/).waitFor();
+    await screen(demo, "demo-home-coming");
+    await demoComing.first().click();
+    await title(demo, "流水").waitFor();
+    await demoOnly.getByRole("heading").getByText(/月窝房租/).waitFor();
+    await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
     const demoChange = demo.locator(".dashboard-insights .insight-pick").first();
     await demoChange.waitFor();

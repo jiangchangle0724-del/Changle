@@ -5,7 +5,9 @@ import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress 
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { insightsOf, type Insight } from "../../../src/app/insights";
 import { overviewData, paceOf, type Flow, type Share } from "../../../src/app/overview";
-import type { SharePick } from "../../../src/app/transactions";
+import type { LinePick } from "../../../src/app/transactions";
+import { findRecurring } from "../../../src/core/recurring";
+import { shownName } from "../../../src/app/names";
 import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
@@ -140,7 +142,7 @@ function InsightLook({ i, card }: { i: Insight; card: MonthCard | undefined }) {
 
 export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: {
   store: Store | null; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
-  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: SharePick) => void;
+  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LinePick) => void;
 }) {
   useLang();
   // the first time the home is drawn since the page was opened, the wallet comes together; then that is taken away
@@ -202,6 +204,10 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     return data ? paceOf(data.entries, data.kindOf, currency, start, end) : [];
   };
   const done = store ? imports(store) : [];
+  // (C55: what the recurring charges point to in the next 7 days, today included: describing, never advising)
+  const coming = data ? findRecurring(data.charges, today).filter((r) => r.active && r.next >= today && r.next <= addDays(today, 7))
+    .sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : b.typical - a.typical)) : [];
+  const own = new Set(store ? bookOf(store).aliases.map((a) => a.name) : []);
   // the lines nothing has filed yet: a way into the quick sort (Sort.tsx)
   const unfiled = store && sort ? unsorted(store).length : 0;
   // last month told, offered in this month's first week (Review.tsx)
@@ -240,6 +246,19 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     </div>}
     <div class="dash-main">
       {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} />}
+      {coming.length > 0 && <section class="panel dashboard-coming" aria-labelledby="dash-coming" inert={fanned}>
+        <h2 class="sub" id="dash-coming">{t("dashComing")}</h2>
+        <ul class="list">{coming.map((r) => {
+          const words = <span class="overview-share-words merchant-words"><span>{shownName(r.merchant, getLang(), own)}</span><span>{r.varies ? t("overviewAbout", { amount: amountText(r.typical, r.currency) }) : amountText(r.typical, r.currency)} · {dayText(r.next, today)}</span></span>;
+          return <li class="overview-share" key={`${r.currency}-${r.merchant}-${r.next}`}>
+            {spent ? <button type="button" class="share-pick income-pick" aria-describedby="dash-coming-open" onClick={() => spent({ merchant: r.merchant, currency: r.currency })}>
+              <span class="income-words">{words}</span>
+              <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+            </button> : words}
+          </li>;
+        })}</ul>
+        {spent && <span class="sr-only" id="dash-coming-open">{t("recurringOpenHint")}</span>}
+      </section>}
       {due && review && <WayIn sign={MARK.month} said={t("reviewPrompt", { month: monthName(due) })} why={t("reviewPromptWhy")} go={() => review(due)} inert={fanned} />}
       {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} inert={fanned} />}
       {currencies.map((currency) => <section class="panel dashboard-spend" key={currency} aria-labelledby={`spend-${currency}`} inert={fanned}>
