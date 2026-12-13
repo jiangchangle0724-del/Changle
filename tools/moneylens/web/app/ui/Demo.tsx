@@ -89,7 +89,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         <p>{t("demoNotice")}</p>
         <a href="https://changle.ca/tools/finance"><span class="wide-only">{t("demoAbout")}</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg></a>
       </aside>
-      {laid === "import" ? <Import {...props} ask={noServer} />
+      {laid === "import" ? <Import {...props} ask={noServer} sort={() => { history.replaceState({ ...history.state, moneylensDemo: "sort", depth: depthOf() }, ""); setLaid("sort"); }} />
         : laid === "ledger" ? <Ledger key={JSON.stringify(share)} at={ledgerPosition} remember={keepLedger} spent={spent} {...props} account={account} card={card} share={share} all={(position) => { setLedgerPosition(position); history.replaceState({ ...history.state, share: undefined }, ""); setShare(null); }} sort={() => lay("sort")} />
         : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} at={budgetPosition} remember={setBudgetPosition} spent={spent} />

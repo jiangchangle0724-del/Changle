@@ -4,6 +4,7 @@
 // src/app/importing.ts, and of the vault src/app/ledger.ts. The screen holds this device's copy of the vault while it is
 // shown, as the open vault's screen does (room.ts); when the vault locks, the screen goes, and whatever it read with it.
 // Statement text is shown as text only, and none of it is kept anywhere but in the vault (the reviews' obligations).
+import { unsorted } from "../../../src/app/sorting";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
@@ -87,7 +88,7 @@ function today(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-export function Import({ ask, vault, read, back, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; read?: (document: "terms") => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; read?: (document: "terms") => void; back: () => void; sort?: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [step, setStep] = useState<Step>({ at: "file" });
@@ -425,6 +426,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
       const kept = step.sent !== "savedGone" && step.sent !== "savedNowhere" && step.sent !== "savedUnsure";
       const shown = step.came.parts.slice(0, 5);
       const book = bookOf(store);
+      const left = kept && sort ? unsorted(store).length : 0;
       return (
         <section class="hero">
           {/* (saved: a tick that draws itself, as the month's line does) */}
@@ -454,9 +456,13 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
             </section>
           )}
           <Note tone={(step.sent === "savedSent" || step.sent === "demoSaved") ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
-          <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
+          {/* (lines left to sort: sorting them is what makes the charts tell the truth, so it is the way on; done is quiet) */}
+          {kept && left > 0 && sort ? <>
+            <button type="button" class="btn btn-primary btn-block" onClick={sort}>{t("importSortNow", { n: left })}</button>
+            <button type="button" class="btn btn-quiet btn-block" onClick={() => done(step.sent)}>{t("importDone")}</button>
+          </> : <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}
-          </button>
+          </button>}
         </section>
       );
     }
@@ -628,6 +634,13 @@ function FilePicker({ chosen, again }: { chosen: (file: File) => void; again: bo
         {t(again ? "importAnother" : "importChooseFile")}
       </label>
       <p class="hint drop-private">{t("importFileHint")}</p>
+      {/* (the hardest step is before this one: finding the bank's own download. No bank is named: every bank is welcome) */}
+      <details class="chart-details drop-help">
+        <summary>{t("importHelpTitle")}</summary>
+        <ol class="drop-help-steps">
+          {(["importHelp1", "importHelp2", "importHelp3", "importHelp4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
+        </ol>
+      </details>
     </div>
   );
 }

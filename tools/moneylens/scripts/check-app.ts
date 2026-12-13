@@ -262,10 +262,22 @@ try {
   // ---- before first use (CON-1 to CON-6; assessment 1.22): what matters said first, a box for each thing agreed to,
   // none ticked, each document a tap away; someone it is not for is told so; nothing is made before all are ticked
   await title(page, "开始之前").waitFor();
-  const boxes = page.getByRole("checkbox");
+  const boxes = page.locator(".consent-item:not(.consent-all) input[type=checkbox]");
+  const allBox = page.getByRole("checkbox", { name: "全部同意", exact: true });
   assert.equal(await boxes.count(), 5);
-  for (const box of await boxes.all()) assert.equal(await box.isChecked(), false, "no box is ticked for the person");
+  for (const box of [...await boxes.all(), allBox]) assert.equal(await box.isChecked(), false, "no box is ticked for the person");
   assert.ok(await page.getByRole("button", { name: "同意，继续", exact: true }).isDisabled());
+  // C54: the way on is in sight before any scrolling, and "agree to all" ticks the five and unticks them; each stays its own
+  const goBox = (await page.getByRole("button", { name: "同意，继续", exact: true }).boundingBox())!;
+  assert.ok(goBox.y + goBox.height <= page.viewportSize()!.height, "the button is in sight before scrolling");
+  await allBox.check();
+  for (const box of await boxes.all()) assert.equal(await box.isChecked(), true, "agree to all ticks each");
+  await boxes.nth(2).uncheck();
+  assert.equal(await allBox.isChecked(), false, "one unticked: not all");
+  assert.ok(await page.getByRole("button", { name: "同意，继续", exact: true }).isDisabled());
+  await allBox.check();
+  await allBox.uncheck();
+  for (const box of await boxes.all()) assert.equal(await box.isChecked(), false, "agree to all unticks each");
   await screen(page, "consent");
   // (a box ticked, then a document read: back, the box is still ticked)
   await boxes.first().check();
@@ -325,6 +337,8 @@ try {
   await noSecrets(page);
   await unreadable("created");
   await screen(page, "created");
+  // C54: the empty home shows the demo first, in this tab
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
   const firstVault = (await standing(page)).vault!;
   const opens = times("vault/open");
   await page.reload();
@@ -369,16 +383,19 @@ try {
   assert.equal(await page.evaluate("history.state"), null);
 
   // An ended session follows the existing handoff again without an additional vault secret.
-  let expired = false;
+  // (the refusal is for the reloaded page's first pull: armed only once the reload has replaced the old page, whose own
+  // background pull could otherwise take it and be cut off by the reload, leaving nothing to send through the handoff;
+  // that race is what made this step fail now and then, in CI on #1529 and here on #1538 and C54)
+  let armed = false, expired = false;
   await page.route("**/api/sync/pull", (route) => {
-    if (!expired) { expired = true; return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ ok: false, why: "signed-out" }) }); }
+    if (armed && !expired) { expired = true; return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ ok: false, why: "signed-out" }) }); }
     return route.continue();
   });
   const beforeReenter = times("session");
-  await page.reload();
-  // (the home can show before the refused pull sends the page through the handoff again: wait for that sign-in itself)
-  // (30 seconds: on a busy two-core machine 15 were sometimes not enough, in CI on #1529 and here on #1538; and if it
-  // ever fails, the last requests the page made say how far it got)
+  await page.reload({ waitUntil: "commit" });
+  armed = true;
+  // (the home can show before the refused pull sends the page through the handoff again: wait for that sign-in itself;
+  // and if it ever fails, the last requests the page made say how far it got)
   for (let tries = 0; times("session") < beforeReenter + 1; tries++) {
     assert.ok(tries < 300, `the session was not entered again through the handoff; last requests: ${asked.slice(-8).join(", ")}`);
     await page.waitForTimeout(100);
@@ -450,6 +467,10 @@ try {
   assert.equal(await page.getByLabel("叫它什么").count(), 0);
   await page.locator("#statement-file").waitFor({ state: "attached" });
   await screen(page, "import-file");
+  // C54: how to get a statement from the bank, step by step, naming no bank
+  await page.getByText("怎么从网银下载账单", { exact: true }).click();
+  assert.equal(await page.locator(".drop-help-steps li").count(), 4);
+  await page.getByText("怎么从网银下载账单", { exact: true }).click();
   // what is no statement is refused, and another file can be chosen; it was read in the readers' worker, of the page's own
   const readerStarts = page.waitForEvent("worker");
   // (dropped on the picker, as from a computer's own file window: the same way in as choosing it)
@@ -502,7 +523,11 @@ try {
   await page.getByText("新加了 3 笔，跳过了 0 笔已经有的。").waitFor();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await screen(page, "import-saved");
-  await page.getByRole("button", { name: "好了" }).click();
+  // C54: lines left to sort, so sorting them is the way on (and "done" the quiet one); the sort takes the import's place
+  assert.ok(await page.getByRole("button", { name: "好了", exact: true }).evaluate((el) => el.classList.contains("btn-quiet")));
+  await page.getByRole("button", { name: /^现在分一分（\d+ 笔）$/ }).click();
+  await title(page, "分一分").waitFor();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor({ state: "attached" });
   // the import screen gone, so is the readers' worker
@@ -1198,7 +1223,7 @@ try {
   assert.equal(await exportReminder.count(), 1);
   assert.equal(await exportReminder.getByRole("button", { name: "导出", exact: true }).count(), 1);
   assert.ok((await exportReminder.getByRole("button", { name: "导出", exact: true }).boundingBox())!.height >= 44);
-  assert.ok(await exportReminder.evaluate((el) => el.previousElementSibling?.classList.contains("wallet") === true), "right under the month's card");
+  assert.ok(await exportReminder.evaluate((el) => el.parentElement?.classList.contains("dash-main") === true && el.parentElement.lastElementChild === el), "one line under what the month says, not before it (C54)");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await exportReminder.getByText("You have not exported yet. Keep an export somewhere of your own, so you have your own copy.", { exact: true }).waitFor();
   await exportReminder.getByRole("button", { name: "Export", exact: true }).waitFor();

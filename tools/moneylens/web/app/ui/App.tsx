@@ -285,7 +285,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
       <main class="main" key={over ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
-        {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} sort={() => relay("sort")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "ledger" && view.at === "open" && <Ledger key={JSON.stringify(ledgerShare)} at={ledgerPosition} remember={keepLedger} spent={spent} vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} all={(position) => {
           setLedgerPosition(position);
           // (all the lines again: a page loaded again on this step shows them all too)

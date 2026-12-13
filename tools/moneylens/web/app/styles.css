@@ -673,6 +673,19 @@ ul {
   border-top: 1px solid var(--color-line-soft);
   padding-top: var(--space-1);
 }
+/* (the box that ticks the others: set apart from them, in the weight of a heading) */
+.consent-all { padding-bottom: var(--space-1); font-weight: 700; }
+.consent-all + .consent-item { border-top-width: 2px; }
+/* (the way on stays in sight above the tabs while the long page scrolls; the page shows through faintly above it) */
+.consent-go {
+  position: sticky;
+  bottom: calc(var(--safe-bottom) + var(--space-2));
+  z-index: 5;
+  padding-top: var(--space-4);
+  background: linear-gradient(to top, var(--color-bg) 70%, transparent);
+}
+.page-nav .consent-go { bottom: calc(var(--tabs-h) + var(--safe-bottom) + var(--space-2)); }
+@media (min-width: 900px) { .page-nav .consent-go { bottom: var(--space-4); } }
 .consent-read {
   /* (under the box's words: past the box, 24px as .check's, and the gap) */
   margin-left: calc(var(--space-6) + var(--space-3));
@@ -1375,6 +1388,10 @@ label.btn {
 .dashboard { gap: var(--gap-section); }
 .dashboard-month { gap: var(--space-3); }
 /* the quiet line that reminds the person to keep an export (VAULT-5), and its button */
+/* (the bank's own download, step by step, under the picker) */
+.drop-help { margin-top: var(--space-3); text-align: start; }
+.drop-help-steps { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding-inline-start: var(--space-6); line-height: var(--leading); }
+.dashboard-demo { margin-top: var(--space-2); }
 .export-reminder {
   display: flex;
   flex-wrap: wrap;
