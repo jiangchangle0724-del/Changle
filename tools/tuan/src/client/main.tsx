@@ -4,8 +4,9 @@
 //   /tuan/o/<order code>         an order
 //   /tuan/s/<shop>               a shop: who they are, and their group buys
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
-// and a merchant's (/tuan/my…) in one of their own, src/client/my.tsx, loaded only for them.
-import { render } from "preact";
+// and a merchant's (/tuan/my…) in one of their own, src/client/my.tsx, loaded only for them; 开店
+// (/tuan/sell, for whoever might open a shop: ui/Sell.tsx, with its words and films) in another.
+import { render, type VNode } from "preact";
 import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { noteEntry } from "./api";
@@ -93,15 +94,16 @@ function Page() {
 if (parts[0] !== "my") noteEntry(parts.length === 0);
 
 const root = document.getElementById("app")!;
-if (parts[0] === "my") {
+/** A page in a script of its own (the merchant's, 开店): a word while it comes, and a way to try again if it can't. */
+function later(load: () => Promise<VNode>): void {
   render(
     <div class="page">
       <p class="loading">{t("loading")}</p>
     </div>,
     root,
   );
-  import("./my").then(
-    ({ MyPage }) => render(<MyPage parts={parts} query={query} />, root),
+  load().then(
+    (page) => render(page, root),
     () =>
       render(
         <div class="page">
@@ -115,4 +117,7 @@ if (parts[0] === "my") {
         root,
       ),
   );
-} else render(<Page />, root);
+}
+if (parts[0] === "my") later(() => import("./my").then(({ MyPage }) => <MyPage parts={parts} query={query} />));
+else if (parts.length === 1 && parts[0] === "sell") later(() => import("./ui/Sell").then(({ Sell }) => <Sell />));
+else render(<Page />, root);

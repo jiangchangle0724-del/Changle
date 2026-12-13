@@ -441,7 +441,7 @@ export function ShopView({ slug }: { slug: string }) {
       )}
 
       <p class="foot">{t("footMoney")}</p>
-      <a class="link-btn foot-link" href={`${BASE}/my/apply`}>
+      <a class="link-btn foot-link" href={`${BASE}/sell`}>
         {t("footOpen")}
       </a>
 

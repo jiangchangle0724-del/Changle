@@ -6,6 +6,8 @@
 //   assets/app-<hash>.css       the styles (fonts, changle.ca's tokens, this tool's own)
 //   assets/fonts/               the site's two fonts
 //   licences.txt                the fonts' licences
+//   assets/media/               the 开店 page's films and their first pictures (src/client/media/)
+//   share/sell.jpg              the 开店 page's picture, for a link to it sent on
 //   manifest.webmanifest, icons/  what a phone needs to put it on its home screen as an app
 //   sw.js                       the service worker (src/client/sw.js, with this build's files in it)
 // A buyer's phone downloads app and its chunks only: the build stops if any of the merchant's
@@ -30,6 +32,10 @@ for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/cli
 await mkdir(`${out}/icons`, { recursive: true });
 await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
 for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
+
+// the 开店 page's picture for a link sent on (src/server/worker.ts): a plain name, as a card's picture wants
+await mkdir(`${out}/share`, { recursive: true });
+await copyFile("src/client/share/sell.jpg", `${out}/share/sell.jpg`);
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 await writeFile(`${out}/licences.txt`, `跟一单 · Count Me In: third-party fonts and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
@@ -69,6 +75,11 @@ const options = {
   jsxImportSource: "preact",
   legalComments: "none",
   logLevel: "info",
+  // a film or a picture a page imports (the 开店 page's, src/client/media/): copied under a name
+  // with its hash, its import the address it's served at (the Worker plays it: src/server/media.ts)
+  loader: { ".mp4": "file", ".jpg": "file" },
+  assetNames: "media/[name]-[hash]",
+  publicPath: "/tuan/assets/",
 };
 
 if (watch) {

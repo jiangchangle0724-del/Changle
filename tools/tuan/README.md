@@ -1116,6 +1116,29 @@ running low, the best sellers of 30 days, and how to turn it off. No phone numbe
 quiet day (no order yesterday, nothing waiting, nothing low) sends nothing. It goes to the shop's
 first two accounts and uses at most 15 of the day's 60 mails, after the orders' and the reviews'.
 
+## 开店
+
+A page for whoever might open a shop here, at `/tuan/sell` (Steve's "继续", 2026-12-13; `ui/Sell.tsx`):
+what it is, the tool at work in three short films, the three steps, what comes with a shop, the
+money (no cut, paid straight to the merchant, free to open now), questions, and the way in
+(`/tuan/my/apply`), which also follows the page down once the first one has gone by. Home's call to
+merchants (看看怎么开店) and the line under a shop's and a group buy's page lead here.
+
+- **Its own script and words**: `main.tsx` loads it only at `/tuan/sell`, with its words
+  (`src/client/i18n-sell.ts`, checked by `tests/design.test.mjs` like the other two lists), so no
+  other page downloads them.
+- **The films** are the demo films (`demo/`, `npm run demo` and `npm run demo -- en`) made small for
+  phones (720×1280, H.264, about a megabyte each) with their first pictures, in `src/client/media/`:
+  the reader's language's, one at a time, nothing downloaded before one is played. The build copies
+  them to `/tuan/assets/media/` with a hash in each name (esbuild's `file` loader). A phone plays a
+  film a piece at a time, which plain files can't answer, so those addresses go to the Worker
+  (`run_worker_first`), which answers the piece asked for (`src/server/media.ts`: 206, a year in the
+  phone's cache); the service worker leaves them alone. To change a film: film it again, then
+  `ffmpeg -i <film> -vf scale=720:1280,format=yuv420p -c:v libx264 -profile:v main -level 3.1 -preset veryfast -crf 25 -movflags +faststart -c:a aac -b:a 96k <name>.mp4`
+  and take its first picture from a frame that shows the tool.
+- **For search and links sent on**: search engines may list it (and the sitemap does), its title and
+  line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+
 ## On the home screen
 
 It installs as an app (Steve's "继续", 2026-12-03). The page names its app for a phone's home screen

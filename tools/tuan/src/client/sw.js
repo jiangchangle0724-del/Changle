@@ -4,7 +4,8 @@
 // SHELL; main.tsx registers it. What it does:
 //   - the page and what it loads first (SHELL) are kept when it's put in place, a set for each
 //     version: a new version keeps its own and drops the old (pages kept go with them)
-//   - scripts, styles and fonts (/tuan/assets/, a hash in every name): from what's kept, else fetched and kept
+//   - scripts, styles and fonts (/tuan/assets/, a hash in every name): from what's kept, else fetched and kept;
+//     not the 开店 page's films (/tuan/assets/media/), which play from the network a piece at a time
 //   - a page: from the network, a copy kept; with no network, the copy, else the page kept first
 //     (it opens, and says what it can't reach)
 //   - an order (GET /tuan/api/orders/<code>): from the network, a copy kept with the last four
@@ -47,6 +48,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith("/tuan")) return;
+  // (a film is asked for a piece at a time, as it plays: from the network, never kept)
+  if (url.pathname.startsWith("/tuan/assets/media/")) return;
   if (url.pathname.startsWith("/tuan/assets/")) return event.respondWith(kept(request));
   if (request.mode === "navigate") return event.respondWith(page(request));
   if (/^\/tuan\/api\/orders\/[A-Za-z0-9]+$/.test(url.pathname)) return event.respondWith(order(request));
