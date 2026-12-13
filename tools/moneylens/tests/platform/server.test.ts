@@ -169,7 +169,7 @@ test("only the app's page, the security contact, /enter and POST /api answer, wi
 
 test("a request whose Origin is not this origin gets nothing, sync included (T-22)", async () => {
   const { jar } = await signInAs(server, A);
-  const paths = ["session", "session/end", "sessions", "sessions/end", "vault", "vault/start", "sync/pull", "sync/push", "events", "nothing"];
+  const paths = ["session", "session/end", "sessions", "sessions/end", "vault", "vault/start", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "nothing"];
   for (const path of paths) {
     const body = path === "sync/push" ? new Uint8Array(8) : "{}";
     for (const origin of [null, "https://changle.ca", "https://evil.example", "http://money.changle.test", "https://money.changle.test.evil.example", "https://MONEY.changle.test", "null", `${ORIGIN}/`])
@@ -902,6 +902,70 @@ test("D1′ on the platform: account isolation, encrypted storage, restart, eras
     assert.deepEqual(await said(await call("vault/open", other.jar, { vault: next })), [429, "slow-down"]);
   } finally {
     raw.fill(0);
+    await run.stop();
+    rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+
+test("C56 on the platform: anonymous counts and feedback are session-bound and only the owner can read them", async () => {
+  const [ownerId, userId] = ["uteststats1", "uteststats2"];
+  const run = await start(8856, { GATE: "list", ALLOWED_ACCOUNTS: ownerId + "," + userId });
+  try {
+    const owner = await signInAs(run, ownerId, { master: true });
+    const user = await signInAs(run, userId);
+    assert.equal(owner.answer.status, 200);
+    assert.equal(user.answer.status, 200);
+    const call = (action: string, jar: Jar, body: unknown = {}) => send(run, "/api/" + action, JSON.stringify(body), jar);
+    assert.equal((await (await call("vault", owner.jar)).json() as { owner?: boolean }).owner, true);
+    assert.equal(Object.hasOwn(await (await call("vault", user.jar)).json() as object, "owner"), false);
+    assert.deepEqual(await said(await call("owner", user.jar)), await said(await call("unknown", user.jar)));
+    for (const action of ["usage", "feedback", "owner"]) {
+      assert.deepEqual(await said(await call(action, new Map())), [401, "signed-out"], action);
+      assert.deepEqual(await said(await send(run, "/api/" + action, "{}", owner.jar, { origin: "https://other.invalid" })), [403, "origin"], action);
+    }
+    const vault = newId();
+    assert.equal((await beginVault(run, user.jar, vault)).status, 200);
+    assert.equal((await call("usage", user.jar, { signup: 1, from: "qr", "vault-opened": 7, "made-up-name": 900 })).status, 200);
+    assert.equal((await call("usage", user.jar, { "vault-opened": 3 })).status, 200);
+    type Usage = { day: string; event: string; source: string; n: number };
+    type Feedback = { day: string; text: string; contact: string; lang: string; version: string };
+    type Owner = { ok: boolean; usage: Usage[]; feedback: Feedback[] };
+    const read = async (): Promise<Owner> => {
+      const answer = await call("owner", owner.jar);
+      assert.equal(answer.status, 200);
+      return await answer.json() as Owner;
+    };
+    let shown = await read();
+    assert.equal(shown.usage.filter((row) => row.event === "vault-opened").reduce((n, row) => n + row.n, 0), 10);
+    assert.equal(shown.usage.find((row) => row.event === "signup")?.source, "qr");
+    assert.equal(shown.usage.some((row) => row.event === "made-up-name"), false);
+    assert.equal((await call("usage", user.jar, { "lines-opened": 2000 })).status, 200);
+    shown = await read();
+    assert.equal(shown.usage.reduce((n, row) => n + row.n, 0), 1000, "all names share the session's daily cap");
+    await call("usage", user.jar, { "review-opened": 1, signup: 1, from: "poster" });
+    assert.deepEqual((await read()).usage, shown.usage, "over-cap and repeated signup do not add rows");
+    for (const body of [
+      { text: "", lang: "en", version: "0.1.0" },
+      { text: "x".repeat(1001), lang: "en", version: "0.1.0" },
+      { text: "Invented suggestion", contact: "x".repeat(101), lang: "en", version: "0.1.0" },
+    ]) assert.equal((await call("feedback", user.jar, body)).status, 400);
+    const firstText = "请".repeat(1000);
+    assert.equal((await call("feedback", user.jar, { text: firstText, contact: "invented@example.invalid", lang: "zh", version: "0.1.0" })).status, 200);
+    for (let n = 1; n < 5; n++) assert.equal((await call("feedback", user.jar, { text: "Invented suggestion " + n, lang: "en", version: "0.1.0" })).status, 200);
+    assert.equal((await call("feedback", user.jar, { text: "One too many", lang: "en", version: "0.1.0" })).status, 429);
+    shown = await read();
+    assert.equal(shown.feedback.length, 5);
+    assert.equal(shown.feedback.find((row) => row.text === firstText)?.contact, "invented@example.invalid");
+    assert.deepEqual(Object.keys(shown).sort(), ["feedback", "ok", "usage"]);
+    for (const row of shown.usage) {
+      assert.deepEqual(Object.keys(row).sort(), ["day", "event", "n", "source"]);
+      assert.match(row.day, /^\d{4}-\d{2}-\d{2}$/);
+    }
+    for (const row of shown.feedback) assert.deepEqual(Object.keys(row).sort(), ["contact", "day", "lang", "text", "version"]);
+    const serialized = JSON.stringify(shown);
+    for (const forbidden of [ownerId, userId, vault, "account", "session", "chunks", "key", "127.0.0.1"]) assert.equal(serialized.includes(forbidden), false, forbidden + " leaked in owner data");
+  } finally {
     await run.stop();
     rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }

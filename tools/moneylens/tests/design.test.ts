@@ -123,10 +123,11 @@ test("the fonts and the styles load from this origin and nowhere else", () => {
   assert.deepEqual([...new Set(outside)].sort(), ["https://changle.ca/tools", "https://changle.ca/tools/finance"]);
 });
 
-test("every place the app keeps something in the browser is one of the two it says it has", () => {
-  // the language, in localStorage; the cache, which holds sealed lines only (src/web/idbcache.ts, T-24). Nothing else.
+test("browser storage holds only language, encrypted cache and the visit source", () => {
+  // Language, encrypted cache (T-24), and C56 visit source only; event counts remain in memory.
   const keeps = screens.concat([{ path: "../web/app/i18n.ts", text: read("../web/app/i18n.ts") }]).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
-  assert.deepEqual([...new Set(keeps)], ["i18n.ts: localStorage"]);
+  assert.deepEqual([...new Set(keeps)].sort(), ["i18n.ts: localStorage", "usage.ts: sessionStorage"]);
+  assert.deepEqual([...new Set(read("../web/app/ui/usage.ts").match(/sessionStorage\.\w+\("[^\"]+"/g))].sort(), ['sessionStorage.getItem("moneylens.from"', 'sessionStorage.setItem("moneylens.from"']);
   assert.deepEqual([...new Set(read("../web/app/i18n.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);
 });
 

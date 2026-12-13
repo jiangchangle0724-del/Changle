@@ -59,6 +59,7 @@ import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing
 import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
+import { addUsage, addFeedback, ownerView, pruneUsage, type Usage, type Feedback } from "./usage";
 import { HEAD_MAX } from "./wire";
 
 /** What the accounts service offers MoneyLens (site/worker, the `Handoff` entrypoint; docs/moneylens/accounts-requests.md). */
@@ -196,7 +197,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   // (an account that is not on the gate's list reaches no database at all)
   if (!listed(config.gate, cookie.account)) return refuse(403, "not-admitted", signedOut);
   const push = action === "sync/push";
-  const wrong = unfit(request, push ? BYTES_TYPE : JSON_TYPE, push ? PUSH_MAX : SMALL);
+  const wrong = unfit(request, push ? BYTES_TYPE : JSON_TYPE, push ? PUSH_MAX : action === "feedback" ? 16_384 : SMALL);
   if (wrong) return wrong;
   const hash = await hashOf(cookie.token);
   if (!hash) return refuse(401, "signed-out", signedOut);
@@ -423,7 +424,7 @@ export class VaultDO extends DurableObject<Env> {
         if ("status" in first) answer = first;
         else {
           const body = new Uint8Array(await request.arrayBuffer());
-          const fits = body.length <= (action === "sync/push" ? PUSH_MAX : SMALL);
+          const fits = body.length <= (action === "sync/push" ? PUSH_MAX : action === "feedback" ? 16_384 : SMALL);
           if (!fits) answer = { status: 413, json: { ok: false, why: "too-big" } };
           else {
             // (MoneyLens closing: the time everything goes, as the registry has it, is what every signed-in screen is told: ADM-5)
@@ -431,6 +432,18 @@ export class VaultDO extends DurableObject<Env> {
             const accountKey = await prepareAccountKey(db, { account, action, body }, () => this.serverKey());
             const waited = mailWaiting(db);
             answer = act(db, { account, hash, action, body, accountKey }, Date.now(), told);
+            if (answer.registry) {
+              const registry = this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry"));
+              const work = answer.registry;
+              if (work.kind === "usage") await registry.usage(work.rows);
+              else if (work.kind === "feedback") await registry.feedback(work.row);
+              else {
+                const view = await registry.owner();
+                // A sign-out or owner status change during the RPC must not disclose an answer.
+                const checked = act(db, {account, hash, action: "owner", body}, Date.now(), configOf(this.env) ?? told);
+                answer = checked.status === 200 ? {status: 200, json: {ok: true, ...view}} : checked;
+              }
+            }
             queued = mailWaiting(db) > waited;
           }
           // An erasing asked for wakes this object every hour, and when it is due (account.ts, `nextWake`). An alarm
@@ -492,6 +505,22 @@ const SWEEP_AGAIN = 24 * 3_600_000;
 
 /** The accounts that have signed in (registry.ts). One object for all of them, named "registry". */
 export class Registry extends DurableObject<Env> {
+  /** Internal RPC only: never accepts identifiers, sessions, or financial contents. */
+  async usage(rows: Usage[]): Promise<void> {
+    addUsage(this.open(), rows);
+    await this.keepUsageAlarm();
+  }
+  async feedback(row: Feedback): Promise<void> {
+    addFeedback(this.open(), row);
+    await this.keepUsageAlarm();
+  }
+  /** Anonymous retention continues even if every account was deleted or a previous alarm was lost. */
+  private async keepUsageAlarm(): Promise<void> {
+    const wake = Date.now() + SWEEP_EVERY;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > wake) await this.ctx.storage.setAlarm(wake);
+  }
+  owner(): ReturnType<typeof ownerView> { return ownerView(this.open(), Date.now()); }
   /** RPC for vault objects only; never routed by the public Worker or Internal entrypoint. */
   serverKey(): Uint8Array<ArrayBuffer> {
     return serverKey(this.open());
@@ -549,7 +578,9 @@ export class Registry extends DurableObject<Env> {
     let closes: number | null = null;
     let closed = false;
     try {
-      closes = this.closesAt(this.open());
+      const db = this.open();
+      pruneUsage(db, Date.now());
+      closes = this.closesAt(db);
       if (closes !== null && Date.now() >= closes) {
         closed = true;
         return await this.closeDown();
@@ -580,11 +611,10 @@ export class Registry extends DurableObject<Env> {
       const gate = configOf(this.env)?.gate ?? { mode: "closed" };
       if (gate.mode === "closed") {
         // Shut: nobody can export meanwhile, so nothing is erased while it is (the review of the closing, finding 2);
-        // looked at again daily while anyone's data is left, and not at all once nobody's is (a sign-in, which the gate
-        // must be open for, sets the alarm again).
+        // looked at again daily while account data is left, weekly otherwise for anonymous retention.
         const left = countAccounts(this.open()) > 0;
         if (left) console.error("moneylens: closed, but the gate is shut: nothing erased until it opens");
-        wake = left ? Date.now() + SWEEP_AGAIN : null;
+        wake = Date.now() + (left ? SWEEP_AGAIN : SWEEP_EVERY);
         return;
       }
       const done = await windDown(this.sweepDoors());

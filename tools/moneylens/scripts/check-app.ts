@@ -250,12 +250,14 @@ try {
   await title(page, "把账单变成一本看得懂的账").waitFor();
 
   // ---- a sign-in starts at a press on this page. The address of /enter typed in, or followed from anywhere else, shows the page and begins nothing.
-  assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: ACCOUNT }))).status, 200);
+  assert.equal((await peek(`${server.base}/test/who`, JSON.stringify({ id: ACCOUNT, master: true }))).status, 200);
   await page.goto(`${ORIGIN}/enter`);
   await title(page, "把账单变成一本看得懂的账").waitFor();
   assert.equal(page.url(), `${ORIGIN}/`);
   assert.equal(asked.filter((line) => line.startsWith(`GET ${MAIN}`)).length, 0, "a sign-in was begun with nothing pressed");
   assert.equal((await standing(page)).status, 401);
+
+  assert.equal(times("usage"), 0, "signed-out visits send no usage counts");
 
   // ---- signing in: to the main site with a nonce, back with a code, and the code is traded and gone from the address
   await page.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
@@ -1986,6 +1988,49 @@ try {
   await only.getByText("2026年10月", { exact: true }).waitFor();
   await page.goBack();
   await title(page, "月度小结").waitFor();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await place(page, "Home");
+  await title(page, "Your vault is open").waitFor();
+
+  // ---- C56: the operator receives only anonymous counts and text deliberately sent as feedback.
+  assert.equal((await page.evaluate(
+    'fetch("/api/vault", { method:"POST", headers:{"Content-Type":"application/json"}, body:"{}" }).then(r => r.json())'
+  ) as { owner?: boolean }).owner, true);
+  await place(page, "Send feedback");
+  await title(page, "Send feedback").waitFor();
+  await screen(page, "feedback-en");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await title(page, "提意见").waitFor();
+  await screen(page, "feedback-zh");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  const inventedFeedback = "Invented C56 suggestion: make the help easier to find.";
+  await page.locator("textarea").fill(inventedFeedback);
+  await page.getByLabel("How to reach you (optional)", { exact: true }).fill("invented@example.invalid");
+  const feedbackSent = page.waitForResponse(r => r.url() === ORIGIN + "/api/feedback" && r.request().method() === "POST");
+  await page.locator('form button[type="submit"]').click();
+  assert.equal((await feedbackSent).status(), 200);
+  await page.getByText("Thank you. Your feedback has been received.", { exact: true }).waitFor();
+  await screen(page, "feedback-thanks-en");
+  // Exercise the page-hidden flush without waiting a minute or leaving the open vault.
+  const countFlushed = page.waitForResponse(r => r.url() === ORIGIN + "/api/usage" && r.request().method() === "POST");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+  });
+  assert.equal((await countFlushed).status(), 200);
+  type OwnerCounts = { usage: { day: string; event: string; source: string; n: number }[]; feedback: { text: string; contact: string }[] };
+  const ownerCounts = await page.evaluate('fetch("/api/owner", { method:"POST", headers:{"Content-Type":"application/json"}, body:"{}" }).then(r => r.json())') as OwnerCounts;
+  assert.ok(ownerCounts.usage.some(row => row.event === "vault-opened" && row.n > 0), "memory counts reached the registry");
+  assert.ok(ownerCounts.usage.some(row => row.event === "import-saved" && row.n > 0), "successful imports were counted");
+  assert.ok(ownerCounts.feedback.some(row => row.text === inventedFeedback && row.contact === "invented@example.invalid"));
+  await place(page, "Owner");
+  await title(page, "Owner").waitFor();
+  await page.getByText(inventedFeedback, { exact: true }).waitFor();
+  await screen(page, "owner-en");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await title(page, "后台").waitFor();
+  await screen(page, "owner-zh");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();

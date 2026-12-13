@@ -1,3 +1,4 @@
+import { countUsage } from "./usage";
 // Savings goals, each edited under its row, as budgets are. Vault lifetime follows Budgets and Ledger.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, removeGoal, setGoal, type Goal } from "../../../src/app/goals";
@@ -136,7 +137,9 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
       setWrong(now);
       if (now.name || now.amount || !account) { setTries((n) => n + 1); return; }
       const by = isDay(draft.by) ? draft.by : null;
-      changed(key, setGoal(store, { ...(draft.id ? { id: draft.id } : {}), name: name!, target: target!, account: account.id, by }));
+      const saved = setGoal(store, { ...(draft.id ? { id: draft.id } : {}), name: name!, target: target!, account: account.id, by });
+      if (saved.ok) countUsage("goal-set");
+      changed(key, saved);
     }}>
       <div class="field">
         <label class="field-label" for={panel + "-name"}>{t("goalsName")}</label>

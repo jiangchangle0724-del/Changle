@@ -3528,6 +3528,16 @@ html.moving-sort::view-transition-new(sort-card) {
 .saved-part-amount { grid-area: amount; font-weight: 700; }
 .saved-part-amount.is-in { color: var(--success-ink); }
 
+/* Feedback and anonymous daily totals (C56). */
+.feedback-form { display: grid; gap: var(--space-5); }
+.feedback-form textarea { width: 100%; min-height: calc(var(--tap) * 4); padding: var(--space-4); border: 0; border-radius: var(--r-field); color: var(--color-text); background: var(--color-sheet); box-shadow: var(--shadow-flat); font: inherit; resize: vertical; }
+.feedback-form textarea:focus { outline: var(--space-1) solid var(--color-accent); }
+.owner-section { margin-block-start: var(--space-6); }
+.owner-section summary { min-height: var(--tap); padding-block: var(--space-3); cursor: pointer; }
+.owner-table th, .owner-table td { white-space: normal; }
+.owner-feedback { display: grid; gap: var(--space-4); padding: 0; list-style: none; }
+.feedback-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 @media (prefers-reduced-motion: reduce) {
   .main {
     animation: none;

@@ -20,12 +20,15 @@ against the code.
 | Security events: sign-ins, handoffs, failed unlocks, device and passkey changes, exports, deletions, consent changes, admin actions. No transaction content | The app and the server | The user's MoneyLens Durable Object | Operator; the user sees their own | 12 months (SEC-17) |
 | Allowlist and invitations: account identifiers allowed in, invitation codes and who used them | The operator; the invited user | A MoneyLens gate object | Operator | Until open registration, then deleted |
 | Statement files | The user's device | Browser memory during import only. Never uploaded (IMP-7) | Nobody but the user | Discarded when the import ends |
-| The app's language (Chinese or English) | The user's choice in the app | The browser's `localStorage` on that device (`moneylens.lang`). Not sent to the server | Anyone using that browser | Until the browser's data for the site is cleared |
+| The app's language (Chinese or English) | The user's choice in the app | The browser's `localStorage` on that device (`moneylens.lang`). C56 also sends the language with feedback the user explicitly submits | Anyone using that browser | Until the browser's data for the site is cleared |
 | AI requests, only if the user opted in: cleaned description text, debit or credit, the user's category names (AI-3) | The user's transactions, in the browser | Not stored by MoneyLens. Passes through the proxy to the provider | In transit: the operator's proxy (no body logging, AI-7) and the provider | The provider's stated retention |
-| Usage counters: users, import successes and failures, record counts, AI calls and cost, errors | The server | MoneyLens metrics, aggregate only | Operator | 13 months |
+| Usage counts (C56): UTC day, fixed event name, sign-up source, count. No account, session, IP, user agent, time of day, financial figure or statement text | Signed-in device; in-memory counts flushed at most once a minute and when hidden | Registry SQLite `usage(day, event, source, n)`; one row updated per accepted event per flush | Owner account only through the app; operator in storage | Older than 13 calendar months deleted by the registry alarm |
+| Visit source (C56): letters, digits and hyphens, at most 20 characters | `from` query parameter | Browser `sessionStorage`; attached only to the first vault sign-up count | Anyone using that browser; owner sees aggregate sign-ups by source | Browser visit ends |
+| Usage and feedback rate limits (C56): per-session daily totals only; first-vault sign-up eligibility | Server | Account database, separate from anonymous registry rows. No event names, source or feedback text here | Operator; never included in owner answer | Session counters removed after session end on next request; sign-up eligibility with account |
 | Network logs: IP address, URL, time | Every request | Cloudflare | Operator, limited; Cloudflare | The platform's log retention (to confirm and state) |
 | Reports the browser sends because of settings of the changle.ca zone (seen on the first deployment, 2026-11-27): for some page loads, the addresses of the scripts the page loaded and of the requests it made (Cloudflare's script monitor); for failed requests, the address that failed (network error reports). Addresses only: no contents, no cookie, no fragment | Some page loads | Cloudflare | Cloudflare | To decide before Phase 3: switch off for money.changle.ca, or name in the privacy notice |
 | Support and privacy email | The sender | The operator's mailbox | Operator | 24 months |
+| In-app feedback (C56): UTC day, user-written text (1–1,000 characters), optional contact (up to 100), language and app version. No account or session identifier | User explicitly sends after the operator, retention and sensitive-data notice | Registry SQLite `feedback`; plain text, separate from vaults | Owner account in app (latest 200); operator in storage | Older than 24 calendar months deleted by the registry alarm |
 
 Not collected: online-banking credentials, full account or card numbers, the account holder's name
 and address as printed on statements (dropped at extraction, IMP-6), location, contacts, device
@@ -82,3 +85,9 @@ Privacy Policy (PRIV-5).
   window (BAK-3). Rows deleted otherwise can be: Cloudflare's documents say a SQLite-backed
   object's database can be restored to any point in the past 30 days (security assessment 1.12).
 - The retention period for consent records and the inactivity period (counsel).
+
+## C56 数据流 / Data flow
+
+已登录设备只交功能次数，来源只随首次建库交一次；服务器先验 Origin、会话和上限，再把每日合计交给 Registry。每条意见只保留日期、用户自填的文字和选填联系方式、语言、版本，不带账号。后台只信账号服务标记的 owner，只读合计和意见，不读保险库。匿名合计和意见无法按账号找回或删除，按上述期限清理；用户自填文字仍可能包含个人信息。
+
+A signed-in device submits feature counts; the visit source accompanies first-vault sign-up only. Origin, session and quotas are checked before anonymous daily data reaches the registry. Feedback keeps only day, user-written text/contact, language and version. Owner authorization comes from the accounts service; the owner action reads counts and feedback, never vaults. These anonymous rows cannot be located or deleted by account; retention applies as above. User-written feedback can itself contain personal information.

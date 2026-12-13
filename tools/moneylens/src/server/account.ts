@@ -24,6 +24,7 @@
  * the request names is only compared with the one this database belongs to: it is an address,
  * and the token is what is checked (ISO-2).
  */
+import { feedbackOf, signupReady, tidyUsageLimits, takeFeedback, takeUsage, type RegistryWork } from "./usage";
 import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
@@ -308,6 +309,7 @@ export function signEveryoneOut(db: Db, now: number): void {
       holdErase(db, now);
     }
     tidyUnlocked(db);
+    tidyUsageLimits(db);
   });
 }
 
@@ -346,15 +348,15 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  * an erasing is asked for, and the object's alarm is to be set no later than this: the due time, or within the hour
  * (`nextWake`, worker.ts).
  */
-export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
+export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number; registry?: RegistryWork };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/erase-cancel", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
 /** A small body: one JSON object, or null. */
-function said(body: Uint8Array): Record<string, unknown> | null {
-  if (body.length === 0 || body.length > 4096) return null;
+function said(body: Uint8Array, max = 4096): Record<string, unknown> | null {
+  if (body.length === 0 || body.length > max) return null;
   try {
     const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(body));
     return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -413,6 +415,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   const callsOff = asked.action === "vault/erase-cancel" && pendingErase(db) !== null;
   if (counted && !callsOff && actsToday(db, now) >= config.actsPerDay) return { status: 429, json: { ok: false, why: "slow-down" } };
   const answer = acted(db, asked, now, config, session);
+  if (asked.action === "session/end" || asked.action === "sessions/end" || asked.action === "sessions") tidyUsageLimits(db);
   if (counted && answer.status >= 200 && answer.status < 300) countAct(db, now);
   return answer;
 }
@@ -437,6 +440,21 @@ function countAct(db: Db, now: number): void {
 /** What a request that has a session asks, done (`act`). */
 function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclude<ReturnType<typeof sessionFor>, Answer>): Answer {
   switch (asked.action) {
+    case "usage": {
+      const body = said(asked.body);
+      if (!body) return no(400, "bad-request");
+      const rows = takeUsage(db, session.id, body, now);
+      return {status: 200, json: {ok: true}, ...(rows.length ? {registry: {kind: "usage" as const, rows}} : {})};
+    }
+    case "feedback": {
+      const body = said(asked.body, 16_384);
+      const row = body && feedbackOf(body, now);
+      if (!row) return no(400, "bad-request");
+      if (!takeFeedback(db, session.id, now)) return no(429, "slow-down");
+      return {status: 200, json: {ok: true}, registry: {kind: "feedback", row}};
+    }
+    case "owner":
+      return whose(db)?.owner ? {status: 200, registry: {kind: "owner"}} : no(404, "no-such-thing");
     case "session/end":
       endSession(db, session.id);
       lock(db, session.id);
@@ -479,9 +497,10 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
     case "vault": {
       // (an erasing asked for is shown to every signed-in device, VAULT-7; and its alarm is set again, should it have been lost)
       const erasing = pendingErase(db);
+      if (vaultHeld(db) !== null) signupReady(db, false);
       return {
         status: 200,
-        json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id), consent: config.consent ? consentNeeded(db) : [], closing: config.closing },
+        json: { ok: true, ...(whose(db)?.owner ? { owner: true } : {}), vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id), consent: config.consent ? consentNeeded(db) : [], closing: config.closing },
         ...(erasing ? { wake: nextWake(erasing.due, now) } : {}),
       };
     }
@@ -502,6 +521,8 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       // the vault, its ways in, and the session that made it unlocked: all of it or none of it
       try {
         db.atomically(() => {
+          // A reset is not another signup.
+          signupReady(db, db.sql.exec("SELECT n FROM events WHERE kind = 'vault-started' LIMIT 1").toArray().length === 0);
           if (!startVault(db, vault) || !startAccountWay(db, prepared, now)) throw REFUSED;
           // (a vault made after one was erased goes on from the day's writes of the one before: erase.ts)
           carrySpent(db);

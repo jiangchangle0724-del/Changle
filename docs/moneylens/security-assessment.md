@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.42, 12 December 2026 / 版本 0.42，2026 年 12 月 12 日。It records the choices the requirements leave to this document
+Version 0.43, 13 December 2026 / 版本 0.43，2026 年 12 月 13 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -94,8 +94,10 @@ document's first sections promise for every vault made from 3 December 2026 on.
 Version 0.41 records that the passphrase, the recovery code and passkeys were taken out (1.25,
 card C39): sections 1.2 to 1.5, 1.9, 1.20 and 1.21 describe code that is gone, and stay as the
 record of what was there and how it was tested.
-Version 0.42 adds both explicit rollback recovery choices (1.26, C50), pending SEC-9 review.
-版本 0.42 加入回退后的两条明确恢复出路（1.26、C50），待 SEC-9 审查。
+Version 0.42 adds both explicit rollback recovery choices (1.26, C50), reviewed under SEC-9 on #1509.
+版本 0.42 加入回退后的两条明确恢复出路（1.26、C50），SEC-9 审查记录在 #1509。
+Version 0.43 adds anonymous usage counts, feedback and the owner page (1.27, C56), reviewed under SEC-9 on #1581.
+版本 0.43 加入匿名的功能用量、提意见和后台页（1.27、C56），SEC-9 审查记录在 #1581。
 
 ## 1. The vault
 
@@ -2639,6 +2641,22 @@ not approval.
 丢回复、错误/无法打开的回复、迟到删除、清缓存和断网重试。`scripts/check-app.ts` 用编造数据检查
 双语、确认/取消、清除前两种导出、无障碍、减少动态效果和浏览器存储。合并前须 Claude Code 独立
 审查（SEC-9）；本条只记录实现，不代表批准。
+
+### 1.27 Anonymous usage, feedback and the owner page (C56)
+
+**New actions and authorization.** `POST /api/usage`, `/api/feedback` and `/api/owner` use the existing exact Origin check, gate, cookie/token checks, per-address limiter and no-store security headers. The account object checks the session before reading the bounded body and again immediately before accepting an action. Only feedback has a larger JSON body limit (16 KiB, for Unicode/escaped text); usage and owner retain 4,096 bytes. Nothing new is public. `vault` includes `owner: true` only when `whose(db).owner` is true, as last attested by the accounts service at sign-in. A signed-in non-owner receives exactly the unknown-action response for `owner`. The owner session and owner flag are checked again after the registry RPC, before any data is returned.
+
+**Anonymous registry tables (OBS-1, ADM-1).** `src/server/usage.ts` defines `usage(day, event, source, n)`, keyed by all three text columns in a WITHOUT ROWID table, and `feedback(id, day, text, contact, lang, version)`. Neither has an account, session, IP address, User-Agent, time-of-day or financial-data field. Feedback text/contact can still contain whatever the user writes; the screen warns against sensitive content. The feedback id only orders entries; it is not a person identifier and is not returned. The owner response contains only `ok`, the last 30 UTC days of usage and the latest 200 feedback entries. It never reads any vault's chunks or keys. Feedback is rendered as text, including contact details, never as HTML or a link.
+
+**Collection and caps (LIM-1).** The app keeps the fixed eleven event counters in memory only. Normal flushes happen every minute; hiding the page sends a keepalive request. A flush contains only event-to-count pairs and, with signup only, the validated visit source (`from`, letters/digits/hyphens, at most 20 characters). The source is kept in one sessionStorage key for the visit. Signed-out pages and the demo do not send counts. Unknown event names and invalid counts are dropped; the account object caps accepted counts to 1,000 per session per UTC day and feedback to five per session per day. A clock rollback does not renew either allowance. Account-local `usage_limits` holds daily totals only, apart from registry rows; stale session entries are tidied. A singleton `usage_signup` flag allows only the first vault's signup, including across vault resets, and holds neither source nor day. Each accepted event causes one registry row upsert per flush, without an index on the incremented count. No third-party service or script is added (OBS-2).
+
+**Feedback and retention.** The user explicitly sends 1–1,000 characters, optional contact up to 100, language and app version after the screen explains who receives it, the 24-month retention, and asks them not to include card/account numbers or amounts. MoneyLens attaches no identity, but free text and contact can themselves identify the sender. The registry alarm deletes usage older than 13 calendar months and feedback older than 24 calendar months, clamping month-end anniversaries; it continues retention clean-up when no accounts remain. Anonymous entries cannot be selected for deletion by account. These are calendar-day limits; the periodic alarm can leave expired rows until its next run.
+
+**Limits and review.** Counters are best effort: closing a tab before a flush, network failure or an uncertain registry RPC can lose counts; uncertain deliveries are not retried, avoiding duplicate counts. They are feature usage estimates, not billing or an exact count of people. Feedback quota is reserved before the registry call, so a failed delivery can consume an allowance. The operator's existing administrative access to storage and platform recovery history still apply. No questionnaire, financial statistics, legal-document change or vault-format change is included. Claude must record a non-author SEC-9 review on the PR before merge; this section records implementation, not approval.
+
+**验证 / Verification.** 单元测试覆盖按日和来源相加、固定名单、上限、每次刷新每个事件一行写入、按月清理及月底边界；平台测试覆盖 Origin、会话、非 owner 拒绝、owner 标记、反馈长度和次数、无保险库数据。浏览器用编造的数据提交意见、隐藏页面发送计数，并在中英文后台看到结果；新截图须逐张查看。所有数据均为编造，合并前须 Claude 作为非作者审查。
+
+Unit tests cover daily/source aggregation, the fixed event list, quotas, one row write per event per flush, retention and month-end boundaries. Platform tests cover Origin/session checks, non-owner refusal, the owner flag, feedback length/caps and exclusion of vault data. The browser check submits invented feedback, flushes counts on hiding and sees the result on the bilingual owner screen; new screenshots must be inspected. Only invented data is used. Claude's independent review remains required before merge.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 
