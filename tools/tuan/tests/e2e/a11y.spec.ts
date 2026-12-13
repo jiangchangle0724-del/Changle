@@ -113,6 +113,28 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await scan("开店");
 });
 
+test("a merchant's shop skeleton has no serious accessibility findings", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/api/my/shops/${slug}`, async (route) => {
+    await hold;
+    await route.continue();
+  });
+  try {
+    await page.goto(`/tuan/my/s/${slug}`);
+    const skeleton = page.locator('[aria-busy="true"]');
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton).toHaveAccessibleName("正在打开");
+    expect(await serious(page)).toEqual([]);
+  } finally {
+    release();
+  }
+  await expect(page.locator('[name="shopname"]')).toBeVisible();
+  await page.context().close();
+});
+
 test("a merchant's screens: their home, a group buy's orders and sheets, the editor, dressing a shop", async ({ browser, request, browserName }) => {
   const at = await start(request);
   await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);

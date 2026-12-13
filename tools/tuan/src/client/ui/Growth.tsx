@@ -1,11 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
-import type { GrowthPage } from "../../api";
 import { BASE } from "../../base";
 import type { GrowthBy } from "../../engine/growth";
-import { getGrowth, session } from "../api";
+import { getGrowth } from "../api";
 import { t, type Key } from "../i18n";
-import { IconBack, money, useLang, useTitle } from "./common";
-import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { IconBack, money, Skeleton, useLang, useTitle } from "./common";
+import { useMerchant, onReturn, TroublePanel } from "./My";
 import { Change, Chart, Sources } from "./Report";
 
 export function Growth() {
@@ -38,26 +37,13 @@ function Stat({ label, value }: { label: Key; value: number | string }) {
 }
 
 function Figures({ by }: { by: GrowthBy }) {
-  const [page, setPage] = useState<GrowthPage | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const { page, trouble, load } = useMerchant(`/owner/growth?by=${by}`, () => getGrowth(by));
   const [picked, setPicked] = useState<number | null>(null);
 
-  async function load() {
-    if (!session()) return setTrouble("signin");
-    try {
-      setPage(await getGrowth(by));
-      setTrouble(null);
-    } catch (e) {
-      setTrouble(troubleOf(e));
-    }
-  }
-  useEffect(() => {
-    void load();
-    return onReturn(() => void load());
-  }, [by]);
+  useEffect(() => onReturn(load), [load]);
 
-  if (trouble) return <TroublePanel trouble={trouble} onRetry={() => void load()} />;
-  if (!page) return <p class="loading">{t("loading")}</p>;
+  if (trouble) return <TroublePanel trouble={trouble} onRetry={load} />;
+  if (!page) return <Skeleton />;
   const { periods, total, now } = page.growth;
   const index = picked ?? periods.length - 1;
   const current = periods[index];

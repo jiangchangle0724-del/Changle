@@ -6,15 +6,15 @@
 // coupon for just them (商家发券, Gifts.tsx). A tap on one opens their note and tags (顾客备注和标签).
 // Only the merchant's pages download it.
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { Customer, CustomersPage } from "../../api";
+import type { Customer } from "../../api";
 import { BASE } from "../../base";
 import { CUSTOMER_NOTE_MAX, TAG_MAX, TAGS_MAX, tagsInUse, type CustomerNote } from "../../engine/customers";
-import { ApiFail, getMyCustomers, noteCustomer, session } from "../api";
+import { ApiFail, getMyCustomers, noteCustomer } from "../api";
 import { dayText, t, type Key } from "../i18n";
-import { IconBack, IconCheck, money, Sheet, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, money, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { GiftSheet } from "./Gifts";
 import { IconPhone } from "./icons-my";
-import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useMerchant, onReturn, TroublePanel } from "./My";
 import { phoneLink, phoneText } from "./sheets";
 
 type Sort = "last" | "orders" | "spent";
@@ -32,8 +32,7 @@ const plain = (text: string): string => text.normalize("NFKC").toLowerCase().tri
 export function Customers({ slug }: { slug: string }) {
   useLang();
   useTitle(t("custTitle"));
-  const [page, setPage] = useState<CustomersPage | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const { page, setPage, trouble, load } = useMerchant(`/my/shops/${slug}/customers`, () => getMyCustomers(slug));
   const [typed, setTyped] = useState("");
   const [sort, setSort] = useState<Sort>("last");
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
@@ -42,19 +41,7 @@ export function Customers({ slug }: { slug: string }) {
   const [tag, setTag] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
 
-  async function load() {
-    if (!session()) return setTrouble("signin");
-    try {
-      setPage(await getMyCustomers(slug));
-      setTrouble(null);
-    } catch (e) {
-      setTrouble(troubleOf(e));
-    }
-  }
-  useEffect(() => {
-    void load();
-    return onReturn(() => void load());
-  }, []);
+  useEffect(() => onReturn(load), [load]);
 
   const shown = useMemo(() => {
     const wanted = plain(typed);
@@ -92,9 +79,9 @@ export function Customers({ slug }: { slug: string }) {
         <p>{t("custLead")}</p>
       </section>
       {trouble ? (
-        <TroublePanel trouble={trouble} onRetry={() => void load()} />
+        <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : !page.customers.length ? (
         <div class="empty">
           <p>{t("custNone")}</p>
@@ -156,7 +143,7 @@ export function Customers({ slug }: { slug: string }) {
         </div>
       )}
       {open && page && <CustomerSheet slug={slug} customer={open} ideas={page.tags.map((one) => one.tag)} onClose={() => setEditing(null)} onSaved={(note) => kept(open.key, note)} />}
-      {gifting && page && <GiftSheet slug={slug} name={page.name} picked={[...picked]} onClose={() => setGifting(false)} onSent={() => void load()} />}
+      {gifting && page && <GiftSheet slug={slug} name={page.name} picked={[...picked]} onClose={() => setGifting(false)} onSent={load} />}
     </div>
   );
 }
@@ -215,7 +202,12 @@ function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: stri
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState(customer.note);
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(null), 3500);
+    return () => clearTimeout(timer);
+  }, [said]);
   const full = tags.length >= TAGS_MAX;
   const add = (tag: string) => {
     const one = Array.from(tag.trim().replace(/\s+/g, " ")).slice(0, TAG_MAX).join("");
@@ -233,9 +225,9 @@ function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: stri
       onSaved(saved);
       setTags(saved.tags);
       setNote(saved.note);
-      setSaid({ ok: true, text: t("custSaved") });
+      setSaid(t("custSaved"));
     } catch (e) {
-      setSaid({ ok: false, text: t(e instanceof ApiFail && e.code === "network" ? "netDown" : "editErrFailed") });
+      setSaid(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "editErrFailed"));
     }
     setBusy(false);
   }
@@ -244,7 +236,7 @@ function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: stri
       title={customer.name}
       onClose={onClose}
       footer={
-        <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>
+        <button type="button" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy} onClick={() => void save()}>
           {t("custSave")}
         </button>
       }
@@ -297,12 +289,7 @@ function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: stri
           }} />
           <span class="hint">{t("custNoteHint")}</span>
         </label>
-        {said && (
-          <p class={said.ok ? "gift-sent" : "problem"} role="status">
-            {said.ok && <IconCheck size={16} />}
-            {said.text}
-          </p>
-        )}
+        <Toast text={said} />
       </div>
     </Sheet>
   );

@@ -10,6 +10,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyOfferDoc } from "../../api";
+import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
 import { amountText, MILLI, QTY_MAX } from "../../engine/money";
@@ -19,13 +20,13 @@ import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
-import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
+import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
-import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
-import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
 interface ItemDraft {
   id?: string;
@@ -992,16 +993,20 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [draft, setDraft] = useState<Draft | null>(null);
   const [other, setOther] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
-  /** starting one: this account runs no shop at that address */
-  const [noShop, setNoShop] = useState(false);
+  const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
   // (`after`, `from`: a new item written from another, its next option, goes right after it)
   const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk" | "spend" | "code"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
   // how many orders that stand have each code (as the server read them)
   const [uses, setUses] = useState<Record<string, number>>({});
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"copy" | "open" | "save" | null>(null);
+  const busy = pending !== null;
   const [said, setSaid] = useState<string | null>(null);
-  const loaded = useRef(false);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
   // 开团三步: a new one is written a step at a time; one put up already (or a draft) is one page, every part of it there
   const guided = fresh;
   const [step, setStep] = useState<Step>(1);
@@ -1050,52 +1055,57 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     scrollTo(0, 0);
   }
 
-  async function load() {
-    if (!session()) return setTrouble("signin");
-    try {
-      if (offerId) {
-        const doc = await getMyDoc(offerId);
-        setShop(doc.shop);
-        setStatus(doc.offer.status);
-        setClosedAt(doc.offer.closesAt);
-        setOpenedAt(doc.offer.opensAt ?? null);
-        setStore(doc.offer.kind === "store");
-        setUses(doc.uses);
-        setDraft(draftFrom(doc, false));
-      } else {
-        const mine = (await getMy()).shops.find((one) => one.slug === slug);
-        if (!mine) return setNoShop(true);
-        setShop({ slug: mine.slug, name: mine.name });
-        // (the latest group buy: not the shop's own goods)
-        const latest = mine.offers.find((offer) => offer.kind === "group");
-        setLast(latest ? { id: latest.id, title: latest.title } : null);
-        const before = kept(mine.slug);
-        const aside = kept(mine.slug + ".aside");
-        if (from) {
-          const copy = draftFrom(await getMyDoc(from), true);
-          if (before && !aside) saveDraft(mine.slug + ".aside", before);
-          setOther(aside ?? before);
-          setDraft(copy);
-          const url = new URL(location.href);
-          url.searchParams.delete("from");
-          history.replaceState(history.state, "", url);
-        } else {
-          setOther(aside);
-          setPicked(before !== null);
-          setDraft(before ?? blank(Date.now()));
-        }
-      }
-      loaded.current = true;
-      setTrouble(null);
-    } catch (e) {
-      setTrouble(troubleOf(e));
-    }
-  }
+  const home = useMerchant(fresh ? "/my" : null, getMy);
+  const source = offerId ?? from;
+  const doc = useMerchant(source ? `/my/offers/${source}/doc` : null, () => getMyDoc(source!));
+  const trouble = saveTrouble ?? home.trouble ?? doc.trouble;
+  const mine = home.page?.shops.find((one) => one.slug === slug);
+  const noShop = fresh && home.page && !home.loading && !mine;
+  const load = () => {
+    setTrouble(null);
+    if (fresh) void home.load();
+    if (source) void doc.load();
+  };
   useEffect(() => {
-    void load();
-    // back from signing in: read it then, but never over what's being typed
-    return onReturn(() => void (loaded.current || load()));
-  }, []);
+    if (trouble) return onReturn(load);
+  }, [trouble]);
+
+  // Refresh an untouched document, never one the merchant has already started changing.
+  const first = useRef<Draft | null>(null);
+  useLayoutEffect(() => {
+    if (offerId) {
+      const got = doc.page;
+      if (!got || first.current !== draft || sheet) return;
+      setShop(got.shop);
+      setStatus(got.offer.status);
+      setClosedAt(got.offer.closesAt);
+      setOpenedAt(got.offer.opensAt ?? null);
+      setStore(got.offer.kind === "store");
+      setUses(got.uses);
+      first.current = draftFrom(got, false);
+      setDraft(first.current);
+      return;
+    }
+    if (!mine) return;
+    setShop({ slug: mine.slug, name: mine.name });
+    const latest = mine.offers.find((offer) => offer.kind === "group");
+    setLast(latest ? { id: latest.id, title: latest.title } : null);
+    if (draft || (from && !doc.page)) return;
+    const before = kept(mine.slug);
+    const aside = kept(mine.slug + ".aside");
+    if (from && doc.page) {
+      if (before && !aside) saveDraft(mine.slug + ".aside", before);
+      setOther(aside ?? before);
+      setDraft(draftFrom(doc.page, true));
+      const url = new URL(location.href);
+      url.searchParams.delete("from");
+      replaceAddress(url);
+    } else {
+      setOther(aside);
+      setPicked(before !== null);
+      setDraft(before ?? blank(Date.now()));
+    }
+  }, [mine, doc.page]);
   // a new one is kept on the phone as it's typed: by the time a change shows, it is kept (a layout
   // effect), so closing the page the moment after loses nothing
   useLayoutEffect(() => {
@@ -1104,15 +1114,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
   async function likeLast() {
     if (!last) return;
-    setBusy(true);
+    setPending("copy");
     try {
       setDraft(draftFrom(await getMyDoc(last.id), true));
       setPicked(false);
       setSaid(null);
     } catch (e) {
-      setSaid(whyNot(e, blank(0)));
+      setToast(whyNot(e, blank(0)));
     }
-    setBusy(false);
+    setPending(null);
   }
   function restoreOther() {
     if (!other || !shop) return;
@@ -1187,7 +1197,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       if (guided && checked.problem[0] !== step) go(checked.problem[0]);
       return setSaid(checked.problem[1]);
     }
-    setBusy(true);
+    setPending(open ? "open" : "save");
     setSaid(null);
     try {
       const id = offerId ? (await saveMyDoc(offerId, checked.doc)).offer.id : (await startOffer(shop.slug, checked.doc)).id;
@@ -1205,9 +1215,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       else {
         const at = e instanceof ApiFail ? STEP_OF[e.code] : undefined;
         if (guided && at && at !== step) go(at);
-        setSaid(whyNot(e, draft));
+        if (why === "network" || why === "down" || why === "limit") setToast(whyNot(e, draft));
+        else setSaid(whyNot(e, draft));
       }
-      setBusy(false);
+      setPending(null);
     }
   }
 
@@ -1269,6 +1280,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <h1>{store ? t("shopGoods") : t(fresh ? "editNew" : "editChange")}</h1>
       </section>
 
+      <Toast text={toast} />
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={() => void load()} />
       ) : noShop ? (
@@ -1279,7 +1291,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           </a>
         </div>
       ) : !draft ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : (
         <>
           {other && (
@@ -1298,7 +1310,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             <section class="panel">
               <div class="stack">
                 <p class="hint">{t("editLikeLastHint")}</p>
-                <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void likeLast()}>
+                <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "copy"} disabled={busy} onClick={() => void likeLast()}>
                   {t("editLikeLast", { title: last.title })}
                 </button>
               </div>
@@ -1479,7 +1491,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 </p>
               )}
               {step === 3 && (
-                <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void send(false)}>
+                <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
                   {t("editKeepDraft")}
                 </button>
               )}
@@ -1495,7 +1507,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     {t("wizNext")}
                   </button>
                 ) : (
-                  <button type="button" class="btn btn-primary grow" disabled={busy} onClick={() => void send(true)}>
+                  <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
                     {t(draft.opens ? "editAnnounce" : "openDraft")}
                   </button>
                 )}
@@ -1512,15 +1524,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               )}
               {fresh || status === "draft" ? (
                 <>
-                  <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(true)}>
+                  <button type="button" class="btn btn-primary btn-block btn-lg" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
                     {t(draft.opens ? "editAnnounce" : "openDraft")}
                   </button>
-                  <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void send(false)}>
+                  <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
                     {t("editKeepDraft")}
                   </button>
                 </>
               ) : (
-                <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(false)}>
+                <button type="button" class="btn btn-primary btn-block btn-lg" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
                   {t("editSave")}
                 </button>
               )}

@@ -119,6 +119,6 @@ function later(load: () => Promise<VNode>): void {
   );
 }
 // (a merchant's page: the sign-in the site keeps in its cookie, if this phone lost its own, comes back as it loads)
-if (parts[0] === "my") later(() => Promise.all([import("./my"), restoreSession()]).then(([{ MyPage }]) => <MyPage parts={parts} query={query} />));
+if (parts[0] === "my") later(() => Promise.all([import("./my"), restoreSession()]).then(async ([{ MyApp, prepareMerchant }]) => { await prepareMerchant(); return <MyApp />; }));
 else if (parts.length === 1 && parts[0] === "sell") later(() => import("./ui/Sell").then(({ Sell }) => <Sell />));
 else render(<Page />, root);

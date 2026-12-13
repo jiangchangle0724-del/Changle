@@ -9,11 +9,11 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PaymentsPage, PayOrder } from "../../api";
 import { BASE } from "../../base";
 import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from "../../engine/reconcile";
-import { ApiFail, getMyPayments, moveOrders, session } from "../api";
+import { ApiFail, getMyPayments, moveOrders } from "../api";
 import { t } from "../i18n";
-import { IconBack, IconCheck, money, Toast, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, money, Toast, Skeleton, useLang, useTitle } from "./common";
 import { sold, useSoundReady } from "./ding";
-import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
 
 /** The most codes one bulk move takes (the server's own limit). */
 const BULK_MAX = 200;
@@ -41,8 +41,9 @@ interface Found {
 export function Payments({ slug }: { slug: string }) {
   useLang();
   useTitle(t("reconTitle"));
-  const [page, setPage] = useState<PaymentsPage | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const { page, setPage, trouble: readTrouble, load } = useMerchant(`/my/shops/${slug}/payments`, () => getMyPayments(slug));
+  const [markTrouble, setTrouble] = useState<Trouble | null>(null);
+  const trouble = markTrouble ?? readTrouble;
   const [text, setText] = useState("");
   // what was matched (null: nothing yet), and the orders ticked to mark paid
   const [found, setFound] = useState<Found[] | null>(null);
@@ -78,14 +79,10 @@ export function Payments({ slug }: { slug: string }) {
     return stale;
   }
 
-  async function load(recheck = true): Promise<PaymentsPage | null> {
-    if (!session()) {
-      setTrouble("signin");
-      return null;
-    }
+  // Marking always checks the amounts against a new server answer, never the kept one.
+  async function readForMark(): Promise<PaymentsPage | null> {
     try {
-      const got = await getMyPayments(slug);
-      if (recheck) check(got.orders);
+      const got = await getMyPayments(slug, true);
       setPage(got);
       setTrouble(null);
       return got;
@@ -95,9 +92,9 @@ export function Payments({ slug }: { slug: string }) {
     }
   }
   useEffect(() => {
-    void load();
-    return onReturn(() => void load());
-  }, []);
+    if (page && !busy) check(page.orders);
+  }, [page]);
+  useEffect(() => onReturn(load), [load]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3500);
@@ -138,7 +135,7 @@ export function Payments({ slug }: { slug: string }) {
   async function mark() {
     if (!page || !chosen.size) return;
     setBusy(true);
-    const fresh = await load(false);
+    const fresh = await readForMark();
     if (!fresh) {
       setBusy(false);
       return;
@@ -175,7 +172,7 @@ export function Payments({ slug }: { slug: string }) {
     }
     // the ones that turned paid say so where they are (matched again from scratch, one found by its
     // amount alone would find no unpaid order of that amount any more)
-    const got = await load(false);
+    const got = await readForMark();
     if (got) {
       // (still ticked: only what is still unpaid; one cancelled meanwhile says so, one gone is let go)
       const now = new Map(got.orders.map((one) => [one.code, one.state]));
@@ -221,9 +218,9 @@ export function Payments({ slug }: { slug: string }) {
         <p>{t("reconLead")}</p>
       </section>
       {trouble ? (
-        <TroublePanel trouble={trouble} onRetry={() => void load()} />
+        <TroublePanel trouble={trouble} onRetry={() => { setTrouble(null); load(); }} />
       ) : !page ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : (
         <>
           <section class="panel">
@@ -292,7 +289,7 @@ export function Payments({ slug }: { slug: string }) {
       )}
       {chosen.size > 0 && (
         <div class="dock">
-          <button type="button" class="btn btn-primary grow" disabled={busy} onClick={() => void mark()}>
+          <button type="button" class="btn btn-primary grow" aria-busy={busy} disabled={busy} onClick={() => void mark()}>
             {t("reconMark", { n: chosen.size })}
           </button>
         </div>

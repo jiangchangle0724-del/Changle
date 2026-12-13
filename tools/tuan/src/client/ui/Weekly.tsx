@@ -4,10 +4,10 @@ import { BASE } from "../../base";
 import { fullName } from "../../engine/types";
 import { WEEKLY_DAYS, weeklyPicks, weeklyPost, type WeeklyInput, type WeeklyWords } from "../../engine/weekly";
 import { XHS_TITLE_MAX, xhsText } from "../../engine/xhs";
-import { getHome, getMy, getOffer, getShop, session } from "../api";
+import { getHome, getMy, getOffer, getShop } from "../api";
 import { dayText, inWeChat, t, unitName, whenText } from "../i18n";
-import { IconBack, money, useLang, useTitle } from "./common";
-import { troubleOf, TroublePanel, type Trouble } from "./My";
+import { IconBack, money, Skeleton, useLang, useTitle } from "./common";
+import { useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { PosterParts } from "./poster";
 import { shopParts } from "./ShopPoster";
 import { addressOf, XhsFields, xhsWords } from "./XhsSheet";
@@ -141,28 +141,28 @@ export function Weekly() {
 }
 
 function Roundup() {
-  const [attempt, retry] = useState(0);
+  const { page, trouble: readTrouble, load, loading, error } = useMerchant("/my", getMy);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
-  const [message, setMessage] = useState(t("loading"));
+  const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<Awaited<ReturnType<typeof roundup>>>(null);
   useEffect(() => {
+    // Only a fresh owner check starts building the pictures.
+    if (loading || error || !page?.me.owner) return;
     let gone = false;
-    async function load() {
-      if (!session()) return setTrouble("signin");
-      const { me } = await getMy();
-      if (gone) return;
-      if (!me.owner) return setMessage(t("weeklyOnlyOwner"));
+    async function build() {
       const made = await roundup(await getHome(), setMessage, () => gone);
       if (gone) return;
       if (!made) return setMessage(t("weeklyNone"));
       setResult(made);
     }
-    void load().catch((e) => { if (!gone) setTrouble(troubleOf(e)); });
+    void build().catch((e) => { if (!gone) setTrouble(troubleOf(e)); });
     return () => { gone = true; };
-  }, [attempt]);
+  }, [page, loading, error]);
 
-  if (trouble) return <TroublePanel trouble={trouble} onRetry={() => { setTrouble(null); retry(attempt + 1); }} />;
-  if (!result) return <p class="loading" role="status">{message}</p>;
+  const why = trouble ?? readTrouble ?? (error ? troubleOf(error) : null);
+  if (why) return <TroublePanel trouble={why} onRetry={() => { setTrouble(null); setMessage(null); load(); }} />;
+  if (!loading && page && !page.me.owner) return <p role="status">{t("weeklyOnlyOwner")}</p>;
+  if (!result) return message ? <p class="loading" role="status">{message}</p> : <Skeleton />;
   const { pictures, post } = result;
   const files = pictures.map((pic) => pic.file);
   const wechat = inWeChat();

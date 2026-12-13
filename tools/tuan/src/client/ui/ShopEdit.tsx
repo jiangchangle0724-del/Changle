@@ -6,8 +6,8 @@
 // about it, how to reach it and pay it, its permit, and whether the home shows it. Its address, who
 // runs it and whether it's taking orders stay the site owner's to change. Its helpers (店员账号:
 // src/engine/helpers.ts) are its own people's to add and take out, each at once, under the form.
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { ShopCard } from "../../api";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { HelpersPage, MyShopPage, ShopCard } from "../../api";
 import { BASE } from "../../base";
 import { COLORS, FONTS, GALLERY_MAX, HOURS_MAX, LOOK, PARTS, THEMES, type Color, type Part, type ShopLook } from "../../engine/look";
 import { readEmail } from "../../engine/shop";
@@ -18,13 +18,13 @@ import type { InviteTerms } from "../../engine/invite";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
 import { CLERK, HELPERS_MAX, MANAGER, RIGHTS, type Helper, type Right } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, getHelpers, getMy, getMyShop, moveHelper, photoUrl, saveMyShop, session } from "../api";
+import { ApiFail, getHelpers, getMy, getMyShop, moveHelper, photoUrl, saveMyShop } from "../api";
 import { t, type Key } from "../i18n";
-import { Announce, brandStyle, IconBack, IconCheck, kindWord, Sheet, Toast, svg, useLang, useTitle } from "./common";
+import { Announce, brandStyle, IconBack, IconCheck, kindWord, Sheet, Toast, svg, Skeleton, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
-import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, type Facts } from "./ShopFacts";
 
 type Words = Pick<ShopCard, "name" | "kind" | "about" | "contact" | "tagline"> & Facts;
@@ -115,89 +115,92 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [notice, setNotice] = useState<NoticeTyped>(() => noticeTyped(null));
   // 店员账号: the accounts that help at it
   const [helpers, setHelpers] = useState<Helper[]>();
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const { page, trouble: readTrouble, load } = useMerchant<MyShopPage | HelpersPage>(
+    `/my/shops/${slug}${helpersOnly ? "/helpers" : ""}`,
+    () => helpersOnly ? getHelpers(slug) : getMyShop(slug),
+  );
+  const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
+  const trouble = saveTrouble ?? readTrouble;
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
-  const loaded = useRef(false);
-
-  async function load() {
-    if (!session()) return setTrouble("signin");
-    try {
-      if (helpersOnly) {
-        setHelpers((await getHelpers(slug)).helpers);
-        loaded.current = true;
-        setTrouble(null);
-        return;
-      }
-      void getMy().then((home) => setOwner(home.me.owner), () => setOwner(false));
-      const mine = await getMyShop(slug);
-      setDemo(mine.shop.demo);
-      setOriginal(mine.shop);
-      setTyped(wordsOf(mine.shop));
-      setLook(mine.shop.look);
-      setListed(mine.listed);
-      setSummary(mine.summary);
-      setStamps(stampsTyped(mine.stamps));
-      setInvite(inviteTyped(mine.invite ?? null));
-      setNotice(noticeTyped(mine.notice ?? null));
-      setHelpers(mine.helpers);
-      loaded.current = true;
-      setTrouble(null);
-    } catch (e) {
-      setTrouble(troubleOf(e));
-    }
-  }
+  const [said, setSaid] = useState<string | null>(null);
+  const dirty = useRef(false);
+  const retry = () => {
+    setTrouble(null);
+    load();
+  };
+  // (示例店: the tick is the site owner's only)
   useEffect(() => {
-    void load();
-    // back from signing in: read it then, but never over what's being typed
-    return onReturn(() => void (loaded.current || load()));
+    void getMy().then((home) => setOwner(home.me.owner), () => setOwner(false));
   }, []);
+  useEffect(() => {
+    if (trouble) return onReturn(retry);
+  }, [trouble, load]);
+  useEffect(() => {
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(null), 3500);
+    return () => clearTimeout(timer);
+  }, [said]);
+
+  function fill(mine: MyShopPage) {
+    setDemo(mine.shop.demo);
+    setOriginal(mine.shop);
+    setTyped(wordsOf(mine.shop));
+    setLook(mine.shop.look);
+    setListed(mine.listed);
+    setSummary(mine.summary);
+    setStamps(stampsTyped(mine.stamps));
+    setInvite(inviteTyped(mine.invite ?? null));
+    setNotice(noticeTyped(mine.notice ?? null));
+  }
+  // Fill before paint. Never let a slow refresh replace edits made over a kept answer.
+  useLayoutEffect(() => {
+    if (!page || dirty.current) return;
+    setHelpers(page.helpers);
+    if ("shop" in page) fill(page);
+  }, [page]);
 
   async function save() {
     if (!typed) return;
-    if (!typed.name.trim()) return setSaid({ ok: false, text: t("editErrName") });
-    if (look.email.trim() && !readEmail(look.email)) return setSaid({ ok: false, text: t("signInErrEmail") });
+    if (!typed.name.trim()) return setSaid(t("editErrName"));
+    if (look.email.trim() && !readEmail(look.email)) return setSaid(t("signInErrEmail"));
     const pays = paymentOf(typed);
-    if (typeof pays === "string") return setSaid({ ok: false, text: payProblem(pays) });
-    if (!typed.vouch && needsVouch(typed, original)) return setSaid({ ok: false, text: t("shopErrVouch") });
+    if (typeof pays === "string") return setSaid(payProblem(pays));
+    if (!typed.vouch && needsVouch(typed, original)) return setSaid(t("shopErrVouch"));
     const terms = stampsOf(stamps);
-    if (terms === "bad") return setSaid({ ok: false, text: t("stampErr") });
+    if (terms === "bad") return setSaid(t("stampErr"));
     const reward = inviteOf(invite);
-    if (reward === "bad") return setSaid({ ok: false, text: t("inviteErr") });
+    if (reward === "bad") return setSaid(t("inviteErr"));
     const hung = noticeOf(notice);
-    if (hung === "bad") return setSaid({ ok: false, text: t("shopNoticeErr") });
+    if (hung === "bad") return setSaid(t("shopNoticeErr"));
+    dirty.current = true;
     setBusy(true);
     setSaid(null);
     try {
       const words = { ...typed, demo, pays, permits: { kinds: typed.permits, at: 0 } };
       const saved = await saveMyShop(slug, words, look, listed, summary, terms, reward, hung);
-      setOriginal(saved.shop);
-      setTyped(wordsOf(saved.shop));
-      setLook(saved.shop.look);
-      setDemo(saved.shop.demo);
-      setListed(saved.listed);
-      setSummary(saved.summary);
-      setStamps(stampsTyped(saved.stamps));
-      setInvite(inviteTyped(saved.invite ?? null));
-      setNotice(noticeTyped(saved.notice ?? null));
+      fill(saved);
       setHelpers(saved.helpers);
-      setSaid({ ok: true, text: t("shopSaved") });
+      setSaid(t("shopSaved"));
     } catch (e) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
       if (shutOut(why)) setTrouble(why);
-      else if (code === "vouch" || code === "payemail") setSaid({ ok: false, text: t(code === "vouch" ? "shopErrVouch" : "shopErrPayEmail") });
-      else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "notice" ? "shopNoticeErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
+      else if (code === "vouch" || code === "payemail") setSaid(t(code === "vouch" ? "shopErrVouch" : "shopErrPayEmail"));
+      else setSaid(t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "notice" ? "shopNoticeErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed"));
     }
     setBusy(false);
   }
+  const changed = () => {
+    dirty.current = true;
+    setSaid(null);
+  };
   const set = (more: Partial<Words>) => {
     if (typed) setTyped({ ...typed, ...more });
-    setSaid(null);
+    changed();
   };
   const dress = (more: Partial<ShopLook>) => {
     setLook({ ...look, ...more });
-    setSaid(null);
+    changed();
   };
   /** A part of the page shown or not, or moved one place up or down. */
   const toggle = (part: Part) => dress({ parts: look.parts.includes(part) ? look.parts.filter((one) => one !== part) : [...look.parts, part] });
@@ -232,9 +235,9 @@ export function ShopEdit({ slug }: { slug: string }) {
           </a>
         </div>
       ) : trouble ? (
-        <TroublePanel trouble={trouble} onRetry={() => void load()} />
+        <TroublePanel trouble={trouble} onRetry={retry} />
       ) : helpersOnly && helpers ? null : !typed ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : (
         <form
           noValidate
@@ -260,7 +263,7 @@ export function ShopEdit({ slug }: { slug: string }) {
             typed={notice}
             onChange={(more) => {
               setNotice({ ...notice, ...more });
-              setSaid(null);
+              changed();
             }}
           />
 
@@ -411,7 +414,7 @@ export function ShopEdit({ slug }: { slug: string }) {
                 checked={listed}
                 onChange={(event) => {
                   setListed(event.currentTarget.checked);
-                  setSaid(null);
+                  changed();
                 }}
               />
               <span class="tick" aria-hidden="true">
@@ -449,7 +452,7 @@ export function ShopEdit({ slug }: { slug: string }) {
                 checked={summary}
                 onChange={(event) => {
                   setSummary(event.currentTarget.checked);
-                  setSaid(null);
+                  changed();
                 }}
               />
               <span class="tick" aria-hidden="true">
@@ -468,7 +471,7 @@ export function ShopEdit({ slug }: { slug: string }) {
             typed={stamps}
             onChange={(more) => {
               setStamps({ ...stamps, ...more });
-              setSaid(null);
+              changed();
             }}
           />
 
@@ -478,16 +481,12 @@ export function ShopEdit({ slug }: { slug: string }) {
             typed={invite}
             onChange={(more) => {
               setInvite({ ...invite, ...more });
-              setSaid(null);
+              changed();
             }}
           />
 
-          {said && (
-            <p class={said.ok ? "hint" : "problem"} role="status">
-              {said.text}
-            </p>
-          )}
-          <button type="submit" class="btn btn-primary btn-block" disabled={busy}>
+          <Toast text={said} />
+          <button type="submit" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy}>
             {t("editSave")}
           </button>
           <a class="btn btn-quiet btn-block" href={`${BASE}/s/${slug}`}>
@@ -496,7 +495,7 @@ export function ShopEdit({ slug }: { slug: string }) {
         </form>
       )}
       {/* 店员账号: under the form, kept by itself */}
-      {helpers && !trouble && <HelpersPanel slug={slug} helpers={helpers} onChange={setHelpers} />}
+      {helpers && !trouble && <HelpersPanel slug={slug} helpers={helpers} onChange={(next) => { dirty.current = true; setHelpers(next); }} />}
     </div>
   );
 }
@@ -653,7 +652,7 @@ function RightsSheet({ helper, busy, error, onClose, onSave }: { helper: Helper;
       footer={
         <>
           {error && <p class="problem" role="alert">{error}</p>}
-          <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => onSave(rights)}>
+          <button type="button" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy} onClick={() => onSave(rights)}>
             {t("rightsSave")}
           </button>
         </>

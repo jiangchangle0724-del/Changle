@@ -9,11 +9,11 @@ import { BASE } from "../../base";
 import { averageOf, changeOf, goodsCsv, periodsCsv, type ReportBy, type ReportPeriod, type ReportWords } from "../../engine/report";
 import { vancouverClock } from "../../engine/time";
 import { UNITS, weighed, type Source, type Unit } from "../../engine/types";
-import { getMyReport, session } from "../api";
+import { getMyReport } from "../api";
 import { t, unitName, type Key } from "../i18n";
-import { IconBack, money, qtyText, useLang, useTitle } from "./common";
+import { IconBack, money, qtyText, Skeleton, useLang, useTitle } from "./common";
 import { IconDownload } from "./icons-my";
-import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useMerchant, onReturn, TroublePanel } from "./My";
 
 const BYS: readonly ReportBy[] = ["day", "week", "month"];
 const BY_WORDS: Record<ReportBy, Key> = { day: "reportByDay", week: "reportByWeek", month: "reportByMonth" };
@@ -54,26 +54,12 @@ export function Report({ slug }: { slug: string }) {
   useLang();
   useTitle(t("reportTitle"));
   const [by, setBy] = useState<ReportBy>("week");
-  const [page, setPage] = useState<ReportPage | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const { page, trouble, load } = useMerchant(`/my/shops/${slug}/report?by=${by}`, () => getMyReport(slug, by));
   // the stretch tapped on the chart (null: the one now)
   const [picked, setPicked] = useState<number | null>(null);
 
-  async function load(asked: ReportBy) {
-    if (!session()) return setTrouble("signin");
-    try {
-      const got = await getMyReport(slug, asked);
-      setPage(got);
-      setTrouble(null);
-    } catch (e) {
-      setTrouble(troubleOf(e));
-    }
-  }
-  useEffect(() => {
-    void load(by);
-    setPicked(null);
-    return onReturn(() => void load(by));
-  }, [by]);
+  useEffect(() => onReturn(load), [load]);
+  useEffect(() => setPicked(null), [by]);
 
   const report = page?.report.by === by ? page.report : null;
   const total = useCounted(report?.total.sales ?? 0);
@@ -107,9 +93,9 @@ export function Report({ slug }: { slug: string }) {
         ))}
       </div>
       {trouble ? (
-        <TroublePanel trouble={trouble} onRetry={() => void load(by)} />
+        <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page || !report ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : report.total.orders === 0 && report.before.orders === 0 && report.total.cancelled === 0 ? (
         <div class="empty">
           <p>{t("reportNone")}</p>
