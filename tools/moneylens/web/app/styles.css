@@ -2385,7 +2385,7 @@ html.moving-step::view-transition-new(first-steps) {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.spend-row + .spend-row {
+.spend-item + .spend-item {
   border-top: 1px solid var(--color-line-soft);
 }
 .spend-amount {
@@ -2401,6 +2401,16 @@ html.moving-step::view-transition-new(first-steps) {
   height: var(--space-2);
   border-radius: var(--r-pill);
 }
+.spend-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "key name amount go" "key bar bar go";
+  min-height: var(--tap);
+  padding: var(--space-3) 0;
+}
+.spend-pick > .share-go { grid-area: go; opacity: 1; }
+.budget-lines { flex-direction: column; align-items: start; gap: var(--space-1); }
+.budget-lines > span { font-size: var(--text-sm); font-weight: 400; }
 .spend-track {
   fill: var(--color-raised);
 }

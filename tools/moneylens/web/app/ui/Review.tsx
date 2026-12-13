@@ -4,6 +4,7 @@
 // Vault lifetime follows the year report.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
+import type { SharePick } from "../../../src/app/transactions";
 import { reviewable, reviewOf, type Change, type MonthReview } from "../../../src/app/review";
 import { addMonths, monthOf } from "../../../src/core/dates";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -25,7 +26,7 @@ import { Light } from "./Wallet";
 const NAMED = 5;
 
 /** `month`: the month to tell first (otherwise the latest gone by); another can be chosen from the list. */
-export function Review({ vault, month, back, locked, gone, signedOut }: { vault: OpenVault; month?: string; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Review({ vault, month, picked, spent, back, locked, gone, signedOut }: { vault: OpenVault; month?: string; picked?: (month: string) => void; spent?: (share: SharePick) => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -110,9 +111,9 @@ export function Review({ vault, month, back, locked, gone, signedOut }: { vault:
         <p class="lead">{t("reviewNone")}</p>
       ) : (
         <>
-          <PeriodPick id="review-month" label="overviewMonth" value={shown} periods={months} text={monthText} choose={setChosen} before="overviewMonthBefore" after="overviewMonthAfter" />
+          <PeriodPick id="review-month" label="overviewMonth" value={shown} periods={months} text={monthText} choose={(m) => (setChosen(m), picked?.(m))} before="overviewMonthBefore" after="overviewMonthAfter" />
           {reviews.map((r) => (
-            <MonthTold key={`${shown}-${r.currency}`} r={r} month={shown} many={reviews.length > 1} categoryText={categoryText} />
+            <MonthTold key={`${shown}-${r.currency}`} r={r} month={shown} many={reviews.length > 1} categoryText={categoryText} spent={spent} />
           ))}
           <button type="button" class="btn btn-primary review-done" onClick={back}>
             {t("sortBack")}
@@ -124,7 +125,7 @@ export function Review({ vault, month, back, locked, gone, signedOut }: { vault:
 }
 
 /** One currency's month, told: the cover, then each of its parts that has something to say. */
-function MonthTold({ r, month, many, categoryText }: { r: MonthReview; month: string; many: boolean; categoryText: (id: string | null) => string }) {
+function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; month: string; many: boolean; categoryText: (id: string | null) => string; spent?: (share: SharePick) => void }) {
   const amount = (n: number): string => amountText(n, r.currency);
   const before = monthName(monthOf(addMonths(`${month}-01`, -1)));
   const named = r.shares.slice(0, NAMED);
@@ -163,7 +164,7 @@ function MonthTold({ r, month, many, categoryText }: { r: MonthReview; month: st
           <h2 class="sub" id={id("where")}>
             {t("reviewWhere")}
           </h2>
-          <Spend rows={named} total={r.spending} currency={r.currency} categoryText={categoryText} most={NAMED} />
+          <Spend rows={named} total={r.spending} currency={r.currency} categoryText={categoryText} most={NAMED} open={spent ? (category) => spent({ month, currency: r.currency, category }) : undefined} />
           {r.shares.length > 3 && <p class="hint">{t("reviewTop", { share: percent(top.reduce((sum, s) => sum + s.amount, 0), r.spending) })}</p>}
         </section>
       )}
