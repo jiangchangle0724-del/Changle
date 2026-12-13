@@ -1212,17 +1212,18 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
  * can't; then the most sold.
  */
 export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
-  const like = (typed: string) => typed.replace(/[\\%_]/g, (char) => `\\${char}`);
-  const where = "(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '') || ' ' || s.name) LIKE ? ESCAPE '\\'";
+  // (instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, 16 Chinese characters typed; lower() on
+  // both sides keeps it blind to case, as LIKE was, for the Latin letters)
+  const where = "instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '') || ' ' || s.name), lower(?)) > 0";
   const { results } = await db
     .prepare(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${words.map(() => where).join(" AND ")}
-       ORDER BY CASE WHEN i.name LIKE ? ESCAPE '\\' THEN 0 WHEN i.name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
+       ORDER BY CASE instr(lower(i.name), lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
        LIMIT ?`,
     )
-    .bind(now, now, ...words.map((word) => `%${like(word)}%`), `${like(whole)}%`, `%${like(whole)}%`, limit)
+    .bind(now, now, ...words, whole, limit)
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name) }, ...shopGoodOf(row, now) }));
 }
@@ -1988,15 +1989,16 @@ export async function shopsWithNewReviews(db: D1Database, day: string, max: numb
  * cancelled ones aside. (An order's line keeps the good's name, with its option after " · ".)
  */
 export async function goodTalk(db: D1Database, shopId: string, name: string, limit: number, shots: number): Promise<{ reviews: PublicReview[]; shots: PublicReview[]; shotCount: number; sold: number }> {
-  const like = `${name.replace(/[\\%_]/g, (char) => `\\${char}`)} · %`;
-  const had = "(l.name = ?2 OR l.name LIKE ?3 ESCAPE '\\')";
+  // (its name, or its name and " · " and an option: compared as text, not with LIKE, which D1 refuses
+  // past 50 bytes, a name of 16 Chinese characters; soldCounts below does the same)
+  const had = "(l.name = ?2 OR substr(l.name, 1, length(?2) + 3) = ?2 || ' · ')";
   const theirs = `r.shop_id = ?1 AND r.hidden = 0 AND EXISTS (SELECT 1 FROM order_items l WHERE l.order_code = r.order_code AND ${had})`;
   const [said, shown, counted, sold] = await db.batch<Row>([
-    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE ${theirs} ORDER BY r.created_at DESC LIMIT ?4`).bind(shopId, name, like, limit),
+    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE ${theirs} ORDER BY r.created_at DESC LIMIT ?3`).bind(shopId, name, limit),
     // (大家晒的图: those with pictures)
-    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE ${theirs} AND r.photos != '[]' ORDER BY r.created_at DESC LIMIT ?4`).bind(shopId, name, like, shots),
-    db.prepare(`SELECT COUNT(*) AS n FROM reviews r WHERE ${theirs} AND r.photos != '[]'`).bind(shopId, name, like),
-    db.prepare(`SELECT COUNT(DISTINCT o.code) AS n FROM orders o JOIN offers f ON f.id = o.offer_id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND ${had}`).bind(shopId, name, like),
+    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE ${theirs} AND r.photos != '[]' ORDER BY r.created_at DESC LIMIT ?3`).bind(shopId, name, shots),
+    db.prepare(`SELECT COUNT(*) AS n FROM reviews r WHERE ${theirs} AND r.photos != '[]'`).bind(shopId, name),
+    db.prepare(`SELECT COUNT(DISTINCT o.code) AS n FROM orders o JOIN offers f ON f.id = o.offer_id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND ${had}`).bind(shopId, name),
   ]);
   const read = (rows: Row[]) => rows.map((row) => publicReview(myReviewOf(row)));
   return { reviews: read(said.results), shots: read(shown.results), shotCount: num(counted.results[0]?.n ?? 0), sold: num(sold.results[0]?.n ?? 0) };
