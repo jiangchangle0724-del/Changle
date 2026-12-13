@@ -874,6 +874,8 @@ every part of it there.
 - **The thumb's button** stays at the bottom (下一步, 上一步, then 开始接单 or 发布预告). 下一步 says
   the first thing missing in this step or one before it and stays; the server's reasons for refusing
   (`STEP_OF`) take the page to their step.
+- **The phone's back button** is a step back, as in an app: past the first step the page's history
+  holds one step (`wiz`) for all of them; a sheet over a step adds its own, and back closes the sheet.
 - **Put up**, its page opens on sending it on (`/tuan/my/t/<id>?new`, which the address then
   loses): 「开团了！发到群里吧」 with the group-chat text to copy, the poster and the link.
 

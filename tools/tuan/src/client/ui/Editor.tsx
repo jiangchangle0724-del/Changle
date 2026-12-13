@@ -968,8 +968,36 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   useEffect(() => {
     if (guided && said) saidAt.current?.scrollIntoView({ block: "center" });
   }, [said]);
-  /** To a step: its top, and nothing said about another. */
+  // the phone's back button takes a step back, as an app's would: one step in the page's history
+  // stands for every step past the first (a sheet over it adds its own, and back closes the sheet)
+  const at = useRef(step);
+  at.current = step;
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (!guided) return;
+    const onBack = () => {
+      if (leaving.current) {
+        leaving.current = false;
+        return;
+      }
+      // (still on its step: a sheet over it went)
+      if (history.state?.wiz || at.current === 1) return;
+      const to = (at.current - 1) as Step;
+      setStep(to);
+      setSaid(null);
+      scrollTo(0, 0);
+      if (to > 1) history.pushState({ ...history.state, wiz: true }, "");
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
+  /** To a step: its top, and nothing said about another (past the first, the page's history holds one step for the back button). */
   function go(to: Step) {
+    if (at.current === 1 && to > 1 && !history.state?.wiz) history.pushState({ ...history.state, wiz: true }, "");
+    if (to === 1 && at.current > 1 && history.state?.wiz) {
+      leaving.current = true;
+      history.back();
+    }
     setStep(to);
     setSaid(null);
     scrollTo(0, 0);

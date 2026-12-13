@@ -99,10 +99,16 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await done(page).click();
   await expect(row(page, "手切羊肉片")).toContainText("$16.99 / 磅 · 蛋肉 · 一箱 30");
 
-  // the second: when it closes, and where the goods are picked up or brought
+  // the second: when it closes, and where the goods are picked up or brought; the phone's back
+  // button is a step back, the page's address the same
   await nextStep(page);
   await expect(steps.getByRole("button", { name: "时间和取货" })).toHaveAttribute("aria-current", "step");
   await expect(steps.getByRole("button", { name: "商品" })).toHaveAttribute("data-done", "");
+  await page.goBack();
+  await expect(steps.getByRole("button", { name: "商品" })).toHaveAttribute("aria-current", "step");
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/new/${slug}$`));
+  await nextStep(page);
+  await expect(steps.getByRole("button", { name: "时间和取货" })).toHaveAttribute("aria-current", "step");
   await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("至少要有一个自提点或者送货区。");
   await page.getByRole("button", { name: "加自提点" }).click();
@@ -122,6 +128,12 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await field(page, "rule-hours").fill("每天 6–9pm");
   await done(page).click();
   await expect(row(page, "列治文")).toContainText("运费 $5.00 · 满 $68.00 免运费 · 每天 6–9pm");
+  // (a sheet over a step: back closes the sheet, and the step stays)
+  await page.getByRole("button", { name: "加自提点" }).click();
+  await expect(page.locator(".sheet")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+  await expect(steps.getByRole("button", { name: "时间和取货" })).toHaveAttribute("aria-current", "step");
 
   // a form this long isn't lost to a phone call: what was typed is still here after the page is opened again
   await page.reload();
