@@ -328,12 +328,17 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
   );
 }
 
-function SheetFoot({ canRemove, onRemove, onDone }: { canRemove: boolean; onRemove: () => void; onDone: () => void }) {
+function SheetFoot({ canRemove, onRemove, onDone, onNext }: { canRemove: boolean; onRemove: () => void; onDone: () => void; onNext?: () => void }) {
   return (
     <div class="row">
       {canRemove && (
         <button type="button" class="btn btn-quiet" onClick={onRemove}>
           {t("editRemove")}
+        </button>
+      )}
+      {onNext && (
+        <button type="button" class="btn btn-quiet" onClick={onNext}>
+          {t("itemSaveNext")}
         </button>
       )}
       <button type="button" class="btn btn-primary grow" onClick={onDone}>
@@ -486,7 +491,21 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
  */
-function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain, onRemove, onMove, onClose }: { slug: string; item: ItemDraft | null; from?: ItemDraft; sections: string[]; canUp: boolean; canDown: boolean; onSave: (item: ItemDraft) => void; onAgain: (item: ItemDraft) => void; onRemove: () => void; onMove: (by: -1 | 1) => void; onClose: () => void }) {
+function ItemSheet({ slug, item, from, previous, sections, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
+  slug: string;
+  item: ItemDraft | null;
+  from?: ItemDraft;
+  previous?: ItemDraft;
+  sections: string[];
+  canUp: boolean;
+  canDown: boolean;
+  onSave: (item: ItemDraft) => void;
+  onAgain: (item: ItemDraft) => void;
+  onNext?: (item: ItemDraft) => void;
+  onRemove: () => void;
+  onMove: (by: -1 | 1) => void;
+  onClose: () => void;
+}) {
   const was = item ?? from ?? null;
   // (the picture comes back after the typing may have moved on: kept apart, so neither undoes the other)
   const [photo, setPhoto] = useState<string | null>(was?.photo ?? null);
@@ -494,15 +513,15 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const [typed, setTyped] = useState(() => ({
     variant: item?.variant ?? "",
     name: was?.name ?? "",
-    section: was?.section ?? sections[sections.length - 1] ?? "",
+    section: was?.section ?? previous?.section ?? sections[sections.length - 1] ?? "",
     detail: was?.detail ?? "",
     price: was ? centsText(was.price) : "",
     compareAt: was?.compareAt == null ? "" : centsText(was.compareAt),
     // (a sale that's over starts empty here: kept, the good goes without it)
     ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
     multi: multiKey(was?.multi ?? null),
-    unit: was?.unit ?? ("each" as Unit),
-    step: was && weighed(was.unit) ? was.step : WEIGHED_STEPS.lb[0],
+    unit: was?.unit ?? previous?.unit ?? ("each" as Unit),
+    step: was?.step ?? previous?.step ?? WEIGHED_STEPS.lb[0],
     least: was && weighed(was.unit) && was.least !== was.step ? quantity(was.unit, was.least) : "",
     stock: was?.stock == null ? "" : quantity(was.unit, was.stock),
     perBuyer: was?.perBuyer == null ? "" : quantity(was.unit, was.perBuyer),
@@ -559,9 +578,9 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     }
     return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
   }
-  function done() {
+  function done(save: (item: ItemDraft) => void) {
     const one = kept();
-    if (one) onSave(one);
+    if (one) save(one);
   }
   function again() {
     const one = kept();
@@ -571,7 +590,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   }
 
   return (
-    <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={done} />}>
+    <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={() => done(onSave)} onNext={onNext && (() => done(onNext))} />}>
       {item?.used && <p class="hint">{t("editUsedItem", { sold: quantity(unit, sold) })}</p>}
       <PhotoField slug={slug} photo={photo} onChange={setPhoto} />
       {/* its other pictures: buyers swipe through them all in its details */}
@@ -714,16 +733,13 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   );
 }
 
-function PointSheet({ point, onSave, onRemove, onClose }: { point: PointDraft | null; onSave: (point: PointDraft) => void; onRemove: () => void; onClose: () => void }) {
-  const [typed, setTyped] = useState({ name: point?.name ?? "", address: point?.address ?? "", hours: point?.hours ?? "" });
-  const [tried, setTried] = useState(false);
-  const noName = !typed.name.trim();
-  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), address: typed.address.trim(), hours: typed.hours.trim() }));
+const emptyPoint = { name: "", address: "", hours: "" };
+
+function PointFields({ typed, setTyped, focus, invalid }: { typed: PointDraft; setTyped: (point: PointDraft) => void; focus?: boolean; invalid: boolean }) {
   return (
-    <Sheet title={t(point ? "editPoint" : "editAddPoint")} onClose={onClose} footer={<SheetFoot canRemove={point !== null && !point.used} onRemove={onRemove} onDone={done} />}>
-      {point?.used && <p class="hint">{t("editUsedPlace")}</p>}
-      <Field label={t("editName")} problem={noName && tried ? t("editErrName") : null} hint={t("editPointHint")}>
-        <input type="text" name="point-name" maxLength={40} autocomplete="off" data-autofocus={point ? undefined : ""} value={typed.name} aria-invalid={noName && tried ? "true" : undefined} onInput={(event) => setTyped({ ...typed, name: event.currentTarget.value })} />
+    <>
+      <Field label={t("editName")} problem={invalid ? t("editErrName") : null} hint={t("editPointHint")}>
+        <input type="text" name="point-name" maxLength={40} autocomplete="off" data-autofocus={focus ? "" : undefined} value={typed.name} aria-invalid={invalid ? "true" : undefined} onInput={(event) => setTyped({ ...typed, name: event.currentTarget.value })} />
       </Field>
       <Field label={t("editAddress")}>
         <textarea name="point-address" rows={2} maxLength={200} value={typed.address} onInput={(event) => setTyped({ ...typed, address: event.currentTarget.value })} />
@@ -731,6 +747,19 @@ function PointSheet({ point, onSave, onRemove, onClose }: { point: PointDraft | 
       <Field label={t("editHours")} hint={t("editHoursHint")}>
         <input type="text" name="point-hours" maxLength={120} autocomplete="off" value={typed.hours} onInput={(event) => setTyped({ ...typed, hours: event.currentTarget.value })} />
       </Field>
+    </>
+  );
+}
+
+function PointSheet({ point, onSave, onRemove, onClose }: { point: PointDraft | null; onSave: (point: PointDraft) => void; onRemove: () => void; onClose: () => void }) {
+  const [typed, setTyped] = useState(point ?? emptyPoint);
+  const [tried, setTried] = useState(false);
+  const noName = !typed.name.trim();
+  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), address: typed.address.trim(), hours: typed.hours.trim() }));
+  return (
+    <Sheet title={t(point ? "editPoint" : "editAddPoint")} onClose={onClose} footer={<SheetFoot canRemove={point !== null && !point.used} onRemove={onRemove} onDone={done} />}>
+      {point?.used && <p class="hint">{t("editUsedPlace")}</p>}
+      <PointFields typed={typed} setTyped={setTyped} focus={!point} invalid={noName && tried} />
     </Sheet>
   );
 }
@@ -1163,6 +1192,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     const opensOk = !timed || !draft.opens || (opensAt !== null && opensAt > now && closesAt !== null && opensAt < closesAt);
     const problem: [Step, Key] | null = !draft.title.trim() ? [1, "editErrTitle"] : draft.items.length === 0 ? [1, "editErrItems"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
     if (problem || closesAt === null || slots === "bad") return { problem: problem ? [problem[0], t(problem[1])] : [2, t("editErrCloses")] };
+    if (draft.points.some((point) => !point.name.trim())) return { problem: [2, t("editErrPlace")] };
     const doc = {
       title: draft.title.trim(),
       note: draft.note,
@@ -1171,7 +1201,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       roster: draft.roster,
       open,
       items: draft.items.map(({ used: _used, sold: _sold, ...item }) => item),
-      points: draft.points.map(({ used: _used, ...point }) => point),
+      points: draft.points.map(({ used: _used, ...point }) => ({ ...point, name: point.name.trim(), address: point.address.trim(), hours: point.hours.trim() })),
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
       deals: draft.deals,
       slots,
@@ -1240,8 +1270,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setSaid(null);
   }
 
-  /** Keep an item (where its sheet's item was, or as a new one), then open a new one written from it: the same good's next option. */
-  function keepAndAgain(one: ItemDraft) {
+  /** The next option copies the good. A different good starts with just the section and selling unit. */
+  function keepAndAgain(one: ItemDraft, next: "option" | "good") {
     if (!draft || !sheet) return;
     const now = [...draft.items];
     let at = sheet.at;
@@ -1251,6 +1281,11 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     } else now[at] = one;
     setDraft({ ...draft, items: now });
     setSaid(null);
+    if (next === "good") {
+      setToast(t("itemAdded", { name: one.name }));
+      setSheet({ kind: "item", at: null, after: at });
+      return;
+    }
     const { id: _id, used: _used, sold: _sold, variant: _variant, ...rest } = one;
     setSheet({ kind: "item", at: null, after: at, from: rest });
   }
@@ -1397,15 +1432,35 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 </Field>
               )}
               <h3 class="field-label">{t("editPoints")}</h3>
-              <Rows
-                list={draft.points}
-                what={(point) => point.name}
-                more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
-                empty={t("editNoPoints")}
-                add={t("editAddPoint")}
-                full={draft.points.length >= PLACES_MAX}
-                onOpen={(at) => setSheet({ kind: "point", at })}
-              />
+              {draft.points.length <= 1 && !draft.points[0]?.id && sheet?.kind !== "point" ? (
+                <>
+                  <PointFields
+                    typed={draft.points[0] ?? emptyPoint}
+                    invalid={!!draft.points.length && !draft.points[0].name.trim()}
+                    setTyped={(point) => {
+                      const started = point.name.trim() || point.address.trim() || point.hours.trim();
+                      setDraft({ ...draft, points: started ? [point] : [] });
+                      setSaid(null);
+                    }}
+                  />
+                  {draft.points[0]?.name.trim() && (
+                    <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "point", at: null })}>
+                      <IconPlus size={18} />
+                      {t("editAddPoint")}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <Rows
+                  list={draft.points}
+                  what={(point) => point.name}
+                  more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
+                  empty={t("editNoPoints")}
+                  add={t("editAddPoint")}
+                  full={draft.points.length >= PLACES_MAX}
+                  onOpen={(at) => setSheet({ kind: "point", at })}
+                />
+              )}
               <h3 class="field-label">{t("editRules")}</h3>
               <Rows
                 list={draft.rules}
@@ -1546,11 +1601,13 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               key={`${sheet.at}:${sheet.after}`}
               item={sheet.at === null ? null : draft.items[sheet.at]}
               from={sheet.from}
+              previous={sheet.after !== undefined && !sheet.from ? draft.items[sheet.after] : undefined}
               sections={sections}
               canUp={sheet.at !== null && sheet.at > 0}
               canDown={sheet.at !== null && sheet.at < draft.items.length - 1}
               onSave={(item) => put("items", item)}
-              onAgain={(item) => keepAndAgain(item)}
+              onAgain={(item) => keepAndAgain(item, "option")}
+              onNext={sheet.at === null && draft.items.length + 1 < ITEMS_MAX ? (item) => keepAndAgain(item, "good") : undefined}
               onRemove={() => put("items", null)}
               onMove={(by) => put("items", null, by)}
               onClose={() => setSheet(null)}

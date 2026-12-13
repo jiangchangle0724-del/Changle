@@ -1004,6 +1004,7 @@ test("集点卡: the merchant gives a stamp card; the buyer sees it on the group
   // the merchant turns it on: every 2 orders, $5 off; the card as buyers will see it is under the fields
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/s/${slug}`);
+  await merchant.locator("summary").getByText("集点卡和邀请有礼", { exact: true }).click();
   const panel = merchant.locator('section[aria-labelledby="stamps-title"]');
   await panel.getByText("开集点卡").click();
   await panel.locator('select[name="stamps-need"]').selectOption("2");
@@ -1218,6 +1219,7 @@ test("邀请有礼: the merchant thanks buyers who bring new friends; the order'
   // the merchant turns it on: $5 off from $30, good for 14 days; the ticket as it'll be got under the fields
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/s/${slug}`);
+  await merchant.locator("summary").getByText("集点卡和邀请有礼", { exact: true }).click();
   const panel = merchant.locator('section[aria-labelledby="invite-title"]');
   await panel.getByText("顾客邀来新朋友，送他一张券").click();
   await panel.locator('input[name="invite-off"]').fill("5");

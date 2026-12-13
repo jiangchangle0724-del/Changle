@@ -7640,3 +7640,96 @@ html[data-step="back"]::view-transition-new(apply-step) {
     animation: none;
   }
 }
+
+/* 装修店铺: one open section, with the storefront's live header in reach. */
+.shop-section {
+  min-width: 0;
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  scroll-margin-top: var(--safe-top);
+}
+.shop-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+  list-style: none;
+}
+.shop-section > summary::-webkit-details-marker {
+  display: none;
+}
+.shop-section > summary > span {
+  min-width: 0;
+}
+.shop-section > summary strong {
+  font-size: var(--text-lg);
+}
+.shop-section > summary .hint,
+.shop-section .preview-name,
+.shop-section .preview-line {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shop-section > summary svg {
+  flex-shrink: 0;
+}
+.shop-section[open] > summary svg {
+  transform: rotate(180deg);
+}
+.shop-section > .stack {
+  gap: 0;
+}
+.shop-section > .stack > .panel {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-top: 1px solid var(--line-soft);
+}
+.shop-section .preview {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 3;
+  flex-direction: row;
+  margin: 0 var(--space-4) var(--space-4);
+  border-radius: var(--r-panel);
+}
+.shop-section .preview-cover {
+  flex: 0 0 30%;
+  position: relative;
+  aspect-ratio: auto;
+}
+.shop-section .preview-cover img {
+  position: absolute;
+  inset: 0;
+}
+.shop-section .preview-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--tap) + var(--space-8));
+  justify-content: center;
+  align-items: stretch;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-8);
+}
+.shop-section .preview .shop-logo {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  width: var(--tap);
+  height: var(--tap);
+}
+.shop-section .preview-name {
+  font-size: var(--text-lg);
+}
+.shop-save .btn {
+  min-height: var(--tap-crowded);
+}

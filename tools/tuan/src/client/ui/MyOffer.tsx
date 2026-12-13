@@ -90,6 +90,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
   // 订单批量操作: picking orders to move together, and those picked
   const [choosing, setChoosing] = useState(false);
+  const [continued, setContinued] = useState<ReadonlySet<string> | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
@@ -217,7 +218,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     try {
       const got = await moveOrders(offerId, move, [...chosen]);
       setToast(`${t(move === "confirm" ? "bulkDoneConfirm" : move === "paid" ? "bulkDonePaid" : "bulkDonePicked", { n: got.done })}${got.passed ? t("bulkPassed", { n: got.passed }) : ""}`);
-      setChosen(new Set());
+      if (move === "picked") setChosen(new Set());
+      setContinued(move === "picked" ? null : chosen);
       await load();
     } catch (e) {
       setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
@@ -560,6 +562,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                   </button>
                   <button type="button" class="link-btn" onClick={() => {
                     setChoosing(false);
+                    setContinued(null);
                     setChosen(new Set());
                   }}>
                     {t("bulkDone")}
@@ -847,7 +850,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       {/* 订单批量操作: how many picked, and what to do with them together */}
       {tab === "orders" && bulk && chosen.size > 0 && (
         <div class="dock bulk-dock">
-          <span class="cust-picked">{t("bulkPicked", { n: chosen.size })}</span>
+          <span class="cust-picked">{t(continued === chosen ? "bulkKeep" : "bulkPicked", { n: chosen.size })}</span>
           <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void moveChosen("confirm")}>
             {t("bulkConfirm")}
           </button>

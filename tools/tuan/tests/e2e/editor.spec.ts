@@ -29,6 +29,107 @@ async function putUp(page: Page) {
 
 test.afterEach(putAway);
 
+test("保存，再加一个 and inline pickup shorten the first group buy with two photos", async ({ browser, request }, info) => {
+  const { slug, name } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await catchCopies(page);
+  // Count the same presses as the flow audit, including focus and opening the photo picker.
+  await page.addInitScript(() => {
+    addEventListener("pointerdown", () => sessionStorage.taps = String(Number(sessionStorage.taps || 0) + 1), true);
+  });
+  await page.goto(`/tuan/my?shop=${slug}`);
+  await page.locator(".panel", { hasText: name }).getByRole("link", { name: "开一个团" }).click();
+  await field(page, "title").click();
+  await field(page, "title").fill("周末饺子团");
+  await page.getByRole("button", { name: "加商品", exact: true }).click();
+  const another = page.getByRole("button", { name: "保存，再加一个" });
+  for (const [good, price, photo] of [["韭菜饺子", "8", "dumplings-chive"], ["葱油饼", "4", "scallion-pancake"]]) {
+    await expect(field(page, "item-name")).toBeFocused();
+    await expect(field(page, "item-name")).toHaveValue("");
+    await expect(field(page, "item-price")).toHaveValue("");
+    await expect(page.locator(".sheet img.photo-preview")).toHaveCount(0);
+    await field(page, "item-name").fill(good);
+    await field(page, "item-price").click();
+    await field(page, "item-price").fill(price);
+    const chooser = page.waitForEvent("filechooser");
+    await field(page, "item-photo").locator("..").click();
+    await (await chooser).setFiles(`demo/photos/${photo}.jpg`);
+    await expect(page.locator(".sheet img.photo-preview")).toHaveAttribute("src", /^\/tuan\/img\//, { timeout: 30_000 });
+    if (good === "韭菜饺子") {
+      await another.click();
+      await expect(page.locator(".toast")).toHaveText("加好了：韭菜饺子");
+      await expect(field(page, "item-name")).toBeFocused();
+      await fits(page, "the next good");
+      await info.attach("item-next", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+    } else await done(page).click();
+    await expect(row(page, good).locator("img.row-photo")).toBeVisible();
+  }
+  await nextStep(page);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await field(page, "point-name").click();
+  await field(page, "point-name").fill("温哥华西区");
+  await field(page, "point-address").click();
+  await field(page, "point-address").fill("社区中心门口");
+  await fits(page, "first pickup point inline");
+  await nextStep(page);
+  await expect(page.locator(".row-btn").first()).toContainText("商品 2 样");
+  await expect(page.locator(".row-btn").nth(1)).toContainText("自提点 1 个");
+  await page.locator(".dock").getByRole("button", { name: "开始接单" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "复制链接" }).click();
+  await expect.poll(() => copied(page)).toBe(page.url().replace("/my/t/", "/t/"));
+  expect(await page.evaluate(() => Number(sessionStorage.taps))).toBe(15);
+  const made = await offerOf(request, ID.exec(page.url())![1]);
+  expect(made.items.map((item) => [item.name, item.price])).toEqual([["韭菜饺子", 800], ["葱油饼", 400]]);
+  expect(made.points).toMatchObject([{ name: "温哥华西区", address: "社区中心门口" }]);
+});
+
+test("the next good keeps the section and selling unit, editing offers no save-and-add", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: "加商品" }).click();
+  await field(page, "item-name").fill("大米");
+  await field(page, "item-price").fill("8");
+  await field(page, "item-section").fill("米面");
+  await field(page, "item-unit").selectOption("bag");
+  await field(page, "item-stock").fill("40");
+  const another = page.getByRole("button", { name: "保存，再加一个" });
+  await another.click();
+  await expect(field(page, "item-section")).toHaveValue("米面");
+  await expect(field(page, "item-unit")).toHaveValue("bag");
+  await expect(field(page, "item-stock")).toHaveValue("");
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await row(page, "大米").click();
+  await expect(another).toHaveCount(0);
+});
+
+test("a delivery-only group buy can clear its first pickup point, further points use a sheet", async ({ browser, request }) => {
+  const { slug, id } = await start(request, { points: [] });
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}?from=${id}`);
+  await nextStep(page);
+  await field(page, "point-name").fill("温哥华西区");
+  await page.getByRole("button", { name: "加自提点" }).click();
+  await expect(field(page, "point-name")).toBeFocused();
+  await field(page, "point-name").fill("本拿比工作室");
+  await done(page).click();
+  await expect(row(page, "温哥华西区")).toBeVisible();
+  await row(page, "本拿比工作室").click();
+  await page.locator(".sheet").getByRole("button", { name: "删掉" }).click();
+  await expect(field(page, "point-name")).toHaveValue("温哥华西区");
+  await field(page, "point-name").fill("");
+  await field(page, "point-address").fill("社区中心门口");
+  await nextStep(page);
+  await expect(field(page, "point-name")).toHaveAttribute("aria-invalid", "true");
+  await field(page, "point-address").fill("");
+  await nextStep(page);
+  await expect(page.locator(".row-btn").nth(1)).toContainText("自提点 0 个");
+  await page.locator(".dock").getByRole("button", { name: "开始接单" }).click();
+  await expect(page).toHaveURL(ID);
+  expect((await offerOf(request, ID.exec(page.url())![1])).points).toEqual([]);
+});
+
 test("a merchant starts a group buy from nothing, and buyers see it as it was written", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
@@ -111,12 +212,10 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(steps.getByRole("button", { name: "时间和取货" })).toHaveAttribute("aria-current", "step");
   await nextStep(page);
   await expect(page.locator(".problem")).toHaveText("至少要有一个自提点或者送货区。");
-  await page.getByRole("button", { name: "加自提点" }).click();
   await field(page, "point-name").fill("温哥华西区");
   await field(page, "point-address").fill("下单后发具体门牌");
   await field(page, "point-hours").fill("周五 4–7pm");
-  await done(page).click();
-  await expect(row(page, "温哥华西区")).toContainText("周五 4–7pm · 下单后发具体门牌");
+  await expect(page.locator(".sheet")).toHaveCount(0);
   // a delivery area: a fee, and free from so much
   await page.getByRole("button", { name: "加送货区" }).click();
   await expect(field(page, "rule-free"), "free delivery means something only where there's a fee").toHaveCount(0);
@@ -141,7 +240,10 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(field(page, "title")).toHaveValue("本周大米团 · 周五到货");
   await expect(page.locator(".row-btn")).toHaveCount(2);
   await toStep(page, "时间和取货");
-  await expect(page.locator(".row-btn")).toHaveCount(2);
+  await expect(field(page, "point-name")).toHaveValue("温哥华西区");
+  await expect(field(page, "point-address")).toHaveValue("下单后发具体门牌");
+  await expect(field(page, "point-hours")).toHaveValue("周五 4–7pm");
+  await expect(row(page, "列治文")).toBeVisible();
 
   // a closing time that has passed is no closing time; left alone it's a week from now, at eight in the evening in Vancouver
   const closes = await field(page, "closes").inputValue();
@@ -465,10 +567,8 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   await field(page, "item-name").fill("薰衣草手工皂");
   await field(page, "item-price").fill("12");
   await done(page).click();
-  await page.getByRole("button", { name: "加自提点" }).click();
   await field(page, "point-name").fill("本拿比工作室");
   await field(page, "point-hours").fill("周六 11am–3pm");
-  await done(page).click();
   await page.getByRole("button", { name: "开始接单" }).click();
   await expect(page).toHaveURL(ID);
   await expect(page.locator(".hero h1")).toHaveText("店里的商品");
@@ -1326,9 +1426,7 @@ test("a good in a few kinds: the merchant writes one option, then the next from 
   await expect(row(page, "淡水珍珠项链 · 40cm")).toContainText("$58.00");
   await expect(row(page, "淡水珍珠项链 · 45cm")).toContainText("$62.00");
   await nextStep(page);
-  await page.getByRole("button", { name: "加自提点" }).click();
   await field(page, "point-name").fill("本拿比工作室");
-  await done(page).click();
   await putUp(page);
   const id = ID.exec(page.url())?.[1] ?? "";
 
@@ -1358,9 +1456,7 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
   await field(page, "item-price").fill("58");
   await done(page).click();
   await nextStep(page);
-  await page.getByRole("button", { name: "加自提点" }).click();
   await field(page, "point-name").fill("本拿比工作室");
-  await done(page).click();
   // a way of posting: its own words, the same parts as an area
   await page.getByRole("button", { name: "加邮寄方式" }).click();
   await expect(page.locator(".sheet h2")).toHaveText("加邮寄方式");
