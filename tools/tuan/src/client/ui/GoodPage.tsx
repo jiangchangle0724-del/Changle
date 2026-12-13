@@ -16,6 +16,7 @@ import { keptToo } from "./push";
 import { soldWords, t, unitName } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
+import { DemoBanner } from "./Shop";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
@@ -87,6 +88,7 @@ export function GoodPage(props: GoodPageProps) {
   return (
     <div class={dock ? "page page-cover page-good page-with-dock" : "page page-cover page-good"}>
       <TopBar />
+      {page.shop.demo && <DemoBanner />}
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
         {pictures.length ? (

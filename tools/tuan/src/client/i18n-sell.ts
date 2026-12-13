@@ -24,6 +24,7 @@ export const SELL_STRINGS = {
   sellSecs: { zh: "{n} 秒", en: "{n} s" },
   sellPlay: { zh: "播放「{name}」{secs}", en: "Play {name}, {secs}" },
 
+  sellDemos: { zh: "看看示例店", en: "See example shops" },
   sellStepsTitle: { zh: "三步开张", en: "Open in three steps" },
   sellStep1: { zh: "申请开店", en: "Apply" },
   sellStep1Line: { zh: "填店名、卖什么、在哪里交货，几分钟就填完。", en: "Your shop's name, what you sell and where buyers get it: a few minutes." },

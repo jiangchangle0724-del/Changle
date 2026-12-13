@@ -74,6 +74,7 @@ function shopFacts(r: Row): Pick<Shop, "pays" | "permits"> {
 
 const shopOf = (r: Row): Shop => ({
   ...shopFacts(r),
+  demo: num(r.demo) === 1,
   id: text(r.id),
   slug: text(r.slug),
   name: text(r.name),
@@ -125,7 +126,7 @@ const itemOf = (r: Row): Item => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, demo FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -134,7 +135,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -836,6 +837,7 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
           `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source)
            SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31 FROM orders WHERE offer_id = ?2
            HAVING COALESCE(MAX(seq), 0) < ?18
+             AND (SELECT demo FROM shops WHERE id = (SELECT shop_id FROM offers WHERE id = ?2)) = 0
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND status != 'cancelled') < ?22)
                AND (?23 = 0 OR NOT EXISTS (SELECT 1 FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND phone_key = ?6 AND status != 'cancelled'))))
              AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
@@ -980,10 +982,10 @@ export async function saveShop(db: D1Database, shop: NewShop, newId: string, now
   await db.batch([
     db
       .prepare(
-        `INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
-         ON CONFLICT (slug) DO UPDATE SET name = excluded.name, kind = excluded.kind, category = excluded.category, about = excluded.about, contact = excluded.contact, pay = excluded.pay, permit = excluded.permit, tagline = excluded.tagline, status = excluded.status`,
+        `INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at, demo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+         ON CONFLICT (slug) DO UPDATE SET name = excluded.name, kind = excluded.kind, category = excluded.category, about = excluded.about, contact = excluded.contact, pay = excluded.pay, permit = excluded.permit, tagline = excluded.tagline, status = excluded.status, demo = excluded.demo`,
       )
-      .bind(newId, shop.slug, shop.name, legacyKind(shop.kind), shop.kind, shop.about, shop.contact, shop.pay, shop.permit, shop.tagline, shop.status, now),
+      .bind(newId, shop.slug, shop.name, legacyKind(shop.kind), shop.kind, shop.about, shop.contact, shop.pay, shop.permit, shop.tagline, shop.status, now, shop.demo ? 1 : 0),
     db.prepare("DELETE FROM shop_members WHERE shop_id = (SELECT id FROM shops WHERE slug = ?) AND role = 'full'").bind(shop.slug),
     // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's)
     db
@@ -996,10 +998,10 @@ const factsOf = (words: ShopWords) => [JSON.stringify(words.pays ?? NO_PAY), JSO
 const storedLook = (look: ShopLook) => JSON.stringify({ ...look, v: LOOK_VERSION });
 
 /** Change what a shop says about itself (src/engine/shop.ts, readShopWords). */
-export async function saveShopWords(db: D1Database, shopId: string, words: ShopWords): Promise<void> {
+export async function saveShopWords(db: D1Database, shopId: string, words: ShopWords, demo?: boolean): Promise<void> {
   await db
-    .prepare("UPDATE shops SET name = ?2, kind = ?3, category = ?4, about = ?5, contact = ?6, pay = ?7, permit = ?8, tagline = ?9, pays = ?10, permits = ?11 WHERE id = ?1")
-    .bind(shopId, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, ...factsOf(words))
+    .prepare("UPDATE shops SET name = ?2, kind = ?3, category = ?4, about = ?5, contact = ?6, pay = ?7, permit = ?8, tagline = ?9, pays = ?10, permits = ?11, demo = COALESCE(?12, demo) WHERE id = ?1")
+    .bind(shopId, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, ...factsOf(words), demo === undefined ? null : Number(demo))
     .run();
 }
 
@@ -1046,13 +1048,15 @@ const HOME_SHOTS = 3;
  * shops' own pages show already.
  */
 export async function homeBook(db: D1Database, now: number): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
-  const listed = `SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ?1 AND s.status = 'live' AND s.listed = 1`;
+  const listed = `SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.demo, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ?1 AND s.status = 'live' AND s.listed = 1`;
   const [taking, coming] = await db.batch<Row>([
     db.prepare(`${listed} AND (f.opens_at IS NULL OR f.opens_at <= ?1) ORDER BY f.closes_at LIMIT 40`).bind(now),
     db.prepare(`${listed} AND f.opens_at > ?1 ORDER BY f.opens_at LIMIT ${HOME_SOON_MAX}`).bind(now),
   ]);
-  const rows = [...taking.results, ...coming.results];
-  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, created_at FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
+  // Keep the same home selection and move examples to the end without changing the other cards’ order.
+  const examplesLast = (a: Row, b: Row) => num(a.demo) - num(b.demo);
+  const rows = [...taking.results, ...coming.results].sort(examplesLast);
+  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results.sort(examplesLast);
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
   const open = new Map<string, number>();
@@ -1060,7 +1064,7 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
   for (const row of rows) if (opened(row, now)) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
   const shops = shopRows.map((row): HomeShop => {
     const look = lookOf(text(row.look));
-    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null, shots: [] };
+    return { demo: num(row.demo) === 1, slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null, shots: [] };
   });
   // no cover of its own: its goods' pictures, as its page wears them (Shop.tsx): its own goods, those
   // still to be had first, then the first of each group buy's, those open now (soonest to close first)
@@ -1128,6 +1132,7 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
       title: text(row.title),
       closesAt: num(row.closes_at),
       opensAt: opened(row, now) ? null : num(row.opens_at),
+      demo: num(row.demo) === 1,
       shop: { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind },
       orders: row.roster === "off" ? null : num(of(orders.results, id, (count) => count.n)[0] ?? 0),
       photo: goods.find((item) => item.photo)?.photo ?? null,
@@ -1363,12 +1368,12 @@ export async function changeHelper(db: D1Database, shopId: string, email: string
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
-const SHOP_APPLIED = `SELECT s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed,
+const SHOP_APPLIED = `SELECT s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo,
     a.email AS a_email, a.note AS a_note, a.state AS a_state, a.reply AS a_reply, a.sent_at AS a_sent_at
   FROM shops s LEFT JOIN applications a ON a.shop_id = s.id`;
 
 const applicationOf = (r: Row): Application => ({
-  shop: { ...shopFacts(r), slug: text(r.slug), name: text(r.name), kind: r.kind as Application["shop"]["kind"], about: text(r.about), contact: text(r.contact), pay: text(r.pay), permit: text(r.permit), tagline: text(r.tagline), look: lookOf(text(r.look)) },
+  shop: { ...shopFacts(r), demo: num(r.demo) === 1, slug: text(r.slug), name: text(r.name), kind: r.kind as Application["shop"]["kind"], about: text(r.about), contact: text(r.contact), pay: text(r.pay), permit: text(r.permit), tagline: text(r.tagline), look: lookOf(text(r.look)) },
   email: text(r.a_email),
   note: text(r.a_note),
   state: r.a_state as ApplicationState,

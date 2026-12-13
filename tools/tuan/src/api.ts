@@ -33,6 +33,7 @@ export type ApiErrorCode =
   | ShopError
   | ApplyError
   | HelperError
+  | "demo"
   | "notfound"
   | "signin" // not signed in (or the sign-in has run out)
   | "forbidden" // signed in, but this isn't theirs
@@ -80,6 +81,7 @@ export interface ApiError {
 export type OfferState = "open" | "closed" | "paused" | "soon";
 
 export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
+  demo: boolean;
   slug: string;
   name: string;
   kind: ShopKind;
@@ -165,6 +167,7 @@ export interface OfferPage {
 /** A shop's own page: who they are, and their group buys (not drafts), the one that closes last first. */
 /** A group buy open now (or put up and about to open), as the tool's home shows it: enough for a card, and to find it by what's in it. */
 export interface HomeOffer {
+  demo?: boolean;
   id: string;
   title: string;
   closesAt: number;
@@ -192,6 +195,7 @@ export interface HomeOffer {
 
 /** A shop the home shows, dressed as its page is (its cover, logo and color), with how many group buys it has open. */
 export interface HomeShop {
+  demo?: boolean;
   slug: string;
   /** when the shop was created, in milliseconds since 1970 */
   since: number;

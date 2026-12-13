@@ -26,6 +26,8 @@ export const legacyKind = (kind: ShopKind): "leader" | "kitchen" | "farm" => (ki
 export type ShopStatus = "pending" | "live" | "paused";
 
 export interface Shop {
+  /** Owner-marked example. Older books omit it. */
+  demo?: boolean;
   id: string;
   slug: string;
   name: string;

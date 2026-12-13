@@ -17,6 +17,7 @@ export function readEmail(input: unknown): string | null {
 }
 
 export interface NewShop {
+  demo?: boolean;
   slug: string;
   name: string;
   kind: ShopKind;
@@ -88,6 +89,7 @@ export function readShop(input: unknown): ReadShop {
   if (typeof raw.slug !== "string" || !SLUG_RE.test(raw.slug)) return { ok: false, error: "slug" };
   const read = readWords(raw);
   if (!read.ok) return read;
+  if (raw.demo !== undefined && typeof raw.demo !== "boolean") return { ok: false, error: "bad" };
   const status = raw.status ?? "live";
   if (status !== "pending" && status !== "live" && status !== "paused") return { ok: false, error: "bad" };
 
@@ -99,5 +101,5 @@ export function readShop(input: unknown): ReadShop {
     members.add(email);
   }
 
-  return { ok: true, shop: { slug: raw.slug, ...read.words, status, members: [...members] } };
+  return { ok: true, shop: { slug: raw.slug, ...(raw.demo === undefined ? {} : { demo: raw.demo }), ...read.words, status, members: [...members] } };
 }

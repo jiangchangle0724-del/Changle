@@ -22,6 +22,7 @@ import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } f
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
+import { DemoBanner } from "./Shop";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
@@ -272,7 +273,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
       setLooking(wanted.id);
       if (wanted.variant) setChosen((was) => ({ ...was, [goodOf(wanted)]: wanted.id }));
     }
-    else if (go === "checkout" && page.offer.state === "open" && page.items.some((item) => (cart[item.id] ?? 0) > 0)) setCheckout(true);
+    else if (go === "checkout" && !page.shop.demo && page.offer.state === "open" && page.items.some((item) => (cart[item.id] ?? 0) > 0)) setCheckout(true);
   }, [page !== null]);
 
   const sections = useMemo(() => {
@@ -453,6 +454,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
             <button
               type="button"
               class="btn btn-primary btn-block btn-lg"
+              disabled={page.shop.demo}
               onClick={() => {
                 // the cart's step in the history becomes checkout's: back from checkout shows the goods
                 history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
@@ -460,8 +462,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
                 setCheckout(true);
               }}
             >
-              {t("checkout")} · {estimate ? `${t("estimate")} ` : ""}
-              {money(pay)}
+              {page.shop.demo ? t("demoNoOrder") : `${t("checkout")} · ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`}
             </button>
           )
         }
@@ -569,7 +570,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         onLess={() => less(item)}
         onPick={() => setPicking(item.id)}
         onCart={() => setCartOpen(true)}
-        onCheckout={() => setCheckout(true)}
+        onCheckout={() => page.shop.demo ? setCartOpen(true) : setCheckout(true)}
         onHow={() => setHowOpen(true)}
       >
         {sheets}
@@ -583,12 +584,13 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   // a shop's own goods, to order any day: no closing time, no list of who's in, paused rather than closed
   return (
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
+      <TopBar />
+      {page.shop.demo && <DemoBanner />}
       {cover && (
         <div class="cover" aria-hidden="true">
           <img class="cover-img" src={photoUrl(cover, false)} alt="" decoding="async" />
         </div>
       )}
-      <TopBar />
       <div class={past ? "mini mini-on" : "mini"} aria-hidden="true">
         <span class="mini-title">{changing ? t("changeTitle", { code: changing.order.code }) : store ? page.shop.name : page.offer.title}</span>
         {open && !store && <span class="mini-left">{t("closesIn", { left: leftText(page.offer.closesAt - now) })}</span>}
@@ -694,8 +696,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} />
             </span>
           </button>
-          <button type="button" class="btn btn-primary" onClick={() => setCheckout(true)}>
-            {t("checkout")}
+          <button type="button" class="btn btn-primary" disabled={page.shop.demo} onClick={() => setCheckout(true)}>
+            {t(page.shop.demo ? "demoNoOrder" : "checkout")}
           </button>
         </div>
       )}

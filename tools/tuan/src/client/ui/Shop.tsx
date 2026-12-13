@@ -29,6 +29,19 @@ import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, ki
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
+
+/** Shared by the shop, its group buys and each good. */
+export function DemoBanner() {
+  return (
+    <div class="demo-banner">
+      <p>{t("demoBanner")}</p>
+      <a class="link-btn" href={`${BASE}/sell`}>
+        {t("demoOpenYours")}
+      </a>
+    </div>
+  );
+}
+
 /** Goods a shop's page needs before it offers its own search. */
 const SEARCH_FROM = 5;
 
@@ -303,6 +316,8 @@ export function ShopView({ slug }: { slug: string }) {
 
   return (
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
+      <TopBar />
+      {shop.demo && <DemoBanner />}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
         {look.cover ? (
@@ -317,7 +332,6 @@ export function ShopView({ slug }: { slug: string }) {
           <span class="store-blank" />
         )}
       </div>
-      <TopBar />
       <div class={pastName ? "mini mini-on" : "mini"} aria-hidden="true">
         <span class="mini-title">{shop.name}</span>
       </div>
@@ -426,9 +440,15 @@ export function ShopView({ slug }: { slug: string }) {
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
             </span>
           </a>
-          <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
-            {t("checkout")}
-          </a>
+          {shop.demo ? (
+            <button type="button" class="btn btn-primary" disabled>
+              {t("demoNoOrder")}
+            </button>
+          ) : (
+            <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
+              {t("checkout")}
+            </a>
+          )}
         </div>
       )}
 

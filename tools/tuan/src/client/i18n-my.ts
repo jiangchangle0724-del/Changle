@@ -778,6 +778,8 @@ export const MY_STRINGS = {
   shopVouch: { zh: "我确认以上许可信息真实有效。如有不实，由我自己承担全部法律责任，与温村好物和 changle.ca 无关。", en: "I confirm the permit details above are true and current. If anything is untrue, I alone am legally responsible, not Van Finds or changle.ca." },
   shopErrVouch: { zh: "填了许可，要勾上声明才能保存。", en: "To save permits, tick the statement." },
   shopEditNote: { zh: "店铺地址和管店的账号要改的话，找站长。", en: "To change the shop's address or who runs it, ask the site's owner." },
+  demoTick: { zh: "示例店", en: "Example shop" },
+  demoTickHint: { zh: "首页标「示例店」，不能下单，开店页会展示给新商户看。", en: "Marked 示例店 on home and takes no orders; the 开店 page shows it to new merchants." },
   shopListed: { zh: "在温村好物首页展示这家店和它正在开的团", en: "Show this shop and its open group buys on the Van Finds home" },
   shopListedHint: { zh: "不展示的话，只有拿到链接的人能看到。", en: "If not, only people with your links will see them." },
   shopSummary: { zh: "每日小结邮件", en: "Daily summary by email" },
