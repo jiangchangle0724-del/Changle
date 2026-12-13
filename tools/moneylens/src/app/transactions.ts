@@ -17,7 +17,8 @@ import { isDay, monthOf, type Day } from "../core/dates";
 import { add, exponentOf, isMinor, total } from "../core/money";
 import { receivedFrom, spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
-import { tidy } from "../core/text";
+import { fold, tidy } from "../core/text";
+import { overviewData } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
@@ -97,16 +98,20 @@ const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.pos
 
 /** One category's part of a month's money in one currency. Without kind, it is spending, as before. */
 export type SharePick = { month: string; currency: string; category: string | null; kind?: "income" };
+/** The merchant used by overviewData/findRecurring, across all months in one currency. */
+export type MerchantPick = { merchant: string; currency: string };
+export type LinePick = SharePick | MerchantPick;
 
 /**
  * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
  * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
  * and how many there are in all. `share`: only the lines behind that figure, counted as the overview counts them
- * (`spentOn` or `receivedFrom` for income), and what they add up to (`spent`, for either kind); `keep`: lines listed
+ * (`spentOn` or `receivedFrom` for income), or all charges grouped under a merchant by `overviewData`, and their
+ * sum (`spent`, for either kind); `keep`: lines listed
  * even when they no longer count (those the
  * person filed elsewhere while looking, so that nothing they touched jumps away).
  */
-export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: SharePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
+export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: LinePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
   const book = bookOf(store);
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
   // (an amount in the search finds the line of that amount too: `AMOUNT`)
@@ -123,13 +128,17 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
     const share = o.share;
     const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
     const kindOf = (id: string) => kinds.get(id);
+    // Use the overview's charge selection itself: aliases, dictionary names, guesses and moves agree with it.
+    const charges = "merchant" in share ? new Map(overviewData(store, { from: "0001-01-01", to: "9999-12-31", asOf: "9999-12-31" },
+      found.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency }))).charges
+      .filter((c) => fold(c.merchant) === fold(share.merchant)).map((c) => [c.id, -c.amount])) : null;
     let sum = 0;
     found = found.filter((t) => {
       const account = kept.get(t.account)!;
-      // (the overview counts the open accounts only; a line kept stays only in its month and currency: C47, finding 2)
-      const within = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month;
+      // Open accounts only. Kept category lines stay in their month and currency; merchant lines span every month.
+      const within = !account.closed && account.currency === share.currency && ("merchant" in share || monthOf(t.posted) === share.month);
       const counted = within
-        ? (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+        ? "merchant" in share ? charges!.get(t.id) ?? null : (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
         : null;
       if (counted !== null) sum = add(sum, counted);
       return counted !== null || (within && o.keep?.has(t.id) === true);

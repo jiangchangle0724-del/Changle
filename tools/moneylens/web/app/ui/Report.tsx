@@ -1,8 +1,9 @@
 // A year on one page (C31): read-only, like the overview it is reached from. Only its export changes the vault: the
 // record that an export was made (C26), which syncs like the rest. The page prints as its tables alone.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { askOver } from "../../../src/app/door";
 import { recordExport } from "../../../src/app/exports";
+import type { SharePick } from "../../../src/app/transactions";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { monthOf } from "../../../src/core/dates";
 import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "../../../src/app/report";
@@ -12,7 +13,7 @@ import { getLang, t, type Key } from "../i18n";
 import { amountText, downloadText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
-import { bar } from "./charts";
+import { bar, monthText } from "./charts";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1)));
@@ -94,11 +95,15 @@ function exportYear(store: Store, year: string): boolean {
   return true;
 }
 
-export function Report({ vault, back, review, locked, gone, signedOut }: { vault: OpenVault; back: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export type ReportPosition = { year: string; top: number; left: Record<string, number> };
+
+export function Report({ vault, at, remember, spent, back, review, locked, gone, signedOut }: { vault: OpenVault; at?: ReportPosition; remember?: (position: ReportPosition) => void; spent?: (share: SharePick) => void; back: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
-  const [year, setYear] = useState<string>();
+  const [year, setYear] = useState<string | undefined>(at?.year);
+  const wraps = useRef<Record<string, HTMLDivElement>>({});
+  const restored = useRef(false);
   const [problem, setProblem] = useState<Key | null>(null);
   const [sync, setSync] = useState<Sync>("working");
   const alive = useRef(true);
@@ -146,6 +151,15 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
     return () => { alive.current = false; held?.release(); };
   }, [vault]);
   const view = useMemo(() => room && typeof room === "object" ? reportOf(room.store, year) : null, [room, version, year]);
+  useLayoutEffect(() => {
+    if (view?.year && !restored.current) {
+      restored.current = true;
+      if (at) requestAnimationFrame(() => window.scrollTo(0, at.top));
+    }
+  }, [view]);
+  const pin = (): void => {
+    if (view?.year) remember?.({ year: view.year, top: window.scrollY, left: Object.fromEntries(Object.entries(wraps.current).map(([currency, el]) => [currency, el.scrollLeft])) });
+  };
   if (room === "taken" || room === "broken") return <Shell back={back} heading="reportTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
   if (room === null || view === null) return <Shell back={back} heading="reportTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
   const store = room.store;
@@ -175,34 +189,38 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
       </div>
       {view.currencies.map((c) => {
         const id = `report-${c.currency}`;
-        const line = (label: string, row: Row, signed = false, kind = "") => <tr class={kind}>
+        const line = (label: string, row: Row, signed = false, kind = "", pick?: { category: string | null; kind?: "income" }) => <tr class={kind}>
           <th scope="row">{label}</th>
           {/* (a month with nothing is drawn as a dash, so the months with something stand out: styles.css) */}
-          {MONTHS.map((i) => <td key={i} class={row.months[i] === 0 ? "report-zero" : undefined}>{signed ? moneyText(row.months[i]!, c.currency) : amountText(row.months[i]!, c.currency)}</td>)}
+          {MONTHS.map((i) => <td key={i} class={row.months[i] === 0 ? "report-zero" : undefined}>{pick && spent && row.months[i] !== 0 ? <>
+            <button type="button" class="report-month report-cell" aria-label={t("reportCellOpen", { category: label, month: monthText(`${view.year}-${String(i + 1).padStart(2, "0")}`), amount: amountText(row.months[i]!, c.currency) })} onClick={() => (pin(), spent({ month: `${view.year}-${String(i + 1).padStart(2, "0")}`, currency: c.currency, ...pick }))}>{amountText(row.months[i]!, c.currency)}</button>
+            <span class="report-month-print">{amountText(row.months[i]!, c.currency)}</span>
+          </> : signed ? moneyText(row.months[i]!, c.currency) : amountText(row.months[i]!, c.currency)}</td>)}
           <td class={row.total === 0 ? "report-total report-zero" : "report-total"}>{signed ? moneyText(row.total, c.currency) : amountText(row.total, c.currency)}</td>
         </tr>;
-        const group = (heading: Key, rows: { label: string; row: Row }[]) => <tbody>
+        const group = (heading: Key, rows: { label: string; row: Row; category: string | null; kind?: "income" }[]) => <tbody>
           {/* (the group's name stays in sight as the months scroll by, as the categories do) */}
           <tr class="report-group"><th scope="rowgroup" colSpan={14}><span>{t(heading)}</span></th></tr>
-          {rows.length === 0 ? <tr><td class="report-none" colSpan={14}>{t("reportNone")}</td></tr> : rows.map((r) => line(r.label, r.row))}
+          {rows.length === 0 ? <tr><td class="report-none" colSpan={14}>{t("reportNone")}</td></tr> : rows.map((r) => line(r.label, r.row, false, "", { category: r.category, ...(r.kind ? { kind: r.kind } : {}) }))}
         </tbody>;
-        const spent = c.spendingRows.map((r) => ({ label: categoryText(r.category), row: r as Row }));
-        const earned = c.incomeRows.map((r) => ({ label: categoryText(r.category), row: r as Row }));
-        if (c.unsortedIn.months.some((n) => n !== 0)) earned.push({ label: t("overviewUnsorted"), row: c.unsortedIn });
-        if (c.unsortedOut.months.some((n) => n !== 0)) spent.push({ label: t("overviewUnsorted"), row: c.unsortedOut });
+        const spending = c.spendingRows.map((r) => ({ label: categoryText(r.category), row: r as Row, category: r.category as string | null }));
+        const earned = c.incomeRows.map((r) => ({ label: categoryText(r.category), row: r as Row, category: r.category as string | null, kind: "income" as const }));
+        if (c.unsortedIn.months.some((n) => n !== 0)) earned.push({ label: t("overviewUnsorted"), row: c.unsortedIn, category: null, kind: "income" });
+        if (c.unsortedOut.months.some((n) => n !== 0)) spending.push({ label: t("overviewUnsorted"), row: c.unsortedOut, category: null });
         return <section class="panel report-currency" key={`${view.year}-${c.currency}`}>
           <Glance c={c} categoryText={categoryText} />
           {/* (the widest table scrolls inside its panel, and the keyboard can scroll it too) */}
           <div class="report-wrap" tabIndex={0} role="region" aria-labelledby={id} ref={(el) => {
             // (opened on its last months and the year's total, where a year that started late has its lines; once)
-            if (el && el.dataset.shown !== "end") { el.scrollLeft = el.scrollWidth; el.dataset.shown = "end"; }
+            if (el) wraps.current[c.currency] = el;
+            if (el && el.dataset.shown !== "end") { el.scrollLeft = at?.year === view.year ? at.left[c.currency] ?? el.scrollWidth : el.scrollWidth; el.dataset.shown = "end"; }
           }}>
             <table class="report-table">
               <caption class="sub" id={id}>{t("reportCaption", { year: view.year!, currency: c.currency })}</caption>
               <thead><tr><th scope="col">{t("reportCategory")}</th>{MONTHS.map((i) => {
                 const month = `${view.year}-${String(i + 1).padStart(2, "0")}`;
                 return <th scope="col" key={i}>{review && month < thisMonth && monthsWithLines.has(`${c.currency}:${month}`) ? <>
-                  <button type="button" class="report-month" aria-label={t("reviewOpen", { month: monthName(i) })} onClick={() => review(month)}>{monthName(i)}</button>
+                  <button type="button" class="report-month" aria-label={t("reviewOpen", { month: monthName(i) })} onClick={() => (pin(), review(month))}>{monthName(i)}</button>
                   <span class="report-month-print">{monthName(i)}</span>
                 </> : monthName(i)}</th>;
               })}<th scope="col">{t("reportTotal")}</th></tr></thead>
@@ -212,7 +230,7 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
                 {line(t("overviewNet"), c.net, true, "report-net")}
               </tbody>
               {group("reportIncome", earned)}
-              {group("reportSpending", spent)}
+              {group("reportSpending", spending)}
             </table>
           </div>
           {(c.movedOut !== 0 || c.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.movedOut, c.currency), in: amountText(c.movedIn, c.currency) })}</p>}
