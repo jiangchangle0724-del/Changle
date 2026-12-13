@@ -109,6 +109,9 @@ export const W = {
   readFromReceipt: { zh: "金额是从小票上读的，看一眼对不对", en: "Read off the receipt. Check it's right" },
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
   readHint: { zh: "拍张小票", en: "Snap the receipt" },
+  // 记一笔 closed unsaved and opened again soon: what was typed is back, said under the amount
+  draftBack: { zh: "接着刚才没记完的", en: "Picking up where you left off" },
+  draftFresh: { zh: "重新来", en: "Start over" },
   sentenceOpen: { zh: "一句话记一笔", en: "Say it in a line" },
   sentenceHow: { zh: "打字，或者按键盘上的麦克风说一句：多少钱，谁付的，分给谁。", en: "Type it, or tap the mic on your keyboard and say it: how much, who paid, who it's for." },
   sentenceExample: { zh: "比如：晚饭 186 {who}付的 大家平分", en: "Like: dinner 186, {who} paid, split with everyone" },
