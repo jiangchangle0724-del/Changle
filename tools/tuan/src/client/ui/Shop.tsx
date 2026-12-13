@@ -190,6 +190,11 @@ export function ShopView({ slug }: { slug: string }) {
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
   const tiles = store ? tilesOf(store.goods) : [];
+  // no cover of its own: its goods' pictures, three at most, as one (the plan's 好看: the photos are
+  // the star): its own goods in its order, those still to be had first, then its group buys' firsts
+  const shots = look.cover
+    ? []
+    : [...new Set([...[...(store?.goods ?? [])].sort((a, b) => Number(b.left) - Number(a.left)).map((good) => good.photo), ...open.map((offer) => offer.photo), ...coming.map((offer) => offer.photo)].filter((photo): photo is string => Boolean(photo)))].slice(0, 3);
   // searching: what's found, on one shelf
   const words = find.normalize("NFKC").trim().toLowerCase();
   const found = words ? tiles.filter(({ good, options }) => (options ?? [good]).some((one) => `${one.name} ${one.variant} ${one.section}`.normalize("NFKC").toLowerCase().includes(words))) : null;
@@ -310,9 +315,19 @@ export function ShopView({ slug }: { slug: string }) {
 
   return (
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
-      {/* its cover across the top, or its color where it has none */}
+      {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
-        {look.cover ? <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" /> : <span class="store-blank" />}
+        {look.cover ? (
+          <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" />
+        ) : shots.length ? (
+          <div class={shots.length === 3 ? "cover-shots cover-shots-3" : shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
+            {shots.map((photo) => (
+              <img key={photo} src={photoUrl(photo, false)} alt="" decoding="async" />
+            ))}
+          </div>
+        ) : (
+          <span class="store-blank" />
+        )}
       </div>
       <TopBar />
       <div class={pastName ? "mini mini-on" : "mini"} aria-hidden="true">

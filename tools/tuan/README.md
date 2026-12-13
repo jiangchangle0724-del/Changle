@@ -859,6 +859,14 @@ sums (应收, 已收款, with 已退回 said beside them; `Summary.refunded`), t
 shop's 生意 numbers and its morning mail (on the order's own day), what a customer has spent (顾客名单),
 the export (a 退回 column before 应收), and the buyer's own page (商家已退回) and list.
 
+## 店铺封面
+
+A shop's page opens on its cover (店铺装修). One with no cover of its own now wears its goods'
+pictures instead of a flat color (Steve's "继续", 2026-12-12; the plan's 好看: the photos are the
+star, `ui/Shop.tsx`): up to three, its own goods first (those still to be had before the rest, in its
+order), then its group buys' first pictures; three as one big and two small, two side by side, one
+across. With no picture at all, its color as before.
+
 ## 开团三步
 
 A new group buy is written a step at a time, as the plan's bar asks ("a grandmother who can't use a
