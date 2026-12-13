@@ -604,7 +604,7 @@ const STRINGS = {
   ledgerFindHint: { zh: "搜描述或备注", en: "Search descriptions and notes" },
   ledgerNone: { zh: "还没有交易。用「导入账单」把银行的账单放进来。", en: "No transactions yet. Import a statement from your bank to begin." },
   ledgerNoMatch: { zh: "没有找到。", en: "Nothing found." },
-  recurringOpenHint: { zh: "看这家商户所有月份的扣款，也能重新分类。", en: "See this merchant's charges across all months, and change their categories." },
+  recurringOpenHint: { zh: "看这家商家每个月的扣款，也能重新分类。", en: "See this merchant's charges across all months, and change their categories." },
   ledgerCharges: { zh: "{n} 笔扣款", en: "{n} {n:charge|charges}" },
   ledgerMerchantNone: { zh: "这家没有扣款了。", en: "No charges remain for this merchant." },
   reportCellOpen: { zh: "看{month}「{category}」的流水，{amount}", en: "Open {category} transactions for {month}, {amount}" },

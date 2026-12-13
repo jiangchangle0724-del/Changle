@@ -1707,7 +1707,10 @@ label.btn {
   text-underline-offset: var(--space-1);
 }
 .report-month-print { display: none; }
-.report-cell { font-variant-numeric: tabular-nums; }
+/* (a figure that opens its lines: in the table's own ink with a faint underline, cobalt only when pointed at, so that a
+   year of them reads as figures and not as a page of links; cobalt stays the one accent) */
+.report-cell { color: inherit; text-decoration-color: var(--color-line); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .report-cell:hover { color: var(--cobalt); text-decoration-color: currentColor; } }
 /* the category stays in sight as the months scroll by */
 .report-table th:first-child {
   position: sticky;
