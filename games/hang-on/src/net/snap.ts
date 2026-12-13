@@ -32,7 +32,7 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 /** 物件的种类在快照里的号（按位置）：0 跷跷板、1 箱子、2 金元宝、3 托盘、4 钥匙、5 灯笼。 */
 // 推大石头（11-26）的 boulder 加在最后（已经在用的号不动）
-const PROP_KINDS: PropView['kind'][] = ['seesaw', 'crate', 'ingot', 'tray', 'key', 'lantern', 'boulder', 'flour'];
+const PROP_KINDS: PropView['kind'][] = ['seesaw', 'crate', 'ingot', 'tray', 'key', 'lantern', 'boulder', 'flour', 'craft'];
 
 /** 事件里的坐标、速度也只要一位小数。 */
 function slim(ev: SimEvent): SimEvent {
@@ -91,6 +91,10 @@ export function encodeSnap(sim: SimView, n: number, events?: { k: number; list: 
   if (sim.hiddenRevealed?.length) snap.hr = sim.hiddenRevealed.flatMap((on, i) => on ? [i] : []);
   if (sim.flour?.length) snap.fl = sim.flour.flatMap((f) => [f.prop, f.burst ? 1 : 0]);
   if (sim.propReturns?.length) snap.pr = Array.from({ length: sim.props.length }, (_, i) => sim.propReturns?.[i] ?? 0);
+  if (sim.sneezes?.length) snap.sz = sim.sneezes.flatMap((z) => [r2(z.meter), r2(Math.max(0, z.hold)), r2(z.cd)]);
+  if (sim.crafts?.length) snap.cf = sim.crafts.flatMap((c) => [c.prop, c.thrust.reduce((m, on, k) => (on ? m | (1 << k) : m), 0)]);
+  if (sim.flipState?.length) snap.fz = sim.flipState.flatMap((z) => [z.from, Number.isFinite(z.start) ? r3(z.start) : -1]);
+  if (sim.claw) snap.cw = [r1(sim.claw.x), r1(sim.claw.len), sim.claw.closed ? 1 : 0, sim.claw.held, sim.claw.operator];
   if (sim.lamps?.length) snap.lm = sim.lamps.reduce((m, l, k) => (l.on ? m | (1 << k) : m), 0);
   if (sim.levers?.length) snap.lr = sim.levers.reduce((m, l, k) => (l.on ? m | (1 << k) : m), 0);
   if (sim.drone) snap.dr = [r1(sim.drone.x), r1(sim.drone.y), Math.max(0, DRONE_PHASES.indexOf(sim.drone.phase))];
@@ -143,6 +147,11 @@ function newPlayer(id: number): PlayerView {
 export class RemoteSim implements SimView {
   hiddenRevealed: boolean[] = [];
   flour: { prop: number; burst: boolean }[] = [];
+  /** C31: host-owned mechanic state; empty/null when the snapshot has no such field (old hosts, old levels). */
+  sneezes: { meter: number; hold: number; cd: number }[] = [];
+  crafts: { prop: number; thrust: boolean[] }[] = [];
+  flipState: { from: number; start: number }[] = [];
+  claw: { x: number; len: number; closed: boolean; held: number; operator: number } | null = null;
   level: Level;
   time = 0;
   won = false;
@@ -330,6 +339,10 @@ export class RemoteSim implements SimView {
       });
       changed = true;
     }
+    if (force || !!this.claw !== !!s.cw) {
+      this.claw = s.cw ? { x: 0, len: 0, closed: false, held: -1, operator: -1 } : null;
+      changed = true;
+    }
     if (force || !!this.drone !== !!s.dr) {
       this.drone = s.dr ? { x: 0, y: 0, phase: 'arrive' } : null;
       changed = true;
@@ -372,6 +385,8 @@ export class RemoteSim implements SimView {
     for (const row of s.nd ?? []) for (let i = 2; i < row.length; i++) out.push(row[i] ?? 0);
     for (const v of s.gt ?? []) out.push(v);
     if (s.dr) out.push(s.dr[0], s.dr[1]);
+    // C31 claw cart and cable glide like the drone
+    if (s.cw) out.push(s.cw[0] ?? 0, s.cw[1] ?? 0);
     // 时间也跟着匀：会动的平台按时间画，和匀过的人对得上（站在上面不抖）
     out.push(s.t);
     return out;
@@ -427,6 +442,10 @@ export class RemoteSim implements SimView {
       this.drone.x = c[i++] as number;
       this.drone.y = c[i++] as number;
     }
+    if (this.claw) {
+      this.claw.x = c[i++] as number;
+      this.claw.len = c[i++] as number;
+    }
     this.time = c[i++] as number;
   }
 
@@ -446,6 +465,20 @@ export class RemoteSim implements SimView {
     const revealed = new Set(s.hr ?? []);
     this.hiddenRevealed = this.level.rects.some((r) => r.hidden) ? this.level.rects.map((r, i) => !r.hidden || revealed.has(i)) : [];
     this.flour = Array.from({ length: Math.floor((s.fl?.length ?? 0) / 2) }, (_, i) => ({ prop: s.fl![i * 2]!, burst: s.fl![i * 2 + 1] === 1 }));
+    const sz = s.sz ?? [];
+    this.sneezes = Array.from({ length: Math.floor(sz.length / 3) }, (_, i) => ({ meter: sz[i * 3] ?? 0, hold: Math.max(0, (sz[i * 3 + 1] ?? 0) - since), cd: Math.max(0, (sz[i * 3 + 2] ?? 0) - since) }));
+    const cf = s.cf ?? [];
+    this.crafts = Array.from({ length: Math.floor(cf.length / 2) }, (_, i) => {
+      const bits = cf[i * 2 + 1] ?? 0;
+      return { prop: cf[i * 2] ?? 0, thrust: (this.level.crafts?.[i]?.handles ?? []).map((_, k) => (bits & (1 << k)) !== 0) };
+    });
+    const fz = s.fz ?? [];
+    this.flipState = Array.from({ length: Math.floor(fz.length / 2) }, (_, i) => ({ from: fz[i * 2] ?? 1, start: (fz[i * 2 + 1] ?? -1) < 0 ? Infinity : fz[i * 2 + 1]! }));
+    if (this.claw && s.cw) {
+      this.claw.closed = s.cw[2] === 1;
+      this.claw.held = s.cw[3] ?? -1;
+      this.claw.operator = s.cw[4] ?? -1;
+    }
     const ky = s.ky ?? [];
     this.keys = Array.from({ length: Math.floor(ky.length / 2) }, (_, k) => ({ prop: ky[k * 2] ?? 0, found: ((ky[k * 2 + 1] ?? 0) & 1) !== 0, used: ((ky[k * 2 + 1] ?? 0) & 2) !== 0 }));
     const lm = s.lm ?? 0;

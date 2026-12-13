@@ -291,7 +291,49 @@ export interface LeverDef extends Pt {
   players?: [number, number];
 }
 
+/** C31: pepper fog. Standing inside fills a sneeze meter over `charge` seconds; a full meter sneezes with `power`. */
+export interface PepperDef extends Rect {
+  charge?: number;
+  power?: number;
+}
+
+/** C31: one thruster handle on a craft. x/y/w/h are relative to the craft's top-left; `dir` is the local thrust direction. */
+export interface CraftHandleDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dir: Pt;
+  /** Thrust acceleration in px/s² for the craft (force = power × craft mass). */
+  power: number;
+  /** Id of a partner handle: this one only thrusts while both are held at the same time. */
+  pair?: string;
+}
+
+/** C31: a bottle or ship the players steer by holding thruster handles. */
+export interface CraftDef extends Rect {
+  mass?: number;
+  maxSpeed?: number;
+  look?: 'bottle' | 'ship';
+  handles: CraftHandleDef[];
+}
+
+/** C31: rescue claw on a rail; the first finisher operates it. */
+export interface ClawDef {
+  rail: { x1: number; x2: number; y: number };
+  reach?: number;
+  speed?: number;
+  winch?: number;
+}
+
 export interface Level {
+  /** C31: pepper fog and sneezes, thruster crafts, gravity flip zones with their switch handles, and a rescue claw. */
+  peppers?: PepperDef[];
+  crafts?: CraftDef[];
+  flipZones?: Rect[];
+  flips?: Rect[];
+  claw?: ClawDef;
   /** C30: deterministic visual-only fog, spinner bells, carryable flour and item-only grills. */
   fog?: { every: number; for: number; phase?: number };
   bells?: { spinner: number; angle: number }[];

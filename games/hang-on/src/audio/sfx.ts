@@ -143,6 +143,29 @@ class Sfx {
           for (const [ratio, vol] of [[1, 0.28], [2.76, 0.11], [5.4, 0.045]]) this.tone({ freq: 523 * ratio!, wave: 'sine', dur: 1.5, attack: 0.004, vol, pan });
           break;
         }
+        case 'sneeze': {
+          const pan = this.pan(ev.x, ev.y);
+          // "Ah…" is a rising hum; "choo!" a burst of breath.
+          if (ev.phase === 'hold') this.tone({ freq: 260, to: 520, wave: 'triangle', dur: 0.55, attack: 0.05, vol: 0.12, pan });
+          else this.noise({ dur: ev.strong ? 0.35 : 0.22, vol: ev.strong ? 0.32 : 0.2, filter: { type: 'bandpass', freq: 2400, to: 700 }, pan });
+          break;
+        }
+        case 'thrust':
+          if (ev.on) this.noise({ dur: 0.3, vol: 0.14, filter: { type: 'lowpass', freq: 900, to: 400 }, pan: this.pan(ev.x, ev.y) });
+          break;
+        case 'flip': {
+          const pan = this.pan(ev.x, ev.y);
+          if (ev.phase === 'warn') this.tone({ freq: 440, to: 660, wave: 'square', dur: 0.2, vol: 0.08, pan, lowpass: 1600 });
+          else this.tone({ freq: ev.up ? 180 : 360, to: ev.up ? 360 : 180, wave: 'sine', dur: 0.4, vol: 0.16, pan });
+          break;
+        }
+        case 'claw': {
+          const pan = this.pan(ev.x, ev.y);
+          if (ev.phase === 'close') this.tone({ freq: 220, to: 140, wave: 'square', dur: 0.12, vol: 0.12, pan, lowpass: 1400 });
+          else if (ev.phase === 'open') this.tone({ freq: 160, to: 240, wave: 'square', dur: 0.1, vol: 0.09, pan, lowpass: 1400 });
+          else this.tone({ freq: 523, to: 784, wave: 'triangle', dur: 0.25, vol: 0.12, pan });
+          break;
+        }
         case 'flour':
           if (ev.phase === 'burst') this.noise({ dur: 0.45, vol: 0.2, filter: { type: 'lowpass', freq: 1700, to: 450 }, pan: this.pan(ev.x, ev.y) });
           break;

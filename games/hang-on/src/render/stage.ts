@@ -29,6 +29,8 @@ import { Terrain } from './terrain';
 import { drawMechanics } from './mechanics';
 import { drawFogAndRings, drawGrillsAndBells } from './mechanics-b';
 import { drawChaseBarrel } from './chase-barrel';
+import { drawClaw, drawCrafts, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
+import { clawHead } from '../physics/mechanics-c';
 import { fadePhoneControls, phoneCameraAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
 export interface Camera {
@@ -382,6 +384,20 @@ export class Stage {
         case 'flour':
           if (ev.phase === 'burst') this.fx.burst({ x: ev.x, y: ev.y, n: this.reduced ? 9 : 22, texture: 'puff', colors: [0xfffcf3, 0xffffff], speed: [50, 210], life: [0.6, 1.1], size: [20, 45], grow: 2.6, alpha: 0.75, drag: 2 });
           break;
+        case 'sneeze': {
+          if (ev.phase !== 'fire') break;
+          // The cloud blows opposite the push; a lone sneeze is just the cloud.
+          const n = this.reduced ? 8 : ev.strong ? 26 : 14;
+          this.fx.burst({ x: ev.x - ev.dx * 30, y: ev.y - ev.dy * 30, n, texture: 'puff', colors: [0xffb3a3, 0xffffff, 0xd8452b], speed: [80, ev.strong ? 320 : 180], life: [0.4, 0.9], size: [14, 34], grow: 2, alpha: 0.7, drag: 2.5 });
+          if (ev.strong) this.cam.trauma = Math.min(1, this.cam.trauma + 0.25);
+          break;
+        }
+        case 'flip':
+          if (ev.phase === 'turn') this.cam.trauma = Math.min(1, this.cam.trauma + 0.2);
+          break;
+        case 'claw':
+          if (ev.phase === 'close' && ev.player >= 0) this.fx.burst({ x: ev.x, y: ev.y + 30, n: 6, texture: 'star', colors: [0xffd166, 0xffffff], speed: [60, 160], life: [0.2, 0.4], size: [6, 10], gravity: 300 });
+          break;
         case 'grill':
           this.fx.burst({ x: ev.x, y: ev.y, n: this.reduced ? 6 : 14, texture: 'star', colors: [0xffd166, 0xffffff, 0xff8e48], speed: [90, 260], life: [0.15, 0.4], size: [4, 10], gravity: 500, spin: 8 });
           break;
@@ -716,6 +732,15 @@ export class Stage {
         y0 = Math.min(y0, p.body.y);
         y1 = Math.max(y1, p.body.y);
       }
+      // C31 rescue claw: the shared screen keeps the claw in view; the operator's own phone follows the claw head.
+      const claw = sim.level.claw && sim.claw && sim.claw.operator >= 0 ? clawHead(sim.level.claw, sim.claw.x, sim.claw.len) : null;
+      if (claw && (!phone || me === sim.claw?.operator)) {
+        if (phone) { x0 = x1 = claw.x; y0 = y1 = claw.y; }
+        x0 = Math.min(x0, claw.x);
+        x1 = Math.max(x1, claw.x);
+        y0 = Math.min(y0, claw.y);
+        y1 = Math.max(y1, claw.y);
+      }
       // 端托盘（后厨，A10）：托盘也在镜头里（落在后面了就拉远，一眼看见忘在哪了）
       const tray = sim.tray && !sim.tray.spilled ? sim.props[sim.tray.prop] : undefined;
       if (tray && !phone) {
@@ -842,11 +867,17 @@ export class Stage {
     this.drawRopes(sim);
     drawMechanics(this.mechanicsG, sim, this.reduced);
     drawGrillsAndBells(this.mechanicsG, sim, this.reduced);
+    // C31: only levels with these fields draw anything
+    if (sim.level.flipZones?.length) drawFlipZones(this.mechanicsG, sim, this.reduced);
+    if (sim.level.peppers?.length) drawPeppers(this.mechanicsG, sim, this.reduced);
+    if (sim.level.crafts?.length) drawCrafts(this.mechanicsG, sim, this.reduced);
+    if (sim.level.claw) drawClaw(this.mechanicsG, sim);
     this.drawTrails(sim);
     this.syncPlayers(sim);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖
     const slips = sim.rules?.mode === 'last';
     sim.players.forEach((p, i) => this.dumplings[i]?.update(p, dt, sim.won && p.face === 'win', this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead)));
+    if (sim.sneezes?.length) drawSneezeMeters(this.holdG, sim, this.reduced);
     this.abyssBody.y = (sim.tideY ?? sim.level.deathY) - sim.level.deathY;
     this.drawAbyss(sim, dt);
     this.drawScroll(sim);
@@ -945,6 +976,8 @@ export class Stage {
         g.moveTo(top[0]!, top[1]!).lineTo(top[2]!, top[3]!).stroke({ color: 0xbfa88b, width: 4 });
         g.circle(prop.x, prop.y + 2, 6).fill(0xdcc7a5);
         for (const dx of [-3, 0, 3]) g.moveTo(prop.x + dx, prop.y - 2).lineTo(prop.x + dx, prop.y + 6).stroke({ color: 0xfffbf2, width: 1.5 });
+      } else if (prop.kind === 'craft') {
+        // C31: crafts are drawn with their handles and thrust in drawCrafts
       } else if (prop.kind === 'boulder') {
         this.drawBoulder(g, prop.x, prop.y, prop.angle, w / 2);
       } else {
