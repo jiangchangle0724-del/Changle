@@ -3538,6 +3538,20 @@ html.moving-sort::view-transition-new(sort-card) {
 .owner-feedback { display: grid; gap: var(--space-4); padding: 0; list-style: none; }
 .feedback-words { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* C57 optional questions and totals. */
+.survey-form { display: grid; gap: var(--space-6); margin-top: var(--space-6); }
+.survey-question { min-width: 0; border: 0; padding: 0; margin: 0; }
+.survey-question legend { font-weight: 700; margin-bottom: var(--space-3); }
+.survey-question select { min-height: var(--tap-crowded); width: 100%; }
+.survey-choices { display: grid; gap: var(--space-2); }
+.survey-choice { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-crowded); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--r-field); }
+.survey-choice input { flex: 0 0 auto; }
+.survey-answers { display: grid; gap: var(--space-3); }
+.survey-answers dt { font-weight: 700; }
+.survey-answers dd { margin: 0; color: var(--color-text-2); }
+.survey-privacy, .survey-invite { display: grid; gap: var(--space-3); margin-block: var(--space-4); }
+.survey-total-question { margin-block: var(--space-6); }
+
 @media (prefers-reduced-motion: reduce) {
   .main {
     animation: none;
