@@ -48,6 +48,8 @@
  *                                           the bar's back goes back, 记一笔 comes up and goes down, the phone's own
  *                                           back makes no turn of ours; the tabs' ink slides, a panel comes from its
  *                                           side; with less motion, none of it
+ *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
+ *                                           from 结清, and a new expense still comes into sight
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -85,7 +87,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "place"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -1494,6 +1496,61 @@ async function photoView(pa: Page) {
   await f.up(0);
   await nap(900);
   ok((await said()) === "1 / 10" && held.x > 0 && held.x < 100 && near((await view()).x, 0), `the first one, dragged right 200px: it gives less (${held.x.toFixed(0)}), and stays`);
+
+  // caught on its way back from past an edge by a tap: let go, it goes on back (DeepSeek, 12-12)
+  await tap(cx, cy);
+  await nap(80);
+  await tap(cx, cy);
+  await nap(900);
+  const zoomed = await view();
+  const far = (zoomed.s * ((await pa.locator(".split-view img").evaluate((i) => parseFloat((i as HTMLImageElement).style.width))) as number) - fr.width) / 2;
+  await drag(0, [cx - 150, cy], [cx + 150, cy], 10, 16);
+  await f.up(0);
+  await nap(60);
+  await tap(cx, cy + 60);
+  await nap(1000);
+  const caught = await view();
+  ok(zoomed.s > 2 && near(caught.x, far, 2), `zoomed, dragged past its edge and caught by a tap on its way back: it still goes back to its edge (${caught.x.toFixed(1)}, edge ${far.toFixed(0)})`);
+  await tap(cx, cy);
+  await nap(80);
+  await tap(cx, cy);
+  await nap(900);
+
+  // the screen's edges are the viewer's: a swipe from there pages, Safari's back and forward never get it;
+  // a touch anywhere on the photo ends with no double-tap zoom of the page's own
+  await pa.evaluate(`window.held = []; window.addEventListener("touchstart", (e) => window.held.push(["start", Math.round(e.touches[0].clientX), e.defaultPrevented])); window.addEventListener("touchend", (e) => window.held.push(["end", e.defaultPrevented]))`);
+  await drag(0, [fr.x + 10, cy], [fr.x + 170, cy], 3, 16);
+  await f.up(0);
+  await nap(900);
+  await tap(cx, cy);
+  await nap(400);
+  const touched = (await pa.evaluate("window.held")) as (string | number | boolean)[][];
+  const fromEdge = touched.find((h) => h[0] === "start" && (h[1] as number) < 24);
+  const fromMiddle = touched.find((h) => h[0] === "start" && (h[1] as number) > 100);
+  ok(fromEdge?.[2] === true && fromMiddle?.[2] === false && touched.filter((h) => h[0] === "end").every((h) => h[1] === true), `a swipe from the screen's edge is the viewer's (${JSON.stringify(fromEdge)}), one from the middle is not held (${JSON.stringify(fromMiddle)}), and a touch's end never leaves the page a double tap`);
+
+  // turned (the frame resized) while a photo is on its way out: it still goes, and the next one answers
+  await drag(0, [cx + 100, cy], [cx - 60, cy], 3, 16);
+  await f.up(0);
+  await nap(40);
+  await pa.setViewportSize({ width: 390, height: 600 });
+  await nap(900);
+  const turned = await said();
+  await tap(cx, cy - 40);
+  await nap(80);
+  await tap(cx, cy - 40);
+  await nap(900);
+  const answers = await view();
+  await pa.setViewportSize({ width: 390, height: 664 });
+  await nap(400);
+  await tap(cx, cy);
+  await nap(80);
+  await tap(cx, cy);
+  await nap(900);
+  ok(turned === "2 / 10" && answers.s > 2, `the screen changed size as a photo went: the next one came (${turned}) and answers two taps (${answers.s.toFixed(2)})`);
+  await drag(0, [cx - 100, cy], [cx + 60, cy], 3, 16);
+  await f.up(0);
+  await nap(900);
 
   // down: it closes; the sheet under it never moved; the focus is on its tile
   await drag(0, [cx, cy - 100], [cx, cy + 150], 6, 16);
@@ -6066,6 +6123,50 @@ async function turning() {
   await a.close();
 }
 
+// ---------- place: a long list keeps its place ----------
+/**
+ * Where each view was left (LedgerPage.tsx, T3 report S1): scrolled to the bottom of a long list, an
+ * expense opened and closed again leaves the list where it was; so does 结清 and back; and an expense
+ * just recorded still comes into sight.
+ */
+async function placing() {
+  if (!local) {
+    console.log("place: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "长单", ["阿甲", "阿乙"]);
+  for (let i = 1; i <= 18; i++) await spend(pa, String(10 + i));
+  const y = () => pa.evaluate("Math.round(window.scrollY)") as Promise<number>;
+  await pa.evaluate("window.scrollTo(0, document.scrollingElement.scrollHeight)");
+  await nap(300);
+  const bottom = await y();
+  const last = pa.locator("button.split-row").last();
+  await last.click();
+  await pa.locator(".split-keys").waitFor();
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await nap(300);
+  const back = await y();
+  ok(bottom > 400 && Math.abs(back - bottom) <= 2, `scrolled to the bottom (${bottom}), an expense there opened and closed: the list is where it was (${back})`);
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await nap(300);
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  await nap(300);
+  const again = await y();
+  ok(Math.abs(again - bottom) <= 2, `结清 and back: still where it was (${again})`);
+  await button(pa, "addExpense").click();
+  await type(pa, "77");
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await nap(600);
+  const landed = (await pa.evaluate(`(() => { const r = document.querySelector(".split-rows .is-landing, .split-rows li:first-child")?.getBoundingClientRect(); return r ? r.top >= 0 && r.bottom <= innerHeight : false; })()`)) as boolean;
+  ok(landed, `an expense recorded from down there still comes into sight (${await y()})`);
+  await a.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -6095,6 +6196,7 @@ if (what === "all" || what === "sheet") await sheeting();
 if (what === "all" || what === "keys") await keysing();
 if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
+if (what === "all" || what === "place") await placing();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

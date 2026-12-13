@@ -126,6 +126,23 @@ export function LedgerPage({ id }: { id: string }) {
   // 几张小票: the photos chosen, an expense each, on a page of their own (the phone's back closes it)
   const [receipts, setReceipts] = useState<File[] | null>(null);
   useBackCloses(!!receipts, () => setReceipts(null));
+  // Where each view was left (T3 report, S1): back from 记一笔, 回顾 or 几张小票, which take the whole
+  // screen, and back on a view from the other, the page is where it was, not wherever a shorter page
+  // left it. (An expense just recorded then comes into sight from there: ExpenseList's landing.)
+  const covered = !!entry || reviewing || !!receipts;
+  const left = useRef<Record<View, number>>({ list: 0, settle: 0 });
+  // (both before paint: the scroll a shorter page makes as it comes is never taken for where it was left)
+  useLayoutEffect(() => {
+    if (covered) return;
+    const keep = () => {
+      left.current[view] = window.scrollY;
+    };
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [covered, view]);
+  useLayoutEffect(() => {
+    if (!covered) window.scrollTo(0, left.current[view]);
+  }, [covered, view]);
   const receiptPicker = useRef<HTMLInputElement>(null);
   // friends picked when the ledger started are invited once the server has it (and someone is signed in to invite them)
   const made = !!held?.made;
