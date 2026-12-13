@@ -573,6 +573,10 @@ html.has-sheet body {
     transform: translateY(var(--motion-shift));
   }
 }
+/* a fold the person opened (main.tsx marks it): what it holds rises into place; one open from the start holds still */
+details[data-opened][open] > :not(summary) {
+  animation: rise var(--dur-enter) var(--ease-out);
+}
 /* closing (common.tsx): faster than it came, and the page is tappable at once */
 .scrim-leaving {
   pointer-events: none;
@@ -620,6 +624,15 @@ html.has-sheet body {
   /* (a word in passing never takes a tap meant for what's under it; its button does) */
   pointer-events: none;
   animation: rise var(--dur-enter) var(--ease-out);
+  transition: opacity var(--dur-exit) var(--ease-out), transform var(--dur-exit) var(--ease-out);
+}
+/* going: it fades and drops back the way it came (with reduced motion --motion-shift is 0, so only the fade) */
+.toast[data-leaving] {
+  opacity: 0;
+  transform: translateY(var(--motion-shift));
+}
+.toast[data-leaving] .toast-act {
+  pointer-events: none;
 }
 
 
@@ -1571,7 +1584,7 @@ a.shop-name {
 .roll {
   display: inline-block;
   white-space: pre;
-  animation: roll-in var(--dur-emphasis) var(--ease-out);
+  animation: roll-in var(--dur-enter) var(--ease-out);
 }
 @keyframes roll-in {
   from {
@@ -7678,6 +7691,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .shop-section > summary svg {
   flex-shrink: 0;
+  transition: transform var(--dur-enter) var(--ease-out);
 }
 .shop-section[open] > summary svg {
   transform: rotate(180deg);

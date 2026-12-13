@@ -2234,3 +2234,32 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
 });
+
+test("a saved shop's toast fades away before it leaves the page", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}`);
+  await page.getByText("店铺资料", { exact: true }).click();
+  await page.locator('[name="tagline"]').fill("每周五取货");
+  await page.locator(".shop-save button").click();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("存好了。");
+  // Check every frame so even a short exit is observed.
+  await page.waitForFunction(() => document.querySelector('.toast[data-leaving] .toast-act[tabindex="-1"]'), null, { timeout: 5000 });
+  await expect(toast).toHaveCount(0, { timeout: 1000 });
+});
+
+test("a tapped fold rises while the initially open shop section holds still", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}`);
+  const first = page.locator(".shop-section[open]");
+  await expect(first).toBeVisible();
+  await expect(first).not.toHaveAttribute("data-opened");
+  expect(await first.locator(":scope > .stack").evaluate((el) => el.getAnimations().length)).toBe(0);
+
+  const section = page.locator(".shop-section").filter({ hasText: "店铺资料" });
+  await section.locator("summary").click();
+  expect(await section.locator(":scope > .stack").evaluate((el) => el.getAnimations().some((a) => a instanceof CSSAnimation && a.animationName === "rise"))).toBe(true);
+  await expect(section).toHaveAttribute("data-opened", "");
+});
