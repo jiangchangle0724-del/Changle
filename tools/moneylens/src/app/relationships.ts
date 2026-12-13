@@ -3,8 +3,21 @@ import type { Json, Value } from "../vault/records";
 import { Store } from "../vault/sync";
 import { sameLayout } from "./whose";
 
+/**
+ * Is `id`'s link to `partner` a pair: named back, and neither line naming the other in `notWith`? A "no" on either line
+ * outweighs a "yes" given at the same time on another device (C47, finding 3): the reconciling pass then clears the links.
+ */
 export function reciprocal(store: Store, id: string, partner: string): boolean {
-  return partner !== id && store.kind(partner) === "txn" && store.get(partner)?.pair === id;
+  return partner !== id && store.kind(partner) === "txn" && store.get(partner)?.pair === id && !apart(store, id, partner);
+}
+
+/** Has the person said these two lines are not one move (`notWith`, on either of them)? */
+function apart(store: Store, id: string, partner: string): boolean {
+  const named = (line: string, other: string): boolean => {
+    const list = store.get(line)?.notWith;
+    return Array.isArray(list) && list.includes(other);
+  };
+  return named(id, partner) || named(partner, id);
 }
 
 export function numbers(value: Value | undefined): string[] {

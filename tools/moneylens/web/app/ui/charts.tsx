@@ -53,12 +53,15 @@ export function Ring({ rows, total, currency, categoryText, open }: { rows: Shar
     </div> : <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>}
     {rows.length > 0 && <ul class="list chart-list">{rows.map((r) => {
       const key = r.category ?? "";
+      // (a line opens its transactions whatever the ring can draw: a refund in another category, or more refunded than
+      // spent in this one, takes nothing away from it: C47, finding 1)
+      const pickable = open !== undefined || (drawable && r.amount > 0);
       const words = <div class="overview-share-words"><span class="chart-category"><Swatch category={r.category} />{categoryText(r.category)}</span><span>{amountText(r.amount, currency)} · {percentOf(r.amount)}</span></div>;
       // (a row with its own part of the ring brings that part forward when it is pressed, as the part itself does:
       // on a phone, where nothing hovers, this is the way to light the ring from the list. A tap or a key puts it back;
       // a mouse, whose hovering already brought it forward, keeps it there)
-      return <li class={`overview-share${at === key ? " is-at" : ""}`} key={key} onPointerEnter={(e) => { if (e.pointerType === "mouse" && drawable && r.amount > 0) setAt(key); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
-        {drawable && r.amount > 0 ? <button type="button" class={open ? "share-pick share-pick-go" : "share-pick"} aria-pressed={at === key} aria-describedby={open && at === key ? goHint : undefined}
+      return <li class={`overview-share${at === key ? " is-at" : ""}`} key={key} onPointerEnter={(e) => { if (e.pointerType === "mouse" && pickable) setAt(key); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
+        {pickable ? <button type="button" class={open ? "share-pick share-pick-go" : "share-pick"} aria-pressed={at === key} aria-describedby={open && at === key ? goHint : undefined}
           onClick={(e) => {
             // (pressed again while forward: its lines; a mouse brought it forward by pointing, so its first press opens them)
             if (open && at === key) return open(r.category);

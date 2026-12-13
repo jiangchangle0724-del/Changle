@@ -88,12 +88,13 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
     let sum = 0;
     found = found.filter((t) => {
       const account = kept.get(t.account)!;
-      // (the overview counts the open accounts only)
-      const counted = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month
+      // (the overview counts the open accounts only; a line kept stays only in its month and currency: C47, finding 2)
+      const within = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month;
+      const counted = within
         ? spentOn({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
         : null;
       if (counted !== null) sum = add(sum, counted);
-      return counted !== null || o.keep?.has(t.id) === true;
+      return counted !== null || (within && o.keep?.has(t.id) === true);
     });
     spent = sum;
   }

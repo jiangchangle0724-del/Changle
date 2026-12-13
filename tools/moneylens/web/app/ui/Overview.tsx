@@ -86,6 +86,9 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
     const c = categories.find((c) => c.id === id);
     return c ? (getLang() === "zh" ? c.zh : c.en) : t("overviewUnsorted");
   };
+  // (a screen laid over this one comes back to the month shown now, even one not picked, the latest, when a later
+  // month arrives meanwhile: C47, finding 4)
+  const pin = (): void => { if (view.month !== null) chosen?.(view.month); };
   return <Shell back={back} heading="overviewTitle">
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
@@ -94,8 +97,8 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
       <div class="overview-head">
       <PeriodPick id="overview-month" label="overviewMonth" value={view.month} periods={view.months} text={monthText} choose={(m) => (setMonth(m), chosen?.(m))} before="overviewMonthBefore" after="overviewMonthAfter" />
       <div class="row overview-ways">
-        <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
-        {review && view.month < monthOf(todayHere()) && <button type="button" class="btn btn-quiet" onClick={() => review(view.month!)}>{t("reviewOpen", { month: monthName(view.month) })}</button>}
+        <button type="button" class="btn btn-quiet overview-report" onClick={() => (pin(), report())}>{t("overviewReport")}</button>
+        {review && view.month < monthOf(todayHere()) && <button type="button" class="btn btn-quiet" onClick={() => (pin(), review(view.month!))}>{t("reviewOpen", { month: monthName(view.month) })}</button>}
       </div>
       </div>
       {view.currencies.map((c) => <section class="overview-currency" key={c.currency} aria-label={c.currency}>
@@ -116,7 +119,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
         })()}
         <section class="panel overview-where">
           <h2 class="sub">{t("overviewSpending")}</h2>
-          <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} open={spent ? (category) => spent({ month: view.month!, currency: c.currency, category }) : undefined} />
+          <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
         </section>
         <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
