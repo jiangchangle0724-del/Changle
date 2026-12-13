@@ -211,6 +211,7 @@ export function useClock(game: GameView | null, receivedAt: number): number {
 }
 
 export function Play(props: {
+  reconnecting: boolean;
   generation: number;
   landed: boolean;
   view: RoomView;
@@ -355,7 +356,7 @@ export function Play(props: {
           {notice.sub && <small class="play-notice-sub">{notice.sub}</small>}
         </p>
       )}
-      {game.phase === "playing" &&
+      {game.phase === "playing" && !props.reconnecting &&
         (me ? (
           <Controls me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} />
         ) : (

@@ -441,7 +441,7 @@ function tvAwards(view: RoomView) {
   return view.players.filter((player) => player.inRound || player.rank !== undefined).length > 5 ? awards.slice(0, 4) : awards;
 }
 
-export function TvPage({ generation, view, receivedAt, net, table, notice }: { generation: number; view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
+export function TvPage({ reconnecting, generation, view, receivedAt, net, table, notice }: { reconnecting: boolean; generation: number; view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
   useEffect(() => {
     document.documentElement.classList.add("is-tv");
     return () => document.documentElement.classList.remove("is-tv");
@@ -460,6 +460,7 @@ export function TvPage({ generation, view, receivedAt, net, table, notice }: { g
   return (
     <main class={`tv is-${view.phase}`} data-phase={view.phase}>
       {view.game ? <TvRound generation={generation} view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} />}
+      {reconnecting && <p class="conn-banner is-floating" role="status">{t("reconnecting")}</p>}
     </main>
   );
 }
