@@ -74,7 +74,6 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
       key = mine.onYou ? "spottedBy" : "hitName";
       vars = { name: mine.name };
     }
-    if (mine.t === "foul" && mine.onYou) key = "crowdHit";
     if (mine.t === "fooled") vars = { name: mine.name ?? "?" };
     // getting up in another body after a tag: who it was stays on screen, under it
     const tagged = mine.t === "hide" ? [...events].reverse().find((event) => event.t === "tag" && event.onYou && event.id < mine.id) : undefined;
