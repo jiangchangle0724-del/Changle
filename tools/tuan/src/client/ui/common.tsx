@@ -809,14 +809,35 @@ export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3"
 
 /** A short line that comes and goes at the bottom of the screen, with at most one thing to tap. */
 export function Toast({ text, action, onAction }: { text: string | null; action?: string; onAction?: () => void }) {
+  const last = useRef<{ text: string; action?: string; onAction?: () => void } | null>(null);
+  if (text) last.current = { text, action, onAction };
+  const [gone, setGone] = useState(!text);
+  const leaving = !text && !gone;
+  useLayoutEffect(() => {
+    if (text) {
+      setGone(false);
+      return;
+    }
+    if (gone) return;
+    // A background page may never finish the transition.
+    const timer = setTimeout(() => setGone(true), 1000);
+    return () => clearTimeout(timer);
+  }, [text, gone]);
+
   return (
     <div class="toast-wrap" aria-live="polite">
-      {text && (
-        <div class="toast">
-          {text}
-          {action && (
-            <button type="button" class="toast-act" onClick={onAction}>
-              {action}
+      {(text || leaving) && last.current && (
+        <div
+          class="toast"
+          data-leaving={leaving ? "" : undefined}
+          onTransitionEnd={(event) => {
+            if (leaving && event.target === event.currentTarget && event.propertyName === "opacity") setGone(true);
+          }}
+        >
+          {last.current.text}
+          {last.current.action && (
+            <button type="button" class="toast-act" tabIndex={leaving ? -1 : undefined} onClick={last.current.onAction}>
+              {last.current.action}
             </button>
           )}
         </div>
