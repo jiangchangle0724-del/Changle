@@ -1012,7 +1012,7 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
     db.prepare(`${listed} AND f.opens_at > ?1 ORDER BY f.opens_at LIMIT ${HOME_SOON_MAX}`).bind(now),
   ]);
   const rows = [...taking.results, ...coming.results];
-  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
+  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, created_at FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
   const open = new Map<string, number>();
@@ -1020,7 +1020,7 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
   for (const row of rows) if (opened(row, now)) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
   const shops = shopRows.map((row): HomeShop => {
     const look = lookOf(text(row.look));
-    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null, shots: [] };
+    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null, shots: [] };
   });
   // no cover of its own: its goods' pictures, as its page wears them (Shop.tsx): its own goods, those
   // still to be had first, then the first of each group buy's, those open now (soonest to close first)

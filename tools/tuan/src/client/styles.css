@@ -4072,6 +4072,20 @@ button.setup-step:active {
   border-radius: var(--r-tile);
   background: var(--color-surface);
 }
+.store-new {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
 .store-cover img {
   display: block;
   width: 100%;
@@ -4631,6 +4645,21 @@ button.setup-step:active {
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - var(--space-3) * 2) / 2.3);
+}
+.stores-row {
+  flex-direction: row;
+  gap: var(--space-3);
+}
+.stores-row > li {
+  flex: 0 0 82%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stores-row > li {
+    animation: none;
+  }
+}
+.stores-row,
+.goods-row {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
@@ -4639,9 +4668,11 @@ button.setup-step:active {
   margin: 0 calc(var(--side) * -1);
   padding: 0 var(--side) var(--space-1);
 }
+.stores-row::-webkit-scrollbar,
 .goods-row::-webkit-scrollbar {
   display: none;
 }
+.stores-row > li,
 .goods-row > li {
   scroll-snap-align: start;
 }

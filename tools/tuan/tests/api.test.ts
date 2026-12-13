@@ -570,8 +570,18 @@ describe("the tool's home", () => {
       spend: null,
     });
     expect(shown.offers[0].orders).toBe(0);
-    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null, shots: [] }]);
+    expect(shown.shops).toEqual([{ slug: at.slug, since: expect.any(Number), name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null, shots: [] }]);
     expect(shown.now).toBeTypeOf("number");
+  });
+
+  it("says when the shop was created", async () => {
+    const before = Date.now();
+    const { slug } = await start();
+    const after = Date.now();
+    await only(slug);
+    const [shop] = (await home()).shops;
+    expect(shop.since).toBeGreaterThanOrEqual(before);
+    expect(shop.since).toBeLessThanOrEqual(after);
   });
 
   it("限时特价: the goods on sale this moment at the shops there that can be had, the soonest to end first; a group buy's sale ends for its buyers when it closes", async () => {
