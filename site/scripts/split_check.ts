@@ -48,6 +48,9 @@
  *                                           the bar's back goes back, 记一笔 comes up and goes down, the phone's own
  *                                           back makes no turn of ours; the tabs' ink slides, a panel comes from its
  *                                           side; with less motion, none of it
+ *   npx tsx scripts/split_check.ts enter    the keyboard's 下一项 and 完成 (keys.ts): starting a ledger, 详情, the tip and
+ *                                           tax, a reminder's phone and email; not while words are put together. And
+ *                                           a phone just signed in with nothing on it: looking, couldn't, 重试
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
  *                                           from 结清, and a new expense still comes into sight
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
@@ -72,7 +75,7 @@
  * (Inside page.evaluate, no named functions: tsx wraps them in a helper the page doesn't have.)
  */
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type BrowserContext, type Page } from "@playwright/test";
+import { chromium, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -87,7 +90,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "place"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -6123,6 +6126,118 @@ async function turning() {
   await a.close();
 }
 
+// ---------- enter: the keyboard's 下一项 and 完成; a phone just signed in ----------
+/**
+ * The keyboard's Enter (keys.ts, T5): starting a ledger 账本名 → 你的名字 → 还有谁; 详情 down its four
+ * lines, the last one 完成; the tip and the tax 完成; a reminder's phone → its email → 完成, sending
+ * nothing. While an input method puts words together, Enter does none of it. Then (T6, N1): a phone
+ * just signed in with no ledgers on it says it is looking, then that it couldn't, with 重试, which finds
+ * what there is.
+ */
+async function entering() {
+  if (!local) {
+    console.log("enter: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  const has = (loc: Locator) => loc.evaluate((el) => el === document.activeElement);
+  const composing = (loc: Locator) => loc.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })));
+
+  // K1: a new ledger
+  await button(pa, "start").click();
+  const sheet = pa.locator("dialog[open]");
+  const name = sheet.locator("input").nth(0);
+  const mine = sheet.locator("input").nth(1);
+  await name.fill("回车");
+  await composing(name);
+  const stayed = await has(name);
+  await name.press("Enter");
+  const toMe = await has(mine);
+  await mine.fill("我");
+  await mine.press("Enter");
+  const toElse = await has(sheet.locator("#split-who-else"));
+  ok(stayed && toMe && toElse, `开一个账本: 下一项 goes 账本名 → 你的名字 → 还有谁, and does nothing while words are put together (${stayed}, ${toMe}, ${toElse})`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // K2, K3: 详情
+  await start(pa, "回车", ["阿甲", "阿乙"]);
+  await button(pa, "addExpense").click();
+  await detailsLine(pa).click();
+  const lines = pa.locator('dialog[open] .split-details > .split-field input:not([type="date"])');
+  await lines.first().waitFor();
+  const n = await lines.count();
+  const hints = (await lines.evaluateAll((els) => els.map((e) => e.getAttribute("enterkeyhint")))) as string[];
+  let walked = true;
+  for (let i = 0; i < n - 1; i++) {
+    await lines.nth(i).press("Enter");
+    walked &&= await has(lines.nth(i + 1));
+  }
+  await lines.nth(n - 1).press("Enter");
+  const away = !(await has(lines.nth(n - 1)));
+  ok(n === 4 && walked && away && hints.join() === "next,next,next,done", `详情: 下一项 goes down its four lines, the last is 完成 and puts the keyboard away (${hints.join()})`);
+  const extras = pa.locator("dialog[open] .split-extras input");
+  await extras.nth(0).press("Enter");
+  const tipAway = !(await has(extras.nth(0)));
+  await extras.nth(1).press("Enter");
+  const taxAway = !(await has(extras.nth(1)));
+  ok(tipAway && taxAway, "小费 and 税: 完成 puts the keyboard away");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+
+  // K5: a reminder's phone and email
+  await spend(pa, "90");
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator(".split-rows:not(.split-people) .split-row", { hasText: "阿甲" }).click();
+  const phoneField = pa.locator("dialog[open]").getByPlaceholder(t("remindPhoneHint"));
+  const emailField = pa.locator("dialog[open]").getByPlaceholder(t("remindEmailHint"));
+  await phoneField.fill("6045550123");
+  const at = pa.url();
+  await phoneField.press("Enter");
+  const toEmail = await has(emailField);
+  await emailField.fill("a@example.com");
+  await emailField.press("Enter");
+  await nap(300);
+  ok(toEmail && !(await has(emailField)) && pa.url() === at && (await pa.locator(".ui-toast").count()) === 0 && (await phoneField.getAttribute("enterkeyhint")) === "next" && (await emailField.getAttribute("enterkeyhint")) === "done", "催一下: 下一项 goes from the phone to the email, 完成 puts the keyboard away, and nothing is sent");
+  await a.close();
+
+  // N1: a phone just signed in, with nothing on it
+  const b = await phone(390, 664, "zh");
+  const waiting: (() => void)[] = [];
+  let answer = false;
+  await b.route("**/split/api/me/ledgers", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await new Promise<void>((r) => waiting.push(r));
+    return answer ? route.continue() : route.abort();
+  });
+  const go = () => {
+    while (waiting.length) waiting.shift()!();
+  };
+  await signIn(b);
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(`${base}/split`);
+  await pb.getByText(t("findingLedgers")).waitFor();
+  const looking = (await pb.locator(".split-finding").count()) === 1 && (await pb.getByText(t("noLedgers")).count()) === 0;
+  await pb.screenshot({ path: join(out, "finding-zh-390x664.png") });
+  go();
+  await pb.getByText(t("ledgersUnfound")).waitFor();
+  const retry = pb.getByRole("button", { name: t("ledgersRetry"), exact: true });
+  const unfound = (await retry.count()) === 1;
+  answer = true;
+  await retry.click();
+  await nap(200);
+  go();
+  await pb.getByText(t("noLedgers")).waitFor({ timeout: 10_000 }).catch(() => undefined);
+  const after = await pb.locator(".split-finding").count();
+  ok(looking && unfound && after === 0, `a phone just signed in, nothing on it: it says it is looking, not that there are none (${looking}), then that it couldn't, with 重试 (${unfound}); 重试 finds what there is: none, said so (${after} looking)`);
+  await b.close();
+}
+
 // ---------- place: a long list keeps its place ----------
 /**
  * Where each view was left (LedgerPage.tsx, T3 report S1): scrolled to the bottom of a long list, an
@@ -6196,6 +6311,7 @@ if (what === "all" || what === "sheet") await sheeting();
 if (what === "all" || what === "keys") await keysing();
 if (what === "all" || what === "swipe") await swiping();
 if (what === "all" || what === "motion") await turning();
+if (what === "all" || what === "enter") await entering();
 if (what === "all" || what === "place") await placing();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();

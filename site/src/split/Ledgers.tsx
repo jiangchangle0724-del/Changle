@@ -3,7 +3,7 @@
  * account's ledgers (the ones on this phone kept here only are among them until they reach the
  * account); signed out, the ones kept on this phone only. Starting one needs a sign-in.
  */
-import { CircleAlert, CloudOff, LogIn, Lock, Plus, ReceiptText } from "lucide-react";
+import { CircleAlert, CloudOff, LogIn, Lock, Plus, ReceiptText, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
@@ -18,6 +18,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Pill } from "../ui/Pill";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
+import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
 import { expensesOf, MAX_MEMBERS, settlement, spent, type Ledger } from "./core";
 import { money } from "./format";
@@ -25,12 +26,13 @@ import { standing } from "./lines";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
 import { turn } from "./turns";
 import { Invitations, PickFriends, useInvitations } from "./Friends";
+import { enterGoesTo } from "./keys";
 import { justStarted, pickFriends } from "./invites";
 import { Bar, FacePile } from "./parts";
 import type { Person } from "./shape";
 import { isKept, newId, useSaved } from "./store";
 import type { Held } from "./sync";
-import { browse, listed, openLedger, useSync } from "./syncing";
+import { browse, listed, openLedger, syncMine, useMine, useSync } from "./syncing";
 import { say, W, type Word } from "./words";
 
 /** A friend's face in the chips of the others: the size of a small chip's face (src/ui/RosterChip.css, .ui-roster-sm). */
@@ -80,6 +82,13 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
   };
   const shown = saved.ledgers.flatMap((l, i) => (listed(saved.held[i], account) ? [{ ledger: l, held: saved.held[i] }] : []));
   const invitations = useInvitations(account);
+  // Signed in with none on this phone yet (a phone just signed in): the account's are being read, or
+  // couldn't be. Said instead of "no ledgers yet", which they may well not be. (With some here, they
+  // show at once, and the rest join them as they come.)
+  // (while the page is still finding out who is signed in, it may be someone with ledgers: not "none" yet either)
+  const mine = useMine();
+  const finding = !shown.length && (status === "loading" || (!!account && (mine.account !== account || mine.state === "looking" || mine.state === "idle")));
+  const unfound = !!account && !shown.length && mine.account === account && mine.state === "failed";
   return (
     <div className="split-page">
       <Bar
@@ -93,7 +102,18 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
         }
       />
       <Invitations lang={lang} {...invitations} />
-      {shown.length ? (
+      {finding ? (
+        // the shape of the list it is about to be: a few cards
+        <div className="split-finding">
+          <p className="split-finding-text" role="status">
+            {say(lang, "findingLedgers")}
+          </p>
+          <Skeleton lang={lang} shape="block" />
+          <Skeleton lang={lang} shape="block" slowText={say(lang, "slow")} />
+        </div>
+      ) : unfound ? (
+        <EmptyState tone="error" icon={WifiOff} title={say(lang, "ledgersUnfound")} body={say(lang, "ledgersUnfoundBody")} action={{ label: say(lang, "ledgersRetry"), onClick: () => void syncMine() }} />
+      ) : shown.length ? (
         <ul className="split-ledgers">
           {shown.map(({ ledger: l, held }) => (
             <li key={l.id}>
@@ -181,6 +201,9 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
   const [currency, setCurrency] = useState("CAD");
   /** a friend picked whose name is already someone's here: said under the friends */
   const [clash, setClash] = useState<"nameTaken" | "full" | null>(null);
+  /** where the keyboard's 下一项 goes: 账本名, then 你的名字, then 还有谁 (which adds with its own form) */
+  const meField = useRef<HTMLInputElement>(null);
+  const elseField = useRef<HTMLInputElement>(null);
 
   const fresh = tidy(next, NAME_MAX);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -237,13 +260,13 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
         <label>
           <span className="field-label">{say(lang, "ledgerName")}</span>
           <span className="field">
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LEDGER_NAME_MAX} placeholder={say(lang, "ledgerNameHint")} enterKeyHint="next" autoComplete="off" />
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LEDGER_NAME_MAX} placeholder={say(lang, "ledgerNameHint")} enterKeyHint="next" onKeyDown={enterGoesTo(() => meField.current)} autoComplete="off" />
           </span>
         </label>
         <label>
           <span className="field-label">{say(lang, "yourName")}</span>
           <span className="field">
-            <input value={me} onChange={(e) => setMe(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "nameHint")} enterKeyHint="next" autoComplete="off" />
+            <input ref={meField} value={me} onChange={(e) => setMe(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "nameHint")} enterKeyHint="next" onKeyDown={enterGoesTo(() => elseField.current)} autoComplete="off" />
           </span>
         </label>
         <div>
@@ -257,7 +280,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
               {say(lang, "whoElse")}
             </label>
             <span className="field">
-              <input id="split-who-else" value={next} onChange={(e) => setNext(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "whoElseHint")} enterKeyHint="done" autoComplete="off" aria-describedby="split-who-else-note" />
+              <input ref={elseField} id="split-who-else" value={next} onChange={(e) => setNext(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "whoElseHint")} enterKeyHint="done" autoComplete="off" aria-describedby="split-who-else-note" />
               <Button tone="quiet" size="sm" type="submit" disabled={!fresh || taken || full}>
                 {say(lang, "add")}
               </Button>
