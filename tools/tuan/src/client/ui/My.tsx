@@ -496,12 +496,15 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
   );
 }
 
-function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void }) {
+function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void; onCheer: () => void }) {
   const [poster, setPoster] = useState(false);
-  // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx)
+  // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
+  // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
   useEffect(() => {
-    if (!owner && cheerDue(shop, Date.now())) setCheer(true);
+    if (owner || !cheerDue(shop, Date.now())) return;
+    setCheer(true);
+    onCheer();
   }, [shop.firstAt, shop.status, shop.role, shop.slug, owner]);
   const [desk, setDesk] = useState(false);
   // 商品问答: what buyers ask about its goods
@@ -770,7 +773,7 @@ export function My() {
           shop.role === "helper" ? (
             <HelperPanel key={shop.slug} shop={shop} now={home.now} came={came} />
           ) : (
-            <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} />
+            <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} onCheer={() => setToast(null)} />
           )
         ))}
 

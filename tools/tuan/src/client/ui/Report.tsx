@@ -87,7 +87,16 @@ export function Report({ slug }: { slug: string }) {
         </a>
       </header>
       <section class="hero">
-        <h1>{page ? t("reportOf", { shop: page.name }) : t("reportTitle")}</h1>
+        {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}
+        <h1>
+          {page ? (
+            <>
+              <span>{page.name}</span> <span>· {t("reportTitle")}</span>
+            </>
+          ) : (
+            t("reportTitle")
+          )}
+        </h1>
         <p>{t("reportLead")}</p>
       </section>
       <div class="seg" role="group" aria-label={t("reportTitle")}>
