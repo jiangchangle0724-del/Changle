@@ -1339,7 +1339,9 @@ test("grams priced per 100 g settle at the actual weight", async ({ browser, req
   await expect(page.locator(".sums-total")).toHaveText("实际金额$11.84");
 });
 
-test("anonymous buyer events respect Global Privacy Control and link to privacy", async ({ browser, request }) => {
+test("anonymous buyer events respect Global Privacy Control and link to privacy", async ({ browser, request, browserName }) => {
+  // (Playwright's WebKit hands page.route a beacon without its body, so what was sent can't be read there)
+  test.skip(browserName === "webkit", "a beacon's body isn't readable in Playwright's WebKit");
   const { url } = await start(request);
   for (const stop of [false, true]) {
     const page = await phone(browser);
