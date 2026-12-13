@@ -3,6 +3,7 @@
 // language), the three steps to open, what comes with a shop, the money, the questions people ask,
 // and the way in (/tuan/my/apply). Loaded on its own (main.tsx), with its words (i18n-sell.ts) and
 // films (src/client/media/, played by the Worker a piece at a time: src/server/media.ts).
+import { track } from "../track";
 import "../i18n-sell";
 import type { VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -66,6 +67,7 @@ const FAQ: [Key, Key][] = [
   ["sellQBuys", "sellABuys"],
 ];
 
+const openShop = () => track({ kind: "sell", page: "sell", what: "open" });
 const APPLY = `${BASE}/my/apply`;
 
 export function Sell() {
@@ -101,7 +103,7 @@ export function Sell() {
           <mark class="sell-mark">{t("sellHead2")}</mark>
         </h1>
         <p class="sell-lead">{t("sellLead")}</p>
-        <a ref={first} class="btn btn-primary btn-lg btn-block" href={APPLY}>
+        <a ref={first} class="btn btn-primary btn-lg btn-block" href={APPLY} onClick={openShop}>
           {t("sellApply")}
           <IconNext />
         </a>
@@ -179,7 +181,7 @@ export function Sell() {
           {t("sellEndTitle")}
         </h2>
         <p>{t("sellEndLine")}</p>
-        <a class="btn btn-primary btn-lg btn-block" href={APPLY}>
+        <a class="btn btn-primary btn-lg btn-block" href={APPLY} onClick={openShop}>
           {t("sellApply")}
           <IconNext />
         </a>
@@ -190,7 +192,7 @@ export function Sell() {
 
       {dock && (
         <div class="dock sell-dock">
-          <a class="btn btn-primary btn-block" href={APPLY}>
+          <a class="btn btn-primary btn-block" href={APPLY} onClick={openShop}>
             {t("sellApply")}
             <IconNext />
           </a>
@@ -233,6 +235,7 @@ function Stage() {
       <div class="sell-film">
         {/* (webkit- and x5-playsinline: older iPhones and WeChat on Android play it here, not full screen) */}
         <video
+          onPlay={() => track({ kind: "sell", page: "sell", what: "play" })}
           key={`${at}-${lang}`}
           ref={video}
           class="sell-video"

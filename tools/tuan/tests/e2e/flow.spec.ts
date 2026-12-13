@@ -1248,3 +1248,32 @@ test("订单从哪来: an order says how its buyer came in (a poster's code, a X
   for (const way of ["扫海报", "小红书里点开", "温村好物首页", "微信里点开"]) await expect(sources.locator("li", { hasText: way })).toContainText("1 单");
   await fits(merchant, "where a shop's orders came from");
 });
+
+test("anonymous buyer events respect Global Privacy Control and link to privacy", async ({ browser, request }) => {
+  const { url } = await start(request);
+  for (const privacy of [false, true]) {
+    const page = await phone(browser);
+    await page.addInitScript(gpc => {
+      Object.defineProperty(navigator, "webdriver", { value: false });
+      Object.defineProperty(navigator, "globalPrivacyControl", { value: gpc });
+    }, privacy);
+    const batches: string[][] = [];
+    await page.route("**/tuan/api/e", async route => {
+      batches.push(route.request().postDataJSON().events.map((event: { kind: string }) => event.kind));
+      await route.fulfill({ status: 204 });
+    });
+    await page.goto(url);
+    await add(page, "五常大米 10kg");
+    await toCheckout(page);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    if (!privacy) await expect.poll(() => batches).toEqual([["view", "add", "checkout"]]);
+    await page.getByRole("link", { name: "隐私说明" }).click();
+    await expect(page).toHaveURL(/\/tuan\/privacy$/);
+    await expect(page.getByRole("heading", { name: "隐私说明" })).toBeVisible();
+    await fits(page, "privacy");
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+    await fits(page, "privacy in English");
+    if (privacy) expect(batches).toEqual([]);
+  }
+});

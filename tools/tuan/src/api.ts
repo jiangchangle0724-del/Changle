@@ -348,6 +348,12 @@ export interface PaymentsPage {
 
 export interface GrowthPage {
   growth: Growth;
+  events: {
+    funnel: { views: number; adds: number; checkouts: number; orders: number };
+    sources: { source: Source; devices: number; orders: number }[];
+    searches: { q: string; searches: number; noFind: number }[];
+    shops: { shop: string; views: number; adds: number; orders: number }[];
+  };
   sources: ReportSource[];
   now: number;
 }

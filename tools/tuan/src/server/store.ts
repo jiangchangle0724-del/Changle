@@ -1,3 +1,5 @@
+import type { NewEvent } from "../engine/events";
+import type { GrowthPage } from "../api";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
 //
 // A change to an order is one transaction (db.batch): the order, its lines and the stock move
@@ -2178,5 +2180,47 @@ export async function growthRowsOf(db: D1Database, since: number, now: number): 
     sold: sold.results.map(daily),
     now: { live: num(counts.live), listed: num(counts.listed), sold: num(counts.sold), waiting: num(counts.waiting) },
     sources: sources.results.map(r => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? r.source as Source : null, orders: num(r.orders), sales: num(r.sales) })),
+  };
+}
+
+// Check the rolling limit and insert the entire batch in one atomic statement.
+export async function saveEvents(db: D1Database, now: number, events: NewEvent[], device: string, session: string, lang: string, source: string, city: string | null) {
+  await db.prepare(`
+    INSERT INTO events (at, kind, page, shop, offer, item, q, n, what, device, session, lang, source, city)
+    SELECT ?1, value->>'$.kind', value->>'$.page', value->>'$.shop', value->>'$.offer',
+           value->>'$.item', value->>'$.q', value->>'$.n', value->>'$.what', ?2, ?3, ?4, ?5, ?6
+    FROM json_each(?7)
+    WHERE (SELECT count(*) FROM events WHERE device = ?2 AND at > ?8) + ?9 <= 300
+  `).bind(now, device, session, lang, source, city, JSON.stringify(events), now - 3_600_000, events.length).run();
+}
+
+export async function pruneEvents(db: D1Database, now: number) {
+  await db.prepare("DELETE FROM events WHERE at < ?").bind(now - 180 * DAY_MS).run();
+}
+
+type Counts = GrowthPage["events"];
+export async function eventCounts(db: D1Database, since: number, now: number): Promise<Counts> {
+  const query = (sql: string) => db.prepare(sql).bind(since, now);
+  const [funnel, sources, searches, shops] = await db.batch([
+    query(`SELECT count(DISTINCT device) FILTER (WHERE kind='view' AND page='buy') AS views,
+                  count(DISTINCT device) FILTER (WHERE kind='add') AS adds,
+                  count(DISTINCT device) FILTER (WHERE kind='checkout') AS checkouts,
+                  count(DISTINCT device) FILTER (WHERE kind='order') AS orders
+           FROM events WHERE at BETWEEN ? AND ?`),
+    query(`SELECT source, count(DISTINCT device) AS devices, count(*) FILTER (WHERE kind='order') AS orders
+           FROM events WHERE at BETWEEN ? AND ? GROUP BY source ORDER BY devices DESC, source`),
+    query(`SELECT q, count(*) AS searches, count(*) FILTER (WHERE n=0) AS noFind
+           FROM events WHERE kind='search' AND q IS NOT NULL AND at BETWEEN ? AND ?
+           GROUP BY q ORDER BY searches DESC, q LIMIT 20`),
+    query(`SELECT shop, count(*) FILTER (WHERE kind='view' AND page='shop') AS views,
+                  count(*) FILTER (WHERE kind='add') AS adds, count(*) FILTER (WHERE kind='order') AS orders
+           FROM events WHERE shop IS NOT NULL AND at BETWEEN ? AND ?
+           GROUP BY shop HAVING views > 0 ORDER BY views DESC, shop LIMIT 10`),
+  ]);
+  return {
+    funnel: funnel.results[0] as Counts["funnel"],
+    sources: sources.results as Counts["sources"],
+    searches: searches.results as Counts["searches"],
+    shops: shops.results as Counts["shops"],
   };
 }

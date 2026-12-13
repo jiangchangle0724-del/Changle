@@ -7,6 +7,7 @@
 // and the shops here at once, and asks the server for goods (any good taking orders at a shop shown
 // here, picture or not, a group buy's too: GET /tuan/api/search); it stays in the address (?q=), so
 // back from a good finds the same, and this phone keeps its last few searches to tap again.
+import { track } from "../track";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
 import { BASE } from "../../base";
@@ -59,6 +60,7 @@ export function Home() {
   // the shops kept on this phone
   const [kept, setKept] = useState(keptShops);
   const keep = (shop: HomeShop, on: boolean) => {
+    if (on) track({ kind: "keep", page: "home", shop: shop.slug });
     setKept(keepShop(shop.slug, on, { name: shop.name, kind: shop.kind, logo: shop.logo, color: shop.color }));
     // (上新提醒 on: this one joins it, or leaves)
     void keptShopToo(shop.slug, on);
@@ -140,6 +142,9 @@ export function Home() {
     return (forYou ?? []).filter((good) => !inSales.has(`${good.offerId}:${good.id}`) && (!kind || kindOf.get(good.shop.slug) === kind));
   }, [forYou, page, kind, sales]);
   const liked = tilesOf(picks, (good) => `${good.offerId}\n${good.name}`);
+  useEffect(() => {
+    if (q && found?.q === q && page) track({ kind: "search", page: "home", q, n: shops.length + offers.length + goods.length });
+  }, [found, !!page]);
   const words = q.split(" ").filter(Boolean);
   // (a good's options are one tile; not searching, the ones in 限时特价 and 为你推荐 are there only)
   const onSale = new Set(q ? [] : [...inSales, ...picks.map((good) => `${good.offerId}:${good.id}`)]);
@@ -380,6 +385,7 @@ export function Home() {
         </div>
       </section>
 
+      <a class="link-btn home-find" href={BASE + "/privacy"}>{t("privacyLink")}</a>
       {finding ? (
         <FindOrder />
       ) : (

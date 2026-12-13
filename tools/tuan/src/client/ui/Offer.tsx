@@ -1,6 +1,7 @@
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
+import { track } from "../track";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
@@ -114,6 +115,9 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [checkout, setCheckoutNow] = useState(false);
+  useEffect(() => {
+    if (page) track({ kind: "view", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId, item: shown ?? undefined });
+  }, [!!page, shown]);
   /**
    * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
    * screen does (a view transition, where the browser has them; none with reduced motion, nor when
@@ -240,6 +244,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   // the history is there the moment the screen is, as a sheet's is)
   useLayoutEffect(() => {
     if (!checkout) return;
+    track({ kind: "checkout", page: shown ? "good" : "buy", shop: page?.shop.slug, offer: offerId });
     // (from the cart, the cart's own step in the history has already become this one)
     if (!history.state?.checkout) history.pushState({ ...history.state, checkout: true }, "");
     window.scrollTo(0, 0);
@@ -344,6 +349,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const setQty = (item: PublicItem, qty: number) => {
     const next = { ...cart };
     const fit = settle(item, qty, heldOf(item));
+    if (fit > (cart[item.id] ?? 0)) track({ kind: "add", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId, item: item.id });
     if (fit > 0) next[item.id] = fit;
     else delete next[item.id];
     setCart(next);
@@ -1540,6 +1546,7 @@ function Checkout({
         </dl>
         {estimate && <p class="hint">{t("weighNote")}</p>}
         <p class="hint">{t("payNow")}</p>
+        <a class="link-btn" href={BASE + "/privacy"}>{t("privacyLink")}</a>
         {page.shop.pay && <Lines text={page.shop.pay} class="pay-how" />}
       </section>
 

@@ -103,6 +103,7 @@ import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, typ
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { helperMay, helperShut, type MemberRole } from "../engine/helpers";
+import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
@@ -196,6 +197,9 @@ import {
   inviteGiftsOf,
   customersOf,
   growthRowsOf,
+  eventCounts,
+  pruneEvents,
+  saveEvents,
   reportDaysOf,
   reportGoodsOf,
   reportSourcesOf,
@@ -1925,7 +1929,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     return shell(env, url, SELL_TITLE, 200, true, { goods: [], photo: null, line: SELL_LINE, image: `${url.origin}${BASE}/share/sell.jpg` }, { canonical: address, data: { "@context": "https://schema.org", "@type": "WebPage", name: SELL_TITLE, description: SELL_LINE, url: address, inLanguage: ["zh-CN", "en"] } });
   }
   // the carts and 我的: what this phone remembers, so nothing to find in a search
-  if (n === 1 && (a === "cart" || a === "me")) return shell(env, url, null, 200);
+  if (n === 1 && (a === "cart" || a === "me" || a === "privacy")) return shell(env, url, null, 200);
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
@@ -2080,7 +2084,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     const by = url.searchParams.get("by") ?? "week";
     if (by !== "week" && by !== "month") return refuse("bad");
     const rows = await growthRowsOf(db, reportFrom(by, now), now);
-    return json({ growth: growthOf(rows, by, now), sources: rows.sources, now } satisfies GrowthPage);
+    const events = await eventCounts(db, reportFrom(by, now), now);
+    return json({ events, growth: growthOf(rows, by, now), sources: rows.sources, now } satisfies GrowthPage);
   }
   if (a === "my" || a === "admin") {
     const who = await signedIn(req, env, ctx, now);
@@ -2138,6 +2143,22 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   return refuse("notfound");
 }
 
+async function receiveEvents(req: Request, db: D1Database) {
+  if (/HeadlessChrome|Playwright/i.test(req.headers.get("user-agent") ?? "") || req.headers.get("sec-gpc") === "1" || req.headers.get("dnt") === "1") return;
+  const ip = req.headers.get("cf-connecting-ip") ?? "";
+  if (/^(?:160\.79\.10[4-9]|160\.79\.11[01]|153\.61\.20[89]|153\.61\.21\d|153\.61\.22[0-3])\./.test(ip)) return;
+  const input = await body(req, 16384);
+  if (!input) return;
+  const { device, session, lang, source } = input;
+  if (typeof device !== "string" || !/^d_[a-zA-Z]{16}$/.test(device)) return;
+  if (typeof session !== "string" || !/^s_[a-zA-Z]{16}$/.test(session)) return;
+  const events = readEvents(input.events);
+  if (!events?.length) return;
+  await ensureSchema(db);
+  await saveEvents(db, Date.now(), events, device, session, lang === "en" ? "en" : "zh",
+    SOURCES.find(one => one === source) ?? "other", typeof req.cf?.city === "string" ? req.cf.city : null);
+}
+
 export default {
   // (ctx is optional for the tests, which call fetch without one)
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -2149,6 +2170,10 @@ export default {
       const [, id, small] = parts;
       if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && small !== "s")) return plain("not found", 404);
       return servePhoto(req, env, ctx, id, small === "s");
+    }
+    if (req.method === "POST" && url.pathname === BASE + "/api/e") {
+      await receiveEvents(req, env.DB).catch(() => undefined);
+      return new Response(null, { status: 204 });
     }
     if (parts[0] !== "api") return page(req, env, url, parts);
     try {
@@ -2163,6 +2188,8 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx?: ExecutionContext): Promise<void> {
     const run = (async () => {
       await ensureSchema(env.DB);
+      // The ten-minute cron's first run each UTC day.
+      if ((_event.scheduledTime ?? 0) % 86_400_000 < 600_000) await pruneEvents(env.DB, Date.now()).catch(() => console.error("tuan event cleanup"));
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
       await remindSlots(env, Date.now()).catch((e) => console.error("tuan slots soon", e));

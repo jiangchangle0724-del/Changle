@@ -70,7 +70,7 @@ function Figures({ by }: { by: GrowthBy }) {
         <div class="rep-nums">
           <Stat label="growthBuyers" value={current.buyers} />
           <Stat label="growthNewBuyers" value={current.newBuyers} />
-          <Stat label="growthShops" value={current.shops} />
+          <Stat label="growthNewShops" value={current.shops} />
         </div>
         {index > 0 && <p class="hint">{t("reportColSales")} <Change sales={current.sales} before={periods[index - 1].sales} /></p>}
         <Chart periods={periods} by={by} picked={index} onPick={setPicked} />
@@ -83,7 +83,7 @@ function Figures({ by }: { by: GrowthBy }) {
           <Stat label="growthBuyers" value={total.buyers} />
           <Stat label="growthNewBuyers" value={total.newBuyers} />
           <Stat label="growthAgain" value={total.again} />
-          <Stat label="growthShops" value={total.shops} />
+          <Stat label="growthNewShops" value={total.shops} />
         </div>
       </section>
       <section class="panel">
@@ -106,6 +106,65 @@ function Figures({ by }: { by: GrowthBy }) {
         </div>
       </section>
       <Sources sources={page.sources} />
+      <EventPanels events={page.events} />
+    </>
+  );
+}
+
+const sourceWords = { poster: "srcPoster", friend: "srcFriend", home: "srcHome", wechat: "srcWechat", xhs: "srcXhs", other: "srcOther" } as const;
+
+function EventPanels({ events }: { events: GrowthPage["events"] }) {
+  const { funnel, sources, searches, shops } = events;
+  const steps = t("growthFunnelSteps").split(" · ");
+  const counts = [funnel.views, funnel.adds, funnel.checkouts, funnel.orders];
+  return (
+    <>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthFunnel")}</h2>
+        <ol class="rep-goods">
+          {counts.map((n, i) => (
+            <li key={steps[i]} style={{ "--w": n / Math.max(1, ...counts) }}>
+              <span class="rep-good">{steps[i]}</span>
+              <strong>{t("growthDevices", { n })}{i > 0 && counts[i - 1] > 0 && " · " + Math.round(100 * n / counts[i - 1]) + "%"}</strong>
+              <span class="rep-good-bar" aria-hidden="true" />
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthSources")}</h2>
+        <ol class="rep-goods">
+          {sources.map(row => (
+            <li key={row.source}>
+              <span class="rep-good">{t(sourceWords[row.source])}</span>
+              <strong>{t("growthDevices", { n: row.devices })} · {t("pulseOrders", { n: row.orders })}</strong>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthSearches")}</h2>
+        <ol class="rep-goods">
+          {searches.map(row => (
+            <li key={row.q}>
+              <span class="rep-good">{row.q}</span>
+              <strong>{row.noFind > 0 && <span class="hint">{t("growthNoFind")} · </span>}{row.searches}</strong>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthShops")}</h2>
+        <ol class="rep-goods">
+          {shops.map(row => (
+            <li key={row.shop}>
+              <span class="rep-good">{row.shop}</span>
+              <strong>{row.views}</strong>
+              <span class="hint rep-good-line">{steps[1]} {row.adds} · {t("pulseOrders", { n: row.orders })}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </>
   );
 }

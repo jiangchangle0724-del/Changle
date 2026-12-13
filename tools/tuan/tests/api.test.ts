@@ -4404,3 +4404,42 @@ describe("站长 · 增长", () => {
     expect(await thisWeek()).toMatchObject({ applied: applied + 1, waiting, opened: opened + 1, sold: sold + 1 });
   });
 });
+
+it("keeps anonymous events, enforces the hourly limit, reports only totals and expires old rows", async () => {
+  const device = "d_abcdefghijklmnop";
+  const send = async (events: unknown, agent = "Mobile", ip = "203.0.113.1") => {
+    const request = new Request("https://changle.ca/tuan/api/e", {
+      method: "POST", cf: { city: "Burnaby" },
+      headers: { "content-type": "application/json", "user-agent": agent, "cf-connecting-ip": ip },
+      body: JSON.stringify({ device, session: "s_abcdefghijklmnop", lang: "zh", source: "poster", events }),
+    });
+    expect((await worker.fetch(request, env)).status).toBe(204);
+  };
+  const view = { kind: "view", page: "buy", shop: "rice" };
+  const count = () => env.DB.prepare("SELECT count(*) AS n FROM events WHERE device=?").bind(device).first("n");
+  await send([view], "Playwright");
+  await send([view], "HeadlessChrome");
+  await send([view], "Mobile", "160.79.111.255");
+  await send([view], "Mobile", "153.61.223.255");
+  await send("bad");
+  await send([view, view, { ...view, page: "shop" }, { ...view, kind: "add" }, { ...view, kind: "checkout" },
+    { ...view, kind: "order", page: "order", n: 1999 }, { kind: "search", page: "home", q: "茶", n: 0 }]);
+  expect(await count()).toBe(7);
+  const rows = (await env.DB.prepare("SELECT * FROM events WHERE device=?").bind(device).all()).results;
+  expect(rows[0].city).toBe("Burnaby");
+  expect(JSON.stringify(rows)).not.toContain("203.0.113");
+  const { events } = (await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner })).data;
+  expect(events).toEqual({
+    funnel: { views: 1, adds: 1, checkouts: 1, orders: 1 },
+    sources: [{ source: "poster", devices: 1, orders: 1 }],
+    shops: [{ shop: "rice", views: 1, adds: 1, orders: 1 }],
+    searches: [{ q: "茶", searches: 1, noFind: 1 }],
+  });
+  for (let i = 0; i < 14; i++) await send(Array(20).fill(view));
+  await send(Array(13).fill(view));
+  await send([view]);
+  expect(await count()).toBe(300);
+  await env.DB.prepare("UPDATE events SET at=? WHERE device=? AND kind='search'").bind(Date.now() - 181 * DAY, device).run();
+  await worker.scheduled({} as ScheduledController, env);
+  expect(await count()).toBe(299);
+});

@@ -5,6 +5,7 @@
 // the way a delivery app does, and keeps itself up to date while it can still move (asked again
 // every 20 seconds it's in sight, and as it comes back in sight): what changed is said, and its step
 // fills in.
+import { track as trackEvent } from "../track";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import { BASE } from "../../base";
@@ -35,9 +36,11 @@ function InvitePanel({ page }: { page: OrderPage }) {
   if (!order.ref || (!open && !invited.count)) return null;
   const link = `${location.origin}${BASE}/t/${offer.id}?from=${order.ref}`;
   const named = invited.names.slice(0, 3).join(t("homeAnd"));
+  const shared = () => trackEvent({ kind: "share", what: "link", page: "order", shop: shop.slug, offer: offer.id });
   const share = async () => {
     try {
       await navigator.share({ title: `${shop.name} · ${offer.title}`, text: t("inviteText", { shop: shop.name }), url: link });
+      shared();
     } catch {
       // (put away without sending: nothing to do)
     }
@@ -73,7 +76,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
             {t("inviteSend")}
           </button>
         ) : (
-          <CopyButton text={link} label={t("inviteCopy")} />
+          <div onClick={shared}><CopyButton text={link} label={t("inviteCopy")} /></div>
         ))}
     </section>
   );
@@ -162,6 +165,9 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   // no network: the copy this phone kept of it (src/client/sw.js), said to be as it was
   const [kept, setKept] = useState(false);
   useTitle(t("orderTitle", { code }));
+  useEffect(() => {
+    if (fresh && page) trackEvent({ kind: "order", page: "order", shop: page.shop.slug, offer: page.offer.id, n: page.order.goods });
+  }, [!!page]);
   // just placed: once its tick is drawn, a burst of paper from it
   const tick = useRef<SVGSVGElement>(null);
   const cheered = useRef(false);

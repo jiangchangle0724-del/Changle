@@ -4,6 +4,7 @@
 // be sent on by itself: the card it becomes has its picture and price (src/server/worker.ts). The
 // cart, the weight picker and checkout are its group buy's (Offer.tsx OfferView), so whatever is
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
+import { track } from "../track";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
@@ -77,9 +78,11 @@ export function GoodPage(props: GoodPageProps) {
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
   const dock = open && (props.pieces > 0 || !gone);
+  const shared = () => track({ kind: "share", what: "link", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
   const share = async () => {
     try {
       await navigator.share({ title: `${name} · ${page.shop.name}`, url: link });
+      shared();
     } catch {
       // (put away without sending: nothing to do)
     }
@@ -134,7 +137,7 @@ export function GoodPage(props: GoodPageProps) {
                 {t("goodShare")}
               </button>
             ) : (
-              <CopyButton text={link} label={t("goodCopyLink")} />
+              <div onClick={shared}><CopyButton text={link} label={t("goodCopyLink")} /></div>
             )}
           </div>
         </div>

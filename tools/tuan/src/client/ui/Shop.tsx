@@ -7,6 +7,7 @@
 // As on a delivery app's store (Steve 2026-11-30: as professional as Uber): how they get to the buyer
 // under its name, its goods by the parts of its list with its best sellers first, a row of the parts
 // that stays at the top, and past its name a slim bar with it.
+import { track } from "../track";
 import { Fragment, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopPage } from "../../api";
@@ -170,6 +171,7 @@ export function ShopView({ slug }: { slug: string }) {
     const next = { ...cart };
     if (qty > 0) next[good.id] = qty;
     else delete next[good.id];
+    if (qty > (cart[good.id] ?? 0)) track({ kind: "add", page: "shop", shop: slug, offer: store.id, item: good.id });
     setCart(next);
     saveCart(store.id, next);
   };
@@ -344,6 +346,7 @@ export function ShopView({ slug }: { slug: string }) {
             name={shop.name}
             kept={kept}
             onKeep={(on) => {
+              if (on) track({ kind: "keep", page: "shop", shop: slug });
               setKept(keepShop(slug, on, { name: shop.name, kind: shop.kind, logo: look.logo, color: look.color }).includes(slug));
               // (上新提醒 on: this one joins it, or leaves)
               void keptShopToo(slug, on);
