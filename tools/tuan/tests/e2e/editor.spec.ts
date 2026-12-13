@@ -1563,3 +1563,38 @@ test("再开一团 keeps edits across reload and offers the earlier local draft"
   await expect(row(page, "苹果")).toBeVisible();
   await expect(page.locator(".row-btn")).toHaveCount(1);
 });
+
+test("开团三步 locks the steps and fields until the save finishes", async ({ browser, request }) => {
+  const { slug, id } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}?from=${id}`);
+  await toStep(page, "发布");
+  await page.locator(".wiz-more summary").click();
+  const roster = field(page, "roster");
+  const before = await roster.inputValue();
+  const url = `**/my/shops/${slug}/offers`;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(url, async (route) => {
+    await hold;
+    await route.continue();
+  });
+  const saving = page.waitForRequest(url);
+  await page.locator(".dock").getByRole("button", { name: "开始接单" }).click();
+  await saving;
+  try {
+    const goods = page.locator(".wiz-step").first();
+    await expect(goods).toBeDisabled();
+    await goods.click({ force: true });
+    await page.goBack();
+    await expect(page.locator(".wiz-step").last()).toHaveAttribute("aria-current", "step");
+    await expect(page.locator(".dock button").first()).toBeDisabled();
+    await roster.focus();
+    await page.keyboard.type(before === "names" ? "不" : "显");
+    await expect(roster).not.toBeFocused();
+    await expect(roster).toHaveValue(before);
+  } finally {
+    release();
+  }
+  await expect(page).toHaveURL(ID);
+});

@@ -882,12 +882,12 @@ function MaybeFolded({ folded, title, more, children }: { folded: boolean; title
 }
 
 /** Where a new one stands: its three steps across the top, the one being written lit, those before it ticked; each a tap away. */
-function StepBar({ step, onGo }: { step: Step; onGo: (to: Step) => void }) {
+function StepBar({ step, busy, onGo }: { step: Step; busy: boolean; onGo: (to: Step) => void }) {
   return (
     <ol class="wiz" aria-label={t("wizLabel")}>
       {([1, 2, 3] as const).map((n) => (
         <li key={n}>
-          <button type="button" class="wiz-step" aria-current={n === step ? "step" : undefined} data-done={n < step ? "" : undefined} onClick={() => onGo(n)}>
+          <button type="button" class="wiz-step" disabled={busy} aria-current={n === step ? "step" : undefined} data-done={n < step ? "" : undefined} onClick={() => onGo(n)}>
             <span class="wiz-n" aria-hidden="true">
               {n < step ? <IconCheck size={14} /> : n}
             </span>
@@ -974,6 +974,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const at = useRef(step);
   at.current = step;
   const leaving = useRef(false);
+  const saving = useRef(false);
+  saving.current = busy;
   useEffect(() => {
     if (!guided) return;
     const onBack = () => {
@@ -983,6 +985,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       }
       // (still on its step: a sheet over it went)
       if (history.state?.wiz || at.current === 1) return;
+      if (saving.current) {
+        history.pushState({ ...history.state, wiz: true }, "");
+        return;
+      }
       const to = (at.current - 1) as Step;
       setStep(to);
       setSaid(null);
@@ -1211,7 +1217,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     </Field>
   );
   return (
-    <div class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
         <a class="bar-back" href={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my`}>
           <IconBack />
@@ -1244,7 +1250,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               </button>
             </p>
           )}
-          {guided && <StepBar step={step} onGo={go} />}
+          {guided && <StepBar step={step} busy={busy} onGo={go} />}
 
           {shows(1) && (
           <>
@@ -1440,12 +1446,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               {/* the one thing to do next, under the thumb */}
               <div class="dock">
                 {step > 1 && (
-                  <button type="button" class="btn btn-quiet" onClick={() => go((step - 1) as Step)}>
+                  <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => go((step - 1) as Step)}>
                     {t("wizBack")}
                   </button>
                 )}
                 {step < 3 ? (
-                  <button type="button" class="btn btn-primary grow" onClick={next}>
+                  <button type="button" class="btn btn-primary grow" disabled={busy} onClick={next}>
                     {t("wizNext")}
                   </button>
                 ) : (
