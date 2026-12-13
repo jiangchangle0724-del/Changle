@@ -52,6 +52,6 @@ Steve 11-27：单人、多人「困难」最后几关「一点也不难，随便
 | 2 | `ho-C22` 第一批 5 样新机关 | Codex | C21 合并 |
 | 3 | 试手感 4 关：`ho-C25`（单人 `kitchen-212`、两人 `snow-215`），`ho-G3`（三人 `table-201`、四人 `van-205`） | Codex 做 C25，Antigravity 做 G3 | C21、G2、C22 合并 |
 | 4 | 剩下 20 关：现有机关能做的 11 关三张卡，`ho-C27`（单人 table-204、van-208、snow-216、house-220）、`ho-C28`（多人 table-202、kitchen-211、snow-213、space-222）、`ho-C29`（snow-214、house-217、house-219）；要新机关的 9 关先做两张机关卡，`ho-C30`（雾和钟、隐形台子和面粉、烤网、抖手的海鸥）、`ho-C31`（喷嚏、推进器、反重力、救援夹爪），合并后再出关卡卡：`ho-C32`（table-203、van-206、van-207、kitchen-210，等 C30）已写好，`ho-C33`（kitchen-209、house-218、space-221、space-223、space-224）已写好，等 C31（#1498）合并后发；`ho-C34` 让 `npm run levels` 的 v2 探针并行跑 | 都给 Codex（Steve 12-03：尽量多用 Codex）；C27、C28、C29、C30 可以同时做，C31 等 C30 | 试手感 4 关上线（12-04） |
-| 5 | 难度重排：新关进「困难」，旧「困难」进「中等」 | Codex | 24 关都合并 |
+| 5 | 难度重排：新关进「困难」，旧「困难」进「中等」（卡 `ho-C35`） | Codex | 24 关都合并（12-12，#1511） |
 
 每张卡：只改卡上写的文件；开 PR 前看 GitHub compare 只有这些文件；不合并，不推 main。Claude Code 审完合并。
