@@ -19,11 +19,13 @@
  *  7. Over backwards (lean much too far past a bar and stay there: measure.ts): from the lean to
  *     flat on the back, frame by frame, nothing goes through the floor to speak of, the bar isn't
  *     touched and no stand is, and it ends lying down.
+ *  8. Arms beside same-row neighbours: two players clear every lean and frame of a pass;
+ *     three and four fully tuck the inner arms, printing the accepted grazing distances.
  *  As CI runs it (ten seconds or so) it goes through the ends of the rows and a spread of the rest;
  *  `FULL=1 npx tsx tests/limbo-figure.test.ts` goes through every place and every way under (ten minutes).
  */
 import * as THREE from "three";
-import { BAR_R, FACE, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, fallTurn, jogging, leaning, makeParts, onBack, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
+import { ARM_CLEAR, BAR_R, FACE, FWD, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, fallTurn, jogging, leaning, makeParts, onBack, placesFor, planPass, roundTheStand, slantFor, standAt, standing, targetFor, tuckFor, type ArmRoom, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
 import { FALL_DEG, fallLine } from "../src/party/limbo/measure";
 import { LIMBO_ANGLES, TILT_SIDES } from "../src/shared/engine/games/limbo";
 
@@ -444,6 +446,163 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   ok(post.d < -0.05, `nor a stand: ${cm(-post.d)} cm (${post.part}, ${post.at})`);
   ok(top < 0.7, `and two and a half seconds on everyone is lying down (nothing higher than ${cm(top)} cm)`);
   ok(feet < 0.6, `their feet no further than ${cm(feet)} cm past the bar's line, on the floor under it`);
+}
+
+// 8. Arms beside people in the same row. The full body still counts as the neighbour:
+// measuring only hand-to-hand would miss a hand inside somebody else's chest.
+const isArm = (p: Pt) => / (upper arm|forearm|hand)$/.test(p.part);
+function roomsFor(places: { slot: number; depth: number }[]): ArmRoom[] {
+  return places.map((p) => {
+    const row = places.filter((q) => q.depth === p.depth);
+    const i = row.indexOf(p);
+    return [i ? (p.slot - row[i - 1].slot) * FWD.z / 2 : Infinity, i + 1 < row.length ? (row[i + 1].slot - p.slot) * FWD.z / 2 : Infinity];
+  });
+}
+
+// Sort on world x, then prune by the current nearest distance. This still compares the
+// original 4 cm samples; no coarser collision proxy is substituted for the drawn parts.
+function armGap(a: Pt[], b: Pt[]) {
+  const sorted = b.slice().sort((p, q) => p.x - q.x);
+  let best = Infinity;
+  let who = "";
+  for (const p of a) {
+    if (!isArm(p)) continue;
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (sorted[mid].x < p.x) lo = mid + 1;
+      else hi = mid;
+    }
+    for (const dir of [-1, 1]) {
+      for (let i = dir < 0 ? lo - 1 : lo; i >= 0 && i < sorted.length; i += dir) {
+        const q = sorted[i];
+        const dx = p.x - q.x;
+        if (dx * dx >= best) break;
+        const d = dx * dx + (p.y - q.y) ** 2 + (p.z - q.z) ** 2;
+        if (d < best) {
+          best = d;
+          who = `${p.part} to ${q.part}`;
+        }
+      }
+    }
+  }
+  return { d: Math.sqrt(best), who };
+}
+function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
+  let near = { d: Infinity, who: "" };
+  for (let i = 0; i < places.length; i++) {
+    for (let k = i + 1; k < places.length; k++) {
+      if (places[i].depth !== places[k].depth) continue;
+      for (const [a, b] of [[i, k], [k, i]]) {
+        const gap = armGap(poses[a], poses[b]);
+        if (gap.d < near.d) near = { d: gap.d, who: `${a + 1} to ${b + 1}, ${gap.who}` };
+      }
+    }
+  }
+  return near;
+}
+{
+  for (const n of FULL ? [2, 3, 4, 5, 6, 15] : [2, 3, 4]) {
+    const places = placesFor(n);
+    const rooms = roomsFor(places);
+    let near = { d: Infinity, who: "", at: "" };
+    for (let deg = 0; deg <= 90; deg += FULL ? 1 : 5) {
+      const poses = places.map((p, i) => {
+        const st: FigureState = { pose: "lean", lean: deg, side: 0, room: rooms[i] };
+        return points(targetFor(st, 0, deg / 10, i * 1.7), p.slot, p.depth);
+      });
+      const gap = rowGap(poses, places);
+      if (n === 3 || n === 4) {
+        console.log("info", `${n} players at ${deg}°: nearest arm ${cm(gap.d)} cm (${gap.who}); grazing accepted`);
+        ok(rooms.every((room) => tuckFor(deg, 0, room).every((tuck, arm) => room[arm] === Infinity || tuck === 1)), `${n} players at ${deg}°: every inner arm is fully tucked`);
+      }
+      if (gap.d < near.d) near = { ...gap, at: `${deg}°` };
+    }
+    const msg = `${n} players leaning 0–90°: nearest arm ${cm(near.d)} cm (${near.who}, ${near.at})`;
+    if (n === 2) ok(near.d >= 0.01, msg);
+    else console.log("info", msg, "; three or more still graze");
+  }
+
+  // Check the lookup independently between its samples, including tilted bodies and the
+  // no-neighbour side. Only assert the midline where even full tuck can fit.
+  let excess = 0;
+  let outer = true;
+  let tilt = true;
+  for (const deg of [0.5, 20.3, 40.7, 60.2, 80.8, 90]) {
+    for (const side of [-25.5, 0, 23.4]) {
+      for (const room of [[0.45, Infinity], [Infinity, 0.45], [0.25, 0.25]] as ArmRoom[]) {
+        const tuck = tuckFor(deg, side, room);
+        const lying = Math.min(1, Math.abs(side) / 20) * (deg / 90) ** 2 * 0.85;
+        tilt &&= tuck.every((k) => k >= lying);
+        outer &&= room.every((r, i) => r !== Infinity || tuck[i] === lying);
+        const j = leaning(deg, side, 0, tuck);
+        j.z = Z_BEFORE;
+        const ps = points(j);
+        for (const arm of [0, 1] as const) {
+          if (tuck[arm] === 1 || room[arm] === Infinity) continue;
+          const prefix = arm ? "right " : "left ";
+          const reach = Math.max(...ps.filter((p) => isArm(p) && p.part.startsWith(prefix)).map((p) => (arm ? 1 : -1) * (p.x * FWD.z - p.z * FWD.x + Z_BEFORE * FWD.x)));
+          excess = Math.max(excess, reach - (room[arm] - ARM_CLEAR));
+        }
+      }
+    }
+  }
+  ok(excess < 0.002, `interpolated arm lookup at fractional leans and tilts: at most ${cm(excess)} cm past its 2 cm clearance`);
+  ok(outer && tilt, "no neighbour leaves the outer arm out; a tilt never untucks the arms leanPose already brings in");
+
+  for (const n of [2, 3, 4]) {
+    const places = placesFor(n);
+    const rooms = roomsFor(places);
+    for (const bar of [40, 75]) {
+      let near = { d: Infinity, who: "", at: "" };
+      let barGap = Infinity;
+      let standGap = Infinity;
+      for (let moving = 0; moving < n; moving++) {
+        const p = places[moving];
+        const pass = planPass(bar, 0, p.slot, Z_BEFORE + p.depth, barHeight(bar), 0, rooms[moving]);
+        const st: FigureState = { pose: "pass", lean: bar, side: 0, room: rooms[moving] };
+        const cur = targetFor({ ...st, pose: "lean" }, 0, 0, 1.3);
+        for (let f = 0; f <= Math.ceil((pass.time + 0.7) * 60); f++) {
+          const t = f / 60;
+          advance(cur, st, t, t, 1.3, pass, 1 / 60);
+          const contact = touching(cur, p.slot, p.depth, barHeight(bar), 0);
+          barGap = Math.min(barGap, -contact.bar);
+          standGap = Math.min(standGap, -contact.stand);
+          const poses = places.map((q, i) => points(i === moving ? cur : targetFor({ ...st, pose: "lean", room: rooms[i] }, t, t, i * 1.7), q.slot, q.depth));
+          // Only compare the moving figure with the waiting neighbours here.
+          for (let i = 0; i < n; i++) {
+            if (i === moving) continue;
+            for (const [a, b] of [[moving, i], [i, moving]]) {
+              const gap = armGap(poses[a], poses[b]);
+              if (gap.d < near.d) near = { ...gap, at: `${moving + 1} passing, ${t.toFixed(2)} s` };
+            }
+          }
+        }
+      }
+      const msg = `${n} players, under ${bar}° beside a leaning neighbour, every frame: ${cm(near.d)} cm (${near.who}, ${near.at})`;
+      if (n === 2) ok(near.d >= 0.01, msg);
+      else console.log("info", msg, "; grazing accepted");
+      ok(barGap > 0.004 && standGap > 0.01, `${n} players, neighbour tucks under ${bar}° still clear the bar (${cm(barGap)} cm) and stands (${cm(standGap)} cm)`);
+    }
+    for (const pose of ["idle", "pass", "fail", "fall"] as const) {
+      let near = { d: Infinity, who: "", at: "" };
+      let floor = Infinity;
+      for (let f = 0; f <= 30; f++) {
+        const t = f / 10;
+        rig.root.rotation.y = FACE + (pose === "fall" ? fallTurn(t) : 0);
+        const poses = places.map((p, i) => points(targetFor({ pose, lean: 75, side: 0, room: rooms[i] }, pose === "pass" ? t + 1.2 : t, t, i * 1.7), p.slot, p.depth));
+        const gap = rowGap(poses, places);
+        if (pose === "fall") for (const pts of poses) for (const p of pts) floor = Math.min(floor, p.y);
+        if (gap.d < near.d) near = { ...gap, at: `${t.toFixed(1)} s` };
+      }
+      rig.root.rotation.y = FACE;
+      const msg = `${n} players in ${pose}: nearest arm ${cm(near.d)} cm (${near.who}, ${near.at})`;
+      if (n === 2) ok(near.d >= 0.01, msg);
+      else console.log("info", msg, "; grazing accepted");
+      if (pose === "fall") ok(floor > -0.04, `${n} players falling with neighbour tucks: no point more than ${cm(Math.max(0, -floor))} cm into the floor`);
+    }
+  }
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

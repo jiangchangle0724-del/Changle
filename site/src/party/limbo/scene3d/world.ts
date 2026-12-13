@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
-import { BAR_R, FACE, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, FALL_LAND_S, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Parts, type Pass, type Rig, type Wardrobe } from "./figure";
+import { BAR_R, FACE, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, FALL_LAND_S, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Parts, type Pass, type Rig, type Wardrobe } from "./figure";
 
 /**
  * The limbo stage in 3D: two stands with a peg for every bar, the striped bar glowing in the game's
@@ -338,9 +338,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
   let tagScale = 1;
   const reslot = () => {
     const live = figures.filter((f) => !f.leaving);
-    placesFor(live.length).forEach((p, i) => {
+    const places = placesFor(live.length);
+    places.forEach((p, i) => {
       live[i].slot = p.slot;
       live[i].depth = p.depth;
+      const row = places.filter((other) => other.depth === p.depth);
+      const at = row.indexOf(p);
+      live[i].state.room = [at ? (p.slot - row[at - 1].slot) * FWD.z / 2 : Infinity, at + 1 < row.length ? (row[at + 1].slot - p.slot) * FWD.z / 2 : Infinity];
     });
   };
 
@@ -707,7 +711,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       const was = f.state.pose;
       // (someone still on the way under the bar finishes that first: the next bar can come up the moment they're through)
       if (was === "pass" && st.pose !== "pass" && under(f, t)) return;
-      f.state = st;
+      f.state = { ...st, room: f.state.room };
       if (st.pose === was) return;
       f.since = t;
       f.landed = false;
@@ -724,7 +728,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
         // under the bar as it is now (the next one may already be asked for: no shallower than that),
         // tilted with it if it slants; a bar someone knocked off its pegs is no bar to get under
         const y = barGroup.position.y;
-        f.pass = fallen ? null : planPass(Math.max(st.lean, barAngle), st.side || barSide, f.slot, Z_BEFORE + f.depth, y, slant(y));
+        f.pass = fallen ? null : planPass(Math.max(st.lean, barAngle), st.side || barSide, f.slot, Z_BEFORE + f.depth, y, slant(y), f.state.room);
         litAt = t;
         tmp.set(f.slot, barY, 0);
         burst(tmp, gel, 22, 1.7, 0.7);

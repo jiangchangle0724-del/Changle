@@ -17,7 +17,7 @@ import * as THREE from "three";
 export type FigurePose = "idle" | "lean" | "pass" | "fail" | "fall";
 
 /** What the game wants of this figure: the pose, and for a lean, how far back and to which side (degrees). */
-export type FigureState = { pose: FigurePose; lean: number; side: number };
+export type FigureState = { pose: FigurePose; lean: number; side: number; room?: ArmRoom };
 
 /** The materials every figure shares (skin, trousers and hair, shoes) and its own (the shirt, in its colour). */
 export type Wardrobe = { skin: THREE.Material; dark: THREE.Material; shoe: THREE.Material; shirt: THREE.Material };
@@ -142,6 +142,91 @@ export function standing(): Joints {
 
 /** How far the arms are brought in along the body (0 out, 1 all the way in): both, or the left and the right. */
 export type Tuck = number | readonly [number, number];
+export type ArmRoom = readonly [number, number];
+const OPEN_ROOM: ArmRoom = [Infinity, Infinity];
+export const ARM_CLEAR = 0.02;
+
+// Whole degrees of lean, quarter tucks, and 5° tilt slices. Measuring the drawn arms once
+// also accounts for the sideways movement of the chest when tilted. Reach is projected
+// onto the figures' own sideways axis, perpendicular to FACE; walking forward then
+// leaves their room unchanged (world x would change throughout a pass).
+const TILT_STEP = 5;
+const TILT_COUNT = 37;
+let armReach: Float32Array | null = null;
+const reachIndex = (tilt: number, deg: number, tuck: number, arm: number) => (((tilt * 91 + deg) * 5 + tuck) * 2 + arm);
+function measuredArms() {
+  if (armReach) return armReach;
+  const table = new Float32Array(TILT_COUNT * 91 * 5 * 2);
+  const g = gaugeRig();
+  for (let s = 0; s < TILT_COUNT; s++) {
+    for (let d = 0; d <= 90; d++) {
+      for (let k = 0; k <= 4; k++) {
+        applyJoints(g.rig, leaning(d, s * TILT_STEP - 90, 0, k / 4), 1);
+        g.rig.root.position.set(0, 0, 0);
+        g.rig.root.updateMatrixWorld(true);
+        for (const arm of [0, 1] as const) {
+          let reach = -Infinity;
+          for (const { mesh, at } of g.parts) {
+            if (mesh.parent !== g.rig.shoulders[arm] && mesh.parent !== g.rig.elbows[arm]) continue;
+            const e = mesh.matrixWorld.elements;
+            for (let p = 0; p < at.length; p += 3) {
+              const x = e[0] * at[p] + e[4] * at[p + 1] + e[8] * at[p + 2] + e[12];
+              const z = e[2] * at[p] + e[6] * at[p + 1] + e[10] * at[p + 2] + e[14];
+              const across = x * FWD.z - z * FWD.x;
+              reach = Math.max(reach, arm ? across : -across);
+            }
+          }
+          table[reachIndex(s, d, k, arm)] = reach;
+        }
+      }
+    }
+  }
+  armReach = table;
+  return table;
+}
+
+/** The least tuck that fits each arm on its own side of the row's midlines; no geometry work per frame. */
+export function tuckFor(deg: number, side: number, room: ArmRoom = OPEN_ROOM): [number, number] {
+  const d = Math.max(0, Math.min(90, deg));
+  const s = (Math.max(-90, Math.min(90, side)) + 90) / TILT_STEP;
+  const di = Math.min(89, Math.floor(d));
+  const si = Math.min(TILT_COUNT - 2, Math.floor(s));
+  const lying = Math.min(1, Math.abs(side) / 20) * (d / 90) ** 2 * 0.85;
+  if (room[0] === Infinity && room[1] === Infinity) return [lying, lying];
+  const table = measuredArms();
+  const reach = (k: number, arm: number) => {
+    const at = (tilt: number) => {
+      const a = table[reachIndex(tilt, di, k, arm)];
+      return a + (table[reachIndex(tilt, di + 1, k, arm)] - a) * (d - di);
+    };
+    return at(si) + (at(si + 1) - at(si)) * (s - si);
+  };
+  return [0, 1].map((arm) => {
+    if (room[arm] === Infinity) return lying;
+    // A millimetre covers interpolation between tilt slices. The quadratic envelope
+    // below bounds the curved arm sweep between quarter tucks, rather than cutting
+    // across it with a chord that could leave a hand past the midline.
+    const limit = room[arm] - ARM_CLEAR - 0.001;
+    let prev = reach(0, arm);
+    if (prev <= limit) return lying;
+    for (let k = 1; k <= 4; k++) {
+      const next = reach(k, arm);
+      if (next <= limit) {
+        const a = Math.max(lying, (k - 1) / 4);
+        const b = Math.max(lying, k / 4);
+        // The arm is <0.6 m from its shoulder; its two rotation rates total
+        // <1.4 radians per tuck, bounding the second derivative by 1.5 m.
+        const curve = 0.75 * (b - a) ** 2;
+        const slope = next - prev + curve;
+        const u = 2 * (prev - limit) / (Math.sqrt(slope * slope + 4 * curve * (prev - limit)) - slope);
+        return Math.min(1, a + (b - a) * u);
+      }
+      prev = next;
+    }
+    // In a crowded row even a fully tucked arm may cross the midline. Keep it in.
+    return 1;
+  }) as [number, number];
+}
 
 /**
  * The limbo pose: leaning back `deg` degrees, tilted `side` degrees to the right (negative: left).
@@ -412,7 +497,7 @@ export type Pass = { lean: number; side: number; drop: number; tuck: [number, nu
  * enough out that the head is past the bar before the body straightens up (flat out, the head
  * trails a metre behind the feet).
  */
-export function planPass(lean: number, side: number, x: number, z: number, barY: number, barRz: number): Pass {
+export function planPass(lean: number, side: number, x: number, z: number, barY: number, barRz: number, room: ArmRoom = OPEN_ROOM): Pass {
   const fit = (deg: number, drop: number, tuck: Tuck) => against(leaning(deg, side, drop, tuck), x, z, barY, barRz);
   /** how much of the body is not a finger clear of the bar (a hair's breadth doesn't count) */
   const over = (deg: number, drop: number, tuck: Tuck) => fit(deg, drop, tuck).over + CLEAR - 1e-5;
@@ -434,7 +519,8 @@ export function planPass(lean: number, side: number, x: number, z: number, barY:
   // is lower on one side, and arms reach a long way along it)
   const wide = backTo(0);
   const both = wide > from + 4 && (wide > 90 || backTo(1) < wide - 1) ? 1 : 0;
-  const tuck: [number, number] = [both, both];
+  const neighbour = tuckFor(Math.min(90, wide), side, room);
+  const tuck: [number, number] = [Math.max(both, neighbour[0]), Math.max(both, neighbour[1])];
   // and the arm next to a stand comes in as far as it takes to go by it (no further: arms out is the pose)
   const inner = POLE_X - POLE_R - STAND_CLEAR;
   for (const i of [0, 1] as const) {
@@ -483,7 +569,7 @@ export function slantFor(side: number, barY: number, reach: number) {
 export function targetFor(st: FigureState, since: number, t: number, phase: number, pass?: Pass | null): Joints {
   switch (st.pose) {
     case "lean": {
-      const j = leaning(st.lean, st.side);
+      const j = leaning(st.lean, st.side, 0, tuckFor(st.lean, st.side, st.room));
       j.z = Z_BEFORE;
       // a shuffle on the spot while leaning: the weight goes from foot to foot
       const w = Math.sin(t * 2.6 + phase) * Math.min(1, st.lean / 30);
@@ -493,7 +579,7 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       return j;
     }
     case "pass": {
-      const p = pass ?? { lean: st.lean, side: st.side, drop: 0, tuck: 0, far: Z_AFTER, time: PASS_S };
+      const p = pass ?? { lean: st.lean, side: st.side, drop: 0, tuck: tuckFor(st.lean, st.side, st.room), far: Z_AFTER, time: PASS_S };
       // under and through: still leaning while moving forward, then up with a cheer
       if (since < p.time) {
         const j = leaning(p.lean, p.side, p.drop, p.tuck);
@@ -507,7 +593,7 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
         j.knee[1] -= Math.max(0, -step) * 1.2;
         return j;
       }
-      const j = cheering();
+      const j = crowdedArms(cheering(), st.room, true);
       const u = since - p.time;
       // (out from under a deep lean is a long way out: once up, a step back to the line the others stand on)
       j.z = Z_AFTER + (p.far - Z_AFTER) * (1 - easeInOut(clamp01((u - 0.35) / 0.7)));
@@ -521,13 +607,13 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
     case "fail": {
       // the bar catches the chest: a jolt forward, a stumble back, down on the floor
       if (since < 0.14) {
-        const j = leaning(st.lean, st.side);
+        const j = leaning(st.lean, st.side, 0, tuckFor(st.lean, st.side, st.room));
         j.z = Z_BEFORE;
         j.chestX += 14 * RAD * easeOut(clamp01(since / 0.14));
         return j;
       }
       const u = clamp01((since - 0.14) / 0.6);
-      const j = mix(leaning(Math.max(12, st.lean * 0.5), 0), sitting(), easeInOut(u));
+      const j = mix(leaning(Math.max(12, st.lean * 0.5), 0, 0, tuckFor(Math.max(12, st.lean * 0.5), 0, st.room)), crowdedArms(sitting(), st.room), easeInOut(u));
       j.z = Z_BEFORE + (Z_FALLEN - Z_BEFORE) * easeOut(u);
       if (since > 0.74) {
         // sitting there: a slow sag, a shake of the head
@@ -559,7 +645,7 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
  * there is none, the feet slip out from under and the back hits the floor (`fallLegs` has the legs).
  */
 function falling(st: FigureState, since: number, phase: number): Joints {
-  const from = leaning(st.lean, st.side);
+  const from = leaning(st.lean, st.side, 0, tuckFor(st.lean, st.side, st.room));
   from.z = Z_BEFORE;
   const wheel = clamp01(since / FALL_TEETER_S);
   // (forward and up, one after the other, the body tipping on)
@@ -567,7 +653,7 @@ function falling(st: FigureState, since: number, phase: number): Joints {
   from.shoulderZ = [from.shoulderZ[0] * (1 - 0.5 * wheel), from.shoulderZ[1] * (1 - 0.5 * wheel)];
   from.elbow = [-8 * RAD, -8 * RAD];
   from.chestX -= 5 * RAD * wheel;
-  if (since < FALL_TEETER_S) return from;
+  if (since < FALL_TEETER_S) return fallArms(from, st.room);
   const u = clamp01((since - FALL_TEETER_S) / FALL_DROP_S);
   // slow off the mark and fast into the floor
   const j = mix(from, onBack(), u * u);
@@ -580,6 +666,26 @@ function falling(st: FigureState, since: number, phase: number): Joints {
     j.elbow[1] -= Math.max(0, Math.sin(s * 1.7 + phase)) * 10 * RAD;
   }
   fallLegs(j, since);
+  return fallArms(j, st.room);
+}
+
+/** The flung-out arm also comes in beside a neighbour; the outer arm keeps the fall's gesture. */
+function fallArms(j: Joints, room: ArmRoom = OPEN_ROOM) {
+  const tuck = tuckFor(90, 0, room);
+  for (const arm of [0, 1] as const) {
+    if (room[arm] === Infinity) continue;
+    const out = (82 * (1 - tuck[arm]) + 12 * tuck[arm]) * RAD;
+    j.shoulderZ[arm] = (arm ? 1 : -1) * Math.min(Math.abs(j.shoulderZ[arm]), out);
+  }
+  return j;
+}
+
+/** Sitting and cheering also graze in tight rows: inner arms in, with the cheering hands still up. */
+function crowdedArms(j: Joints, room: ArmRoom = OPEN_ROOM, up = false) {
+  const tuck = tuckFor(0, 0, room);
+  for (const arm of [0, 1] as const) {
+    if (room[arm] !== Infinity && tuck[arm] === 1) j.shoulderZ[arm] = (arm ? 1 : -1) * (up ? 168 : 12) * RAD;
+  }
   return j;
 }
 
