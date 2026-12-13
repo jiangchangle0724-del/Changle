@@ -12,7 +12,7 @@ const words: XhsWords = {
   pickup: (places) => places ? places + "自取" : "可以自取",
   delivery: "可以送货",
   post: "可以邮寄",
-  find: (shop) => `在温村好物 Van Finds 搜「${shop}」就能下单`,
+  find: (_shop, address) => `浏览器打开 ${address} 就能下单`,
   and: "、",
   ways: "；",
   city: {
@@ -29,7 +29,7 @@ const words: XhsWords = {
 };
 
 const input: XhsInput = {
-  shop: "小田", kind: "farm", title: "冬日蔬菜", line: "周末采摘。",
+  shop: "小田", address: "changle.ca/tuan/s/xiaotian", kind: "farm", title: "冬日蔬菜", line: "周末采摘。",
   goods: [{ name: "菠菜", price: "$2.00/lb" }], when: "截单：周五 20:00",
   pickup: ["北温东门 123 Lonsdale", "列治文 超市门口"], delivery: ["Burnaby 南区"], posts: true,
 };
@@ -57,7 +57,7 @@ describe("xhsPost", () => {
         "周末采摘。",
         "这次开团：冬日蔬菜\n菠菜 $2.00/lb",
         "截单：周五 20:00\n怎么拿：North Vancouver、Richmond自取；可以送货；可以邮寄",
-        "在温村好物 Van Finds 搜「小田」就能下单",
+        "浏览器打开 changle.ca/tuan/s/xiaotian 就能下单",
         "#Fresh #Farm #GroupBuy #NorthVancouver #Richmond #Burnaby #Vancouver #VanFinds",
       ].join("\n\n"),
     });
@@ -80,7 +80,7 @@ describe("xhsPost", () => {
     expect(other.title).toBe("农场｜小田");
     expect(other.body.startsWith("怎么拿：可以自取；可以送货；可以邮寄\n\n")).toBe(true);
     const empty = xhsPost({ ...shop, goods: [], pickup: [], delivery: [], posts: false, line: "", when: null }, words);
-    expect(empty.body).toBe(words.find(input.shop) + "\n\n#Fresh #Farm #Vancouver #VanFinds");
+    expect(empty.body).toBe(words.find(input.shop, input.address) + "\n\n#Fresh #Farm #Vancouver #VanFinds");
   });
 
   it("lists six goods, counting the rest, then drops goods before shortening the line", () => {
@@ -99,12 +99,14 @@ describe("xhsPost", () => {
     expect(post.body.split("\n").at(-1)).toBe("#GroupBuy #NorthVancouver #WestVancouver #PortCoquitlam #PortMoody #NewWestminster #Vancouver #VanFinds");
   });
 
-  it("keeps links, contact details, pickup names and addresses out of both fields", () => {
+  it("keeps links, contact details, pickup names and addresses out of both fields: only the shop's own address, once, as words", () => {
     const post = xhsPost({
       ...input, shop: "小田 changle.ca", title: "冬日蔬菜 https://example.org",
       line: "周末采摘。604-555-0123", goods: [{ name: "菠菜 shop@example.com", price: "$2" }],
       pickup: ["温哥华西区 下单后发具体门牌"],
     }, words);
-    expect(post.title + post.body).not.toMatch(/http|changle\.ca|example|555|温哥华西区|具体门牌/i);
+    const text = (post.title + post.body).replace("浏览器打开 changle.ca/tuan/s/xiaotian 就能下单", "");
+    expect(post.body).toContain("浏览器打开 changle.ca/tuan/s/xiaotian 就能下单");
+    expect(text).not.toMatch(/http|changle\.ca|example|555|温哥华西区|具体门牌/i);
   });
 });
