@@ -352,22 +352,38 @@ function photoProblem(e: unknown): string {
   return t(code === "limit" ? "editPhotoLimit" : code === "network" ? "netDown" : code === "big" ? "editPhotoBig" : code === "signin" || code === "down" ? "signInStale" : "editPhotoErr");
 }
 
-/** Pictures in a row (a shop's album, ShopEdit.tsx; a good's other pictures): each to take out, and one more from the phone, sent at once. */
+/**
+ * Pictures in a row (a shop's album, ShopEdit.tsx; a good's other pictures): each to take out, and
+ * more from the phone, several picked at once (Steve, 2026-12-13), sent one after another, each in
+ * the row as it's in. More picked than there's room for: as many as fit, and it says so.
+ */
 export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string; photos: string[]; max: number; name: string; onChange: (photos: string[]) => void }) {
-  const [busy, setBusy] = useState(false);
+  /** which picture of how many is being sent, or null */
+  const [sending, setSending] = useState<{ n: number; of: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  async function add(file: File | undefined) {
-    if (!file) return;
-    setBusy(true);
+  async function add(files: File[]) {
+    if (!files.length) return;
+    const room = Math.max(0, max - photos.length);
+    const taken = files.slice(0, room);
     setProblem(null);
-    try {
-      const id = await sendPhoto(slug, file);
-      if (!photos.includes(id)) onChange([...photos, id].slice(0, max));
-    } catch (e) {
-      setProblem(photoProblem(e));
+    let now = photos;
+    for (const [at, file] of taken.entries()) {
+      setSending({ n: at + 1, of: taken.length });
+      try {
+        const id = await sendPhoto(slug, file);
+        if (!now.includes(id)) {
+          now = [...now, id].slice(0, max);
+          onChange(now);
+        }
+      } catch (e) {
+        setProblem(photoProblem(e));
+        break;
+      }
     }
-    setBusy(false);
+    setSending(null);
+    if (files.length > taken.length) setProblem((said) => said ?? t("lookGalleryTooMany", { max, n: files.length - taken.length }));
   }
+  const busy = sending !== null;
   return (
     <>
       <ul class="album">
@@ -385,16 +401,17 @@ export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string
               <input
                 type="file"
                 accept="image/*"
+                multiple
                 name={name}
                 disabled={busy}
                 onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
+                  const files = [...(event.currentTarget.files ?? [])];
                   event.currentTarget.value = "";
-                  void add(file);
+                  void add(files);
                 }}
               />
               <IconPlus />
-              {t(busy ? "editPhotoBusy" : "lookGalleryAdd")}
+              {sending ? (sending.of > 1 ? t("lookGallerySending", { n: sending.n, of: sending.of }) : t("editPhotoBusy")) : t("lookGalleryAdd")}
             </label>
           </li>
         )}

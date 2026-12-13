@@ -1642,3 +1642,36 @@ test("grams priced per 100 g keep their step and minimum after saving", async ({
   await fits(page, "grams in the item sheet");
   await info.attach("grams-editor", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
 });
+
+test("a shop's album: several photos picked at once go in one after another; more than there's room for, as many as fit, and it says so", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  // (each its own: a color drawn on the phone)
+  const picture = async (color: string) => ({
+    name: `${color.slice(1)}.png`,
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      await page.evaluate((fill) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 600;
+        canvas.height = 400;
+        const pen = canvas.getContext("2d")!;
+        pen.fillStyle = fill;
+        pen.fillRect(0, 0, 600, 400);
+        return canvas.toDataURL("image/png").split(",")[1];
+      }, color),
+      "base64",
+    ),
+  });
+  await page.goto(`/tuan/my/s/${slug}`);
+  const add = page.locator('input[name="gallery-photo"]');
+  await expect(add).toHaveAttribute("multiple", "");
+  await add.setInputFiles([await picture("#c33"), await picture("#3c3"), await picture("#33c")]);
+  await expect(page.locator(".album-pic")).toHaveCount(3);
+  const more = [];
+  for (const color of ["#cc3", "#c3c", "#3cc", "#933", "#393", "#339", "#993", "#939"]) more.push(await picture(color));
+  await add.setInputFiles(more);
+  await expect(page.locator(".album-pic")).toHaveCount(9);
+  await expect(page.getByText("最多 9 张，多选的 2 张没有加。")).toBeVisible();
+  await fits(page, "a shop's album, full");
+});

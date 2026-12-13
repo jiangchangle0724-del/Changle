@@ -15,6 +15,11 @@ describe("集点卡", () => {
     for (const off of [null, undefined, ""]) expect(readStampTerms(off)).toBeNull();
     for (const bad of [{ ...TERMS, need: 1 }, { ...TERMS, need: 21 }, { ...TERMS, need: 2.5 }, { ...TERMS, off: 0 }, { ...TERMS, min: 500 }, { ...TERMS, min: -1 }, { ...TERMS, off: "5" }, "on", [TERMS]]) expect(readStampTerms(bad)).toBe("bad");
     expect(stampTermsIn(JSON.stringify(TERMS))).toEqual(TERMS);
+    // an order counting only from so much goods: kept where it's asked for, and none for any
+    expect(readStampTerms({ ...TERMS, each: 2000 })).toEqual({ ...TERMS, each: 2000 });
+    expect(readStampTerms({ ...TERMS, each: 0 })).toEqual(TERMS);
+    for (const each of [-1, 2.5, "20"]) expect(readStampTerms({ ...TERMS, each })).toBe("bad");
+    expect(stampTermsIn(JSON.stringify({ ...TERMS, each: 2000 }))).toEqual({ ...TERMS, each: 2000 });
     for (const kept of ["", "{", JSON.stringify({ ...TERMS, off: 0 }), null]) expect(stampTermsIn(kept)).toBeNull();
   });
 

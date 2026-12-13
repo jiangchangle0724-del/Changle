@@ -11,6 +11,7 @@ import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
+import { can } from "../../engine/helpers";
 import { hereFirst, waitingHere } from "../../engine/here";
 import type { Step } from "../../engine/timeline";
 import { lineAmount, MILLI } from "../../engine/money";
@@ -88,7 +89,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [answering, setAnswering] = useState<string | null>(null);
   const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
   // 订单批量操作: picking orders to move together, and those picked
-  const [bulk, setBulk] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
@@ -276,8 +277,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const now = Date.now() + skew.current;
   const { offer, summary } = page;
   const state = offerState(offer, now);
-  // 店员账号 (src/engine/helpers.ts): a helper works on the orders; what runs the group buy isn't theirs
-  const helper = page.role === "helper";
+  const handle = can(page.rights, "handle");
+  const cancel = can(page.rights, "cancel");
+  const goods = can(page.rights, "goods");
+  const numbers = can(page.rights, "numbers");
+  const bulk = handle && choosing;
   const link = `${location.origin}${BASE}/t/${offer.id}`;
   const standing = page.orders.filter((order) => order.status !== "cancelled");
   const count: Record<Filter, number> = {
@@ -301,19 +305,20 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       post={wayOf(page, order.how, order.ruleId) === "post"}
       repeat={page.repeats[order.code] ?? 0}
       joined={order.invitedBy ? (page.orders.find((one) => one.code === order.invitedBy)?.name ?? null) : null}
-      note={page.notes[phoneKey(order.phone)] ?? null}
+      note={can(page.rights, "customers") ? (page.notes[phoneKey(order.phone)] ?? null) : null}
       issue={page.issues[order.code] ?? null}
-      onIssue={helper ? undefined : () => setAnswering(order.code)}
+      onIssue={cancel ? () => setAnswering(order.code) : undefined}
       onSteps={() => setTimeline(order.code)}
       brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
+      handle={handle}
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
       onConfirm={() => void act(order, { do: "confirm" })}
       onPaid={() => void act(order, { do: "paid", on: order.paidAt === null })}
       onPicked={() => void act(order, { do: "picked", on: order.pickedAt === null })}
       onWeigh={() => setWeighing(order.code)}
-      onCancel={helper ? undefined : () => setCancelling(order.code)}
+      onCancel={cancel ? () => setCancelling(order.code) : undefined}
       came={came.has(order.code)}
       here={waitingHere(order, now) ? { at: order.hereAt ?? now, note: order.hereNote ?? "" } : null}
       now={now}
@@ -392,7 +397,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       <section class="hero hero-offer">
         <p class="shop-name">{page.shop.name}</p>
         <h1>{store ? t("shopGoods") : offer.title}</h1>
-        {helper && <p class="hint">{t("helperHome")}</p>}
+        {handle && page.rights.length === 1 && <p class="hint">{t("helperHome")}</p>}
         <p class={`state ${state === "open" ? "state-open" : "state-shut"}`}>
           <IconClock />
           {store ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
@@ -403,7 +408,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         {/* a shop still waiting for the owner: its group buys aren't there for buyers yet, so there's no link to give */}
         {page.shop.status === "pending" && <p class="hint">{t("applyPendingOffer")}</p>}
         {/* the one thing to do while it isn't taking orders (yet, or again) */}
-        {helper ? null : state === "soon" ? (
+        {!goods ? null : state === "soon" ? (
           <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => setOpening(true)}>
             <IconOpen />
             {t("opensNowButton")}
@@ -436,38 +441,38 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t(store ? "storeView" : "viewPublic")}</span>
             </a>
           )}
-          {standing.length > 0 && (
+          {handle && standing.length > 0 && (
             <button type="button" class="act" onClick={() => setPicking("")}>
               <IconScan />
               <span>{t("pickButton")}</span>
             </button>
           )}
-          {!helper && shared && !offer.arrived && !store && (
+          {goods && shared && !offer.arrived && !store && (
             <button type="button" class="act" onClick={() => setArriving(true)}>
               <IconBox />
               <span>{t("arrivedButton")}</span>
             </button>
           )}
           {/* (one put up ahead can be taken back the same way) */}
-          {!helper && (state === "open" || state === "soon") && (
+          {goods && (state === "open" || state === "soon") && (
             <button type="button" class="act" disabled={busy !== null} onClick={() => void closeNow()}>
               <IconLock />
               <span>{t(store ? "storePause" : "closeNow")}</span>
             </button>
           )}
-          {!helper && (
+          {goods && (
             <a class="act" href={`${BASE}/my/t/${offer.id}/edit`}>
               <IconEdit />
               <span>{t(store ? "storeEdit" : "editChange")}</span>
             </a>
           )}
-          {!helper && !store && (
+          {goods && !store && (
             <a class="act" href={`${BASE}/my/new/${page.shop.slug}?from=${offer.id}`}>
               <IconAgain />
               <span>{t("editAgain")}</span>
             </a>
           )}
-          {!helper && (
+          {numbers && (
             <button type="button" class="act" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
               <IconDownload />
               <span>{t("csvButton")}</span>
@@ -481,12 +486,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         <ArrivedNote line={t("arrivedSaid", { when: whenText(offer.arrived.at) })} note={offer.arrived.note}>
           <div class="row">
             <CopyButton text={arrivedText(page, link)} label={t("arrivedCopy")} />
-            {!helper && (
+            {goods && (
               <button type="button" class="btn btn-quiet btn-sm" onClick={() => setArriving(true)}>
                 {t("arrivedEdit")}
               </button>
             )}
-            {!helper && (
+            {goods && (
               <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void arrive({ do: "unarrived" })}>
                 {t("arrivedUndo")}
               </button>
@@ -559,7 +564,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               ))}
           </div>
           {/* 订单批量操作: pick orders to confirm, mark paid or hand over together */}
-          {standing.length > 1 && (
+          {handle && standing.length > 1 && (
             <div class="row-between bulk-bar">
               {bulk ? (
                 <>
@@ -567,7 +572,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                     {t(chosen.size ? "bulkNone" : "bulkAll")}
                   </button>
                   <button type="button" class="link-btn" onClick={() => {
-                    setBulk(false);
+                    setChoosing(false);
                     setChosen(new Set());
                   }}>
                     {t("bulkDone")}
@@ -582,7 +587,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                       {t("reconTile")}
                     </a>
                   )}
-                  <button type="button" class="link-btn" onClick={() => setBulk(true)}>
+                  <button type="button" class="link-btn" onClick={() => setChoosing(true)}>
                     {t("bulkStart")}
                   </button>
                 </>
@@ -748,7 +753,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       <p class="foot">{t("footMoney")}</p>
 
-      {weighingOrder && (
+      {handle && weighingOrder && (
         <Weigh
           order={weighingOrder}
           busy={busy !== null}
@@ -759,7 +764,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         />
       )}
 
-      {trackingOrder && (
+      {handle && trackingOrder && (
         <Track
           order={trackingOrder}
           busy={busy !== null}
@@ -775,9 +780,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
 
-      {answeringOrder && answeringIssue && <IssueAnswerSheet order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
+      {cancel && answeringOrder && answeringIssue && <IssueAnswerSheet order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
 
-      {cancellingOrder && (
+      {cancel && cancellingOrder && (
         <Sheet
           title={t("cancelOrderAsk", { name: cancellingOrder.name })}
           onClose={() => setCancelling(null)}
@@ -804,7 +809,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </Sheet>
       )}
 
-      {opening && offer.opensAt != null && (
+      {goods && opening && offer.opensAt != null && (
         <Sheet
           title={t("opensNowAsk")}
           onClose={() => setOpening(false)}
@@ -823,7 +828,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </Sheet>
       )}
       {/* (a shop's own goods: the shop's poster, its goods on it and a code to its page) */}
-      {sendOn && shared && !store && (
+      {goods && sendOn && shared && !store && (
         <Sheet title={t("sendOnTitle")} onClose={() => setSendOn(false)}>
           <div class="stack">
             <p class="hint">{t("sendOnLine")}</p>
@@ -851,7 +856,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
       {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: offerParts(page, link) }} onClose={() => setXhs(false)} />}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
-      {picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
+      {handle && picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
       {/* 订单批量操作: how many picked, and what to do with them together */}
       {tab === "orders" && bulk && chosen.size > 0 && (
         <div class="dock bulk-dock">
@@ -867,17 +872,17 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           </button>
         </div>
       )}
-      {arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
-      {elsewhere && (
+      {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
+      {numbers && elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>
           <p>{t("csvWeChat")}</p>
         </Sheet>
       )}
       <Toast
         text={toast}
-        action={see && see.text === toast ? t("dingSee") : undo !== null && undo === toast ? t("undoButton") : undefined}
+        action={see && see.text === toast ? t("dingSee") : goods && undo !== null && undo === toast ? t("undoButton") : undefined}
         onAction={() => {
-          if (undo !== null && undo === toast) {
+          if (goods && undo !== null && undo === toast) {
             setToast(null);
             setUndo(null);
             void turn("open");
@@ -1048,6 +1053,7 @@ function OrderCard({
   onSteps,
   pick,
   notice,
+  handle,
   onTrack,
   busy,
   onConfirm,
@@ -1072,7 +1078,7 @@ function OrderCard({
   note: CustomerNote | null;
   /** 订单有问题: the problem its buyer raised, or null; and opening the sheet that answers it */
   issue: Issue | null;
-  /** 订单有问题: to answer its problem (none: 店员账号, a helper reads it only) */
+  /** 订单有问题: only with the right to cancel and refund. */
   onIssue?: () => void;
   /** 订单动态: opening its timeline */
   onSteps: () => void;
@@ -1080,13 +1086,13 @@ function OrderCard({
   pick: { on: boolean; set: (on: boolean) => void } | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
   notice: string | null;
+  handle: boolean;
   onTrack: () => void;
   busy: boolean;
   onConfirm: () => void;
   onPaid: () => void;
   onPicked: () => void;
   onWeigh: () => void;
-  /** (none: 店员账号, cancelling isn't a helper's) */
   onCancel?: () => void;
   /** it came in while the page was open (ringed until it's confirmed) */
   came: boolean;
@@ -1215,29 +1221,38 @@ function OrderCard({
 
       {!gone && (
         <div class="row">
-          {order.status === "new" && (
-            <button type="button" class="btn btn-primary btn-sm" disabled={busy} onClick={onConfirm}>
-              {t("confirm")}
-            </button>
-          )}
-          <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.paidAt !== null} disabled={busy} onClick={onPaid}>
-            {order.paidAt !== null && <IconCheck size={18} />}
-            {t("statPaid")}
-          </button>
-          <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.pickedAt !== null} disabled={busy} onClick={onPicked}>
-            {order.pickedAt !== null && <IconCheck size={18} />}
-            {t(post ? "statSent" : "statPicked")}
-          </button>
-          {order.how === "delivery" && (
-            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
-              {t(order.track ? "trackButton" : "trackAdd")}
-            </button>
-          )}
-          {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
-          {byWeight && (
-            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
-              {t("weigh")}
-            </button>
+          {handle ? (
+            <>
+              {order.status === "new" && (
+                <button type="button" class="btn btn-primary btn-sm" disabled={busy} onClick={onConfirm}>
+                  {t("confirm")}
+                </button>
+              )}
+              <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.paidAt !== null} disabled={busy} onClick={onPaid}>
+                {order.paidAt !== null && <IconCheck size={18} />}
+                {t("statPaid")}
+              </button>
+              <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.pickedAt !== null} disabled={busy} onClick={onPicked}>
+                {order.pickedAt !== null && <IconCheck size={18} />}
+                {t(post ? "statSent" : "statPicked")}
+              </button>
+              {order.how === "delivery" && (
+                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
+                  {t(order.track ? "trackButton" : "trackAdd")}
+                </button>
+              )}
+              {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
+              {byWeight && (
+                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
+                  {t("weigh")}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {order.paidAt !== null && <span class="chip chip-good">{t("statPaid")}</span>}
+              {order.pickedAt !== null && <span class="chip chip-good">{t(post ? "statSent" : "statPicked")}</span>}
+            </>
           )}
           {onCancel && (
             <button type="button" class="link-btn danger" disabled={busy} onClick={onCancel}>
