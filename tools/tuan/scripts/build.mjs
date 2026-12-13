@@ -8,6 +8,7 @@
 //   licences.txt                the fonts' licences
 //   assets/media/               the 开店 page's films and their first pictures (src/client/media/)
 //   share/sell.jpg              the 开店 page's picture, for a link to it sent on
+//   demo/                       photos for the example shops
 //   manifest.webmanifest, icons/  what a phone needs to put it on its home screen as an app
 //   sw.js                       the service worker (src/client/sw.js, with this build's files in it)
 // A buyer's phone downloads app and its chunks only: the build stops if any of the merchant's
@@ -19,7 +20,7 @@
 //   node scripts/build.mjs --watch   rebuild on change (plain names, nothing minified)
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 
 const watch = process.argv.includes("--watch");
@@ -36,6 +37,11 @@ for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-
 // the 开店 page's picture for a link sent on (src/server/worker.ts): a plain name, as a card's picture wants
 await mkdir(`${out}/share`, { recursive: true });
 await copyFile("src/client/share/sell.jpg", `${out}/share/sell.jpg`);
+
+await mkdir(`${out}/demo`, { recursive: true });
+for (const file of await readdir("src/client/demo")) {
+  if (file.endsWith(".jpg")) await copyFile(`src/client/demo/${file}`, `${out}/demo/${file}`);
+}
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 await writeFile(`${out}/licences.txt`, `跟一单 · Count Me In: third-party fonts and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
