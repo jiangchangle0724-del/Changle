@@ -25,6 +25,7 @@ import { standing } from "./lines";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
 import { turn } from "./turns";
 import { Invitations, PickFriends, useInvitations } from "./Friends";
+import { enterGoesTo } from "./keys";
 import { justStarted, pickFriends } from "./invites";
 import { Bar, FacePile } from "./parts";
 import type { Person } from "./shape";
@@ -181,6 +182,9 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
   const [currency, setCurrency] = useState("CAD");
   /** a friend picked whose name is already someone's here: said under the friends */
   const [clash, setClash] = useState<"nameTaken" | "full" | null>(null);
+  /** where the keyboard's 下一项 goes: 账本名, then 你的名字, then 还有谁 (which adds with its own form) */
+  const meField = useRef<HTMLInputElement>(null);
+  const elseField = useRef<HTMLInputElement>(null);
 
   const fresh = tidy(next, NAME_MAX);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -237,13 +241,13 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
         <label>
           <span className="field-label">{say(lang, "ledgerName")}</span>
           <span className="field">
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LEDGER_NAME_MAX} placeholder={say(lang, "ledgerNameHint")} enterKeyHint="next" autoComplete="off" />
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LEDGER_NAME_MAX} placeholder={say(lang, "ledgerNameHint")} enterKeyHint="next" onKeyDown={enterGoesTo(() => meField.current)} autoComplete="off" />
           </span>
         </label>
         <label>
           <span className="field-label">{say(lang, "yourName")}</span>
           <span className="field">
-            <input value={me} onChange={(e) => setMe(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "nameHint")} enterKeyHint="next" autoComplete="off" />
+            <input ref={meField} value={me} onChange={(e) => setMe(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "nameHint")} enterKeyHint="next" onKeyDown={enterGoesTo(() => elseField.current)} autoComplete="off" />
           </span>
         </label>
         <div>
@@ -257,7 +261,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
               {say(lang, "whoElse")}
             </label>
             <span className="field">
-              <input id="split-who-else" value={next} onChange={(e) => setNext(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "whoElseHint")} enterKeyHint="done" autoComplete="off" aria-describedby="split-who-else-note" />
+              <input ref={elseField} id="split-who-else" value={next} onChange={(e) => setNext(e.target.value)} maxLength={NAME_MAX} placeholder={say(lang, "whoElseHint")} enterKeyHint="done" autoComplete="off" aria-describedby="split-who-else-note" />
               <Button tone="quiet" size="sm" type="submit" disabled={!fresh || taken || full}>
                 {say(lang, "add")}
               </Button>
