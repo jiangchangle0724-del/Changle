@@ -4337,14 +4337,15 @@ describe("站长 · 增长", () => {
 
     const got = await get<GrowthPage>(path, owner);
     expect(got.status).toBe(200);
-    expect(JSON.stringify(got.data)).not.toMatch(/phone|name|6725550141|王阿姨/);
+    expect(JSON.stringify(got.data)).not.toMatch(/@|email|phone|name|6725550141|王阿姨/);
     const { growth, sources } = got.data;
     expect(growth.by).toBe("week");
     expect(growth.total).toEqual({
       orders: total.orders + 3, sales: total.sales + first.goods * 3, shops: total.shops + 2,
+      applied: total.applied, opened: total.opened + 2, sold: total.sold + 2,
       buyers: total.buyers + 2, newBuyers: total.newBuyers + 2, again: total.again,
     });
-    expect(growth.now).toEqual({ live: now.live + 1, listed: now.listed, sold: now.sold + 2 });
+    expect(growth.now).toEqual({ live: now.live + 1, listed: now.listed, sold: now.sold + 2, waiting: now.waiting });
     for (const [source, count] of [["poster", 2], ["home", 1]] as const) {
       const prior = before.sources.find(row => row.source === source);
       expect(sources).toContainEqual({
@@ -4353,5 +4354,35 @@ describe("站长 · 增长", () => {
     }
     expect(sources.reduce((sum, row) => sum + row.orders, 0)).toBe(growth.total.orders);
     expect((await get<GrowthPage>(path + "?by=month", owner)).data.growth.by).toBe("month");
+  });
+
+  it("counts a shop once when it asks, opens and makes its first sale", async () => {
+    async function thisWeek() {
+      const { data } = await get<GrowthPage>(path, owner);
+      expect(JSON.stringify(data)).not.toMatch(/@|email|小厨房/);
+      return { ...data.growth.periods.at(-1)!, waiting: data.growth.now.waiting };
+    }
+    const { applied, opened, sold, waiting } = await thisWeek();
+    const slug = `ask-${makeCode(rand, 8, true)}`;
+    const merchant = { session: SESSION.asker1, from: "198.51.100.71" };
+    const asking = {
+      slug, name: "小厨房", kind: "kitchen", about: "每周三开团。", contact: "微信 kitchen-1",
+      pay: "e-Transfer: kitchen@example.com", permit: "", note: "", declared: DECLARATION,
+    };
+    expect((await post("/my/apply", asking, merchant)).status).toBe(201);
+    expect(said(await post("/my/apply", asking, merchant))).toBe("ok");
+    expect(await thisWeek()).toMatchObject({ applied: applied + 1, waiting: waiting + 1, opened, sold });
+
+    expect(said(await post(`/admin/applications/${slug}`, { do: "accept" }, owner))).toBe("ok");
+    expect(await thisWeek()).toMatchObject({ applied: applied + 1, waiting, opened: opened + 1, sold });
+
+    const made = await post<Made>(`/my/shops/${slug}/offers`, offerDoc(Date.now() + DAY), merchant);
+    const offer = (await get<OfferPage>(`/offers/${made.data.id}`)).data;
+    const purchase = await post(`/offers/${made.data.id}/orders`, {
+      key: key(), name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: offer.points[0].id,
+      lines: [{ itemId: offer.items[0].id, qty: 1000 }],
+    });
+    expect(purchase.status).toBe(201);
+    expect(await thisWeek()).toMatchObject({ applied: applied + 1, waiting, opened: opened + 1, sold: sold + 1 });
   });
 });

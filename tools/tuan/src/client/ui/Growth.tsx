@@ -87,11 +87,22 @@ function Figures({ by }: { by: GrowthBy }) {
         </div>
       </section>
       <section class="panel">
+        <h2 class="panel-title">{t("growthFunnelTitle")}</h2>
+        <div class="rep-nums">
+          <Stat label="growthApplied" value={current.applied} />
+          <Stat label="growthOpened" value={current.opened} />
+          <Stat label="growthSold" value={current.sold} />
+        </div>
+        <p>{t(by === "week" ? "growthFunnelWeek" : "growthFunnelMonth", { a: total.applied, o: total.opened, s: total.sold })}</p>
+        {now.waiting > 0 && <a class="btn btn-quiet" href={`${BASE}/my`}>{t("growthWaiting", { n: now.waiting })}</a>}
+        <p class="hint">{t("growthFunnelHint")}</p>
+      </section>
+      <section class="panel">
         <h2 class="panel-title">{t("growthShopsTitle")}</h2>
         <div class="rep-nums">
           <Stat label="growthLive" value={now.live} />
           <Stat label="growthListed" value={now.listed} />
-          <Stat label="growthSold" value={now.sold} />
+          <Stat label="growthHaveSold" value={now.sold} />
         </div>
       </section>
       <Sources sources={page.sources} />

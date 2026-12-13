@@ -2138,31 +2138,44 @@ export async function hideReview(db: D1Database, code: string, hidden: boolean):
 /** Whole-tool totals. Find first orders before filtering to the requested dates. */
 export async function growthRowsOf(db: D1Database, since: number, now: number): Promise<GrowthRows & { sources: ReportSource[] }> {
   const midnight = vancouverTime("1970-01-01", 0);
-  const day = (alias: string) => `date((${alias}.created_at - ${midnight}) / 1000, 'unixepoch')`;
+  const day = (column: string) => `date((${column} - ${midnight}) / 1000, 'unixepoch')`;
   const standing = `FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
     WHERE s.status != 'pending' AND o.status != 'cancelled'`;
   const span = `${standing} AND o.created_at BETWEEN ? AND ?`;
   const sums = "COUNT(*) AS orders, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) AS sales";
-  const [days, buyers, shops, current, sources] = await db.batch<Row>([
-    db.prepare(`SELECT ${day("o")} AS day, ${sums} ${span} GROUP BY day`).bind(since, now),
+  const [days, buyers, applied, opened, sold, current, sources] = await db.batch<Row>([
+    db.prepare(`SELECT ${day("o.created_at")} AS day, ${sums} ${span} GROUP BY day`).bind(since, now),
     db.prepare(`WITH firsts AS (
       SELECT o.phone_key, MIN(o.created_at) AS first ${standing} AND o.phone_key != '' GROUP BY o.phone_key
     )
     SELECT DISTINCT d.day, d.phone_key AS key, firsts.first
-    FROM (SELECT ${day("o")} AS day, o.phone_key ${span}) d JOIN firsts USING (phone_key)`).bind(since, now),
-    db.prepare(`SELECT ${day("s")} AS day, COUNT(*) AS shops FROM shops s
-      WHERE s.status != 'pending' AND s.created_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
+    FROM (SELECT ${day("o.created_at")} AS day, o.phone_key ${span}) d JOIN firsts USING (phone_key)`).bind(since, now),
+    db.prepare(`SELECT ${day("s.created_at")} AS day, COUNT(*) AS n
+      FROM shops s JOIN applications a ON a.shop_id = s.id
+      WHERE s.created_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
+    db.prepare(`SELECT ${day("opened_at")} AS day, COUNT(*) AS n FROM (
+      SELECT decided_at AS opened_at FROM applications WHERE state = 'accepted'
+      UNION ALL
+      SELECT s.created_at FROM shops s WHERE s.status != 'pending'
+        AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.shop_id = s.id)
+    ) WHERE opened_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
+    db.prepare(`SELECT ${day("first_order_at")} AS day, COUNT(*) AS n FROM shops
+      WHERE status != 'pending' AND first_order_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
     db.prepare(`SELECT COUNT(*) FILTER (WHERE status = 'live') AS live,
-      COUNT(*) FILTER (WHERE status = 'live' AND listed = 1) AS listed, COUNT(first_order_at) AS sold
+      COUNT(*) FILTER (WHERE status = 'live' AND listed = 1) AS listed, COUNT(first_order_at) AS sold,
+      (SELECT COUNT(*) FROM applications WHERE state = 'waiting') AS waiting
       FROM shops WHERE status != 'pending'`),
     db.prepare(`SELECT o.source, ${sums} ${span} GROUP BY o.source ORDER BY orders DESC, sales DESC`).bind(since, now),
   ]);
+  const daily = (r: Row) => ({ day: text(r.day), n: num(r.n) });
   const counts = current.results[0];
   return {
     days: days.results.map(r => ({ day: text(r.day), orders: num(r.orders), sales: num(r.sales) })),
     buyers: buyers.results.map(r => ({ day: text(r.day), key: text(r.key), first: num(r.first) })),
-    shops: shops.results.map(r => ({ day: text(r.day), shops: num(r.shops) })),
-    now: { live: num(counts.live), listed: num(counts.listed), sold: num(counts.sold) },
+    applied: applied.results.map(daily),
+    opened: opened.results.map(daily),
+    sold: sold.results.map(daily),
+    now: { live: num(counts.live), listed: num(counts.listed), sold: num(counts.sold), waiting: num(counts.waiting) },
     sources: sources.results.map(r => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? r.source as Source : null, orders: num(r.orders), sales: num(r.sales) })),
   };
 }
