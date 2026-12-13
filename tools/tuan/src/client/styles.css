@@ -1883,6 +1883,77 @@ a.shop-name {
     stroke-dashoffset: 0;
   }
 }
+/* 开团三步 (Editor.tsx): where a new group buy stands, its three steps across the top, the one being
+   written lit, those before it ticked, each a tap away */
+.wiz {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wiz-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: calc(var(--tap) + var(--space-6));
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.wiz-n {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text-2);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
+}
+.wiz-word {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wiz-step[aria-current="step"] {
+  color: var(--color-text);
+}
+.wiz-step[aria-current="step"] .wiz-n {
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
+}
+.wiz-step[data-done] .wiz-n {
+  background: var(--color-success);
+  box-shadow: none;
+  color: var(--night);
+}
+/* what's optional while starting one, folded away behind one line */
+.wiz-more summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  color: var(--color-text-2);
+  font-weight: 800;
+  cursor: pointer;
+}
+.wiz-more[open] summary {
+  color: var(--color-text);
+}
+
 /* 卖出第一单 (Cheer.tsx): the placed order's tick, big, over the good news */
 .cheer {
   display: grid;
