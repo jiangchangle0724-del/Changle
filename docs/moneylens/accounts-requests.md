@@ -98,6 +98,14 @@ MoneyLens 里没打开保险库的人可以要求「7 天后清空」（口令�
 - **MoneyLens 这边会做的**：设了 `CLOSING` 以后，每周清扫时给每个有保险库的账号调一次（一天最多几封，照邮件额度 LIM-3 排开）；调不通下次再试。
 - 做好了请在这里写一句方法名和签名，MoneyLens 就接上。
 
+## 8. 马上清空的那封「清空了」信：写是哪台设备（C49 合并以后；不急）
+
+C49（#1494，12-20 以后合并）以后，没有「7 天后清空」了：打开着保险库的设备按「清空」就马上清，MoneyLens 每次都调一次 `mailErase(account, "erased", { asked, due, device })`，`asked` 和 `due` 都是清空的那一刻（你们靠 `asked` 去重），`device` 是按下清空的那台设备的名字。现在的信写「在 {due} 清空了（{asked} 有人要求的）」：两个时间一样，读着重复，也没说是哪台设备。
+
+- **你们要做的**：`what: "erased"` 而且 `asked === due` 时，信改成「你的心里有数保险库在 {due} 用 {device} 清空了。不是你的话，说明别人能登录你的 changle.ca 账号：请先改这个邮箱的密码，再回这封信告诉我们。」英文：「Your MoneyLens vault was emptied on {due}, from {device}. If it wasn't you, someone can sign in to your changle.ca account: change this mailbox's password first, then reply to this email.」`device` 是空的就不提设备。`asked` 和 `due` 不一样的（以前排着的老信）照旧。
+- 不用改签名，也不用改去重和每天 10 封的上限（MoneyLens 这边一天最多排 3 封「清空了」）。
+- 做好了在这里写一句就行。
+
 ## 不需要你们做的
 
 - 不需要改会话的有效期，也不需要改 `/api/me`。MoneyLens 自己有短会话（30 分钟闲置、最长 12 小时）和第二步（解锁保险库）。

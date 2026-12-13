@@ -496,6 +496,30 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
   );
 }
 
+// Keep the 新店 window in step with Home.tsx.
+const NEW_SHOP_DAYS = 30;
+const DAY = 24 * 60 * 60 * 1000;
+
+function Boost({ shop, now, onShare }: { shop: MyShop; now: number; onShare: () => void }) {
+  const left = shop.since + NEW_SHOP_DAYS * DAY - now;
+  if (left <= 0) return null;
+  return (
+    <div class="boost">
+      <span class="boost-tag">{t("boostTag")}</span>
+      <span class="boost-line">{shop.listed ? t("boostListed", { n: Math.ceil(left / DAY) }) : t("boostUnlisted")}</span>
+      {shop.listed ? (
+        <button type="button" class="btn btn-quiet btn-sm" onClick={onShare}>
+          {t("boostShare")}
+        </button>
+      ) : (
+        <a class="btn btn-quiet btn-sm" href={`${BASE}/my/s/${shop.slug}`}>
+          {t("boostOpen")}
+        </a>
+      )}
+    </div>
+  );
+}
+
 function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void; onCheer: () => void }) {
   const [poster, setPoster] = useState(false);
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
@@ -520,6 +544,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         {chip && <span class="chip chip-bad">{t(chip)}</span>}
       </div>
       {asked && <Asked application={asked} email={email} />}
+      {shop.status === "live" && shop.role === "full" && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {shop.status === "live" && <FirstSteps shop={shop} onShare={() => setPoster(true)} />}
       {shop.status !== "pending" && <PulseCard pulse={shop.pulse} />}
       {declined ? null : shop.offers.length === 0 ? (

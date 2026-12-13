@@ -40,7 +40,7 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
 
 /**
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
- * "where the money went" (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
+ * income or spending lists (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
  */
 export function Ledger({ vault, account, card = null, share = null, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: SharePick | null; all?: () => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();

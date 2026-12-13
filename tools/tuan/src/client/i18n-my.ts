@@ -908,6 +908,11 @@ export const MY_STRINGS = {
   firstSellLine: { zh: "开团，或者把商品放进店里", en: "Open a group buy, or put goods in your shop" },
   firstOrder: { zh: "接到第一单", en: "Take a first order" },
   firstOrderLine: { zh: "把海报或链接发到群里", en: "Send its QR card or link to your groups" },
+  boostTag: { zh: "新店", en: "New" },
+  boostListed: { zh: "首页上挂着「新店」，还有 {n} 天", en: "Marked New on the home page for {n} more days" },
+  boostShare: { zh: "发海报", en: "Share poster" },
+  boostUnlisted: { zh: "没上首页，顾客看不到「新店」", en: "Not on the home page, so buyers don't see New" },
+  boostOpen: { zh: "去打开", en: "Turn it on" },
   firstDone: { zh: "（做好了）", en: "(done)" },
   posterScanShop: { zh: "长按识别二维码，逛逛我的小店", en: "Scan the code to visit the shop" },
 } as const;
