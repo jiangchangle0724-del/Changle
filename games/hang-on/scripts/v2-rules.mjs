@@ -1,6 +1,13 @@
 // Hang On 2.0（v2: true）关卡验收规则（ho-G2，契约见 CONTRACTS.md「v2 验收契约」）。
 // 只管 level.v2 === true 的关；第 1 条平移与机关查重对老关之间只出警告、不判红，v2 关跟所有关比超标即红。
 
+import { build } from 'esbuild';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { availableParallelism, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
+
 export const V2_LIMITS = {
   surfaceCell: 40,
   maxShift: 240,
@@ -903,4 +910,114 @@ export function evaluateV2ProbeResult(level, probeReport) {
   }
 
   return errors;
+}
+
+/** Queue whole probes, never attempts: early stopping and far/first/wins stay serial. */
+export async function probeV2Levels(levels, {
+  coopTries = V2_LIMITS.coopCounterProbeTries,
+  soloTries = V2_LIMITS.soloProbeTries,
+  soloMaxWins = V2_LIMITS.soloProbeMaxWins,
+  countAllSolo = false,
+  seconds = 60,
+  threads = Number(process.env.HANG_ON_LEVELS_THREADS ?? availableParallelism()),
+  log = () => {},
+  signal,
+} = {}) {
+  if (!Number.isInteger(threads) || threads < 1) throw new Error('HANG_ON_LEVELS_THREADS must be a positive integer');
+  signal?.throwIfAborted();
+  if (!levels.length) return [];
+  const temporary = await mkdtemp(join(tmpdir(), 'hang-on-v2-levels-'));
+  const workers = [];
+  const cancel = () => { for (const worker of workers) void worker.terminate(); };
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    const bundle = join(temporary, 'physics.mjs');
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    await build({
+      stdin: {
+        contents: "export {createSim} from './src/physics/world'; export {CFG} from './src/physics/config'; export {forPlayers} from './src/physics/level';",
+        resolveDir: root,
+      },
+      bundle: true, platform: 'node', format: 'esm', outfile: bundle, logLevel: 'silent',
+    });
+    const { forPlayers } = await import(pathToFileURL(bundle).href);
+    signal?.throwIfAborted();
+    const jobs = [];
+    const reports = levels.map((level) => {
+      const [minP, maxP] = level.players ?? [1, 1];
+      const laid = { ...forPlayers(level, minP) };
+      // Same fixed layout lists as probe.mjs; keep per-player variants out of attempt().
+      for (const key of ['rects', 'ropes', 'seesaws', 'crates', 'boulders', 'fading', 'springs', 'hazards', 'movers', 'spinners', 'plates', 'gates', 'vents', 'lifts', 'keys', 'lanterns', 'lamps', 'dark', 'zerog', 'levers', 'pendulums', 'winds']) {
+        if (laid[key]) laid[key] = laid[key].map(({ players, ...item }) => item);
+      }
+      const report = { id: level.id, soloMash: null, gatesOpenSolo: null, fourPlayerPair: null, errors: [] };
+      const enqueue = (kind, task, save) => jobs.push({ kind, task: { level: laid, goal: laid.goal, seconds, ...task }, save });
+      if (maxP === 1 && v2TierOf(level) >= 2) {
+        enqueue('v2 solo', {
+          wholeLevel: true, players: 1, tries: soloTries,
+          stopWins: countAllSolo ? soloTries + 1 : soloMaxWins + 1,
+          key: `${level.id}|v2solo|1`,
+        }, (res) => { report.soloMash = { ...res, tries: soloTries }; });
+      }
+      const cps = laid.checkpoints ?? [];
+      const starts = [{ ...laid.spawn, spread: 44 }, ...cps.map((c) => ({ ...c, spread: 30 }))];
+      for (const [field, kind, players, key] of [
+        ['gatesOpenSolo', 'v2 gates-open 1P', 1, 'v2open1'],
+        ['fourPlayerPair', 'v2 4P->2P', 2, 'v2pair2'],
+      ]) {
+        if (minP < (players === 1 ? 2 : 4)) continue;
+        const sections = new Array(starts.length);
+        report[field] = { tries: coopTries, sections };
+        starts.forEach((start, section) => enqueue(kind, {
+          section, start, spread: start.spread, targets: cps.slice(section),
+          players, tries: coopTries, stopWins: 1, openAllGates: true,
+          ...(players === 2 ? { v2PairChain: true } : {}),
+          key: `${level.id}|${key}|${section}`,
+        }, (res) => { sections[section] = { index: section, ...res }; }));
+      }
+      return report;
+    });
+    log(`\nv2 levels probe (${levels.length} levels, ${threads} threads)`);
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(threads, jobs.length) }, async () => {
+      const worker = new Worker(new URL('./probe.mjs', import.meta.url), { workerData: { bundle: pathToFileURL(bundle).href } });
+      workers.push(worker);
+      // Listen from construction, including startup/import errors between jobs.
+      let rejectJob;
+      let failure;
+      const broke = (error) => { failure = error; rejectJob?.(error); };
+      worker.on('error', broke);
+      worker.on('exit', (code) => broke(new Error(`worker exited before completing its probes (code ${code})`)));
+      while (next < jobs.length) {
+        const { kind, task, save } = jobs[next++];
+        try {
+          const result = await new Promise((resolveJob, reject) => {
+            rejectJob = reject;
+            if (failure) return reject(failure);
+            worker.once('message', resolveJob);
+            worker.postMessage({ ...task, from: 0, to: task.tries });
+          });
+          save(result);
+        } catch (error) {
+          throw new Error(`${task.level.id}: ${kind}${task.section === undefined ? '' : ` S${task.section + 1}`} probe failed: ${error.message}`, { cause: error });
+        } finally {
+          rejectJob = undefined;
+          worker.removeAllListeners('message');
+        }
+      }
+    }));
+    // Workers may finish in any order; reports, errors and output follow the input order.
+    reports.forEach((report, index) => {
+      report.errors = evaluateV2ProbeResult(levels[index], report);
+      if (report.soloMash) log(`  ${report.id} (v2 solo): ${report.soloMash.wins}/${report.soloMash.tries} random clears`);
+      for (const [field, kind] of [['gatesOpenSolo', 'v2 gates-open 1P'], ['fourPlayerPair', 'v2 4P->2P']]) {
+        if (report[field]) log(`  ${report.id} (${kind}): ${report[field].sections.map((s) => `S${s.index + 1}=${s.wins}/${report[field].tries}`).join(', ')}`);
+      }
+    });
+    return reports;
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+    await Promise.all(workers.map((worker) => worker.terminate()));
+    await rm(temporary, { recursive: true, force: true });
+  }
 }

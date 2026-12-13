@@ -3,20 +3,75 @@ import { CFG } from '../src/physics/config';
 import { forPlayers } from '../src/physics/level';
 import { runReplay } from '../src/physics/replay';
 import { createSim } from '../src/physics/world';
+import { constants, runInThisContext } from 'node:vm';
 const probeModuleUrl = new URL('./probe.mjs', import.meta.url).href;
-const { probeV2WithPhysics } = await import(/* @vite-ignore */ probeModuleUrl);
-import {
+// Load the CLI as native ESM: Vitest's VM wrapper cannot evaluate its shebang on Windows.
+const nativeImport = (url) => runInThisContext(`import(${JSON.stringify(url)})`, {
+  importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+});
+const { probeV2WithPhysics } = await nativeImport(probeModuleUrl);
+const rulesModuleUrl = new URL('./v2-rules.mjs', import.meta.url).href;
+const {
   auditAllLevelSimilarities,
   checkV2CheckpointsAndDeaths,
   checkV2Replay,
   checkV2SafeGround,
   checkV2TrueObstacles,
   compareLevelPair,
+  probeV2Levels,
   validateV2StaticRules,
-} from './v2-rules.mjs';
+} = await nativeImport(rulesModuleUrl);
 
 const physics = { createSim, runReplay, CFG, forPlayers };
 const dt = 1 / 60;
+
+test('v2 workers match serial probe counts, first/far, verdicts and ordered messages', async () => {
+  const flat = {
+    w: 1200, h: 600, deathY: 680, stamina: false,
+    spawn: { x: 90, y: 372 }, goal: { x: 150, y: 280, w: 900, h: 120 },
+    rects: [{ x: 0, y: 400, w: 1100, h: 24, kind: 'ground' }],
+  };
+  const levels = [
+    baseV2Level({ ...flat, id: 'parallel-solo', players: [1, 1] }),
+    baseV2Level({ ...flat, id: 'parallel-pair', players: [2, 2], checkpoints: [{ x: 450, y: 372 }],
+      gates: [{ x: 130, y: 150, w: 24, h: 250, move: { x: 0, y: -400 }, plates: [] }],
+    }),
+    baseV2Level({ id: 'parallel-four', players: [4, 4] }),
+    baseV2Level({ ...flat, id: 'parallel-four-clears', players: [4, 4] }),
+    baseV2Level({ ...flat, id: 'parallel-skip', players: [1, 1], tier: 0 }),
+  ];
+  for (const countAllSolo of [false, true]) {
+    const options = { coopTries: 12, soloTries: 12, soloMaxWins: 2, seconds: 0.5, countAllSolo };
+    const serial = [];
+    for (const level of levels) serial.push(await probeV2WithPhysics(physics, level, options));
+    const oneLog = [], parallelLog = [];
+    const one = await probeV2Levels(levels, { ...options, threads: 1, log: (line) => oneLog.push(line) });
+    const parallel = await probeV2Levels(levels, { ...options, threads: 3, log: (line) => parallelLog.push(line) });
+    expect(one).toEqual(serial);
+    expect(parallel).toEqual(serial);
+    expect(parallelLog.slice(1)).toEqual(oneLog.slice(1));
+    expect(serial[0].soloMash.wins).toBeGreaterThan(2);
+    expect(serial[2].fourPlayerPair.sections[0].wins).toBe(0);
+    expect(serial[3].errors.length).toBeGreaterThan(0);
+  }
+});
+
+test('v2 worker failure identifies the level and probe and closes the pool', async () => {
+  const level = baseV2Level({ id: 'broken-worker-level', players: [1, 1], rects: null });
+  await expect(probeV2Levels([level], { threads: 2, soloTries: 1, seconds: 0.1 }))
+    .rejects.toThrow(/broken-worker-level: v2 solo probe failed:/);
+});
+
+test('v2 workers can be cancelled when earlier level validation fails', async () => {
+  const abort = new AbortController();
+  const pending = probeV2Levels([baseV2Level()], { threads: 2, signal: abort.signal });
+  const timer = setTimeout(() => abort.abort(), 500);
+  try {
+    await expect(pending).rejects.toThrow();
+  } finally {
+    clearTimeout(timer);
+  }
+});
 
 function padInput(f, ax, ay, gl, gr, act) {
   const out = {
