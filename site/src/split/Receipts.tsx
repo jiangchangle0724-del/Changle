@@ -11,7 +11,7 @@
  * and the second's row says so.
  */
 import { ReceiptText, X } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { useRates } from "../tools/fx";
 import { Button } from "../ui/Button";
@@ -28,6 +28,7 @@ import { TROUBLE_WORD } from "./photos";
 import { newId } from "./store";
 import { dropPhoto, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, saidOf, twinsOf, type Said, type Twin } from "./twins";
+import { doneLeaves } from "./keys";
 import { say, type Word } from "./words";
 
 /** As many receipts as one go takes (a day's reading has room for 30), and how many go and are read together. */
@@ -266,8 +267,3 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
     </div>
   );
 }
-
-/** Enter (the keyboard's 完成) puts the keyboard away; not while an input method is still putting a word together. */
-const doneLeaves = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
-};
