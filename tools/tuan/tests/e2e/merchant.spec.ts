@@ -1932,11 +1932,19 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
   await page.getByRole("link", { name: "看全站增长" }).click();
   await expect(page.getByRole("heading", { name: "站长 · 增长" })).toBeVisible();
   await expect(page.locator(".rep-total")).toHaveText(/^[1-9]\d*$/);
-  await expect(page.getByText("这 12 周")).toBeVisible();
+  await expect(page.getByText("这 12 周", { exact: true })).toBeVisible();
   await expect(page.getByText("订单从哪来", { exact: true })).toBeVisible();
   await expect(page.getByText("扫海报", { exact: true })).toBeVisible();
+  const funnel = page.locator("section.panel").filter({ has: page.getByRole("heading", { name: "开店", exact: true }) });
+  for (const label of ["申请", "开了店", "卖出第一单"]) {
+    await expect(funnel.getByText(label, { exact: true })).toBeVisible();
+  }
+  await expect(funnel.getByText(/^这 12 周：申请 \d+ 家，开了 \d+ 家，卖出第一单 \d+ 家$/)).toBeVisible();
   await fits(page, "owner growth by week");
+  await funnel.evaluate(panel => panel.scrollIntoView({ block: "center" }));
+  await test.info().attach("开店", { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
   await page.getByRole("button", { name: "按月" }).click();
-  await expect(page.getByText("这 12 个月")).toBeVisible();
+  await expect(page.getByText("这 12 个月", { exact: true })).toBeVisible();
+  await expect(funnel.getByText(/^这 12 个月：申请/)).toBeVisible();
   await fits(page, "owner growth by month");
 });
