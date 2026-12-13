@@ -388,9 +388,10 @@ export interface StampGuard {
   since: number;
   earned: number;
 }
-/** A number's orders at a shop that count toward its card: in their hands, from the day the card started. (`shop`, `key`, `stamp`: where the statement binds them; the shop's row is `s`.) */
+/** A number's orders at a shop that count toward its card: in their hands, from the day the card started, and from the goods it asks of an order (its `each`: what the goods came to, less deals and what was given back, delivery aside). (`shop`, `key`, `stamp`: where the statement binds them; the shop's row is `s`.) */
 const STAMPS_OF = (shop: string, key: string, _stamp: string) =>
-  `(SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = ${shop} AND o.phone_key = ${key} AND o.status != 'cancelled' AND o.picked_at IS NOT NULL AND o.created_at >= s.stamps_since) AS stamps`;
+  `(SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = ${shop} AND o.phone_key = ${key} AND o.status != 'cancelled' AND o.picked_at IS NOT NULL AND o.created_at >= s.stamps_since
+      AND MAX(0, COALESCE(o.final, o.goods + o.fee) - o.fee - o.off - o.refunded) >= COALESCE(json_extract(s.stamps, '$.each'), 0)) AS stamps`;
 /** …and its coupons used, on orders that stand (one aside: `except`). */
 const STAMPS_USED = (shop: string, key: string, stamp: string, except = "''") =>
   `(SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = ${shop} AND o.phone_key = ${key} AND o.status != 'cancelled' AND o.deal_code = ${stamp} AND o.code != ${except} AND o.created_at >= s.stamps_since) AS used`;

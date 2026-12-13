@@ -2000,6 +2000,24 @@ describe("集点卡", () => {
   const cards = async (held: { code: string; tail: string }[]) => (await post<MinePage>("/orders/mine", { orders: held })).data.stamps;
   const handOver = async (code: string) => expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
 
+
+  it("a card may ask so much of an order: one under it isn't counted, one at it is (its goods, less its deals, delivery aside)", async () => {
+    const at = await start();
+    const each = { ...TERMS, each: 2000 };
+    expect((await card(at, each)).data.stamps).toEqual(each);
+    expect(said(await card(at, { ...TERMS, each: -1 }))).toBe("400 stamps");
+    // $8.80 of millet: in her hands, and not counted; $38.00 of rice: counted
+    const small = (await place(at, [["黄小米", 1000]], { phone: "604-555-0171" })).data.order.code;
+    const big = (await place(at, [["五常大米", 1000]], { phone: "604-555-0171" })).data.order.code;
+    const held = [{ code: small, tail: "0171" }, { code: big, tail: "0171" }];
+    await handOver(small);
+    expect(await cards(held)).toMatchObject([{ have: 0, rewards: 0, each: 2000 }]);
+    await handOver(big);
+    expect(await cards(held)).toMatchObject([{ have: 1, rewards: 0 }]);
+    // with none asked of an order, both count
+    await card(at, TERMS);
+    expect(await cards(held)).toMatchObject([{ have: 0, rewards: 1 }]);
+  });
   it("a shop's card: set by its people (terms that hold), on its pages; a number's handed-over orders since it started earn a coupon, used once at checkout by a phone that holds one of its orders", async () => {
     const at = await start();
     // an order handed over before the card started counts for nothing

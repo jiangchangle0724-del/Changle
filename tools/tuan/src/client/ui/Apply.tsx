@@ -189,7 +189,11 @@ export function Asked({ application, email }: { application: Application; email:
 
 type Who = { state: "loading" } | { state: "out"; stale: boolean } | { state: "in"; home: MyHome } | { state: "trouble" };
 
-/** /tuan/my/apply: the asking, a step at a time; or, for an account that has asked or has a shop, what to do instead. */
+/**
+ * /tuan/my/apply: signed in first (Steve, 2026-12-13: an account, and its profile, before the
+ * asking; an address with no account signs up right there, SignIn.tsx), then the asking, a step at
+ * a time; or, for an account that has asked or has a shop, what to do instead.
+ */
 export function ApplyPage() {
   useLang();
   useTitle(t("applyTitle"));
@@ -241,7 +245,18 @@ export function ApplyPage() {
     if (asked) return <Flow key="change" start={asked} again={asked.state === "returned"} email={home.me.email} signedIn stale={false} onIn={load} />;
     if (home.shops.length > 0) return <Elsewhere words="applyHave" />;
   }
-  return <Flow key="new" email={who.state === "in" ? who.home.me.email : null} signedIn={who.state === "in"} stale={who.state === "out" && who.stale} onIn={load} />;
+  if (who.state === "out")
+    return (
+      <Frame>
+        <div class="apply-step">
+          <h1 class="apply-title">{t("applySignInFirst")}</h1>
+          <p class="apply-line">{t("applySignInFirstLine")}</p>
+          {who.stale && <p class="problem">{t("signInStale")}</p>}
+          <SignInForm onIn={() => void load()} />
+        </div>
+      </Frame>
+    );
+  return <Flow key="new" email={who.home.me.email} signedIn stale={false} onIn={load} />;
 }
 
 /** The page around a step: back, how far along, the language. */
