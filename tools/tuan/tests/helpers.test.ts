@@ -1,12 +1,19 @@
 // 店员账号 (src/engine/helpers.ts): the rules alone. No database, no network.
 import { describe, expect, it } from "vitest";
-import { HELPERS_MAX, helperMay, helperShut } from "../src/engine/helpers";
+import { HELPERS_MAX, readRights, rightForMove, helperShut } from "../src/engine/helpers";
 import { readEmail } from "../src/engine/shop";
 
 describe("a shop's helpers", () => {
-  it("may confirm an order, mark it paid and handed over, weigh it and give its tracking number; nothing else", () => {
-    for (const move of ["confirm", "paid", "picked", "weigh", "track"]) expect(helperMay(move)).toBe(true);
-    for (const move of ["cancel", "refund", "", undefined, null, 1, { do: "confirm" }]) expect(helperMay(move)).toBe(false);
+  it("keeps known rights once in order, including an empty selection", () => {
+    expect(readRights(["people", "unknown", "goods", "people", "handle"])).toEqual(["handle", "goods", "people"]);
+    expect(readRights([])).toEqual([]);
+    for (const bad of ["handle", null, undefined, {}, ["handle", 1], [null]]) expect(readRights(bad)).toBeNull();
+  });
+
+  it("separates handling orders from cancelling and rejects unknown moves", () => {
+    for (const move of ["confirm", "paid", "picked", "weigh", "track"]) expect(rightForMove(move)).toBe("handle");
+    expect(rightForMove("cancel")).toBe("cancel");
+    for (const move of ["refund", "", "toString"]) expect(rightForMove(move)).toBeNull();
   });
 
   it("are added by an account's email, as accounts keep it", () => {

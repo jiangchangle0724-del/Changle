@@ -2,7 +2,7 @@
 // from migrations/). The rooms server it asks about sign-ins is a stand-in (tests/rooms/worker.ts).
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { STAMP_CODE } from "../src/engine/stamps";
-import { HELPERS_MAX } from "../src/engine/helpers";
+import { CLERK, HELPERS_MAX, MANAGER } from "../src/engine/helpers";
 import { membersOf } from "../src/server/store";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
@@ -4144,6 +4144,7 @@ describe("店员账号 (a shop's helpers)", () => {
   const help = { session: SESSION.helper };
   const HELPER = "helper@example.com";
   const helpers = (at: Started, what: "add" | "remove", email: unknown, sent: Sent = lead) => post<HelpersPage>(`/my/shops/${at.slug}/helpers`, { do: what, email }, sent);
+  const setRights = (at: Started, email: string, rights: unknown, sent: Sent = lead) => post<HelpersPage>(`/my/shops/${at.slug}/helpers`, { do: "rights", email, rights }, sent);
   const shopId = async (at: Started) => (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!.id;
   const mails = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/mails")).json()) as Notice[];
 
@@ -4152,7 +4153,7 @@ describe("店员账号 (a shop's helpers)", () => {
     expect((await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers).toEqual([]);
     const added = await helpers(at, "add", "  Helper@Example.com ");
     expect(added.status).toBe(200);
-    expect(added.data.helpers).toEqual([{ email: HELPER, addedAt: expect.any(Number) }]);
+    expect(added.data.helpers).toEqual([{ email: HELPER, addedAt: expect.any(Number), rights: ["handle"] }]);
     // (again: as it was)
     expect((await helpers(at, "add", HELPER)).data.helpers).toEqual(added.data.helpers);
     expect((await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers).toEqual(added.data.helpers);
@@ -4171,15 +4172,80 @@ describe("店员账号 (a shop's helpers)", () => {
     // taken out: gone; taking out one that runs the shop does nothing
     const left = await helpers(at, "remove", "h3@example.com");
     expect(left.data.helpers.map((one) => one.email)).toEqual([HELPER, ...Array.from({ length: HELPERS_MAX - 1 }, (_, n) => `h${n + 1}@example.com`).filter((email) => email !== "h3@example.com")]);
-    expect(said(await helpers(at, "remove", "leader@example.com"))).toBe("ok");
+    expect(said(await helpers(at, "remove", "leader@example.com"))).toBe("404 notfound");
     expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).status).toBe(200);
     // the site's owner saving the shop again leaves its helpers; one of them listed there runs it from then on
     const again = { slug: at.slug, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com", "h1@example.com"] };
     expect(said(await post("/admin/shops", again, { session: SESSION.owner }))).toBe("ok");
-    const after = (await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers.map((one) => one.email);
+    const after = (await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers?.map((one) => one.email);
     expect(after).toContain(HELPER);
     expect(after).not.toContain("h1@example.com");
     expect(await membersOf(env.DB, await shopId(at), 10)).toEqual(expect.arrayContaining(["leader@example.com", "h1@example.com"]));
+  });
+
+  it("use their current rights on every request, including a change to orders only", async () => {
+    const at = await start();
+    const shop = `/my/shops/${at.slug}`;
+    const home = async () => (await get<MyHome>("/my", help)).data.shops.find((mine) => mine.slug === at.slug);
+    const rename = () => post<MyShopPage>(shop, { name: "大米新店", kind: "leader", about: "", contact: "", pay: "", permit: "" }, help);
+    const startBuy = () => post<Made>(`${shop}/offers`, offerDoc(Date.now() + DAY), help);
+    const { code } = (await place(at, [["五常大米", 1000]])).data.order;
+
+    expect(said(await helpers(at, "add", HELPER))).toBe("ok");
+    expect(await home()).toMatchObject({ role: "helper", rights: CLERK });
+    expect(said(await setRights(at, HELPER, MANAGER))).toBe("ok");
+    expect(await home()).toMatchObject({ role: "helper", rights: MANAGER });
+    expect((await rename()).data.shop.name).toBe("大米新店");
+    expect((await startBuy()).status).toBe(201);
+
+    expect(said(await setRights(at, HELPER, CLERK))).toBe("ok");
+    expect(said(await rename())).toBe("403 forbidden");
+    expect(said(await startBuy())).toBe("403 forbidden");
+    expect((await move(code, { do: "confirm" }, SESSION.helper)).data.order.status).toBe("confirmed");
+
+    expect(said(await setRights(at, HELPER, []))).toBe("ok");
+    expect((await home())?.rights).toEqual([]);
+    const sheet = await get<MyOfferPage>(`/my/offers/${at.id}`, help);
+    expect(sheet.data).toMatchObject({ rights: [], orders: [{ code, phone: "6045550134" }] });
+    expect(said(await get(`${shop}/payments`, help))).toBe("403 forbidden");
+    expect(said(await move(code, { do: "paid", on: true }, SESSION.helper))).toBe("403 forbidden");
+    expect(said(await post(`/my/offers/${at.id}/orders`, { do: "paid", codes: [code] }, help))).toBe("403 forbidden");
+    expect(said(await move(code, { do: "cancel" }, SESSION.helper))).toBe("403 forbidden");
+
+    expect(said(await setRights(at, HELPER, ["cancel"]))).toBe("ok");
+    expect((await move(code, { do: "cancel" }, SESSION.helper)).data.order.status).toBe("cancelled");
+  });
+
+  it("manage other helpers with people alone, and cannot change accounts that run the shop", async () => {
+    const at = await start();
+    const shop = `/my/shops/${at.slug}`;
+    const panel = `${shop}/helpers`;
+    const other = "helper2@example.com";
+    expect(said(await post(panel, { do: "add", email: HELPER, rights: ["people"] }, lead))).toBe("ok");
+    expect(said(await get(shop, help))).toBe("403 forbidden");
+    expect(said(await get(panel, help))).toBe("ok");
+    expect(said(await helpers(at, "add", other, help))).toBe("ok");
+    expect(said(await setRights(at, "leader@example.com", [], help))).toBe("404 notfound");
+    expect(said(await setRights(at, "absent@example.com", [], help))).toBe("404 notfound");
+    expect(said(await setRights(at, other, [false], help))).toBe("400 bad");
+    const changed = await setRights(at, other, ["talk", "page", "talk"], help);
+    expect(changed.data.helpers.find((one) => one.email === other)?.rights).toEqual(["page", "talk"]);
+
+    const second = { session: SESSION.helper2 };
+    const settings = await get<MyShopPage>(shop, second);
+    expect(settings.data.shop.slug).toBe(at.slug);
+    expect(settings.data.helpers).toBeUndefined();
+    expect(said(await get(panel, second))).toBe("403 forbidden");
+    expect(said(await setRights(at, HELPER, MANAGER, second))).toBe("403 forbidden");
+    expect(said(await get(`${shop}/reviews`, second))).toBe("ok");
+    expect(said(await get(`${shop}/questions`, second))).toBe("ok");
+    expect(said(await get(`${shop}/report`, second))).toBe("403 forbidden");
+    expect(said(await get(`${shop}/customers`, second))).toBe("403 forbidden");
+    expect(said(await setRights(at, other, ["customers", "numbers"], help))).toBe("ok");
+    expect(said(await get(`${shop}/report`, second))).toBe("ok");
+    expect(said(await get(`${shop}/customers`, second))).toBe("ok");
+    expect(said(await get(`${shop}/gifts`, second))).toBe("ok");
+    expect(said(await get(`${shop}/reviews`, second))).toBe("403 forbidden");
   });
 
   it("see the shop's orders and what waits to be done, and confirm, mark paid and handed over, weigh and give tracking numbers; with their name on what they did", async () => {
@@ -4194,11 +4260,12 @@ describe("店员账号 (a shop's helpers)", () => {
     const shop = home.shops.find((mine) => mine.slug === at.slug)!;
     expect(shop).toMatchObject({ role: "helper", pulse: { days: [], week: { sales: 0, orders: 0 }, todo: { confirm: 3, pay: 3, hand: 3 }, best: [], low: [] }, reviews: { stars: null, count: 0, waiting: 0 }, questions: { count: 0, waiting: 0 } });
     expect(shop.offers).toMatchObject([{ id: at.id, orders: 3, fresh: 3 }]);
-    expect((await get<MyHome>("/my", lead)).data.shops.find((mine) => mine.slug === at.slug)).toMatchObject({ role: "full", pulse: { week: { orders: 3 } } });
+    expect((await get<MyHome>("/my", lead)).data.shops.find((mine) => mine.slug === at.slug)).toMatchObject({ role: "full", rights: MANAGER, pulse: { week: { orders: 3 } } });
     // the group buy's orders, with who ordered
     const sheet = await get<MyOfferPage>(`/my/offers/${at.id}`, help);
     expect(sheet.status).toBe(200);
     expect(sheet.data.role).toBe("helper");
+    expect(sheet.data.rights).toEqual(CLERK);
     expect(sheet.data.orders.map((order) => order.name).sort()).toEqual(["Leo", "李雷", "王小美"]);
     expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).data.role).toBe("full");
     // a helper's moves, one by one and together
