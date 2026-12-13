@@ -118,7 +118,8 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
   };
 }
 
-const written = (draft: Draft): boolean => draft.title.trim() !== "" || draft.note.trim() !== "" || draft.items.length + draft.points.length + draft.rules.length > 0;
+const written = (draft: Draft): boolean => draft.title.trim() !== "" || draft.note.trim() !== "" || draft.items.length + draft.points.length + draft.rules.length > 0 ||
+  !!draft.opens || !!draft.slotsOn || !!draft.deals?.length || draft.roster !== "names";
 /** What this phone kept of a group buy that wasn't sent, if it still looks like one. */
 function kept(slug: string): Draft | null {
   const draft = savedDraft<Draft>(slug);

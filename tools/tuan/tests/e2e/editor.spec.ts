@@ -1598,3 +1598,16 @@ test("开团三步 locks the steps and fields until the save finishes", async ({
   }
   await expect(page).toHaveURL(ID);
 });
+
+test("a roster choice alone survives reloading a new group buy", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await toStep(page, "发布");
+  await page.locator(".wiz-more summary").click();
+  await field(page, "roster").selectOption("anon");
+  await page.reload();
+  await toStep(page, "发布");
+  await page.locator(".wiz-more summary").click();
+  await expect(field(page, "roster")).toHaveValue("anon");
+});
