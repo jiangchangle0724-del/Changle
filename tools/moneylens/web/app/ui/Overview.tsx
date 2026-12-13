@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { shownName } from "../../../src/app/names";
 import { overviewOf, type Share } from "../../../src/app/overview";
-import type { SharePick } from "../../../src/app/transactions";
+import type { LinePick } from "../../../src/app/transactions";
 import type { Rhythm } from "../../../src/core/recurring";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
@@ -25,7 +25,7 @@ const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "ov
  * month shown first (none: the latest), and `chosen`, told each month the person picks: so that coming back from a
  * screen laid over this one (those lines, a review) finds the month they left.
  */
-export function Overview({ vault, at, chosen, back, report, review, spent, locked, gone, signedOut }: { vault: OpenVault; at?: string; chosen?: (month: string) => void; back: () => void; report: () => void; review?: (month: string) => void; spent?: (share: SharePick) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Overview({ vault, at, chosen, back, report, review, spent, locked, gone, signedOut }: { vault: OpenVault; at?: string; chosen?: (month: string) => void; back: () => void; report: () => void; review?: (month: string) => void; spent?: (share: LinePick) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -131,10 +131,19 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           <h2 class="sub">{t("overviewRecurring")}</h2>
           <p class="hint">{t("overviewPattern")}</p>
           {/* (a charge on two lines: its name and what it takes; under them how often and when next, and what a year of it comes to) */}
-          {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
-            <span class="recurring-line"><span class="list-main">{shownName(r.merchant, getLang(), own)}</span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
-            <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t("overviewNext", { day: dayText(r.next, today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
-          </li>)}</ul>}
+          {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => {
+            const words = <>
+              <span class="recurring-line"><span class="list-main">{shownName(r.merchant, getLang(), own)}</span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
+              <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t("overviewNext", { day: dayText(r.next, today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
+            </>;
+            return <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
+              {spent ? <button type="button" class="share-pick income-pick recurring-pick" aria-describedby={"recurring-open-" + c.currency} onClick={() => (pin(), spent({ merchant: r.merchant, currency: c.currency }))}>
+                <span class="income-words">{words}</span>
+                <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+              </button> : words}
+            </li>;
+          })}</ul>}
+          {spent && <span class="sr-only" id={"recurring-open-" + c.currency}>{t("recurringOpenHint")}</span>}
           {c.recurring.length > 0 && <p>{t("overviewYearTotal", { amount: amountText(c.recurringYearly, c.currency) })}</p>}
         </section>
       </section>)}

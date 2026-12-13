@@ -6,7 +6,7 @@ import { WalletArt } from "./art";
 import { listing } from "../../../src/app/devices";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
-import { answerMove, mergeAccounts, sameAccounts, twice, type SharePick } from "../../../src/app/transactions";
+import { answerMove, mergeAccounts, sameAccounts, twice, type LinePick } from "../../../src/app/transactions";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
@@ -30,7 +30,7 @@ import { openRoom } from "./room";
 import { Budgets, type BudgetPosition } from "./Budgets";
 import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
-import { Report } from "./Report";
+import { Report, type ReportPosition } from "./Report";
 import { Dashboard } from "./Dashboard";
 
 type View =
@@ -93,9 +93,15 @@ const depthOf = (state: unknown): number => {
  * (`share`), the month an overview showed (`month`). No amounts, only which.
  */
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const shareIn = (state: unknown): SharePick | null => {
+const shareIn = (state: unknown): LinePick | null => {
   const kept = typeof state === "object" && state !== null ? (state as { share?: unknown }).share : undefined;
   if (typeof kept !== "object" || kept === null) return null;
+  const merchant = (kept as Record<string, unknown>).merchant;
+  if (merchant !== undefined) {
+    const currency = (kept as Record<string, unknown>).currency;
+    return typeof merchant === "string" && merchant.trim().length > 0 && merchant.length <= 200 && typeof currency === "string" && /^[A-Z]{3}$/.test(currency)
+      ? { merchant, currency } : null;
+  }
   const { month, currency, category, kind } = kept as Record<string, unknown>;
   return typeof month === "string" && MONTH.test(month) && typeof currency === "string" && /^[A-Z]{3}$/.test(currency) && (category === null || (typeof category === "string" && category.length <= 100))
     && (kind === undefined || kind === "income")
@@ -104,6 +110,18 @@ const shareIn = (state: unknown): SharePick | null => {
 const monthIn = (state: unknown): string | undefined => {
   const month = typeof state === "object" && state !== null ? (state as { month?: unknown }).month : undefined;
   return typeof month === "string" && MONTH.test(month) ? month : undefined;
+};
+
+/** The report's place, kept on its own history step so Back survives a reloaded ledger too. */
+const reportIn = (state: unknown): ReportPosition | undefined => {
+  const kept = typeof state === "object" && state !== null ? (state as { report?: unknown }).report : undefined;
+  if (typeof kept !== "object" || kept === null) return undefined;
+  const { year, top, left } = kept as Record<string, unknown>;
+  const scroll = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+  if (typeof year !== "string" || !/^\d{4}$/.test(year) || !scroll(top) || typeof left !== "object" || left === null || Array.isArray(left)) return undefined;
+  const positions = Object.entries(left);
+  if (!positions.every(([currency, n]) => /^[A-Z]{3}$/.test(currency) && scroll(n))) return undefined;
+  return { year, top, left: Object.fromEntries(positions) as Record<string, number> };
 };
 
 /** The one way this page asks the server anything. Made once: a new one at every drawing would start the page over each time. */
@@ -158,18 +176,23 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // (or the category of the overview's "where the money went" it was opened from, only its lines; and the month the
   // person chose on the overview, which it shows again when they come back to it from a screen laid over it)
   // (both kept with their step of the history too: `shareIn`, `monthIn`)
-  const [ledgerShare, setLedgerShare] = useState<SharePick | null>(() => laidOf(history.state) === "ledger" ? shareIn(history.state) : null);
+  const [ledgerShare, setLedgerShare] = useState<LinePick | null>(() => laidOf(history.state) === "ledger" ? shareIn(history.state) : null);
   const [overviewMonth, setOverviewMonth] = useState<string | undefined>(() => laidOf(history.state) === "overview" ? monthIn(history.state) : undefined);
   /** The month the overview shows, kept with its step of the history as well. */
   const keepMonth = (month: string): void => {
     setOverviewMonth(month);
     if (laidOf(history.state) === "overview") history.replaceState({ ...(history.state as object), month }, "");
   };
+  const [reportPosition, setReportPosition] = useState<ReportPosition | undefined>(() => reportIn(history.state));
+  const keepReport = (position: ReportPosition): void => {
+    setReportPosition(position);
+    if (laidOf(history.state) === "report") history.replaceState({ ...(history.state as object), report: position }, "");
+  };
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
-  const spent = (share: SharePick): void => moveTo(() => {
+  const spent = (share: LinePick): void => moveTo(() => {
     setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   });
-  const lay = useCallback((what: Laid, kept?: { share?: SharePick; month?: string }) => {
+  const lay = useCallback((what: Laid, kept?: { share?: LinePick; month?: string }) => {
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
     setLaid(what);
   }, []);
@@ -200,6 +223,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
     }
     if (place === "ledger") (setLedgerAccount(null), setLedgerCard(null), setLedgerShare(null));
     if (place === "overview") setOverviewMonth(undefined);
+    if (place === "report") setReportPosition(undefined);
     if (place === "budgets") setBudgetPosition(undefined);
     if (laidOf(history.state)) history.replaceState({ moneylens: place, depth }, "");
     else history.pushState({ moneylens: place, depth: 1 }, "");
@@ -210,6 +234,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
     const moved = (event: PopStateEvent): void => {
       const laid = laidOf(event.state);
       setLaid(laid);
+      if (laid === "report") setReportPosition(reportIn(event.state));
       if (laid === "ledger") setLedgerShare(shareIn(event.state));
       const month = laid === "overview" ? monthIn(event.state) : undefined;
       if (month !== undefined) setOverviewMonth(month);
@@ -261,8 +286,8 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} at={budgetPosition} remember={setBudgetPosition} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => lay("report")} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "report" && view.at === "open" && <Report vault={view.vault} at={reportPosition} remember={keepReport} spent={spent} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => (setReportPosition(undefined), lay("report"))} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} picked={setReviewMonth} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} />}
@@ -413,7 +438,7 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: SharePick) => void }) {
+function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LinePick) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });

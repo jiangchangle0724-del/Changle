@@ -1707,6 +1707,7 @@ label.btn {
   text-underline-offset: var(--space-1);
 }
 .report-month-print { display: none; }
+.report-cell { font-variant-numeric: tabular-nums; }
 /* the category stays in sight as the months scroll by */
 .report-table th:first-child {
   position: sticky;

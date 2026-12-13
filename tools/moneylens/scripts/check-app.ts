@@ -1426,6 +1426,31 @@ try {
   await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).waitFor(); // words that describe, and no advice
   // the table is wider than the phone: it scrolls in its panel (screen() checks the page does not)
   assert.ok(await page.locator(".report-wrap").first().evaluate((el) => el.scrollWidth > el.clientWidth), "the table scrolls inside its panel");
+  // C52: nonzero category cells open that month; sum rows, zero cells and yearly totals stay plain.
+  assert.equal(await yearTable.locator(".report-sums button").count(), 0);
+  assert.equal(await yearTable.locator(".report-zero button, .report-total button").count(), 0);
+  for (const rowName of ["工资", "手续费和利息"]) {
+    const cell = reportRow(rowName).nth(9).locator("button.report-cell");
+    const amount = await cell.innerText();
+    assert.ok((await cell.boundingBox())!.height >= 44);
+    assert.match((await cell.getAttribute("aria-label"))!, /2026年10月/);
+    await cell.press("Enter");
+    await title(page, "流水").waitFor();
+    await only.getByRole("heading").getByText(rowName, { exact: true }).waitFor();
+    await only.getByText("2026年10月", { exact: true }).waitFor();
+    assert.equal(await only.locator(".ledger-only-amount").innerText(), amount);
+    if (rowName === "工资") {
+      assert.equal(await page.evaluate("history.state.share.kind"), "income");
+      await page.reload();
+      await title(page, "流水").waitFor();
+      await only.getByRole("heading").getByText(rowName, { exact: true }).waitFor();
+    }
+    await screen(page, rowName === "工资" ? "report-income-lines" : "report-spending-lines");
+    await page.goBack();
+    await title(page, "年度报告").waitFor();
+    await yearTable.waitFor();
+    assert.equal(await reportYear.inputValue(), "2026");
+  }
   // C34: only a past month with lines opens its review; November is still going, December is ahead.
   const octoberReview = yearTable.getByRole("button", { name: "看 10月的小结", exact: true });
   assert.ok((await octoberReview.boundingBox())!.height >= 44);
@@ -1766,6 +1791,87 @@ try {
   assert.equal(await page.locator("#ledger-account").inputValue(), mapleCard);
   assert.equal(await page.locator("#ledger-account option").filter({ hasText: "Cedar Visa" }).count(), 0);
   await page.goBack();
+  await title(page, "Your vault is open").waitFor();
+
+  // C52 recurring: enter invented charges only after the older fixed-count checks are finished.
+  await place(page, "Transactions");
+  for (const day of ["2025-11-01", "2026-09-01", "2026-10-01", "2026-11-01"]) {
+    await page.getByRole("button", { name: "Enter a line", exact: true }).click();
+    await page.locator("#entry-day").fill(day);
+    await page.locator("#entry-direction").selectOption("out");
+    await page.locator("#entry-amount").fill(day.startsWith("2025") ? "9" : "12");
+    await page.locator("#entry-description").fill("NETFLIX");
+    await page.getByRole("button", { name: "Save this line", exact: true }).click();
+    await page.getByText("Line entered.", { exact: true }).waitFor();
+    await page.getByText("Synced", { exact: true }).waitFor();
+  }
+  await place(page, "Overview");
+  await title(page, "Overview").waitFor();
+  await page.getByLabel("Month", { exact: true }).selectOption("2026-11");
+  const recurringButton = page.locator(".recurring-pick").filter({ hasText: "Netflix" });
+  await recurringButton.waitFor();
+  assert.ok((await recurringButton.boundingBox())!.height >= 44);
+  assert.equal(await recurringButton.locator(".share-go").evaluate((el) => getComputedStyle(el).opacity), "1");
+  assert.ok(await recurringButton.getAttribute("aria-describedby"));
+  assert.match(await page.locator("#" + await recurringButton.getAttribute("aria-describedby")).innerText(), /charges across all months/);
+  await screen(page, "recurring-overview-en");
+  await recurringButton.press("Enter");
+  await title(page, "Transactions").waitFor();
+  await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$45.00");
+  await only.getByText(/4 charges/).waitFor();
+  assert.equal(await page.locator(".line-head").count(), 4);
+  await page.reload();
+  await title(page, "Transactions").waitFor();
+  await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$45.00");
+  await screen(page, "recurring-lines-en");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await only.getByRole("heading", { name: "网飞", exact: true }).waitFor();
+  await only.getByText(/4 笔扣款/).waitFor();
+  await screen(page, "recurring-lines-zh");
+  await page.locator(".line-head").first().click();
+  const merchantNaming = page.locator(".editor .name-line");
+  await merchantNaming.getByLabel("商户名", { exact: true }).fill("编造的影厅");
+  await merchantNaming.getByRole("button", { name: "看看有几笔", exact: true }).click();
+  await merchantNaming.getByRole("button", { name: "就叫这个", exact: true }).click();
+  await only.locator(".ledger-only-amount").filter({ hasText: /^\$0\.00$/ }).waitFor();
+  assert.equal(await page.locator(".line-head").count(), 4, "renaming hid the charges being edited");
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await only.locator(".ledger-only-amount").filter({ hasText: /^\$45\.00$/ }).waitFor();
+  await page.goBack();
+  await title(page, "看板").waitFor();
+  assert.equal(await page.getByLabel("月份", { exact: true }).inputValue(), "2026-11");
+  await page.locator(".recurring-pick").first().click();
+  await title(page, "流水").waitFor();
+  await only.getByRole("button", { name: "看全部流水", exact: true }).click();
+  await page.reload();
+  await title(page, "流水").waitFor();
+  assert.equal(await only.count(), 0);
+  await page.goBack();
+  await title(page, "看板").waitFor();
+  await page.getByRole("button", { name: "年度报告", exact: true }).click();
+  await title(page, "年度报告").waitFor();
+  await page.getByLabel("年份", { exact: true }).selectOption("2025");
+  const olderCell = page.locator("button.report-cell").first();
+  await olderCell.scrollIntoViewIfNeeded();
+  const reportPosition = await page.locator(".report-wrap").first().evaluate((el) => ({ left: el.scrollLeft, top: window.scrollY }));
+  const olderAmount = await olderCell.innerText();
+  await olderCell.click();
+  await title(page, "流水").waitFor();
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), olderAmount);
+  await page.reload();
+  await title(page, "流水").waitFor();
+  await only.getByText("2025年11月", { exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "年度报告").waitFor();
+  await page.locator("button.report-cell").first().waitFor();
+  assert.equal(await page.getByLabel("年份", { exact: true }).inputValue(), "2025");
+  await until(page, `Math.abs(window.scrollY - ${reportPosition.top}) < 2`, "report vertical scroll restored");
+  assert.ok(Math.abs(await page.locator(".report-wrap").first().evaluate((el) => el.scrollLeft) - reportPosition.left) < 2);
+  await screen(page, "report-return-2025");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
 
   // ---- signing out. When the server cannot be told, the page does not say it is done: the session is still there.

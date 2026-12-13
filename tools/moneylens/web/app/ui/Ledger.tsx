@@ -4,7 +4,7 @@
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
-import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type SharePick, type Shown } from "../../../src/app/transactions";
+import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -42,13 +42,13 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
  * income or spending lists (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
  */
-export function Ledger({ vault, account, card = null, share = null, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: SharePick | null; all?: () => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
+export function Ledger({ vault, account, card = null, share = null, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: LinePick | null; all?: () => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
   const [filter, setFilter] = useState<string>(account ?? "");
-  /** one category's spending in a month, the only lines shown, until the person asks for all of them */
-  const [only, setOnly] = useState<SharePick | null>(share);
+  /** A category-month or a merchant, until the person asks for all transactions. */
+  const [only, setOnly] = useState<LinePick | null>(share);
   /** the lines filed elsewhere while only those were shown: they stay in the list (`listed`, `keep`) */
   const [moved, setMoved] = useState<ReadonlySet<string>>(() => new Set());
   /** the name of the account the last one was put into (`AccountTools`), said until the person does something else */
@@ -154,6 +154,7 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
   // (a line filed elsewhere while one category is shown stays where the person is looking)
   const made = (next: Undo): void => {
     if (only && (next.kind === "choice" || next.kind === "learned" || next.kind === "unpaired")) setMoved((was) => new Set(was).add(next.id));
+    if (only && (next.kind === "named" || next.kind === "unnamed")) setMoved((was) => new Set([...was, ...shown.rows.map((r) => r.txn.id)]));
     setUndo(next);
   };
   const did = (outcome: { ok: true } | { ok: false; why: string }): boolean => {
@@ -188,9 +189,9 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {only && <section class="panel ledger-only" aria-labelledby="ledger-only">
-        <h2 class="sub ledger-only-head" id="ledger-only"><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></h2>
+        <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? shownName(only.merchant, getLang(), own) : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
         <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
-        <p class="hint">{t("ledgerShareHint")}</p>
+        <p class="hint">{"merchant" in only && <>{t("ledgerCharges", { n: shown.total })} · </>}{t("ledgerShareHint")}</p>
         <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.())}>{t("ledgerShareAll")}</button>
       </section>}
       <div class="ledger-filters">
@@ -233,7 +234,7 @@ export function Ledger({ vault, account, card = null, share = null, all, back, l
         setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
       <p class="hint" id="ledger-count" role="status">
-        {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "ledgerShareNone" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
+        {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "merchant" in only ? "ledgerMerchantNone" : "ledgerShareNone" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
       </p>
       {!only && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
