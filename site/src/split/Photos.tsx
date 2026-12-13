@@ -178,7 +178,8 @@ export function PhotosSheet({
         )}
       </Sheet>
     <PhotoView ref={viewer} enabled={open} ledger={ledger} files={files} lang={lang} onRemove={onRemove}
-      onReturn={(file) => (tiles.current.get(file) ?? tiles.current.values().next().value)?.focus()} />
+      onReturn={(file) => (tiles.current.get(file) ?? tiles.current.values().next().value)?.focus()}
+      tileOf={(file) => tiles.current.get(file)?.querySelector(".split-thumb")?.getBoundingClientRect() ?? null} />
     </>
   );
 }
