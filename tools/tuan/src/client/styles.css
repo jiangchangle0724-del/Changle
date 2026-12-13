@@ -2583,7 +2583,8 @@ a.shop-name {
   .dock,
   .stepper-new,
   .hero p.placed,
-  .cheer-big {
+  .cheer-big,
+  .pay-pop .tick {
     animation-name: fade;
   }
   .placed-ring {
@@ -6783,6 +6784,18 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .pay-who {
   display: grid;
   gap: var(--space-1);
+}
+/* 对上收款 (Payments.tsx): the ones that agree tick themselves one by one, a fifth of a second apart,
+   then a till rings (ding.tsx) */
+.pay-pop .tick {
+  animation: tick-in var(--dur-emphasis) var(--ease-pop) both;
+  animation-delay: calc(var(--n) * var(--dur-enter));
+}
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
 }
 .pay-match {
   display: flex;

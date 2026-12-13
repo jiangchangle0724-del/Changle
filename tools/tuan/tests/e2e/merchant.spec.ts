@@ -273,6 +273,9 @@ test("收款对账: the bank's emails pasted on the phone are matched to orders 
   // by its code and amount: ticked already; by amount and name: to check, not ticked
   await expect(rows.nth(0)).toContainText("LIN XIAO 付了 $38.00");
   await expect(rows.nth(0).getByRole("checkbox", { name: `标记第 ${lin.seq} 单 小林 已收款` })).toBeChecked();
+  // (对上收款: the ones that agree tick themselves one by one; the ones to check don't)
+  await expect(rows.nth(0).locator(".pay-pop")).toHaveAttribute("style", /--n:\s*0/);
+  await expect(rows.nth(1).locator(".pay-pop")).toHaveCount(0);
   await expect(rows.nth(1).locator(".pay-why")).toHaveText("没写订单号，按金额和名字对上");
   const leoBox = rows.nth(1).getByRole("checkbox", { name: `标记第 ${leo.seq} 单 Leo Chen 已收款` });
   await expect(leoBox).not.toBeChecked();

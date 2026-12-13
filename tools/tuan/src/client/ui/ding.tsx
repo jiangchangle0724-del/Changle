@@ -34,16 +34,20 @@ export function useSoundReady(): void {
 }
 
 /** Two bright notes, rising: what a new order sounds like. Silent until a tap has readied the sound. */
-async function chime(): Promise<void> {
+const chime = () =>
+  notes([
+    [880, 0],
+    [1318.5, 0.15],
+  ]);
+
+/** Notes, each its pitch and when after the first: soft sines that ring out. */
+async function notes(list: [number, number][]): Promise<void> {
   const sound = audio;
   if (!sound) return;
   if (sound.state !== "running") await sound.resume().catch(() => undefined);
   if (sound.state !== "running") return;
   const start = sound.currentTime + 0.02;
-  for (const [hz, after] of [
-    [880, 0],
-    [1318.5, 0.15],
-  ]) {
+  for (const [hz, after] of list) {
     const tone = sound.createOscillator();
     const loud = sound.createGain();
     tone.type = "sine";
@@ -66,6 +70,16 @@ function seen(): void {
   titled = null;
   waiting = 0;
   document.removeEventListener("visibilitychange", seen);
+}
+
+/** 对上收款: payments matched to orders, as a till rings: three notes rising (unless turned off, and not out of sight). */
+export function sold(): void {
+  if (!dingOn() || document.hidden) return;
+  void notes([
+    [1046.5, 0],
+    [1318.5, 0.09],
+    [1568, 0.18],
+  ]);
 }
 
 /** `n` new orders came in: the chime and a buzz (unless turned off), and the count in the title while the page is out of sight. */
