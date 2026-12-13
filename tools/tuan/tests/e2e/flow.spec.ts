@@ -38,6 +38,67 @@ async function orderRice(page: Page, url: string, who = { name: "小林", phone:
   return codeOf(page);
 }
 
+test("立即购买: six taps from home search to a pickup order", async ({ browser, request }) => {
+  const { url } = await start(request, { closesAt: Date.now() + 3_600_000 });
+  const page = await phone(browser, { viewport: { width: 390, height: 844 } });
+  const shot = async (name: string) => test.info().attach(name, { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
+  await page.goto("/tuan/");
+  const search = page.getByRole("searchbox");
+  await search.click();
+  await search.fill("黄小米");
+  await page.locator(".good-cell", { hasText: "黄小米" }).locator(`a[href^="${url}/"]`).click();
+  const buy = dock(page).getByRole("button", { name: "立即购买" });
+  await expect(buy).toBeVisible();
+  await fits(page, "buy now");
+  await shot("good");
+  await buy.click();
+  await expect(page.locator(".sum-lines-pics > li")).toHaveText([/黄小米 2lb/]);
+  await fits(page, "direct checkout");
+  await choose(page, "大学区");
+  await expect(page.locator('input[name="pickup"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /大学区.*换一个/ })).toBeVisible();
+  const name = page.locator('input[name="name"]');
+  await expect(name).toBeFocused();
+  await expect(name).toBeInViewport();
+  await fits(page, "chosen pickup");
+  await shot("checkout");
+  await page.keyboard.insertText("小林");
+  await page.locator('input[name="phone"]').click();
+  await page.keyboard.insertText("6045550188");
+  await send(page);
+  await expect(page).toHaveURL(ORDER_URL);
+  await expect(page.getByRole("heading", { name: "自提 · 大学区" })).toBeVisible();
+
+  await page.goto(url);
+  await add(page, "五常大米 10kg");
+  await toCheckout(page);
+  await choose(page, "本拿比");
+  await expect(page.locator(".who-card")).toContainText("小林");
+  await expect(dock(page).locator('button[type="submit"]')).toBeFocused();
+  await fits(page, "returning buyer");
+});
+
+test("a single pickup point needs no tap, and buy now keeps the cart and takes the least weight", async ({ browser, request }) => {
+  const { id, url } = await start(request, { points: offerDoc(Date.now() + DAY).points.slice(0, 1), rules: [] });
+  const offer = await offerOf(request, id);
+  const page = await phone(browser);
+  await page.goto(url);
+  await add(page, "五常大米 10kg");
+  const lamb = offer.items.find((item) => item.name === "手切羊肉片")!;
+  await page.goto(`${url}/${lamb.id}`);
+  await expect(dock(page).locator(".btn-quiet")).toHaveText("立即购买");
+  await fits(page, "buy now with a cart");
+  await dock(page).getByRole("button", { name: "立即购买" }).click();
+  await expect(page.locator(".sum-lines-pics > li")).toHaveText([/五常大米/, /手切羊肉片/]);
+  await expect(page.locator(".sums-total")).toContainText("$54.99");
+  await expect(page.locator(".choices strong")).toHaveText("温哥华西区");
+  await expect(page.locator(".choices input, .choices button")).toHaveCount(0);
+  await fits(page, "single pickup");
+  await typeWho(page, "小林", "6045550188");
+  await send(page);
+  await expect(page.getByRole("heading", { name: "自提 · 温哥华西区" })).toBeVisible();
+});
+
 test("示例店: marked on home and linked from 开店, with a cart to try but no checkout", async ({ browser, request }) => {
   const { slug, url } = await start(request, { closesAt: Date.now() + 3_600_000 });
   const name = "稻香米铺";
@@ -244,6 +305,8 @@ test("delivery: an area's least, its fee, free delivery, and the address", async
 
   // Vancouver delivers from $98 of goods: said at once, and the order doesn't go
   await choose(page, "温哥华（Downtown 除外）");
+  await expect(page.locator('input[name="area"]')).toHaveCount(0);
+  await expect(page.locator('input[name="name"]')).toBeFocused();
   await expect(page.locator(".problem")).toHaveText(["还差 $60.00 起送"]);
   await page.fill('textarea[name="address"]', "1234 W 41st Ave, Vancouver");
   await send(page);
@@ -251,6 +314,7 @@ test("delivery: an area's least, its fee, free delivery, and the address", async
   await expect(page.locator("form.page")).toBeVisible();
 
   // Richmond: $5, free from $68
+  await page.getByRole("button", { name: /温哥华.*换一个/ }).click();
   await choose(page, "列治文");
   await expect(page.locator(".problem")).toHaveCount(0);
   await expect(page.getByText("再买 $30.00 免运费")).toBeVisible();

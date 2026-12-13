@@ -1247,6 +1247,18 @@ function Checkout({
     delete still.form;
     if (Object.keys(still).length !== Object.keys(problems).length) setProblems(still);
   };
+  const [folded, setFolded] = useState(false);
+  const choosePlace = (choice: Pick<Typed, "pickupId"> | Pick<Typed, "ruleId">) => {
+    set(choice);
+    setFolded(true);
+  };
+  useLayoutEffect(() => {
+    if (!folded) return;
+    const next = sheet.current?.querySelector<HTMLElement>(whoOpen ? ".checkout-name" : 'button[type="submit"]');
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [folded]);
+
   const turnBack = (found: Problems) => {
     // (something wrong with who: the card opens, so it can be fixed)
     if (found.name || found.phone) setWhoOpen(true);
@@ -1264,6 +1276,14 @@ function Checkout({
 
   // (delivery and post are both delivered: the rule chosen, of the way chosen)
   const rule = how === "pickup" ? null : (rulesOf(how).find((r) => r.id === ruleId) ?? null);
+  const chosen = how === "pickup" ? page.points.find((point) => point.id === pickupId)?.name : rule?.label;
+  const singlePickup = page.points.length === 1 && !page.rules.length;
+  const summary = folded && chosen && (
+    <button type="button" class="btn btn-quiet btn-block row-between" onClick={() => setFolded(false)}>
+      <strong>{chosen}</strong>
+      <span>{t("changePoint")}</span>
+    </button>
+  );
   const short = rule && goods < rule.min ? rule.min - goods : 0;
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
@@ -1353,7 +1373,10 @@ function Checkout({
         {ways.length > 1 && (
           <div class="seg" role="group" aria-label={t("howLabel")}>
             {ways.map((way) => (
-              <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => set({ how: way, ...(rulesOf(way).some((r) => r.id === ruleId) ? {} : { ruleId: rulesOf(way).length === 1 ? rulesOf(way)[0].id : "" }) })}>
+              <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => {
+                setFolded(false);
+                set({ how: way, ...(rulesOf(way).some((r) => r.id === ruleId) ? {} : { ruleId: rulesOf(way).length === 1 ? rulesOf(way)[0].id : "" }) });
+              }}>
                 {t(way)}
               </button>
             ))}
@@ -1362,9 +1385,9 @@ function Checkout({
         {how === "pickup" ? (
           <fieldset class="choices">
             <legend class="field-label">{t("whereLabel")}</legend>
-            {page.points.map((point) => (
+            {singlePickup ? <strong>{chosen}</strong> : summary || page.points.map((point) => (
               <label key={point.id} class="choice">
-                <input type="radio" name="pickup" checked={pickupId === point.id} onChange={() => set({ pickupId: point.id })} />
+                <input type="radio" name="pickup" checked={pickupId === point.id} onClick={() => choosePlace({ pickupId: point.id })} />
                 <span class="choice-what">
                   <strong>{point.name}</strong>
                   {point.address && <span class="hint">{point.address}</span>}
@@ -1377,9 +1400,9 @@ function Checkout({
           <>
             <fieldset class="choices">
               <legend class="field-label">{t(how === "post" ? "postLabel" : "areaLabel")}</legend>
-              {rulesOf(how).map((r) => (
+              {summary || rulesOf(how).map((r) => (
                 <label key={r.id} class="choice">
-                  <input type="radio" name="area" checked={ruleId === r.id} onChange={() => set({ ruleId: r.id })} />
+                  <input type="radio" name="area" checked={ruleId === r.id} onClick={() => choosePlace({ ruleId: r.id })} />
                   <span class="choice-what">
                     <strong>{r.label}</strong>
                     <span class="hint">{ruleText(r)}</span>
@@ -1423,7 +1446,7 @@ function Checkout({
           <>
             <label class="field">
               <span class="field-label">{t("name")}</span>
-              <input type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
+              <input class="checkout-name" type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
               {problems.name ? <span class="problem">{problems.name}</span> : page.offer.roster === "names" && <span class="hint">{t("nameShown")}</span>}
             </label>
             <label class="field">

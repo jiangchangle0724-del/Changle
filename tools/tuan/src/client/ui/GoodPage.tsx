@@ -78,6 +78,11 @@ export function GoodPage(props: GoodPageProps) {
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
   const dock = open && (props.pieces > 0 || !gone);
+  const canBuy = open && !gone && !page.shop.demo && qty === 0;
+  const buyNow = () => {
+    props.onAdd();
+    props.onCheckout();
+  };
   const share = async () => {
     try {
       await navigator.share({ title: `${name} · ${page.shop.name}`, url: link });
@@ -253,12 +258,17 @@ export function GoodPage(props: GoodPageProps) {
             </button>
           )}
           {qty === 0 && !gone ? (
-            <button type="button" class={props.pieces > 0 ? "btn btn-primary" : "btn btn-primary detail-add"} onClick={byWeight ? props.onPick : props.onAdd}>
+            <button type="button" class={props.pieces > 0 ? "btn btn-primary" : canBuy ? "btn btn-quiet detail-add" : "btn btn-primary detail-add"} onClick={byWeight ? props.onPick : props.onAdd}>
               {byWeight ? t("pickWeight") : t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
             </button>
           ) : (
             <button type="button" class="btn btn-primary" onClick={props.onCheckout}>
               {t("checkout")}
+            </button>
+          )}
+          {canBuy && (
+            <button type="button" class={props.pieces ? "btn btn-quiet" : "btn btn-primary detail-buy-now"} onClick={buyNow}>
+              {t("buyNow")}
             </button>
           )}
         </div>
