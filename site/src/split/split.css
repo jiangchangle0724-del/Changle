@@ -1311,8 +1311,10 @@ html[data-split-turn="down"]::view-transition-new(root) {
     transform: scale(0.6);
   }
 }
-/* how many of it: − ×2 + in the tile's corner, beside the faces (which keep clear of it) */
-.split-claim.is-counted .split-claim-who {
+/* how many of it: − ×2 + in the tile's corner, beside the faces (which keep clear of it). Every line
+   that can be claimed keeps that room from the start, so the first claim doesn't make it grow and
+   push the lines under it down; only the counter comes, fading in */
+.split-claim-tap:not(:disabled) .split-claim-who {
   min-height: var(--tap-crowded);
   padding-inline-end: calc(var(--tap-crowded) * 2 + var(--space-8) + var(--space-2));
 }
@@ -1322,6 +1324,7 @@ html[data-split-turn="down"]::view-transition-new(root) {
   inset-block-end: var(--space-3);
   display: flex;
   align-items: center;
+  animation: split-appear var(--dur-enter) var(--ease-out) both;
 }
 .split-claim-count .ui-button {
   min-width: var(--tap-crowded);
@@ -1394,7 +1397,8 @@ html[data-split-turn="down"]::view-transition-new(root) {
   margin: var(--space-3) 0 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .split-claim-face {
+  .split-claim-face,
+  .split-claim-count {
     animation: none;
   }
   .split-claim-tap,
@@ -1657,6 +1661,12 @@ html[data-split-turn="down"]::view-transition-new(root) {
 }
 .split-currency {
   display: flex;
+  flex: none;
+}
+/* editing: the currency, 再记一笔 and the bin apart, so a thumb meant for one doesn't take the next;
+   the title gives way (its ellipsis), never the buttons */
+.split-add .split-bar-right {
+  gap: var(--space-2);
 }
 .split-currency .ui-button {
   padding-inline: var(--space-3);
@@ -2633,7 +2643,8 @@ label.split-field:focus-within {
 .split-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
+  /* (a row apart as far as side by side: each name's remove button is a full tap, one over another) */
+  gap: var(--space-2) var(--space-3);
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
@@ -3268,4 +3279,120 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   fill: var(--color-text-2);
   color: var(--color-text-2);
   text-decoration: line-through;
+}
+
+/* ---------- pressed, everything answers; close together, apart; read, it fits (the touch round, T4) ---------- */
+/* Where the site's own components should feel different in 两清, it is said here, for 两清 only: under
+   .split, and in its sheets. A sheet is put straight into the page's body (ui/Sheet), out of .split's
+   reach; what tells 两清's apart is that each is the tool's (category "tool": the sheet's dialog
+   carries ui-category-tool), and that 两清 is on the page while it is open. */
+
+/* a line that opens something (谁付的, 分给谁, 详情, a menu's rows): the whole of it lights while it
+   is pressed, a little past the words on each side so they don't sit on its edge. Not the lines
+   typed in (label.split-field), whose answer is the cursor */
+button.split-field {
+  transition:
+    background var(--dur-exit) var(--ease-out),
+    box-shadow var(--dur-exit) var(--ease-out);
+}
+button.split-person {
+  transition: background var(--dur-exit) var(--ease-out);
+}
+button.split-field:active:not(:disabled) {
+  background: var(--color-raised);
+  box-shadow:
+    calc(-1 * var(--space-2)) 0 0 var(--color-raised),
+    var(--space-2) 0 0 var(--color-raised);
+}
+/* someone to tap (who you are, who paid, the people): the same, with its corners; whoever is chosen
+   keeps their mark (aria-checked), the press only passes over it */
+button.split-person {
+  border-radius: var(--r-small);
+}
+button.split-person:active:not(:disabled) {
+  background: var(--color-raised);
+}
+
+/* the faces that open the people (a 查看链接's open nothing), the search's ✕, and the camera at the
+   foot of 详情: lit to their edges while pressed */
+.split-crew-faces:not(.is-still) {
+  border-radius: var(--r-pill);
+  transition:
+    background var(--dur-exit) var(--ease-out),
+    box-shadow var(--dur-exit) var(--ease-out);
+}
+.split-crew-faces:not(.is-still):active {
+  background: var(--color-raised);
+  box-shadow: 0 0 0 var(--space-1) var(--color-raised);
+}
+.split-search-clear,
+.split-photo-button {
+  transition: background var(--dur-exit) var(--ease-out);
+}
+.split-search-clear:active,
+.split-photo-button:active {
+  background: var(--color-raised);
+}
+
+/* the tabs (账目 / 结清, 分账方式, 一个人 / 几个人) and the toggles (currencies, kinds, whose taps):
+   pressed, they answer, the chosen one too (an inset ring, its colour kept). The tabs sit side by
+   side, so each is a crowded target's height */
+:is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-tab {
+  min-height: var(--tap-crowded);
+  transition:
+    background var(--dur-exit) var(--ease-out),
+    box-shadow var(--dur-exit) var(--ease-out);
+}
+:is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-tab:not([aria-checked="true"]):active {
+  background: var(--color-raised);
+}
+:is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-tab[aria-checked="true"]:active {
+  box-shadow: inset 0 0 0 3px var(--color-raised);
+}
+:is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-pill-toggle {
+  transition:
+    background var(--dur-exit) var(--ease-out),
+    box-shadow var(--dur-exit) var(--ease-out);
+}
+:is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-pill-toggle:not([aria-pressed="true"]):active {
+  background: var(--color-raised);
+}
+:is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-pill-toggle[aria-pressed="true"]:active {
+  box-shadow: inset 0 0 0 3px var(--color-bg);
+}
+
+/* 分账方式 with its four tabs (按小票 too) on the narrowest phones: a size down and closer to their
+   edges, so "Amounts" stays one word on one line; still a crowded target's height */
+@media (max-width: 359px) {
+  :root:has(.split) dialog.ui-sheet.ui-category-tool .ui-tabs-segmented:has(> .ui-tab:nth-child(4)) > .ui-tab {
+    padding-inline: var(--space-1);
+    font-size: var(--text-sm);
+    overflow-wrap: normal;
+  }
+}
+
+/* with less motion, the site's buttons don't give when pressed (global, ui/Button.css): in 两清 they
+   answer in place, an inset ring that doesn't move. The bright ones (the one button, 删除) take the
+   night's ring inside their edge, keeping their glow; the quiet ones and the icons take the
+   moonlight's second voice. Nothing here moves, and nothing fades */
+@media (prefers-reduced-motion: reduce) {
+  :is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-button-primary:active:not(:disabled) {
+    box-shadow:
+      inset 0 0 0 3px var(--color-bg),
+      var(--glow);
+  }
+  :is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) .ui-button-danger:active:not(:disabled) {
+    box-shadow: inset 0 0 0 3px var(--color-bg);
+  }
+  :is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) :is(.ui-button-quiet, .ui-button-icon):active:not(:disabled) {
+    box-shadow: inset 0 0 0 2px var(--color-text-2);
+  }
+  button.split-field,
+  button.split-person,
+  .split-crew-faces:not(.is-still),
+  .split-search-clear,
+  .split-photo-button,
+  :is(.split, :root:has(.split) dialog.ui-sheet.ui-category-tool) :is(.ui-tab, .ui-pill-toggle) {
+    transition: none;
+  }
 }
