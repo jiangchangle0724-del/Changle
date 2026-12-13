@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.42, 12 December 2026 / 版本 0.42，2026 年 12 月 12 日。It records the choices the requirements leave to this document
+Version 0.43, 13 December 2026 / 版本 0.43，2026 年 12 月 13 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -94,8 +94,10 @@ document's first sections promise for every vault made from 3 December 2026 on.
 Version 0.41 records that the passphrase, the recovery code and passkeys were taken out (1.25,
 card C39): sections 1.2 to 1.5, 1.9, 1.20 and 1.21 describe code that is gone, and stay as the
 record of what was there and how it was tested.
-Version 0.42 adds both explicit rollback recovery choices (1.26, C50), pending SEC-9 review.
-版本 0.42 加入回退后的两条明确恢复出路（1.26、C50），待 SEC-9 审查。
+Version 0.42 adds both explicit rollback recovery choices (1.26, C50), reviewed under SEC-9 on #1509.
+版本 0.42 加入回退后的两条明确恢复出路（1.26、C50），SEC-9 审查记录在 #1509。
+Version 0.43 adds anonymous usage counts, feedback and the owner page (1.27, C56), reviewed under SEC-9 on #1581.
+版本 0.43 加入匿名的功能用量、提意见和后台页（1.27、C56），SEC-9 审查记录在 #1581。
 
 ## 1. The vault
 
