@@ -10,7 +10,8 @@ const SHOP = { slug: "amei", name: "阿梅家的饺子" };
 /** The demo server: this tool as `npm run dev:alone` runs it, with the demo's rooms stand-in and an empty database. */
 async function serve() {
   fs.rmSync(`${DIR}/.state`, { recursive: true, force: true });
-  const server = spawn("npx", ["wrangler", "dev", "-c", "wrangler.jsonc", "-c", "demo/rooms/wrangler.jsonc", "--port", String(PORT), "--ip", "127.0.0.1", "--persist-to", "demo/.state"], {
+  // (wrangler itself, not through npx: stopping npx would leave the server running)
+  const server = spawn(new URL("../node_modules/.bin/wrangler", import.meta.url).pathname, ["dev", "-c", "wrangler.jsonc", "-c", "demo/rooms/wrangler.jsonc", "--port", String(PORT), "--ip", "127.0.0.1", "--persist-to", "demo/.state"], {
     cwd: new URL("..", import.meta.url).pathname,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
     stdio: ["ignore", "ignore", "inherit"],
