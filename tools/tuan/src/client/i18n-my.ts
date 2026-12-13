@@ -474,6 +474,7 @@ export const MY_STRINGS = {
   growthAgain: { zh: "回头客", en: "Came back" },
   growthTotalWeek: { zh: "这 12 周", en: "These 12 weeks" },
   growthTotalMonth: { zh: "这 12 个月", en: "These 12 months" },
+  growthAi: { zh: "AI 帮我写：这个月 {n} 次", en: "Write it for me: {n} this month" },
   growthShopsTitle: { zh: "店", en: "Shops" },
   growthLive: { zh: "开着的店", en: "Open" },
   growthListed: { zh: "上首页的", en: "On home" },
@@ -869,6 +870,12 @@ export const MY_STRINGS = {
   lookErrPhoto: { zh: "有张照片没传上，换一张再存。", en: "One of the pictures didn't arrive. Choose it again and save." },
 
   // ---------- a picture of the goods, in the editor ----------
+  editAi: { zh: "AI 帮我写", en: "Write it for me" },
+  editAiUse: { zh: "换成这个", en: "Use this" },
+  editAiCheck: { zh: "AI 写的，发布前看一眼", en: "Written by AI: check it before you publish." },
+  editAiPhoto: { zh: "照片里看不出是什么商品，换一张试试", en: "Can't tell what the item is. Try another photo." },
+  editAiBusy: { zh: "今天用得太多了，明天再来", en: "That's enough for today. Try again tomorrow." },
+  editAiFailed: { zh: "没写出来，再试一次", en: "Couldn't write it. Try again." },
   editPhoto: { zh: "照片（选填）", en: "Photo (optional)" },
   editPhotoAdd: { zh: "添加照片", en: "Add a photo" },
   editPhotoChange: { zh: "换一张", en: "Change it" },

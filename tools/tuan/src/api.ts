@@ -28,6 +28,7 @@ import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, Order
 export const TAIL_HEADER = "x-tail";
 
 export type ApiErrorCode =
+  | "off" | "ai"
   | RefusalCode
   | OfferError
   | ShopError
@@ -351,6 +352,7 @@ export interface PaymentsPage {
 }
 
 export interface GrowthPage {
+  aiUses: number | null;
   events: {
     funnel: number[];
     sources: { source: Source; devices: number; orders: number }[];
@@ -791,7 +793,14 @@ export interface Application {
   sentAt: number;
 }
 
+export interface AiItem {
+  name: string;
+  detail: string;
+  section: string;
+}
+
 export interface MyHome {
+  ai: boolean;
   me: Me;
   shops: MyShop[];
   /** the site's owner alone: the applications waiting for an answer, then those sent back */

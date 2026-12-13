@@ -1771,3 +1771,88 @@ test("a shop's album: several photos picked at once go in one after another; mor
   await expect(page.getByText("最多 9 张，多选的 2 张没有加。")).toBeVisible();
   await fits(page, "a shop's album, full");
 });
+
+async function addItemPhoto(page: Page) {
+  await field(page, "item-photo").setInputFiles("demo/photos/dumplings-chive.jpg");
+  const preview = page.locator(".sheet img.photo-preview");
+  await expect(preview).toHaveAttribute("src", /^\/tuan\/img\/[a-f0-9]{32}\/s$/, { timeout: 30_000 });
+  return (await preview.getAttribute("src"))!.split("/")[3];
+}
+
+test("AI 帮我写 stays hidden even with a photo when the shop home has AI off", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: "加商品" }).click();
+  await addItemPhoto(page);
+  await expect(page.getByText("AI 帮我写")).toHaveCount(0);
+});
+
+test("AI 帮我写 fills blanks, offers a replacement and keeps edits when busy", async ({ browser, request, browserName }, info) => {
+  // (once page.route is on, Playwright's WebKit sends a picture's upload without its body; uploads in WebKit are covered by the photo tests above)
+  test.skip(browserName === "webkit", "Playwright's WebKit drops an upload's body while page.route is on");
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 } });
+  await page.route("**/tuan/api/my", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), ai: true } });
+  });
+  const answer = { name: "韭菜猪肉水饺 Pork & Chive Dumplings", detail: "韭菜猪肉馅，煮熟后蘸醋吃。", section: "饺子" };
+  const replacement = { ...answer, name: "手包韭菜水饺 Chive Dumplings" };
+  const calls: unknown[] = [];
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/tuan/api/my/shops/${slug}/ai/item`, async (route) => {
+    calls.push(route.request().postDataJSON());
+    if (calls.length === 1) await hold;
+    if (calls.length === 3) await route.fulfill({ status: 429, json: { error: "busy" } });
+    else await route.fulfill({ json: calls.length === 1 ? answer : replacement });
+  });
+
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: "加商品" }).click();
+  const write = page.getByRole("button", { name: "AI 帮我写" });
+  const name = field(page, "item-name");
+  const detail = field(page, "item-detail");
+  const section = field(page, "item-section");
+  await expect(write).toHaveCount(0);
+  const photo = await addItemPhoto(page);
+  await write.click();
+  try {
+    await expect(write).toBeDisabled();
+    await expect(write).toHaveAttribute("aria-busy", "true");
+    await expect(name).toHaveClass(/skeleton/);
+    await expect(detail).toHaveClass(/skeleton/);
+  } finally {
+    release();
+  }
+  await expect(name).toHaveValue(answer.name);
+  await expect(detail).toHaveValue(answer.detail);
+  await expect(section).toHaveValue(answer.section);
+  await expect(page.getByText("AI 写的，发布前看一眼")).toBeVisible();
+  expect(calls[0]).toMatchObject({ photo, lang: "zh" });
+  await fits(page, "AI 帮我写");
+  await write.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
+  await info.attach("ai-item", { body: await page.screenshot({ scale: "css", path: process.env.T24_SCREENSHOT }), contentType: "image/png" });
+
+  await name.fill("手包饺子");
+  await section.fill("手工面食");
+  await detail.fill("现包现冻。");
+  await write.click();
+  await expect(page.getByText(replacement.name, { exact: true })).toBeVisible();
+  expect(calls[1]).toEqual({ photo, note: "手包饺子", lang: "zh" });
+  await expect(name).toHaveValue("手包饺子");
+  await expect(detail).toHaveValue("现包现冻。");
+  await expect(section).toHaveValue("手工面食");
+  const use = page.getByRole("button", { name: "换成这个" });
+  await expect(use).toHaveCount(2);
+  await use.first().click();
+  await expect(name).toHaveValue(replacement.name);
+  await expect(detail).toHaveValue("现包现冻。");
+
+  await write.click();
+  await expect(page.getByText("今天用得太多了，明天再来")).toBeVisible();
+  await expect(name).toHaveValue(replacement.name);
+  await expect(detail).toHaveValue("现包现冻。");
+  await expect(section).toHaveValue("手工面食");
+});

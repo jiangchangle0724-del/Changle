@@ -1,0 +1,144 @@
+// The real Worker, with local D1, KV and the rooms stand-in. Only the Claude response is canned.
+import { env } from "cloudflare:workers";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { vancouverTime } from "../src/engine/time";
+import { photoId, photoKey } from "../src/server/photos";
+import { keepPhoto, shopBySlug } from "../src/server/store";
+import worker from "../src/server/worker";
+import { SESSION } from "./accounts";
+import { JPEG_BASE64 } from "./photo";
+import { offerDoc } from "./sample";
+
+const shop = "/my/shops/ai-rice";
+const route = shop + "/ai/item";
+const draft = { name: " 大米 Rice ", detail: " 煮粥。 ", section: " 米面 ", problem: " " };
+const reply = (answer = draft) => Response.json({ content: [{ type: "text", text: JSON.stringify(answer) }] });
+const stub = { ANTHROPIC_API_KEY: "stub" };
+const send = vi.fn(async (_url: string, _init: RequestInit) => reply());
+let id: string;
+let photo: string;
+
+async function call(path: string, body?: unknown, session: string = SESSION.leader, enabled = true) {
+  const headers = new Headers({ "content-type": "application/json", "cf-connecting-ip": "203.0.113.15" });
+  if (session) headers.set("authorization", `Bearer ${session}`);
+  const req = new Request("https://changle.ca/tuan/api" + path, {
+    method: body === undefined ? "GET" : "POST", headers, body: JSON.stringify(body),
+  });
+  const bindings = { ...env, ANTHROPIC_API_KEY: enabled ? stub.ANTHROPIC_API_KEY : undefined };
+  const res = await worker.fetch(req, bindings);
+  return { status: res.status, data: await res.json() };
+}
+
+beforeAll(async () => {
+  for (const slug of ["ai-rice", "ai-other"]) {
+    expect((await call("/admin/shops", { slug, name: "大米", kind: "farm", members: ["leader@example.com"] }, SESSION.owner)).status).toBe(200);
+  }
+  expect((await call(shop + "/offers", offerDoc(Date.now() + 86_400_000))).status).toBe(201);
+  expect((await call(shop + "/helpers", { do: "add", email: "helper@example.com" })).status).toBe(200);
+  id = (await shopBySlug(env.DB, "ai-rice"))!.id;
+  const bytes = Uint8Array.from(atob(JPEG_BASE64), (c) => c.charCodeAt(0));
+  photo = await photoId(bytes);
+  await keepPhoto(env.DB, photo, id, bytes.length, Date.now());
+  await env.PHOTOS.put(photoKey(photo, false), bytes, { metadata: { type: "image/jpeg" } });
+});
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", send.mockReset());
+  vi.spyOn(Date, "now").mockReturnValue(vancouverTime("2026-12-13", 12));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("AI 帮我写", () => {
+  it("sends the large photo, note, shop kind and sections to Haiku and trims the result", async () => {
+    expect(await call(route, { photo, lang: "zh", note: "五常" })).toEqual({
+      status: 200, data: { name: "大米 Rice", detail: "煮粥。", section: "米面" },
+    });
+    expect(send).toHaveBeenCalledOnce();
+    const [url, init] = send.mock.calls[0];
+    expect(url).toBe("https://api.anthropic.com/v1/messages");
+    expect(init.method).toBe("POST");
+    const headers = new Headers(init.headers);
+    expect(headers.get("content-type")).toBe("application/json");
+    expect(headers.get("anthropic-version")).toBe("2026-10-21");
+    expect(headers.get("x-api-key")).toBe(stub.ANTHROPIC_API_KEY);
+    const sent = JSON.parse(String(init.body));
+    const string = { type: "string" };
+    expect(sent).toMatchObject({
+      model: "claude-haiku-5-5", thinking: { type: "disabled" },
+      output_config: { effort: "low", format: { type: "json_schema", schema: {
+        type: "object", additionalProperties: false,
+        properties: { name: string, detail: string, section: string, problem: string },
+        required: expect.arrayContaining(["name", "detail", "section", "problem"]),
+      } } },
+    });
+    const [user] = sent.messages;
+    expect(user.role).toBe("user");
+    expect(user.content).toContainEqual({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: JPEG_BASE64 } });
+    const text = user.content.find((block: { type: string }) => block.type === "text").text;
+    for (const word of ["五常", "farm", "米面", "蛋肉"]) expect(text).toContain(word);
+  });
+
+  it("caps the fields, drops invented sections and refuses an unrecognizable picture", async () => {
+    send.mockResolvedValueOnce(reply({ ...draft, name: "米".repeat(61), detail: "a".repeat(301), section: "其他" }));
+    expect(await call(route, { photo, lang: "en" })).toEqual({
+      status: 200, data: { name: "米".repeat(60), detail: "a".repeat(300), section: "" },
+    });
+    send.mockResolvedValueOnce(reply({ ...draft, problem: " No product " }));
+    expect(await call(route, { photo, lang: "zh" })).toEqual({ status: 422, data: { error: "photo" } });
+  });
+
+  it("does not retry malformed answers or return them to the merchant", async () => {
+    send.mockResolvedValueOnce(Response.json({ content: [{ type: "text", text: "not JSON" }] }));
+    expect(await call(route, { photo, lang: "zh" })).toEqual({ status: 502, data: { error: "ai" } });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("advertises availability on the merchant home and checks sign-in, rights and photo ownership before sending", async () => {
+    const body = { photo, lang: "zh" };
+    expect((await call("/my", undefined, SESSION.leader, false)).data).toMatchObject({ ai: false });
+    expect((await call("/my")).data).toMatchObject({ ai: true });
+    expect(await call(route, body, SESSION.leader, false)).toEqual({ status: 503, data: { error: "off" } });
+    expect((await call(route, body, "")).status).toBe(401);
+    expect((await call(route, body, SESSION.helper)).status).toBe(403);
+    expect((await call("/my/shops/ai-other/ai/item", body)).status).toBe(400);
+    expect((await call(route, { ...body, note: "a".repeat(61) })).status).toBe(400);
+    expect((await call(route, { ...body, lang: "fr" })).status).toBe(400);
+    const missing = "0".repeat(32);
+    await keepPhoto(env.DB, missing, id, 100, Date.now());
+    expect((await call(route, { ...body, photo: missing })).status).toBe(400);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("counts a failed 40th call, blocks the 41st and resets at Vancouver midnight", async () => {
+    const day = "2027-01-31";
+    const clock = vi.mocked(Date.now).mockReturnValue(vancouverTime(day, 23, 59));
+    await env.DB.prepare("INSERT INTO ai_uses (day, shop_id, n) VALUES (?, ?, 39)").bind(day, id).run();
+    send.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    const body = { photo, lang: "en" };
+    expect(await call(route, body)).toEqual({ status: 502, data: { error: "ai" } });
+    expect(await call(route, body)).toEqual({ status: 429, data: { error: "busy" } });
+    expect(send).toHaveBeenCalledOnce();
+    clock.mockReturnValue(vancouverTime("2027-02-01", 0));
+    expect((await call(route, body)).status).toBe(200);
+  });
+
+  it("stops at 400 across shops and shows the owner only this month's total even after switch-off", async () => {
+    const day = "2027-03-01";
+    vi.mocked(Date.now).mockReturnValue(vancouverTime(day, 1));
+    await env.DB.prepare("INSERT INTO ai_uses (day, shop_id, n) VALUES (?, ?, 3)").bind("2027-02-28", id).run();
+    const growth = (enabled: boolean) => call("/owner/growth", undefined, SESSION.owner, enabled);
+    expect((await growth(false)).data).toMatchObject({ aiUses: null });
+    expect((await growth(true)).data).toMatchObject({ aiUses: 0 });
+    await env.DB.batch(Array.from({ length: 10 }, (_, n) =>
+      env.DB.prepare("INSERT INTO ai_uses (day, shop_id, n) VALUES (?, ?, ?)").bind(day, "other-" + n, n ? 40 : 39),
+    ));
+    const body = { photo, lang: "zh" };
+    expect((await call(route, body)).status).toBe(200);
+    expect(await call(route, body)).toEqual({ status: 429, data: { error: "busy" } });
+    expect(send).toHaveBeenCalledOnce();
+    expect((await growth(false)).data).toMatchObject({ aiUses: 400 });
+  });
+});

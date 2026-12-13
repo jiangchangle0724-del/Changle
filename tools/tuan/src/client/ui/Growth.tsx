@@ -92,6 +92,7 @@ function Figures({ by }: { by: GrowthBy }) {
           <Stat label="growthHaveSold" value={now.sold} />
         </div>
       </section>
+      {page.aiUses != null && <p class="hint">{t("growthAi", { n: page.aiUses })}</p>}
       <Sources sources={page.sources} />
       {page.events?.[index] && <Activity counts={page.events[index]} />}
     </>
