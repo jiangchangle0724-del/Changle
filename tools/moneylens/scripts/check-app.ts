@@ -2122,6 +2122,19 @@ try {
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
     assert.equal(demo.url(), ORIGIN + "/demo");
+    // The demo opens a figure's lines as the app does (#1457, C48, C52): a category of this month from the home, one
+    // press; Back returns to the home at the same address.
+    await demo.locator(".spend-list .spend-row").filter({ hasText: "买菜" }).click();
+    await title(demo, "流水").waitFor();
+    const demoOnly = demo.locator(".ledger-only");
+    await demoOnly.getByRole("heading").getByText("买菜", { exact: true }).waitFor();
+    await demoOnly.getByText("2026年11月", { exact: true }).waitFor();
+    assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$182.60");
+    await banner();
+    await screen(demo, "demo-lines");
+    await demo.goBack();
+    await title(demo, "保险库打开了").waitFor();
+    assert.equal(demo.url(), ORIGIN + "/demo");
     await place(demo, "看板");
     await demo.getByLabel("月份", { exact: true }).waitFor();
     await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "demo month");
@@ -2131,6 +2144,13 @@ try {
     await demo.getByText(/每年 ·/).waitFor();
     await banner();
     await screen(demo, "demo-overview");
+    // (and a merchant that charges again and again, every month of it; Back returns to the overview's month)
+    await demo.locator(".recurring-pick").first().click();
+    await title(demo, "流水").waitFor();
+    await demo.locator(".ledger-only .hint").getByText(/^\d+ 笔扣款 · /).waitFor();
+    await demo.goBack();
+    await title(demo, "看板").waitFor();
+    await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "the demo overview's month kept");
     // October told: its cover against September, its budgets as they are set now, what is paid on a schedule
     await demo.getByLabel("月份", { exact: true }).selectOption("2026-10");
     await demo.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
