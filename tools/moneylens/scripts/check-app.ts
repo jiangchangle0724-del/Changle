@@ -377,8 +377,10 @@ try {
   const beforeReenter = times("session");
   await page.reload();
   // (the home can show before the refused pull sends the page through the handoff again: wait for that sign-in itself)
+  // (30 seconds: on a busy two-core machine 15 were sometimes not enough, in CI on #1529 and here on #1538; and if it
+  // ever fails, the last requests the page made say how far it got)
   for (let tries = 0; times("session") < beforeReenter + 1; tries++) {
-    assert.ok(tries < 150, "the session was not entered again through the handoff");
+    assert.ok(tries < 300, `the session was not entered again through the handoff; last requests: ${asked.slice(-8).join(", ")}`);
     await page.waitForTimeout(100);
   }
   await until(page, `document.querySelector('h1')?.textContent.includes("保险库打开了")`, "the session reentered");
@@ -2208,7 +2210,7 @@ try {
     await title(demo, "流水").waitFor();
     await until(demo, 'document.querySelector("#ledger-account")?.value !== ""', "demo account selected");
     await demo.locator(".line-head").filter({ hasText: "Demo card payment" }).first().click();
-    assert.equal(await demo.getByRole("button", { name: "这家的每一笔", exact: true }).count(), 0, "a paired move offers no merchant lines");
+    assert.equal(await demo.getByRole("button", { name: /^「.+」的每一笔$/ }).count(), 0, "a paired move offers no merchant lines");
     await banner();
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
@@ -2226,7 +2228,7 @@ try {
     await demo.locator(".line-head").first().click();
     const demoSource = await demo.locator(".line-head[aria-expanded=true]").getAttribute("aria-controls");
     const demoSourceCount = await demo.locator(".line-head").count();
-    await demo.getByRole("button", { name: "这家的每一笔", exact: true }).click();
+    await demo.getByRole("button", { name: /^「.+」的每一笔$/ }).click();
     await title(demo, "流水").waitFor();
     await demoOnly.locator(".hint").getByText(/^\d+ 笔 · /).waitFor();
     assert.equal(await demoOnly.locator(".ledger-only-month").count(), 0);

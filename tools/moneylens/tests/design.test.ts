@@ -83,9 +83,7 @@ test("every word a person reads is there in both languages", () => {
     const placeholders: string[] = zh.match(/\{\w+\}/g) ?? [];
     const picks = /\{(\w+):[^{}|]*\|[^{}|]*\}/g;
     for (const pick of en.matchAll(picks)) assert.ok(placeholders.includes(`{${pick[1]}}`), `pick has no Chinese placeholder: ${line}`);
-    // Chinese says "this merchant" in the opened line's context; English names it explicitly (C53).
-    const englishOnly = /^\s+ledgerMerchantLines:/.test(line) ? ["{merchant}"] : [];
-    assert.deepEqual([...placeholders, ...englishOnly].sort(), (en.replace(picks, "").match(/\{\w+\}/g) ?? []).sort(), line);
+    assert.deepEqual(placeholders.sort(), (en.replace(picks, "").match(/\{\w+\}/g) ?? []).sort(), line);
   }
   // and no screen says anything of its own: letters or Chinese between tags, or in a label
   for (const { path, text } of screens) {

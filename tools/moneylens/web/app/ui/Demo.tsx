@@ -74,7 +74,10 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition>();
   const keepLedger = (position: LedgerPosition): void => {
     setLedgerPosition(position);
-    if (laidOf() === "ledger") history.replaceState({ ...history.state, ledger: position }, "");
+    // (as in the app: Safari refuses too many in a short while, and a refusal only leaves the step as it last was)
+    try {
+      if (laidOf() === "ledger") history.replaceState({ ...history.state, ledger: position }, "");
+    } catch { /* (the step keeps its last place) */ }
   };
   const spent = (pick: LinePick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   return <div class="page page-nav" data-at={laid ?? "home"}>

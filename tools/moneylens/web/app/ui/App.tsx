@@ -192,7 +192,11 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition | undefined>(() => ledgerPositionIn(history.state));
   const keepLedger = (position: LedgerPosition): void => {
     setLedgerPosition(position);
-    if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), ledger: position }, "");
+    // (kept at every keystroke of a search: Safari refuses more than about 100 a short while with an error, and a kept
+    // place is worth less than the screen, so a refusal only leaves the step as it last was)
+    try {
+      if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), ledger: position }, "");
+    } catch { /* (the step keeps its last place) */ }
   };
   const spent = (share: LinePick): void => moveTo(() => {
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
