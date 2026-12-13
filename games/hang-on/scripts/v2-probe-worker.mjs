@@ -33,12 +33,18 @@ async function probeAll() {
     });
   }
   let next = 0;
+  let poolFailure;
   const runners = Array.from({ length: Math.min(threads, work.length) }, () => {
     const worker = new Worker(new URL('./probe.mjs', import.meta.url), { workerData: { bundle } });
     workers.push(worker);
     let failure;
     let rejectJob;
-    const broke = (error) => { failure = error; rejectJob?.(error); };
+    const broke = (error) => {
+      failure = error;
+      poolFailure ??= error;
+      releasePool();
+      rejectJob?.(error);
+    };
     worker.on('error', broke);
     worker.on('exit', (code) => broke(new Error(`worker exited before completing its probes (code ${code})`)));
     return async (item) => {
@@ -63,7 +69,7 @@ async function probeAll() {
     // The replay thread uses one CPU slot. Once it joins the probes, release
     // that slot too; with a one-thread budget probes start after the replays.
     if (workerData.background && index >= threads - 1) await foreground;
-    while (next < work.length) {
+    while (next < work.length && !poolFailure) {
       const item = work[next++];
       const job = jobs[item.jobIndex];
       if (job.cutoff !== undefined && item.index > job.cutoff) continue;
@@ -76,6 +82,8 @@ async function probeAll() {
       }
     }
   }));
+  // A reserved worker can fail before receiving a probe; never ignore that error.
+  if (poolFailure) throw new Error(`v2 probe worker failed while idle: ${poolFailure.message}`);
 
   const results = jobs.map((job) => {
     const total = { first: -1, wins: 0, far: -Infinity };

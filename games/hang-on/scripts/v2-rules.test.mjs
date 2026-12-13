@@ -63,7 +63,7 @@ test('v2 workers match serial probe counts, first/far, verdicts and ordered mess
 
 test('v2 worker failure identifies the level and probe and closes the pool', async () => {
   const level = baseV2Level({ id: 'broken-worker-level', players: [1, 1], rects: null });
-  await expect(probeV2Levels([level], { threads: 2, soloTries: 1, seconds: 0.1 }))
+  await expect(probeV2Levels([level], { threads: 2, background: true, soloTries: 2, seconds: 0.1 }))
     .rejects.toThrow(/broken-worker-level: v2 solo probe failed:/);
 });
 
