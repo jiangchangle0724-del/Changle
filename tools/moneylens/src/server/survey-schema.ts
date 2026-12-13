@@ -56,6 +56,15 @@ export function answerCounts(answers: Answers, n: number): Count[] {
   return counts;
 }
 
+/** The owner sees a question's answers, and the NPS, once this many people answered it: below that, a total is a person. */
+export const SHOWN_FROM = 5;
+
+/** What the owner page gets (C57 review): how many answered each question, and its answers only from SHOWN_FROM. */
+export function forOwner(totals: SurveyTotals): SurveyTotals {
+  const shown = (question: Question | "other") => question === "other" || totals.answered[question] >= SHOWN_FROM;
+  return {counts: totals.counts.filter(c => shown(c.question)), answered: totals.answered, nps: shown("recommend") ? totals.nps : null};
+}
+
 export function totalsOf(counts: Count[]): SurveyTotals {
   const answered = Object.fromEntries(QUESTIONS.map(q => [q, counts.find(c => c.question === q && c.answer === "")?.n ?? 0])) as Record<Question, number>;
   const scores = counts.filter(c => c.question === "recommend" && c.answer !== "");

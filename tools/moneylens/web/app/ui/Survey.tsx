@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
-import { SURVEY, QUESTIONS, type Answers, type Question, type SurveyTotals } from "../../../src/server/survey-schema";
+import { SURVEY, QUESTIONS, SHOWN_FROM, type Answers, type Question, type SurveyTotals } from "../../../src/server/survey-schema";
 import { t, type Key } from "../i18n";
 import { Note, Shell, useLang } from "./common";
 import { countUsage } from "./usage";
@@ -217,10 +217,12 @@ export function SurveyInvite({ask, imports, answer, signedOut}: {ask: Ask; impor
 
 export function OwnerSurvey({survey}: {survey: SurveyTotals}) {
   useLang();
+  // (the server sends no answers for a question fewer than SHOWN_FROM people answered: forOwner)
+  const few = (n: number) => n > 0 && n < SHOWN_FROM;
   return <section class="owner-section"><h2 class="sub">{t("surveyTotals")}</h2>
-    <p>{survey.nps === null ? t("surveyNpsNone") : t("surveyNps",{n:survey.nps})}</p>
+    <p>{few(survey.answered.recommend) ? t("surveyFew",{n:SHOWN_FROM}) : survey.nps === null ? t("surveyNpsNone") : t("surveyNps",{n:survey.nps})}</p>
     {QUESTIONS.map(q => <section class="survey-total-question" key={q}><h3 class="sub">{questionLabel(q)}</h3><p class="hint">{t("surveyAnswered",{n:survey.answered[q]})}</p>
-      <div class="table-wrap"><table class="sample owner-table"><tbody>{SURVEY[q].map(choice => <tr key={choice}><th scope="row">{choiceLabel(q,choice)}</th><td>{survey.counts.find(c => c.question === q && c.answer === choice)?.n ?? 0}</td></tr>)}</tbody></table></div>
+      {few(survey.answered[q]) ? <p class="hint">{t("surveyFew",{n:SHOWN_FROM})}</p> : <div class="table-wrap"><table class="sample owner-table"><tbody>{SURVEY[q].map(choice => <tr key={choice}><th scope="row">{choiceLabel(q,choice)}</th><td>{survey.counts.find(c => c.question === q && c.answer === choice)?.n ?? 0}</td></tr>)}</tbody></table></div>}
     </section>)}
     <h3 class="sub">{t("surveyOtherLines")}</h3>
     <ul class="owner-feedback">{survey.counts.filter(c=>c.question === "other").map(c => <li key={c.answer}><span class="feedback-words">{c.answer}</span>{" · "}{c.n}</li>)}</ul>

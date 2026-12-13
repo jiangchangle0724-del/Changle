@@ -59,8 +59,10 @@ export function addSurvey(db: Db, work: PendingSurvey): void {
     for (const row of work.counts) {
       db.sql.exec('INSERT INTO survey_totals (question, answer, n) VALUES (?, ?, ?) ON CONFLICT (question, answer) DO UPDATE SET n = n + excluded.n', row.question, row.answer, row.n);
       const n = Number(db.sql.exec('SELECT n FROM survey_totals WHERE question = ? AND answer = ?', row.question, row.answer).toArray()[0]?.n);
-      if (n < 0) throw new Error("survey totals unavailable");
-      if (n === 0) db.sql.exec('DELETE FROM survey_totals WHERE question = ? AND answer = ?', row.question, row.answer);
+      // Below zero means the totals lost a count somewhere (a deletion that couldn't wait for them): it stays at zero
+      // rather than refusing every later change, so nobody is ever kept from changing or deleting their answers.
+      if (n < 0) console.error("moneylens: a survey total went below zero and was set to zero");
+      if (n <= 0) db.sql.exec('DELETE FROM survey_totals WHERE question = ? AND answer = ?', row.question, row.answer);
     }
     db.sql.exec('INSERT INTO survey_receipts (id) VALUES (?)', work.id);
   });

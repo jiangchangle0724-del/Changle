@@ -31,6 +31,7 @@ const STRINGS = {
   surveyAnswered: { zh: "回答人数：{n}", en: "People who answered: {n}" },
   surveyNps: { zh: "净推荐值（推荐者百分比减去贬损者百分比）：{n}", en: "NPS (percentage of promoters minus percentage of detractors): {n}" },
   surveyNpsNone: { zh: "还没有推荐评分。", en: "No recommendation scores yet." },
+  surveyFew: { zh: "满 {n} 人回答才显示，免得认出是谁。", en: "Shown once {n} people have answered, so no one can be picked out." },
   surveyOtherLines: { zh: "其他想要的", en: "Other requests" },
   usageSurvey: { zh: "填好问卷", en: "Survey completed" },
   survey_age: { zh: "年龄", en: "Age" },

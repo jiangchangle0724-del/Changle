@@ -150,9 +150,9 @@ test("C57 on the platform: optional answers, replacement, deletion, isolation, i
     assert.equal((await call("owner",user.jar)).status,404);
     type Totals={counts:{question:string;answer:string;n:number}[];answered:Record<string,number>;nps:number|null};
     const totals=async()=> (await(await call("owner",owner.jar)).json() as {survey:Totals}).survey;
-    let view=await totals();assert.equal(view.answered.age,1);assert.equal(view.answered.gender,0);assert.equal(view.answered.wants,1);assert.equal(view.nps,100);
+    let view=await totals();assert.equal(view.answered.age,1);assert.equal(view.answered.gender,0);assert.equal(view.answered.wants,1);assert.equal(view.nps,null,"one answer: no NPS for the owner yet");assert.equal(view.counts.some(c=>c.question==="age"),false,"one answer: no option totals yet (SHOWN_FROM)");assert.ok(view.counts.some(c=>c.question==="other"));
     assert.equal((await call("survey/save",user.jar,{answers:{age:"35-44",recommend:"3"}})).status,200);
-    view=await totals();assert.equal(view.nps,-100);assert.equal(view.answered.wants,0);assert.equal(view.counts.some(c=>c.question==="other"),false);
+    view=await totals();assert.equal(view.nps,null);assert.equal(view.answered.recommend,1);assert.equal(view.answered.wants,0);assert.equal(view.counts.some(c=>c.question==="other"),false);
     assert.equal((await call("survey/save",user.jar,{answers:{recommend:"11"}})).status,400);
     assert.equal((await call("survey/delete",user.jar)).status,200);
     assert.equal((await call("survey/delete",user.jar)).status,200);

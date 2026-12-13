@@ -1,7 +1,7 @@
 // Invented answers only: no account/financial data in a registry row.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answersOf, answerCounts, totalsOf, QUESTIONS } from "../src/server/survey-schema";
+import { answersOf, answerCounts, forOwner, totalsOf, QUESTIONS, SHOWN_FROM } from "../src/server/survey-schema";
 import { addSurvey, invitationDue, inviteSurvey, pendingSurvey, saveSurvey, surveyDelivered, surveyOf, surveyTotals } from "../src/server/survey";
 import { sqlite } from "./sqlremote";
 import { act, signIn } from "../src/server/account";
@@ -109,7 +109,7 @@ test("VaultDO retries an uncertain committed RPC after restart and subtracts bef
   const bindings={...env,REGISTRY:{idFromName:(x:string)=>x,get:()=>registryStub}};
   const request=(action:string,body:unknown={})=>new Request("https://vault.internal/"+action,{method:"POST",headers:{"x-ml-account":account,"x-ml-hash":hash},body:JSON.stringify(body)});
   let vault=new VaultDO(ctx,bindings);
-  assert.equal((await vault.fetch(request("survey/save",{answers:{recommend:"9"}}))).status,500);
+  assert.equal((await vault.fetch(request("survey/save",{answers:{recommend:"9"}}))).status,200,"saved: a reply the registry lost is the alarm's to send");
   assert.ok(pendingSurvey(db));assert.equal(surveyTotals(registry).answered.recommend,1);
   uncertain=true;
   assert.equal((await vault.fetch(request("vault"))).status,200,"optional survey delivery cannot block vault access");
@@ -119,4 +119,41 @@ test("VaultDO retries an uncertain committed RPC after restart and subtracts bef
   assert.equal((await vault.fetch(request("survey"))).status,200);
   assert.equal(pendingSurvey(db),null);assert.equal(surveyTotals(registry).answered.recommend,1);
   await vault.erase();assert.equal(emptied,true);assert.deepEqual(surveyTotals(registry).counts,[]);
+});
+
+test("the owner sees a question's answers and the NPS only once 5 people answered it", () => {
+  const registry=sqlite();
+  for(let i=0;i<SHOWN_FROM-1;i++) addSurvey(registry,{id:"few"+i,counts:answerCounts({age:"25-34",recommend:"10",wants:["other"],other:"Invented "+i},1)});
+  let view=forOwner(surveyTotals(registry));
+  assert.equal(view.answered.age,SHOWN_FROM-1);assert.equal(view.nps,null);
+  assert.equal(view.counts.some(c=>c.question==="age"||c.question==="recommend"||c.question==="wants"),false);
+  assert.equal(view.counts.filter(c=>c.question==="other").length,SHOWN_FROM-1,"the written lines stay, as on the card");
+  addSurvey(registry,{id:"fifth",counts:answerCounts({age:"35-44",recommend:"6"},1)});
+  view=forOwner(surveyTotals(registry));
+  assert.equal(view.nps,60);assert.equal(view.counts.find(c=>c.question==="age"&&c.answer==="25-34")?.n,4);
+  assert.equal(view.counts.some(c=>c.question==="wants"),false,"wants: still 4");
+});
+
+test("a total that would go below zero stays at zero, so nobody is kept from deleting", () => {
+  const registry=sqlite();
+  addSurvey(registry,{id:"minus",counts:answerCounts({age:"25-34"},-1)});
+  assert.deepEqual(surveyTotals(registry).counts,[]);assert.equal(surveyTotals(registry).answered.age,0);
+});
+
+test("deleting the account goes ahead when the registry can't take the survey's count", async () => {
+  const {VaultDO}=await workerModule() as {VaultDO:new(ctx:unknown,env:unknown)=>{fetch(r:Request):Promise<Response>;erase():Promise<void>;alarm():Promise<void>}};
+  const db=sqlite(),account="uinvented2",hash=(await hashOf(newToken()))!;
+  const env={ORIGIN:"https://money.changle.test",GATE:"list",ALLOWED_ACCOUNTS:account,CONSENT:"off"};
+  signIn(db,{account,hash,session:newId(),label:"Invented",owner:false},Date.now(),configOf(env)!.gate);
+  let emptied=false,alarm:number|null=null;
+  const ctx={storage:{sql:db.sql,transactionSync:<T>(f:()=>T)=>db.atomically(f),getAlarm:async()=>alarm,setAlarm:async(at:number)=>{alarm=at;},deleteAll:async()=>{emptied=true;}}};
+  const bindings={...env,REGISTRY:{idFromName:(x:string)=>x,get:()=>({survey:async()=>{throw new Error("invented outage");}})}};
+  const request=(action:string,body:unknown={})=>new Request("https://vault.internal/"+action,{method:"POST",headers:{"x-ml-account":account,"x-ml-hash":hash},body:JSON.stringify(body)});
+  const vault=new VaultDO(ctx,bindings);
+  assert.equal((await vault.fetch(request("survey/save",{answers:{age:"25-34"}}))).status,200);
+  assert.ok(pendingSurvey(db));assert.ok(alarm!==null,"the alarm will try again");
+  assert.equal((await vault.fetch(request("survey"))).status,200,"the answers still show");
+  assert.equal((await vault.fetch(request("survey/delete"))).status,503,"a change waits for the count before it");
+  alarm=null;await vault.alarm();assert.ok(alarm!==null,"tried again within the hour");
+  await vault.erase();assert.equal(emptied,true);
 });

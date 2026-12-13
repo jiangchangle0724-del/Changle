@@ -2030,7 +2030,9 @@ try {
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
   await place(page,"Owner");
   await title(page,"Owner").waitFor();
-  await page.getByText("NPS (percentage of promoters minus percentage of detractors): 100",{exact:true}).waitFor();
+  // (one person answered: the owner sees how many answered, not what; the NPS waits for 5 too)
+  await page.getByText("Shown once 5 people have answered, so no one can be picked out.",{exact:true}).first().waitFor();
+  assert.equal(await page.getByText("NPS (percentage of promoters minus percentage of detractors): 100",{exact:true}).count(),0);
   await page.getByText("Invented C57 request: clearer help",{exact:true}).waitFor();
   await screen(page,"survey-owner-en");
   await page.getByRole("button",{name:"中文",exact:true}).click();
