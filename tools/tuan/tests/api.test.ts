@@ -481,7 +481,7 @@ describe("a shop's own page", () => {
     expect(said(draft)).toBe("ok");
     const shop = await get<ShopPage>(`/shops/${at.slug}`);
     expect(said(shop)).toBe("ok");
-    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null });
+    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: 0 }, stamps: null, invite: null, notice: null });
     expect(shop.data.offers.map((one) => [one.id, one.title, one.state])).toEqual([[later.data.id, "下周的团", "open"], [at.id, "本周大米团 · 周五到货", "closed"]]);
     // nothing about orders or buyers
     expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "opensAt", "photo", "state", "title"]);
@@ -512,13 +512,34 @@ describe("a shop's own page", () => {
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.offers.map((one) => one.state)).toEqual(["paused"]);
   });
 
+  it("shares the shop's payment methods, reach and permits with buyers and requires a fresh statement for changes", async () => {
+    const at = await start();
+    const look = { email: "rice@example.com", phone: "6045550199", wechat: "rice_shop", instagram: "rice.shop" };
+    const pays = { ways: ["cash", "etransfer", "card"], email: "payment@example.com", cardFee: 350 };
+    const save = (more: Record<string, unknown>) =>
+      post<MyShopPage>(`/my/shops/${at.slug}`, { name: "大米团", kind: "farm", look, pays, ...more }, { session: SESSION.leader });
+    expect(said(await save({ pays: { ...pays, email: "" } }))).toBe("400 payemail");
+    const kinds = ["health", "foodsafe"];
+    expect(said(await save({ permits: kinds }))).toBe("400 vouch");
+    const fields = { permits: kinds, permit: "VCH 12345" };
+    const saved = await save({ ...fields, vouch: true });
+    const when = saved.data.shop.permits?.at;
+    expect(when).toBeGreaterThan(0);
+    const facts = { look, pays, permit: fields.permit, permits: { kinds, at: when } };
+    expect((await save(fields)).data.shop).toMatchObject(facts);
+    expect(said(await save({ ...fields, permit: "VCH 54321" }))).toBe("400 vouch");
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop).toMatchObject(facts);
+    expect((await place(at, [["五常大米", 1000]])).data.shop).toMatchObject(facts);
+    expect((await save({ permits: [], permit: "" })).data.shop.permits).toEqual({ kinds: [], at: 0 });
+  });
+
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
-    const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: 0 }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
+    const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", vouch: true, slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" }, pays: { ways: [], email: "", cardFee: 0 }, permits: { kinds: [], at: expect.any(Number) }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -3126,6 +3147,7 @@ describe("asking to open a shop", () => {
     contact: "微信 kitchen-1",
     pay: "e-Transfer: kitchen@example.com",
     permit: "VCH FP-1234",
+    vouch: true,
     note: "在三个群里接龙，大概 80 人",
     declared: DECLARATION,
     ...more,
@@ -3160,7 +3182,9 @@ describe("asking to open a shop", () => {
     await home(SESSION.owner); // the owner was here: where the mail goes
     await mails();
     const slug = newSlug();
-    const sent = await apply(SESSION.asker2, slug);
+    const reach = { wechat: "kitchen-1", phone: "6045550198", email: "shop@example.com" };
+    const pays = { ways: ["etransfer"], email: "kitchen@example.com", cardFee: 0 };
+    const sent = await apply(SESSION.asker2, slug, { reach, pays, permits: ["health"] });
     expect([sent.status, sent.data.id]).toEqual([201, slug]);
 
     const mine = await home(SESSION.asker2);
@@ -3173,6 +3197,9 @@ describe("asking to open a shop", () => {
       state: "waiting",
       reply: "",
     });
+    const pending = await get<MyShopPage>(`/my/shops/${slug}`, { session: SESSION.asker2 });
+    expect(pending.data.shop).toMatchObject({ look: reach, pays, permits: { kinds: ["health"] } });
+    expect(pending.data.shop.permits?.at).toBeGreaterThan(0);
     // no page; a group buy got ready meanwhile, even one set to take orders, is there for nobody
     expect(said(await get(`/shops/${slug}`))).toBe("404 notfound");
     expect(await pageOf(`/tuan/s/${slug}`)).toBe(404);
@@ -3317,14 +3344,14 @@ describe("pictures of the goods", () => {
     // (a picture of its own: the next test counts on the plain one being new)
     const cover = (await send(at.slug, copies(new Uint8Array([...jpeg, 0])))).data.id;
     const words = { name: "大米团", kind: "bakery", about: "", contact: "", pay: "", permit: "", tagline: "每周现做" };
-    const look = { theme: "warm", color: "jade", font: "serif", cover, logo: null, parts: ["about", "buys"], gallery: [cover], hours: "周五 11–6", wechat: "rice_shop", instagram: "@rice.shop", phone: "604-555-0199" };
+    const look = { theme: "warm", color: "jade", font: "serif", cover, logo: null, parts: ["about", "buys"], gallery: [cover], hours: "周五 11–6", wechat: "rice_shop", instagram: "@rice.shop", phone: "604-555-0199", email: " Rice@Example.com " };
     const dressed = async () => (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((shop) => shop.slug === at.slug)?.dressed;
     expect(await dressed()).toBe(false);
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, { ...words, look }, { session: SESSION.leader });
     expect(saved.data.shop).toMatchObject({ kind: "bakery", tagline: "每周现做" });
     // its first step done: its page has a cover
     expect(await dressed()).toBe(true);
-    expect(saved.data.shop.look).toEqual({ ...look, instagram: "rice.shop", phone: "6045550199" });
+    expect(saved.data.shop.look).toEqual({ ...look, instagram: "rice.shop", phone: "6045550199", email: "rice@example.com" });
     // buyers see it, and the home's card has its cover, logo and color
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.look.theme).toBe("warm");
     expect((await get<HomePage>("/home")).data.shops[0]).toMatchObject({ kind: "bakery", tagline: "每周现做", cover, logo: null, color: "jade" });
@@ -3334,7 +3361,7 @@ describe("pictures of the goods", () => {
     expect(lineOf(await card())).toBe("每周现做");
     expect(/<meta property="og:image" content="([^"]*)"/.exec(await card())?.[1]).toBe(`https://changle.ca/tuan/img/${cover}`);
     // what can't be is refused, and nothing changes
-    for (const bad of [{ theme: "neon" }, { color: "#ff0000" }, { parts: ["about", "about"] }, { gallery: Array.from({ length: 10 }, () => cover) }, { wechat: "有 空格" }, { phone: "123" }, { cover: "not-a-photo" }]) {
+    for (const bad of [{ theme: "neon" }, { color: "#ff0000" }, { parts: ["about", "about"] }, { gallery: Array.from({ length: 10 }, () => cover) }, { wechat: "有 空格" }, { phone: "123" }, { email: "missing-domain" }, { cover: "not-a-photo" }]) {
       expect(said(await post(`/my/shops/${at.slug}`, { ...words, look: { ...look, ...bad } }, { session: SESSION.leader }))).toBe("400 bad");
     }
     // a picture that was never sent

@@ -73,14 +73,14 @@
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
-import { announcedNow, readAnnouncement } from "../engine/announce";
+import { readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
 import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -100,7 +100,7 @@ import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
-import { offerPage, orderPage, stateOf } from "../engine/view";
+import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { readEvents } from "../engine/events";
 import { CLERK, RIGHTS, can, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
@@ -289,7 +289,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
-  bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
+  bad: 400, payemail: 400, vouch: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
   title: 400, closes: 400, opens: 400, email: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
@@ -348,9 +348,6 @@ async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | 
 }
 
 // ---------- buyers ----------
-
-/** A shop as anyone sees it (店铺公告: its notice only while it hangs). */
-const cardOf = (shop: Shop, now: number): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now) });
 
 /** A shop's own page. A shop the owner hasn't let in yet isn't there. */
 async function seeShop(db: D1Database, slug: string, now: number): Promise<Response> {
@@ -1507,7 +1504,7 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
   const raw = await body(req, ORDER_BODY_MAX);
-  const read = readShopWords(raw);
+  const read = readShopWords(raw, shop, Date.now());
   if (!read.ok) return refuse(read.error);
   // how its page is dressed, when it's sent: every choice one of the list, every picture one sent here
   const look = raw?.look === undefined ? null : readLook(raw.look);
@@ -1733,13 +1730,13 @@ async function tellOwners(env: Env, application: NewApplication, email: string, 
  */
 async function applyForShop(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, now: number): Promise<Response> {
   const db = env.DB;
-  const read = readApplication(await body(req, ORDER_BODY_MAX));
+  const open = await openApplicationOf(db, who.email);
+  const read = readApplication(await body(req, ORDER_BODY_MAX), open?.shop, now);
   if (!read.ok) return refuse(read.error);
   const network = `apply:${await networkOf(req)}`;
   if ((await used(db, network, now)) >= APPLY_PER_NETWORK) return refuse("limit");
   const { application } = read;
 
-  const open = await openApplicationOf(db, who.email);
   if (open) {
     if (!(await resendApplication(db, open.shopId, application, now))) return refuse("taken");
     await bump(db, network, now);

@@ -22,7 +22,7 @@ import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewPanel } from "./Reviews";
-import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, IconClock, IconShare, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { Copyable, CopyButton, Ghosts, IconCheck, IconClock, IconShare, Lines, money, PayHow, qtyText, Reach, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
 /**
  * 拼单: this group buy, sent to friends from the order's own link (the phone's share sheet, else the
@@ -292,7 +292,6 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   // (less what its deals took off: src/engine/deals.ts)
   // (退款入账: less what the shop gave back for a problem with it)
   const due = Math.max(0, (order.final ?? order.goods + order.fee) - order.off - order.refunded);
-  const payee = emailIn(shop.pay);
 
   return (
     <div class="page page-grouped">
@@ -354,11 +353,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             </div>
           </dl>
           {waits && <p class="hint">{t("payWait")}</p>}
-          {shop.pay && (
-            <div class="pay-how">
-              <Copyable text={shop.pay} copy={payee ?? shop.pay} label={t(payee ? "copyEmail" : "copyPay")} />
-            </div>
-          )}
+          <PayHow shop={shop} heading={null} />
           <div class="fact">
             <h3>{t("payMemo")}</h3>
             <div class="row-between">
@@ -366,12 +361,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
               <CopyButton text={order.code} label={t("copyCode")} />
             </div>
           </div>
-          {shop.contact && (
-            <div class="fact">
-              <h3>{t("contact")}</h3>
-              <Copyable text={shop.contact} label={t("copyContact")} />
-            </div>
-          )}
+          <Reach look={shop.look} contact={shop.contact} />
         </section>
       )}
 

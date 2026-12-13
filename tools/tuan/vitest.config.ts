@@ -15,5 +15,7 @@ export default defineConfig({
       miniflare: { serviceBindings: { PUSH_SINK: "changle-rooms" }, workers: [{ name: "changle-rooms", modules: true, script: rooms, compatibilityDate: "2026-10-26" }] },
     }),
   ],
-  test: { include: ["tests/*.test.ts"] },
+  // (the API tests run whole flows against a local D1; on CI's shared runners a few take longer than
+  // vitest's default 5 seconds now and then, which failed good PRs: 2026-12-13)
+  test: { include: ["tests/*.test.ts"], testTimeout: 20_000 },
 });
