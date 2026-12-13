@@ -1460,3 +1460,101 @@ test("a phone that has opened 我的团 for a shop isn't counted any more", asyn
   await page.waitForTimeout(500);
   expect(sent).toBe(0);
 });
+
+test.describe("cart sheet gestures", () => {
+  test.beforeEach(async ({ page, request }) => {
+    const { url } = await start(request);
+    await page.goto(url);
+    // Tall enough that 60px alone doesn't dismiss the cart.
+    for (const item of offerDoc(0).items.slice(0, 4)) await add(page, item.name);
+  });
+
+  async function slowRise(page: Page) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Animation.enable");
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 });
+  }
+
+  const position = (page: Page) => page.getByRole("dialog").evaluate(el => {
+    const transform = getComputedStyle(el).transform;
+    return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+  });
+
+  async function grab(page: Page) {
+    const { x, y } = await page.locator(".sheet-top").evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    return { x, y };
+  }
+
+  test("caught while rising, it follows the pull", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "CDP animation speed");
+    await slowRise(page);
+    await dock(page).locator(".dock-cart").click();
+    // Leave room on screen for the pointer to move down.
+    await page.waitForFunction(() => document.querySelector(".sheet-top")!.getBoundingClientRect().bottom < innerHeight - 120);
+    const before = await position(page);
+    expect(before).toBeGreaterThan(0);
+    const { x, y } = await grab(page);
+    await page.mouse.move(x, y + 120, { steps: 4 });
+    expect(await position(page)).toBeGreaterThanOrEqual(100);
+    await expect(page.locator(".sheet")).toHaveCSS("animation-name", "none");
+    await page.mouse.up();
+  });
+
+  test("pulled up, it gives a fifth and settles back", async ({ page }) => {
+    await dock(page).locator(".dock-cart").click();
+    await expect.poll(() => position(page)).toBe(0);
+    const { x, y } = await grab(page);
+    await page.mouse.move(x, y - 100);
+    const up = await position(page);
+    expect(up).toBeGreaterThan(-25);
+    expect(up).toBeLessThan(-15);
+    await page.mouse.up();
+    await expect.poll(() => position(page), { timeout: 1000 }).toBe(0);
+  });
+
+  test("a 60px flick closes it, a slow pull and pause do not", async ({ page }) => {
+    await dock(page).locator(".dock-cart").click();
+    await expect.poll(() => position(page)).toBe(0);
+    expect(await page.locator(".sheet").evaluate(el => el.clientHeight)).toBeGreaterThan(300);
+    const { x, y } = await grab(page);
+    for (let step = 1; step <= 6; step++) {
+      await page.waitForTimeout(100);
+      await page.mouse.move(x, y + step * 10);
+    }
+    expect(await page.locator(".scrim").evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await expect.poll(() => position(page), { timeout: 1000 }).toBe(0);
+    await expect(page.locator(".scrim")).toHaveCSS("opacity", "1");
+
+    await grab(page);
+    await page.mouse.move(x, y + 60, { steps: 2 });
+    await page.mouse.up();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator(".scrim-leaving")).toHaveCount(0);
+  });
+
+  test("closed while rising, the copy sinks from the last visible position", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "CDP animation speed");
+    await slowRise(page);
+    await dock(page).locator(".dock-cart").click();
+    await page.keyboard.press("Escape");
+    const frames = await page.evaluate(async () => {
+      const positions: number[] = [];
+      for (let el = document.querySelector(".scrim-leaving .sheet"); el; el = document.querySelector(".scrim-leaving .sheet")) {
+        const transform = getComputedStyle(el).transform;
+        positions.push(transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42);
+        await new Promise(requestAnimationFrame);
+      }
+      return positions;
+    });
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames[0]).toBeGreaterThan(100);
+    for (let i = 1; i < frames.length; i++) expect(frames[i]).toBeGreaterThanOrEqual(frames[i - 1]);
+  });
+});

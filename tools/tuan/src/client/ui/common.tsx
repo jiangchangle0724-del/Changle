@@ -502,35 +502,60 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
   // pulled down by its top, as a phone's sheets are: past a fifth of its height, or flicked, it goes;
   // let go short of that, it settles back (a tap on its close button stays a tap: the pull starts
   // only once it has moved)
-  const pull = useRef<{ y: number; dy: number; at: number; speed: number; on: boolean } | null>(null);
+  const pull = useRef<{ y: number; base: number; dy: number; moves: { at: number; y: number }[]; on: boolean } | null>(null);
   const onPullStart = (event: PointerEvent) => {
     if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-    pull.current = { y: event.clientY, dy: 0, at: event.timeStamp, speed: 0, on: false };
+    // Like touch, keep mouse moves even if the rising header moves out from under the pointer.
+    if (event.pointerType === "mouse") (event.target as Element).setPointerCapture(event.pointerId);
+    pull.current = { y: event.clientY, base: 0, dy: 0, moves: [{ at: event.timeStamp, y: event.clientY }], on: false };
   };
   const onPullMove = (event: PointerEvent) => {
     const now = pull.current;
     const el = panel.current;
     if (!now || !el) return;
-    const dy = Math.max(0, event.clientY - now.y);
+    const { moves } = now;
+    moves.push({ at: event.timeStamp, y: event.clientY });
+    while (moves[0].at < event.timeStamp - 100) moves.shift();
+    const raw = event.clientY - now.y;
+    const shade = scrim.current;
     if (!now.on) {
-      if (dy < 6) return;
+      if (Math.abs(raw) < 6) return;
       now.on = true;
       (event.currentTarget as Element).setPointerCapture(event.pointerId);
+      // Catch the sheet wherever it is in its rise or return.
+      const matrix = getComputedStyle(el).transform;
+      now.base = matrix && matrix !== "none" ? new DOMMatrixReadOnly(matrix).m42 : 0;
+      el.style.animation = "none";
       el.style.transition = "none";
+      if (shade) {
+        shade.style.animation = "none";
+        shade.style.transition = "none";
+      }
     }
-    now.speed = (dy - now.dy) / Math.max(1, event.timeStamp - now.at);
-    now.dy = dy;
-    now.at = event.timeStamp;
-    el.style.transform = `translateY(${dy}px)`;
+    const place = now.base + raw;
+    const shown = place >= 0 ? place : place * 0.2;
+    now.dy = Math.max(0, shown);
+    el.style.transform = `translateY(${shown}px)`;
+    if (shade) shade.style.opacity = String(Math.max(0, 1 - now.dy / el.offsetHeight));
   };
-  const onPullEnd = () => {
+  const onPullEnd = (event: PointerEvent) => {
     const now = pull.current;
     const el = panel.current;
     pull.current = null;
     if (!now?.on || !el) return;
-    if (now.dy > el.offsetHeight / 5 || (now.speed > 0.6 && now.dy > 24)) return shut.current();
+    // A pause before lifting lets even a fast flick expire.
+    const recent = now.moves.filter(move => move.at >= event.timeStamp - 100);
+    const first = recent[0];
+    const last = recent[recent.length - 1];
+    const speed = first && last ? (last.y - first.y) / Math.max(1, last.at - first.at) : 0;
+    if (now.dy > el.offsetHeight / 5 || (speed >= 0.5 && now.dy > 24)) return shut.current();
     el.style.transition = "transform var(--dur-enter) var(--ease-out)";
     el.style.transform = "";
+    const shade = scrim.current;
+    if (shade) {
+      shade.style.transition = "opacity var(--dur-enter) var(--ease-out)";
+      shade.style.opacity = "";
+    }
   };
 
   useLayoutEffect(() => {
@@ -605,6 +630,15 @@ function sinkAway(scrim: HTMLElement) {
     field.value = was.value;
     if (field instanceof HTMLInputElement && was instanceof HTMLInputElement) field.checked = was.checked;
   });
+  // Keep the visible position, but let the exit animations run even after a pull.
+  const sheet = scrim.querySelector<HTMLElement>(".sheet");
+  const copied = ghost.querySelector<HTMLElement>(".sheet");
+  if (sheet && copied) {
+    copied.style.transform = getComputedStyle(sheet).transform;
+    copied.style.animation = "";
+  }
+  ghost.style.opacity = getComputedStyle(scrim).opacity;
+  ghost.style.animation = "";
   home.append(ghost);
   // …and where it was scrolled to
   const body = scrim.querySelector(".sheet-body");
