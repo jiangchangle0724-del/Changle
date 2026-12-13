@@ -1,0 +1,180 @@
+{
+  "id": "van-207",
+  "v2": true,
+  "world": "van",
+  "tier": 2,
+  "players": [
+    2,
+    3
+  ],
+  "stamina": true,
+  "w": 5600,
+  "h": 1300,
+  "spawn": {
+    "x": 610,
+    "y": 390
+  },
+  "goal": {
+    "x": 5210,
+    "y": 20,
+    "w": 170,
+    "h": 180
+  },
+  "rects": [
+    {
+      "kind": "wall",
+      "x": 590,
+      "y": 300,
+      "w": 20,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 560,
+      "y": 260,
+      "w": 40,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 540,
+      "y": 220,
+      "w": 60,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 520,
+      "y": 180,
+      "w": 80,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "ground",
+      "x": 380,
+      "y": 414,
+      "w": 300,
+      "h": 40,
+      "material": "brick"
+    },
+    {
+      "kind": "ground",
+      "x": 3980,
+      "y": 500,
+      "w": 150,
+      "h": 40
+    },
+    {
+      "kind": "ground",
+      "x": 4140,
+      "y": 450,
+      "w": 150,
+      "h": 40
+    },
+    {
+      "kind": "ground",
+      "x": 4300,
+      "y": 400,
+      "w": 150,
+      "h": 40
+    },
+    {
+      "kind": "ground",
+      "x": 4460,
+      "y": 350,
+      "w": 150,
+      "h": 40
+    },
+    {
+      "kind": "ground",
+      "x": 4620,
+      "y": 300,
+      "w": 150,
+      "h": 40
+    },
+    {
+      "kind": "ground",
+      "x": 4780,
+      "y": 250,
+      "w": 150,
+      "h": 40
+    },
+    {
+      "kind": "ground",
+      "x": 4940,
+      "y": 200,
+      "w": 450,
+      "h": 40
+    }
+  ],
+  "hazards": [],
+  "checkpoints": [],
+  "deathY": 1340,
+  "par": {
+    "seconds": 35,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/van-207.json",
+  "name": {
+    "zh": "暴躁海鸥顺风车",
+    "en": "Grumpy Gull Ferry"
+  },
+  "teaches": "chain",
+  "story": {
+    "zh": "两座结霜码头之间没有落脚处。先把两个人甩向高处的海鸥，下面的人反抓低飞的同伴；扑翅抖手时，轮流接过整条人链。到湾口一起甩上岸，再沿湿滑的阶梯爬到灯塔。",
+    "en": "There is nowhere to land between the frosty docks. Whip the pair onto the high gull, then let the lower friend catch its low-flying partner. Pass the chain between the birds as they flap your hands loose. Leap ashore together, then climb the slippery quay steps to the lighthouse."
+  },
+  "movers": [
+    {
+      "x": 1700,
+      "y": 380,
+      "w": 160,
+      "h": 24,
+      "path": [
+        {
+          "x": 1140,
+          "y": 380
+        },
+        {
+          "x": 3300,
+          "y": 380
+        }
+      ],
+      "speed": 160,
+      "wait": 2,
+      "kind": "gull",
+      "shake": {
+        "every": 3,
+        "phase": 1
+      }
+    },
+    {
+      "x": 1760,
+      "y": 500,
+      "w": 160,
+      "h": 24,
+      "path": [
+        {
+          "x": 1200,
+          "y": 500
+        },
+        {
+          "x": 3360,
+          "y": 500
+        }
+      ],
+      "speed": 160,
+      "wait": 2,
+      "phase": 0,
+      "kind": "gull",
+      "shake": {
+        "every": 3,
+        "phase": 2
+      }
+    }
+  ]
+}

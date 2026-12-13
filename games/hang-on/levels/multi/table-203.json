@@ -1,0 +1,135 @@
+{
+  "id": "table-203",
+  "v2": true,
+  "world": "table",
+  "tier": 2,
+  "players": [
+    2,
+    2
+  ],
+  "stamina": true,
+  "w": 3300,
+  "h": 1300,
+  "spawn": {
+    "x": 610,
+    "y": 390
+  },
+  "goal": {
+    "x": 2590,
+    "y": 1020,
+    "w": 180,
+    "h": 180
+  },
+  "rects": [
+    {
+      "kind": "ground",
+      "x": 380,
+      "y": 414,
+      "w": 300,
+      "h": 35,
+      "material": "ceramic"
+    },
+    {
+      "kind": "peg",
+      "x": 590,
+      "y": 300,
+      "w": 20,
+      "h": 20,
+      "material": "wood"
+    },
+    {
+      "kind": "peg",
+      "x": 850,
+      "y": 300,
+      "w": 40,
+      "h": 20,
+      "material": "wood"
+    },
+    {
+      "kind": "ground",
+      "x": 2060,
+      "y": 1100,
+      "w": 260,
+      "h": 40,
+      "material": "ceramic"
+    },
+    {
+      "kind": "peg",
+      "x": 1350,
+      "y": 600,
+      "w": 80,
+      "h": 25,
+      "material": "wood"
+    },
+    {
+      "kind": "step",
+      "x": 1350,
+      "y": 720,
+      "w": 100,
+      "h": 10,
+      "material": "wood"
+    },
+    {
+      "kind": "step",
+      "x": 1350,
+      "y": 795,
+      "w": 100,
+      "h": 20,
+      "material": "wood"
+    },
+    {
+      "kind": "ground",
+      "x": 2340,
+      "y": 1150,
+      "w": 150,
+      "h": 40,
+      "material": "ceramic"
+    },
+    {
+      "kind": "ground",
+      "x": 2530,
+      "y": 1200,
+      "w": 260,
+      "h": 40,
+      "material": "ceramic"
+    }
+  ],
+  "grills": [
+    {
+      "x": 700,
+      "y": 500,
+      "w": 8,
+      "h": 800
+    }
+  ],
+  "ingot": {
+    "x": 500,
+    "y": 390,
+    "required": true
+  },
+  "checkpoints": [],
+  "deathY": 1340,
+  "par": {
+    "seconds": 35,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/table-203.json",
+  "name": {
+    "zh": "转盘空接传元宝",
+    "en": "Ingot Toss over the Grill"
+  },
+  "teaches": "throw",
+  "story": {
+    "zh": "先把队友送到酱油瓶倒挂，再把占手元宝从烤网上方高抛给他。接稳后一起荡过盘沿缺口，绕瓶肩爬上来歇手，再连成低垂的人链从滚烫锅沿下穿过第二道沟，沿两级瓷阶把元宝送进醋碟。",
+    "en": "Send a friend to hang from the soy bottle, then toss the hand-filling ingot over the grill into their free hand. Swing across the first gap and climb around the bottle shoulder to rest. Carry low as a chain beneath the hot pan rim across the second gap, then take the ingot down two porcelain steps into the vinegar dish."
+  },
+  "hazards": [
+    {
+      "kind": "hot",
+      "x": 1625,
+      "y": 460,
+      "w": 100,
+      "h": 50
+    }
+  ]
+}

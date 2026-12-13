@@ -1,0 +1,290 @@
+{
+  "id": "van-206",
+  "v2": true,
+  "world": "van",
+  "tier": 2,
+  "players": [
+    2,
+    4
+  ],
+  "stamina": true,
+  "w": 6000,
+  "h": 2458,
+  "spawn": {
+    "x": 610,
+    "y": 390
+  },
+  "goal": {
+    "x": 4450,
+    "y": 1678,
+    "w": 170,
+    "h": 180
+  },
+  "rects": [
+    {
+      "x": 380,
+      "y": 414,
+      "w": 300,
+      "h": 40,
+      "kind": "ground"
+    },
+    {
+      "x": 3650,
+      "y": 2108,
+      "w": 150,
+      "h": 40,
+      "kind": "step"
+    },
+    {
+      "x": 3810,
+      "y": 2058,
+      "w": 150,
+      "h": 40,
+      "kind": "step"
+    },
+    {
+      "x": 3970,
+      "y": 2008,
+      "w": 150,
+      "h": 40,
+      "kind": "step"
+    },
+    {
+      "x": 4130,
+      "y": 1958,
+      "w": 150,
+      "h": 40,
+      "kind": "step"
+    },
+    {
+      "x": 4290,
+      "y": 1908,
+      "w": 150,
+      "h": 40,
+      "kind": "step"
+    },
+    {
+      "x": 4450,
+      "y": 1858,
+      "w": 170,
+      "h": 40,
+      "kind": "ground"
+    },
+    {
+      "x": 1190,
+      "y": 850,
+      "w": 230,
+      "h": 30,
+      "kind": "ground"
+    },
+    {
+      "x": 1330,
+      "y": 736,
+      "w": 20,
+      "h": 20,
+      "kind": "peg"
+    },
+    {
+      "x": 1870,
+      "y": 1286,
+      "w": 260,
+      "h": 30,
+      "kind": "ground"
+    },
+    {
+      "x": 2070,
+      "y": 1172,
+      "w": 20,
+      "h": 20,
+      "kind": "peg"
+    },
+    {
+      "x": 2610,
+      "y": 1722,
+      "w": 260,
+      "h": 30,
+      "kind": "ground"
+    },
+    {
+      "x": 2810,
+      "y": 1608,
+      "w": 20,
+      "h": 20,
+      "kind": "peg"
+    },
+    {
+      "x": 3350,
+      "y": 2158,
+      "w": 260,
+      "h": 30,
+      "kind": "ground"
+    },
+    {
+      "x": 3550,
+      "y": 2044,
+      "w": 20,
+      "h": 20,
+      "kind": "peg"
+    },
+    {
+      "kind": "ground",
+      "x": 680,
+      "y": 414,
+      "w": 140,
+      "h": 40,
+      "players": [
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "ground",
+      "x": 820,
+      "y": 414,
+      "w": 140,
+      "h": 40,
+      "players": [
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "peg",
+      "x": 1290,
+      "y": 736,
+      "w": 20,
+      "h": 20,
+      "players": [
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "peg",
+      "x": 2030,
+      "y": 1172,
+      "w": 20,
+      "h": 20,
+      "players": [
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "peg",
+      "x": 2770,
+      "y": 1608,
+      "w": 20,
+      "h": 20,
+      "players": [
+        3,
+        4
+      ]
+    },
+    {
+      "kind": "peg",
+      "x": 3510,
+      "y": 2044,
+      "w": 20,
+      "h": 20,
+      "players": [
+        3,
+        4
+      ]
+    }
+  ],
+  "spinners": [
+    {
+      "pivot": {
+        "x": 600,
+        "y": 270
+      },
+      "arms": 4,
+      "len": 60,
+      "h": 20,
+      "spin": -0.3
+    },
+    {
+      "pivot": {
+        "x": 1300,
+        "y": 650
+      },
+      "arms": 1,
+      "len": 60,
+      "h": 20,
+      "spin": -0.3,
+      "phase": 4.745
+    },
+    {
+      "pivot": {
+        "x": 2040,
+        "y": 1086
+      },
+      "arms": 1,
+      "len": 60,
+      "h": 20,
+      "spin": -0.3,
+      "phase": 6.9
+    },
+    {
+      "pivot": {
+        "x": 2780,
+        "y": 1522
+      },
+      "arms": 1,
+      "len": 60,
+      "h": 20,
+      "spin": -0.3,
+      "phase": 8.4
+    },
+    {
+      "pivot": {
+        "x": 3520,
+        "y": 1958
+      },
+      "arms": 1,
+      "len": 60,
+      "h": 20,
+      "spin": -0.3,
+      "phase": 9.9
+    }
+  ],
+  "fog": {
+    "every": 6,
+    "for": 3.5
+  },
+  "bells": [
+    {
+      "spinner": 1,
+      "angle": 90
+    },
+    {
+      "spinner": 2,
+      "angle": 90
+    },
+    {
+      "spinner": 3,
+      "angle": 90
+    },
+    {
+      "spinner": 4,
+      "angle": 90
+    }
+  ],
+  "deathY": 2498,
+  "checkpoints": [],
+  "par": {
+    "seconds": 35,
+    "deathsPerPlayer": 3
+  },
+  "name": {
+    "zh": "雾港盲荡听钟",
+    "en": "Foghorn Swing"
+  },
+  "teaches": "chain",
+  "replay": "replays/van-206.json",
+  "story": {
+    "zh": "雾每六秒卷过吊臂，钟声却穿得出来。先搭成两人链，听钟把整串甩给下一座吊臂；接住后收回同伴，在检修踏脚上歇手再出发。四个人分成前后两对，等前一对腾出踏脚，再接上来。最后一起爬过五级靠岸梯。",
+    "en": "Fog rolls across the cranes every six seconds, but their bells carry through. Form a pair and swing the whole chain onto the next crane. Reel your friend in and rest your hands on the maintenance ledge. With four climbers, travel as two pairs and let the first pair clear each ledge before following. Finish together on five quay steps."
+  }
+}

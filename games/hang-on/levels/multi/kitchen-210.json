@@ -1,0 +1,161 @@
+{
+  "id": "kitchen-210",
+  "v2": true,
+  "world": "kitchen",
+  "tier": 2,
+  "players": [
+    2,
+    4
+  ],
+  "stamina": true,
+  "w": 3300,
+  "h": 1600,
+  "spawn": {
+    "x": 390,
+    "y": 576
+  },
+  "goal": {
+    "x": 2860,
+    "y": 60,
+    "w": 140,
+    "h": 300
+  },
+  "rects": [
+    {
+      "x": 180,
+      "y": 600,
+      "w": 300,
+      "h": 40,
+      "kind": "ground"
+    },
+    {
+      "x": 380,
+      "y": 480,
+      "w": 60,
+      "h": 20,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 940,
+      "y": 480,
+      "w": 220,
+      "h": 24,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 1090,
+      "y": 360,
+      "w": 60,
+      "h": 20,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 1620,
+      "y": 360,
+      "w": 260,
+      "h": 24,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 1770,
+      "y": 240,
+      "w": 60,
+      "h": 20,
+      "kind": "step",
+      "hidden": true
+    },
+    {
+      "x": 2340,
+      "y": 240,
+      "w": 680,
+      "h": 40,
+      "kind": "ground",
+      "players": [
+        2,
+        2
+      ]
+    },
+    {
+      "x": 2340,
+      "y": 360,
+      "w": 680,
+      "h": 40,
+      "kind": "step",
+      "players": [
+        3,
+        4
+      ],
+      "hidden": true
+    },
+    {
+      "x": 480,
+      "y": 600,
+      "w": 140,
+      "h": 40,
+      "kind": "step",
+      "material": "wood",
+      "players": [
+        3,
+        4
+      ],
+      "hidden": true
+    },
+    {
+      "x": 620,
+      "y": 600,
+      "w": 140,
+      "h": 40,
+      "kind": "step",
+      "material": "wood",
+      "players": [
+        3,
+        4
+      ],
+      "hidden": true
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 1500,
+  "par": {
+    "seconds": 35,
+    "deathsPerPlayer": 3
+  },
+  "name": {
+    "zh": "面粉显形隐形案",
+    "en": "Flour Reveals the Board"
+  },
+  "teaches": "chain",
+  "replay": "replays/kitchen-210.json",
+  "tethers": [
+    [
+      0,
+      1
+    ],
+    [
+      2,
+      3
+    ]
+  ],
+  "flour": [
+    {
+      "x": 323,
+      "y": 565
+    },
+    {
+      "x": 270,
+      "y": 565
+    }
+  ],
+  "story": {
+    "zh": "先抛面粉，给第一块隐形切菜板撒上白边，再扣住板柄，搭人链甩过三道空灶口。轮流攀板、喘口气、换手接应；四人时先在两块小木板上排好队，两两接力登上长案板。红绳能兜住同桌，够到下一块板还得靠抓手甩力。",
+    "en": "Throw flour to dust the first invisible board, then grip the handles and whip a human chain across three open stove bays. Take turns climbing, resting and catching a partner. With four cooks, queue on the two small wooden boards and follow in pairs onto the long prep counter. The red safety cord catches a friend; changing handholds supplies the whip to reach the next board."
+  },
+  "flag": {
+    "x": 2930,
+    "y": 240
+  }
+}
