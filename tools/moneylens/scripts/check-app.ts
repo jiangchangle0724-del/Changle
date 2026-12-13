@@ -698,9 +698,13 @@ try {
   assert.match(await lines.first().innerText(), /MONTHLY FEE/);
   // C29: on a Chinese page a dictionary line goes by its Chinese name, its words under it; the search finds that name
   assert.match(await lines.first().innerText(), /月费\nMONTHLY FEE/);
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("月费");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("月费");
   await lines.first().filter({ hasText: "MONTHLY FEE" }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("tim hortons");
+  // an amount finds the line of that amount, money out as well as in (2026-12-12)
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("4.00");
+  await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
+  assert.ok(!(await lines.allInnerTexts()).some((text) => text.includes("TIM HORTONS")), "an amount search listed a line of another amount");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   await lines.first().click();
   await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
@@ -728,7 +732,7 @@ try {
   await page.getByRole("textbox", { name: "备注", exact: true }).fill("coffee with Sam");
   await page.getByRole("button", { name: "存备注" }).click();
   await lines.first().filter({ hasText: "coffee with Sam" }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("sam");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("sam");
   await page.getByText("1 笔", { exact: true }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   const keptNotes = (await page.evaluate(STORED)) as Stored;
@@ -755,7 +759,7 @@ try {
   await page.locator("#entry-category").selectOption("shopping");
   await page.getByRole("button", { name: "存这一笔", exact: true }).click();
   await page.getByText("这一笔记好了。", { exact: true }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("comet notebook");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("comet notebook");
   await lines.first().filter({ hasText: "INVENTED COMET NOTEBOOK" }).filter({ hasText: "你手记的" }).waitFor();
   assert.equal(await lines.first().locator(".list-main").innerText(), "Invented Comet Notebook");
   assert.equal(await lines.first().locator(".line-words").innerText(), "INVENTED COMET NOTEBOOK");
@@ -770,7 +774,7 @@ try {
   // ---- C27: a merchant named from one of its lines. The two TIM HORTONS lines here go by the dictionary's name, their
   // words under it; named by the person, both get the name, a search finds them by it, and undo takes it back;
   // named again, then the name removed (so nothing later sees a name of the person's).
-  const searchBox = page.getByLabel("找一笔（描述或备注里的字）");
+  const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   const timLines = lines.filter({ hasText: "TIM HORTONS" });
@@ -857,7 +861,7 @@ try {
   await page.route("**/api/sync/pull", slowPull);
   await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("monthly fee");
   await lines.first().click();
   await page.getByRole("button", { name: "手续费和利息", exact: true }).click();
   await page.getByText("分到了「手续费和利息」。").waitFor();
@@ -868,7 +872,7 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("monthly fee");
   await lines.first().filter({ hasText: "手续费和利息" }).filter({ hasText: "你分的" }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   await page.goBack();
@@ -922,9 +926,9 @@ try {
   await page.getByRole("button", { name: "删掉这些重复的" }).click();
   await page.getByText("13 笔", { exact: true }).waitFor();
   assert.equal(await page.getByText(/笔重复了/).count(), 0);
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("bakery on main");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("bakery on main");
   await page.getByText("2 笔", { exact: true }).waitFor();
-  await page.getByLabel("找一笔（描述或备注里的字）").fill("");
+  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("");
   await page.getByRole("button", { name: "撤销" }).click();
   await page.getByText("16 笔", { exact: true }).waitFor();
   await page.getByText("有 3 笔重复了：同一份账单导入了两次（比如两台设备都导入了）。").waitFor();
@@ -2009,7 +2013,7 @@ try {
     await demo.getByRole("button", { name: "删掉这些重复的", exact: true }).click();
     await until(demo, 'Array.from(document.querySelectorAll("button")).every((b) => b.textContent !== "看看重复的")', "demo copies removed");
     // Make a visible edit; a reload must replace it with the invented vault as new.
-    await demo.getByLabel("找一笔（描述或备注里的字）", { exact: true }).fill("Entered sundry");
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true }).fill("Entered sundry");
     await demo.locator(".line-head").filter({ hasText: "Entered sundry" }).first().click();
     await demo.getByLabel("备注", { exact: true }).fill("demo edit to forget");
     await demo.getByRole("button", { name: "存备注", exact: true }).click();
@@ -2085,7 +2089,7 @@ try {
     await demo.getByRole("button", { name: "流水", exact: true }).click();
     await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
     assert.equal(await demo.getByText("demo edit to forget", { exact: true }).count(), 0);
-    await demo.getByLabel("找一笔（描述或备注里的字）", { exact: true }).fill("Lanternseed");
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true }).fill("Lanternseed");
     assert.equal(await demo.locator(".line-head").count(), 0);
     await banner();
     await demo.goBack();

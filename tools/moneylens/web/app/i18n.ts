@@ -600,7 +600,7 @@ const STRINGS = {
   ledgerAccount: { zh: "账户", en: "Account" },
   ledgerAll: { zh: "全部账户", en: "All accounts" },
   ledgerClosed: { zh: "不再记", en: "no longer kept" },
-  ledgerSearch: { zh: "找一笔（描述或备注里的字）", en: "Find (words in the description or the note)" },
+  ledgerSearch: { zh: "找一笔（描述或备注里的字，或者金额）", en: "Find (words in the description or the note, or an amount)" },
   ledgerFindHint: { zh: "搜描述或备注", en: "Search descriptions and notes" },
   ledgerNone: { zh: "还没有交易。用「导入账单」把银行的账单放进来。", en: "No transactions yet. Import a statement from your bank to begin." },
   ledgerNoMatch: { zh: "没有找到。", en: "Nothing found." },
