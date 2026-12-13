@@ -111,8 +111,8 @@ export function ArenaFallback(props: {
   }, []);
 
   useEffect(() => {
-    if (props.impactId < 1 || props.impactType !== "tag" || reducedNow()) return;
     setShaking(false);
+    if (props.impactId < 1 || props.impactType !== "tag" || reducedNow()) return;
     const frame = requestAnimationFrame(() => setShaking(true));
     const timer = window.setTimeout(() => setShaking(false), 280);
     return () => {
@@ -123,7 +123,12 @@ export function ArenaFallback(props: {
 
   useEffect(() => {
     const flash = props.flash;
-    if (!flash || flash.id === flashId.current) return;
+    if (!flash) {
+      flashId.current = 0;
+      setLit(null);
+      return;
+    }
+    if (flash.id === flashId.current) return;
     flashId.current = flash.id;
     setLit(flash.stall);
     const timer = window.setTimeout(() => setLit((now) => (now === flash.stall ? null : now)), 1_200);
