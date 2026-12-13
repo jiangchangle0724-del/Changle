@@ -94,7 +94,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -6094,6 +6094,21 @@ async function turning() {
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   await nap(700);
   ok((await turns()) === "next up down", `记一笔 comes up, and goes back down (${await turns()})`);
+  // a tap on 记一笔 again as the one just closed is still going down: taken by the page under it
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-keys").waitFor();
+  await nap(700);
+  await button(pa, "close").first().click();
+  const dock = (await button(pa, "addExpense").boundingBox())!;
+  const during = (await pa.evaluate("!!document.activeViewTransition")) as boolean;
+  await pa.mouse.click(dock.x + dock.width / 2, dock.y + dock.height / 2);
+  await pa.locator(".split-keys").waitFor({ timeout: 3000 }).catch(() => undefined);
+  const again = await pa.locator(".split-keys").isVisible();
+  ok(during && again, `记一笔 tapped again while the last one was still going down (${during ? "turning" : "already turned"}): it opens`);
+  await nap(700);
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await nap(700);
 
   // the tabs: the ink slides under the one chosen; the panel comes from that side
   let [dl, dw] = await ink();
@@ -6106,23 +6121,28 @@ async function turning() {
   ok(mid[0] < -2 && Math.abs(dl) < 1 && Math.abs(dw) < 1 && (await pa.locator("#split-settle.is-from-end").count()) === 1, `结清: the ink slides over (${mid[0].toFixed(0)}px short of it 40ms in) and ends under it; the panel comes from the end`);
   await pa.getByRole("tab", { name: t("expenses") }).click();
   await nap(700);
-  ok((await pa.locator("#split-list.is-from-start").count()) === 1 && Math.abs((await ink())[0]) < 1 && (await turns()) === "next up down", "账目 again: the panel comes from the start, the ink under it; tabs turn no page");
+  ok((await pa.locator("#split-list.is-from-start").count()) === 1 && Math.abs((await ink())[0]) < 1 && (await turns()) === "next up down up down up down", "账目 again: the panel comes from the start, the ink under it; tabs turn no page");
 
   // the bar's back, a ledger's card, the phone's own back
   await button(pa, "back").first().click();
   await button(pa, "start").waitFor();
   await nap(800);
-  ok((await turns()) === "next up down back" && (await still()), `the bar's back turns the page back (${await turns()})`);
+  ok((await turns()) === "next up down up down up down back" && (await still()), `the bar's back turns the page back (${await turns()})`);
   await pa.locator("a.split-ledger").first().click();
   await nap(150);
   await pa.screenshot({ path: join(out, "motion-turning-zh-390x664.png") });
+  // a finger mid-turn: the turn ends at once (going deeper, the page was still coming: nothing pressed)
+  const midTurn = (await pa.evaluate("!!document.activeViewTransition")) as boolean;
+  await pa.mouse.click(200, 400);
+  const ended = (await pa.evaluate("!document.activeViewTransition")) as boolean;
+  ok(midTurn && ended && (await pa.locator("dialog[open]").count()) === 0 && (await pa.locator(".split-keys").count()) === 0, "a tap while a ledger is still turning in: the turn ends there and then, and nothing is pressed");
   await button(pa, "addExpense").waitFor();
   await nap(700);
-  ok((await turns()) === "next up down back next", `a ledger's card opens it deeper (${await turns()})`);
+  ok((await turns()) === "next up down up down up down back next", `a ledger's card opens it deeper (${await turns()})`);
   await pa.goBack();
   await button(pa, "start").waitFor();
   await nap(800);
-  ok((await turns()) === "next up down back next" && (await still()), "the phone's own back: no turn of ours (it has its own)");
+  ok((await turns()) === "next up down up down up down back next" && (await still()), "the phone's own back: no turn of ours (it has its own)");
 
   // with less motion: none of it
   await pa.emulateMedia({ reducedMotion: "reduce" });
@@ -6136,7 +6156,7 @@ async function turning() {
   await nap(40);
   const jump = await ink();
   const sliding = (await pa.evaluate(`document.querySelector("#split-settle").getAnimations().filter((x) => x.playState === "running").length`)) as number;
-  ok((await turns()) === "next up down back next" && Math.abs(jump[0]) < 1 && sliding === 0, `with less motion: no turns, the ink under 结清 at once (${jump[0].toFixed(1)}), the panel just there (${sliding} moving)`);
+  ok((await turns()) === "next up down up down up down back next" && Math.abs(jump[0]) < 1 && sliding === 0, `with less motion: no turns, the ink under 结清 at once (${jump[0].toFixed(1)}), the panel just there (${sliding} moving)`);
   await a.close();
 }
 
@@ -6448,6 +6468,97 @@ async function ticking() {
   await a.close();
 }
 
+// ---------- speed: how long each tap takes to answer, on a slow phone ----------
+/**
+ * Each everyday tap, timed as the browser times it for a page's responsiveness (Event Timing: from the
+ * finger to the next frame drawn), on a phone four times slower than this machine: opening 记一笔,
+ * keys, its sheets, 记好了, the tabs, a transfer, a ring, the menu. Only alone (`speed`), as it slows
+ * the machine down; it says the slowest of each and fails past 200 ms (a page's "good" answer).
+ * Time the site as people get it: built (`npm run build`, then `npx vite preview --port 5182` and
+ * `--base http://127.0.0.1:5182`); the dev server's React is several times slower. PROFILE=1 says,
+ * for each tap, where its time went, by function.
+ */
+async function speeding() {
+  if (!local) {
+    console.log("speed: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh", "no-preference");
+  await a.addInitScript(() => {
+    const w = window as unknown as { taps: { name: string; ms: number; wait: number; work: number; at: string }[] };
+    w.taps = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as PerformanceEventTiming[]) {
+        if (!(e as PerformanceEventTiming & { interactionId?: number }).interactionId) continue;
+        const t = e.target as Element | null;
+        w.taps.push({ name: e.name, ms: Math.round(e.duration), wait: Math.round(e.processingStart - e.startTime), work: Math.round(e.processingEnd - e.processingStart), at: t ? `${t.tagName.toLowerCase()}.${(t.getAttribute("class") ?? "").split(" ")[0]}` : "" });
+      }
+    }).observe({ type: "event", durationThreshold: 16, buffered: true } as PerformanceObserverInit);
+  });
+  const pa = await open(a, true);
+  await start(pa, "快慢", ["阿甲", "阿乙"]);
+  for (let i = 1; i <= 12; i++) await spend(pa, String(20 + i));
+  const cdp = await a.newCDPSession(pa);
+  const f = await fingers(pa);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  // (PROFILE=1: where the time goes in each tap, by function, from the browser's own profiler)
+  const profiling = !!process.env.PROFILE;
+  if (profiling) await cdp.send("Profiler.enable");
+  const press = async (what: string, loc: Locator) => {
+    // (a page still turning takes a tap for itself: each tap here comes once it has turned)
+    await pa.waitForFunction("!document.activeViewTransition");
+    await loc.scrollIntoViewIfNeeded();
+    await nap(150);
+    await pa.evaluate("window.taps = []");
+    const b = (await loc.boundingBox())!;
+    if (profiling) await cdp.send("Profiler.start");
+    await f.down(0, b.x + b.width / 2, b.y + b.height / 2);
+    await nap(60);
+    await f.up(0);
+    await nap(900);
+    if (profiling) {
+      const { profile } = (await cdp.send("Profiler.stop")) as { profile: { nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number } }[]; samples: number[]; timeDeltas: number[] } };
+      const self = new Map<number, number>();
+      profile.samples.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (profile.timeDeltas[i] ?? 0)));
+      const byName = new Map<string, number>();
+      for (const n of profile.nodes) {
+        const ms = (self.get(n.id) ?? 0) / 1000;
+        if (!ms || !n.callFrame.url) continue;
+        const k = `${n.callFrame.functionName || "(anon)"} ${n.callFrame.url.replace(/^.*\/src\//, "").replace(/\?.*$/, "").replace(/^.*node_modules\/\.vite\/deps\//, "deps/")}:${n.callFrame.lineNumber + 1}`;
+        byName.set(k, (byName.get(k) ?? 0) + ms);
+      }
+      console.log(`PROFILE ${what}: ` + [...byName].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, ms]) => `${Math.round(ms)}ms ${k}`).join(" | "));
+    }
+    const taps = (await pa.evaluate("window.taps")) as { name: string; ms: number; wait: number; work: number; at: string }[];
+    const worst = taps.sort((x, y) => y.ms - x.ms)[0];
+    return { what, ms: worst?.ms ?? 0, about: worst ? `${worst.name} on ${worst.at}: waited ${worst.wait}, worked ${worst.work}` : "under 16 ms" };
+  };
+  const seen: { what: string; ms: number; about: string }[] = [];
+  seen.push(await press("记一笔 opens", button(pa, "addExpense")));
+  await pa.locator(".split-keys").waitFor({ timeout: 8000 });
+  seen.push(await press("a key", pa.locator(".split-key", { hasText: /^4$/ })));
+  seen.push(await press("another key", pa.locator(".split-key", { hasText: /^2$/ })));
+  seen.push(await press("谁付的 opens", pa.locator("button.split-field").first()));
+  await pa.keyboard.press("Escape");
+  await nap(600);
+  seen.push(await press("记好了", button(pa, "done")));
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  seen.push(await press("结清", pa.getByRole("tab", { name: t("settle") })));
+  seen.push(await press("a transfer opens", pa.locator(".split-due > button.split-row").first()));
+  await pa.keyboard.press("Escape");
+  await nap(600);
+  seen.push(await press("a ring ticks it", pa.locator("button.split-due-ring").first()));
+  seen.push(await press("账目", pa.getByRole("tab", { name: t("expenses") })));
+  seen.push(await press("an expense opens", pa.locator("button.split-row").first()));
+  await button(pa, "close").first().click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  seen.push(await press("the menu opens", button(pa, "more")));
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  for (const x of seen) ok(x.ms <= 200, `on a phone four times slower, ${x.what}: ${x.ms} ms (${x.about})`);
+  await a.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -6481,6 +6592,7 @@ if (what === "all" || what === "enter") await entering();
 if (what === "all" || what === "place") await placing();
 if (what === "all" || what === "kept") await keeping();
 if (what === "all" || what === "tick") await ticking();
+if (what === "speed") await speeding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);
