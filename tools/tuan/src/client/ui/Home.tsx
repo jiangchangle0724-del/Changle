@@ -96,9 +96,10 @@ export function Home() {
   const remember = () => query.trim() && setRecent(rememberSearch(query.trim()));
   const offers = useMemo(() => (page?.offers ?? []).filter((offer) => (!kind || offer.shop.kind === kind) && (!q || has(q, offer.title, offer.shop.name, ...offer.goods))), [page, kind, q]);
   const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
-  // Home already lists shops newest first. Keep that order within the chosen kind.
-  const isNew = (shop: HomeShop) => page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
+  // Only real shops get a turn in the new shops row. Keep the server order when filtering.
+  const isNew = (shop: HomeShop) => !shop.demo && page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
   const newShops = shops.filter(isNew);
+  const olderShops = shops.filter((shop) => !shop.demo && !isNew(shop));
   const storeCard = (shop: HomeShop, at: number) => (
     <Store key={shop.slug} shop={shop} at={at} isNew={isNew(shop)} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
   );
@@ -150,7 +151,7 @@ export function Home() {
   const nothing = page !== null && !shops.length && !offers.length && !goods.length;
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);
-  const comingUp = offers.filter((offer) => offer.opensAt !== null).sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  const comingUp = offers.filter((offer) => offer.opensAt !== null);
   // (nothing open and no shop: nothing to search)
   const bare = page !== null && !page.offers.length && !page.shops.length;
 
@@ -288,7 +289,7 @@ export function Home() {
         </section>
       )}
 
-      {!q && newShops.length > 0 && shops.length - newShops.length >= 3 && (
+      {!q && newShops.length > 0 && olderShops.length >= 3 && (
         <section class="home-block" aria-labelledby="home-new">
           <h2 class="home-title" id="home-new">
             {t("homeNew")}
@@ -418,7 +419,8 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
         <span class="deal-body">
           <strong class="deal-title">{offer.title}</strong>
           <span class="deal-shop">
-            {offer.shop.name} · {kindWord(offer.shop.kind)}
+            {offer.shop.name}
+            {offer.demo && <span class="demo-chip">{t("demoChip")}</span>} · {kindWord(offer.shop.kind)}
           </span>
           <span class="deal-meta">
             {offer.opensAt !== null ? t("opensAt", { when: whenText(offer.opensAt) }) : t("closesAt", { when: whenText(offer.closesAt) })}
@@ -473,7 +475,10 @@ function Store({ shop, at, isNew, kept, onKeep }: { shop: HomeShop; at: number; 
           {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>
         <span class="store-body">
-          <strong class="store-name">{shop.name}</strong>
+          <strong class="store-name">
+            {shop.name}
+            {shop.demo && <span class="demo-chip">{t("demoChip")}</span>}
+          </strong>
           {line && <span class="store-line">{line}</span>}
           <span class="store-meta">
             <Rating stars={shop.stars} count={shop.reviews} />
