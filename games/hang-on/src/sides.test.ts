@@ -16,7 +16,7 @@ describe('难度', () => {
     expect(ids(0)).toEqual(['table-01', 'table-02', 'table-03', 'table-04', 'table-05', 'bonus-01']);
     expect(ids(1)).toEqual(['van-07', 'van-08', 'van-09', 'van-11', 'van-12']);
     expect(ids(2)[0]).toBe('table-14');
-    expect(ids(2).at(-1)).toBe('van-24');
+    expect(ids(2).at(-1)).toBe('van-208');
     expect(levelsFor('climb', 0).length + levelsFor('climb', 1).length + levelsFor('climb', 2).length).toBe(SOLO_LEVELS.length);
     for (const l of SOLO_LEVELS) expect(levelsFor('climb', tierOfLevel(l))).toContain(l);
     for (const l of LEVELS.filter(isScene)) expect(tierOfLevel(l)).toBe(l.tier);
@@ -33,7 +33,10 @@ describe('难度', () => {
     expect(tierOfLevel({ ...LEVELS[0]!, tier: 2 })).toBe(2);
     // 四个人进困难：三四人的九宫涮肉锅、四人的狮门大甩鞭都在，两人的红绳双星旋不在
     const four = levelsFor('climb', 2, 'multi', null, undefined, 4).map((l) => l.id);
-    expect(four).toEqual(expect.arrayContaining(['table-201', 'van-205']));
+    expect(four).toEqual(expect.arrayContaining(['table-201', 'table-202', 'van-205', 'van-206', 'kitchen-210', 'kitchen-211', 'snow-213', 'snow-214', 'house-217', 'space-222']));
+    expect(four).not.toContain('house-219');
+    expect(four).not.toContain('van-207');
+    expect(four).not.toContain('table-203');
     expect(four).not.toContain('snow-215');
   });
 

@@ -4,7 +4,13 @@
  * 所以快照里不用带它们，两边永远对得上。
  */
 import { CFG } from './config';
-import type { Level, LiftDef, MoverDef, PendulumDef, Pt, Rect, SpinnerDef, VentDef, WindDef } from './level';
+import type { Level, LightDef, LiftDef, MoverDef, PendulumDef, Pt, Rect, SpinnerDef, VentDef, WindDef } from './level';
+
+/** Picture-only light follows the same eased route clock as movers; no simulation state is read. */
+export function lightAt(light: LightDef, t: number): Pt {
+  const start = light.path[0] ?? { x: 0, y: 0 };
+  return moverAt({ ...start, w: 1, h: 1, path: light.path.slice(1), speed: light.speed, loop: light.loop, phase: light.phase }, t);
+}
 
 /** 摆锤（A12）在第 t 秒时锤的中心和偏了多少（弧度，往右为正）。 */
 export function pendulumAt(p: PendulumDef, t: number): { x: number; y: number; angle: number } {

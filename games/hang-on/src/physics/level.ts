@@ -269,6 +269,16 @@ export interface LampDef extends Pt {
   players?: [number, number];
 }
 
+/** Picture-only moving light. path includes the starting point; speed is px/s, phase is seconds. */
+export interface LightDef {
+  path: Pt[];
+  speed: number;
+  r: number;
+  /** Close the route; otherwise travel back along the same points. */
+  loop?: boolean;
+  phase?: number;
+}
+
 /**
  * 太空站的拉杆（A10）：墙上一根把手（(x, y) 是中心，默认 44 × 14，能抓），有人的手抓着它就算拉下去了；
  * 开 `opens` 那几扇门（和踏板一样，门的 id 用空格分开）。门写 `all` 就要连着它的拉杆、踏板同时都按着才开：
@@ -362,6 +372,8 @@ export interface Level {
   keys?: KeyDef[];
   lanterns?: LanternDef[];
   lamps?: LampDef[];
+  /** Moving pools of light, evaluated only by the renderer from level data and sim.time. */
+  lights?: LightDef[];
   dark?: Rect[];
   /**
    * 太空站（A10）：失重区（这些矩形里没有重力，人、胳膊、物件飘着；没抓着东西时摇杆轻轻喷气挪一点）和拉杆。

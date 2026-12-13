@@ -1,0 +1,135 @@
+{
+  "id": "table-202",
+  "v2": true,
+  "world": "table",
+  "tier": 2,
+  "players": [
+    2,
+    4
+  ],
+  "w": 3600,
+  "h": 1400,
+  "spawn": {
+    "x": 340,
+    "y": 400
+  },
+  "goal": {
+    "x": 3120,
+    "y": 450,
+    "w": 380,
+    "h": 600
+  },
+  "rects": [],
+  "spinners": [
+    {
+      "pivot": {
+        "x": 140,
+        "y": 370
+      },
+      "arms": 1,
+      "len": 140,
+      "h": 14,
+      "spin": 3,
+      "phase": 0,
+      "material": "bamboo"
+    },
+    {
+      "pivot": {
+        "x": 960,
+        "y": 590
+      },
+      "arms": 1,
+      "len": 140,
+      "h": 14,
+      "spin": 3,
+      "phase": 0,
+      "material": "bamboo"
+    },
+    {
+      "pivot": {
+        "x": 1700,
+        "y": 500
+      },
+      "arms": 1,
+      "len": 140,
+      "h": 14,
+      "spin": 3,
+      "phase": 0,
+      "material": "bamboo",
+      "players": [
+        1,
+        3
+      ]
+    },
+    {
+      "pivot": {
+        "x": 2440,
+        "y": 600
+      },
+      "arms": 1,
+      "len": 140,
+      "h": 14,
+      "spin": 3,
+      "phase": 0,
+      "material": "bamboo"
+    },
+    {
+      "pivot": {
+        "x": 3180,
+        "y": 700
+      },
+      "arms": 1,
+      "len": 140,
+      "h": 14,
+      "spin": 3,
+      "phase": 0,
+      "material": "bamboo"
+    },
+    {
+      "pivot": {
+        "x": 1700,
+        "y": 500
+      },
+      "arms": 1,
+      "len": 240,
+      "h": 14,
+      "spin": 3,
+      "phase": 0,
+      "material": "bamboo",
+      "players": [
+        4,
+        4
+      ]
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "hot",
+      "x": 0,
+      "y": 1200,
+      "w": 3600,
+      "h": 120
+    }
+  ],
+  "ingot": {
+    "x": 448,
+    "y": 367,
+    "required": true
+  },
+  "checkpoints": [],
+  "deathY": 1440,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/table-202.json",
+  "name": {
+    "zh": "独臂护金饺",
+    "en": "One-Arm Dumpling Escort"
+  },
+  "teaches": "chain",
+  "story": {
+    "zh": "全程没有落脚台。一个人右手攥金饺、左手扣队友；其余人倒挂在旋转竹筷上，等窗口带着整串甩过真空隙，换手接牢，把金饺子送进终点醋碟。四人时中央长筷给挤在一起的队友留出接手的空间。",
+    "en": "There is no resting floor. Carry the golden dumpling in your right hand and hold a friend with your left. Hang beneath the rotating bamboo chopsticks, whip the whole string across each gap, change hands to catch the next spindle, and deliver the dumpling to the vinegar dish. A longer middle chopstick gives four players room to make the catch."
+  }
+}
