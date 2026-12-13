@@ -10,14 +10,15 @@ import { Sort } from "./Sort";
 import { Review } from "./Review";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
-import { Budgets } from "./Budgets";
+import { Budgets, type BudgetPosition } from "./Budgets";
 import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
-import { Report } from "./Report";
+import { Report, type ReportPosition } from "./Report";
 import { Dashboard } from "./Dashboard";
 import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
+import type { LinePick } from "../../../src/app/transactions";
 
 const LAID = ["import", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
@@ -36,6 +37,12 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const [account, setAccount] = useState<string | null>(null);
   const [card, setCard] = useState<Lifted | null>(null);
   const [month, setMonth] = useState<string | undefined>(undefined);
+  // (a figure's lines, opened as in the app: a category's month, or a merchant's charges; and where the screens they
+  // were opened from stood, so that Back finds them as they were. Not kept past a reload: the demo starts afresh then)
+  const [share, setShare] = useState<LinePick | null>(null);
+  const [overviewMonth, setOverviewMonth] = useState<string | undefined>(undefined);
+  const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
+  const [reportPosition, setReportPosition] = useState<ReportPosition>();
   useEffect(() => {
     const changed = (): void => setLaid(laidOf());
     addEventListener("popstate", changed);
@@ -49,7 +56,11 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const go = (place: Place): void => {
     const depth = depthOf();
     if (place === "home") return depth > 0 ? history.go(-depth) : setLaid(null);
-    if (place === "ledger") (setAccount(null), setCard(null));
+    if (place === "ledger") (setAccount(null), setCard(null), setShare(null));
+    // (a place opened afresh starts afresh, as in the app: only Back finds a screen as it was left)
+    if (place === "overview") setOverviewMonth(undefined);
+    if (place === "report") setReportPosition(undefined);
+    if (place === "budgets") setBudgetPosition(undefined);
     if (laidOf()) history.replaceState({ moneylensDemo: place, depth }, "");
     else history.pushState({ moneylensDemo: place, depth: 1 }, "");
     setLaid(place as Laid);
@@ -57,6 +68,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const moving = (place: Place): void => moveTo(() => go(place));
   const back = (): void => history.back();
   const props = { vault, back, locked: stay, gone: stay, signedOut: stay };
+  const spent = (pick: LinePick): void => moveTo(() => { setAccount(null); setCard(null); setShare(pick); lay("ledger"); });
   return <div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar />
     <Nav at={laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
@@ -67,19 +79,19 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         <a href="https://changle.ca/tools/finance"><span class="wide-only">{t("demoAbout")}</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg></a>
       </aside>
       {laid === "import" ? <Import {...props} ask={noServer} />
-        : laid === "ledger" ? <Ledger {...props} account={account} card={card} sort={() => lay("sort")} />
+        : laid === "ledger" ? <Ledger {...props} account={account} card={card} share={share} all={() => setShare(null)} sort={() => lay("sort")} />
         : laid === "sort" ? <Sort {...props} />
-        : laid === "budgets" ? <Budgets {...props} />
+        : laid === "budgets" ? <Budgets {...props} at={budgetPosition} remember={setBudgetPosition} spent={spent} />
         : laid === "goals" ? <Goals {...props} />
         : laid === "rules" ? <RulesNames {...props} />
-        : laid === "report" ? <Report {...props} />
-        : laid === "review" ? <Review {...props} month={month} />
-        : laid === "overview" ? <Overview {...props} report={() => lay("report")} review={(m) => (setMonth(m), lay("review"))} />
+        : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} />
+        : laid === "review" ? <Review {...props} month={month} picked={setMonth} spent={spent} />
+        : laid === "overview" ? <Overview {...props} at={overviewMonth} chosen={setOverviewMonth} spent={spent} report={() => (setReportPosition(undefined), lay("report"))} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
         : laid === "more" ? <More back={back} go={moving} places={PLACES} />
         : <section class="hero">
           <Title quiet><IconOpen />{t("homeTitle")}</Title>
-          <Dashboard store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} />
+          <Dashboard store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt">{t("licences")}</a></footer>
