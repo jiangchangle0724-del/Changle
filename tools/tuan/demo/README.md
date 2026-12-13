@@ -12,7 +12,8 @@
 
 ```sh
 npm run build        # (wrangler dev 自己也会打包)
-npm run demo         # 本机有 Chrome、没下 Playwright 的浏览器时：PW_CHROME=1 npm run demo
+npm run demo         # 中文版；本机有 Chrome、没下 Playwright 的浏览器时：PW_CHROME=1 npm run demo
+npm run demo -- en   # 英文版：open-a-group-buy.mp4、first-sale.mp4、match-payments.mp4
 ```
 
 要本机有 `ffmpeg`。拍好的在 `demo/out/`（不进仓库），大约 7 分钟。
@@ -22,4 +23,4 @@ npm run demo         # 本机有 Chrome、没下 Playwright 的浏览器时：PW
 - 每次从空的数据库开始（`demo/.state`，不进仓库），按 A 开团 → C 第一单 → B 收款的顺序拍，后一段用前一段留下的东西。
 - 手机打开的是 `http://changle.ca`，浏览器把它指到本机的服务，所以链接和海报上写的是 changle.ca。
 - 怎么拍的（`film.mjs`）：页面的时钟停住，一帧一帧往前走（定时器用 Playwright 的 clock，CSS 和 Web Animations 手动走），每帧截 JPEG 送进 ffmpeg，叠上背景、手机外框和这一段的字幕。点按的地方有一个圆圈。声音是页面本来会响的那几声（收款的成交声、新订单的叮），照 `src/client/ui/ding.tsx` 合成。
-- 改了页面以后重拍，多半要改的是 `videos.mjs` 里找按钮和输入框的写法，跟 e2e 测试一样。
+- 按钮和标题上的字是从 `src/client/i18n.ts`、`i18n-my.ts` 里读的（`say`），改了字不用改脚本；店、商品、顾客的字在 `videos.mjs` 开头的 `D` 里，中英各一份。改了页面以后重拍，多半要改的是找按钮和输入框的写法，跟 e2e 测试一样。
