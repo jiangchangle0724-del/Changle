@@ -1705,6 +1705,23 @@ html[data-split-turn="down"]::view-transition-new(root) {
   width: var(--text-sm);
   height: var(--text-sm);
 }
+/* 记一笔 opened again soon after it was closed unsaved: what was typed is back, said quietly under the
+   amount, with 重新来 beside it at a thumb's size */
+.split-add-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: calc(var(--space-2) * -1) 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  text-align: center;
+}
+.split-add-back > .ui-button {
+  font-size: var(--text-sm);
+}
 /* Motion four: a receipt going and being read. Where the amount will be is a scanner's window: the
    amount and the window share the place, four corners of the light frame it, a band of the light
    sweeps down through it, and an amount's digits roll in the light's colour, each at its own pace,

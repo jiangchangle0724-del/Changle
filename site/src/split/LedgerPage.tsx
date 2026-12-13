@@ -29,6 +29,7 @@ import { balances, expensesOf, settlement, spent, type Expense, type Ledger } fr
 import { localDay, money, signedMoney } from "./format";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
+import { keptKey, pickUp, startedFrom, type Kept } from "./draft";
 import { WhoStep } from "./Join";
 import { categoryOf } from "./kinds";
 import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, sharedHow, syncLine } from "./lines";
@@ -102,6 +103,12 @@ export function LedgerPage({ id }: { id: string }) {
   /** 记一笔 is open: for a new expense (null), or to change the one with this id */
   // (a new one can start with someone else as the one who paid: 谁该付下一笔)
   const [entry, setEntry] = useState<{ edit: string | null; payer?: string; like?: string } | null>(null);
+  // 记一笔 closed unsaved after something was changed: what was typed, kept here (in memory only,
+  // for as long as the page is open) for a new expense, one like another and each one being changed,
+  // to start from when it is opened again soon (draft.ts, Kept). Saving or deleting lets it go.
+  const kept = useRef(new Map<string, Kept>());
+  /** 重新来: the same 记一笔 again, started afresh */
+  const [fresh, setFresh] = useState(0);
   // 账本回顾, taking the whole screen as 记一笔 does
   const [reviewing, setReviewing] = useState(false);
   /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
@@ -214,21 +221,34 @@ export function LedgerPage({ id }: { id: string }) {
     toast(say(lang, "expenseDeleted"), { action: { label: say(lang, "undo"), onClick: () => record(id, { do: "back", entry: goneId }) } });
   }
   const deleteRow = (goneId: string) => {
-    if (record(id, { do: "out", entry: goneId, at: Date.now() })) deleted(goneId);
+    if (record(id, { do: "out", entry: goneId, at: Date.now() })) {
+      kept.current.delete(keptKey(id, goneId));
+      deleted(goneId);
+    }
     else toast(say(lang, "notSaved"), { tone: "warning" });
   };
   if (entry) {
     const editing = entry.edit ? ledger.entries.find((e): e is Expense => e.id === entry.edit && e.kind === "expense") : undefined;
     const like = entry.like ? ledger.entries.find((e): e is Expense => e.id === entry.like && e.kind === "expense") : undefined;
+    const keptAs = keptKey(id, entry.edit, entry.like);
+    // (one closed unsaved a moment ago, from what is still there as it was: picked up; else let go)
+    const back = pickUp(kept.current.get(keptAs), startedFrom(editing ?? like), Date.now());
+    if (!back) kept.current.delete(keptAs);
     return (
       <AddExpense
-        // (another expense, or a new one like it: 记一笔 starts afresh)
-        key={entry.edit ? `edit-${entry.edit}` : entry.like ? `like-${entry.like}` : "new"}
+        // (another expense, or a new one like it, or 重新来: 记一笔 starts afresh)
+        key={`${keptAs}|${fresh}`}
         ledger={ledger}
         me={me}
         editing={editing}
         like={like}
         payer={entry.payer}
+        kept={back}
+        onKeep={(k) => (k ? kept.current.set(keptAs, k) : kept.current.delete(keptAs))}
+        onFresh={() => {
+          kept.current.delete(keptAs);
+          setFresh((n) => n + 1);
+        }}
         lang={lang}
         onAgain={(e) => openEntry(null, undefined, e.id)}
         onClose={() =>
@@ -239,12 +259,14 @@ export function LedgerPage({ id }: { id: string }) {
         }
         onSaved={(savedId) =>
           turn("down", () => {
+            kept.current.delete(keptAs);
             setEntry(null);
             setView("list");
             if (!editing) setLanded(savedId);
           })
         }
         onDeleted={(goneId) => {
+          kept.current.delete(keptAs);
           turn("down", () => setEntry(null));
           deleted(goneId);
         }}
