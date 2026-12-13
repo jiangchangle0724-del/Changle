@@ -1,0 +1,119 @@
+{
+  "id": "house-219",
+  "v2": true,
+  "world": "house",
+  "tier": 2,
+  "players": [
+    2,
+    3
+  ],
+  "stamina": true,
+  "w": 3000,
+  "h": 2200,
+  "spawn": {
+    "x": 566,
+    "y": 1290
+  },
+  "goal": {
+    "x": 2300,
+    "y": 1200,
+    "w": 200,
+    "h": 180
+  },
+  "flag": {
+    "x": 2400,
+    "y": 1380
+  },
+  "deathY": 2240,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "rects": [
+    {
+      "kind": "peg",
+      "x": 546,
+      "y": 1200,
+      "w": 20,
+      "h": 20,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 380,
+      "y": 1314,
+      "w": 300,
+      "h": 40,
+      "material": "wood"
+    },
+    {
+      "kind": "ground",
+      "x": 1480,
+      "y": 1380,
+      "w": 250,
+      "h": 40,
+      "material": "wood"
+    },
+    {
+      "kind": "ground",
+      "x": 2250,
+      "y": 1380,
+      "w": 270,
+      "h": 40,
+      "material": "wood"
+    },
+    {
+      "kind": "peg",
+      "x": 1646,
+      "y": 1266,
+      "w": 20,
+      "h": 20,
+      "material": "metal"
+    }
+  ],
+  "levers": [
+    {
+      "x": 1160,
+      "y": 1300,
+      "w": 40,
+      "h": 20,
+      "opens": "screen"
+    }
+  ],
+  "gates": [
+    {
+      "id": "screen",
+      "x": 1250,
+      "y": 1040,
+      "w": 32,
+      "h": 880,
+      "hold": 0.6,
+      "move": {
+        "x": 0,
+        "y": -900
+      },
+      "speed": 1600,
+      "grab": false
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "spike",
+      "x": 680,
+      "y": 1950,
+      "w": 1570,
+      "h": 150
+    }
+  ],
+  "checkpoints": [],
+  "replay": "replays/house-219.json",
+  "name": {
+    "zh": "悬空吊灯活闸门",
+    "en": "Chandelier Gate"
+  },
+  "teaches": "combine",
+  "story": {
+    "zh": "抓住吊灯撑开隔扇，搭成人链荡过刺坑。先扣住门后的廊沿，再倒挂接回掌灯人，最后成链甩过出口的缺口。",
+    "en": "Hold the chandelier to open the screen and swing over the spikes. Anchor on the far gallery, hang back for the keeper, then launch together across the last gap."
+  }
+}
