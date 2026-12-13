@@ -21,7 +21,8 @@ import { idOf, testVault } from "./vaulthelp";
 const A = idOf(1), B = idOf(2), C = idOf(3), USD = idOf(4), CLOSED = idOf(5);
 const month = "2026-11", today = "2026-11-20";
 const share = { month, currency: "CAD", category: "dining" };
-const finding = (n: number) => process.env.C47_VERIFY_FAILURES === "1" ? {} : { todo: `C47 finding ${n}: see docs/moneylens/reviews/c47-evening-codex.md` };
+// (all four findings were fixed by Claude on 2026-12-12; they run as ordinary tests now)
+const finding = (_n: number) => ({});
 
 async function setup() {
   const vault = await testVault();

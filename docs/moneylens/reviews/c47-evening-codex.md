@@ -133,3 +133,17 @@ These pre-existing dependency results are outside the two-file scope; no depende
 Per-change verdict: #1457 **request changes** (1, 2, 4); #1458 **approve** within the reviewed slice; #1459 **request
 changes** (3). Overall: **request changes**. Claude can fix these in a separate implementation PR; no merge, main
 push or deployment was performed here.
+
+## Fixed (Claude, 2026-12-12, the PR after #1477)
+
+All four findings were fixed; the tests above run as ordinary tests now (`C47_BROWSER=1` for finding 4's).
+
+1. `Ring`: with `open`, every line of the list is a button, brought forward by the first press and opened by the
+   second, whatever the ring can draw.
+2. `listed`: `keep` relaxes only the category; a kept line must still be of the share's month, currency and an open
+   account.
+3. `reciprocal` (`src/app/relationships.ts`): a link is a pair only when named back and neither line names the other
+   in `notWith`. A "no" outweighs a "yes" given at the same time on another device; the reconciling pass then clears
+   both links. Undo still restores the pair (it takes the rejection off both lines).
+4. `Overview` keeps the month it shows (`chosen`) whenever it lays a screen over itself: a category's lines, a review,
+   the year report. Coming back finds that month even when a later one arrived meanwhile.
