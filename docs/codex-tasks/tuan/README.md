@@ -67,6 +67,10 @@ Always:
 | [T41](T41-helpers-see-what-they-need.md) | 店员只看需要的顾客资料 (Steve 12-13, R1 decision 3): helpers without `customers` see #seq and the last four digits; a delivery order also its address and phone; trimmed on the server and in exports | `engine/helpers.ts`, merchant order answers and exports, `MyOffer.tsx`, tests | written 2026-12-13 |
 | [T42](T42-this-weeks-pickups.md) | 先回答「这周在哪能拿到什么」 (Steve 12-13, R1 decision 1 and proposal 7): a skippable day · area · pickup or delivery line on home, shop and good pages, answered by the ordering rules | `engine/areas.ts`, `Home.tsx`, `Shop.tsx`, `GoodPage.tsx`, pickup place areas, tests | written 2026-12-13; starts after T36 and T39 |
 | [T43](T43-first-sale-first.md) | 新店先成交 (Steve 12-13, R1 decision 4 and proposal 10): two ways to start (sell any day, or a group buy), see it as a buyer, copy the link; free to open, said plainly | `My.tsx` first steps, editor done step, `Sell.tsx` wording, tests | written 2026-12-13 |
+| [T44](T44-one-price-everywhere.md) | 只报一种价 (R1 B3 + B26): one price label for pages, share cards, structured data, posters and the weekly; the offer document has a revision so an old form can't put back a price | `engine/label.ts`, `sale.ts`, `chain.ts`, `edit.ts`, posters, weekly, doc routes, tests | written 2026-12-13 |
+| [T45](T45-sent-received-here.md) | 寄出、签收、到店分清楚 (R1 B21): mailing in one write; received its own state for the window and review asks; 我到了 shows told, seen, handed over | `MyOffer.tsx` mailing, `Here.tsx`, `issue.ts`, review asks, tests | written 2026-12-13 |
+| [T46](T46-owner-first-things.md) | 站长先看要处理的事 (R1 proposal 9): `GET /api/owner/tasks`, oldest open things first with a way in | `Owner.tsx`, owner tasks query, tests | written 2026-12-13 |
+| [T47](T47-growth-that-adds-up.md) | 增长页的数对得上 (R1 B27 + proposal 9): a same-session funnel that never passes 100%; shops with handovers, new-shop cohorts, repeat buyers | `track.ts`, `events.ts`, `growth.ts`, `report.ts`, `Growth.tsx`, `Report.tsx`, tests | written 2026-12-13 |
 
 What to send Codex, one card at a time:
 
