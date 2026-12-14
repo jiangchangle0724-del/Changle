@@ -4599,3 +4599,21 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
     expect((await find(`${long.slice(0, 20)} 10KG`)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg"]);
   });
 });
+
+describe("T29 B8 home store ways", () => {
+  it.each([101, 150])("returns each card's own ways among %i listed stores", async (count) => {
+    await get("/home"); // let the Worker create the tables
+    const ids = JSON.stringify(Array.from({ length: count }, (_, i) => `b${count}${String(i).padStart(4, "0")}`));
+    await env.DB.batch([
+      env.DB.prepare("UPDATE shops SET listed = 0"),
+      env.DB.prepare("INSERT INTO shops (id, slug, name, status, listed, created_at) SELECT value, value, value, 'live', 1, key FROM json_each(?)").bind(ids),
+      env.DB.prepare("INSERT INTO offers (id, shop_id, title, kind, status, closes_at, created_at) SELECT value, value, value, 'store', 'open', ?, key FROM json_each(?)").bind(STORE_CLOSES, ids),
+      env.DB.prepare("INSERT INTO pickup_points (id, offer_id, pos, name) SELECT value, value, 0, value FROM json_each(?)").bind(ids),
+      env.DB.prepare("INSERT INTO delivery_rules (id, offer_id, pos, label) SELECT value, value, 0, value FROM json_each(?)").bind(ids),
+    ]);
+    const home = await get<HomePage>("/home");
+    expect(home.status).toBe(200);
+    expect(home.data.shops).toHaveLength(60);
+    for (const shop of home.data.shops) expect(shop.ways).toEqual({ pickups: 1, areas: [shop.slug], post: false });
+  });
+});

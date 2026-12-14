@@ -1954,6 +1954,22 @@ async function sitemap(env: Env, url: URL): Promise<Response> {
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
 
+// Send the same route table with every merchant shell for navigation without a reload.
+// Match individual segments so a slash inside a decoded slug cannot create another path.
+const merchantRoutes = {
+  home: "my",
+  apply: "my/apply",
+  growth: "my/owner/growth",
+  weekly: "my/owner/weekly",
+  orders: "my/t/:offer",
+  edit: "my/t/:offer/edit",
+  create: "my/new/:shop",
+  shop: "my/s/:shop",
+  customers: "my/s/:shop/customers",
+  payments: "my/s/:shop/pay",
+  report: "my/s/:shop/report",
+};
+
 /** Which page an address is. The page for an order is the same whether or not there is such an order. */
 async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<Response> {
   if (req.method !== "GET" && req.method !== "HEAD") return plain("method not allowed", 405);
@@ -1983,11 +1999,14 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
-    if (n === 3 && b === "owner" && parts[2] === "growth") return shell(env, url, null, 200);
-    if (n === 3 && b === "owner" && parts[2] === "weekly") return shell(env, url, null, 200);
-    const group = b === "t" && OFFER_RE.test(parts[2] ?? "");
-    // home; asking to open a shop; a group buy's orders; changing it; starting one in a shop; what a shop says about itself; its customers (顾客名单)
-    if (n === 1 || (n === 2 && b === "apply") || (n === 3 && group) || (n === 4 && group && parts[3] === "edit") || (n === 3 && (b === "new" || b === "s") && SLUG_RE.test(parts[2])) || (n === 4 && b === "s" && SLUG_RE.test(parts[2]) && parts[3] === "customers")) return shell(env, url, null, 200);
+    const known = Object.values(merchantRoutes).some((path) => {
+      const route = path.split("/");
+      return route.length === n && route.every((part, i) =>
+        part === ":offer" ? OFFER_RE.test(parts[i]) : part === ":shop" ? SLUG_RE.test(parts[i]) : part === parts[i]);
+    });
+    return new HTMLRewriter().on("html", {
+      element: (el) => void el.setAttribute("data-merchant-routes", JSON.stringify(merchantRoutes)),
+    }).transform(await shell(env, url, null, known ? 200 : 404));
   }
   if (n === 2 && a === "s" && SLUG_RE.test(b)) {
     let shop: Shop | null;

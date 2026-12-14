@@ -1058,7 +1058,9 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
   // Keep the same home selection and move examples to the end without changing the other cards’ order.
   const examplesLast = (a: Row, b: Row) => num(a.demo) - num(b.demo);
   const rows = [...taking.results, ...coming.results].sort(examplesLast);
-  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results.sort(examplesLast);
+  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at,
+    (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open') AS store_id
+    FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results.sort(examplesLast);
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
   const open = new Map<string, number>();
@@ -1097,17 +1099,16 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
     for (const shop of shops) shop.shots = (worn.get(shop.slug) ?? []).slice(0, HOME_SHOTS);
   }
   // how each shop's own goods get to the buyer, while they take orders
-  const stores = (await db.prepare("SELECT f.id, s.slug FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1").all<Row>()).results;
-  if (stores.length) {
-    const storeIds = stores.map((row) => text(row.id));
+  // Only the 60 cards above need ways. Binding every listed store can exceed D1's 100 parameters.
+  const storeIds = shopRows.map((row) => text(row.store_id)).filter(Boolean);
+  if (storeIds.length) {
     const at = storeIds.map(() => "?").join(", ");
     const [storePoints, storeRules] = await db.batch<Row>([
       db.prepare(`SELECT offer_id, COUNT(*) AS n FROM pickup_points WHERE offer_id IN (${at}) GROUP BY offer_id`).bind(...storeIds),
       db.prepare(`SELECT offer_id, kind, label FROM delivery_rules WHERE offer_id IN (${at}) ORDER BY offer_id, pos`).bind(...storeIds),
     ]);
-    const storeOf = new Map(stores.map((row) => [text(row.slug), text(row.id)]));
-    for (const shop of shops) {
-      const id = storeOf.get(shop.slug);
+    for (const [index, shop] of shops.entries()) {
+      const id = text(shopRows[index].store_id);
       if (!id) continue;
       const rules = storeRules.results.filter((rule) => rule.offer_id === id);
       shop.ways = { pickups: num(storePoints.results.find((count) => count.offer_id === id)?.n ?? 0), areas: rules.filter((rule) => rule.kind !== "post").map((rule) => text(rule.label)), post: rules.some((rule) => rule.kind === "post") };
