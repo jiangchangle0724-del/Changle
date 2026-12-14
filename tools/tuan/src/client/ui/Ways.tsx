@@ -3,14 +3,16 @@
 // buy's page shows it under its title (Offer.tsx); a shop's page under its name, for its own goods
 // (Shop.tsx), the way a delivery app's store says its fee and where it delivers before its menu.
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
-import { getLang, slotDayWords, slotWords, t } from "../i18n";
+import { cloneElement } from "preact";
+import { createPortal } from "preact/compat";
+import { getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
 import { useEffect, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
 import { Good } from "./Good";
 import { areas, isArea, pickupMatch, type PickupWindow, type PickupFilter, type PickupMatch } from "../../engine/areas";
-import { momentText, pickupDays, weekdayOf } from "../../engine/slots";
+import { clockOf, momentText, pickupDays } from "../../engine/slots";
 import { STORE_CLOSES } from "../../engine/offer";
-import { IconNext, IconPin, Lines, money, Sheet } from "./common";
+import { IconCheck, IconNext, IconPin, Lines, money, Sheet } from "./common";
 
 /** A delivery rule's terms in a line (by post in its own words: 邮费, 包邮). */
 export const ruleText = (rule: DeliveryRule): string => {
@@ -119,54 +121,65 @@ export function usePickup() {
   return { filter, change, active: !!(filter.day || filter.area || filter.method) };
 }
 
-function weekday(day: string) {
-  const index = weekdayOf(day);
-  return getLang() === "zh" ? `周${"日一二三四五六"[index]}` : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][index];
-}
-
 export function PickupLine({ filter, change, active }: ReturnType<typeof usePickup>) {
-  const [expanded, expand] = useState(false);
+  const [open, setOpen] = useState<keyof PickupFilter | null>(null);
   const dates = pickupDays(Date.now());
-  const { day, area, method } = filter;
-  const summary = [day ? weekday(day) : t("anyDay"), areas.find(one => one.id === area)?.[getLang()] ?? t("anyArea"), method ? t(method) : t("eitherWay")];
+  const fields = {
+    day: {
+      title: t("findDay"),
+      options: [{ value: "", label: t("anyDay") }, ...dates.map((value, offset) => ({ value, label: pickupDayLabel(value, offset) }))],
+    },
+    area: {
+      title: t("findArea"),
+      options: [{ value: "", label: t("anyArea") }, ...areas.map(one => ({ value: one.id, label: one[getLang()] }))],
+    },
+    method: {
+      title: t("findMethod"),
+      options: [{ value: "", label: t("eitherWay") }, { value: "pickup", label: t("pickup") }, { value: "delivery", label: t("delivery") }],
+    },
+  };
+  function pick(field: keyof PickupFilter, value: string) {
+    const next = { ...filter, [field]: value || undefined };
+    // Delivery has no structured area yet. The latest choice wins.
+    if (field === "method" && value === "delivery") delete next.area;
+    if (field === "area" && value && next.method === "delivery") delete next.method;
+    change(next);
+    setOpen(null);
+  }
   return (
-    <div class="stack">
-      <button type="button" class="btn btn-quiet btn-block btn-sm" aria-expanded={expanded} aria-label={t("changeFind")} onClick={() => expand(!expanded)}>
-        <IconPin />
-        <span>{summary.join(" · ")}</span>
-        <strong>{t("changeFind")}</strong>
-      </button>
-      {expanded && (
-        <>
-          <label class="field">
-            <span class="field-label">{t("findDay")}</span>
-            <select value={day ?? ""} onChange={e => change({ ...filter, day: e.currentTarget.value || undefined })}>
-              <option value="">{t("anyDay")}</option>
-              {dates.map(date => <option key={date} value={date}>{weekday(date)} · {slotDayWords(date, dates[0]).date}</option>)}
-            </select>
-          </label>
-          <label class="field">
-            <span class="field-label">{t("findArea")}</span>
-            <select value={area ?? ""} disabled={method === "delivery"} onChange={e => change({ ...filter, area: e.currentTarget.value || undefined })}>
-              <option value="">{t("anyArea")}</option>
-              {areas.map(one => <option key={one.id} value={one.id}>{one[getLang()]}</option>)}
-            </select>
-          </label>
-          <label class="field">
-            <span class="field-label">{t("findMethod")}</span>
-            <select value={method ?? ""} onChange={e => {
-              const way = e.currentTarget.value;
-              change({ ...filter, method: way === "pickup" || way === "delivery" ? way : undefined, area: way === "delivery" ? undefined : area });
-            }}>
-              <option value="">{t("eitherWay")}</option>
-              <option value="pickup">{t("pickup")}</option>
-              <option value="delivery">{t("delivery")}</option>
-            </select>
-          </label>
-          {active && <button type="button" class="link-btn" onClick={() => change({})}>{t("clearFind")}</button>}
-        </>
+    <>
+      <div class="tabs home-kinds" style={{ paddingBlock: "var(--space-1)" }}>
+        {(["day", "area", "method"] as const).map(field => {
+          const { options } = fields[field];
+          const selected = options.find(one => one.value === filter[field]) ?? options[0];
+          return (
+            <button key={field} type="button" class="tab" style={{ paddingInline: "var(--space-3)" }} aria-pressed={!!selected.value}
+              aria-haspopup="dialog" aria-expanded={open === field} onClick={() => setOpen(field)}>
+              {selected.label} <span aria-hidden="true">▾</span>
+            </button>
+          );
+        })}
+        {active && <button type="button" class="link-btn" style={{ flexShrink: 0 }} onClick={() => change({})}>{t("clearFind")}</button>}
+      </div>
+      {/* Outside the sticky finder and shop header, above the fixed tab and cart bars. */}
+      {open && createPortal(
+        <Sheet title={fields[open].title} onClose={() => setOpen(null)}>
+          <ul class="mine">
+            {fields[open].options.map(({ value, label }) => {
+              const selected = (filter[open] ?? "") === value;
+              return (
+                <li key={value}>
+                  <button type="button" class="row-btn" aria-pressed={selected} onClick={() => pick(open, value)}>
+                    <span class="mine-what">{selected ? <strong>{label}</strong> : label}</span>
+                    {selected && <IconCheck />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Sheet>, document.body,
       )}
-    </div>
+    </>
   );
 }
 
@@ -197,13 +210,19 @@ export function matchesFor(windows: Record<string, PickupWindow> | undefined, fi
   return { offers, shops };
 }
 
-/** Keep the time outside the tile's single-line price and deal labels. */
+/** Keep the original good-cell, including its price, offer badges and cart controls. */
 export function TimedGood({ pickup, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch }) {
-  if (!pickup) return <Good {...props} />;
-  return (
-    <li>
-      <ul><Good {...props} /></ul>
-      <p class="hint">{pickupText(pickup)}</p>
-    </li>
+  const cell = Good(props);
+  if (!pickup) return cell;
+  const { slot, closesAt } = pickup;
+  const now = Date.now();
+  const soon = closesAt > now && closesAt - now <= 86_400_000;
+  const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
+  return cloneElement(cell, {}, cell.props.children,
+    <p class="hint">
+      {slot ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.at)}` : t("askTimes")}
+      {slot?.left != null && ` · ${t("tileLeft", { n: slot.left })}`}
+    </p>,
+    soon && <p class="hint">{t("tileDeadline", { when: `${day} ${clockOf(closesAt)}` })}</p>,
   );
 }

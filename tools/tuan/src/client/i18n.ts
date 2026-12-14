@@ -20,13 +20,14 @@ const STRINGS = {
   findDay: { zh: "日期", en: "Day" },
   findArea: { zh: "区域", en: "Area" },
   findMethod: { zh: "取货方式", en: "Method" },
-  anyDay: { zh: "不限日期", en: "Any day" },
-  anyArea: { zh: "不限区域", en: "Any area" },
+  anyDay: { zh: "任何一天", en: "Any day" },
+  anyArea: { zh: "任何区域", en: "Any area" },
   eitherWay: { zh: "自提或送货", en: "Pickup or delivery" },
-  changeFind: { zh: "换", en: "Change" },
-  clearFind: { zh: "清除筛选", en: "Clear filters" },
+  clearFind: { zh: "清除", en: "Clear" },
   askTimes: { zh: "时间问店家", en: "Ask the shop for times" },
   noPickupMatch: { zh: "没有符合条件的商品，换个条件试试。", en: "No goods match. Try changing your filters." },
+  tileLeft: { zh: "剩 {n} 位", en: "{n} left" },
+  tileDeadline: { zh: "{when} 前下单", en: "Order by {when}" },
   spotsLeft: { zh: "还有 {n} 个位", en: "{n} spot(s) left" },
   orderBefore: { zh: "{when} 截单", en: "Order by {when}" },
   privacyLink: { zh: "隐私说明", en: "Privacy" },
@@ -754,6 +755,15 @@ export function slotDayWords(day: string, today: string): { top: string; date: s
 
 const WEEKDAYS = { zh: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const shortWeekday = (day: string) => WEEKDAYS[lang][weekdayOf(day)];
+
+export function pickupDayLabel(day: string, offset: number) {
+  if (offset < 2) return t(offset ? "slotTomorrow" : "slotToday");
+  const [, month, number] = day.split("-").map(Number);
+  const date = lang === "zh" ? `${month}/${number}` : `${MONTHS[month - 1]} ${number}`;
+  return `${shortWeekday(day)} ${date}`;
+}
+
 /** A day as Vancouver's clock shows it (UTC-7 all year, src/engine/time.ts): "11月18日 周三", "Wed, Nov 18". */
 export function dayText(ms: number): string {
   const d = new Date(ms - 7 * 3_600_000);

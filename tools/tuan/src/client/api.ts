@@ -1,6 +1,7 @@
 // Talking to the server, and what this phone remembers: what's in the cart of each group buy, the
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
+import type { PickupFilter } from "../engine/areas";
 import type { Color, ShopLook } from "../engine/look";
 import type { CustomerNote } from "../engine/customers";
 import type { Announcement } from "../engine/announce";
@@ -533,9 +534,20 @@ export const sayHere = (code: string, tail: string, note: string): Promise<Order
 export const getShopGoods = buyerRead((slug: string, params: Record<string, string>): Promise<ShopGoods> =>
   ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`));
 export const getShop = buyerRead((slug: string): Promise<ShopPage> => ask(`/shops/${slug}`));
-export const getHome = buyerRead((): Promise<HomePage> => ask("/home"));
+/** Stable argument order for buyerRead, including prefetch and Back.
+ * No filters keeps the same cache key as the embedded home page. */
+export function pickupArgs({ day, area, method }: PickupFilter): [] | [string] {
+  const params = new URLSearchParams();
+  if (day) params.set("day", day);
+  if (area) params.set("area", area);
+  if (method) params.set("method", method);
+  const query = params.toString();
+  return query ? [query] : [];
+}
+
+export const getHome = buyerRead((filters = ""): Promise<HomePage> => ask(filters ? `/home?${filters}` : "/home"));
 /** Goods found by what's typed on home, at the shops shown there. */
-export const searchGoods = buyerRead((q: string): Promise<SearchPage> => ask(`/search?q=${encodeURIComponent(q)}`));
+export const searchGoods = buyerRead((q: string, filters = ""): Promise<SearchPage> => ask(`/search?q=${encodeURIComponent(q)}${filters ? "&" + filters : ""}`));
 export const searchAlso = buyerRead((q: string): Promise<AlsoPage> => ask(`/search/also?q=${encodeURIComponent(q)}`));
 
 /** What this phone searched for on home, newest first, a few. */
