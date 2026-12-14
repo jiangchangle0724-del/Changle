@@ -62,6 +62,7 @@ const STRINGS = {
   homeTitle: { zh: "大温小店的好东西", en: "Good things from small shops nearby" },
   homeSearch: { zh: "搜店、商品或者团购", en: "Search shops and goods" },
   searchGoods: { zh: "找到的商品", en: "Items found" },
+  searchAlso: { zh: "也帮你找了：{terms}", en: "Also searched: {terms}" },
   searchGroup: { zh: "团购", en: "group buy" },
   searchMore: { zh: "先列出最相关的 {n} 样，多打几个字能找得更准。", en: "The {n} closest matches. Add a word to narrow it down." },
   searchRecent: { zh: "最近搜过", en: "Recent searches" },

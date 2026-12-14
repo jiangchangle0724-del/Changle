@@ -1558,3 +1558,37 @@ test.describe("cart sheet gestures", () => {
     for (let i = 1; i < frames.length; i++) expect(frames[i]).toBeGreaterThanOrEqual(frames[i - 1]);
   });
 });
+
+test("聪明搜索 waits for typing to stop, adds a matching good and never repeats a plain result", async ({ browser, request }) => {
+  const tag = word();
+  const { id } = await start(request, { items: [{ name: "韭菜水饺", detail: tag, price: 1280, unit: "bag" }] });
+  const { goods } = await (await request.get("/tuan/api/search?q=" + tag)).json();
+  expect(goods).toMatchObject([{ offerId: id, name: "韭菜水饺" }]);
+  const page = await phone(browser, { viewport: { width: 390, height: 844 } });
+  const asked: string[] = [];
+  await page.route("**/tuan/api/search/also?*", route => {
+    asked.push(new URL(route.request().url()).searchParams.get("q")!);
+    return route.fulfill({ json: { terms: ["水饺", "韭菜"], goods } });
+  });
+  await page.goto("/tuan/");
+  const search = page.getByRole("searchbox");
+  const first = page.waitForResponse(r => r.url().endsWith("/search?q=dumpl"));
+  await search.fill("dumpl");
+  await first;
+  await expect(page.locator(".home-none")).toBeVisible();
+  await search.fill("dumplings");
+  await expect(page.locator(".home-none")).toBeVisible();
+  await expect(page.getByText("也帮你找了：水饺 · 韭菜")).toBeVisible();
+  expect(asked).toEqual(["dumplings"]);
+  await expect(page.locator(".good-cell")).toHaveText([/韭菜水饺/]);
+  await expect(page.locator(".home-none")).toHaveCount(0);
+  await fits(page, "smart search");
+  await test.info().attach("smart-search", { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
+
+  const repeated = page.waitForResponse(r => r.url().endsWith("/search/also?q=" + tag));
+  await search.fill(tag);
+  await repeated;
+  await expect(page.locator("#home-goods")).toBeVisible();
+  await expect(page.locator(".good-cell")).toHaveText([/韭菜水饺/]);
+  await expect(page.locator("#home-also")).toHaveCount(0);
+});

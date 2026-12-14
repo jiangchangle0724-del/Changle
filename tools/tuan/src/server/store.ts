@@ -2288,3 +2288,19 @@ export async function eventCounts(db: D1Database, periods: { day: string }[], no
     };
   });
 }
+
+// Cache only the words. Each search still checks which goods are visible and taking orders.
+const SEARCH_TTL = 30 * 86_400_000;
+
+export async function cachedTerms(db: D1Database, q: string, now: number): Promise<string[] | null> {
+  const row = await db.prepare("SELECT terms FROM search_terms WHERE q = ? AND at > ?").bind(q, now - SEARCH_TTL).first<{ terms: string }>();
+  return row ? JSON.parse(row.terms) : null;
+}
+
+export async function saveTerms(db: D1Database, q: string, terms: string[], now: number) {
+  await db.prepare("INSERT OR REPLACE INTO search_terms (q, terms, at) VALUES (?, ?, ?)").bind(q, JSON.stringify(terms), now).run();
+}
+
+export async function expireTerms(db: D1Database, now: number) {
+  await db.prepare("DELETE FROM search_terms WHERE at <= ?").bind(now - SEARCH_TTL).run();
+}
