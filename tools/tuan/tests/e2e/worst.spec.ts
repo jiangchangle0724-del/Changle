@@ -151,7 +151,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     for (const item of items.slice(0, 2)) {
       await page.goto(url + "/" + item.id);
       await expect(page.locator(".detail-name")).toHaveText(item.name);
-      await expect(page.locator(".gallery-track img")).toHaveCount(item.photo ? 5 : 0);
+      await expect(page.locator(".gallery-track .look-photo")).toHaveCount(item.photo ? 5 : 0);
       await check(page, item.photo ? "five-photos" : "no-photo");
     }
     await page.goto(url);
