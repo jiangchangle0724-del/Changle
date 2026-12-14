@@ -9,7 +9,7 @@ import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
@@ -4597,5 +4597,73 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
     expect((await find(long)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg", "5kg"]);
     expect((await find(long.slice(4, 24))).goods.filter((good) => good.name === long)).toHaveLength(2);
     expect((await find(`${long.slice(0, 20)} 10KG`)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg"]);
+  });
+});
+
+describe("T35 shared order lock", () => {
+  it("excludes a locked order everywhere while both good orders still work", async () => {
+    const a = await start();
+    const b = await start();
+    const buy = async (at: Started) => ({ code: (await place(at, [["五常大米", 1000]])).data.order.code, tail: "0134" });
+    const locked = await buy(a);
+    const good = [await buy(b), await buy(b)];
+    const orders = [locked, ...good];
+    for (let n = 0; n < 30; n++) {
+      await get(`/orders/${locked.code}`, { tail: "9999", from: `192.0.2.${n + 1}` });
+    }
+    expect(said(await get(`/orders/${locked.code}`, locked))).toBe("429 locked");
+    const mine = await post<{ orders: MineCard[] }>("/orders/mine", { orders });
+    expect(mine.data.orders.map((o) => o.code).sort()).toEqual(good.map((o) => o.code).sort());
+    const picks = await post<ForYouPage>("/foryou", { orders });
+    expect([...new Set(picks.data.goods.map((g) => g.offerId))]).toEqual([b.id]);
+    const { sub } = await phone("shared-lock");
+    expect((await post<PushState>("/orders/push", { do: "on", sub, orders })).data).toEqual({ on: true, orders: 2 });
+    const saved = await env.DB.prepare("SELECT ref FROM push_subs WHERE kind = 'order' AND endpoint = ?").bind(sub.endpoint).all<{ ref: string }>();
+    expect(saved.results.map((row) => row.ref).sort()).toEqual(good.map((o) => o.code).sort());
+  });
+
+  it("counts batch failures equally for issued and unknown codes", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 1000]])).data.order.code;
+    const orders = [code, "K7M2PQ"].map((code) => ({ code, tail: "9999" }));
+    const { sub } = await phone("batch-lock");
+    for (let n = 0; n < 30; n++) {
+      const path = ["/orders/mine", "/foryou", "/orders/push"][n % 3];
+      expect(said(await post(path, { orders, sub, do: "on" }, { from: `192.0.2.${n + 51}` }))).toBe("ok");
+    }
+    for (const one of orders) expect(said(await get(`/orders/${one.code}`, one))).toBe("429 locked");
+  });
+});
+
+describe("T35 private customer notes", () => {
+  it("accepts the number in the body and still accepts cached clients", async () => {
+    const at = await start();
+    const phone = "6045550178";
+    await place(at, [["五常大米", 1000]], { phone });
+    const path = `/my/shops/${at.slug}/customers`;
+    const note = { note: "测试备注", tags: [] };
+    const session = SESSION.leader;
+    expect((await post(path, { ...note, phone }, { session })).data).toEqual(note);
+    expect((await post(`${path}/${phone}`, note, { session })).data).toEqual(note);
+    expect(said(await post(path, { ...note, phone: "invalid" }, { session }))).toBe("400 bad");
+  });
+
+  it("logs only the route shape and error kind when saving fails", async () => {
+    const at = await start();
+    const phone = "6045550179";
+    await place(at, [["五常大米", 1000]], { phone });
+    await env.DB.prepare(`CREATE TRIGGER fail_note BEFORE INSERT ON customer_notes BEGIN SELECT RAISE(ABORT, 'private ${phone}'); END`).run();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      for (const suffix of [`/${phone}`, ""]) {
+        log.mockClear();
+        const result = await post(`/my/shops/${at.slug}/customers${suffix}`, { phone, note: "private", tags: [] }, { session: SESSION.leader });
+        expect(said(result)).toBe("500 failed");
+        expect(log.mock.calls).toEqual([["tuan", "POST", "/api/my/shops/:slug/customers", "Error"]]);
+      }
+    } finally {
+      log.mockRestore();
+      await env.DB.prepare("DROP TRIGGER fail_note").run();
+    }
   });
 });
