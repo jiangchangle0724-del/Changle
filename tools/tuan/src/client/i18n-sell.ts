@@ -47,7 +47,7 @@ export const SELL_STRINGS = {
 
   sellFaqTitle: { zh: "常见问题", en: "Questions" },
   sellQCost: { zh: "开店要交钱吗？", en: "Does it cost anything?" },
-  sellACost: { zh: "现在开店免费，订单也不抽成。以后开店和接单也免费。付费工具由你选，不会自动扣款。", en: "Opening a shop and taking orders are free. We take no cut and won’t charge you for any extras without your consent." },
+  sellACost: { zh: "现在开店免费，订单也不抽成。以后也一样。", en: "Opening a shop and taking orders are free. We take no cut and won’t charge you for any extras without your consent." },
   sellQApp: { zh: "顾客要下载 App 吗？", en: "Do buyers need an app?" },
   sellAApp: { zh: "不用。把链接或海报发出去，顾客在微信、小红书或手机浏览器里点开就能下单。", en: "No. Send the link or the poster; buyers open it in WeChat, Xiaohongshu or their phone's browser, and order." },
   sellQPaid: { zh: "钱怎么收？", en: "How do I get paid?" },
