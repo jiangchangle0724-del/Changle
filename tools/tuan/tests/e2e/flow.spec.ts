@@ -1461,6 +1461,88 @@ test("a phone that has opened 我的团 for a shop isn't counted any more", asyn
   expect(sent).toBe(0);
 });
 
+test.describe("T40 · order again", () => {
+  for (const replace of [false, true]) {
+    test(replace ? "replace explicitly and undo" : "close unchanged, then add and undo", async ({ page, request }, info) => {
+      const { slug } = await start(request);
+      const id = await storeOf(request, slug);
+      const headers = as(SESSION.leader);
+      const url = `/tuan/api/my/offers/${id}/doc`;
+      const { offer } = await offerOf(request, id);
+      const items = ["面包 Bread", "果酱 Jam", "蜂蜜 Honey", "牛奶 Milk"].map((name, i) => ({
+        name, price: 400 + i * 100, unit: "each", stock: i === 3 ? 1000 : 10000,
+      }));
+      const doc = offerDoc(Date.now() + DAY);
+      const save = async () => {
+        const saved = await request.post(url, { headers, data: { ...doc, title: offer.title, items, open: true } });
+        expect(saved.ok(), await saved.text()).toBe(true);
+      };
+      await save();
+      const { code } = (await order(request, id, { name: "小麦", phone: "604 555 0140" }, [["果酱", 1000], ["蜂蜜", 1000], ["牛奶", 1000]])).order;
+      expect((await request.post(`/tuan/api/my/orders/${code}`, { headers, data: { do: "picked", on: true } })).ok()).toBe(true);
+      const current = await offerOf(request, id);
+      current.points.forEach(({ id }, i) => Object.assign(doc.points[i], { id }));
+      const [bread, jam, honey, milk] = current.items;
+      [bread, jam, honey, milk].forEach((item, i) => Object.assign(items[i], { id: item.id }));
+      items[2].price = 750;
+      await save();
+
+      await page.goto(`/tuan/t/${id}`);
+      await add(page, bread.name);
+      const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), `tuan.cart.${id}`);
+      const before = { [bread.id]: 1000 };
+      expect(await cart()).toEqual(before);
+      await page.goto(`/tuan/o/${code}`);
+      await page.fill('input[name="tail"]', "0140");
+      await page.getByRole("button", { name: "打开" }).click();
+      if (replace) await page.getByRole("button", { name: "English" }).click();
+      const again = page.getByRole("button", { name: replace ? "Order again" : "再来一单" });
+      await again.click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.getByRole("listitem")).toHaveText([
+        replace ? /Jam.*Can add/ : /果酱.*可以加/,
+        replace ? /Honey.*Price changed.*\$6\.00.*\$7\.50/ : /蜂蜜.*变价了.*\$6\.00.*\$7\.50/,
+        replace ? /Milk.*Not available/ : /牛奶.*没货了/,
+      ]);
+      await info.attach(replace ? "preview-en" : "preview-zh", { body: await sheet.screenshot({ animations: "disabled" }), contentType: "image/png" });
+      if (!replace) {
+        // While the store is being checked, closing still cancels the operation.
+        const endpoint = `**/tuan/api/offers/${id}`;
+        const pending = page.waitForRequest(endpoint);
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route(endpoint, async (route) => {
+          await gate;
+          await route.continue();
+        }, { times: 1 });
+        await sheet.getByRole("button", { name: "加入购物车" }).click();
+        await pending;
+        await sheet.getByRole("button", { name: "关闭" }).click();
+        const response = page.waitForResponse(endpoint);
+        release();
+        await response;
+        await expect(sheet).toBeHidden();
+        expect(await cart()).toEqual(before);
+        await page.goBack();
+        await again.click();
+        await expect(sheet).toBeVisible();
+        items[2].price = 800;
+        await save();
+        await sheet.getByRole("button", { name: "加入购物车" }).click();
+        await expect(sheet).toContainText("$8.00");
+        expect(await cart()).toEqual(before);
+      }
+      await sheet.getByRole("button", { name: replace ? "Replace cart" : "加入购物车" }).click();
+      const undo = page.getByRole("button", { name: replace ? "Undo" : "撤销" });
+      await expect(undo).toBeVisible();
+      expect(await cart()).toEqual({ ...(replace ? {} : before), [jam.id]: 1000, [honey.id]: 1000 });
+      await undo.click();
+      await expect(undo).toBeHidden();
+      expect(await cart()).toEqual(before);
+    });
+  }
+});
+
 test.describe("cart sheet gestures", () => {
   test.beforeEach(async ({ page, request }) => {
     const { url } = await start(request);

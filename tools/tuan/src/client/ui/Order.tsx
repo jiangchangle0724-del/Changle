@@ -13,7 +13,7 @@ import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
 import { ANSWER_MAX } from "../../engine/questions";
-import { answerQuestion, ApiFail, cancelOrder, getOrderHere, keepMyRef, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
+import { answerQuestion, ApiFail, cancelOrder, getOrderHere, keepMyRef, rememberOrder, previewCart, tailOf, takeHanded } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
@@ -496,14 +496,17 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         ) : (
           <p class="hint">{t("noChange")}</p>
         ))}
-      {/* the same again, as a delivery app's "order again": its goods into the cart, then checkout (what's gone or sold out the goods' page leaves out) */}
       {offer.state === "open" && (gone || !page.mayChange) && (
         <button
           type="button"
           class="btn btn-primary btn-block"
           onClick={() => {
-            saveCart(offer.id, Object.fromEntries(order.lines.map((line) => [line.itemId, line.qty])));
-            location.assign(`${BASE}/t/${offer.id}?go=checkout`);
+            try {
+              previewCart(offer.id, order.lines);
+              location.assign(`${BASE}/t/${offer.id}?go=again`);
+            } catch {
+              setToast(t("failed"));
+            }
           }}
         >
           {t("orderAgain")}
