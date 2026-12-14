@@ -13,7 +13,8 @@ import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
 import { ANSWER_MAX } from "../../engine/questions";
-import { answerQuestion, ApiFail, cancelOrder, getOrderHere, keepMyRef, rememberOrder, previewCart, tailOf, takeHanded } from "../api";
+import { go, replaceAddress } from "../nav";
+import { answerQuestion, ApiFail, cancelOrder, getOrderHere, keepMyRef, rememberOrder, previewCart, tailOf } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
@@ -156,13 +157,14 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const [tail, setTail] = useState(tailOf(code) ?? "");
   const [typed, setTyped] = useState("");
   // (just placed or changed: the group buy's page handed it over, so it shows at once)
-  const [page, setPage] = useState<OrderPage | null>(() => takeHanded(code));
+  const [last] = useState(() => tail ? getOrderHere.kept(code, tail) : null);
+  const [page, setPage] = useState<OrderPage | null>(last?.page ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // no network: the copy this phone kept of it (src/client/sw.js), said to be as it was
-  const [kept, setKept] = useState(false);
+  const [kept, setKept] = useState(last?.kept ?? false);
   useTitle(t("orderTitle", { code }));
   // just placed: once its tick is drawn, a burst of paper from it
   const tick = useRef<SVGSVGElement>(null);
@@ -191,10 +193,10 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
     setBusy(false);
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // ("just placed" is said once: the address loses its ?new=1, so a reload or a shared link doesn't say it again; 评价提醒's ?review=1 the same)
-    if (fresh || asked) history.replaceState(history.state, "", location.pathname);
-    if (tail && !page) void open(tail);
+    if (fresh || asked) replaceAddress(location.pathname + location.hash);
+    if (tail) void open(tail);
   }, []);
   useEffect(() => {
     if (!toast) return;
@@ -526,7 +528,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           onClick={() => {
             try {
               previewCart(offer.id, order.lines);
-              location.assign(`${BASE}/t/${offer.id}?go=again`);
+              go(`${BASE}/t/${offer.id}?go=again`);
             } catch {
               setToast(t("failed"));
             }

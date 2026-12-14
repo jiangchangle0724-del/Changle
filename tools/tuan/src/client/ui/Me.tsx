@@ -32,14 +32,38 @@ function standing(card: MineCard): string {
   return t(card.how === "post" ? "statePost" : card.how === "delivery" ? "stateDelivery" : "statePickup");
 }
 
+function inputs() {
+  const mine = myOrders();
+  const kept = keptCards();
+  const goods = keptGoods();
+  return {
+    mine, kept, goods, claims: claimedEvery(),
+    orders: mine.map(({ code, tail }) => ({ code, tail })),
+    slugs: kept.map(shop => shop.slug),
+    items: goods.map(({ offerId, itemId }) => ({ offerId, itemId })),
+  };
+}
+
+export function warmMe() {
+  const { orders, items, claims, slugs } = inputs();
+  return Promise.all([
+    orders.length && lookMine.warm(orders),
+    items.length && lookGoods.warm(items),
+    claims.length && lookCoupons.warm(claims),
+    slugs.length && shopNews.warm(slugs),
+  ]);
+}
+
 export function Me() {
   useLang();
   useTitle(t("tabMe"));
-  const mine = myOrders();
-  const [cards, setCards] = useState<MineCard[] | null>(mine.length ? null : []);
-  const [stamps, setStamps] = useState<StampView[]>([]);
+  const [input] = useState(inputs);
+  const { mine, orders, items, kept, slugs } = input;
+  const [last] = useState(() => lookMine.kept(orders));
+  const [cards, setCards] = useState<MineCard[] | null>(last?.orders ?? (mine.length ? null : []));
+  const [stamps, setStamps] = useState<StampView[]>(last?.stamps ?? []);
   // 店铺券: the coupons shops sent the numbers this phone ordered with
-  const [gifts, setGifts] = useState<GiftView[]>([]);
+  const [gifts, setGifts] = useState<GiftView[]>(last?.gifts ?? []);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "going" | "review">("all");
   const [toast, setToast] = useState<string | null>(null);
@@ -48,24 +72,26 @@ export function Me() {
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
-  const kept = keptCards();
   // the goods kept, and how they stand now (a gone one: null)
-  const [goods, setGoods] = useState(keptGoods);
-  const [looked, setLooked] = useState<LookPage | null>(null);
+  const [goods, setGoods] = useState(input.goods);
+  const [looked, setLooked] = useState<LookPage | null>(() => lookGoods.kept(items));
   useEffect(() => {
+    let active = true;
     if (goods.length)
-      lookGoods(goods.map(({ offerId, itemId }) => ({ offerId, itemId }))).then(
+      lookGoods(items).then(
         (got) => {
+          if (!active) return;
           // (what was out and can be had now came back: 到货了, for a few days)
           setGoods(markLooked(got.goods));
           setLooked(got);
         },
         () => undefined,
       );
+    return () => { active = false; };
   }, []);
   // 我的券: the coupons claimed here, as they stand (each group buy's that's still there)
-  const [claims, setClaims] = useState(claimedEvery);
-  const [coupons, setCoupons] = useState<CouponsPage | null>(null);
+  const [claims, setClaims] = useState(input.claims);
+  const [coupons, setCoupons] = useState<CouponsPage | null>(() => lookCoupons.kept(claims));
   useEffect(() => {
     if (claims.length) lookCoupons(claims).then(setCoupons, () => undefined);
   }, []);
@@ -78,10 +104,10 @@ export function Me() {
     ? claims.flatMap(({ offerId, codes }) => codes.filter((code) => !tickets.some(({ offer, coupon, usable }) => usable && offer.offerId === offerId && coupon.code === code)).map((code) => ({ offerId, code })))
     : [];
   // what's new at the shops kept: the last week's goods and group buys
-  const [news, setNews] = useState<NewsPage | null>(null);
+  const [news, setNews] = useState<NewsPage | null>(() => shopNews.kept(slugs));
   useEffect(() => {
     if (kept.length)
-      shopNews(kept.map((shop) => shop.slug)).then(
+      shopNews(slugs).then(
         (got) => setNews(got),
         () => undefined,
       );
@@ -89,7 +115,7 @@ export function Me() {
   const gone = looked ? goods.filter((_, at) => looked.goods[at] === null) : [];
   useEffect(() => {
     if (!mine.length) return;
-    lookMine(mine.map(({ code, tail }) => ({ code, tail }))).then(
+    lookMine(orders).then(
       (got) => {
         setCards(got.orders);
         setStamps(got.stamps);
@@ -422,7 +448,14 @@ export function Carts() {
   useLang();
   useTitle(t("tabCart"));
   const [carts, setCarts] = useState(allCarts);
-  const [pages, setPages] = useState<Record<string, OfferPage | "gone">>({});
+  const [pages, setPages] = useState<Record<string, OfferPage | "gone">>(() => {
+    const pages: Record<string, OfferPage> = {};
+    for (const { offerId } of carts) {
+      const page = getOffer.kept(offerId);
+      if (page) pages[offerId] = page;
+    }
+    return pages;
+  });
   useEffect(() => {
     for (const { offerId } of carts) {
       getOffer(offerId).then(
