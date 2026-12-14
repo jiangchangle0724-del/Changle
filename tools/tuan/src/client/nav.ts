@@ -129,7 +129,14 @@ export function navigate(show: (path: string) => void, inApp = merchant, warm: (
       // slower, focus the eventual title without disturbing the reader's scroll.
       await new Promise<void>((done) => {
         const observer = new MutationObserver(focus);
-        const timer = setTimeout(done, 180);
+        // A buyer push shares one deadline between the read and the first
+        // picture. Keep looking for a late title for focus, as before.
+        let waitForPicture = buyer && turn === "push";
+        const timer = setTimeout(() => {
+          waitForPicture = false;
+          done();
+          if (buyer && turn === "push" && focused) focus();
+        }, 180);
         const stop = () => {
           observer.disconnect();
           stopWaiting = undefined;
@@ -152,15 +159,22 @@ export function navigate(show: (path: string) => void, inApp = merchant, warm: (
           if (buyer && hash && !y) document.getElementById(hash.slice(1))?.scrollIntoView();
           // Give a fast in-flight read the same short grace period as the merchant
           // skeleton. At the deadline the buyer's page already has its shapes.
+          if (title && waitForPicture) {
+            const first = document.querySelector(".cover img, .detail-media img");
+            if (first && !first.hasAttribute("data-in")) return;
+          }
           if (title) done();
           if (buyer && !title && document.querySelector(".empty")) stop();
           if (title && (scrollY >= y - 1 || !document.querySelector("[data-waiting]"))) stop();
         }
-        observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
+        observer.observe(document.getElementById("app")!, {
+          childList: true, subtree: true, ...(waitForPicture && { attributeFilter: ["data-in"] }),
+        });
         focus();
       });
       if (step !== id || !picture || !running) return;
-      const target = grow ? document.querySelector<HTMLElement>(".page-good .detail-media, .ghost-cover")
+      const target = grow ? document.querySelector<HTMLElement>(".detail-slide:first-child .picture-small")
+        ?? document.querySelector<HTMLElement>(".page-good .detail-media, .ghost-cover")
         : Array.from(document.querySelectorAll<HTMLElement>("a.good .good-pic")).find(el =>
             el.closest("a")?.pathname === saved.tile && inSight(el));
       if (!target) return;
