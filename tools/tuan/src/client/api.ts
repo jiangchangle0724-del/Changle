@@ -10,7 +10,7 @@ import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage, type AiXhs } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage, type AiXhs } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -655,7 +655,7 @@ export const getOrderSteps = (code: string): Promise<StepsPage> => ask(`/my/orde
 /** 订单有问题: the shop's answer to an order's problem: words, cents given back (or null), settled or not; the problem as it stands. */
 export const answerIssue = (code: string, answer: IssueAnswer): Promise<Issue> => ask(`/my/orders/${code}/issue`, { method: "POST", body: answer, signedIn: true });
 /** 订单批量操作: one move on many of a group buy's orders: how many moved, how many were passed by. */
-export const moveOrders = (offerId: string, move: BulkMove, codes: string[]): Promise<BulkMoved> => ask(`/my/offers/${offerId}/orders`, { method: "POST", body: { do: move, codes }, signedIn: true });
+export const moveOrders = (offerId: string, move: BulkMove, codes: string[], rows?: CheckedPayment[], reconcile?: boolean): Promise<BulkMoved> => ask(`/my/offers/${offerId}/orders`, { method: "POST", body: { do: move, codes, rows, reconcile }, signedIn: true });
 /** A group buy as its document, each part under its id: to change it, or to start the next one from. */
 export const getMyDoc = (offerId: string): Promise<MyOfferDoc> => merchant(`/my/offers/${offerId}/doc`);
 /** Change a group buy: the whole document again, the parts that stay under their ids (src/engine/edit.ts). */

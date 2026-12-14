@@ -350,6 +350,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             </div>
           </dl>
           {waits && <p class="hint">{t("payWait")}</p>}
+          {page.amountChanged && stage.title !== "stageWeightReady" && <p class="hint">{t("checkWeightPayment")}</p>}
           <PayHow shop={shop} heading={null} />
           <div class="fact">
             <h3>{t("payMemo")}</h3>
@@ -582,7 +583,7 @@ function QrCode({ text, label }: { text: string; label: string }) {
 const LIVE_MS = 20_000;
 
 /** Where an order is, in a line, and what's next: what to write, or where to go and when (the merchant's own words on it, once the goods are in). */
-function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: string } {
+function stageOf({ order, offer, point, rule, amountChanged }: OrderPage): { title: Key; line: string } {
   if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : post ? "stageSent" : "stageDelivered", line: t("stageThanks") };
@@ -593,7 +594,10 @@ function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: 
     if (order.how === "pickup") return { title: "stageArrivedPickup", line: [point?.name, booked, said || (booked ? "" : point?.hours)].filter(Boolean).join(" · ") };
     return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: post ? said : [booked, said].filter(Boolean).join(" · ") };
   }
+  if (amountChanged) return { title: "stageWeightReady", line: t("checkWeightPayment") };
   if (order.paid) return { title: "stageWaitGoods", line: t("stageWaitGoodsLine") };
+  if (order.status === "confirmed" && order.final === null) return { title: "stageWaitWeight", line: "" };
+  if (order.status === "confirmed" && order.lines.some(line => weighed(line.unit))) return { title: "stageWeightReady", line: t("stagePayLine", { code: order.code }) };
   if (order.status === "confirmed") return { title: "stagePay", line: t("stagePayLine", { code: order.code }) };
   return { title: "stageWaitConfirm", line: t("stageWaitConfirmLine") };
 }

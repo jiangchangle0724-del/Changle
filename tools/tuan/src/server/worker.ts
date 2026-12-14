@@ -84,7 +84,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type AlsoPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -103,7 +103,7 @@ import { vancouverDay, vancouverTime } from "../engine/time";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
-import { grossOf, summarize } from "../engine/summary";
+import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
@@ -139,6 +139,7 @@ import {
   markNoticed,
   markHere,
   markOrder,
+  markPayments,
   membersOf,
   offerHead,
   openApplicationOf,
@@ -889,7 +890,8 @@ async function findMine(req: Request, db: D1Database, codeText: string, now: num
 /** Why a buyer may not change or cancel their order themselves, or null when they may. */
 function shut(book: OfferBook, order: Order, now: number): ApiErrorCode | null {
   if (order.status === "cancelled") return "cancelled";
-  if (order.paidAt !== null || order.pickedAt !== null) return "paid";
+  // A scale correction invalidates the amount, but keeps the original paid lock.
+  if (order.paidAt !== null || amountChanged(order) || order.pickedAt !== null) return "paid";
   return isOpen(book, now) ? null : "closed";
 }
 
@@ -920,6 +922,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: Order, now: numbe
   ]);
   return {
     ...orderPage(book, order, now),
+    ...(amountChanged(order) ? { mayChange: false, amountChanged: true } : {}),
     review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
     mayReview: !review && reviewShut(order) === null,
     invited: { count: invites.count, names: invites.names.map(shortName), rewarded: invites.rewarded },
@@ -1136,7 +1139,7 @@ async function answerIssueOf(req: Request, env: Env, ctx: ExecutionContext | und
   // (what it gave back: no more than the order came to before anything was)
   const answer = readIssueAnswer(input, grossOf(order));
   if (answer === "bad") return refuse("bad");
-  await answerIssue(db, code, answer, now);
+  if (!(await answerIssue(db, order, answer, now))) return refuse("busy");
   // (订单动态: an answer that says something new, and the problem settled)
   if (answer.reply !== was.reply || answer.refund !== was.refund || (was.closed && !answer.closed)) await stepped(db, code, "answered", nameOf(who), now, answer.refund === null ? "" : String(answer.refund));
   if (answer.closed && !was.closed) await stepped(db, code, "settled", nameOf(who), now);
@@ -1604,9 +1607,6 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
   } else if (input.do === "confirm") {
     if (order.status === "confirmed") return order;
     ok = await markOrder(db, order, { status: "confirmed" }, now);
-  } else if (input.do === "paid" && typeof input.on === "boolean") {
-    if ((order.paidAt !== null) === input.on) return order;
-    ok = await markOrder(db, order, { paidAt: input.on ? now : null }, now);
   } else if (input.do === "picked" && typeof input.on === "boolean") {
     if ((order.pickedAt !== null) === input.on) return order;
     ok = await markOrder(db, order, { pickedAt: input.on ? now : null }, now);
@@ -1621,7 +1621,7 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
     if (!weights) return "bad";
     const said = new Map(weights.map((w) => [w.itemId, w.actual]));
     const goods = finalGoods(order.lines.map((line) => (said.has(line.itemId) ? { ...line, actual: said.get(line.itemId) ?? null } : line)));
-    ok = await weighOrder(db, order, weights, goods === null ? null : goods + order.fee, now);
+    ok = await weighOrder(db, order, weights, goods === null ? null : goods + order.fee, now, by);
   } else {
     return "bad";
   }
@@ -1629,14 +1629,21 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
   if (!fresh) return null;
   // 订单动态: what was done, and by whom
   const step: [StepKind, string] =
-    input.do === "cancel" ? ["cancelled", ""] : input.do === "confirm" ? ["confirmed", ""] : input.do === "paid" ? [input.on ? "paid" : "unpaid", ""] : input.do === "picked" ? [input.on ? "picked" : "unpicked", ""] : input.do === "track" ? ["track", fresh.track] : ["weighed", ""];
+    input.do === "cancel" ? ["cancelled", ""] : input.do === "confirm" ? ["confirmed", ""] : input.do === "picked" ? [input.on ? "picked" : "unpicked", ""] : input.do === "track" ? ["track", fresh.track] : ["weighed", ""];
   await stepped(db, fresh.code, step[0], by, now, step[1]);
   // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
-  const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "paid" && input.on === true ? "paid" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track ? "sent" : null;
+  const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track ? "sent" : null;
   if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
   // (邀请有礼: a friend's order in their hands thanks the number whose link it came from)
   if (input.do === "picked" && fresh.pickedAt !== null && fresh.invitedBy && book.shop.invite) await rewardInvite(db, fresh.code, book.shop.invite, now);
   return fresh;
+}
+
+function checkedPayment(row: unknown, code: string): row is CheckedPayment {
+  if (!row || typeof row !== "object" || !("code" in row) || row.code !== code) return false;
+  const valid = (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  return "expectedRev" in row && valid(row.expectedRev) && "expectedDue" in row && valid(row.expectedDue)
+    && (!("group" in row) || valid(row.group));
 }
 
 async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, codeText: string, now: number): Promise<Response> {
@@ -1654,6 +1661,18 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
     if (!order || !book || !member) return refuse("notfound");
     const right = typeof input?.do === "string" ? rightForMove(input.do) : null;
     if (right ? !can(member.rights, right) : member.role !== "full") return refuse("forbidden");
+    if (input.do === "paid") {
+      const row = { ...input, code };
+      if (typeof input.on !== "boolean" || !checkedPayment(row, code)) return refuse("bad");
+      if (order.status === "cancelled" && row.expectedRev === order.rev) return refuse("cancelled");
+      if (order.rev === row.expectedRev && dueOf(order) === row.expectedDue && (order.paidAt !== null) === input.on) return json({ order } satisfies Moved);
+      const moved = await markPayments(db, book.shop.id, book.offer.id, [row], input.on, now, nameOf(who));
+      const fresh = await orderByCode(db, code);
+      if (!fresh) return refuse("notfound");
+      if (!moved.has(code)) return json({ order: fresh, changed: { code, expectedDue: row.expectedDue, due: dueOf(fresh) } } satisfies Moved);
+      if (input.on && fresh.paidAt === now) await afterwards(ctx, tellBuyer(env, book, fresh, "paid", now));
+      return json({ order: fresh } satisfies Moved);
+    }
     const got = await applyMove(env, ctx, book, order, input, now, nameOf(who));
     if (typeof got === "string") return refuse(got);
     if (got) return json({ order: got } satisfies Moved);
@@ -1683,16 +1702,36 @@ const BULK_MOVES = ["confirm", "paid", "picked"] as const;
  */
 async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, offerId: string, now: number): Promise<Response> {
   const db = env.DB;
-  const input = await body(req, ORDER_BODY_MAX);
+  const input = await body(req, 48_000); // up to 200 codes and their checked amounts
   const codes = Array.isArray(input?.codes) ? (input.codes as unknown[]).map((one) => (typeof one === "string" ? tidyOrderCode(one) : "")) : [];
   if (!input || !(BULK_MOVES as readonly unknown[]).includes(input.do) || !codes.length || codes.length > BULK_MAX || new Set(codes).size !== codes.length || !codes.every((one) => ORDER_RE.test(one))) return refuse("bad");
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   const right = rightForMove(String(input.do));
   if (!right || !(await may(db, who, book.shop.id, right))) return refuse("forbidden");
+  if (input.do === "paid") {
+    const rows = input.rows;
+    const reconcile = input.reconcile === true;
+    if (!Array.isArray(rows) || rows.length !== codes.length || !rows.every((row, i) => checkedPayment(row, codes[i]))) return refuse("bad");
+    const moved = await markPayments(db, book.shop.id, reconcile ? null : offerId, rows, true, now, nameOf(who));
+    const changed: AmountChange[] = [];
+    // Read only for feedback and notifications. Never retry a refused mark.
+    for (const row of rows as CheckedPayment[]) {
+      const order = await orderByCode(db, row.code);
+      if (!order || (!reconcile && order.offerId !== offerId)) continue;
+      const source = order.offerId === offerId ? book : await loadBook(db, order.offerId);
+      if (!source || source.shop.id !== book.shop.id) continue;
+      if (moved.has(row.code)) {
+        if (order.paidAt === now) await afterwards(ctx, tellBuyer(env, source, order, "paid", now));
+      } else if (order.rev !== row.expectedRev || dueOf(order) !== row.expectedDue || order.status === "cancelled" || (reconcile && order.final === null)) {
+        changed.push({ code: row.code, expectedDue: row.expectedDue, due: dueOf(order) });
+      }
+    }
+    return json({ done: moved.size, passed: rows.length - moved.size, ...(changed.length ? { changed } : {}) } satisfies BulkMoved);
+  }
   const move = { do: input.do, on: true };
   /** Already as the move would leave it. */
-  const already = (order: Order) => (move.do === "confirm" ? order.status === "confirmed" : move.do === "paid" ? order.paidAt !== null : order.pickedAt !== null);
+  const already = (order: Order) => (move.do === "confirm" ? order.status === "confirmed" : order.pickedAt !== null);
   let done = 0;
   let passed = 0;
   for (const code of codes) {
