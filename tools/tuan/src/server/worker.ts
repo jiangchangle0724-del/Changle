@@ -87,7 +87,7 @@ import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gift
 import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type AlsoPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
-import { planEdit, type Used } from "../engine/edit";
+import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { merchantRoute } from "../engine/routes";
@@ -97,7 +97,7 @@ import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
-import { onSale, priceAt } from "../engine/sale";
+import { labelAt } from "../engine/label";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
 import { photosOf, readLook } from "../engine/look";
@@ -1537,9 +1537,10 @@ async function startOffer(req: Request, db: D1Database, who: Who, slug: string, 
 }
 
 /** A group buy as the document it was made from, each part under its id, for its merchant to change (or to start the next one from). */
-function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: number): MyOfferDoc {
+function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: number, revision: number): MyOfferDoc {
   const { shop, offer } = book;
   return {
+    revision,
     shop: { slug: shop.slug, name: shop.name },
     offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: offer.opensAt ?? null, roster: offer.roster, slots: offer.slots ?? null },
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
@@ -1551,23 +1552,48 @@ function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: n
   };
 }
 
-async function myDoc(db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
+async function versionOf(db: D1Database, id: string) {
+  return db.prepare("SELECT doc_rev, doc_fields FROM offers WHERE id = ?").bind(id).first<{ doc_rev: number; doc_fields: string }>();
+}
+
+async function myDoc(db: D1Database, who: Who, offerId: string, now: number, since?: number): Promise<Response> {
+  // Read the version first. A racing edit can never attach a newer version to older goods.
+  const version = await versionOf(db, offerId);
+  if (!version) return refuse("notfound");
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await may(db, who, book.shop.id, "goods"))) return refuse("forbidden");
   const [used, uses] = await Promise.all([usedOf(db, offerId), codeUses(db, offerId)]);
-  return json(docOf(book, used, uses, now) satisfies MyOfferDoc);
+  const current = docOf(book, used, uses, now, version.doc_rev);
+  if (since === undefined) return json(current);
+  if (since === version.doc_rev) return refuse("busy");
+  const fields: Record<string, number> = JSON.parse(version.doc_fields);
+  return refuse("busy", { current, changes: Object.keys(fields).filter((key) => key !== "_versioned" && fields[key] > since) });
 }
 
 /** A merchant's change to a group buy: the whole document again, the parts that stay under their ids. */
 async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
+  const version = await versionOf(db, offerId);
+  if (!version) return refuse("notfound");
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await may(db, who, book.shop.id, "goods"))) return refuse("forbidden");
-  const plan = planEdit(book, await usedOf(db, offerId), await body(req, OFFER_BODY_MAX), now);
+  const input = await body(req, OFFER_BODY_MAX);
+  // Allow legacy clients only until the first revision-aware save. Their writes still
+  // advance the revision and must compare against the version read before loadBook.
+  const legacy = !input || !("revision" in input);
+  if (legacy && JSON.parse(version.doc_fields)._versioned) return myDoc(db, who, offerId, now, 0);
+  const revision = legacy ? version.doc_rev : input.revision;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0) return refuse("bad");
+  if (revision !== version.doc_rev) return myDoc(db, who, offerId, now, revision);
+  const plan = planEdit(book, await usedOf(db, offerId), input, now);
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
-  if (!(await saveEdit(db, offerId, plan.edit, () => makeCode(rand, 10, true), now))) return refuse("busy");
+  const changes = changedFields(book, plan.edit);
+  if (!legacy) changes.push("_versioned");
+  if (!(await saveEdit(db, offerId, plan.edit, () => makeCode(rand, 10, true), now, revision, changes))) {
+    return myDoc(db, who, offerId, now, revision);
+  }
   return myDoc(db, who, offerId, now);
 }
 
@@ -2010,10 +2036,10 @@ function storeData(shop: Shop, url: string, line: string, image: string | null):
   };
 }
 
-/** One of a shop's own goods as search engines read it (schema.org): its name, words, pictures, its price in dollars and whether it can be had; by weight, its price is a pound's. On sale, its sale's price, good until the sale is over. */
+/** One of a shop's own goods as search engines read it (schema.org): its name, words, pictures, its price in dollars and whether it can be had; by weight, include the quoted quantity. On sale, its sale's price, good until the sale is over. */
 function productData(shop: Shop, item: Item, url: string, images: string[], available: boolean, now: number): Record<string, unknown> {
-  const on = onSale(item, now);
-  const price = (priceAt(item, now) / 100).toFixed(2);
+  const quote = labelAt(item, now, "en");
+  const price = (quote.price / 100).toFixed(2);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -2027,8 +2053,11 @@ function productData(shop: Shop, item: Item, url: string, images: string[], avai
       url,
       price,
       priceCurrency: "CAD",
-      priceValidUntil: on ? new Date(item.sale!.until).toISOString().slice(0, 10) : undefined,
-      priceSpecification: weighed(item.unit) ? { "@type": "UnitPriceSpecification", price, priceCurrency: "CAD", unitCode: "LBR" } : undefined,
+      priceValidUntil: quote.until !== null ? new Date(quote.until).toISOString().slice(0, 10) : undefined,
+      priceSpecification: quote.unitCode ? {
+        "@type": "UnitPriceSpecification", price, priceCurrency: "CAD", unitCode: quote.unitCode,
+        referenceQuantity: { "@type": "QuantitativeValue", value: item.unit === "g" ? 100 : 1, unitCode: quote.unitCode },
+      } : undefined,
       availability: `https://schema.org/${available ? "InStock" : "OutOfStock"}`,
       seller: { "@type": "Organization", name: shop.name },
     },
@@ -2144,14 +2173,15 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     if (!book || !item) return shell(env, url, null, 404);
     // (sent on, its link's card has its price and its words' first line, and its first picture, or the shop's)
     const words = item.detail.split("\n").find((one) => one.trim()) ?? "";
-    const line = `${dollars(item.price)}${weighed(item.unit) ? " / lb" : ""}${words ? ` · ${words}` : ""}`;
+    const now = Date.now();
+    const quote = labelAt(item, now, "en");
+    const line = `${dollars(quote.price)}${weighed(item.unit) || item.unit === "box" ? ` / ${quote.per}` : ""}${words ? ` · ${words}` : ""}`;
     const photo = item.photo ?? book.shop.look.cover ?? book.shop.look.logo;
     const title = `${item.variant ? `${item.name} · ${item.variant}` : item.name} · ${book.shop.name}`;
     // (a good with options is one good: its first option's page is the one address)
     const first = book.items.find((one) => one.section === item.section && one.name === item.name) ?? item;
     const canonical = `${url.origin}${BASE}/t/${book.offer.id}/${first.id}`;
     const left = leftOf(item);
-    const now = Date.now();
     const available = stateOf(book, now) === "open" && (left === null || left >= item.least);
     const images = item.photo ? [item.photo, ...item.photos].map((id) => `${url.origin}${BASE}/img/${id}`) : [];
     const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available, now) } : undefined;

@@ -9,6 +9,7 @@
 // them.
 import { slotText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
+import { unitNames } from "../engine/label";
 import type { Unit } from "../engine/types";
 import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
@@ -709,19 +710,8 @@ export function t(key: Key, vars: Record<string, string | number> = {}): string 
   return (lines[key]?.[lang] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")).replace(/\(s\)/g, vars.n === 1 ? "" : "s");
 }
 
-const UNITS: Record<Unit, { zh: string; en: string }> = {
-  each: { zh: "个", en: "each" },
-  box: { zh: "盒", en: "box" },
-  bag: { zh: "袋", en: "bag" },
-  pack: { zh: "包", en: "pack" },
-  portion: { zh: "份", en: "portion" },
-  lb: { zh: "磅", en: "lb" },
-  kg: { zh: "公斤", en: "kg" },
-  g: { zh: "克", en: "g" },
-  oz: { zh: "盎司", en: "oz" },
-};
 /** "袋", "lb" */
-export const unitName = (unit: Unit): string => UNITS[unit][lang];
+export const unitName = (unit: Unit): string => unitNames[unit][lang];
 /** 已售: a count as a shop window rounds it (87, 300+, 1万+). */
 export const soldWords = (n: number): string => roundedCount(n, lang);
 /** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30"). */

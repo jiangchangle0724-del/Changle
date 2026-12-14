@@ -3,8 +3,10 @@
 import type { ShopCard, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import { getShop } from "../api";
-import { dayText, t, unitName } from "../i18n";
-import { BRAND_TOKENS, kindWord, money, priceText } from "./common";
+import { labelAt } from "../../engine/label";
+import { vancouverClock, vancouverDay } from "../../engine/time";
+import { dayText, t, getLang } from "../i18n";
+import { BRAND_TOKENS, kindWord, money } from "./common";
 import { tilesOf } from "./Good";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
@@ -17,15 +19,28 @@ export function shopLine(shop: Pick<ShopCard, "tagline" | "about">): string {
   return shop.tagline || (/^[^。！？!?\n]*[。！？!?]?/.exec(shop.about.trim())?.[0] ?? "").trim();
 }
 
+export const posterBrand = (now: number) => `${t("posterBrand")} · ${t("posterMade", { day: vancouverDay(now) })}`;
+
+// Keep the date on the two-line name, leaving the single price line for the complete quote.
+export function posterItem(name: string, item: Parameters<typeof labelAt>[0] & { photo: string | null }, now: number, from = false) {
+  const { price, per, until } = labelAt(item, now, getLang());
+  const end = until === null ? "" : t("posterSaleEnd", { end: vancouverClock(until).slice(5) });
+  const m = money(price).replace(/\.00$/, "");
+  return { name: end ? `${end} · ${name}` : name, price: from ? t("priceFrom", { m, unit: per }) : `${m} / ${per}`, photo: item.photo };
+}
+
 export function shopParts(page: ShopPage): PosterParts {
+  const now = Date.now();
   const { shop } = page;
   const accent = getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[shop.look.color] ?? BRAND_TOKENS.amber).trim();
   // (a good with options is one tile: its lowest price, "起" where they differ)
   const goods = tilesOf((page.store?.goods ?? []).filter((good) => good.left))
     .map(({ good, options }) => {
       const all = options ?? [good];
-      const low = Math.min(...all.map((one) => one.price));
-      return { name: good.name, price: all.some((one) => one.price !== low) ? t("priceFrom", { m: money(low), unit: unitName(good.unit) }) : priceText(low, good.unit), photo: all.find((one) => one.photo)?.photo ?? null };
+      const prices = all.map((one) => labelAt(one, now, getLang()).price);
+      const low = Math.min(...prices);
+      const cheapest = all[prices.indexOf(low)];
+      return posterItem(good.name, { ...cheapest, photo: all.find((one) => one.photo)?.photo ?? null }, now, prices.some((price) => price !== low));
     })
     .sort((a, b) => Number(b.photo !== null) - Number(a.photo !== null));
   const buys = page.offers.filter((offer) => offer.state === "open");
@@ -42,7 +57,7 @@ export function shopParts(page: ShopPage): PosterParts {
     more: (n) => t("posterMore", { n }),
     link: shopLink(shop.slug),
     scan: t("posterScanShop"),
-    brand: t("posterBrand"),
+    brand: posterBrand(now),
     cover: shop.look.cover,
     logo: shop.look.logo,
     accent,

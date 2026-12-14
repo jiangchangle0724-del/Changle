@@ -9,6 +9,7 @@
 // part an order names can change, but it can't go.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { replayFields, replayParts } from "../../engine/edit";
 import type { MyOfferDoc } from "../../api";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
@@ -90,6 +91,14 @@ interface Draft {
   /** 预约时间 (src/engine/slots.ts): whether buyers book a time; the plan stays while it's off, for turning it on again */
   slotsOn?: boolean;
   slotPlan?: SlotPlan;
+}
+
+function changeName(field: string): string {
+  if (field === "title") return t("editTitle");
+  if (field === "note") return t("editNote");
+  if (field === "items.price" || field === "items.sale" || field === "items.compareAt") return t("editPrice");
+  if (field === "items.stock") return t("editInventory");
+  return t(/^(items|points|rules)/.test(field) ? "editParts" : "editSettings");
 }
 
 const DAY = 86_400_000;
@@ -1083,9 +1092,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [last, setLast] = useState<{ id: string; title: string } | null>(null);
   const [status, setStatus] = useState<OfferStatus | null>(null);
   /** changing one: when it closed as it was read */
-  const [closedAt, setClosedAt] = useState<number | null>(null);
+  const [originalClose, setClosedAt] = useState<number | null>(null);
   /** 定时开团: its opening time as it was read (null: none) */
-  const [openedAt, setOpenedAt] = useState<number | null>(null);
+  const [originalOpen, setOpenedAt] = useState<number | null>(null);
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
   const [store, setStore] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -1170,6 +1179,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
   // Refresh an untouched document, never one the merchant has already started changing.
   const first = useRef<Draft | null>(null);
+  const revision = useRef(0);
+  const [conflict, setConflict] = useState<{ current: MyOfferDoc; changes: string[]; open: boolean } | null>(null);
   useLayoutEffect(() => {
     if (offerId) {
       const got = doc.page;
@@ -1180,6 +1191,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       setOpenedAt(got.offer.opensAt ?? null);
       setStore(got.offer.kind === "store");
       setUses(got.uses);
+      revision.current = got.revision;
       first.current = draftFrom(got, false);
       setDraft(first.current);
       return;
@@ -1241,7 +1253,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   /** 定时开团: whether its opening time can still be set: a new one, a draft, or one put up and still to open. */
-  const mayTime = (now: number): boolean => fresh || status === "draft" || (openedAt !== null && openedAt > now);
+  const mayTime = (now: number): boolean => fresh || status === "draft" || (originalOpen !== null && originalOpen > now);
   /** The time the field starts at when it's turned on: tomorrow at ten, or the next hour when it closes before that. */
   function opensStart(closes: string): string {
     const now = Date.now();
@@ -1250,13 +1262,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   /** What would go: the group buy as the server takes it, or the first thing missing, in the steps' order, with its step. */
-  function check(draft: Draft, now: number, open: boolean): { problem: [Step, string] } | { doc: object } {
+  function check(draft: Draft, now: number, open: boolean, current?: MyOfferDoc): { problem: [Step, string] } | { doc: object } {
     // left as it was read, it goes back exactly as it was (it may have passed)
+    const closedAt = current?.offer.closesAt ?? originalClose;
+    const openedAt = current ? current.offer.opensAt ?? null : originalOpen;
     const closesAt = closedAt !== null && draft.closes === toField(closedAt) ? closedAt : fromField(draft.closes);
     const ahead = closesAt !== null && (closesAt === closedAt || (closesAt > now && closesAt <= now + OPEN_FOR_MAX_MS));
     const slots = draft.slotsOn ? readSlotPlan(planOf(draft)) : null;
     // 定时开团: none, or a time ahead of now and before it closes (left as it was read, it goes back as it was; one that has opened keeps its own)
-    const timed = mayTime(now);
+    const timed = current ? current.offer.status === "draft" || (openedAt !== null && openedAt > now) : mayTime(now);
     const opensAt = !timed ? openedAt : !draft.opens ? null : openedAt !== null && draft.opens === toField(openedAt) ? openedAt : fromField(draft.opens);
     const opensOk = !timed || !draft.opens || (opensAt !== null && opensAt > now && closesAt !== null && opensAt < closesAt);
     const problem: [Step, Key] | null = !draft.title.trim() ? [1, "editErrTitle"] : draft.items.length === 0 ? [1, "editErrItems"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
@@ -1289,9 +1303,18 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     go((step + 1) as Step);
   }
 
-  async function send(open: boolean) {
+  async function send(open: boolean, current?: MyOfferDoc) {
     if (!draft || !shop) return;
-    const checked = check(draft, Date.now(), open);
+    let next = draft;
+    const base = first.current;
+    if (current && base) {
+      const latest = draftFrom(current, false);
+      next = replayFields(base, draft, latest);
+      next.items = replayParts(base.items, draft.items, latest.items);
+      next.points = replayParts(base.points, draft.points, latest.points);
+      next.rules = replayParts(base.rules, draft.rules, latest.rules);
+    }
+    const checked = check(next, Date.now(), open, current);
     if ("problem" in checked) {
       if (guided && checked.problem[0] !== step) go(checked.problem[0]);
       return setSaid(checked.problem[1]);
@@ -1299,7 +1322,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setPending(open ? "open" : "save");
     setSaid(null);
     try {
-      const id = offerId ? (await saveMyDoc(offerId, checked.doc)).offer.id : (await startOffer(shop.slug, checked.doc)).id;
+      const id = offerId ? (await saveMyDoc(offerId, { ...checked.doc, revision: current?.revision ?? revision.current })).offer.id : (await startOffer(shop.slug, checked.doc)).id;
       if (!offerId) {
         if (other) {
           saveDraft(shop.slug, other);
@@ -1309,6 +1332,11 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
       location.assign(`${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
     } catch (e) {
+      if (e instanceof ApiFail && e.detail.current) {
+        setConflict({ current: e.detail.current, changes: e.detail.changes ?? [], open });
+        setPending(null);
+        return;
+      }
       const why = troubleOf(e);
       if (shutOut(why)) setTrouble(why);
       else {
@@ -1494,7 +1522,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   )}
                 </>
               )}
-              {!store && !mayTime(Date.now()) && openedAt !== null && <p class="hint">{t("opensOpened", { when: whenText(openedAt) })}</p>}
+              {!store && !mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
               {!store && (
                 <Field label={t("ownerCloses")}>
                   <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
@@ -1646,7 +1674,16 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   {said}
                 </p>
               )}
-              {fresh || status === "draft" ? (
+              {conflict ? (
+                <>
+                  <p class="problem" role="alert">
+                    {t("editConflict", { fields: [...new Set(conflict.changes.map(changeName))].join(" / ") || t("editSettings") })}
+                  </p>
+                  <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(conflict.open, conflict.current)}>
+                    {t("editReplay")}
+                  </button>
+                </>
+              ) : fresh || status === "draft" ? (
                 <>
                   <button type="button" class="btn btn-primary btn-block btn-lg" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
                     {t(draft.opens ? "editAnnounce" : "openDraft")}

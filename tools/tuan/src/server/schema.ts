@@ -115,6 +115,10 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0054_search_words", m0054],
   ["0055_order_key", m0055],
   ["0056_issue_photos_promo", m0056],
+  ["0057_offer_revision", `
+    ALTER TABLE offers ADD COLUMN doc_rev INTEGER NOT NULL DEFAULT 0 CHECK (doc_rev >= 0);
+    ALTER TABLE offers ADD COLUMN doc_fields TEXT NOT NULL DEFAULT '{}';
+  `],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";". (No ";" inside a string or a comment in these files.) */

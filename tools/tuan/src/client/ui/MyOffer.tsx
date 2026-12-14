@@ -31,7 +31,7 @@ import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, Skeleton, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
-import { ShopPoster } from "./ShopPoster";
+import { posterBrand, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
 import { offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
@@ -1009,17 +1009,18 @@ const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offe
  * or sent by pressing and holding it; elsewhere also by a button.
  */
 function offerParts(page: MyOfferPage, link: string): PosterParts {
+  const now = Date.now();
   const open = page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
   return {
     shop: page.shop.name,
     title: page.offer.title,
     // (定时开团: while it's still to open, the poster says when that is)
     closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
-    items: open.map((item) => ({ name: fullName(item), price: `${money(item.price)} / ${unitName(item.unit)}`, photo: item.photo })),
+    items: open.map((item) => posterItem(fullName(item), item, now)),
     more: (n) => t("posterMore", { n }),
     link,
     scan: t("posterScan"),
-    brand: t("posterBrand"),
+    brand: posterBrand(now),
   };
 }
 
