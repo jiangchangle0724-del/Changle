@@ -4600,6 +4600,118 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
   });
 });
 
+describe("T28 · stores keep taking orders", () => {
+  async function store(): Promise<Started> {
+    const { slug } = await start();
+    const leader = { session: SESSION.leader };
+    const id = (await post<Made>(`/my/shops/${slug}/store`, {}, leader)).data.id;
+    const path = `/my/offers/${id}/doc`;
+    const { title } = (await get<MyOfferDoc>(path, leader)).data.offer;
+    const doc = offerDoc(Date.now() + DAY);
+    doc.items[3].stock = 1000;
+    const deals = [{ kind: "code", code: "ONCE", off: 200, once: true, shown: true }];
+    expect(said(await post(path, { ...doc, title, open: true, deals }, leader))).toBe("ok");
+    const mine = (await get<MyOfferPage>(`/my/offers/${id}`, leader)).data;
+    return { slug, id, item: (name) => mine.items.find((i) => i.name.startsWith(name))!.id,
+      point: (name) => mine.points.find((p) => p.name.startsWith(name))!.id, rule: () => mine.rules[0].id };
+  }
+
+  const rice = (at: Started, more = {}) => place(at, [["五常大米", 1000]], more);
+  const millet = (at: Started) => place(at, [["黄小米", 1000]]);
+  const handOver = async (code: string) => expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+
+  it.each(["store", "group"])("%s: five handovers and a sixth order", async (kind) => {
+    const at = kind === "store" ? await store() : await start();
+    for (let i = 0; i < 5; i++) await handOver((await rice(at)).data.order.code);
+    expect(said(await rice(at))).toBe(kind === "store" ? "ok" : "409 many");
+    await stockAgrees(at);
+  });
+
+  it.each(["store", "group"])("%s: a cancelled #500 is never reused", async (kind) => {
+    const at = kind === "store" ? await store() : await start();
+    const { code } = (await rice(at)).data.order;
+    await env.DB.prepare("UPDATE orders SET seq = 500 WHERE code = ?").bind(code).run();
+    expect(said(await post(`/orders/${code}/cancel`, {}, { tail: "0134" }))).toBe("ok");
+    const next = await rice(at);
+    if (kind === "store") expect(next.data.order.seq).toBe(501);
+    else expect(said(next)).toBe("409 full");
+    await stockAgrees(at);
+  });
+
+  it("counts new and confirmed orders, even in a race for fifth place, and replays the winner", async () => {
+    const at = await store();
+    expect(said(await move((await rice(at)).data.order.code, { do: "confirm" }))).toBe("ok");
+    for (let i = 0; i < 3; i++) expect(said(await rice(at))).toBe("ok");
+    const keys = [key(), key(), key()];
+    const results = await Promise.all(keys.map((key) => rice(at, { key })));
+    expect(results.map(said).sort()).toEqual(["409 many", "409 many", "ok"]);
+    const won = results.findIndex((r) => said(r) === "ok");
+    expect((await rice(at, { key: keys[won] })).data.order.code).toBe(results[won].data.order.code);
+    expect(said(await rice(at))).toBe("409 many");
+    expect(await leftOf(at, "五常大米")).toBe(35000);
+    expect((await sheets(at)).orders).toHaveLength(5);
+    await stockAgrees(at);
+  });
+
+  it("resets only store quantities at Vancouver midnight, including handed-over goods but excluding cancellations", async () => {
+    const { vi } = await import("vitest");
+    const midnight = vancouverTime("2027-02-02", 0);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(midnight - 1);
+    try {
+      const at = await store();
+      const group = await start();
+      expect(said(await place(group, [["黄小米", 2000]]))).toBe("ok");
+      const cancelled = (await millet(at)).data.order.code;
+      expect(said(await post(`/orders/${cancelled}/cancel`, {}, { tail: "0134" }))).toBe("ok");
+      await handOver((await millet(at)).data.order.code);
+      const second = (await millet(at)).data.order.code;
+      expect(said(await millet(at))).toBe("409 perbuyer");
+      await handOver((await rice(at, { code: "ONCE" })).data.order.code);
+      clock.mockReturnValue(midnight);
+      expect(said(await place(at, [["黄小米", 2000]]))).toBe("ok");
+      expect(said(await millet(group))).toBe("409 perbuyer");
+      expect(said(await rice(at, { code: "ONCE" }))).toBe("409 codeonce");
+      expect(await leftOf(at, "五常大米")).toBe(39000);
+      const edit = (qty: number) => post(`/orders/${second}`, order(at, [["黄小米", qty]]), { tail: "0134" });
+      expect(said(await edit(1000))).toBe("ok");
+      expect(said(await edit(2000))).toBe("409 perbuyer");
+      await stockAgrees(at);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("an edit and a new order cannot both take the last daily unit", async () => {
+    const at = await store();
+    const { code } = (await millet(at)).data.order;
+    const edit = post(`/orders/${code}`, order(at, [["黄小米", 2000]]), { tail: "0134" });
+    expect((await Promise.all([edit, millet(at)])).map(said).sort()).toEqual(["409 perbuyer", "ok"]);
+    expect((await sheets(at)).summary.goods).toBe(1760);
+    await stockAgrees(at);
+  });
+
+  it("allows only one of two phones to take the last box", async () => {
+    const at = await store();
+    const both = await Promise.all(["6045550101", "6045550102"].map((phone) => place(at, [["土鸡蛋", 1000]], { phone })));
+    expect(both.map(said).sort()).toEqual(["409 soldout", "ok"]);
+    expect(await leftOf(at, "土鸡蛋")).toBe(0);
+    expect((await sheets(at)).orders).toHaveLength(1);
+    await stockAgrees(at);
+  });
+
+  it("allows one use of a coupon and one last daily unit under concurrent submissions", async () => {
+    const at = await store();
+    const coupon = () => rice(at, { code: "ONCE" });
+    const both = await Promise.all([coupon(), coupon()]);
+    expect(both.map(said).sort()).toEqual(["409 codeonce", "ok"]);
+    expect(both.find((r) => said(r) === "ok")!.data.order.off).toBe(200);
+    expect(said(await millet(at))).toBe("ok");
+    expect((await Promise.all([millet(at), millet(at)])).map(said).sort()).toEqual(["409 perbuyer", "ok"]);
+    expect((await sheets(at)).orders).toHaveLength(3);
+    await stockAgrees(at);
+  });
+});
+
 describe("T30 notification rights", () => {
   const email = "helper@example.com";
   const change = async (at: Started, action: string) => {
