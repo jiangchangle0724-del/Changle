@@ -8,7 +8,8 @@ import { as, DAY, order, phone, start, still, storeOf } from "./help.ts";
 /** What axe finds serious or critical on the page once nothing is moving (a card rising in is faint for a moment), one line each. */
 async function serious(page: Page): Promise<string[]> {
   await still(page);
-  const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  // (a toast on its way out is fading by design; WebKit can be caught mid-fade, so it is left out)
+  const found = await new AxeBuilder({ page }).exclude(".toast[data-leaving]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   return found.violations.filter((one) => one.impact === "serious" || one.impact === "critical").flatMap((one) => one.nodes.map((node) => `${one.id}: ${node.target.join(" ")} — ${node.html.slice(0, 80)}`));
 }
 
