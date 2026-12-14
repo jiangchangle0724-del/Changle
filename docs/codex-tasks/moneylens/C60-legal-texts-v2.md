@@ -36,12 +36,12 @@ So nobody's contributions may go into a sold release until they agree to version
 
 ## 3. Privacy notice and terms
 
-- **Privacy notice:** replace the `[privacy contact …]` placeholder with: privacy officer `{{PRIVACY_OFFICER}}`, `{{PRIVACY_EMAIL}}`.
+- **Privacy notice:** replace the `[privacy contact …]` placeholder with: privacy officer Steve Jiang, jiangchangle0724@gmail.com.
   - Requests to see or correct one's information, and complaints, go there.
   - One can also complain to the Office of the Information and Privacy Commissioner for British Columbia (oipc.bc.ca).
   - Add: "If a breach of our security could seriously harm you, we will tell you and say what we are doing about it."
-- **Terms:** replace `[operator, decision D3]` with `{{OPERATOR}}`.
-- Claude fills the `{{…}}` values from Steve's answer before sending this card.
+- **Terms:** replace `[operator, decision D3]` with "Steve Jiang".
+- Steve agreed to both on 2026-12-13. They change when a company is set up.
 - If the consent code supports a correction that doesn't ask everyone again, use it for these two. Otherwise bump their versions, and everyone agrees once more.
 
 ## 4. Records
