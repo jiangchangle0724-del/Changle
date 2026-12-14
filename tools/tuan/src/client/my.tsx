@@ -12,7 +12,8 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
 export { prepareMerchant } from "./api";
-import { OFFER_RE, SLUG_RE } from "../engine/ids";
+import { OFFER_RE } from "../engine/ids";
+import { merchantRoute } from "../engine/routes";
 import "./i18n-my";
 import { ApplyPage } from "./ui/Apply";
 import { Editor } from "./ui/Editor";
@@ -28,22 +29,24 @@ import { ShopEdit } from "./ui/ShopEdit";
 
 /** `parts`: the address after /tuan, the first being "my". */
 export function MyPage({ parts, query }: { parts: string[]; query: URLSearchParams }) {
-  const [, b, c, d] = parts;
-  if (parts.length === 3 && b === "owner" && c === "growth") return <Growth />;
-  if (parts.length === 3 && b === "owner" && c === "weekly") return <Weekly />;
-  if (parts.length === 1) return <My />;
-  if (parts.length === 2 && b === "apply") return <ApplyPage />;
-  if (parts.length === 3 && b === "t" && OFFER_RE.test(c)) return <MyOfferView offerId={c} />;
-  if (parts.length === 4 && b === "t" && OFFER_RE.test(c) && d === "edit") return <Editor slug={null} from={null} offerId={c} />;
-  if (parts.length === 3 && b === "s" && SLUG_RE.test(c)) return <ShopEdit slug={c} />;
-  if (parts.length === 4 && b === "s" && SLUG_RE.test(c) && d === "customers") return <Customers slug={c} />;
-  if (parts.length === 4 && b === "s" && SLUG_RE.test(c) && d === "report") return <Report slug={c} />;
-  if (parts.length === 4 && b === "s" && SLUG_RE.test(c) && d === "pay") return <Payments slug={c} />;
-  if (parts.length === 3 && b === "new" && SLUG_RE.test(c)) {
-    const from = query.get("from") ?? "";
-    return <Editor slug={c} from={OFFER_RE.test(from) ? from : null} offerId={null} />;
+  const id = parts[2];
+  switch (merchantRoute(parts)) {
+    case "home": return <My />;
+    case "apply": return <ApplyPage />;
+    case "growth": return <Growth />;
+    case "weekly": return <Weekly />;
+    case "orders": return <MyOfferView offerId={id} />;
+    case "edit": return <Editor slug={null} from={null} offerId={id} />;
+    case "shop": return <ShopEdit slug={id} />;
+    case "customers": return <Customers slug={id} />;
+    case "report": return <Report slug={id} />;
+    case "payments": return <Payments slug={id} />;
+    case "create": {
+      const from = query.get("from") ?? "";
+      return <Editor slug={id} from={OFFER_RE.test(from) ? from : null} offerId={null} />;
+    }
+    default: return <NotFound />;
   }
-  return <NotFound />;
 }
 
 export function MyApp() {

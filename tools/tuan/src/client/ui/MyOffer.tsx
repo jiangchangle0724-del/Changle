@@ -4,7 +4,7 @@
 // counts as having been told of its new orders (the server stops the mail for them).
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { MyOfferPage, OfferMove, OrderMove } from "../../api";
+import type { BulkMove, MyOfferPage, OfferMove, OrderMove } from "../../api";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
@@ -91,6 +91,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   // 订单批量操作: picking orders to move together, and those picked
   const [choosing, setChoosing] = useState(false);
   const [continued, setContinued] = useState<ReadonlySet<string> | null>(null);
+  const [retry, setRetry] = useState<BulkMove | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
@@ -213,17 +214,33 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   }
 
   /** 订单批量操作: the orders picked confirmed, marked paid or handed over, together; then the page read again. */
-  async function moveChosen(move: "confirm" | "paid" | "picked") {
+  async function moveChosen(move: BulkMove) {
     setBusy("bulk");
-    try {
-      const got = await moveOrders(offerId, move, [...chosen]);
-      setToast(`${t(move === "confirm" ? "bulkDoneConfirm" : move === "paid" ? "bulkDonePaid" : "bulkDonePicked", { n: got.done })}${got.passed ? t("bulkPassed", { n: got.passed }) : ""}`);
-      if (move === "picked") setChosen(new Set());
-      setContinued(move === "picked" ? null : chosen);
-      await load();
-    } catch (e) {
-      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+    const codes = [...chosen];
+    const failed: string[] = [];
+    const limit = 200; // BULK_MAX in the Worker
+    let done = 0;
+    let passed = 0;
+    for (let at = 0; at < codes.length; at += limit) {
+      const batch = codes.slice(at, at + limit);
+      try {
+        const got = await moveOrders(offerId, move, batch);
+        done += got.done;
+        passed += got.passed;
+      } catch {
+        // The response may have been lost after a write. The Worker skips completed moves.
+        failed.push(...batch);
+      }
     }
+    const summary = t(move === "confirm" ? "bulkDoneConfirm" : move === "paid" ? "bulkDonePaid" : "bulkDonePicked", { n: done });
+    const counts = codes.length > limit || failed.length || retry
+      ? t("bulkCounts", { passed, failed: failed.length })
+      : passed ? t("bulkPassed", { n: passed }) : "";
+    setToast(summary + counts);
+    setRetry(failed.length ? move : null);
+    if (failed.length || move === "picked") setChosen(new Set(failed));
+    setContinued(failed.length || move === "picked" ? null : chosen);
+    await load();
     setBusy(null);
   }
 
@@ -315,6 +332,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         bulk && order.status !== "cancelled"
           ? {
               on: chosen.has(order.code),
+              locked: retry !== null,
               set: (on) =>
                 setChosen((had) => {
                   const next = new Set(had);
@@ -557,10 +575,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <div class="row-between bulk-bar">
               {bulk ? (
                 <>
-                  <button type="button" class="link-btn" onClick={() => setChosen(chosen.size ? new Set() : new Set(listed.filter((one) => one.status !== "cancelled").map((one) => one.code)))}>
+                  <button type="button" class="link-btn" disabled={busy !== null} onClick={() => {
+                    setRetry(null);
+                    setChosen(chosen.size ? new Set() : new Set(listed.filter((one) => one.status !== "cancelled").map((one) => one.code)));
+                  }}>
                     {t(chosen.size ? "bulkNone" : "bulkAll")}
                   </button>
-                  <button type="button" class="link-btn" onClick={() => {
+                  <button type="button" class="link-btn" disabled={busy !== null} onClick={() => {
+                    setRetry(null);
                     setChoosing(false);
                     setContinued(null);
                     setChosen(new Set());
@@ -850,16 +872,24 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       {/* 订单批量操作: how many picked, and what to do with them together */}
       {tab === "orders" && bulk && chosen.size > 0 && (
         <div class="dock bulk-dock">
-          <span class="cust-picked">{t(continued === chosen ? "bulkKeep" : "bulkPicked", { n: chosen.size })}</span>
-          <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void moveChosen("confirm")}>
-            {t("bulkConfirm")}
-          </button>
-          <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("paid")}>
-            {t("bulkPaid")}
-          </button>
-          <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("picked")}>
-            {t("bulkHanded")}
-          </button>
+          {retry ? (
+            <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void moveChosen(retry)}>
+              {t("bulkRetry", { n: chosen.size })}
+            </button>
+          ) : (
+            <>
+              <span class="cust-picked">{t(continued === chosen ? "bulkKeep" : "bulkPicked", { n: chosen.size })}</span>
+              <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void moveChosen("confirm")}>
+                {t("bulkConfirm")}
+              </button>
+              <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("paid")}>
+                {t("bulkPaid")}
+              </button>
+              <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("picked")}>
+                {t("bulkHanded")}
+              </button>
+            </>
+          )}
         </div>
       )}
       {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
@@ -1073,7 +1103,7 @@ function OrderCard({
   /** 订单动态: opening its timeline */
   onSteps: () => void;
   /** 订单批量操作: picked or not, while picking; null when not */
-  pick: { on: boolean; set: (on: boolean) => void } | null;
+  pick: { locked: boolean; on: boolean; set: (on: boolean) => void } | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
   notice: string | null;
   handle: boolean;
@@ -1097,7 +1127,7 @@ function OrderCard({
       <div class={pick ? "order-head order-head-pick" : "order-head"}>
         {pick && (
           <label class="cust-pick order-pick">
-            <input type="checkbox" checked={pick.on} aria-label={t("bulkPick", { n: order.seq, name: order.name })} onChange={(event) => pick.set(event.currentTarget.checked)} />
+            <input type="checkbox" disabled={busy || pick.locked} checked={pick.on} aria-label={t("bulkPick", { n: order.seq, name: order.name })} onChange={(event) => pick.set(event.currentTarget.checked)} />
             <span class="tick" aria-hidden="true">
               <IconCheck size={14} />
             </span>

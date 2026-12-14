@@ -18,7 +18,7 @@ import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { answerReview, ApiFail, dingOn, getMy, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
-import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
+import { ApplyAsk, ApplyIntro, Asked, mayApply } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, Skeleton, useKept, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
@@ -781,7 +781,8 @@ export function My() {
       {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <Skeleton />}
 
       {home?.applications && home.applications.length > 0 && <Review applications={home.applications} onChange={() => void load()} />}
-      {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyIntro />)}
+      {home?.me.owner && !shops.length && <p class="hint">{t("noShops", { email: home.me.email })}</p>}
+      {home && mayApply(home) && <ApplyIntro />}
       {/* several shops: one at a time, each with what waits to be confirmed in it (and ringed when new orders came to it) */}
       {shops.length > 1 && (
         <div class="tabs shop-tabs" role="group" aria-label={t("myShops")}>

@@ -7,6 +7,7 @@
 // in its storage.
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { encode } from "uqr";
 import { QR_OPTIONS, qrPath } from "../../src/client/ui/qr.ts";
 import { expect, test } from "@playwright/test";
@@ -14,7 +15,7 @@ import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -273,7 +274,7 @@ test("收款对账: editing or clearing the paste cancels the pending ring", asy
   });
   await page.clock.pauseAt(new Date(Date.now() + 60_000));
   for (const action of ["edit", "clear", "keep"]) {
-    await paste.fill(`$38.00 ${lin.code}`);
+    await paste.fill(`E-TRANSFER RECEIVED $38.00 ${lin.code}`);
     await page.getByRole("button", { name: "对一对" }).click();
     await expect(page.locator(".pay-row input")).toBeChecked();
     if (action === "edit") await paste.fill("changed");
@@ -289,7 +290,7 @@ test("收款对账: a buyer increasing the order after matching leaves it unpaid
   const { order: lin, point } = await order(request, id, who, [["五常大米", 1000]]);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/s/${slug}/pay`);
-  await page.locator('[name="paste"]').fill(`$38.00 ${lin.code}`);
+  await page.locator('[name="paste"]').fill(`E-TRANSFER RECEIVED $38.00 ${lin.code}`);
   await page.getByRole("button", { name: "对一对" }).click();
   await expect(page.locator(".pay-row input")).toBeChecked();
   const url = `/tuan/api/orders/${lin.code}`;
@@ -2192,6 +2193,98 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
 });
 
+test.describe("T31 – payment and shop guards", () => {
+  test("only a settled transfer starts checked", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0123" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    for (const wording of ["E-TRANSFER SENT", "Your funds await!", "交易", "Funds deposited!"]) {
+      await page.locator('[name="paste"]').fill(`${wording} $38.00 ${sample.code}`);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await expect(page.locator(".pay-row input")).toBeChecked({ checked: wording === "Funds deposited!" });
+    }
+  });
+
+  test("preview and cancel a rename, then send only that field once", async ({ browser, request }) => {
+    const { slug } = await shopOnly(request);
+    const page = await phone(browser, { session: SESSION.owner });
+    await page.goto("/tuan/my");
+    const sent: unknown[] = [];
+    page.on("request", req => {
+      if (req.url().endsWith("/api/admin/shops")) sent.push(req.postDataJSON());
+    });
+    await page.locator('[name="editShop"]').check();
+    await page.locator('[name="slug"]').fill(slug);
+    await page.locator('[name="change-name"]').check();
+    await page.locator('[name="shopname"]').fill("样例新店");
+    const save = page.getByRole("button", { name: "保存店铺" });
+    const prompts: string[] = [];
+    page.on("dialog", async dialog => {
+      prompts.push(dialog.message());
+      if (prompts.length === 1) await dialog.dismiss();
+      else await dialog.accept();
+    });
+    await save.click();
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain(slug);
+    expect(prompts[0]).toContain("样例新店");
+    expect(sent).toEqual([]);
+    await save.click();
+    await expect(page.getByText("店铺保存好了。")).toBeVisible();
+    expect(prompts).toHaveLength(2);
+    expect(sent).toEqual([{ action: "update", slug, name: "样例新店" }]);
+  });
+
+  test("the green hint, automatic tick and sound agree for a pending transfer, its deposit and conflicting memo", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0124" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.clock.install();
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    const paste = page.locator('[name="paste"]');
+    await paste.click();
+    await page.evaluate(() => {
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (when) {
+        document.body.dataset.notes = String(Number(document.body.dataset.notes ?? 0) + 1);
+        start.call(this, when);
+      };
+    });
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const pending = `Your funds await! $38.00 ${sample.code}`;
+    const deposit = `Funds deposited! $38.00 ${sample.code}`;
+    for (const [text, count] of [[pending, 0], [deposit + "\nMessage: refunded", 0], [pending + "\n" + deposit, 1]] as const) {
+      await paste.fill(text);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await page.clock.runFor(800);
+      await expect(page.locator(".pay-row-sure")).toHaveCount(count);
+      await expect(page.locator(".pay-why-ok")).toHaveCount(count);
+      await expect(page.locator(".pay-counts .chip-good")).toHaveCount(count);
+      await expect(page.locator(".pay-row input:checked")).toHaveCount(count);
+      expect(Number(await page.locator("body").getAttribute("data-notes"))).toBe(count * 3);
+    }
+    await expect(page.locator(".pay-row").last().locator("input")).toBeChecked();
+  });
+
+  test("a code and amount alone offer an unchecked candidate for manual selection", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0125" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    await page.locator('[name="paste"]').fill(`${sample.code} $38.00`);
+    await page.getByRole("button", { name: "对一对" }).click();
+    const candidate = page.locator(".pay-row-look").getByRole("checkbox");
+    await expect(candidate).toBeVisible();
+    await expect(candidate).not.toBeChecked();
+    await expect(page.locator(".pay-counts .chip-good")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
+    await candidate.check();
+    await expect(candidate).toBeChecked();
+    await expect(page.getByRole("button", { name: "标记已收款（1 单）" })).toBeEnabled();
+  });
+});
+
 test("the owner sees whole-tool growth by week and month on a phone", async ({ browser, request }) => {
   const { id } = await start(request);
   await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["五常大米", 1000]], { source: "poster" });
@@ -2245,6 +2338,45 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   await expect(panels).toContainText(shop);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
+});
+
+test.describe("T29 B23 merchant routes", () => {
+  test("every merchant page opens directly and an unknown page returns 404", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const shop = `/s/${slug}`;
+    for (const path of ["", "/apply", "/owner/growth", "/owner/weekly", `/t/${id}`, `/t/${id}/edit`, `/new/${slug}`, shop, shop + "/customers", shop + "/pay", shop + "/report"]) {
+      expect.soft((await page.goto("/tuan/my" + path))?.status(), path).toBe(200);
+      if (path.endsWith("/pay")) await expect(page).toHaveTitle(/收款对账/);
+      if (path.endsWith("/report")) await expect(page).toHaveTitle(/销售报表/);
+    }
+    expect((await page.goto(`/tuan/my${shop}/unknown`))?.status()).toBe(404);
+  });
+});
+
+test.describe("T29 B25 helper application", () => {
+  test("a helper can apply once for a shop of their own", async ({ browser, request, browserName }) => {
+    const { slug } = await shopOnly(request);
+    const account = browserName === "webkit" ? "helpAskWebkit" : "helpAskChromium";
+    const added = await request.post(`/tuan/api/my/shops/${slug}/helpers`, {
+      headers: as(SESSION.leader), data: { do: "add", email: `${account.toLowerCase()}@example.com` },
+    });
+    expect(added.status()).toBe(200);
+    const page = await phone(browser, { session: SESSION[account] });
+    await page.goto("/tuan/my");
+    const apply = page.getByRole("link", { name: "开始申请" });
+    await apply.click({ timeout: 10000 });
+    await page.getByRole("button", { name: "烘焙甜点" }).click();
+    await page.locator('[name="shopname"]').fill("云朵测试饼屋");
+    await page.locator('[name="slug"]').fill(`cloud-${word()}`);
+    await page.getByRole("button", { name: "下一步" }).click();
+    await page.getByText("我确认：我有所卖食品需要的许可").click();
+    await page.getByRole("button", { name: "提交申请" }).click();
+    await expect(page.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
+    await page.goto("/tuan/my");
+    await expect(page.getByText("待审核", { exact: true })).toBeVisible();
+    await expect(apply).toHaveCount(0);
+  });
 });
 
 test("a saved shop's toast fades away before it leaves the page", async ({ browser, request }) => {
@@ -2337,6 +2469,50 @@ test("AI 写小红书: no button when the merchant home has AI off", async ({ br
   const sheet = page.getByRole("dialog", { name: "发小红书" });
   await expect(sheet.getByRole("textbox", { name: /标题/ })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "AI 写一篇" })).toHaveCount(0);
+});
+
+test.describe("T33 常开店过了 500 单", () => {
+  test("501 orders, confirm 201 in sequence and retry only a failed payment batch", async ({ browser, request }) => {
+    const id = await storeOf(request, (await shopOnly(request)).slug);
+    const seed = await order(request, id, { name: "测试买家", phone: "6045550100" }, [["五常大米", 1000]]);
+    // Clone one synthetic order in Playwright's local D1 only. The page and bulk writes use the real Worker.
+    const code = seed.order.code;
+    const sql = `WITH RECURSIVE nums(i) AS (VALUES(2) UNION ALL SELECT i+1 FROM nums WHERE i < 501)
+      INSERT INTO orders(code, offer_id, seq, client_key, name, phone, phone_key, how, pickup_id, goods, final, pieces, status, created_at, updated_at)
+      SELECT '${code.slice(0, 2)}${code[2] === 'A' ? 'B' : 'A'}' || (2+i/64) || (2+i/8%8) || (2+i%8), offer_id, i, 'key'||i, name||i, phone, phone_key, how, pickup_id, goods, final, pieces,
+        CASE WHEN i <= 201 THEN 'new' ELSE 'confirmed' END, created_at, updated_at FROM orders, nums WHERE code = '${code}';
+      INSERT INTO order_items(order_code, item_id, pos, name, unit, price, qty)
+      SELECT o.code, l.item_id, l.pos, l.name, l.unit, l.price, l.qty FROM orders o JOIN order_items l ON l.order_code = '${code}'
+      WHERE o.offer_id = '${id}' AND o.seq > 1;`;
+    execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e", "--command", sql]);
+    const page = await phone(browser, { session: SESSION.leader });
+    const path = `/tuan/api/my/offers/${id}`;
+    const calls: string[][] = [];
+    await page.route(path + "/orders", async (route) => {
+      calls.push(route.request().postDataJSON().codes);
+      if (calls.length === 3) return route.fulfill({ status: 503, json: { error: "failed" } });
+      await route.continue();
+    });
+    const response = page.waitForResponse((r) => r.url().endsWith(path));
+    await page.goto(`/tuan/my/t/${id}`);
+    const json = await response;
+    console.log("501 orders, JSON bytes", (await json.body()).length, "encoded", (await json.request().sizes()).responseBodySize);
+    await expect(page.locator(".order")).toHaveCount(501);
+    await page.getByRole("button", { name: "待确认 201" }).click();
+    await page.getByRole("button", { name: "批量处理" }).click();
+    await page.getByRole("button", { name: "全选" }).click();
+    const dock = page.locator(".bulk-dock");
+    await expect(dock).toContainText("已选 201 单");
+    await dock.getByRole("button", { name: "确认" }).click();
+    await expect(page.getByText("确认了 201 单", { exact: false })).toBeVisible();
+    expect(calls.map((c) => c.length)).toEqual([200, 1]);
+    expect(new Set(calls.flat()).size).toBe(201);
+    await dock.getByRole("button", { name: "已收款" }).click();
+    await expect(page.getByText(/1 单标为已收款.*跳过 0 单.*失败 200 单/)).toBeVisible();
+    await page.getByRole("button", { name: "重试失败的 200 单" }).click();
+    await expect(page.getByText("200 单标为已收款", { exact: false })).toBeVisible();
+    expect(calls.slice(2)).toEqual([calls[0], calls[1], calls[0]]);
+  });
 });
 
 test.describe("T30 shared phone", () => {

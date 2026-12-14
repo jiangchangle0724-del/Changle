@@ -19,7 +19,7 @@ import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
-import { fullName, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
+import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
@@ -280,11 +280,16 @@ function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onCha
  * reached goes; how much there is can't go under what's ordered.
  */
 function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (items: ItemDraft[]) => void; onClose: () => void }) {
-  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: item.stock === null ? "" : amountText(item.stock) })));
+  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: item.stock === null ? "" : quantity(item.unit, item.stock) })));
   const [tried, setTried] = useState(false);
   const rows = items.map((item, at) => {
     const price = cents(typed[at].price);
-    const stock = typed[at].stock.trim() ? amount(typed[at].stock) : null;
+    const { unit } = item;
+    const value = amount(typed[at].stock);
+    // Reject fractions finer than the stored unit before weightOf can round them.
+    const stock = value === null || !weighed(unit) ? value
+      : (value * WEIGHTS[unit].scale) % MILLI === 0 ? weightOf(unit, value / MILLI) : null;
+    const per = weighed(unit) ? priceUnit(unit).replace(unit, unitName(unit)) : unitName(unit);
     const sold = item.sold ?? 0;
     const problem =
       price === null
@@ -292,11 +297,11 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
         : !typed[at].stock.trim()
           ? null
           : stock === null || stock > STOCK_MAX || stock % item.step !== 0
-            ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: amountText(item.step) })
+            ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: quantity(item.unit, item.step) })
             : stock < sold
-              ? t("editErrStockLow", { sold: amountText(sold) })
+              ? t("editErrStockLow", { sold: quantity(item.unit, sold) })
               : null;
-    return { price, stock, problem };
+    return { price, stock, problem, per };
   });
   const set = (at: number, more: Partial<(typeof typed)[number]>) => setTyped(typed.map((one, n) => (n === at ? { ...one, ...more } : one)));
   function done() {
@@ -312,11 +317,11 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
             <strong>{fullName({ name: item.name, variant: item.variant ?? "" })}</strong>
             <div class="bulk-fields">
               <label class="field">
-                <span class="field-label">{t("bulkPrice", { unit: unitName(item.unit) })}</span>
+                <span class="field-label">{t("bulkPrice", { unit: rows[at].per })}</span>
                 <input type="text" name={`bulk-price-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" value={typed[at].price} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { price: event.currentTarget.value })} />
               </label>
               <label class="field">
-                <span class="field-label">{t("bulkStock")}</span>
+                <span class="field-label">{t("bulkStock", { unit: unitName(item.unit) })}</span>
                 <input type="text" name={`bulk-stock-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" placeholder={t("bulkNoLimit")} value={typed[at].stock} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { stock: event.currentTarget.value })} />
               </label>
             </div>

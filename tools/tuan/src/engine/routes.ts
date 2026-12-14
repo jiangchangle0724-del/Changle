@@ -1,0 +1,30 @@
+// 商家页的网址: one list for the Worker (which addresses are merchant pages) and the merchant app
+// (which page each one shows), so a page reached by tapping also opens when its address is typed.
+// Each part is matched on its own, so a slash inside a decoded slug can't make another path.
+import { OFFER_RE, SLUG_RE } from "./ids";
+
+export const MERCHANT_ROUTES = {
+  home: "my",
+  apply: "my/apply",
+  growth: "my/owner/growth",
+  weekly: "my/owner/weekly",
+  orders: "my/t/:offer",
+  edit: "my/t/:offer/edit",
+  create: "my/new/:shop",
+  shop: "my/s/:shop",
+  customers: "my/s/:shop/customers",
+  payments: "my/s/:shop/pay",
+  report: "my/s/:shop/report",
+} as const;
+
+export type MerchantRoute = keyof typeof MERCHANT_ROUTES;
+
+/** Which merchant page an address is: `parts` is the address after /tuan, split at "/" (the first is "my"). */
+export function merchantRoute(parts: readonly string[]): MerchantRoute | null {
+  for (const [name, path] of Object.entries(MERCHANT_ROUTES) as [MerchantRoute, string][]) {
+    const route = path.split("/");
+    const same = route.length === parts.length && route.every((part, i) => (part === ":offer" ? OFFER_RE.test(parts[i]) : part === ":shop" ? SLUG_RE.test(parts[i]) : part === parts[i]));
+    if (same) return name;
+  }
+  return null;
+}

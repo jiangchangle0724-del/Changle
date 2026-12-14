@@ -60,6 +60,9 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Out of the asking: back where they came from (or the merchant's home, opened straight). */
 const leave = () => (history.length > 1 ? history.back() : location.assign(`${BASE}/my`));
 
+/** As in runsOrAsked, helping at another shop does not count as running it. */
+export const mayApply = (home: MyHome) => !home.me.owner && home.shops.every((shop) => shop.role !== "full" && !shop.application);
+
 /** On the merchant's home, for an account that runs no shop: what opening one is, and the way in. */
 export function ApplyIntro() {
   return (
@@ -241,7 +244,7 @@ export function ApplyPage() {
         </Frame>
       );
     if (asked) return <Flow key="change" start={asked} again={asked.state === "returned"} email={home.me.email} signedIn stale={false} onIn={load} />;
-    if (home.shops.length > 0) return <Elsewhere words="applyHave" />;
+    if (!mayApply(home)) return <Elsewhere words="applyHave" />;
   }
   if (who.state === "out")
     return (
