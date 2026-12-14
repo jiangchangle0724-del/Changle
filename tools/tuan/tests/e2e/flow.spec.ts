@@ -4,15 +4,32 @@
 // second phone needs the phone number's last four digits; something sells out while it sits in a
 // cart; and the pages keep to the site's rules for small screens. Each phone is its own browser
 // context, so each has its own storage.
-import { expect, test, type Page } from "@playwright/test";
-import type { OfferPage } from "../../src/api";
+import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
+import type { OfferPage, OrderPage } from "../../src/api";
 import { makeCode } from "../../src/engine/ids.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
+
+/** Fixture orders confirm the current quote. The checkout tests themselves use the buyer UI. */
+async function order(request: APIRequestContext, id: string, who: { name: string; phone: string }, lines: [string, number][], more: Record<string, unknown> = {}): Promise<OrderPage> {
+  const offer = await offerOf(request, id);
+  const path = `/tuan/api/offers/${id}/orders`;
+  const data = {
+    key: `${word()}${word()}${word()}`, ...who, how: "pickup", pickupId: offer.points[0].id,
+    lines: lines.map(([name, qty]) => ({ itemId: offer.items.find(item => item.name.startsWith(name))!.id, qty })),
+    ...more,
+  };
+  const preview = await request.post(path, { data });
+  expect(preview.status(), await preview.text()).toBe(409);
+  const { newQuote } = await preview.json();
+  const sent = await request.post(path, { data: { ...data, quote: newQuote } });
+  expect(sent.status(), await sent.text()).toBe(201);
+  return sent.json();
+}
 
 const add = (page: Page, name: string) => page.getByRole("button", { name: `加一份 ${name}` }).click();
 const more = (page: Page, name: string) => page.locator(".items").getByRole("button", { name: `增加 ${name}` }).click();
@@ -440,10 +457,7 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await page.fill('textarea[name="note"]', "下午来取");
 
   // someone else takes the last box first
-  const offer = (await (await request.get(`/tuan/api/offers/${id}`)).json()) as OfferPage;
-  const eggs = offer.items.find((item) => item.name.startsWith("土鸡蛋"))!;
-  const theirs = await request.post(`/tuan/api/offers/${id}/orders`, { data: { key: `${word()}${word()}${word()}`, name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: offer.points[0].id, lines: [{ itemId: eggs.id, qty: 1000 }] } });
-  expect(theirs.status(), await theirs.text()).toBe(201);
+  await order(request, id, { name: "Test Elm", phone: "604-555-0134" }, [["土鸡蛋", 1000]]);
 
   // this buyer is shown the goods again, the cart put right, and told why
   await send(page);
@@ -1574,6 +1588,49 @@ test.describe("T39 · shop catalog", () => {
     await page.goBack();
     await expect(total).toHaveAttribute("aria-label", /\$1\.25/);
   });
+});
+
+test.describe("T36 · confirm a changed quote", () => {
+  for (const lang of ["zh", "en"]) {
+    test(`a removed discount needs one new confirmation · ${lang}`, async ({ browser, request }, info) => {
+      const { id, url } = await start(request, { deals: [{ kind: "spend", min: 3000, off: 500 }] });
+      const page = await phone(browser, { viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+      await page.goto(url);
+      if (lang === "en") await page.getByRole("button", { name: "English" }).click();
+      await page.getByRole("button", { name: lang === "en" ? "Add one 五常大米 10kg" : "加一份 五常大米 10kg" }).click();
+      await dock(page).getByRole("button", { name: lang === "en" ? "Check out" : "去结算" }).click();
+      await choose(page, "大学区");
+      await typeWho(page, "Test Maple", "6045550136");
+      await expect(page.locator(".sums-total")).toContainText("$33.00");
+
+      const endpoint = `/tuan/api/my/offers/${id}/doc`;
+      const headers = as(SESSION.leader);
+      const doc = await (await request.get(endpoint, { headers })).json();
+      const strip = <T extends { used?: unknown; sold?: unknown }>({ used: _used, sold: _sold, ...rest }: T) => rest;
+      const saved = await request.post(endpoint, {
+        headers,
+        data: { ...offerDoc(doc.offer.closesAt), open: true, items: doc.items.map(strip), points: doc.points.map(strip), rules: doc.rules.map(strip), deals: [] },
+      });
+      expect(saved.ok(), await saved.text()).toBe(true);
+      await send(page);
+      const alert = page.getByRole("alert");
+      await expect(alert).toContainText(lang === "en" ? "Something changed. Please look again" : "价钱或取货有变，请再看一眼");
+      await expect(alert).toContainText("$33.00");
+      await expect(alert).toContainText("$38.00");
+      await expect(page.locator('input[name="name"]')).toHaveValue("Test Maple");
+      expect((await sheets(request, id)).orders).toHaveLength(0);
+      await fits(page, "changed quote");
+      await alert.scrollIntoViewIfNeeded();
+      const path = info.outputPath(`T36-${lang}.png`);
+      await page.screenshot({ path, scale: "css", animations: "disabled" });
+      await info.attach(`T36-${lang}`, { path, contentType: "image/png" });
+
+      await send(page);
+      await expect(page).toHaveURL(ORDER_URL);
+      await expect(page.locator(".sums-total")).toContainText("$38.00");
+      expect((await sheets(request, id)).orders).toHaveLength(1);
+    });
+  }
 });
 
 test.describe("T37 · one order per tap", () => {

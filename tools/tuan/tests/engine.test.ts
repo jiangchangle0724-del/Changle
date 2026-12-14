@@ -8,7 +8,7 @@ import { makeCode, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../src/eng
 import { amountText, dollars, finalGoods, goodsOf, lineAmount, piecesOf } from "../src/engine/money";
 import { ordersNotice, SUBJECT_MAX } from "../src/engine/notice";
 import { readOffer } from "../src/engine/offer";
-import { buyerMayChange, deliveryFee, isOpen, leftOf, orderFound, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
+import { quoteOf, sameQuote, buyerMayChange, deliveryFee, isOpen, leftOf, orderFound, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
 import { phoneDigits, phoneKey, tailOf } from "../src/engine/phone";
 import { readShop } from "../src/engine/shop";
 import { dueOf, grossOf, summarize } from "../src/engine/summary";
@@ -513,6 +513,18 @@ describe("amounts due on marked orders", () => {
     expect(summarize(book(), [{ ...weighed, paidAt: NOW + 1 }, waiting, marked])).toMatchObject({
       total: 2039 + 1699 + 7300, paid: 2, paidTotal: 2039 + 7300,
     });
+  });
+});
+
+describe("T36 · the buyer’s quote", () => {
+  it("compares every part, including places and deals with the same total", () => {
+    const q = quoteOf(taken(sent()));
+    expect(sameQuote({ ...q }, q)).toBe(true);
+    expect(sameQuote(undefined, q)).toBe(false);
+    expect(sameQuote({ ...q, point: { ...q.point!, address: "36 Test Lane" } }, q)).toBe(false);
+    expect(sameQuote({ ...q, point: { ...q.point!, id: "east" } }, q)).toBe(false);
+    expect(sameQuote({ ...q, fee: 500, deals: [{ cents: 500 }] }, q)).toBe(false);
+    expect(sameQuote({ ...q, lines: q.lines.map(line => ({ ...line, price: 1 })) }, q)).toBe(false);
   });
 });
 

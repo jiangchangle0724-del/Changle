@@ -95,7 +95,7 @@ import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
-import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
+import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
@@ -808,7 +808,9 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   const db = env.DB;
   const initial = await publicBook(db, offerId);
   if (initial?.shop.demo) return refuse("demo");
-  const input = await body(req, ORDER_BODY_MAX);
+  // Up to 60 named lines and their discounts. Keep the original limit on the rest.
+  const input = await body(req, ORDER_BODY_MAX * 6);
+  if (input && JSON.stringify({ ...input, quote: undefined }).length > ORDER_BODY_MAX) return refuse("bad");
   if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
   const net = await networkOf(req);
   if ((await bump(db, `order:${net}`, now)) > ORDERS_PER_NETWORK) return refuse("limit");
@@ -845,6 +847,8 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     const taken = takeOrder(input, book, now, had);
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
+    const newQuote = quoteOf(taken);
+    if (!sameQuote(input.quote, newQuote)) return json({ error: "quote", oldQuote: input.quote ?? null, newQuote }, 409);
     if (limits.max !== null && ever >= limits.max) return refuse("full");
     // (拼单: placed from a friend's link, it keeps whose it was; a link of one's own, or a wrong one, is let go)
     const inviter = typeof input.from === "string" && ORDER_REF_RE.test(input.from) ? await inviterOf(db, offerId, input.from) : null;
@@ -854,7 +858,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source);
+    const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source, book);
     if (inserted) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));
@@ -1267,7 +1271,9 @@ async function answerOne(req: Request, db: D1Database, who: Who, code: string, n
 }
 
 async function changeOrder(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
-  const input = await body(req, ORDER_BODY_MAX);
+  // Up to 60 named lines and their discounts. Keep the original limit on the rest.
+  const input = await body(req, ORDER_BODY_MAX * 6);
+  if (input && JSON.stringify({ ...input, quote: undefined }).length > ORDER_BODY_MAX) return refuse("bad");
   if (!input) return refuse("bad");
   const found = await findMine(req, db, code, now);
   if (found instanceof Response) return found;
@@ -1282,13 +1288,16 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     const limits = orderLimits(book.offer.kind, order.createdAt);
     const { had } = await before(db, order.offerId, limits, phoneKey(order.phone), order.code, typedNow, order.code, gift ? { id: gift, now } : null);
     // taken again, against the group buy as it would stand without this order; the phone number stays
-    const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, had);
+    const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, { ...had, previous: order });
     if (!taken.ok) return refused(taken);
-    if (await replaceOrder(db, order, taken, limits, now, book.offer.slots?.cap ?? 0, taken.dealCode === GIFT_CODE ? gift : null)) {
+    const newQuote = quoteOf(taken);
+    if (!sameQuote(input.quote, newQuote)) return json({ error: "quote", oldQuote: input.quote ?? null, newQuote }, 409);
+    if (await replaceOrder(db, order, taken, limits, now, book.offer.slots?.cap ?? 0, taken.dealCode === GIFT_CODE ? gift : null, book)) {
       const fresh = await orderByCode(db, order.code);
       if (fresh) {
         await stepped(db, fresh.code, "changed", null, now);
-        return json((await withOwn(db, book, fresh, now)) satisfies OrderPage);
+        const page = await withOwn(db, book, fresh, now);
+        return json({ ...page, point: taken.point, rule: taken.rule } satisfies OrderPage);
       }
     }
     at = await reread(db, order);

@@ -10,7 +10,7 @@ import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
 import type { Helper, HelperError, MemberRole, MerchantOrder, Right } from "./engine/helpers";
 import type { OfferError } from "./engine/offer";
-import type { RefusalCode } from "./engine/order";
+import type { Quote, RefusalCode } from "./engine/order";
 import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
@@ -65,7 +65,9 @@ export type ApiErrorCode =
   | "failed"; // something went wrong on the server
 
 export interface ApiError {
-  error: ApiErrorCode;
+  oldQuote?: Quote | null;
+  newQuote?: Quote;
+  error: ApiErrorCode | "quote";
   /** soldout, perbuyer: the items, and how much of each can still be taken */
   items?: { id: string; left: number }[];
   /** min: the least goods for delivery there, in cents */
@@ -656,6 +658,7 @@ export interface HelpersPage {
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */
 export interface OrderInput {
+  quote: Quote;
   /** made by the phone, one per order: sending it twice makes one order */
   key: string;
   name: string;
@@ -712,7 +715,7 @@ export interface BuyerOrder {
   updatedAt: number;
   lines: (OrderLine & { amount: number })[];
   /** 预约时间: the time booked, or null */
-  slot: { at: number; end: number } | null;
+  slot: { at: number; end: number; words?: { zh: string; en: string } } | null;
   /** 我到了 (src/engine/here.ts): when its buyer said they were at the pickup point, or null */
   here: number | null;
   /** 拼单: its public name, for the link that invites friends */

@@ -1,7 +1,7 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
 import { vancouverDay, vancouverTime } from "./time";
-import { slotFor } from "./slots";
+import { slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
 import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
@@ -10,7 +10,7 @@ import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
 import { cleanLine, cleanLines } from "./text";
-import { fullName, type DeliveryRule, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
+import { fullName, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
 
 export const NAME_MAX = 30;
 export const WECHAT_MAX = 40;
@@ -44,6 +44,10 @@ export interface PricedLine {
 
 /** An order ready to keep. */
 export interface Taken {
+  point: PickupPoint | null;
+  rule: DeliveryRule | null;
+  /** Same booking, including an order that originally booked no time. */
+  kept: boolean;
   ok: true;
   name: string;
   phone: string;
@@ -69,6 +73,27 @@ export interface Taken {
   /** 预约时间: the time booked, or none (no plan, or mailed) */
   slot: { at: number; end: number } | null;
 }
+
+type Breakdown = Pick<Taken, "lines" | "deals" | "goods" | "fee" | "point" | "rule" | "slot">;
+export interface Quote extends Breakdown {
+  version: 1;
+  total: number;
+}
+
+/** Construct from the displayed amounts on the phone, independently from repriced lines on the server. */
+export function quoteOf({ lines, deals, goods, fee, point, rule, slot }: Breakdown): Quote {
+  return { version: 1, lines, deals, goods, fee, point, rule, slot, total: goods + fee - centsOf(deals) };
+}
+
+/** Compare JSON by the server's shape. Object key order is immaterial and untrusted nesting is bounded by that shape. */
+function matches(sent: unknown, expected: unknown): boolean {
+  if (sent === expected) return true;
+  if (!expected || typeof expected !== "object" || !sent || typeof sent !== "object") return false;
+  if (Array.isArray(sent) !== Array.isArray(expected) || Object.keys(sent).length !== Object.keys(expected).length) return false;
+  return Object.entries(expected).every(([key, value]) => Object.hasOwn(sent, key) && matches((sent as Record<string, unknown>)[key], value));
+}
+
+export const sameQuote = (sent: unknown, expected: Quote): boolean => matches(sent, expected);
 
 export type RefusalCode =
   | "bad" // not an order at all
@@ -128,7 +153,7 @@ export interface Before {
   code?: { used: number; mine: number };
   /** 预约时间: how many orders that stand each time has (by its start), the order being changed aside; and the time that order has */
   slots?: ReadonlyMap<number, number>;
-  slotKept?: number | null;
+  previous?: Order & { point?: PickupPoint | null; rule?: DeliveryRule | null };
   /** 集点卡: the terms of the coupon this number has to use at the shop (the order being changed aside), or none */
   stamp?: StampTerms | null;
   /** 商家发券: the shop's coupon this number was sent and asks to use (not used by another order, not run out), or none */
@@ -189,7 +214,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     wanted.set(itemId, sum);
   }
   for (const [itemId, sum] of wanted) if (sum < byId.get(itemId)!.least) return refuse("qty");
-  if (moved.size) return refuse("price", { prices: [...moved].map((item) => ({ id: item.id, price: priceAt(item, now) })) });
+  if (raw.quote === undefined && moved.size) return refuse("price", { prices: [...moved].map((item) => ({ id: item.id, price: priceAt(item, now) })) });
   const want = (item: Item) => wanted.get(item.id) ?? 0;
   const ordered = book.items.filter((item) => wanted.has(item.id));
 
@@ -227,22 +252,31 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const { off, applied } = dealsFor(book.deals, left, code);
 
   // ---- how it gets to the buyer, and when (预约时间: none for what's mailed) ----
-  const taken = { ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  const previous = had.previous;
+  const kept = !!previous && raw.how === previous.how
+    && (raw.how === "pickup" ? raw.pickupId === previous.pickupId : raw.ruleId === previous.ruleId)
+    && (raw.slot === undefined || raw.slot === (previous.slotAt ?? null));
+  const taken = { kept, ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
   const when = (mailed: boolean): { at: number; end: number } | null | Refused => {
+    if (kept) return slotOf(previous);
     const plan = book.offer.slots;
     if (!plan || mailed) return null;
-    const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS, had.slotKept ?? null);
+    const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS);
     return typeof got === "string" ? refuse(got) : got;
   };
   if (raw.how === "pickup") {
-    const point = book.points.find((p) => p.id === raw.pickupId);
+    const point = (kept && previous.point) || book.points.find((p) => p.id === raw.pickupId);
     if (!point) return refuse("how");
     const slot = when(false);
     if (slot && "error" in slot) return slot;
-    return { ...taken, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods, slot };
+    return { ...taken, point, rule: null, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods, slot };
   }
   if (raw.how === "delivery") {
-    const rule = book.rules.find((r) => r.id === raw.ruleId);
+    const current = book.rules.find((r) => r.id === raw.ruleId);
+    // Keep the promised area and hours. Reprice delivery on the edited basket.
+    const rule = kept && previous.rule && current
+      ? { ...current, kind: previous.rule.kind, label: previous.rule.label, hours: previous.rule.hours }
+      : current;
     if (!rule) return refuse("how");
     const address = cleanLines(raw.address, ADDRESS_MAX);
     if (!address) return refuse("address");
@@ -252,7 +286,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     const slot = when(rule.kind === "post");
     if (slot && "error" in slot) return slot;
     const fee = deliveryFee(rule, goods);
-    return { ...taken, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee, slot };
+    return { ...taken, rule, point: null, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee, slot };
   }
   return refuse("how");
 }
