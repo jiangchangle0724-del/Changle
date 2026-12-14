@@ -17,10 +17,10 @@ import { hereFirst, waitingHere } from "../../engine/here";
 import type { Step } from "../../engine/timeline";
 import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
-import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
+import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey } from "../../engine/phone";
 import { amountChanged, dueOf, grossOf, summarize } from "../../engine/summary";
-import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
+import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
@@ -48,7 +48,11 @@ const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup
 export function MyOfferView({ offerId }: { offerId: string }) {
   useLang();
   const { page: response, setPage, trouble, error, loading, load } = useMerchant(`/my/offers/${offerId}`, () => getMyOffer(offerId));
-  const page = useMemo(() => response && { ...response, orders: response.orders.map(sheetOrder) }, [response]);
+  const page = useMemo(() => {
+    if (!response) return response;
+    const kept = bookedPlaces(response, response.orders.map(sheetOrder));
+    return { ...response, ...kept, summary: summarize({ ...response, ...kept }, kept.orders) };
+  }, [response]);
   const [tab, setTab] = useState<Tab>("orders");
   const [filter, setFilter] = useState<Filter>(page?.offer.kind === "store" ? "unpicked" : "all");
   const [place, setPlace] = useState("");
@@ -176,7 +180,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     setPage((was) => {
       if (!was) return was;
       const orders = was.orders.map((one) => (one.code === order.code ? order : one));
-      return { ...was, orders, summary: summarize(was, orders.map(sheetOrder)) };
+      return { ...was, orders };
     });
 
   async function act(order: Order, move: OrderMove): Promise<boolean> {
@@ -213,7 +217,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setPage((was) => {
         if (!was) return was;
         const orders = was.orders.map((one) => (one.code === code ? { ...one, refunded: issue.refund ?? 0 } : one));
-        return { ...was, orders, summary: summarize(was, orders.map(sheetOrder)), issues: { ...was.issues, [code]: issue } };
+        return { ...was, orders, issues: { ...was.issues, [code]: issue } };
       });
       setAnswering(null);
       setToast(t("issueSaved"));
@@ -410,11 +414,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     return day === today || day === vancouverDay(now + 86_400_000) ? `${words.top} ${time}` : `${words.date} ${words.top} ${time}`;
   };
   /** Bring a time's orders into view: the list by time, everything shown, then scrolled to its heading. */
-  const toSlot = (at: number) => {
+  const toSlot = ({ at, end }: { at: number; end: number }) => {
     setByTime(true);
     if (filter === "cancelled") setFilter("all");
     setFind("");
-    requestAnimationFrame(() => document.getElementById(`slot-${at}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
+    requestAnimationFrame(() => document.getElementById(`slot-${at}-${end}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
   };
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
@@ -661,7 +665,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {/* 预约时间: the next time with orders to hand over, a tap away; the list by time or as they came */}
           {next && (
-            <button type="button" class="slot-next" onClick={() => toSlot(next.slot.at)}>
+            <button type="button" class="slot-next" onClick={() => toSlot(next.slot)}>
               <IconClock size={18} />
               <span>{t("slotNext", { when: slotHead(next.slot), n: next.waiting })}</span>
             </button>
@@ -683,7 +687,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           ) : grouped ? (
             <ul class="orders">
               {slotGroups(listed).map((group) => [
-                <li key={`slot-${group.slot?.at ?? "none"}`} id={group.slot ? `slot-${group.slot.at}` : undefined} class={`slot-head${group.slot && group.slot.end <= now ? " slot-head-past" : ""}`}>
+                <li key={`slot-${group.slot?.at ?? "none"}-${group.slot?.end}`} id={group.slot ? `slot-${group.slot.at}-${group.slot.end}` : undefined} class={`slot-head${group.slot && group.slot.end <= now ? " slot-head-past" : ""}`}>
                   <h3>
                     {group.slot && <IconClock size={16} />}
                     {group.slot ? slotHead(group.slot) : t("slotNoTime")}
@@ -1131,7 +1135,7 @@ function OrderCard({
   here,
   now,
 }: {
-  order: Order;
+  order: BookedOrder;
   warning?: string;
   place: string;
   /** sent by post: handed over is sent */
@@ -1167,6 +1171,7 @@ function OrderCard({
   here: { at: number; note: string } | null;
   now: number;
 }) {
+  const slot = slotOf(order);
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
   return (
@@ -1240,10 +1245,12 @@ function OrderCard({
           {t(post ? "post" : order.how)} · {place}
         </h3>
         {/* 预约时间: the time the buyer booked */}
-        {order.slotAt != null && order.slotEnd != null && (
+        {order.point?.address && <Lines text={order.point.address} />}
+        {!slot && (order.point?.hours || order.rule?.hours) && <p class="hint">{order.point?.hours || order.rule?.hours}</p>}
+        {slot && (
           <p class="order-slot">
             <IconClock size={14} />
-            {slotWords({ at: order.slotAt, end: order.slotEnd })}
+            {slotWords(slot)}
           </p>
         )}
         {order.address && <Copyable text={order.address} label={t("copyAddress")} />}

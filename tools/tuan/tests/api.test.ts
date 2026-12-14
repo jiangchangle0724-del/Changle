@@ -62,23 +62,7 @@ async function call<T>(method: "GET" | "POST" | "PUT", path: string, sent: Sent 
   return { status: res.status, data: (await res.json()) as T, headers: res.headers };
 }
 const get = <T>(path: string, sent?: Sent) => call<T>("GET", path, sent);
-// Fixture orders deliberately accept today's quote. Tests of the handshake use call directly.
-// Replays of one client key must send the same quote, even after the item sells out.
-const quotes = new Map<string, ApiError["newQuote"]>();
-async function post<T>(path: string, body: unknown, sent: Sent = {}) {
-  if (!/^\/(offers\/[^/]+\/orders|orders\/[^/]+)$/.test(path) || !body || typeof body !== "object" || !("key" in body) || "quote" in body) {
-    return call<T>("POST", path, { ...sent, body });
-  }
-  const id = path + "/" + body.key;
-  let quote = quotes.get(id);
-  if (!quote) {
-    const preview = await call<ApiError>("POST", path, { ...sent, from: network, body });
-    if (!preview.data.newQuote) return { ...preview, data: preview.data as T };
-    quote = preview.data.newQuote;
-    quotes.set(id, quote);
-  }
-  return call<T>("POST", path, { ...sent, body: { ...body, quote } });
-}
+const post = <T>(path: string, body: unknown, sent: Sent = {}) => call<T>("POST", path, { ...sent, body });
 /** The error an answer carries (with its status), or "ok". */
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 
@@ -1466,7 +1450,7 @@ describe("T36 · agreed price and appointment", () => {
     const at = await start({ items, deals: [{ kind: "spend", min: 3000, off: 500 }] });
     const path = `/offers/${at.id}/orders`;
     const body = order(at, [["Maple test bag", 1000]], { name: "Test Maple", phone: "6045550136" });
-    const first = await call<ApiError>("POST", path, { body });
+    const first = await call<ApiError>("POST", path, { body: { ...body, quote: null } });
     expect(first.status).toBe(409);
     const quote = first.data.newQuote!;
     expect(quote.total).toBe(3300);
@@ -1489,7 +1473,7 @@ describe("T36 · agreed price and appointment", () => {
     const path = `/orders/${one.data.order.code}`;
     const body = order(at, [["Maple test bag", 1000]], { ...details, note: "Test update" });
     const tail = "0138";
-    const quote = (await call<ApiError>("POST", path, { body, tail })).data.newQuote!;
+    const quote = (await call<ApiError>("POST", path, { body: { ...body, quote: {} }, tail })).data.newQuote!;
     expect(quote.fee).toBe(500);
     await env.DB.prepare("UPDATE delivery_rules SET fee = 600, label = 'Test North' WHERE id = ?").bind(ruleId).run();
     const moved = await call<ApiError>("POST", path, { body: { ...body, quote }, tail });
@@ -1543,7 +1527,9 @@ describe("T36 · agreed price and appointment", () => {
     expect(kept.data.order.slot?.words).toEqual({ zh: slotText(slot, "zh"), en: slotText(slot, "en") });
     expect(kept.data.point).toEqual(one.data.point);
     expect(await told()).toBe(123);
-    expect((await sheets(at)).orders[0]).toMatchObject({ point: one.data.point, slotAt: slot.at, slotEnd: slot.end });
+    const merchant = await sheets(at);
+    expect(merchant.orders[0]).toMatchObject({ point: one.data.point, slotAt: slot.at, slotEnd: slot.end });
+    expect(merchant.summary.places[0].name).toBe(one.data.point!.name);
     await env.DB.prepare("UPDATE offers SET slots = '' WHERE id = ?").bind(at.id).run();
     expect((await edit(slot.at)).data.order.slot).toEqual(one.data.order.slot);
     expect(await told()).toBe(123);

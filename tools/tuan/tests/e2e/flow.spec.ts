@@ -4,32 +4,15 @@
 // second phone needs the phone number's last four digits; something sells out while it sits in a
 // cart; and the pages keep to the site's rules for small screens. Each phone is its own browser
 // context, so each has its own storage.
-import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
-import type { OfferPage, OrderPage } from "../../src/api";
+import { expect, test, type Page } from "@playwright/test";
+import type { OfferPage } from "../../src/api";
 import { makeCode } from "../../src/engine/ids.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
-
-/** Fixture orders confirm the current quote. The checkout tests themselves use the buyer UI. */
-async function order(request: APIRequestContext, id: string, who: { name: string; phone: string }, lines: [string, number][], more: Record<string, unknown> = {}): Promise<OrderPage> {
-  const offer = await offerOf(request, id);
-  const path = `/tuan/api/offers/${id}/orders`;
-  const data = {
-    key: `${word()}${word()}${word()}`, ...who, how: "pickup", pickupId: offer.points[0].id,
-    lines: lines.map(([name, qty]) => ({ itemId: offer.items.find(item => item.name.startsWith(name))!.id, qty })),
-    ...more,
-  };
-  const preview = await request.post(path, { data });
-  expect(preview.status(), await preview.text()).toBe(409);
-  const { newQuote } = await preview.json();
-  const sent = await request.post(path, { data: { ...data, quote: newQuote } });
-  expect(sent.status(), await sent.text()).toBe(201);
-  return sent.json();
-}
 
 const add = (page: Page, name: string) => page.getByRole("button", { name: `加一份 ${name}` }).click();
 const more = (page: Page, name: string) => page.locator(".items").getByRole("button", { name: `增加 ${name}` }).click();
@@ -457,7 +440,10 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await page.fill('textarea[name="note"]', "下午来取");
 
   // someone else takes the last box first
-  await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["土鸡蛋", 1000]]);
+  const offer = (await (await request.get(`/tuan/api/offers/${id}`)).json()) as OfferPage;
+  const eggs = offer.items.find((item) => item.name.startsWith("土鸡蛋"))!;
+  const theirs = await request.post(`/tuan/api/offers/${id}/orders`, { data: { key: `${word()}${word()}${word()}`, name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: offer.points[0].id, lines: [{ itemId: eggs.id, qty: 1000 }] } });
+  expect(theirs.status(), await theirs.text()).toBe(201);
 
   // this buyer is shown the goods again, the cart put right, and told why
   await send(page);
@@ -1591,6 +1577,40 @@ test.describe("T39 · shop catalog", () => {
 });
 
 test.describe("T36 · confirm a changed quote", () => {
+  test("reopening and editing keep the old pickup while the merchant sees both versions", async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    const buyer = await phone(browser);
+    const code = await orderRice(buyer, url, { name: "Test Pine", phone: "6045550144" });
+    const endpoint = `/tuan/api/my/offers/${id}/doc`;
+    const headers = as(SESSION.leader);
+    const doc = await (await request.get(endpoint, { headers })).json();
+    const strip = <T extends { used?: unknown; sold?: unknown }>({ used: _used, sold: _sold, ...rest }: T) => rest;
+    const points = doc.points.map(strip);
+    points[0] = { ...points[0], name: "Test East", address: "36 Example Lane" };
+    const saved = await request.post(endpoint, {
+      headers,
+      data: { ...offerDoc(doc.offer.closesAt), open: true, items: doc.items.map(strip), points, rules: doc.rules.map(strip) },
+    });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    await buyer.reload();
+    await expect(buyer.getByRole("heading", { name: "自提 · 温哥华西区" })).toBeVisible();
+    await buyer.getByRole("link", { name: "改订单" }).click();
+    await expect(buyer.locator(".hero h1")).toHaveText(`改订单 ${code}`);
+    await toCheckout(buyer);
+    const edit = buyer.waitForRequest(r => r.method() === "POST" && r.url().endsWith(`/orders/${code}`));
+    await send(buyer);
+    expect((await edit).postDataJSON().quote.point.name).toBe("温哥华西区");
+    await expect(buyer).toHaveURL(ORDER_URL);
+    const next = await order(request, id, { name: "Test Cedar", phone: "6045550145" }, [["五常大米", 1000]]);
+    const merchant = await phone(browser, { session: SESSION.leader });
+    await merchant.goto(`/tuan/my/t/${id}`);
+    await expect(merchant.locator(`#order-${code}`)).toContainText("下单后发具体门牌");
+    await expect(merchant.locator(`#order-${next.order.code}`)).toContainText("36 Example Lane");
+    await merchant.getByRole("button", { name: "分拣单" }).click();
+    await expect(merchant.locator(".panel", { hasText: "温哥华西区" })).toContainText("Test Pine");
+    await expect(merchant.locator(".panel", { hasText: "Test East" })).toContainText("Test Cedar");
+  });
+
   for (const lang of ["zh", "en"]) {
     test(`a removed discount needs one new confirmation · ${lang}`, async ({ browser, request }, info) => {
       const { id, url } = await start(request, { deals: [{ kind: "spend", min: 3000, off: 500 }] });

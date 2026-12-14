@@ -144,6 +144,39 @@ export interface Refused {
   prices?: { id: string; price: number }[];
 }
 
+/** Orders without a snapshot can still use the offer's current place. */
+export type BookedOrder = Order & {
+  point?: PickupPoint | null;
+  rule?: DeliveryRule | null;
+  slotWords?: { zh: string; en: string } | null;
+};
+
+/** Give distinct versions of a place separate groups in the merchant's sheets.
+ * Only these display copies get a different id. The catalogue and saved orders keep their ids. */
+export function bookedPlaces(book: Pick<OfferBook, "points" | "rules">, orders: readonly BookedOrder[]) {
+  const points = [...book.points];
+  const rules = [...book.rules];
+  const key = (place: PickupPoint | DeliveryRule) => JSON.stringify("name" in place
+    ? [place.id, place.name, place.address, place.hours]
+    : [place.id, place.kind, place.label, place.hours]);
+  const ids = new Map([...points, ...rules].map(place => [key(place), place.id]));
+  const grouped = orders.map(order => {
+    const place = order.point ?? order.rule;
+    if (!place) return order;
+    const version = key(place);
+    let id = ids.get(version);
+    if (!id) {
+      id = place.id + ":" + order.code;
+      ids.set(version, id);
+      if ("name" in place) points.push({ ...place, id });
+      else rules.push({ ...place, id });
+    }
+    if (id === place.id) return order;
+    return order.point ? { ...order, pickupId: id } : { ...order, ruleId: id };
+  });
+  return { points, rules, orders: grouped };
+}
+
 /** Standing orders and quantities in the applicable period for one phone. */
 export interface Before {
   orders: number;
@@ -153,7 +186,7 @@ export interface Before {
   code?: { used: number; mine: number };
   /** 预约时间: how many orders that stand each time has (by its start), the order being changed aside; and the time that order has */
   slots?: ReadonlyMap<number, number>;
-  previous?: Order & { point?: PickupPoint | null; rule?: DeliveryRule | null };
+  previous?: BookedOrder;
   /** 集点卡: the terms of the coupon this number has to use at the shop (the order being changed aside), or none */
   stamp?: StampTerms | null;
   /** 商家发券: the shop's coupon this number was sent and asks to use (not used by another order, not run out), or none */

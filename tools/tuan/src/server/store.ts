@@ -184,7 +184,8 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   const { results } = await db
     .prepare(
       `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.pieces, o.created_at, o.slot_at, o.slot_end,
-         f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, s.slug, s.name, s.status AS shop_status, r.kind AS rule_kind, v.stars
+         f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, s.slug, s.name, s.status AS shop_status,
+         COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars
        FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
        LEFT JOIN delivery_rules r ON r.id = o.rule_id LEFT JOIN reviews v ON v.order_code = o.code
        WHERE o.code IN (${codes.map(() => "?").join(", ")})`,
@@ -211,7 +212,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
       stars,
       mayReview: stars === null && reviewShut({ status, pickedAt: picked ? 1 : null }) === null,
       open: r.offer_status === "open" && num(r.closes_at) > now && opened(r, now) && r.shop_status === "live",
-      slot: slotOf({ slotAt: numOrNull(r.slot_at), slotEnd: numOrNull(r.slot_end) }),
+      slot: slotOf({ slotAt: numOrNull(r.slot_at), slotEnd: numOrNull(r.slot_end), slotWords: r.slot_words ? JSON.parse(text(r.slot_words)) : null }),
     };
   });
 }

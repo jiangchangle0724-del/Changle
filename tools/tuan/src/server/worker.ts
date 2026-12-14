@@ -96,7 +96,7 @@ import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
-import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
+import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
@@ -848,8 +848,11 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     const taken = takeOrder(input, book, now, had);
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
-    const newQuote = quoteOf(taken);
-    if (!sameQuote(input.quote, newQuote)) return json({ error: "quote", oldQuote: input.quote ?? null, newQuote }, 409);
+    // Cached checkouts omit quote. An explicit null or incomplete quote still needs confirmation.
+    if (Object.hasOwn(input, "quote")) {
+      const newQuote = quoteOf(taken);
+      if (!sameQuote(input.quote, newQuote)) return json({ error: "quote", oldQuote: input.quote, newQuote }, 409);
+    }
     if (limits.max !== null && ever >= limits.max) return refuse("full");
     // (拼单: placed from a friend's link, it keeps whose it was; a link of one's own, or a wrong one, is let go)
     const inviter = typeof input.from === "string" && ORDER_REF_RE.test(input.from) ? await inviterOf(db, offerId, input.from) : null;
@@ -960,7 +963,7 @@ const INVITES_SHOWN = 6;
  * A buyer's own order with their review of it and whether they may write one now; and 拼单: the
  * friends who ordered from its link, and whose link it came from (names kept short).
  */
-async function withOwn(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
+async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now: number): Promise<OrderPage> {
   const [review, invites, inviter, asked, issue] = await Promise.all([
     orderReview(db, order.code),
     invitesOf(db, order.code, INVITES_SHOWN),
@@ -970,6 +973,8 @@ async function withOwn(db: D1Database, book: OfferBook, order: Order, now: numbe
   ]);
   return {
     ...orderPage(book, order, now),
+    ...(order.point && { point: order.point }),
+    ...(order.rule && { rule: order.rule }),
     ...(amountChanged(order) ? { mayChange: false, amountChanged: true } : {}),
     review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
     mayReview: !review && reviewShut(order) === null,
@@ -1291,14 +1296,16 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     // taken again, against the group buy as it would stand without this order; the phone number stays
     const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, { ...had, previous: order });
     if (!taken.ok) return refused(taken);
-    const newQuote = quoteOf(taken);
-    if (!sameQuote(input.quote, newQuote)) return json({ error: "quote", oldQuote: input.quote ?? null, newQuote }, 409);
+    // Cached checkouts omit quote. An explicit null or incomplete quote still needs confirmation.
+    if (Object.hasOwn(input, "quote")) {
+      const newQuote = quoteOf(taken);
+      if (!sameQuote(input.quote, newQuote)) return json({ error: "quote", oldQuote: input.quote, newQuote }, 409);
+    }
     if (await replaceOrder(db, order, taken, limits, now, book.offer.slots?.cap ?? 0, taken.dealCode === GIFT_CODE ? gift : null, book)) {
       const fresh = await orderByCode(db, order.code);
       if (fresh) {
         await stepped(db, fresh.code, "changed", null, now);
-        const page = await withOwn(db, book, fresh, now);
-        return json({ ...page, point: taken.point, rule: taken.rule } satisfies OrderPage);
+        return json((await withOwn(db, book, fresh, now)) satisfies OrderPage);
       }
     }
     at = await reread(db, order);
@@ -1532,8 +1539,9 @@ async function myOffer(db: D1Database, who: Who, offerId: string, now: number): 
   await markNoticed(db, offerId, null);
   // (…and of its 满减 and codes, the ones buyers see on its page: a code handed out by hand stays with those who run the shop)
   const deals = !goods ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
-  const visible = orders.map((order) => merchantOrder(order, role, rights, book.rules.find((rule) => rule.id === order.ruleId)?.kind));
-  return json({ ...book, deals, orders: visible, repeats, notes, issues, reminders, role, rights, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  const kept = bookedPlaces(book, orders);
+  const visible = orders.map((order: BookedOrder) => merchantOrder(order, role, rights, order.rule?.kind ?? book.rules.find((rule) => rule.id === order.ruleId)?.kind));
+  return json({ ...book, deals, orders: visible, repeats, notes, issues, reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -1753,7 +1761,7 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
     if (!order || !book || !member) return refuse("notfound");
     const right = typeof input?.do === "string" ? rightForMove(input.do) : null;
     if (right ? !can(member.rights, right) : member.role !== "full") return refuse("forbidden");
-    const visible = (one: Order) => merchantOrder(one, member.role, member.rights, book.rules.find(rule => rule.id === one.ruleId)?.kind);
+    const visible = (one: BookedOrder) => merchantOrder(one, member.role, member.rights, one.rule?.kind ?? book.rules.find(rule => rule.id === one.ruleId)?.kind);
     if (input.do === "paid") {
       const row = { ...input, code };
       if (typeof input.on !== "boolean" || !checkedPayment(row, code)) return refuse("bad");
