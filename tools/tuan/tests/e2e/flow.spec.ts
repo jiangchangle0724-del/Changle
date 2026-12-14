@@ -6,6 +6,7 @@
 // context, so each has its own storage.
 import { expect, test, type Page } from "@playwright/test";
 import type { OfferPage } from "../../src/api";
+import { makeCode } from "../../src/engine/ids.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
@@ -1459,6 +1460,182 @@ test("a phone that has opened 我的团 for a shop isn't counted any more", asyn
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
   await page.waitForTimeout(500);
   expect(sent).toBe(0);
+});
+
+test.describe("T40 · order again", () => {
+  for (const replace of [false, true]) {
+    test(replace ? "replace explicitly and undo" : "close unchanged, then add and undo", async ({ page, request }, info) => {
+      const { slug } = await start(request);
+      const id = await storeOf(request, slug);
+      const headers = as(SESSION.leader);
+      const url = `/tuan/api/my/offers/${id}/doc`;
+      const { offer } = await offerOf(request, id);
+      const items = ["面包 Bread", "果酱 Jam", "蜂蜜 Honey", "牛奶 Milk"].map((name, i) => ({
+        name, price: 400 + i * 100, unit: "each", stock: i === 3 ? 1000 : 10000,
+      }));
+      const doc = offerDoc(Date.now() + DAY);
+      const save = async () => {
+        const saved = await request.post(url, { headers, data: { ...doc, title: offer.title, items, open: true } });
+        expect(saved.ok(), await saved.text()).toBe(true);
+      };
+      await save();
+      const { code } = (await order(request, id, { name: "小麦", phone: "604 555 0140" }, [["果酱", 1000], ["蜂蜜", 1000], ["牛奶", 1000]])).order;
+      expect((await request.post(`/tuan/api/my/orders/${code}`, { headers, data: { do: "picked", on: true } })).ok()).toBe(true);
+      const current = await offerOf(request, id);
+      current.points.forEach(({ id }, i) => Object.assign(doc.points[i], { id }));
+      const [bread, jam, honey, milk] = current.items;
+      [bread, jam, honey, milk].forEach((item, i) => Object.assign(items[i], { id: item.id }));
+      items[2].price = 750;
+      await save();
+
+      await page.goto(`/tuan/t/${id}`);
+      await add(page, bread.name);
+      const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), `tuan.cart.${id}`);
+      const before = { [bread.id]: 1000 };
+      expect(await cart()).toEqual(before);
+      await page.goto(`/tuan/o/${code}`);
+      await page.fill('input[name="tail"]', "0140");
+      await page.getByRole("button", { name: "打开" }).click();
+      if (replace) await page.getByRole("button", { name: "English" }).click();
+      const again = page.getByRole("button", { name: replace ? "Order again" : "再来一单" });
+      await again.click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.getByRole("listitem")).toHaveText([
+        replace ? /Jam.*Can add/ : /果酱.*可以加/,
+        replace ? /Honey.*Price changed.*\$6\.00.*\$7\.50/ : /蜂蜜.*变价了.*\$6\.00.*\$7\.50/,
+        replace ? /Milk.*Not available/ : /牛奶.*没货了/,
+      ]);
+      await info.attach(replace ? "preview-en" : "preview-zh", { body: await sheet.screenshot({ animations: "disabled" }), contentType: "image/png" });
+      if (!replace) {
+        // While the store is being checked, closing still cancels the operation.
+        const endpoint = `**/tuan/api/offers/${id}`;
+        const pending = page.waitForRequest(endpoint);
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await page.route(endpoint, async (route) => {
+          await gate;
+          await route.continue();
+        }, { times: 1 });
+        await sheet.getByRole("button", { name: "加入购物车" }).click();
+        await pending;
+        await sheet.getByRole("button", { name: "关闭" }).click();
+        const response = page.waitForResponse(endpoint);
+        release();
+        await response;
+        await expect(sheet).toBeHidden();
+        expect(await cart()).toEqual(before);
+        await page.goBack();
+        await again.click();
+        await expect(sheet).toBeVisible();
+        items[2].price = 800;
+        await save();
+        await sheet.getByRole("button", { name: "加入购物车" }).click();
+        await expect(sheet).toContainText("$8.00");
+        expect(await cart()).toEqual(before);
+      }
+      await sheet.getByRole("button", { name: replace ? "Replace cart" : "加入购物车" }).click();
+      const undo = page.getByRole("button", { name: replace ? "Undo" : "撤销" });
+      await expect(undo).toBeVisible();
+      expect(await cart()).toEqual({ ...(replace ? {} : before), [jam.id]: 1000, [honey.id]: 1000 });
+      await undo.click();
+      await expect(undo).toBeHidden();
+      expect(await cart()).toEqual(before);
+    });
+  }
+});
+
+test.describe("T39 · shop catalog", () => {
+  test("scroll to item 49, filter it away and return with its subtotal", async ({ browser, request }) => {
+    // Seed only the disposable local D1, without signing in or changing any test account.
+    const { execFileSync } = await import("node:child_process");
+    await request.get("/tuan/api/home");
+    const slug = `cloud-${word()}`;
+    const id = makeCode(Math.random, 8, true);
+    execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e", "--command", `
+      INSERT INTO shops (id, slug, name, status, created_at) VALUES ('${slug}', '${slug}', '云朵铺', 'live', 1);
+      INSERT INTO offers (id, shop_id, title, status, kind, closes_at, created_at) VALUES ('${id}', '${slug}', '云朵', 'open', 'store', 4102444800000, 1);
+      WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<49)
+      INSERT INTO items (id, offer_id, pos, name, price) SELECT '${id}' || n, '${id}', n, '云饼' || n, 125 FROM seq;
+    `]);
+    const page = await phone(browser);
+    await page.goto(`/tuan/s/${slug}`);
+    const tiles = page.locator(".good-cell");
+    await expect(tiles).toHaveCount(48);
+    await tiles.last().scrollIntoViewIfNeeded();
+    await expect(tiles).toHaveCount(49);
+    await add(page, "云饼49");
+    const total = page.locator(".dock-cart");
+    await expect(total).toHaveAttribute("aria-label", /\$1\.25/);
+    await page.locator('input[name="find"]').fill("云饼22");
+    await expect(tiles).toHaveText([/云饼22/]);
+    await expect(total).toHaveAttribute("aria-label", /\$1\.25/);
+    await tiles.locator("a").first().click();
+    await expect(page).toHaveURL(/\/t\//);
+    await page.goBack();
+    await expect(total).toHaveAttribute("aria-label", /\$1\.25/);
+  });
+});
+
+test.describe("T37 · one order per tap", () => {
+  test("reopening checkout after losing the answer shows the original order", async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    const page = await phone(browser);
+    await page.goto(url);
+    await add(page, "五常大米 10kg");
+    await toCheckout(page);
+    await choose(page, "温哥华西区");
+    await typeWho(page, "测试小松", "6045550137");
+    await page.route(`**/offers/${id}/orders`, async (route) => {
+      const answer = await route.fetch();
+      expect(answer.status()).toBe(201);
+      await route.abort();
+    }, { times: 1 });
+    await send(page);
+    await expect(page.getByRole("alert")).toContainText("连不上");
+    const [first] = (await sheets(request, id)).orders;
+    await page.goto(url);
+    await toCheckout(page);
+    await send(page);
+    await expect(page).toHaveURL(ORDER_URL);
+    expect(await codeOf(page)).toBe(first.code);
+    expect((await sheets(request, id)).orders).toHaveLength(1);
+    expect(await page.evaluate((id) => localStorage.getItem(`tuan.pending.${id}`), id)).toBeNull();
+  });
+
+  test("changes and expiry get fresh keys, and a conflict offers a lookup", async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    const page = await phone(browser);
+    await page.goto(url);
+    await add(page, "五常大米 10kg");
+    await toCheckout(page);
+    await choose(page, "温哥华西区");
+    await typeWho(page, "测试小麦", "6045550138");
+    const keys: string[] = [];
+    await page.route(`**/offers/${id}/orders`, async (route) => {
+      keys.push(route.request().postDataJSON().key);
+      if (keys.length < 3) return route.abort();
+      await route.fulfill({ status: 409, json: { error: "inuse" } });
+    });
+    const alert = page.getByRole("alert");
+    await send(page);
+    await expect(alert).toContainText("连不上");
+    await page.getByRole("button", { name: "加微信号或给商家留言（选填）" }).click();
+    await page.fill('textarea[name="note"]', "测试留言");
+    await send(page);
+    await expect(alert).toContainText("连不上");
+    const fields = await page.evaluate((id) => {
+      const name = `tuan.pending.${id}`;
+      const pending = JSON.parse(localStorage.getItem(name)!);
+      pending.at -= 30 * 60_000;
+      localStorage.setItem(name, JSON.stringify(pending));
+      return Object.keys(pending).sort();
+    }, id);
+    expect(fields).toEqual(["at", "fingerprint", "key"]);
+    await send(page);
+    await expect(alert).toContainText("刚才那一单可能已经下好了");
+    await expect(alert.getByRole("link")).toHaveAttribute("href", "/tuan/me#me-orders");
+    expect(new Set(keys).size).toBe(3);
+  });
 });
 
 test.describe("cart sheet gestures", () => {

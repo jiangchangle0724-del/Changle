@@ -1,4 +1,6 @@
-// 店员权限: helpers always see orders and buyer contact details. The shop chooses what else they can do.
+import { tailOf } from "./phone";
+import type { Order, RuleKind } from "./types";
+
 /** An account's part in a shop: everything, or a helper's. */
 export type MemberRole = "full" | "helper";
 
@@ -11,6 +13,30 @@ export const CLERK: readonly Right[] = ["handle"];
 export const MANAGER: readonly Right[] = RIGHTS;
 
 export const can = (rights: readonly Right[], right: Right): boolean => rights.includes(right);
+
+type Details = Pick<Order, "name" | "phone" | "wechat" | "address">;
+type VisibleDetails =
+  | Details
+  | { name?: never; wechat?: never; phone: string; address: string }
+  | { name?: never; wechat?: never; phone?: never; address?: never; tail: string };
+export type MerchantOrder = Omit<Order, keyof Details> & VisibleDetails;
+
+/** Mail also uses how=delivery. Only a known local area needs a driver. */
+export function orderDetails({ name, phone, wechat, address, how }: Details & Pick<Order, "how">, role: MemberRole, rights: readonly Right[], kind?: RuleKind): VisibleDetails {
+  if (role === "full" || can(rights, "customers")) return { name, phone, wechat, address };
+  return how === "delivery" && kind === "area" ? { phone, address } : { tail: tailOf(phone) };
+}
+
+export function merchantOrder(order: Order, role: MemberRole, rights: readonly Right[], kind?: RuleKind): MerchantOrder {
+  const { name, phone, wechat, address, ...rest } = order;
+  return { ...rest, ...orderDetails(order, role, rights, kind) };
+}
+
+/** Fill the string columns expected by the sheets and CSV with visible values only. */
+export function sheetOrder(order: MerchantOrder): Order {
+  if (order.name !== undefined) return order;
+  return { ...order, name: "", wechat: "", phone: order.phone ?? order.tail, address: order.address ?? "" };
+}
 
 /** Keep known rights once, in display order. An empty list gives read-only access to orders. */
 export function readRights(input: unknown): Right[] | null {

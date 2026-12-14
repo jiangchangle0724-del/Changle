@@ -3,8 +3,8 @@
 // what the scale said), and the two sheets: what to get ready, and what goes where. Opening it
 // counts as having been told of its new orders (the server stops the mail for them).
 import type { JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { AmountChange, BulkMove, MyOfferPage, OfferMove, OrderMove } from "../../api";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { AmountChange, BulkMove, OfferMove, OrderMove } from "../../api";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
@@ -12,7 +12,7 @@ import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
-import { can } from "../../engine/helpers";
+import { can, sheetOrder, type MerchantOrder } from "../../engine/helpers";
 import { hereFirst, waitingHere } from "../../engine/here";
 import type { Step } from "../../engine/timeline";
 import { lineAmount, MILLI } from "../../engine/money";
@@ -37,7 +37,7 @@ import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink
 import { offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { dingOn } from "../api";
-import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
+import { type MyOfferPage, orderPhone, amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
@@ -47,7 +47,8 @@ const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup
 
 export function MyOfferView({ offerId }: { offerId: string }) {
   useLang();
-  const { page, setPage, trouble, error, loading, load } = useMerchant(`/my/offers/${offerId}`, () => getMyOffer(offerId));
+  const { page: response, setPage, trouble, error, loading, load } = useMerchant(`/my/offers/${offerId}`, () => getMyOffer(offerId));
+  const page = useMemo(() => response && { ...response, orders: response.orders.map(sheetOrder) }, [response]);
   const [tab, setTab] = useState<Tab>("orders");
   const [filter, setFilter] = useState<Filter>(page?.offer.kind === "store" ? "unpicked" : "all");
   const [place, setPlace] = useState("");
@@ -138,7 +139,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setSee({ code: fresh[0], text });
       ding(fresh.length);
     } else if (arrived.length) {
-      const text = t("hereToast", { n: arrived[0].seq, name: arrived[0].name });
+      const text = t("hereToast", { n: arrived[0].seq, name: arrived[0].name || arrived[0].phone.slice(-4) });
       setToast(text);
       setSee({ code: arrived[0].code, text });
       ding(1);
@@ -171,11 +172,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   }
 
   /** An order as the server now has it: into the list, and the sums done again from the orders. */
-  const put = (order: Order) =>
+  const put = (order: MerchantOrder) =>
     setPage((was) => {
       if (!was) return was;
       const orders = was.orders.map((one) => (one.code === order.code ? order : one));
-      return { ...was, orders, summary: summarize(was, orders) };
+      return { ...was, orders, summary: summarize(was, orders.map(sheetOrder)) };
     });
 
   async function act(order: Order, move: OrderMove): Promise<boolean> {
@@ -212,7 +213,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setPage((was) => {
         if (!was) return was;
         const orders = was.orders.map((one) => (one.code === code ? { ...one, refunded: issue.refund ?? 0 } : one));
-        return { ...was, orders, summary: summarize(was, orders), issues: { ...was.issues, [code]: issue } };
+        return { ...was, orders, summary: summarize(was, orders.map(sheetOrder)), issues: { ...was.issues, [code]: issue } };
       });
       setAnswering(null);
       setToast(t("issueSaved"));
@@ -320,6 +321,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const now = Date.now() + skew.current;
   const { offer, summary } = page;
   const state = offerState(offer, now);
+  const findLabel = t(can(page.rights, "customers") ? "findOrders" : "findLimitedOrders");
   const handle = can(page.rights, "handle");
   const cancel = can(page.rights, "cancel");
   const goods = can(page.rights, "goods");
@@ -386,7 +388,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   // items whose last case the orders haven't filled
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
   const passes = (order: Order): boolean =>
-    orderFound(find, order) &&
+    (orderFound(find, order) || find.trim() === `#${order.seq}` || find.trim() === String(order.seq)) &&
     (filter === "issue"
       ? page.issues[order.code]?.closed === false
       : filter === "cancelled"
@@ -596,7 +598,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {page.orders.length > 3 && (
             <label class="search">
               <IconSearch />
-              <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("findOrders")} placeholder={t("findOrders")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
+              <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
             </label>
           )}
           <div class="filters" role="group" aria-label={t("tabOrders")}>
@@ -786,10 +788,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                       <span class="roster-n">{order.seq}</span>
                       <div class="who-what">
                         <strong>
-                          {order.name} <span class="hint">{one.how === "pickup" ? `···· ${order.phone.slice(-4)}` : phoneText(order.phone)}</span>
+                          {order.name} <span class="hint">{orderPhone(order, true)}</span>
                         </strong>
                         <span>{order.lines.map((line) => `${line.name} × ${amountOf(line.unit, line.qty)}`).join("、")}</span>
-                        {one.how === "delivery" && <span class="hint">{order.address}</span>}
+                        {order.address && <span class="hint">{order.address}</span>}
                         {order.note && <span class="hint">{t("orderNote", { note: order.note })}</span>}
                       </div>
                     </li>
@@ -830,11 +832,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
 
-      {cancel && answeringOrder && answeringIssue && <IssueAnswerSheet order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
+      {cancel && answeringOrder && answeringIssue && <IssueAnswerSheet handle={handle} order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
 
       {cancel && cancellingOrder && (
         <Sheet
-          title={t("cancelOrderAsk", { name: cancellingOrder.name })}
+          title={t("cancelOrderAsk", { name: orderLabel(cancellingOrder) })}
           onClose={() => setCancelling(null)}
           footer={
             <div class="row">
@@ -965,7 +967,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 /** How often the merchant's page of a group buy looks for new orders. */
 const LOOK_MS = 30_000;
 
-/** The words of the spreadsheet, in the reader's language. */
+const orderLabel = (order: Order): string => order.name || `#${order.seq}`;
+
 const chainWords = (page: MyOfferPage): ChainWords => ({
   closes: page.offer.kind === "store" ? t("storeOpen") : t("chainCloses", { when: whenText(page.offer.closesAt) }),
   // (定时开团: said while it's still to open)
@@ -1171,15 +1174,15 @@ function OrderCard({
       <div class={pick ? "order-head order-head-pick" : "order-head"}>
         {pick && (
           <label class="cust-pick order-pick">
-            <input type="checkbox" disabled={busy || pick.locked} checked={pick.on} aria-label={t("bulkPick", { n: order.seq, name: order.name })} onChange={(event) => pick.set(event.currentTarget.checked)} />
+            <input type="checkbox" disabled={busy || pick.locked} checked={pick.on} aria-label={t("bulkPick", { n: order.seq, name: orderLabel(order) })} onChange={(event) => pick.set(event.currentTarget.checked)} />
             <span class="tick" aria-hidden="true">
               <IconCheck size={14} />
             </span>
           </label>
         )}
-        <span class="order-n">{order.seq}</span>
+        <span class="order-n">{!order.name && "#"}{order.seq}</span>
         <div class="order-who">
-          <strong>{order.name}</strong>
+          <strong>{order.name || `···· ${order.phone.slice(-4)}`}</strong>
           {here && (
             <span class="order-here">
               <span class="here-dot" aria-hidden="true" />
@@ -1208,13 +1211,13 @@ function OrderCard({
       {/* 我到了: how its buyer said to find them */}
       {here?.note && <p class="order-here-note">{here.note}</p>}
 
-      <div class="row">
-        <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: order.name, phone: phoneText(order.phone) })}>
+      {order.phone.length > 4 && <div class="row">
+        <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
           <IconPhone />
           {phoneText(order.phone)}
         </a>
         {order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} />}
-      </div>
+      </div>}
 
       {/* 订单有问题: what its buyer said went wrong, and what the shop answered */}
       {issue && (
@@ -1227,7 +1230,7 @@ function OrderCard({
               </button>
             )}
           </div>
-          <IssueSaid issue={issue} lines={order.lines} name={order.name} />
+          <IssueSaid code={handle ? order.code : undefined} issue={issue} lines={order.lines} name={orderLabel(order)} />
           <IssueAnswered issue={issue} mine />
         </div>
       )}
@@ -1243,7 +1246,7 @@ function OrderCard({
             {slotWords({ at: order.slotAt, end: order.slotEnd })}
           </p>
         )}
-        {order.how === "delivery" && <Copyable text={order.address} label={t("copyAddress")} />}
+        {order.address && <Copyable text={order.address} label={t("copyAddress")} />}
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
       </div>
@@ -1387,7 +1390,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
     };
   }, [order.code]);
   return (
-    <Sheet title={t("stepsTitle", { n: order.seq, name: order.name })} onClose={onClose}>
+    <Sheet title={t("stepsTitle", { n: order.seq, name: orderLabel(order) })} onClose={onClose}>
       {problem ? (
         <p class="problem" role="alert">
           {problem}
@@ -1420,7 +1423,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
  * both sides: no more than the order came to; the money goes however the shop pays it), and whether
  * the problem is settled.
  */
-function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Order; issue: Issue; busy: boolean; onSave: (answer: IssueAnswer) => void; onClose: () => void }) {
+function IssueAnswerSheet({ handle, order, issue, busy, onSave, onClose }: { handle: boolean; order: Order; issue: Issue; busy: boolean; onSave: (answer: IssueAnswer) => void; onClose: () => void }) {
   const [reply, setReply] = useState(issue.reply);
   const [back, setBack] = useState(issue.refund === null ? "" : centsText(issue.refund));
   const [closed, setClosed] = useState(issue.closed);
@@ -1435,7 +1438,7 @@ function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Orde
   }
   return (
     <Sheet
-      title={t("issueAnswerTitle", { n: order.seq, name: order.name })}
+      title={t("issueAnswerTitle", { n: order.seq, name: orderLabel(order) })}
       onClose={onClose}
       footer={
         <button type="button" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy} onClick={save}>
@@ -1444,7 +1447,7 @@ function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Orde
       }
     >
       <div class="issue">
-        <IssueSaid issue={issue} lines={order.lines} name={order.name} />
+        <IssueSaid code={handle ? order.code : undefined} issue={issue} lines={order.lines} name={orderLabel(order)} />
       </div>
       <label class="field">
         <span class="field-label">{t("issueReplyField")}</span>
@@ -1489,7 +1492,7 @@ function Track({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
   const [typed, setTyped] = useState(order.track);
   return (
     <Sheet
-      title={t("trackTitle", { name: order.name })}
+      title={t("trackTitle", { name: orderLabel(order) })}
       onClose={onClose}
       footer={
         <div class="row">
@@ -1529,7 +1532,7 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
   const bad = weights.some((weight) => Number.isNaN(weight.actual));
   return (
     <Sheet
-      title={t("weighTitle", { name: order.name })}
+      title={t("weighTitle", { name: orderLabel(order) })}
       onClose={onClose}
       footer={
         <button type="button" class="btn btn-primary btn-block" aria-busy={busy} disabled={busy || bad} onClick={() => onSave(weights)}>

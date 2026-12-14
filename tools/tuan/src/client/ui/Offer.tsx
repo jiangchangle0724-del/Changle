@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
 import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
-import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
+import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee, ORDERS_PER_PHONE } from "../../engine/order";
@@ -18,7 +18,7 @@ import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
@@ -35,19 +35,6 @@ interface Line {
   item: PublicItem;
   qty: number;
   amount: number;
-}
-
-/** The most of an item this buyer can take: what's left (plus what their own order already holds), the limit per buyer, 99. */
-function most(item: PublicItem, held: number): number {
-  let max = QTY_MAX;
-  if (item.left !== null) max = Math.min(max, item.left + held);
-  if (item.perBuyer !== null) max = Math.min(max, item.perBuyer);
-  return Math.floor(max / item.step) * item.step;
-}
-/** An amount as it can be ordered: whole steps, no more than `most`, and nothing at all under the item's least. */
-function settle(item: PublicItem, qty: number, held: number): number {
-  const fit = Math.min(most(item, held), Math.round(qty / item.step) * item.step);
-  return fit < item.least ? 0 : fit;
 }
 
 /** A section's goods as rows: an item alone, or every item of one name that is one of its options, where the first of them stands. */
@@ -102,6 +89,10 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const [talk, setTalk] = useState<GoodTalk | null>(null);
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   const [cart, setCartState] = useState<Cart>(() => (changeCode ? {} : savedCart(offerId)));
+  const [again, setAgain] = useState(() => !changeCode && new URLSearchParams(location.search).get("go") === "again" ? takePreview(offerId) : null);
+  const previewClosed = useRef(false);
+  const [checking, setChecking] = useState(false);
+  const [notice, setNotice] = useState<"failed" | "againReview" | null>(null);
   /** the order being changed, when this page was opened to change one */
   const [changing, setChanging] = useState<OrderPage | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
@@ -226,12 +217,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
 
   // what the cart holds is kept to what can be ordered now (something may have sold out since)
   useEffect(() => {
-    if (!page) return;
-    const fit: Cart = {};
-    for (const item of page.items) {
-      const qty = settle(item, cart[item.id] ?? 0, held.get(item.id) ?? 0);
-      if (qty > 0) fit[item.id] = qty;
-    }
+    if (!page || again) return;
+    const fit = mergeCart(cart, {}, page.items, held);
     if (JSON.stringify(fit) !== JSON.stringify(cart)) setCart(fit);
   }, [page, held]);
 
@@ -338,7 +325,12 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const soon = page.offer.state === "soon" ? page.offer.opensAt : null;
   const stateLine = page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
   const shutLine = page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
-  const lines: Line[] = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
+  const requested = again ? Object.fromEntries(again.map((line) => [line.itemId, line.qty])) : {};
+  const available = again && open ? mergeCart({}, requested, page.items) : {};
+  const proposed = again ? mergeCart(cart, available, page.items) : cart;
+  const lines: Line[] = page.items.filter((item) => proposed[item.id] > 0).map((item) => ({
+    item, qty: proposed[item.id], amount: lineAmount(item.price, proposed[item.id]),
+  }));
   const goods = lines.reduce((sum, line) => sum + line.amount, 0);
   // (what the cart comes to after its goods' 多件优惠, then the 满减 what's left reaches: a code is checkout's)
   const left = goods - centsOf(multiFor(lines.map(({ item }) => ({ id: item.id, name: fullName(item), price: item.price, multi: item.multi })), (id) => cart[id] ?? 0));
@@ -391,8 +383,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     await load();
   };
 
-  if (checkout) {
-    return (
+  if (again || checkout) {
+    const summary = (
       <Checkout
         page={page}
         lines={lines}
@@ -419,6 +411,77 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
           location.assign(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
         }}
       />
+    );
+    if (!again) return summary;
+    // The checkout summary behind the sheet is a draft. Only a confirmed, current cart is saved.
+    const closePreview = () => {
+      previewClosed.current = true;
+      setAgain(null);
+    };
+    const confirm = async (replace: boolean) => {
+      setChecking(true);
+      const fresh = await getOffer(offerId).catch(() => null);
+      if (previewClosed.current) return;
+      setChecking(false);
+      if (!fresh) return setNotice("failed");
+      skew.current = fresh.now - Date.now();
+      heardNow(fresh.now);
+      setPage(fresh);
+      const before = savedCart(offerId);
+      const next = mergeCart(replace ? {} : before, requested, fresh.items);
+      const expected = replace ? available : proposed;
+      const changed = fresh.items.some((item) => next[item.id] && page.items.find((old) => old.id === item.id)?.price !== item.price);
+      if (fresh.offer.state !== "open" || fresh.now >= fresh.offer.closesAt || changed || JSON.stringify(next) !== JSON.stringify(expected)) {
+        setCartState(before);
+        setNotice("againReview");
+        return;
+      }
+      setCart(next);
+      closePreview();
+      setToast({ text: t(replace ? "againReplaced" : "againAdded"), undo: before });
+    };
+    const canAdd = Object.keys(available).some((id) => proposed[id] > (cart[id] ?? 0));
+    return (
+      <>
+        <div inert>{summary}</div>
+        <Sheet title={t("orderAgain")} onClose={closePreview} footer={
+          <div class="stack">
+            {notice && <p role="alert">{t(notice)}</p>}
+            <button type="button" class="btn btn-primary btn-block" disabled={checking || !canAdd} onClick={() => void confirm(false)}>
+              {t("againAdd")}
+            </button>
+            {Object.keys(cart).length > 0 && (
+              <button type="button" class="btn btn-quiet btn-block" disabled={checking || !Object.keys(available).length} onClick={() => void confirm(true)}>
+                {t("againReplace")}
+              </button>
+            )}
+          </div>
+        }>
+          <ul class="stack">
+            {again.map((line) => {
+              const item = page.items.find((one) => one.id === line.itemId);
+              const extra = (proposed[line.itemId] ?? 0) - (cart[line.itemId] ?? 0);
+              const qty = extra > 0 ? extra : available[line.itemId];
+              const changed = item && item.price !== line.price;
+              return (
+                <li key={line.itemId}>
+                  <div class="row-between">
+                    <strong>{line.name}</strong>
+                    <span>× {qtyText(line.unit, qty ?? line.qty)}</span>
+                  </div>
+                  <div class="row-between hint">
+                    <span>{t(!qty ? "againGone" : changed ? "againPrice" : "againCan")}</span>
+                    {qty && item && <span>{changed && <><s>{money(line.price)}</s> → </>}{money(item.price)}</span>}
+                  </div>
+                  {available[line.itemId] > extra && (
+                    <p class="hint">{t("againRoom", { add: qtyText(line.unit, Math.max(0, extra)), replace: qtyText(line.unit, available[line.itemId]) })}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Sheet>
+      </>
     );
   }
 
@@ -1041,7 +1104,7 @@ function Roster({ page }: { page: OfferPage }) {
   );
 }
 
-type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form", string>>;
+type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form" | "pending", string>>;
 
 /** What a code takes off so much goods (none under its minimum). */
 const worth = (check: CodeCheck | null, goods: number): number => (!check || goods < check.min ? 0 : check.percent ? Math.floor((goods * check.percent) / 100) : Math.min(check.off, goods));
@@ -1240,7 +1303,6 @@ function Checkout({
   /** how many times sending it has been turned back */
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
-  const key = useRef(newKey());
   const sheet = useRef<HTMLFormElement>(null);
   const set = (change: Partial<Typed>) => {
     const next = { ...form, ...change };
@@ -1251,6 +1313,7 @@ function Checkout({
     if ("how" in change || "pickupId" in change || "ruleId" in change) delete still.where;
     for (const field of ["name", "phone", "address", "code"] as const) if (field in change) delete still[field];
     delete still.form;
+    delete still.pending;
     if (Object.keys(still).length !== Object.keys(problems).length) setProblems(still);
   };
   const [folded, setFolded] = useState(false);
@@ -1318,7 +1381,7 @@ function Checkout({
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}), ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }) };
+    const order: OrderInput = { key: newKey(), name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}), ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1332,6 +1395,7 @@ function Checkout({
       const why = e instanceof ApiFail ? e.code : "failed";
       const detail = e instanceof ApiFail ? e.detail : {};
       setBusy(false);
+      if (!was && why === "inuse") return turnBack({ pending: t("orderPending") });
       if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : page.offer.kind === "store" ? "errPerbuyerDay" : "errPerbuyer"));
       if (why === "closed") return void onClosed();
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
@@ -1559,6 +1623,11 @@ function Checkout({
         <PayHow shop={page.shop} heading={null} />
       </section>
 
+      {problems.pending && (
+        <p class="problem center" role="alert">
+          {problems.pending} <a href={`${BASE}/me#me-orders`}>{t("myOrders")}</a>
+        </p>
+      )}
       {problems.form && (
         <p class="problem center" role="alert">
           {problems.form}

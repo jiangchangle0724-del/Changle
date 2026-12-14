@@ -89,9 +89,12 @@ export function Home() {
       searchGoods(q).then((page) => {
         if (!active) return;
         setFound({ q, page });
-        if (page.goods.length >= 3 || Array.from(q).length < 2) return;
+        if (page.goods.length >= 3 || Array.from(q).length < 2) {
+          setAlso({ terms: [], goods: [] });
+          return;
+        }
         timer = setTimeout(() => {
-          searchAlso(q).then((extra) => active && setAlso(extra), () => undefined);
+          searchAlso(q).then((extra) => active && setAlso(extra), () => active && setAlso({ terms: [], goods: [] }));
         }, 1000);
       }, () => undefined);
     }, SEARCH_WAIT);
@@ -117,13 +120,15 @@ export function Home() {
     <Store key={shop.slug} shop={shop} at={at} isNew={isNew(shop)} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
   );
   // (a kind is offered only where there's something of it)
-  const kinds = SHOP_KINDS.filter((each) => page?.shops.some((shop) => shop.kind === each));
+  const kinds = SHOP_KINDS.filter((each) => page?.shops.some((shop) => shop.kind === each) || (q && found?.q === q && found.page.goods.some(good => good.shop.kind === each)));
   // goods: searching, the server's (until it answers, home's own found the same way); else home's own,
   // from the shops' own goods (by their shop's kind)
   const goods = useMemo(() => {
+    if (q && found?.q === q) return found.page.goods.filter(good => !kind || good.shop.kind === kind);
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
-    const all: SearchPage["goods"] = q && found?.q === q ? found.page.goods : (page?.goods ?? []).map((good) => ({ ...good, store: true }));
-    return all.filter((good) => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || found?.q === q || has(q, good.name, good.shop.name)));
+    return (page?.goods ?? [])
+      .filter(good => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || has(q, good.name, good.shop.name)))
+      .map(good => ({ ...good, store: true }));
   }, [page, kind, q, found]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)
@@ -162,16 +167,25 @@ export function Home() {
     (good) => `${good.offerId}\n${good.name}`,
   );
   const matches = shops.length + offers.length + finds.length;
-  useEffect(() => {
-    if (page && q && found?.q === q) track({ kind: "search", page: "home", q, n: matches });
-  }, [found, !!page]);
   const extra = useMemo(() => {
     if (!also?.terms.length || found?.q !== q) return [];
     const shown = new Set(goods.map(good => `${good.offerId}:${good.id}`));
     return tilesOf(also.goods.filter(good =>
-      !shown.has(`${good.offerId}:${good.id}`) && (!kind || page?.shops.some(shop => shop.slug === good.shop.slug && shop.kind === kind)),
+      !shown.has(`${good.offerId}:${good.id}`) && (!kind || good.shop.kind === kind),
     ), good => `${good.offerId}\n${good.name}`);
   }, [also, found, q, goods, kind, page]);
+  // Wait for the extra tiles, but never count a late answer a second time.
+  const counted = useRef<typeof found>(null);
+  useEffect(() => {
+    if (!page || !q || found?.q !== q || counted.current === found) return;
+    const count = () => {
+      counted.current = found;
+      track({ kind: "search", page: "home", q, n: matches, helped: extra.length });
+    };
+    if (also) return count();
+    const deadline = setTimeout(count, 3000);
+    return () => clearTimeout(deadline);
+  }, [found, !!page, q, also]);
   const nothing = page !== null && !shops.length && !offers.length && !goods.length && !extra.length;
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);

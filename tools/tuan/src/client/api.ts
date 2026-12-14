@@ -10,10 +10,11 @@ import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage, type AiXhs } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
+import { QTY_MAX } from "../engine/money";
 import { OFFER_RE } from "../engine/ids";
 import { SOURCES, type How, type ShopKind, type Source, type Unit } from "../engine/types";
 
@@ -176,6 +177,46 @@ export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug
 
 /** A cart: how much of each item, in thousandths of its unit. */
 export type Cart = Record<string, number>;
+type CartItem = Pick<OfferPage["items"][number], "id" | "left" | "perBuyer" | "least" | "step">;
+
+/** The most of an item this buyer can take: what's left (plus what their own order already holds), the limit per buyer, 99. */
+export function most(item: CartItem, held: number): number {
+  let max = QTY_MAX;
+  if (item.left !== null) max = Math.min(max, item.left + held);
+  if (item.perBuyer !== null) max = Math.min(max, item.perBuyer);
+  return Math.floor(max / item.step) * item.step;
+}
+/** An amount as it can be ordered: whole steps, no more than `most`, and nothing at all under the item's least. */
+export function settle(item: CartItem, qty: number, held: number): number {
+  const fit = Math.min(most(item, held), Math.round(qty / item.step) * item.step);
+  return fit < item.least ? 0 : fit;
+}
+
+export function mergeCart(cart: Cart, added: Cart, items: CartItem[], held = new Map<string, number>()): Cart {
+  const fit: Cart = {};
+  for (const item of items) {
+    const qty = settle(item, (cart[item.id] ?? 0) + (added[item.id] ?? 0), held.get(item.id) ?? 0);
+    if (qty > 0) fit[item.id] = qty;
+  }
+  return fit;
+}
+
+// A one-time handoff to the goods page in this tab. Never put an unconfirmed order in the saved cart.
+export type AgainLines = Pick<OrderPage["order"]["lines"][number], "itemId" | "name" | "price" | "qty" | "unit">[];
+export function previewCart(offerId: string, lines: AgainLines): void {
+  sessionStorage.setItem("tuan.again", JSON.stringify({ offerId, lines }));
+}
+export function takePreview(offerId: string): AgainLines | null {
+  try {
+    const raw = sessionStorage.getItem("tuan.again");
+    sessionStorage.removeItem("tuan.again");
+    const saved = raw && JSON.parse(raw);
+    return saved?.offerId === offerId && Array.isArray(saved.lines) ? saved.lines : null;
+  } catch {
+    return null;
+  }
+}
+
 export const savedCart = (offerId: string): Cart => readJson<Cart>(`tuan.cart.${offerId}`, {});
 /** Every cart on this phone with something in it (a group buy's, a shop's own goods'): its group buy's id, and the cart. */
 export function allCarts(): { offerId: string; cart: Cart }[] {
@@ -449,6 +490,8 @@ export const raiseIssue = (code: string, tail: string, issue: NewIssue): Promise
 /** 我到了: its buyer is at the pickup point, with a line on how to find them ("" for none). */
 export const sayHere = (code: string, tail: string, note: string): Promise<OrderPage> => ask(`/orders/${code}/here`, { method: "POST", body: { note }, tail });
 /** A shop's own page. */
+export const getShopGoods = (slug: string, params: Record<string, string>): Promise<ShopGoods> =>
+  ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`);
 export const getShop = (slug: string): Promise<ShopPage> => ask(`/shops/${slug}`);
 export const getHome = (): Promise<HomePage> => ask("/home");
 /** Goods found by what's typed on home, at the shops shown there. */
@@ -464,7 +507,24 @@ export function rememberSearch(q: string): string[] {
   return kept;
 }
 export const forgetSearches = (): void => forget("tuan.searches");
-export const placeOrder = (offerId: string, order: OrderInput): Promise<OrderPage> => ask(`/offers/${offerId}/orders`, { method: "POST", body: order });
+/** Keep only a digest and the key while the answer is uncertain, across checkout remounts. */
+export async function placeOrder(offerId: string, order: OrderInput): Promise<OrderPage> {
+  const name = `tuan.pending.${offerId}`;
+  const contents = { ...order, key: undefined, name: order.name.trim(), wechat: order.wechat?.trim(), address: order.address?.trim() };
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(contents)));
+  const fingerprint = btoa(String.fromCharCode(...new Uint8Array(digest, 0, 16)));
+  const pending = readJson<Partial<{ key: string; fingerprint: string; at: number }>>(name, {});
+  const now = Date.now();
+  const reuse = pending.fingerprint === fingerprint && typeof pending.key === "string" && /^[A-Za-z0-9_-]{24}$/.test(pending.key)
+    && typeof pending.at === "number" && pending.at <= now && now - pending.at < 30 * 60_000;
+  const key = reuse ? pending.key : order.key;
+  const sent = JSON.stringify({ key, fingerprint, at: reuse ? pending.at : now });
+  write(name, sent);
+  const answer = await ask<OrderPage>(`/offers/${offerId}/orders`, { method: "POST", body: { ...contents, key } });
+  // A late answer mustn't clear a newer checkout's key.
+  if (read(name) === sent) forget(name);
+  return answer;
+}
 /** A code typed at checkout: what it takes off, from how much goods (checked again as the order goes in). */
 export const checkCode = (offerId: string, code: string, phone: string): Promise<CodeCheck> => ask(`/offers/${offerId}/code`, { method: "POST", body: { code, phone } });
 

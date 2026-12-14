@@ -6,13 +6,18 @@
 //   gets what. A pickup line carries the last four digits of the buyer's phone number (such a
 //   list is often posted in the group); a delivery line carries the whole number and the address,
 //   which the driver needs.
-import type { MyOfferPage } from "../../api";
+import type { MyOfferPage as OfferResponse } from "../../api";
 import type { CaseFill } from "../../engine/cases";
 import { dollars } from "../../engine/money";
 import { phoneText, tailOf } from "../../engine/phone";
 import { dueOf, type ItemTotal } from "../../engine/summary";
 import { quantity, weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
 import { t, unitName } from "../i18n";
+
+export type MyOfferPage = OfferResponse<Order>;
+
+export const orderPhone = (order: Order, mask = false): string =>
+  order.how === "pickup" || order.phone.length === 4 ? (mask ? "···· " : "") + tailOf(order.phone) : phoneText(order.phone);
 
 /** "2 袋", "1.5 lb" */
 export const amountOf = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : `${quantity(unit, qty)} ${unitName(unit)}`);
@@ -62,8 +67,8 @@ export function placesText(page: MyOfferPage): string {
   for (const place of page.summary.places) {
     out.push("", `【${t(wayOf(page, place.how, place.id))} · ${place.name}】${t("placeOrders", { n: place.orders })}`, ...place.items.map(totalLine), "");
     for (const order of ordersAt(page, place.how, place.id)) {
-      out.push(`${order.seq}. ${order.name} ${place.how === "pickup" ? tailOf(order.phone) : phoneText(order.phone)}：${order.lines.map(orderLine).join("、")}`);
-      if (place.how === "delivery") out.push(`   ${t("sheetAddress")}：${order.address.replace(/\s*\n\s*/g, " ")}`);
+      out.push(`${order.seq}. ${order.name ? order.name + " " : ""}${orderPhone(order)}：${order.lines.map(orderLine).join("、")}`);
+      if (place.how === "delivery" && order.address) out.push(`   ${t("sheetAddress")}：${order.address.replace(/\s*\n\s*/g, " ")}`);
       if (order.note) out.push(`   ${t("orderNote", { note: order.note.replace(/\s*\n\s*/g, " ") })}`);
     }
   }

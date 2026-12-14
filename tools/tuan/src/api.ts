@@ -8,7 +8,7 @@ import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
-import type { Helper, HelperError, MemberRole, Right } from "./engine/helpers";
+import type { Helper, HelperError, MemberRole, MerchantOrder, Right } from "./engine/helpers";
 import type { OfferError } from "./engine/offer";
 import type { RefusalCode } from "./engine/order";
 import type { ShopError } from "./engine/shop";
@@ -224,7 +224,7 @@ export interface HomePage {
   /** goods from the shops' own (taking orders, shown on home), each with its shop and its group buy's id */
   goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
   /** 限时特价: goods on sale now at the shops shown on home (a group buy's, or a shop's own), the soonest to end first; a group buy's sale ends when it closes, if that's sooner */
-  sales: SearchPage["goods"];
+  sales: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
   now: number;
 }
 
@@ -258,10 +258,16 @@ export interface ShopGood {
   ordered?: number;
 }
 
+export interface ShopGoods {
+  goods: ShopGood[];
+  /** Last item ID, only when another page follows. */
+  next?: string;
+}
+
 export interface ShopPage {
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
-  store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] } | null;
+  store: (ShopGoods & { id: string; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] }) | null;
   /** its group buys (no drafts); the ones taking orders (or about to: `opensAt`, 定时开团) with their first picture and the names of their first goods */
   offers: { id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
@@ -354,12 +360,18 @@ export interface PaymentsPage {
   now: number;
 }
 
+export interface SearchCounts {
+  helped: { q: string; devices: number }[];
+  missing: { q: string; devices: number }[];
+}
+
 export interface GrowthPage {
   aiUses: number | null;
   events: {
     funnel: number[];
     sources: { source: Source; devices: number; orders: number }[];
-    searches: { q: string; searches: number; misses: number }[];
+    /** Rolling 30 days, included just once on the latest period. */
+    searches?: SearchCounts;
     shops: { shop: string; label: string | null; views: number; adds: number; orders: number }[];
   }[];
   growth: Growth;
@@ -535,7 +547,7 @@ export interface ForYouPage {
 
 /** Goods found by what's typed on home (GET /search?q=): taking orders now at the shops shown on home, the best matches first. */
 export interface SearchPage {
-  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
+  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } })[];
   /** more were found than are listed */
   more: boolean;
 }
@@ -850,7 +862,7 @@ export interface PushActed {
 }
 
 /** One group buy with every order in it, cancelled ones too, and the sheets. Only for those who run the shop. */
-export interface MyOfferPage {
+export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   shop: Shop;
   offer: Offer;
   items: Item[];
@@ -858,7 +870,7 @@ export interface MyOfferPage {
   rules: DeliveryRule[];
   /** 满减 and codes */
   deals: Deal[];
-  orders: Order[];
+  orders: T[];
   /** by order code, how many orders its buyer (by phone) had placed at this shop before it, still standing: a buyer coming back (only those with one) */
   repeats: Record<string, number>;
   /** 顾客备注和标签: the shop's word about the numbers in it, by their last ten digits */
@@ -918,7 +930,7 @@ export interface Made {
 /** An order after a merchant's move, as the merchant sees it. */
 export interface Moved {
   changed?: AmountChange;
-  order: Order;
+  order: MerchantOrder;
 }
 
 /** Snapshot checked on the phone. Rows sharing a transfer must move together. */

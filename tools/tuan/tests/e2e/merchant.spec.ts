@@ -2023,7 +2023,7 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   await page.goto(`/tuan/my/s/${slug}`);
   await page.locator("summary").getByText("店员", { exact: true }).click();
   const panel = page.locator(".panel", { has: page.getByRole("heading", { name: "店员", exact: true }) });
-  await expect(panel.locator(".helpers-see")).toHaveText("店员能看到订单上顾客的名字、电话和地址。只加你信得过的人。");
+  await expect(panel.locator(".helpers-see")).toContainText("电话后四位");
   await expect(panel.locator(".helpers li")).toHaveCount(0);
   const add = panel.getByRole("button", { name: "加店员" });
   await expect(add).toBeDisabled();
@@ -2061,11 +2061,11 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   // the group buy's orders: confirming and marking paid are theirs; cancelling, changing the group buy and the export aren't
   await expect(helper.locator(".hero")).toContainText("你是这家店的店员");
   const card = (who: string) => helper.locator(".order", { hasText: who });
-  await expect(card("王阿姨").getByRole("link", { name: "打电话给 王阿姨" })).toHaveText("604-555-0134");
-  await card("王阿姨").getByRole("button", { name: "确认" }).click();
-  await expect(card("王阿姨").locator(".chip").first()).toHaveText("已确认");
-  await card("王阿姨").getByRole("button", { name: "已收款" }).click();
-  await expect(card("王阿姨").getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card("0134").getByRole("link")).toHaveCount(0);
+  await card("0134").getByRole("button", { name: "确认" }).click();
+  await expect(card("0134").locator(".chip").first()).toHaveText("已确认");
+  await card("0134").getByRole("button", { name: "已收款" }).click();
+  await expect(card("0134").getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
   await expect(helper.getByRole("button", { name: "取消订单" })).toHaveCount(0);
   for (const tile of ["改这个团", "再开一团", "导出表格", "现在截单", "货到了"]) await expect(helper.locator(".acts").getByText(tile, { exact: true })).toHaveCount(0);
   await expect(helper.locator(".acts").getByText("复制链接", { exact: true })).toBeVisible();
@@ -2261,6 +2261,94 @@ test.describe("T34 – weighing and payment", () => {
   });
 });
 
+test.describe("T41 helper order details", () => {
+  test("identifies pickups by number and tail and gives the driver the address", async ({ browser, request, browserName }) => {
+    const { id, slug } = await start(request, { rules: [...offerDoc(Date.now() + DAY).rules, { kind: "post", label: "邮寄", fee: 1500 }] });
+    const offer = await offerOf(request, id);
+    const session = browserName === "webkit" ? SESSION.helper2 : SESSION.helper;
+    const email = browserName === "webkit" ? "helper2@example.com" : "helper@example.com";
+    const membership = (action: string) => request.post(`/tuan/api/my/shops/${slug}/helpers`, {
+      headers: as(SESSION.leader), data: { do: action, email, rights: ["handle"] },
+    });
+    for (const tail of ["0104", "0105"]) {
+      await order(request, id, { name: "Test Plum", phone: `604555${tail}` }, [["五常大米", 1000]]);
+    }
+    await order(request, id, { name: "Test Pear", phone: "6045550107" }, [["五常大米", 1000]], {
+      how: "delivery", ruleId: offer.rules.find((rule) => rule.label === "列治文")!.id, address: "8 Test Lane",
+    });
+    await order(request, id, { name: "Test Mail", phone: "6045550106" }, [["五常大米", 1000]], {
+      how: "delivery", ruleId: offer.rules.find((rule) => rule.kind === "post")!.id, address: "9 Fiction St, Victoria BC V8W 1A1",
+    });
+    expect((await membership("add")).ok()).toBe(true);
+    try {
+      const page = await phone(browser, { session });
+      await catchCopies(page);
+      await page.goto(`/tuan/my/t/${id}`);
+      const cards = page.locator(".order");
+      await expect(cards).toHaveCount(4);
+      const hidden = /Test Plum|Test Pear|Test Mail|9 Fiction|604-555-010[456]/;
+      await expect(page.locator("body")).not.toContainText(hidden);
+      const pickup = cards.filter({ hasText: "0104" });
+      await expect(pickup).toContainText("#1");
+      await expect(pickup.locator('a[href^="tel:"]')).toHaveCount(0);
+      await expect(cards.filter({ hasText: "8 Test Lane" })).toContainText("604-555-0107");
+      const find = page.locator('input[name="find"]');
+      for (const term of ["Test Plum", "6045550104", "#1", "0104", "6045550107"]) {
+        await find.fill(term);
+        await expect(cards).toHaveCount(["Test Plum", "6045550104"].includes(term) ? 0 : 1);
+      }
+      for (const tab of ["备货单", "分拣单"]) {
+        await page.getByRole("button", { name: tab }).click();
+        await page.getByRole("button", { name: "复制这张表" }).click();
+        const text = await copied(page);
+        expect(text).toContain(tab);
+        expect(text).not.toMatch(hidden);
+        if (tab === "分拣单") {
+          expect(text).toContain("8 Test Lane");
+          expect(text).toContain("604-555-0107");
+          expect(text).toContain("0106");
+          expect(text).not.toMatch(/undefined|\+0106/);
+        }
+      }
+    } finally {
+      expect((await membership("remove")).ok()).toBe(true);
+    }
+  });
+});
+
+test.describe("T38 shop offers", () => {
+  test("a failed withdrawal stays on and can be retried", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("tuan.orders", JSON.stringify([{ code: "ENZHWY", tail: "0138" }]));
+      const sub = { options: { applicationServerKey: new Uint8Array([1]).buffer }, toJSON: () => ({ endpoint: "https://push.test/t38", keys: { auth: "a", p256dh: "b" } }) };
+      const registration = { pushManager: { getSubscription: async () => sub } };
+      Object.defineProperty(navigator, "userAgent", { value: "Test Android" });
+      Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve(registration), getRegistration: async () => registration, register: async () => registration } });
+      Object.defineProperty(window, "Notification", { value: { permission: "granted", requestPermission: async () => "granted" } });
+      Object.defineProperty(window, "PushManager", { value: {} });
+    });
+    await page.route("**/api/orders/mine", route => route.fulfill({ json: { stamps: [], gifts: [], orders: [{ code: "ENZHWY", shop: { slug: "t38", name: "测试米铺" }, title: "测试", status: "confirmed", how: "pickup", due: 100, pieces: 1, createdAt: Date.now() }] } }));
+    await page.route("**/api/push", route => route.fulfill({ json: { key: "AQ" } }));
+    let tries = 0;
+    await page.route("**/api/orders/ENZHWY/promo", route => {
+      const action = route.request().postDataJSON().do;
+      if (action === "off" && ++tries === 1) return route.abort();
+      return route.fulfill({ json: { on: action === "on" } });
+    });
+    await page.goto("/tuan/me");
+    const toggle = page.getByRole("button", { name: "这家店的优惠" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(page.getByText("还没取消成功，再试一次")).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(tries).toBe(2);
+  });
+});
+
 test.describe("T31 – payment and shop guards", () => {
   test("only a settled transfer starts checked", async ({ browser, request }) => {
     const { id, slug } = await start(request);
@@ -2380,18 +2468,20 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
 
 test("anonymous buyer activity fits the owner's growth page", async ({ browser, request }) => {
   const shop = "rice-house";
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const events = [
       { kind: "view", page: "shop", shop },
       { kind: "view", page: "buy", shop },
-      { kind: "search", page: "home", q: i < 5 ? "桂花糕" : "大米", n: i },
       { kind: "add", page: "buy", shop },
       { kind: "checkout", page: "buy", shop },
       { kind: "order", page: "order", shop },
-    ].slice(0, Math.max(3, 6 - i));
+    ].slice(0, Math.max(2, 5 - i));
+    const search = (q: string, helped: number) => ({ kind: "search", page: "home", q, n: 0, helped });
+    const searches = [search("月芽糯米团", 3), search("云朵梨酥", 0)];
+    if (i < 4) searches.push(search("星雾糖", 0));
     const res = await request.post("/tuan/api/e", {
       headers: { "user-agent": "Safari" },
-      data: { device: "d_" + "abcdef"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events },
+      data: { device: "d_" + "abcde"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events: [...events, ...searches] },
     });
     expect(res.status()).toBe(204);
   }
@@ -2400,9 +2490,12 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   const panels = page.locator("[data-activity]");
   for (const name of ["从看到下单", "从哪来", "大家在搜什么", "最受关注的店"])
     await expect(panels.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(panels).toContainText("没搜到");
-  await expect(panels).toContainText("桂花糕");
-  await expect(panels).not.toContainText("大米");
+  const list = (name: string) => panels.locator("div.stack").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  const helped = list("搜不准");
+  const missing = list("没人卖");
+  await expect(helped.getByRole("listitem")).toHaveText(["月芽糯米团5 台设备"]);
+  await expect(missing.getByRole("listitem")).toHaveText(["云朵梨酥5 台设备"]);
+  await expect(panels).not.toContainText("星雾糖");
   await expect(panels).toContainText(shop);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
