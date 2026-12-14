@@ -351,12 +351,18 @@ export interface PaymentsPage {
   now: number;
 }
 
+export interface SearchCounts {
+  helped: { q: string; devices: number }[];
+  missing: { q: string; devices: number }[];
+}
+
 export interface GrowthPage {
   aiUses: number | null;
   events: {
     funnel: number[];
     sources: { source: Source; devices: number; orders: number }[];
-    searches: { q: string; searches: number; misses: number }[];
+    /** Rolling 30 days, included just once on the latest period. */
+    searches?: SearchCounts;
     shops: { shop: string; label: string | null; views: number; adds: number; orders: number }[];
   }[];
   growth: Growth;
