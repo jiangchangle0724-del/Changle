@@ -1,13 +1,19 @@
 import { env } from "cloudflare:workers";
 import { ensureSchema } from "../src/server/schema";
-import { expireEvents, saveEvents, searchCounts } from "../src/server/store";
+import { eventCounts, growthRowsOf, expireEvents, saveEvents, searchCounts } from "../src/server/store";
 import { describe, expect, it } from "vitest";
 import { growthOf, type GrowthRows } from "../src/engine/growth";
 import { reportOf } from "../src/engine/report";
 import { vancouverTime } from "../src/engine/time";
 
 const now = vancouverTime("2026-01-06", 23);
-const empty: GrowthRows = { days: [], buyers: [], applied: [], opened: [], sold: [], now: { live: 0, listed: 0, sold: 0, waiting: 0 } };
+const empty: GrowthRows = {
+  follow: {
+    week: { start: "2026-01-05", shops: 0, retained: 0, posted: 0, real: 0 },
+    cohorts: [], ownerCreated: 0, repeat: { from: "", through: "", eligible: 0, returned: 0 },
+  },
+  days: [], buyers: [], applied: [], opened: [], sold: [], now: { live: 0, listed: 0, sold: 0, waiting: 0 },
+};
 
 describe("T32 search lists", () => {
   it("counts distinct devices per outcome across 30 days and expires older words", async () => {
@@ -36,6 +42,77 @@ describe("T32 search lists", () => {
   });
 });
 
+describe("T47 · growth from known orders", () => {
+  it("keeps direct adds separate and follows one session and offer in order", async () => {
+    await ensureSchema(env.DB);
+    const send = (device: string, session: string, offer: string, kinds: ("view" | "add" | "checkout" | "order")[]) =>
+      saveEvents(env.DB, now, device, session, "zh", "home", null, kinds.map(kind => ({ kind, page: "buy", offer })));
+    await send("a", "one", "tea", ["add", "view", "checkout", "order"]);
+    await send("a", "two", "tea", ["add"]);
+    await send("a", "one", "rice", ["add"]);
+    for (const page of ["good", "shop"] as const)
+      await saveEvents(env.DB, now, page, "one", "zh", "home", null, [{ kind: "add", page, offer: "tea" }]);
+    const counts = () => eventCounts(env.DB, [{ day: "2025-01-01" }, { day: "2026-01-05" }], now);
+    const [old, current] = await counts();
+    expect(current).toMatchObject({ funnel: [1, 0, 0, 0], directAdds: 2 });
+    expect(old.funnel).toBeNull();
+    const partial = (await eventCounts(env.DB, [{ day: "2025-07-10" }], now))[0];
+    expect(partial).toMatchObject({ funnel: null, directAdds: null, sources: [], shops: [] });
+    await send("b", "one", "tea", ["view", "view", "add", "checkout", "order"]);
+    expect((await counts())[1].funnel).toEqual([2, 1, 1, 1]);
+  });
+
+  it("uses approval and local handover days, with a mature denominator per shop", async () => {
+    await ensureSchema(env.DB);
+    const day = 86_400_000;
+    const start = vancouverTime("2026-11-02", 0);
+    const run = (sql: string, ...args: (string | number | null)[]) => env.DB.prepare(sql).bind(...args).run();
+    for (const id of ["a", "b", "demo", "damituan-test-abcdef12", "recent"]) {
+      const approved = start + (id === "recent" ? 35 : 0) * day;
+      await run("INSERT INTO shops(id,slug,name,status,demo,created_at) VALUES(?1,?1,?1,'live',?2,?3)", id, Number(id === "demo"), start - 5 * day);
+      await run("INSERT INTO applications(shop_id,email,declared,state,sent_at,decided_at) VALUES(?,'','','accepted',?,?)", id, start - 5 * day, approved);
+      await run("INSERT INTO offers(id,shop_id,title,status,created_at,closes_at) VALUES(?1,?1,'','open',?2,?3)", id, approved + (id === "b" ? 8 : 0) * day, start + 60 * day);
+    }
+    await run("INSERT INTO delivery_rules(id,offer_id,pos,label,kind) VALUES('mail','b',0,'','post')");
+    let seq = 0;
+    const order = (shop: string, offset: number, key = "shared", refund = 0, rule: string | null = null, status = "confirmed") =>
+      run(`INSERT INTO orders(code,offer_id,seq,client_key,name,phone,phone_key,how,rule_id,status,goods,refunded,pieces,created_at,updated_at,picked_at)
+        VALUES(?1,?2,?3,?1,'','',?4,?5,?6,?7,100,?8,1,?9,?10,?10)`,
+        "order" + ++seq, shop, seq, key, rule ? "delivery" : "pickup", rule, status, refund, start, start + offset);
+    await order("a", day - 1);
+    await run("INSERT INTO delivery_rules(id,offer_id,pos,label,kind) VALUES('local','a',0,'','area')");
+    await order("a", day, "shared", 20, "local");
+    await order("b", 15 * day);
+    await order("b", 15 * day + 1);
+    await order("a", 34 * day, "late");
+    await order("a", 35 * day, "late");
+    await order("b", 35 * day, "refund", 100);
+    await order("b", 35 * day, "cancel", 0, null, "cancelled");
+    await order("b", 35 * day, "post", 0, "mail");
+    await order("demo", 35 * day);
+    await order("damituan-test-abcdef12", 35 * day);
+    const end = start + 36 * day;
+    const rows = await growthRowsOf(env.DB, start, end);
+    expect(JSON.stringify(rows)).not.toContain("shared");
+    const { follow } = growthOf(rows, "week", end);
+    expect(follow.week).toEqual({ start: "2026-12-07", shops: 1, retained: 1, posted: 1, real: 3 });
+    expect(rows.sources[0].handed).toBe(6);
+    expect(follow.cohorts).toEqual([
+      { week: "2026-11-02", shops: 2, listed: 1, first: 1, second: 1 },
+      { week: "2026-12-07", shops: 1, listed: null, first: null, second: null },
+    ]);
+    expect(follow.repeat).toMatchObject({ eligible: 1, returned: 1 });
+    // The 30th day counts through its last millisecond. The 31st is too late.
+    await order("a", 0, "last");
+    await order("a", 31 * day - 1, "last");
+    await order("a", 0, "expired");
+    await order("a", 31 * day, "expired");
+    const later = start + 46 * day;
+    expect(growthOf(await growthRowsOf(env.DB, start, later), "week", later).follow.repeat)
+      .toMatchObject({ eligible: 4, returned: 2 });
+  });
+});
+
 for (const by of ["week", "month"] as const) {
   describe(by, () => {
     it("fills all twelve periods even with nothing to count", () => {
@@ -51,20 +128,18 @@ for (const by of ["week", "month"] as const) {
         .toEqual(growthOf(empty, by, now));
     });
 
-    it("counts each buyer once per period and overall, and returns on distinct days", () => {
-      const first = vancouverTime("2025-12-31", 23);
+    it("uses the separate period and whole-span buyer totals", () => {
       const growth = growthOf({
+        follow: empty.follow,
         days: [
           { day: "2025-12-31", orders: 1, sales: 100 },
           { day: "2026-01-05", orders: 3, sales: 500 },
           { day: "2026-01-06", orders: 2, sales: 200 },
         ],
         buyers: [
-          { day: "2026-01-05", key: "a", first },
-          { day: "2025-12-31", key: "a", first },
-          { day: "2026-01-06", key: "a", first },
-          { day: "2026-01-05", key: "b", first: vancouverTime("2024-01-01", 0) },
-          { day: "2026-01-06", key: "c", first: now },
+          { day: by === "week" ? "2025-12-29" : "2025-12-01", buyers: 1, newBuyers: 1, again: 0 },
+          { day: by === "week" ? "2026-01-05" : "2026-01-01", buyers: 3, newBuyers: 1, again: 1 },
+          { day: null, buyers: 3, newBuyers: 2, again: 1 },
         ],
         applied: [{ day: "2025-12-31", n: 4 }, { day: "2026-01-05", n: 1 }],
         opened: [{ day: "2025-12-31", n: 2 }, { day: "2026-01-06", n: 1 }],
