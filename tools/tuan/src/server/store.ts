@@ -37,7 +37,7 @@ import { pricedAt, type Sale } from "../engine/sale";
 import type { Before, Taken } from "../engine/order";
 import { NO_PAY, readPayWays } from "../engine/pay";
 import { readPermitKinds } from "../engine/permits";
-import type { NewShop, ShopWords } from "../engine/shop";
+import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
 import { legacyKind, SOURCES, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
 import type { RosterEntry } from "../engine/view";
 
@@ -979,21 +979,49 @@ export async function waitingOffers(db: D1Database, before: number, limit: numbe
 
 // ---------- shops, and who runs them ----------
 
-/** Make a shop, or change the one at this address; the accounts that run it are replaced by the ones given (its helpers stay; one of them given here runs it from now on). */
-export async function saveShop(db: D1Database, shop: NewShop, newId: string, now: number): Promise<void> {
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at, demo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
-         ON CONFLICT (slug) DO UPDATE SET name = excluded.name, kind = excluded.kind, category = excluded.category, about = excluded.about, contact = excluded.contact, pay = excluded.pay, permit = excluded.permit, tagline = excluded.tagline, status = excluded.status, demo = excluded.demo`,
-      )
+/** A slug conflict must not write members to the existing shop. Both writes use the fresh id. */
+export async function saveShop(db: D1Database, shop: NewShop, newId: string, now: number): Promise<boolean> {
+  const [created] = await db.batch([
+    db.prepare(`INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at, demo)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (slug) DO NOTHING`)
       .bind(newId, shop.slug, shop.name, legacyKind(shop.kind), shop.kind, shop.about, shop.contact, shop.pay, shop.permit, shop.tagline, shop.status, now, shop.demo ? 1 : 0),
-    db.prepare("DELETE FROM shop_members WHERE shop_id = (SELECT id FROM shops WHERE slug = ?) AND role = 'full'").bind(shop.slug),
-    // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's)
-    db
-      .prepare("INSERT INTO shop_members (shop_id, email, added_at) SELECT (SELECT id FROM shops WHERE slug = ?1), j.value, ?3 FROM json_each(?2) AS j WHERE true ON CONFLICT (shop_id, email) DO UPDATE SET role = 'full'")
-      .bind(shop.slug, JSON.stringify(shop.members), now),
+    db.prepare(`INSERT INTO shop_members (shop_id, email, added_at)
+      SELECT shops.id, j.value, ? FROM shops, json_each(?) AS j WHERE shops.id = ?`)
+      .bind(now, JSON.stringify(shop.members), newId),
   ]);
+  return created.meta.changes > 0;
+}
+
+export async function updateShop(db: D1Database, shop: ShopPatch, now: number): Promise<boolean> {
+  const fields: string[] = [];
+  const values: (string | number)[] = [];
+  for (const key of ["name", "about", "contact", "pay", "permit", "tagline", "status"] as const) {
+    if (shop[key] !== undefined) {
+      fields.push(`${key} = ?`);
+      values.push(shop[key]);
+    }
+  }
+  if (shop.kind !== undefined) {
+    fields.push("kind = ?", "category = ?");
+    values.push(legacyKind(shop.kind), shop.kind);
+  }
+  if (shop.demo !== undefined) {
+    fields.push("demo = ?");
+    values.push(Number(shop.demo));
+  }
+  const writes = [db.prepare(fields.length
+    ? `UPDATE shops SET ${fields.join(", ")} WHERE slug = ? RETURNING id`
+    : "SELECT id FROM shops WHERE slug = ?").bind(...values, shop.slug)];
+  if (shop.members) {
+    writes.push(
+      db.prepare("DELETE FROM shop_members WHERE shop_id = (SELECT id FROM shops WHERE slug = ?) AND role = 'full'").bind(shop.slug),
+      db.prepare(`INSERT INTO shop_members (shop_id, email, added_at)
+        SELECT shops.id, j.value, ? FROM shops, json_each(?) AS j WHERE shops.slug = ?
+        ON CONFLICT (shop_id, email) DO UPDATE SET role = 'full'`).bind(now, JSON.stringify(shop.members), shop.slug),
+    );
+  }
+  const [changed] = await db.batch(writes);
+  return changed.results.length > 0;
 }
 
 const factsOf = (words: ShopWords) => [JSON.stringify(words.pays ?? NO_PAY), JSON.stringify(words.permits ?? { kinds: [], at: 0 })];

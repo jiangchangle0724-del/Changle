@@ -4599,3 +4599,26 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
     expect((await find(`${long.slice(0, 20)} 10KG`)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg"]);
   });
 });
+
+describe("T31 – owner shop changes", () => {
+  const save = (body: unknown) => post("/admin/shops", body, { session: SESSION.owner });
+  async function paused() {
+    const slug = "guard-" + makeCode(rand, 8, true);
+    const members = ["fixture-a@example.com", "fixture-b@example.com"];
+    expect(said(await save({ slug, name: "样例店", status: "paused", demo: true, kind: "farm", contact: "样例", members }))).toBe("ok");
+    return slug;
+  }
+
+  it("renames a paused demo shop without changing access or other fields", async () => {
+    const slug = await paused();
+    expect(said(await save({ action: "update", slug, name: "新样例店" }))).toBe("ok");
+    const shop = await env.DB.prepare("SELECT id, name, status, demo, category, contact FROM shops WHERE slug = ?").bind(slug).first<{ id: string }>();
+    expect(shop).toMatchObject({ name: "新样例店", status: "paused", demo: 1, category: "farm", contact: "样例" });
+    expect((await membersOf(env.DB, shop!.id, 10)).sort()).toEqual(["fixture-a@example.com", "fixture-b@example.com"]);
+  });
+
+  it("refuses to create over an existing slug", async () => {
+    const slug = await paused();
+    expect((await save({ slug, name: "冲突", members: ["fixture-c@example.com"] })).status).toBe(409);
+  });
+});

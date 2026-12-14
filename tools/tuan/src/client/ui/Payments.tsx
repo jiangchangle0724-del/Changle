@@ -357,6 +357,7 @@ function whyOf(match: Match, notice: Notice, order: PayOrder | undefined): strin
     case "sure":
       return t("reconSure") + together;
     case "look":
+      if (match.why === "unconfirmed") return t("reconUnconfirmed") + together;
       return (
         (match.why === "amount" && order && notice.amount !== null
           ? t("reconLookAmount", { got: money(notice.amount), due: money(order.due) })

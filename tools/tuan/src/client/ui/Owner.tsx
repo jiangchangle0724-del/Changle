@@ -60,6 +60,15 @@ function SaidLine({ said }: { said: Said }) {
 
 export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => void }) {
   const [shop, setShop] = useState({ slug: "", name: "", kind: "leader", about: "", contact: "", pay: "", members: home.me.email });
+  const [editing, setEditing] = useState(false);
+  const [fields, setFields] = useState<Set<string>>(new Set());
+  const [retrySlug, setRetrySlug] = useState("");
+  const labels = {
+    name: t("ownerName"), kind: t("ownerKind"), about: t("ownerAbout"),
+    contact: t("ownerContact"), pay: t("ownerPay"), members: t("ownerReplaceMembers"),
+  };
+  const changes = (Object.keys(labels) as (keyof typeof labels)[]).filter(key => fields.has(key));
+  const canSave = !!shop.slug.trim() && (editing ? changes.length > 0 : !!shop.name.trim());
   const [shopSaid, setShopSaid] = useState<Said | null>(null);
   const [slug, setSlug] = useState(home.shops[0]?.slug ?? "");
   const [closes, setCloses] = useState(() => `${toField(Date.now() + 7 * 86_400_000).slice(0, 11)}20:00`);
@@ -70,10 +79,20 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
   const [fileSaid, setFileSaid] = useState<{ said: Said[]; both: boolean } | null>(null);
 
   /** Save the shop as the form has it. */
-  async function keepShop(): Promise<Said> {
+  async function keepShop(): Promise<Said | null> {
+    const data = { ...shop, slug: shop.slug.trim(), members: shop.members.split(/[\s,;]+/).filter(Boolean) };
+    const patch = Object.fromEntries(changes.map(key => [key, data[key]]));
+    if (editing) {
+      const summary = changes.map(key => {
+        const value = key === "members" ? data.members.join(", ") : data[key].trim();
+        return labels[key] + " → " + (value || t("ownerClear"));
+      });
+      if (!window.confirm([t("ownerConfirm", { slug: data.slug }), ...summary].join("\n"))) return null;
+    }
     setBusy(true);
     try {
-      const made = await saveShop({ ...shop, slug: shop.slug.trim(), members: shop.members.split(/[\s,;]+/).filter(Boolean) });
+      const made = await saveShop(editing ? { action: "update", slug: data.slug, ...patch } : data);
+      setFields(new Set());
       setSlug(made.id);
       onChange();
       return { ok: true, text: t("ownerSaved"), slug: made.id };
@@ -107,8 +126,13 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
 
   /** The file's one button: the shop, then the group buy in it. Said where the button is; it goes once both went in. */
   async function both(): Promise<void> {
-    const kept = await keepShop();
+    // If only the offer failed, retry it without writing the shop a second time.
+    const kept = retrySlug && retrySlug === shop.slug.trim() && !editing
+      ? { ok: true, text: t("ownerSaved"), slug: retrySlug }
+      : await keepShop();
+    if (!kept) return;
     const started = kept.slug ? await start(kept.slug) : null;
+    setRetrySlug(kept.slug && !started?.ok ? kept.slug : "");
     setFileSaid({ said: started ? [kept, started] : [kept], both: !started?.ok });
   }
 
@@ -131,6 +155,8 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     if (!whole) return bad(t("ownerBadJson"));
     const offer = record(whole.offer) ?? whole;
     const from = record(whole.shop);
+    setEditing(false);
+    setFields(new Set());
     if (from) setShop({ slug: text(from.slug), name: text(from.name), kind: text(from.kind) || "leader", about: text(from.about), contact: text(from.contact), pay: text(from.pay), members: Array.isArray(from.members) ? from.members.map(text).join("\n") : home.me.email });
     setDoc(JSON.stringify(offer));
     // when the file says when it closes, the field says so too: the field is what's sent
@@ -152,8 +178,8 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         </label>
         {fileSaid?.said.map((said) => <SaidLine key={said.text} said={said} />)}
         {fileSaid?.both && (
-          <button type="button" class="btn btn-primary" disabled={busy || !shop.slug.trim() || !shop.name.trim() || !doc.trim()} onClick={() => void both()}>
-            {t("ownerBoth")}
+          <button type="button" class="btn btn-primary" disabled={busy || !canSave || !doc.trim()} onClick={() => void both()}>
+            {t(editing ? "ownerEditBoth" : retrySlug && retrySlug === shop.slug.trim() ? "ownerRetry" : "ownerBoth")}
           </button>
         )}
       </div>
@@ -167,17 +193,39 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
       >
         <h3 class="field-label">{t("ownerShopTitle")}</h3>
         <p class="hint">{t("ownerNote")}</p>
+        <label>
+          <input type="checkbox" name="editShop" checked={editing} onChange={event => {
+            setEditing(event.currentTarget.checked);
+            setFields(new Set());
+            setShopSaid(null);
+          }} />
+          {t("ownerEdit")}
+        </label>
+        {editing && <fieldset class="stack">
+          <legend>{t("ownerFields")}</legend>
+          {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
+            <label key={key}>
+              <input type="checkbox" name={`change-${key}`} checked={fields.has(key)} onChange={event => {
+                const next = new Set(fields);
+                if (event.currentTarget.checked) next.add(key);
+                else next.delete(key);
+                setFields(next);
+              }} />
+              {labels[key]}
+            </label>
+          ))}
+        </fieldset>}
         <label class="field">
           <span class="field-label">{t("ownerSlug")}</span>
-          <input type="text" name="slug" maxLength={32} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => setShop({ ...shop, slug: event.currentTarget.value })} />
+          <input type="text" name="slug" maxLength={32} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => { setFields(new Set()); setShop({ ...shop, slug: event.currentTarget.value }); }} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerName")}</span>
-          <input type="text" name="shopname" maxLength={40} autocomplete="off" value={shop.name} onInput={(event) => setShop({ ...shop, name: event.currentTarget.value })} />
+          <input type="text" name="shopname" maxLength={40} autocomplete="off" disabled={editing && !fields.has("name")} value={shop.name} onInput={(event) => setShop({ ...shop, name: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerKind")}</span>
-          <select name="kind" value={shop.kind} onChange={(event) => setShop({ ...shop, kind: event.currentTarget.value })}>
+          <select name="kind" disabled={editing && !fields.has("kind")} value={shop.kind} onChange={(event) => setShop({ ...shop, kind: event.currentTarget.value })}>
             {SHOP_KINDS.map((each) => (
               <option key={each} value={each}>
                 {kindWord(each)}
@@ -187,22 +235,22 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         </label>
         <label class="field">
           <span class="field-label">{t("ownerAbout")}</span>
-          <textarea name="about" rows={2} maxLength={600} value={shop.about} onInput={(event) => setShop({ ...shop, about: event.currentTarget.value })} />
+          <textarea name="about" rows={2} maxLength={600} disabled={editing && !fields.has("about")} value={shop.about} onInput={(event) => setShop({ ...shop, about: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerContact")}</span>
-          <textarea name="contact" rows={2} maxLength={300} value={shop.contact} onInput={(event) => setShop({ ...shop, contact: event.currentTarget.value })} />
+          <textarea name="contact" rows={2} maxLength={300} disabled={editing && !fields.has("contact")} value={shop.contact} onInput={(event) => setShop({ ...shop, contact: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerPay")}</span>
-          <textarea name="pay" rows={2} maxLength={600} value={shop.pay} onInput={(event) => setShop({ ...shop, pay: event.currentTarget.value })} />
+          <textarea name="pay" rows={2} maxLength={600} disabled={editing && !fields.has("pay")} value={shop.pay} onInput={(event) => setShop({ ...shop, pay: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerMembers")}</span>
-          <textarea name="members" rows={2} maxLength={800} autocapitalize="off" spellcheck={false} value={shop.members} onInput={(event) => setShop({ ...shop, members: event.currentTarget.value })} />
+          <textarea name="members" rows={2} maxLength={800} autocapitalize="off" spellcheck={false} disabled={editing && !fields.has("members")} value={shop.members} onInput={(event) => setShop({ ...shop, members: event.currentTarget.value })} />
         </label>
         {shopSaid && <SaidLine said={shopSaid} />}
-        <button type="submit" class="btn btn-quiet" disabled={busy || !shop.slug.trim() || !shop.name.trim()}>
+        <button type="submit" class="btn btn-quiet" disabled={busy || !canSave}>
           {t("ownerSave")}
         </button>
       </form>

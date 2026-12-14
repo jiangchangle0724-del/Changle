@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   amountOn, matchNotices, nameAlike, readNotices, NOTICES_MAX, PASTE_MAX,
   type Notice, type OpenOrder,
@@ -349,4 +349,31 @@ it.each(["Bob sent you $45", "Alice sent you $80"])("splits on a single conflict
 
 it("starts another email after the payment sentence and its body", () => {
   expect(readNotices("Alice sent you $45\nMessage: P3N8WD\nHi Steve,\n$45", known)).toHaveLength(2);
+});
+
+describe("T31 – only settled incoming payments", () => {
+  const matches = (line: string) => matchNotices(readNotices(line, known), [unpaid]);
+  it.each([
+    "TD E-TRANSFER SENT", "RBC INTERAC E-TRANSFER PENDING", "Your funds await!",
+    "CIBC Transfer cancelled", "BMO transfer declined", "Deposit reversed", "Deposit refunded",
+    "Virement Interac envoyé", "Fonds en attente", "Virement annulé", "Virement refusé",
+    "Dépôt contrepassé", "Dépôt remboursé", "转账已转出", "等待收款", "转账已取消",
+    "转账被拒绝", "入账已冲正", "到账后已退款", "Interac", "Virement", "交易",
+  ])("leaves %s for review", wording => {
+    expect(matches(wording + " $45.00 P3N8WD")).toMatchObject([{ kind: "look" }]);
+  });
+
+  it.each([
+    "INTERAC e-Transfer: Funds deposited!", "TD E-TRANSFER RECEIVED",
+    "Virement Interac déposé", "Les fonds ont été déposés automatiquement",
+    "电子转账已到账", "转账已存入您的账户",
+  ])("recognises %s", wording => {
+    expect(matches(wording + " $45.00 P3N8WD")).toMatchObject([{ kind: "sure" }]);
+    expect(matches(wording + " $45.00")).toMatchObject([{ kind: "look" }]);
+  });
+
+  it.each(["Debit,Credit", "Débit,Crédit", "支出,收入"])("checks the column in %s", columns => {
+    expect(matches("Date,Description," + columns + "\n2026-01-01,Deposit P3N8WD,45.00,")).toMatchObject([{ kind: "look" }]);
+    expect(matches("Date,Description," + columns + "\n2026-01-01,Interac P3N8WD,,45.00")).toMatchObject([{ kind: "sure" }]);
+  });
 });

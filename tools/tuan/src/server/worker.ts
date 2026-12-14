@@ -151,6 +151,7 @@ import {
   runsOrAsked,
   saveEdit,
   saveShop,
+  updateShop,
   saveShopLook,
   saveShopWords,
   sawOwner,
@@ -1822,9 +1823,18 @@ async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: nu
 // ---------- the site's owner ----------
 
 async function makeShop(req: Request, db: D1Database, now: number): Promise<Response> {
-  const read = readShop(await body(req, ORDER_BODY_MAX));
+  const raw = await body(req, ORDER_BODY_MAX);
+  const action = raw && typeof raw === "object" && "action" in raw ? raw.action : "create";
+  if (action === "update") {
+    const read = readShop(raw, true);
+    if (!read.ok) return refuse(read.error);
+    if (!await updateShop(db, read.shop, now)) return refuse("notfound");
+    return json({ id: read.shop.slug } satisfies Made);
+  }
+  if (action !== "create") return refuse("bad");
+  const read = readShop(raw);
   if (!read.ok) return refuse(read.error);
-  await saveShop(db, read.shop, `s${makeCode(rand, 10, true)}`, now);
+  if (!await saveShop(db, read.shop, `s${makeCode(rand, 10, true)}`, now)) return refuse("taken");
   return json({ id: read.shop.slug } satisfies Made);
 }
 

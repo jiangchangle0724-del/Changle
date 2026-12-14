@@ -2326,3 +2326,47 @@ test("AI 写小红书: no button when the merchant home has AI off", async ({ br
   await expect(sheet.getByRole("textbox", { name: /标题/ })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "AI 写一篇" })).toHaveCount(0);
 });
+
+test.describe("T31 – payment and shop guards", () => {
+  test("only a settled transfer starts checked", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0123" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    for (const wording of ["E-TRANSFER SENT", "Your funds await!", "交易", "Funds deposited!"]) {
+      await page.locator('[name="paste"]').fill(`${wording} $38.00 ${sample.code}`);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await expect(page.locator(".pay-row input")).toBeChecked({ checked: wording === "Funds deposited!" });
+    }
+  });
+
+  test("preview and cancel a rename, then send only that field once", async ({ browser, request }) => {
+    const { slug } = await shopOnly(request);
+    const page = await phone(browser, { session: SESSION.owner });
+    await page.goto("/tuan/my");
+    const sent: unknown[] = [];
+    page.on("request", req => {
+      if (req.url().endsWith("/api/admin/shops")) sent.push(req.postDataJSON());
+    });
+    await page.locator('[name="editShop"]').check();
+    await page.locator('[name="slug"]').fill(slug);
+    await page.locator('[name="change-name"]').check();
+    await page.locator('[name="shopname"]').fill("样例新店");
+    const save = page.getByRole("button", { name: "保存店铺" });
+    const prompts: string[] = [];
+    page.on("dialog", async dialog => {
+      prompts.push(dialog.message());
+      if (prompts.length === 1) await dialog.dismiss();
+      else await dialog.accept();
+    });
+    await save.click();
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain(slug);
+    expect(prompts[0]).toContain("样例新店");
+    expect(sent).toEqual([]);
+    await save.click();
+    await expect(page.getByText("店铺保存好了。")).toBeVisible();
+    expect(prompts).toHaveLength(2);
+    expect(sent).toEqual([{ action: "update", slug, name: "样例新店" }]);
+  });
+});
