@@ -601,6 +601,7 @@ const STRINGS = {
   meNotifyLine: { zh: "订单有变化时，手机锁着也通知你", en: "Hear when an order moves, phone locked or not" },
   pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。", en: "Done: you'll hear of new orders, even with the phone locked." },
   pushOnOpens: { zh: "好了：一开团就通知你，手机锁着也会。", en: "Done: you'll hear the moment it opens, even with the phone locked." },
+  promoTitle: { zh: "店券和邀请奖励通知", en: "Coupon and referral alerts" },
   promoLabel: { zh: "这家店的优惠", en: "This shop's offers" },
   promoRetry: { zh: "（重试查询）", en: " (retry status)" },
   pushOnPromo: { zh: "已开启这家店的优惠通知。", en: "This shop's offer alerts are on." },

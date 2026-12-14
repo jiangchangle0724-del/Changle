@@ -171,12 +171,6 @@ export function Me() {
                 <PushToggle where={{ kind: "mine", orders: (cards ?? []).filter((card) => stageOf(card) === "going").flatMap((card) => mine.filter((one) => one.code === card.code).map(({ code, tail }) => ({ code, tail }))) }} label={t("meNotify")} say={setToast} />
               </div>
             )}
-            {pushCan() !== "no" && [...promos.values()].map(({ code, tail, name }) => (
-              <div key={code} class="me-notify">
-                <p class="me-notify-line">{name} · ••••{tail}</p>
-                <PushToggle where={{ kind: "promo", code, tail }} label={t("promoLabel")} say={setToast} />
-              </div>
-            ))}
             <div class="tabs" role="group" aria-label={t("myOrders")}>
               {(["all", "going", "review"] as const).map((one) => (
                 <button key={one} type="button" class="tab" aria-pressed={filter === one} onClick={() => setFilter(one)}>
@@ -215,6 +209,18 @@ export function Me() {
           </>
         )}
       </section>
+
+      {pushCan() !== "no" && promos.size > 0 && (
+        <section class="home-block" aria-labelledby="me-promos">
+          <h2 class="home-title" id="me-promos">{t("promoTitle")}</h2>
+          {[...promos.values()].map(({ code, tail, name }) => (
+            <div key={code} class="me-notify" role="group" aria-label={`${name} · ••••${tail}`}>
+              <p class="me-notify-line">{name} · ••••{tail}</p>
+              <PushToggle where={{ kind: "promo", code, tail }} label={t("promoLabel")} say={setToast} />
+            </div>
+          ))}
+        </section>
+      )}
 
       {cardsShown.length > 0 && (
         <section class="home-block" aria-labelledby="me-stamps">
