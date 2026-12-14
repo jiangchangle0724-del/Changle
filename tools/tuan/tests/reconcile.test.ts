@@ -97,15 +97,15 @@ const orders: OpenOrder[] = [
 ];
 
 const payments: Notice[] = [
-  { amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
+  { deposited: true, amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
   { amount: 4000, name: "DAVID CHEN", codes: ["P3N8WD"], memo: "", ref: "" },
   { amount: null, name: "", codes: ["9X3E5R"], memo: "", ref: "" },
   { amount: 14850, name: "Sarah Jenkins", codes: [], memo: "", ref: "" },
   { amount: 2000, name: "TOM LEE", codes: [], memo: "", ref: "" },
   { amount: 6000, name: "WEN", codes: ["D5F9GH"], memo: "", ref: "" },
   { amount: 3000, name: "", codes: ["E3S7MN"], memo: "", ref: "" },
-  { amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
-  { amount: 4000, name: "MIA", codes: ["F2A6PQ", "G9C3RS"], memo: "", ref: "" },
+  { deposited: true, amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
+  { deposited: true, amount: 4000, name: "MIA", codes: ["F2A6PQ", "G9C3RS"], memo: "", ref: "" },
   { amount: 132050, name: "", codes: [], memo: "", ref: "" },
   { amount: 9999, name: "X", codes: [], memo: "", ref: "" },
   { amount: null, name: "MARCUS VANCE", codes: [], memo: "", ref: "" },
@@ -283,7 +283,7 @@ Interac e-Transfer <notify@payments.interac.ca>
 3:05 PM (2 hours ago)
 to me
 Hi STEVE,
-WANG LI sent you $45.00 (CAD).
+WANG LI sent you $45.00 (CAD). Funds deposited automatically.
 Message: P3N8WD
 Reference Number: CA1MPq9Rt8Wz`;
 
@@ -331,7 +331,7 @@ it.each(["paid", "cancelled"] as const)("requires review alongside a %s order", 
 });
 
 it("requires review alongside a claimed order and still claims the other order", () => {
-  const rows = readNotices("$45.00 P3N8WD\n" + mixed + "\n$45 9X3E5R", known);
+  const rows = readNotices("E-TRANSFER RECEIVED $45.00 P3N8WD\nE-TRANSFER RECEIVED " + mixed + "\n$45 9X3E5R", known);
   expect(matchNotices(rows, [unpaid, second])).toMatchObject([
     { kind: "sure" }, { kind: "twice" }, review, { kind: "twice" },
   ]);

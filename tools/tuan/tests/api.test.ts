@@ -421,7 +421,7 @@ describe("opening and closing", () => {
 
   it("shows a shop that isn't taking orders as paused", async () => {
     const at = await start();
-    await post("/admin/shops", { slug: at.slug, name: "大米团（测试）", status: "paused", members: ["leader@example.com"] }, { session: SESSION.owner });
+    await post("/admin/shops", { action: "update", slug: at.slug, name: "大米团（测试）", status: "paused", members: ["leader@example.com"] }, { session: SESSION.owner });
     expect((await page(at)).offer.state).toBe("paused");
     expect(said(await place(at, [["五常大米", 1000]]))).toBe("409 closed");
   });
@@ -2467,7 +2467,7 @@ describe("who may do what", () => {
 
   it("lets only the site's owner set shops up, and a change of hands takes the old hands off", async () => {
     const at = await start();
-    const shop = { slug: at.slug, name: "大米团（换人）", members: ["visitor@example.com"] };
+    const shop = { action: "update", slug: at.slug, name: "大米团（换人）", members: ["visitor@example.com"] };
     expect(said(await post("/admin/shops", shop))).toBe("401 signin");
     expect(said(await post("/admin/shops", shop, { session: SESSION.leader }))).toBe("403 forbidden");
     expect(said(await post("/admin/shops", { ...shop, slug: "Not A Slug" }, { session: SESSION.owner }))).toBe("400 slug");
@@ -3117,7 +3117,7 @@ describe("telling the merchant by mail", () => {
 
   it("mails the first two accounts that run the shop", async () => {
     const at = await start();
-    await post("/admin/shops", { slug: at.slug, name: "大米团（测试）", members: ["visitor@example.com", "leader@example.com", "owner@example.com"] }, { session: SESSION.owner });
+    await post("/admin/shops", { action: "update", slug: at.slug, name: "大米团（测试）", members: ["visitor@example.com", "leader@example.com", "owner@example.com"] }, { session: SESSION.owner });
     await mails();
     await place(at, [["五常大米", 1000]]);
     expect((await mails()).map((m) => m.to)).toEqual(["visitor@example.com", "leader@example.com"]);
@@ -3164,7 +3164,7 @@ describe("telling the merchant by mail", () => {
 
   it("doesn't keep trying a shop whose accounts the door doesn't mail", async () => {
     const at = await start();
-    await post("/admin/shops", { slug: at.slug, name: "大米团（测试）", members: ["someone-else@example.com"] }, { session: SESSION.owner });
+    await post("/admin/shops", { action: "update", slug: at.slug, name: "大米团（测试）", members: ["someone-else@example.com"] }, { session: SESSION.owner });
     await mails();
     await place(at, [["五常大米", 1000]]);
     expect(await mails()).toEqual([]);
@@ -4240,7 +4240,7 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(said(await helpers(at, "remove", "leader@example.com"))).toBe("404 notfound");
     expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).status).toBe(200);
     // the site's owner saving the shop again leaves its helpers; one of them listed there runs it from then on
-    const again = { slug: at.slug, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com", "h1@example.com"] };
+    const again = { action: "update", slug: at.slug, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com", "h1@example.com"] };
     expect(said(await post("/admin/shops", again, { session: SESSION.owner }))).toBe("ok");
     const after = (await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers?.map((one) => one.email);
     expect(after).toContain(HELPER);

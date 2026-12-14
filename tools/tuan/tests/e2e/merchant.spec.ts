@@ -273,7 +273,7 @@ test("收款对账: editing or clearing the paste cancels the pending ring", asy
   });
   await page.clock.pauseAt(new Date(Date.now() + 60_000));
   for (const action of ["edit", "clear", "keep"]) {
-    await paste.fill(`$38.00 ${lin.code}`);
+    await paste.fill(`E-TRANSFER RECEIVED $38.00 ${lin.code}`);
     await page.getByRole("button", { name: "对一对" }).click();
     await expect(page.locator(".pay-row input")).toBeChecked();
     if (action === "edit") await paste.fill("changed");
@@ -289,7 +289,7 @@ test("收款对账: a buyer increasing the order after matching leaves it unpaid
   const { order: lin, point } = await order(request, id, who, [["五常大米", 1000]]);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/s/${slug}/pay`);
-  await page.locator('[name="paste"]').fill(`$38.00 ${lin.code}`);
+  await page.locator('[name="paste"]').fill(`E-TRANSFER RECEIVED $38.00 ${lin.code}`);
   await page.getByRole("button", { name: "对一对" }).click();
   await expect(page.locator(".pay-row input")).toBeChecked();
   const url = `/tuan/api/orders/${lin.code}`;
@@ -2399,5 +2399,22 @@ test.describe("T31 – payment and shop guards", () => {
       expect(Number(await page.locator("body").getAttribute("data-notes"))).toBe(count * 3);
     }
     await expect(page.locator(".pay-row").last().locator("input")).toBeChecked();
+  });
+
+  test("a code and amount alone offer an unchecked candidate for manual selection", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0125" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    await page.locator('[name="paste"]').fill(`${sample.code} $38.00`);
+    await page.getByRole("button", { name: "对一对" }).click();
+    const candidate = page.locator(".pay-row-look").getByRole("checkbox");
+    await expect(candidate).toBeVisible();
+    await expect(candidate).not.toBeChecked();
+    await expect(page.locator(".pay-counts .chip-good")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
+    await candidate.check();
+    await expect(candidate).toBeChecked();
+    await expect(page.getByRole("button", { name: "标记已收款（1 单）" })).toBeEnabled();
   });
 });
