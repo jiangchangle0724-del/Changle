@@ -94,7 +94,7 @@ import { merchantRoute } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
-import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
+import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
@@ -118,7 +118,7 @@ import { describeItem, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
 import type { AiXhs } from "../api";
-import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
+import { copiesOf, photoId, photoKey, issuePhotoKey, serveIssuePhoto, servePhoto } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
@@ -197,6 +197,9 @@ import {
   markReviewsNoticed,
   knownPhotos,
   noteReviewPhoto,
+  noteIssuePhoto,
+  sentForIssue,
+  promoChoice,
   sentForReview,
   setShopListed,
   setShopSummary,
@@ -366,6 +369,32 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
   return data ? json(data) : refuse("notfound");
 }
 
+/** Use the merchant's order, with one extra row to tell whether to send a cursor.
+ * Shop search keeps the same width and case folding as the input (SQLite lower is ASCII only). */
+async function catalogPage(db: D1Database, id: string, now: number, after = "", q = "") {
+  const rows = await goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after);
+  const matches = q ? rows.filter(g => `${g.name} ${g.variant} ${g.section}`.normalize("NFKC").toLowerCase().includes(q)) : rows;
+  const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX));
+  const next = matches.length > STORE_GOODS_MAX ? goods[goods.length - 1].id : undefined;
+  return { goods: goods.map(({ offerId, ...good }) => good), next };
+}
+
+async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number) {
+  const after = url.searchParams.get("after") ?? "";
+  const ids = url.searchParams.get("ids")?.split(",");
+  if ((after && !ITEM_RE.test(after)) || (ids && (ids.length > ITEMS_MAX || ids.some(id => !ITEM_RE.test(id))))) return refuse("bad");
+  const shop = await shopBySlug(db, slug);
+  if (!shop || shop.status === "pending") return refuse("notfound");
+  const own = await storeOf(db, shop.id);
+  if (!own || own.status !== "open") return refuse("notfound");
+  if (ids) {
+    const rows = await goodsOf(db, [own.id], ids.length, now, "", ids);
+    return json({ goods: rows.map(({ offerId, ...good }) => good) });
+  }
+  const q = (url.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
+  return json(await catalogPage(db, own.id, now, after, q));
+}
+
 /** A shop's page, or null when there's none to show (also sent inside the page itself: `boot` in `shell`). */
 async function shopData(db: D1Database, slug: string, now: number): Promise<ShopPage | null> {
   const shop = await shopBySlug(db, slug);
@@ -380,10 +409,9 @@ async function shopData(db: D1Database, slug: string, now: number): Promise<Shop
   let store: ShopPage["store"] = null;
   if (own && own.status === "open") {
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
-    const [found, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX, now), storeWays(db, own.id)]);
-    const goods = await withSold(db, found);
+    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, own.id, now), storeWays(db, own.id)]);
     const hot = hotRanks(goods, ways.orders);
-    store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
+    store = { id: own.id, next, goods: goods.map(good => ({ ...good, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
   }
   // 回头客: the share of its buyers that came back, once it has enough of them
   const { buyers, again } = await repeatOf(db, shop.id);
@@ -1053,10 +1081,17 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number, fo
   if (forIssue ? await orderIssue(db, found.order.code) : await orderReview(db, code)) return refuse(forIssue ? "issued" : "reviewed");
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
-  const id = await photoId(copies.large);
+  const id = forIssue ? crypto.randomUUID().replaceAll("-", "") : await photoId(copies.large);
   const gate = `${forIssue ? "iphoto" : "rphoto"}:${found.order.code}`;
   if ((await used(db, gate, now)) >= REVIEW_PHOTOS_PER_ORDER || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
   await bump(db, gate, now);
+  if (forIssue) {
+    await env.PHOTOS.put(issuePhotoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
+    await env.PHOTOS.put(issuePhotoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
+    await noteIssuePhoto(db, found.order.code, id, now);
+    await bump(db, PHOTOS_ALL, now);
+    return json({ id } satisfies Made, 201);
+  }
   if (!(await hasPhoto(db, id))) {
     await env.PHOTOS.put(photoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
     await env.PHOTOS.put(photoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
@@ -1066,6 +1101,37 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number, fo
   await noteReviewPhoto(db, found.order.code, id, now);
   return json({ id } satisfies Made, 201);
 }
+
+async function issuePicture(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, id: string, small: boolean, now: number): Promise<Response> {
+  const db = env.DB;
+  if (!PHOTO_RE.test(id) || !ORDER_RE.test(code)) return refuse("notfound");
+  if (req.headers.has(TAIL_HEADER)) {
+    const found = await findMine(req, db, code, now);
+    if (found instanceof Response) return found;
+  } else {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    const order = await orderByCode(db, code);
+    const book = order && await loadBook(db, order.offerId);
+    if (!book) return refuse("notfound");
+    const member = await memberRole(db, book.shop.id, who.email);
+    if (!member || !can(member.rights, "handle")) return refuse("forbidden");
+  }
+  const issue = await orderIssue(db, code);
+  if (!issue?.photos.includes(id)) return refuse("notfound");
+  return serveIssuePhoto(env, id, small, !(await sentForIssue(db, code, [id])));
+}
+
+async function promoPush(req: Request, env: Env, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env.DB, code, now);
+  if (found instanceof Response) return found;
+  const input = await body(req, PUSH_BODY_MAX);
+  const sub = readSub(input?.sub, testHostOf(env));
+  if (!input || !sub || (input.do !== "on" && input.do !== "off" && input.do !== "check")) return refuse("bad");
+  const on = await promoChoice(env.DB, found.book.shop.id, phoneKey(found.order.phone), sub, readLang(input.lang), input.do, now);
+  return json({ on } satisfies PushState);
+}
+
 /** Pictures one order's review may send in a day: three, and a few more tries. */
 const REVIEW_PHOTOS_PER_ORDER = 10;
 
@@ -1085,7 +1151,7 @@ async function issueMine(req: Request, env: Env, ctx: ExecutionContext | undefin
   const issue = readIssue(input, found.order);
   if (issue === "bad") return refuse("bad");
   // (its pictures: ones its buyer sent from its order's page first)
-  if (!(await sentForReview(db, found.order.code, issue.photos))) return refuse("photo");
+  if (!(await sentForIssue(db, found.order.code, issue.photos))) return refuse("photo");
   if (!(await addIssue(db, found.order, found.book.shop.id, issue, now))) return refuse("issued");
   await stepped(db, found.order.code, "issue", null, now, issue.kind);
   await afterwards(ctx, tellIssue(env, found.book, found.order, issue, now));
@@ -2113,6 +2179,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "coupons" && b === "look" && post) return seeCoupons(req, db, now);
   if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);
+  if (n === 3 && a === "shops" && SLUG_RE.test(b) && c === "goods" && get) return seeShopGoods(db, b, url, now);
   if (n === 2 && a === "shops" && b === "push" && post) return shopsPush(req, env, now);
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
@@ -2142,6 +2209,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
     if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
+    if (n === 3 && c === "promo" && post) return promoPush(req, env, b, now);
+    if (get && c === "issue" && d === "photos" && (n === 5 || (n === 6 && parts[5] === "s"))) return issuePicture(req, env, ctx, b, parts[4], n === 6, now);
     if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }

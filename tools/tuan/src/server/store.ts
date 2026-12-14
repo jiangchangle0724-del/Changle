@@ -1,3 +1,4 @@
+import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import type { GrowthPage } from "../api";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
@@ -599,6 +600,17 @@ export async function addIssue(db: D1Database, order: Order, shopId: string, iss
   return done.meta.changes === 1;
 }
 
+export async function noteIssuePhoto(db: D1Database, code: string, id: string, now: number): Promise<void> {
+  await db.prepare("INSERT INTO issue_uploads (order_code, photo_id, created_at) VALUES (?, ?, ?)").bind(code, id, now).run();
+}
+
+export async function sentForIssue(db: D1Database, code: string, ids: readonly string[]): Promise<boolean> {
+  if (!ids.length) return true;
+  const count = await db.prepare(`SELECT COUNT(*) AS n FROM issue_uploads WHERE order_code = ? AND photo_id IN (${ids.map(() => "?").join(", ")})`)
+    .bind(code, ...ids).first<number>("n");
+  return count === ids.length;
+}
+
 /** An order's problem with what its shop answered, or null when it has none. */
 export async function orderIssue(db: D1Database, code: string): Promise<Issue | null> {
   const row = await db.prepare("SELECT * FROM issues WHERE order_code = ?").bind(code).first<Row>();
@@ -766,13 +778,26 @@ export async function markGiftsTold(db: D1Database, ids: readonly string[], now:
   await db.prepare(`UPDATE gifts SET told = ? WHERE id IN (${ids.map(() => "?").join(", ")})`).bind(now, ...ids).run();
 }
 
-/** A number's orders at a shop (the latest first): what its phones asked to hear of. */
-export async function ordersOfNumber(db: D1Database, shopId: string, phoneKey: string, limit: number): Promise<string[]> {
-  const { results } = await db
-    .prepare("SELECT o.code FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.phone_key = ? ORDER BY o.created_at DESC LIMIT ?")
-    .bind(shopId, phoneKey, limit)
-    .all<Row>();
-  return results.map((r) => text(r.code));
+/** This phone's explicit choice, scoped to the shop and buyer number proved by the order. */
+export async function promoChoice(db: D1Database, shop: string, phone: string, sub: PushSub, lang: PushLang, action: "on" | "off" | "check", now: number): Promise<boolean> {
+  const active = "shop_id = ? AND phone_key = ? AND endpoint = ? AND withdrawn_at IS NULL";
+  if (action === "check") return !!(await db.prepare(`SELECT 1 FROM promo_consent WHERE ${active}`).bind(shop, phone, sub.endpoint).first());
+  if (action === "off") {
+    await db.prepare(`UPDATE promo_consent SET withdrawn_at = ?, auth = '', p256dh = '' WHERE ${active}`).bind(now, shop, phone, sub.endpoint).run();
+    return false;
+  }
+  await db.prepare(`INSERT INTO promo_consent (shop_id, phone_key, endpoint, p256dh, auth, lang, purpose, version, granted_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'shop-offers', 1, ?)
+    ON CONFLICT(shop_id, phone_key, endpoint) WHERE withdrawn_at IS NULL DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth, lang=excluded.lang`)
+    .bind(shop, phone, sub.endpoint, sub.p256dh, sub.auth, lang, now).run();
+  return true;
+}
+
+export async function promoPhones(db: D1Database, shop: string, phone: string) {
+  const { results } = await db.prepare(`SELECT shop_id AS ref, endpoint, p256dh, auth, lang FROM promo_consent
+    WHERE shop_id = ? AND phone_key = ? AND withdrawn_at IS NULL AND purpose = 'shop-offers' AND version = 1 ORDER BY granted_at DESC LIMIT ?`)
+    .bind(shop, phone, SUBS_PER_ORDER).all<PushSub & { ref: string; lang: PushLang }>();
+  return results;
 }
 
 /** 拼单: the order a link's public name belongs to, standing, in this group buy; or null. */
@@ -1246,11 +1271,14 @@ function shopGoodOf(row: Row, now: number): ShopGood {
 }
 
 /** The goods of these group buys (a shop's own: its page and home show them as a grid), each with its picture, price and unit, in their order. */
-export async function goodsOf(db: D1Database, offerIds: string[], limit: number, now: number): Promise<({ offerId: string } & ShopGood)[]> {
+export async function goodsOf(db: D1Database, offerIds: string[], limit: number, now: number, after = "", ids?: string[]): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
   const { results } = await db
-    .prepare(`SELECT offer_id, id, name, variant, section, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
-    .bind(...offerIds, limit)
+    .prepare(`SELECT offer_id, id, name, variant, section, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")})
+      ${after ? "AND (pos, id) > (SELECT pos, id FROM items WHERE offer_id = ? AND id = ?)" : ""}
+      ${ids ? "AND id IN (SELECT value FROM json_each(?))" : ""}
+      ORDER BY offer_id, pos, id LIMIT ?`)
+    .bind(...offerIds, ...(after ? [offerIds[0], after] : []), ...(ids ? [JSON.stringify(ids)] : []), limit)
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), ...shopGoodOf(row, now) }));
 }
@@ -1261,14 +1289,14 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
  * first: its name starting with all that's typed, then holding it; what can be had before what
  * can't; then the most sold.
  */
-export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
+export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } } & ShopGood)[]> {
   // (instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, 16 Chinese characters typed; lower() on
   // both sides keeps it blind to case, as LIKE was, for the Latin letters)
   // (shopToo false, for 聪明搜索's words: only the good's own words, or a shop called 乐乐包子 brings all its goods)
   const where = `instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '')${shopToo ? " || ' ' || s.name" : ""}), lower(?)) > 0`;
   const { results } = await db
     .prepare(
-      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${words.map(() => where).join(" AND ")}
        ORDER BY CASE instr(lower(i.name), lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
@@ -1276,7 +1304,7 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
     )
     .bind(now, now, ...words, whole, limit)
     .all<Row>();
-  return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name) }, ...shopGoodOf(row, now) }));
+  return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name), kind: row.kind as ShopKind }, ...shopGoodOf(row, now) }));
 }
 
 /**

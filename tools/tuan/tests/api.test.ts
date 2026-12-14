@@ -10,7 +10,7 @@ import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1173,6 +1173,49 @@ describe("满减 and codes", () => {
     expect((await look([{ offerId: at.id, codes: ["FIVE"] }])).data.offers.map((offer) => offer.open)).toEqual([false]);
     // what isn't asked right
     for (const bad of [null, [{ offerId: "nope", codes: [] }], [{ offerId: at.id, codes: ["five"] }], [{ offerId: at.id, codes: Array(11).fill("FIVE") }], Array(41).fill({ offerId: at.id, codes: [] })]) expect(said(await look(bad))).toBe("400 bad");
+  });
+});
+
+describe("T39 · every good is findable", () => {
+  async function catalog(count: number) {
+    await get("/home"); // initialize the local schema
+    const slug = makeCode(rand, 8, true);
+    const db = env.DB;
+    await db.batch([
+      db.prepare("INSERT INTO shops (id, slug, name, category, status, created_at) VALUES (?, ?, '云朵铺', 'bakery', 'live', ?)").bind(slug, slug, Date.now()),
+      db.prepare("INSERT INTO offers (id, shop_id, title, status, kind, closes_at, created_at) VALUES (?, ?, '云朵', 'open', 'store', ?, ?)").bind(slug, slug, STORE_CLOSES, Date.now()),
+      ...Array.from({ length: count }, (_, i) => db.prepare("INSERT INTO items (id, offer_id, pos, name, price) VALUES (?, ?, ?, ?, ?)").bind(slug + i, slug, i, `云饼${i + 1}`, 100 + i)),
+    ]);
+    return slug;
+  }
+
+  it.each([49, 200])("pages through %i goods once in merchant order", async (count) => {
+    const slug = await catalog(count);
+    const first = (await get<ShopPage>(`/shops/${slug}`)).data;
+    expect(new TextEncoder().encode(JSON.stringify(first)).length).toBeLessThanOrEqual(10948); // before pagination
+    let page: ShopGoods = first.store!;
+    const ids: string[] = [];
+    for (let offset = 0; offset < count; offset += 48) {
+      if (offset) page = (await get<ShopGoods>(`/shops/${slug}/goods?after=${page.next}`)).data;
+      expect(page.goods).toHaveLength(Math.min(48, count - offset));
+      ids.push(...page.goods.map(good => good.id));
+      expect(Boolean(page.next)).toBe(ids.length < count);
+    }
+    expect(ids).toEqual(Array.from({ length: count }, (_, i) => slug + i));
+  });
+
+  it("searches the last page and prices selected IDs across pages", async () => {
+    const slug = await catalog(200);
+    const goods = async (params: string) => (await get<ShopGoods>(`/shops/${slug}/goods?${params}`)).data.goods;
+    expect(await goods("q=云饼200")).toMatchObject([{ id: slug + "199" }]);
+    expect(await goods(`ids=${slug}0,${slug}199`)).toMatchObject([{ id: slug + "0", price: 100 }, { id: slug + "199", price: 299 }]);
+  });
+
+  it("returns the kind even beyond the newest sixty shops", async () => {
+    const slug = await catalog(1);
+    await env.DB.batch(Array.from({ length: 60 }, (_, i) => env.DB.prepare("INSERT INTO shops (id, slug, name, status, created_at) VALUES (?, ?, '月亮铺', 'live', ?)").bind(slug + i, slug + i, Date.now() + i + 1)));
+    expect((await get<HomePage>("/home")).data.shops.some(shop => shop.slug === slug)).toBe(false);
+    expect((await get<SearchPage>("/search?q=云饼1")).data.goods.find(g => g.shop.slug === slug)?.shop.kind).toBe("bakery");
   });
 });
 
@@ -3591,6 +3634,98 @@ async function phone(name: string) {
 }
 const to = (all: Pushed[], endpoint: string) => all.filter((one) => one.endpoint === endpoint);
 
+describe("T38 private photos and shop offers", () => {
+  // These accounts exist only for this suite, including the shop and helper they leave behind.
+  async function fixture() {
+    const slug = `t38-${makeCode(rand, 8, true)}`;
+    const send = async (path: string, role: "owner" | "merchant" | "helper", data?: unknown) => {
+      const user = { id: slug + role, email: `${slug}${role}@example.com`, master: role === "owner" };
+      return worker.fetch(new Request("https://changle.ca/tuan/api" + path, {
+        method: data ? "POST" : "GET", body: JSON.stringify(data),
+        headers: { authorization: `Bearer test-session-${user.id}-000000`, "content-type": "application/json", "cf-connecting-ip": network },
+      }), { ...env, ROOMS: { fetch: async () => Response.json({ user }) } as unknown as Env["ROOMS"] });
+    };
+    expect((await send("/admin/shops", "owner", { slug, name: "测试米铺", contact: "测试", pay: "现金", members: [slug + "merchant@example.com"] })).ok).toBe(true);
+    const prefix = `/my/shops/${slug}`;
+    const made = await send(prefix + "/offers", "merchant", offerDoc(Date.now() + DAY));
+    const { id } = await made.json<Made>();
+    const offer = (await get<OfferPage>(`/offers/${id}`)).data;
+    const buy = async (tail: string) => (await post<OrderPage>(`/offers/${id}/orders`, {
+      key: key(), name: "测试", phone: "604555" + tail, how: "pickup", pickupId: offer.points[0].id,
+      lines: [{ itemId: offer.items[0].id, qty: 1000 }],
+    })).data.order.code;
+    return { send, prefix, buy, slug };
+  }
+
+  it("checks both copies against the submitted problem and current handle right", async () => {
+    const { send, prefix, buy, slug } = await fixture();
+    const code = await buy("0138");
+    const other = await buy("0139");
+    expect((await send(`/my/orders/${code}`, "merchant", { do: "picked", on: true })).ok).toBe(true);
+    const jpeg = Uint8Array.from(atob(JPEG_BASE64), c => c.charCodeAt(0));
+    const form = new FormData();
+    for (const size of ["large", "small"]) form.append(size, new File([jpeg], size));
+    const base = `/orders/${code}/issue`;
+    const root = "https://changle.ca/tuan";
+    const uploaded = await worker.fetch(new Request(root + "/api" + base + "/photos", { method: "POST", headers: { origin: "https://changle.ca", [TAIL_HEADER]: "0138", "cf-connecting-ip": network }, body: form }), env);
+    const { id } = await uploaded.json<Made>();
+    expect(uploaded.status).toBe(201);
+    const read = (path: string, tail = "") => worker.fetch(new Request(root + "/api" + path, { headers: { [TAIL_HEADER]: tail, "cf-connecting-ip": network } }), env);
+    const path = base + "/photos/" + id;
+    expect((await read(path, "0138")).ok).toBe(false);
+    expect(said(await post(base, { kind: "damaged", photos: [id] }, { tail: "0138" }))).toBe("ok");
+    const email = slug + "helper@example.com";
+    expect((await send(prefix + "/helpers", "merchant", { do: "add", email })).ok).toBe(true);
+    expect((await send(path, "helper")).status).toBe(200);
+    expect((await send(prefix + "/helpers", "merchant", { do: "rights", email, rights: [] })).ok).toBe(true);
+    for (const suffix of ["", "/s"]) {
+      const url = path + suffix;
+      expect((await worker.fetch(new Request(root + "/img/" + id + suffix), env)).status).toBe(404);
+      expect((await read(url)).ok).toBe(false);
+      expect((await read(url, "0139")).ok).toBe(false);
+      expect((await read(url.replace(code, other), "0139")).ok).toBe(false);
+      expect((await send(url, "helper")).status).toBe(403);
+      for (const res of [await read(url, "0138"), await send(url, "merchant")]) {
+        expect(res.status).toBe(200);
+        expect(res.headers.get("cache-control")).toBe("private, no-store");
+        expect(new Uint8Array(await res.arrayBuffer())).toEqual(jpeg);
+      }
+    }
+    const old = "b".repeat(32);
+    await env.PHOTOS.put("p/" + old, jpeg);
+    await env.DB.prepare("UPDATE issues SET photos = ? WHERE order_code = ?").bind(JSON.stringify([old]), code).run();
+    expect((await read(path, "0138")).ok).toBe(false);
+    const legacy = await read(base + "/photos/" + old, "0138");
+    expect(legacy.status).toBe(200);
+    expect(new Uint8Array(await legacy.arrayBuffer())).toEqual(jpeg);
+    expect((await worker.fetch(new Request(root + "/img/" + old), env)).status).toBe(200);
+  });
+
+  it("never borrows order consent and stops after withdrawal", async () => {
+    const { send, prefix, buy } = await fixture();
+    const code = await buy("0138");
+    const device = await phone("t38");
+    const toggle = (action: string) => post(`/orders/${code}/promo`, { do: action, sub: device.sub, lang: "zh" }, { tail: "0138" });
+    expect(said(await post(`/orders/${code}/push`, { do: "on", sub: device.sub, lang: "zh" }, { tail: "0138" }))).toBe("ok");
+    const deliver = async () => {
+      expect((await send(prefix + "/gifts", "merchant", { who: "all", off: 500, min: 3000, days: 7, note: "测试" })).ok).toBe(true);
+      await tellGifts(env, Date.now());
+      return to(await pushed(), device.endpoint);
+    };
+    expect(await deliver()).toHaveLength(0);
+    expect(said(await toggle("on"))).toBe("ok");
+    const another = await fixture();
+    const elsewhere = await another.buy("0138");
+    const status = await post<PushState>(`/orders/${elsewhere}/promo`, { do: "check", sub: device.sub }, { tail: "0138" });
+    expect(status.data.on).toBe(false);
+    expect(await deliver()).toHaveLength(1);
+    expect(said(await toggle("off"))).toBe("ok");
+    expect(await deliver()).toHaveLength(0);
+    expect(await env.DB.prepare("SELECT granted_at, withdrawn_at FROM promo_consent WHERE endpoint = ?").bind(device.endpoint).first()).toEqual({ granted_at: expect.any(Number), withdrawn_at: expect.any(Number) });
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE kind='order' AND endpoint=?").bind(device.endpoint).first("n")).toBe(1);
+  });
+});
+
 describe("手机推送", () => {
   it("gives the public half of the Worker's key, the same each time", async () => {
     const one = await get<PushKey>("/push");
@@ -3815,12 +3950,13 @@ describe("手机推送", () => {
     expect(await look(slot.at + 60_000)).toEqual([]);
   });
 
-  it("商家发券: the timer tells the phones that asked of a number's orders at the shop of the coupon it was sent, once; not a number with none", async () => {
+  it("商家发券: the timer tells the phones that asked for offers at the shop of the coupon it was sent, once; not a number with none", async () => {
     const at = await start();
     const one = (await place(at, [["五常大米", 1000]], { phone: "604-555-0181" })).data.order.code;
     await place(at, [["五常大米", 1000]], { phone: "604-555-0182" });
     const asked = await phone("gift");
     expect((await post<PushState>("/orders/push", { do: "on", sub: asked.sub, lang: "zh", orders: [{ code: one, tail: "0181" }] })).data).toEqual({ on: true, orders: 1 });
+    expect(said(await post(`/orders/${one}/promo`, { do: "on", sub: asked.sub, lang: "zh" }, { tail: "0181" }))).toBe("ok");
     expect(said(await post(`/my/shops/${at.slug}/gifts`, { who: "all", off: 500, min: 3000, days: 7, note: "谢谢支持！" }, { session: SESSION.leader }))).toBe("ok");
     await pushed();
     const look = async () => {
