@@ -760,4 +760,5 @@ A2 剩下的（方案的过关标准：一位不懂技术的商家，不用教�
   - 110 长商品名的商品页不再 500（#1590）：T25 发现商品名大约 16 个汉字以上，商品页的已售、评价、晒图就加载失败，因为 D1 不许 LIKE 的模式超过 50 字节；goodTalk 改成直接比文字（和 soldCounts 一样），全站搜索改用 instr，长词也能搜。加了测试。
   - CI（#1589）：Chromium 和 WebKit 分成两个并排的任务，各自起本地 Worker，每天的照片和下单上限各算各的；一轮从 18 分钟左右变成 13 分钟左右。T24 的 AI 浏览器测试在 WebKit 上跳过：开了 page.route，Playwright 的 WebKit 传照片时把内容丢了（和 T17 的 beacon 一样）。
   - 线上验过（5764f6c5）：线上样式、脚本和分块跟 main 打出来的一样；没登录调 AI 接口是 401；站长的我的团回答里 ai 是 false。
-- 下一步：等 Steve 在 Cloudflare 的 tuan Worker 加 Secret `ANTHROPIC_API_KEY`（可以用随便那把）、在 Claude Console 设每月上限，AI 帮我写就自己出现。之后可以做 AI 小红书文案和聪明搜索（用 server/claude.ts）。中文店名的链接以后可以用拼音（要带一份拼音字典，先不加）。
+- 2026-12-13 17:39 Steve 在 Cloudflare 的 tuan Worker 加好了 `ANTHROPIC_API_KEY`（Claude Console 里建议单独建工作区、设每月上限，默认工作区设不了上限）。线上我的团回答里 `ai` 变成 true；站长的浏览器在菲沙河谷小农场的「冬南瓜」上点了一次 AI 帮我写，3 秒回来：名字「冬南瓜 Winter Squash Mix」，介绍一句英文（那个浏览器是英文界面），原来写的保留，建议放在下面；没保存，示例店没改。
+- 下一步：AI 小红书文案、聪明搜索（用 server/claude.ts，同样的次数上限思路）。中文店名的链接以后可以用拼音（要带一份拼音字典，先不加）。
