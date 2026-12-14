@@ -2026,6 +2026,32 @@ describe("T34 收款金额", () => {
     expect(said(await post(`/orders/${code}`, order(at, [["五常大米", 1000]]), buyer))).toBe("409 paid");
   });
 
+  it("sends no payment prompt after a paid estimate changes, even on the scheduled reminder tick", async () => {
+    const at = await freshShop();
+    await place(at, [["手切羊肉片", 1000]]);
+    const [seen] = (await read(at)).orders;
+    const { code } = seen;
+    expect((await pay(seen)).data.order.paidAt).toBeTypeOf("number");
+    const buyer = await phone("t34-review");
+    expect((await post<PushState>(`/orders/${code}/push`, { do: "on", sub: buyer.sub, lang: "zh" }, { tail: "0134" })).data.on).toBe(true);
+    await pushed();
+    const weighed = await change(code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual: 1200 }] });
+    expect(weighed.data.order).toMatchObject({ amountChanged: true, paidAt: null, final: 2039 });
+    expect(said(await change(code, { do: "confirm" }))).toBe("ok");
+    const confirmed = await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read));
+    expect(confirmed.map(m => m.t)).toEqual(["商家确认了你的订单"]);
+    expect(confirmed[0].b).not.toMatch(/付款|转账|payment/i);
+
+    // Give the timer a real pickup reminder to deliver, so silence cannot pass the test.
+    const now = Date.now();
+    await env.DB.prepare("UPDATE orders SET created_at = ?, slot_at = ?, slot_end = ? WHERE code = ?")
+      .bind(now - 3 * 3_600_000, now + 30 * 60_000, now + 90 * 60_000, code).run();
+    await worker.scheduled({ scheduledTime: now } as ScheduledController, env);
+    const messages = await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read));
+    expect(messages.map(m => m.t)).toEqual(["快到你约的取货时间了"]);
+    expect(messages[0].b).not.toMatch(/付款|转账|payment/i);
+  });
+
   it("keeps one transfer atomic and never retries a changed bulk row", async () => {
     const at = await freshShop();
     await place(at, [["手切羊肉片", 1000]]);

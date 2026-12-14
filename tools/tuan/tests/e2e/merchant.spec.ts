@@ -2238,6 +2238,16 @@ test.describe("T34 – weighing and payment", () => {
     await expect(card.locator(".sums-total")).toHaveText("应收$27.52");
     await expect(card).toContainText(warning);
 
+    const buyer = await phone(browser);
+    await buyer.goto(`/tuan/o/${sample.code}`);
+    await buyer.fill('input[name="tail"]', "0138");
+    await buyer.getByRole("button", { name: "打开" }).click();
+    await expect(buyer.locator(".stage-title")).toHaveText("商家在核对金额");
+    await expect(buyer.locator("body")).not.toContainText(/待付款|请付款|付款时在备注里写订单号/);
+    await buyer.getByRole("button", { name: "English" }).click();
+    await expect(buyer.locator(".stage-title")).toHaveText("The shop is checking the amount");
+    await expect(buyer.locator("body")).not.toContainText(/time to pay|payment note/i);
+
     await match("27.52");
     await expect(page.getByText(warning, { exact: false }).first()).toBeVisible();
     await page.goto(orders);
