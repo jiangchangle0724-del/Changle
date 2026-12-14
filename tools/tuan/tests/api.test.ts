@@ -2,7 +2,8 @@
 // from migrations/). The rooms server it asks about sign-ins is a stand-in (tests/rooms/worker.ts).
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { STAMP_CODE } from "../src/engine/stamps";
-import { CLERK, HELPERS_MAX, MANAGER } from "../src/engine/helpers";
+import { ordersCsv } from "../src/engine/csv";
+import { sheetOrder, CLERK, HELPERS_MAX, MANAGER } from "../src/engine/helpers";
 import { membersOf } from "../src/server/store";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
@@ -1988,6 +1989,69 @@ describe("订单动态", () => {
     await env.DB.prepare("DELETE FROM order_steps WHERE order_code = ?").bind(code).run();
     const steps = (await get<StepsPage>(`/my/orders/${code}/steps`, { session: SESSION.leader })).data.steps;
     expect(steps.map((step) => `${step.kind} ${step.who} ${step.name}`.trim())).toEqual(["placed buyer", "paid shop", "picked shop"]);
+  });
+});
+
+describe("T41 merchant order privacy", () => {
+  it("filters lists, moves, sheets, payments and CSV by current rights and delivery rule", async () => {
+    const at = await start({ rules: [...offerDoc(Date.now() + DAY).rules, { kind: "post", label: "邮寄", fee: 1500 }] });
+    const shop = `/my/shops/${at.slug}`;
+    const lead = { session: SESSION.leader };
+    const help = { session: SESSION.helper };
+    const member = (action: string, rights?: string[]) => post(`${shop}/helpers`, { do: action, email: "helper@example.com", rights }, lead);
+    for (const [i, label] of ["", "列治文", "邮寄"].entries()) {
+      const route = label ? { how: "delivery", ruleId: at.rule(label), address: i === 1 ? "8 Test Lane" : "9 Fiction St, Victoria BC V8W 1A1" } : {};
+      expect((await place(at, [["五常大米", 1000]], { ...route, name: `Plum${i}`, phone: `604555010${i}`, wechat: `wx_fake${i}`, note: "blue bag" })).status).toBe(201);
+    }
+    expect(said(await member("add", ["handle"]))).toBe("ok");
+    try {
+      for (const [session, all] of [[help, false], [lead, true], [help, true]] as const) {
+        const sheet = (await get<MyOfferPage>(`/my/offers/${at.id}`, session)).data;
+        expect(sheet.rights.includes("customers")).toBe(all);
+        expect(sheet.orders).toHaveLength(3);
+        expect(sheet.summary.orders).toBe(3);
+        expect(sheet.summary.places).toHaveLength(3);
+        for (const row of sheet.orders) {
+          const i = row.seq - 1;
+          const moved = (await move(row.code, { do: "paid", on: !row.paidAt }, session.session)).data.order;
+          for (const answer of [row, moved]) {
+            expect(answer).toMatchObject({ seq: row.seq, note: "blue bag", lines: [{ qty: 1000 }] });
+            if (all) expect(answer).toMatchObject({ name: `Plum${i}`, wechat: `wx_fake${i}`, phone: `604555010${i}` });
+            else {
+              expect(answer).not.toHaveProperty("name");
+              expect(answer).not.toHaveProperty("wechat");
+              if (i !== 1) {
+                expect(answer).toMatchObject({ tail: `010${i}` });
+                expect(answer).not.toHaveProperty("phone");
+                expect(answer).not.toHaveProperty("address");
+              }
+            }
+            if (i === 1) expect(answer).toMatchObject({ address: "8 Test Lane", phone: "6045550101" });
+            if (all && i === 2) expect(answer).toMatchObject({ address: expect.stringContaining("9 Fiction") });
+          }
+        }
+        const payments = (await get<PaymentsPage>(`${shop}/payments`, session)).data;
+        expect(payments.orders).toHaveLength(3);
+        const csv = ordersCsv(sheet, sheet.orders.map(sheetOrder), {
+          headers: [], status: { new: "new", confirmed: "ok", cancelled: "gone" },
+          how: { pickup: "pickup", delivery: "delivery", post: "post" }, unit: { each: "each", box: "box", bag: "bag", pack: "pack", portion: "portion", lb: "lb", kg: "kg", g: "g", oz: "oz" }, yes: "yes",
+        });
+        expect(csv).toContain("604-555-0101");
+        expect(csv).toContain("8 Test Lane");
+        if (all) {
+          expect(csv).toContain("9 Fiction");
+          expect(csv).toContain("wx_fake0");
+          expect(csv).toContain("Plum2");
+          expect(JSON.stringify(payments)).toContain("Plum");
+        } else {
+          expect(JSON.stringify([sheet, payments, csv])).not.toMatch(/Plum|wx_fake|9 Fiction|604-?555-?010[02]/);
+          expect(csv).toContain("0100");
+          expect(said(await member("rights", ["handle", "customers"]))).toBe("ok");
+        }
+      }
+    } finally {
+      expect(said(await member("remove"))).toBe("ok");
+    }
   });
 });
 
@@ -4331,7 +4395,7 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(said(await setRights(at, HELPER, []))).toBe("ok");
     expect((await home())?.rights).toEqual([]);
     const sheet = await get<MyOfferPage>(`/my/offers/${at.id}`, help);
-    expect(sheet.data).toMatchObject({ rights: [], orders: [{ code, phone: "6045550134" }] });
+    expect(sheet.data).toMatchObject({ rights: [], orders: [{ code, tail: "0134" }] });
     expect(said(await get(`${shop}/payments`, help))).toBe("403 forbidden");
     expect(said(await move(code, { do: "paid", on: true }, SESSION.helper))).toBe("403 forbidden");
     expect(said(await post(`/my/offers/${at.id}/orders`, { do: "paid", codes: [code] }, help))).toBe("403 forbidden");
@@ -4386,12 +4450,12 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(shop).toMatchObject({ role: "helper", pulse: { days: [], week: { sales: 0, orders: 0 }, todo: { confirm: 3, pay: 3, hand: 3 }, best: [], low: [] }, reviews: { stars: null, count: 0, waiting: 0 }, questions: { count: 0, waiting: 0 } });
     expect(shop.offers).toMatchObject([{ id: at.id, orders: 3, fresh: 3 }]);
     expect((await get<MyHome>("/my", lead)).data.shops.find((mine) => mine.slug === at.slug)).toMatchObject({ role: "full", rights: MANAGER, pulse: { week: { orders: 3 } } });
-    // the group buy's orders, with who ordered
+    // the group buy’s orders, identified by number
     const sheet = await get<MyOfferPage>(`/my/offers/${at.id}`, help);
     expect(sheet.status).toBe(200);
     expect(sheet.data.role).toBe("helper");
     expect(sheet.data.rights).toEqual(CLERK);
-    expect(sheet.data.orders.map((order) => order.name).sort()).toEqual(["Leo", "李雷", "王小美"]);
+    expect(sheet.data.orders.map((order) => order.seq).sort()).toEqual([1, 2, 3]);
     expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).data.role).toBe("full");
     // a helper's moves, one by one and together
     expect(said(await move(one.code, { do: "confirm" }, SESSION.helper))).toBe("ok");

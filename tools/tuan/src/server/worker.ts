@@ -108,7 +108,7 @@ import { cleanLine, cleanLines } from "../engine/text";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
-import { CLERK, RIGHTS, can, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
+import { CLERK, RIGHTS, can, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
@@ -651,8 +651,11 @@ async function myCustomers(db: D1Database, who: Who, slug: string, now: number):
 async function myPayments(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "handle"))) return refuse("forbidden");
-  return json({ name: shop.name, orders: await payOrdersOf(db, shop.id, now - PAY_DAYS * 86_400_000, PAY_ORDERS_MAX), now } satisfies PaymentsPage);
+  const member = await roleAt(db, who, shop.id);
+  if (!member || !can(member.rights, "handle")) return refuse("forbidden");
+  const orders = await payOrdersOf(db, shop.id, now - PAY_DAYS * 86_400_000, PAY_ORDERS_MAX);
+  if (!can(member.rights, "customers")) for (const order of orders) order.name = "";
+  return json({ name: shop.name, orders, now } satisfies PaymentsPage);
 }
 
 /**
@@ -1450,7 +1453,8 @@ async function myOffer(db: D1Database, who: Who, offerId: string, now: number): 
   await markNoticed(db, offerId, null);
   // (…and of its 满减 and codes, the ones buyers see on its page: a code handed out by hand stays with those who run the shop)
   const deals = !goods ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
-  return json({ ...book, deals, orders, repeats, notes, issues, reminders, role, rights, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  const visible = orders.map((order) => merchantOrder(order, role, rights, book.rules.find((rule) => rule.id === order.ruleId)?.kind));
+  return json({ ...book, deals, orders: visible, repeats, notes, issues, reminders, role, rights, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -1668,7 +1672,10 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
     if (right ? !can(member.rights, right) : member.role !== "full") return refuse("forbidden");
     const got = await applyMove(env, ctx, book, order, input, now, nameOf(who));
     if (typeof got === "string") return refuse(got);
-    if (got) return json({ order: got } satisfies Moved);
+    if (got) {
+      const kind = book.rules.find((rule) => rule.id === got.ruleId)?.kind;
+      return json({ order: merchantOrder(got, member.role, member.rights, kind) } satisfies Moved);
+    }
     // it changed while this was on its way: once more, from what it is now
   }
   return refuse("busy");
