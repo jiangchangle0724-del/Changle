@@ -4,14 +4,15 @@
 // server checks who's asking either way.
 // A file can fill the forms in: a group buy's document, or { "shop": {…}, "offer": {…} } for a
 // shop and a group buy in it at once (a merchant's catalogue made ready somewhere else).
-import { useState } from "preact/hooks";
-import type { MyHome } from "../../api";
+import { createPortal } from "preact/compat";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import type { MyHome, OwnerTask, OwnerTasks } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
-import { ApiFail, saveShop, startOffer } from "../api";
+import { ApiFail, getOwnerTasks, saveShop, startOffer } from "../api";
 import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
-import { kindWord } from "./common";
+import { IconNext, kindWord } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
 const SAMPLE = {
@@ -56,6 +57,93 @@ function SaidLine({ said }: { said: Said }) {
       )}
     </p>
   );
+}
+
+const labels = {
+  application: "tasksApply", issue: "tasksIssue", question: "tasksQuestion",
+  empty: "tasksEmpty", confirmation: "tasksConfirm",
+} as const;
+
+function age(ms: number) {
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours >= 24) return t("tasksDays", { n: Math.floor(hours / 24) });
+  if (hours) return t("tasksHours", { n: hours });
+  return t("tasksMinutes", { n: Math.floor(ms / 60_000) });
+}
+
+function FirstThings({ home }: { home: MyHome }) {
+  const [tasks, setTasks] = useState<OwnerTasks | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    getOwnerTasks().then((data) => {
+      if (active) {
+        setTasks(data);
+        setFailed(false);
+      }
+    }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [home.now, retry]);
+
+  // Review renders one article per application in home order. Give each a stable
+  // fragment so following a link never presses a decision button.
+  useLayoutEffect(() => {
+    const reviews = document.querySelectorAll("[aria-labelledby=review-title] article");
+    home.applications?.forEach(({ shop }, i) => {
+      if (reviews[i]) reviews[i].id = `review-${shop.slug}`;
+    });
+  }, [home.applications]);
+
+  // The owner panel itself follows the shops. Keep the summary in reading order
+  // immediately after the signed-in heading, before Review and the shop picker.
+  const hero = document.querySelector(".page-grouped .hero");
+  if (!hero) return null;
+  function taskLink({ kind, name, slug, code, good, ageMs, href }: OwnerTask) {
+    const index = home.shops.findIndex((shop) => shop.slug === slug);
+    // The picker and new-offer editor only know the newest 50 shops. For an
+    // older shop, go directly to its contact details so the owner can follow up.
+    const contact = index < 0 && (kind === "question" || kind === "empty");
+    return (
+      <a class="setup-step" href={contact ? `${BASE}/my/s/${slug}` : href}
+        target={kind === "application" ? "_self" : undefined}
+        onClick={(event) => {
+          if (kind !== "question" || contact || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          document.querySelectorAll<HTMLButtonElement>(".shop-tabs .tab")[index]?.click();
+          requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ask-chip")?.click());
+        }}>
+        <span class="setup-words">
+          <strong>{name}</strong>
+          <span class="hint">{t(labels[kind])}{code ? " · " + t("orderTitle", { code }) : good ? " · " + good : ""}</span>
+          {contact && <span class="hint">{t("tasksContact")}</span>}
+        </span>
+        <span>{age(ageMs)}</span>
+        <IconNext size={16} />
+      </a>
+    );
+  }
+
+  const kinds = Object.keys(labels) as OwnerTask["kind"][];
+  return createPortal(
+    <section class="panel" aria-labelledby="tasks-title">
+      <h2 class="panel-title" id="tasks-title">{t("tasksTitle")}</h2>
+      {failed ? (
+        <div class="row-between" role="alert">
+          {t("netDown")}
+          <button class="btn btn-quiet btn-sm" type="button" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{t("retry")}</button>
+        </div>
+      ) : !tasks ? <p class="hint">{t("loading")}</p> : (
+        <>
+          <div class="row">
+            {kinds.map((kind) => <span key={kind} class={tasks.counts[kind] ? "chip" : "hint"}>{t(labels[kind])} {tasks.counts[kind]}</span>)}
+          </div>
+          {tasks.oldest.length === 0 ? <p class="hint">{t("tasksClear")}</p> : (
+            <div>{tasks.oldest.map(taskLink)}</div>
+          )}
+        </>
+      )}
+    </section>, hero);
 }
 
 export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => void }) {
@@ -167,6 +255,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
 
   return (
     <section class="panel">
+      <FirstThings home={home} />
       <h2 class="panel-title">{t("ownerTitle")}</h2>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>

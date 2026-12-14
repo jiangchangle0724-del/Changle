@@ -759,6 +759,17 @@ export const MY_STRINGS = {
   editNoShop: { zh: "这个账号没有这家店。", en: "This account has no such shop." },
 
   // ---------- the site's owner ----------
+  tasksTitle: { zh: "站长待办", en: "Owner tasks" },
+  tasksApply: { zh: "待审核", en: "Applications" },
+  tasksIssue: { zh: "售后未回复", en: "Issues awaiting reply" },
+  tasksQuestion: { zh: "商品问答待回复", en: "Unanswered questions" },
+  tasksEmpty: { zh: "七天未上架", en: "No listings after 7 days" },
+  tasksConfirm: { zh: "最新订单待确认", en: "Last order unconfirmed" },
+  tasksContact: { zh: "查看店铺联系方式", en: "View shop contact details" },
+  tasksClear: { zh: "暂时没有待办。", en: "All caught up." },
+  tasksDays: { zh: "{n} 天", en: "{n}d" },
+  tasksHours: { zh: "{n} 小时", en: "{n}h" },
+  tasksMinutes: { zh: "{n} 分钟", en: "{n}m" },
   ownerTitle: { zh: "站长", en: "Site owner" },
   ownerFile: { zh: "从文件导入", en: "Fill in from a file" },
   ownerFileRead: { zh: "读到了：店铺「{shop}」，团「{title}」，{n} 样商品，{p} 个自提点，{r} 个送货区。还没有提交，看一眼再点下面的按钮。", en: "Read: shop “{shop}”, group buy “{title}”, {n} goods, {p} pickup point(s), {r} delivery area(s). Nothing is sent yet: look it over, then press the button below." },

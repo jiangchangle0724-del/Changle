@@ -2310,6 +2310,38 @@ test.describe("T41 helper order details", () => {
   });
 });
 
+test.describe("T46 · owner tasks", () => {
+  test("counts above the reviews link to the oldest waiting shop", async ({ browser }, info) => {
+    const page = await phone(browser, { session: SESSION.owner });
+    await Promise.all([page.waitForResponse("**/tuan/api/my"), page.goto("/tuan/my")]);
+    const prefix = `t46-${info.project.name}`;
+    const execute = (sql: string) => execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e", "--command", sql]);
+    try {
+      execute([["a", "云朵花房", 2], ["b", "松林烘焙", 4]].map(([id, name, days]) => {
+        const slug = prefix + id;
+        const sent = Date.now() - Number(days) * DAY;
+        return `INSERT INTO shops (id,slug,name,created_at) VALUES ('${slug}','${slug}','${name}',${sent});
+          INSERT INTO applications (shop_id,email,declared,sent_at) VALUES ('${slug}','${slug}@example.com','yes',${sent});`;
+      }).join("\n"));
+      await page.reload();
+      const tasks = page.getByRole("region", { name: "站长待办" });
+      await expect(tasks.getByText("待审核 2")).toBeVisible();
+      await expect(tasks.getByText("售后未回复 0")).toBeVisible();
+      const oldest = tasks.getByRole("link").first();
+      await expect(oldest).toContainText("松林烘焙");
+      await expect(oldest).toContainText("4 天");
+      await expect(page.locator(".hero").getByRole("region", { name: "站长待办" })).toBeVisible();
+      await fits(page, "owner tasks");
+      await oldest.click();
+      await expect(page.locator("article:target .review-name")).toHaveText("松林烘焙");
+      await expect(page.locator("article:target")).toBeInViewport();
+    } finally {
+      execute(`DELETE FROM applications WHERE shop_id IN ('${prefix}a','${prefix}b');
+        DELETE FROM shops WHERE id IN ('${prefix}a','${prefix}b');`);
+    }
+  });
+});
+
 test.describe("T38 shop offers", () => {
   test("a failed withdrawal stays on and can be retried", async ({ page }) => {
     await page.addInitScript(() => {
