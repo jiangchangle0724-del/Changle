@@ -2219,18 +2219,20 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
 
 test("anonymous buyer activity fits the owner's growth page", async ({ browser, request }) => {
   const shop = "rice-house";
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const events = [
       { kind: "view", page: "shop", shop },
       { kind: "view", page: "buy", shop },
-      { kind: "search", page: "home", q: i < 5 ? "桂花糕" : "大米", n: i },
       { kind: "add", page: "buy", shop },
       { kind: "checkout", page: "buy", shop },
       { kind: "order", page: "order", shop },
-    ].slice(0, Math.max(3, 6 - i));
+    ].slice(0, Math.max(2, 5 - i));
+    const search = (q: string, helped: number) => ({ kind: "search", page: "home", q, n: 0, helped });
+    const searches = [search("月芽糯米团", 3), search("云朵梨酥", 0)];
+    if (i < 4) searches.push(search("星雾糖", 0));
     const res = await request.post("/tuan/api/e", {
       headers: { "user-agent": "Safari" },
-      data: { device: "d_" + "abcdef"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events },
+      data: { device: "d_" + "abcde"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events: [...events, ...searches] },
     });
     expect(res.status()).toBe(204);
   }
@@ -2239,9 +2241,12 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   const panels = page.locator("[data-activity]");
   for (const name of ["从看到下单", "从哪来", "大家在搜什么", "最受关注的店"])
     await expect(panels.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(panels).toContainText("没搜到");
-  await expect(panels).toContainText("桂花糕");
-  await expect(panels).not.toContainText("大米");
+  const list = (name: string) => panels.locator("div.stack").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  const helped = list("搜不准");
+  const missing = list("没人卖");
+  await expect(helped.getByRole("listitem")).toHaveText(["月芽糯米团5 台设备"]);
+  await expect(missing.getByRole("listitem")).toHaveText(["云朵梨酥5 台设备"]);
+  await expect(panels).not.toContainText("星雾糖");
   await expect(panels).toContainText(shop);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
