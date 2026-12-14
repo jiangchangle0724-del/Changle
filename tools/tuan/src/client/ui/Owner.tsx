@@ -63,6 +63,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
   const [editing, setEditing] = useState(false);
   const [fields, setFields] = useState<Set<string>>(new Set());
   const [retrySlug, setRetrySlug] = useState("");
+  const retry = !editing && retrySlug !== "" && retrySlug === shop.slug.trim();
   const labels = {
     name: t("ownerName"), kind: t("ownerKind"), about: t("ownerAbout"),
     contact: t("ownerContact"), pay: t("ownerPay"), members: t("ownerReplaceMembers"),
@@ -127,7 +128,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
   /** The file's one button: the shop, then the group buy in it. Said where the button is; it goes once both went in. */
   async function both(): Promise<void> {
     // If only the offer failed, retry it without writing the shop a second time.
-    const kept = retrySlug && retrySlug === shop.slug.trim() && !editing
+    const kept = retry
       ? { ok: true, text: t("ownerSaved"), slug: retrySlug }
       : await keepShop();
     if (!kept) return;
@@ -179,7 +180,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         {fileSaid?.said.map((said) => <SaidLine key={said.text} said={said} />)}
         {fileSaid?.both && (
           <button type="button" class="btn btn-primary" disabled={busy || !canSave || !doc.trim()} onClick={() => void both()}>
-            {t(editing ? "ownerEditBoth" : retrySlug && retrySlug === shop.slug.trim() ? "ownerRetry" : "ownerBoth")}
+            {t(editing ? "ownerEditBoth" : retry ? "ownerRetry" : "ownerBoth")}
           </button>
         )}
       </div>

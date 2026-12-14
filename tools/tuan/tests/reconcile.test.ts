@@ -352,6 +352,9 @@ it("starts another email after the payment sentence and its body", () => {
 });
 
 describe("T31 – only settled incoming payments", () => {
+  const unpaid: OpenOrder = { code: "P3N8WD", name: "Fixture A", due: 4500, state: "unpaid" };
+  const second = { ...unpaid, code: "9X3E5R" };
+  const known = new Set([unpaid.code, second.code]);
   const matches = (line: string) => matchNotices(readNotices(line, known), [unpaid]);
   it.each([
     "TD E-TRANSFER SENT", "RBC INTERAC E-TRANSFER PENDING", "Your funds await!",
@@ -383,10 +386,16 @@ describe("T31 – only settled incoming payments", () => {
     expect(matches(wording + " $45 P3N8WD\n" + wording + " $45 P3N8WD").map(m => m.kind)).toEqual(["sure", "twice"]);
   });
 
-  it.each(["Funds deposited! Transfer pending", "Fonds déposés puis remboursés", "已到账，后撤回",
-    "Your funds await!\nFunds deposited!", "Interac $45\nMessage: Funds deposited!", "Transaction Memo: credited",
+  it.each([
+    "Funds deposited! Transfer pending", "Fonds déposés puis remboursés", "已到账，后撤回",
+    "The recipient has deposited your transfer", "Funds haven't been deposited", "转账已存入对方账户",
+    "Virement Interac déposé chez le destinataire", "Your funds await!\nFunds deposited!", "Interac $45\nMessage: Funds deposited!", "Transaction Memo: credited",
   ])("does not trust contradictory text or a memo (%s)", wording => {
     expect(matches(wording + " $45 P3N8WD")).toMatchObject([{ kind: "look" }]);
+  });
+
+  it("reads the credit cell even when a quoted description and balance contain commas", () => {
+    expect(matches('Description,Withdrawals,Deposits,Balance\n"Interac, P3N8WD",,"45.00","1,234.56"')).toMatchObject([{ kind: "sure" }]);
   });
 
   it("does not choose between orders with the same code", () => {

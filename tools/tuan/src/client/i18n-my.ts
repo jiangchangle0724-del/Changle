@@ -762,7 +762,7 @@ export const MY_STRINGS = {
   ownerConfirm: { zh: "确认修改店铺「{slug}」？", en: "Apply these changes to {slug}?" },
   ownerClear: { zh: "清空", en: "Clear" },
   ownerEditBoth: { zh: "改店并开团", en: "Update shop and start group buy" },
-  ownerRetry: { zh: "仅重试开团（店铺已保存）", en: "Retry group buy only (shop already saved)" },
+  ownerRetry: { zh: "建店并开团（店铺已保存，仅重试开团）", en: "Retry group buy only (shop already saved)" },
   ownerSlug: { zh: "店铺地址（小写字母、数字、短横线）", en: "Shop address (lower-case letters, digits, hyphens)" },
   ownerName: { zh: "店名", en: "Shop name" },
   ownerKind: { zh: "类型", en: "Kind" },
