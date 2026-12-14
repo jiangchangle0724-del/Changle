@@ -4599,3 +4599,94 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
     expect((await find(`${long.slice(0, 20)} 10KG`)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg"]);
   });
 });
+
+describe("T30 notification rights", () => {
+  const email = "helper@example.com";
+  const change = async (at: Started, action: string) => {
+    expect(said(await post(`/my/shops/${at.slug}/helpers`, { do: action, email, rights: action === "rights" ? [] : CLERK }, { session: SESSION.leader }))).toBe("ok");
+  };
+  it("sends neither button nor pass to a read-only helper", async () => {
+    const at = await start();
+    await change(at, "add");
+    await change(at, "rights");
+    const helper = await phone("readonly");
+    await post("/my/push", { do: "on", sub: helper.sub }, { session: SESSION.helper });
+    await place(at, [["五常大米", 1000]]);
+    const message = await helper.read(to(await pushed(), helper.endpoint)[0]);
+    expect(message.a).toBeUndefined();
+    expect(message.k).toBeUndefined();
+  });
+
+  it.each(["rights", "remove", "elsewhere", "cancel"])("rechecks at tap without changing order or timeline: %s", async scenario => {
+    const at = await start();
+    await change(scenario === "elsewhere" ? await start() : at, "add");
+    const { code } = (await place(at, [["五常大米", 1000]])).data.order;
+    const pass = await actPass(await pushKeys(env.DB, Date.now()), { code, email, lang: "en" }, Date.now());
+    if (scenario === "cancel") expect(said(await move(code, { do: "cancel" }))).toBe("ok");
+    else if (scenario !== "elsewhere") await change(at, scenario);
+    const snapshot = async () => [
+      await env.DB.prepare("SELECT * FROM orders WHERE code=?").bind(code).first(),
+      (await get<StepsPage>(`/my/orders/${code}/steps`, { session: SESSION.leader })).data.steps,
+    ];
+    const before = await snapshot();
+    const result = await post<PushActed>("/push/act", { do: "confirm", pass });
+    expect.soft(await snapshot()).toEqual(before);
+    if (scenario === "cancel") expect(result.data.t).toBe("This order was cancelled");
+    else expect(result.status).toBe(scenario === "rights" ? 403 : 404);
+  });
+});
+
+describe("T30 lock screens", () => {
+  it.each(["zh", "en"] as const)("shows only events and sequence numbers in %s", async lang => {
+    const { loadBook, orderByCode } = await import("../src/server/store");
+    const { hereMessage, issueMessage, issueAnswerMessage, questionMessage, giftMessage } = await import("../src/engine/push");
+    const at = await start();
+    const { code } = (await place(at, [["五常大米", 1000]])).data.order;
+    const book = (await loadBook(env.DB, at.id))!;
+    const words = "虚构门牌 8888";
+    const order = { ...(await orderByCode(env.DB, code))!, seq: 12, name: "虚构买家", hereNote: words };
+    const messages = [
+      hereMessage(lang, book, order),
+      issueMessage(lang, book, order, { kind: "missing", words }),
+      issueAnswerMessage(lang, book, order, { reply: words, closed: false, refund: 500 }),
+      questionMessage(lang, "test", words, words),
+      giftMessage(lang, { id: "test", name: words, note: words, off: 500, min: 0, until: Date.now() }),
+    ];
+    for (const { t, b } of messages) expect.soft(t + b).not.toMatch(/虚构|8888/);
+    expect(messages.map(m => m.b)).toEqual(["#12", "#12", "#12", "", ""]);
+  });
+});
+
+describe("T30 growth searches", () => {
+  it("requires five distinct devices and keeps private searches without words", async () => {
+    const searches = async () => (await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner })).data.events.at(-1)!.searches;
+    for (const suffix of "aabcde") {
+      const device = "d_abcdefghijklmno" + suffix;
+      const events = ["BUTTER", "V6B 1A1"].map(q => ({ kind: "search", page: "home", q, n: 0 }));
+      const req = new Request("https://changle.ca/tuan/api/e", {
+        method: "POST", headers: { "content-type": "application/json", "user-agent": "Safari", "cf-connecting-ip": network },
+        body: JSON.stringify({ device, session: "s_qrstuvwxyzabcdef", source: "xhs", lang: "zh", events }),
+      });
+      expect((await worker.fetch(req, env)).status).toBe(204);
+      if (suffix === "d") expect.soft(await searches()).toEqual([]);
+    }
+    expect.soft(await searches()).toEqual([{ q: "BUTTER", searches: 6, misses: 6 }]);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE kind='search' AND q IS NULL").first("n")).toBe(6);
+  });
+});
+
+describe("T30 new order lock screen", () => {
+  it.each(["en", "zh"] as const)("leaves order details behind the tap in %s", async lang => {
+    const at = await start();
+    const merchant = await phone("private-order");
+    await post("/my/push", { do: "on", sub: merchant.sub, lang }, { session: SESSION.leader });
+    const { seq } = (await place(at, [["五常大米", 1000]])).data.order;
+    const notice = await merchant.read(to(await pushed(), merchant.endpoint)[0]);
+    const result = await post<PushActed>("/push/act", { do: "confirm", pass: notice.k });
+    expect.soft(result.data).toEqual({ t: lang === "zh" ? "已确认" : "Confirmed", b: `#${seq}` });
+    expect(notice).toMatchObject({ t: lang === "zh" ? "卖出第一单啦" : "Your first sale", b: `#${seq}`, k: expect.any(String) });
+    const next = (await place(at, [["五常大米", 1000]])).data.order;
+    const again = await merchant.read(to(await pushed(), merchant.endpoint)[0]);
+    expect(again).toMatchObject({ t: lang === "zh" ? "新订单" : "New order", b: `#${next.seq}` });
+  });
+});

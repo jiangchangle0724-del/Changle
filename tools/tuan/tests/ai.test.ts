@@ -277,3 +277,16 @@ describe("聪明搜索", () => {
     expect(await cached(q)).toBe(JSON.stringify(["小米"]));
   });
 });
+
+describe("T30 personal searches", () => {
+  it("ignores an existing match and neither sends nor caches a miss", async () => {
+    const also = (q: string) => call("/search/also?q=" + encodeURIComponent(q), undefined, "");
+    const empty = { status: 200, data: { terms: [], goods: [] } };
+    await env.DB.prepare("INSERT INTO search_terms(q,terms,at) VALUES(?,?,?)").bind("p3n8wd", JSON.stringify(["大米"]), Date.now()).run();
+    expect.soft(await also("Ｐ３Ｎ８ＷＤ")).toEqual(empty);
+    send.mockResolvedValueOnce(Response.json({ content: [{ type: "text", text: '{"terms":["大米"]}' }] }));
+    expect.soft(await also("604-555-0101")).toEqual(empty);
+    expect.soft(send).not.toHaveBeenCalled();
+    expect(await env.DB.prepare("SELECT terms FROM search_terms WHERE q='604-555-0101'").first()).toBeNull();
+  });
+});

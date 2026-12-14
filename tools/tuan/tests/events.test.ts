@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readEvents } from "../src/engine/events";
 
 it("keeps only known events and their fields, with no order code or contact details", () => {
@@ -21,4 +21,14 @@ it("accepts one to twenty events", () => {
   expect(readEvents([])).toBeNull();
   expect(readEvents(Array(20).fill(view))).toHaveLength(20);
   expect(readEvents(Array(21).fill(view))).toBeNull();
+});
+
+describe("T30 search privacy", () => {
+  const event = { kind: "search", page: "home", n: 0 };
+  it.each(["604-555-0101", "(604) 555 0101", "茶 １２．［３］４", "V6B 1A1", "v6b1a1", "米＠", "http://test", "www.demo", "tea.ca", "bread.com", "测试路 P3N8WD", "ｐ３ｎ８ｗｄ"])("counts %s without its words", q => {
+    expect(readEvents([{ ...event, q }])).toEqual([event]);
+  });
+  it.each(["CHEESE", "BUTTER", "牛奶 2.5%", "tea 123"])("keeps %s", q => {
+    expect(readEvents([{ ...event, q }])).toEqual([{ ...event, q }]);
+  });
 });

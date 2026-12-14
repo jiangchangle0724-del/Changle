@@ -1,3 +1,4 @@
+import { looksPersonal } from "./personal";
 import { ITEM_RE, OFFER_RE, SLUG_RE } from "./ids";
 
 export const EVENT_KINDS = ["view", "search", "add", "checkout", "order", "keep", "share", "sell"] as const;
@@ -24,8 +25,7 @@ export function readEvents(input: unknown): NewEvent[] | null {
     if (typeof row.offer === "string" && OFFER_RE.test(row.offer)) event.offer = row.offer;
     if (typeof row.item === "string" && ITEM_RE.test(row.item)) event.item = row.item;
     if (row.kind === "search" && typeof row.q === "string") {
-      const words = row.q.trim().replace(/\S+@\S+|\d(?:[\s().+-]*\d){6,}|\d{5,}/g, "#");
-      event.q = Array.from(words).slice(0, 40).join("");
+      if (!looksPersonal(row.q)) event.q = Array.from(row.q.trim()).slice(0, 40).join("");
     }
     if (Number.isSafeInteger(row.n) && row.n >= 0) {
       if (row.kind === "search") event.n = row.n;

@@ -2326,3 +2326,48 @@ test("AI 写小红书: no button when the merchant home has AI off", async ({ br
   await expect(sheet.getByRole("textbox", { name: /标题/ })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "AI 写一篇" })).toHaveCount(0);
 });
+
+test.describe("T30 shared phone", () => {
+  test("only ordinary searches enter the address and recent list", async ({ browser, request }) => {
+    await start(request);
+    const page = await phone(browser);
+    await page.goto("/tuan/");
+    const box = page.getByRole("searchbox");
+    await box.fill("CHEESE");
+    await box.press("Enter");
+    await expect(page).toHaveURL(/q=CHEESE/);
+    await box.fill("６０４-５５５-０１０１");
+    await box.press("Enter");
+    await expect(page).not.toHaveURL(/q=/);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("tuan.searches")!))).toEqual(["CHEESE"]);
+  });
+
+  test("a second applicant starts empty and signing out drops the draft", async ({ browser }) => {
+    const page = await phone(browser);
+    await page.goto("/tuan/");
+    const change = async (token: string) => {
+      await page.evaluate(value => value ? localStorage.setItem("changle.session", value) : localStorage.removeItem("changle.session"), token);
+      await page.goto("/tuan/my/apply");
+    };
+    await change(SESSION.asker1);
+    await page.getByRole("button", { name: "私厨" }).click();
+    const name = page.locator('[name="shopname"]');
+    await name.fill("虚构松饼店");
+    await page.locator(".wiz-more summary").click();
+    await page.locator('[name="wechat"]').fill("made-up-contact");
+    await page.locator('[name="pay"]').fill("made-up-payment");
+    await page.reload();
+    await expect(name).toHaveValue("虚构松饼店");
+    expect.soft(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("made-up-");
+    await change(SESSION.asker2);
+    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+    await page.getByRole("button", { name: "私厨" }).click();
+    await expect(name).toHaveValue("");
+    await name.fill("虚构果酱店");
+    await page.locator(".wiz-more summary").click();
+    await change("");
+    await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain("虚构果酱店");
+    await change(SESSION.asker2);
+    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+  });
+});
