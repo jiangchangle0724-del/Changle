@@ -1,7 +1,8 @@
-/** C58: account-local consent/deletion link, and separate anonymous registry storage. Assessment 1.29. */
+/** C58: account-local consent/deletion link, and separate anonymous registry storage. Assessments 1.29–1.30. */
+import { buildRelease, type Release, type RandomBits } from "./research-release";
 import { isId, newId } from "../core/ids";
 import type { Db } from "./chunks";
-import { DIMENSIONS, SPENDING, MIN_PEOPLE, RESEARCH_HASH, RESEARCH_VERSION, monthAt, shiftMonth, type Demographics, type ResearchRow, type ResearchQuery, type ResearchReport } from "./research-schema";
+import { DIMENSIONS, RESEARCH_HASH, RESEARCH_VERSION, monthAt, shiftMonth, type Demographics, type ResearchRow, type ResearchQuery, type ResearchReport } from "./research-schema";
 function local(db: Db): void {
   db.sql.exec('CREATE TABLE IF NOT EXISTS research_link (one INTEGER PRIMARY KEY CHECK(one = 1), id TEXT NOT NULL, since TEXT NOT NULL, leaving INTEGER NOT NULL)');
   db.sql.exec('CREATE TABLE IF NOT EXISTS research_consents (n INTEGER PRIMARY KEY, at INTEGER NOT NULL, version INTEGER NOT NULL, hash TEXT NOT NULL, lang TEXT NOT NULL, choice TEXT NOT NULL, app TEXT NOT NULL)');
@@ -39,18 +40,10 @@ function tables(db: Db): void {
   db.sql.exec('CREATE TABLE IF NOT EXISTS research_rows (id TEXT NOT NULL, month TEXT NOT NULL, currency TEXT NOT NULL, answers TEXT NOT NULL, totals TEXT NOT NULL, PRIMARY KEY(id,month,currency)) WITHOUT ROWID');
   // Only an opaque revoked id, retained to prevent an in-flight contribution from resurrecting deleted data.
   db.sql.exec('CREATE TABLE IF NOT EXISTS research_revoked (id TEXT PRIMARY KEY) WITHOUT ROWID');
-  db.sql.exec('CREATE TABLE IF NOT EXISTS research_dirty (cell TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(cell,id)) WITHOUT ROWID');
+  db.sql.exec('DROP TABLE IF EXISTS research_dirty');
+  db.sql.exec('DROP TABLE IF EXISTS research_release');
   db.sql.exec('CREATE TABLE IF NOT EXISTS research_versions (id TEXT PRIMARY KEY,version INTEGER NOT NULL) WITHOUT ROWID');
-  db.sql.exec('CREATE TABLE IF NOT EXISTS research_release (cell TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID');
-}
-const signature = (currency: string, answers: Demographics) => JSON.stringify([currency,...DIMENSIONS.map(d=>answers[d] ?? null)]);
-/** A cell already shown counts who changed since, so its next figure can't be subtracted from the last one. A cell never
- * shown keeps no trace of who changed: there is nothing to subtract from (C58 review). */
-function dirty(db: Db, cell: string, id: string): void {
-  const shown=db.sql.exec('SELECT cell FROM research_release').toArray().map(r=>String(r.cell)).filter(c=>c.slice(7)===cell);
-  if(!shown.length) return;
-  db.sql.exec('INSERT OR IGNORE INTO research_dirty (cell,id) VALUES (?,?)',cell,id);
-  for(const c of shown) db.sql.exec("UPDATE research_release SET data = '' WHERE cell = ?",c);
+  db.sql.exec('CREATE TABLE IF NOT EXISTS research_releases (month TEXT PRIMARY KEY, made INTEGER, data TEXT)');
 }
 export function storeResearch(db: Db, id: string, rows: ResearchRow[], now: number, revision=0): boolean {
   if (!isId(id)) throw new Error("research id");
@@ -66,8 +59,6 @@ export function storeResearch(db: Db, id: string, rows: ResearchRow[], now: numb
       const before = db.sql.exec('SELECT answers,totals FROM research_rows WHERE id = ? AND month = ? AND currency = ?',id,r.month,r.currency).toArray()[0];
       const answers = JSON.stringify(DIMENSIONS.reduce<Demographics>((a,d)=>{if(r.answers[d]) a[d]=r.answers[d];return a;},{})), totals = JSON.stringify(r.totals);
       if (before?.answers === answers && before.totals === totals) continue;
-      if (before) dirty(db,signature(r.currency,JSON.parse(String(before.answers)) as Demographics),id);
-      dirty(db,signature(r.currency,r.answers),id);
       db.sql.exec('INSERT INTO research_rows (id,month,currency,answers,totals) VALUES (?,?,?,?,?) ON CONFLICT(id,month,currency) DO UPDATE SET answers=excluded.answers,totals=excluded.totals',id,r.month,r.currency,answers,totals);
     }
     pruneResearch(db,now);
@@ -78,12 +69,6 @@ export function deleteResearch(db: Db, id: string): void {
   if (!isId(id)) throw new Error("research id");
   tables(db);
   db.atomically(() => {
-    // Their changes still count toward a shown cell's 20, but under a new random id for each cell: nothing kept here
-    // links their survey answers to the revoked id, or their cells to each other (C58 review).
-    const cells=new Set(db.sql.exec('SELECT cell FROM research_dirty WHERE id = ?',id).toArray().map(r=>String(r.cell)));
-    for (const r of db.sql.exec('SELECT currency,answers FROM research_rows WHERE id = ?',id).toArray()) cells.add(signature(String(r.currency),JSON.parse(String(r.answers)) as Demographics));
-    db.sql.exec('DELETE FROM research_dirty WHERE id = ?',id);
-    for (const cell of cells) dirty(db,cell,newId());
     db.sql.exec('INSERT OR IGNORE INTO research_revoked (id) VALUES (?)',id);
     db.sql.exec('DELETE FROM research_rows WHERE id = ?',id);
     db.sql.exec('DELETE FROM research_versions WHERE id = ?',id);
@@ -92,55 +77,33 @@ export function deleteResearch(db: Db, id: string): void {
 export function pruneResearch(db: Db, now: number): void {
   tables(db);
   db.sql.exec('DELETE FROM research_rows WHERE month < ?',shiftMonth(monthAt(now),-13));
-  // Release keys include the closed month; previous periods can never be fetched again.
-  for (const r of db.sql.exec('SELECT cell FROM research_release').toArray()) if (!String(r.cell).startsWith(monthAt(now))) db.sql.exec('DELETE FROM research_release WHERE cell = ?',String(r.cell));
 }
-type Leaf = {currency:string;answers:Demographics;people:Map<string,Map<string,Record<string,number>>>};
-/** Conservative release: full seven-dimensional cells and one common 12-month cohort for either period.
- * Any small/incomplete/changed leaf withholds the entire currency, including its marginal totals.
- * An existing leaf is republished only after 20 different contributors changed, limiting temporal differencing.
- */
-export function researchReport(db: Db, query: ResearchQuery, now: number): ResearchReport {
-  tables(db); pruneResearch(db,now);
-  const current=monthAt(now), from=shiftMonth(current,-query.months), to=shiftMonth(current,-1), earliest=shiftMonth(current,-12);
-  const leaves=new Map<string,Leaf>();
-  for (const r of db.sql.exec('SELECT id,month,currency,answers,totals FROM research_rows WHERE month >= ? AND month < ?',earliest,current).toArray()) {
-    const answers=JSON.parse(String(r.answers)) as Demographics, currency=String(r.currency), key=signature(currency,answers);
-    const leaf=leaves.get(key) ?? {currency,answers,people:new Map()};
-    const months=leaf.people.get(String(r.id)) ?? new Map();months.set(String(r.month),JSON.parse(String(r.totals)) as Record<string,number>);leaf.people.set(String(r.id),months);leaves.set(key,leaf);
-  }
-  const blocked=new Set<string>();
-  const releases: {leaf:Leaf;n:number;totals:Record<string,number>}[]=[];
-  for (const [key,leaf] of leaves) {
-    const releaseKey=current+key, n=leaf.people.size;
-    const changed=Number(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty WHERE cell = ?',key).toArray()[0]?.n ?? 0);
-    const previous=db.sql.exec('SELECT data FROM research_release WHERE cell = ?',releaseKey).toArray()[0];
-    if(n < MIN_PEOPLE || [...leaf.people.values()].some(m=>m.size !== 12) || (previous && changed > 0 && changed < MIN_PEOPLE)) {blocked.add(leaf.currency);continue;}
-    // No raw person/id reaches the report or the export. Each category uses the same people, zeros included.
-    let data: {n:number;three:Record<string,number>;twelve:Record<string,number>};
-    if(previous && changed === 0) data=JSON.parse(String(previous.data)) as typeof data;
-    else {
-      const sum=(start:string)=>Object.fromEntries(SPENDING.map(c=>[c,[...leaf.people.values()].reduce((all,m)=>all+[...m].filter(([month])=>month>=start).reduce((s,[,t])=>s+BigInt(t[c]!),0n),0n).toString()]));
-      const average=(start:string,months:number)=>Object.fromEntries(Object.entries(sum(start)).map(([c,s])=>[c,Number(BigInt(s))/n/months]));
-      data={n,three:average(shiftMonth(current,-3),3),twelve:average(earliest,12)};
-      db.sql.exec('INSERT INTO research_release (cell,data) VALUES (?,?) ON CONFLICT(cell) DO UPDATE SET data=excluded.data',releaseKey,JSON.stringify(data));
-      db.sql.exec('DELETE FROM research_dirty WHERE cell = ?',key);
-    }
-    releases.push({leaf,n:data.n,totals:query.months === 3 ? data.three : data.twelve});
-  }
-  // A removed fine cell must not become an implicit "all others" subtraction from an earlier release.
-  for(const r of db.sql.exec('SELECT cell,COUNT(*) AS n FROM research_dirty GROUP BY cell').toArray()) {
-    const key=String(r.cell);
-    if(!leaves.has(key) && Number(r.n)<MIN_PEOPLE && db.sql.exec('SELECT 1 FROM research_release WHERE cell = ?',current+key).toArray().length) blocked.add(String((JSON.parse(key) as unknown[])[0]));
-  }
-  const grouped=new Map<string,{group:(string|null)[];currency:string;n:number;totals:Record<string,number>}>();
-  for(const {leaf,n,totals} of releases) {
-    if(blocked.has(leaf.currency)) continue;
-    const group=query.dimensions.map(d=>leaf.answers[d] ?? null), key=JSON.stringify([leaf.currency,group]);
-    const g=grouped.get(key) ?? {group,currency:leaf.currency,n:0,totals:Object.fromEntries(SPENDING.map(c=>[c,0]))};
-    g.n+=n;for(const c of SPENDING) g.totals[c]!+=totals[c]!*n;grouped.set(key,g);
-  }
-  return {from,to,months:query.months,dimensions:query.dimensions,suppressed:blocked.size>0,figures:[...grouped.values()].flatMap(g=>SPENDING.map(category=>({group:g.group,currency:g.currency,category,contributors:g.n,average:Math.round(g.totals[category]!/g.n)})))};
+
+/** Synchronous transaction: the complete release is stored once, even when it contains no figures.
+ * Contributions, profile edits and deletion never invalidate it. Only making the next release removes it. */
+export function releaseResearch(db: Db, now: number, random?: RandomBits): void {
+  tables(db);
+  const month = monthAt(now);
+  if (new Date(now).getUTCDate() < 8) return;
+  db.atomically(() => {
+    if (db.sql.exec('SELECT 1 FROM research_releases WHERE month = ?',month).toArray().length) return;
+    const rows = db.sql.exec('SELECT id,month,currency,answers,totals FROM research_rows WHERE month >= ? AND month < ?',shiftMonth(month,-12),month).toArray();
+    const data = buildRelease(rows.map(r=>({id:String(r.id),month:String(r.month),currency:String(r.currency),answers:JSON.parse(String(r.answers)) as Demographics,totals:JSON.parse(String(r.totals)) as Record<string,number>})),month,random);
+    db.sql.exec('INSERT INTO research_releases (month,made,data) VALUES (?,?,?)',month,now,JSON.stringify(data));
+    db.sql.exec('DELETE FROM research_releases WHERE month <> ?',month);
+  });
+}
+
+export function researchReport(db: Db, query: ResearchQuery, now: number, random?: RandomBits): ResearchReport {
+  pruneResearch(db,now);
+  releaseResearch(db,now,random);
+  const row = db.sql.exec('SELECT month,made,data FROM research_releases ORDER BY month DESC LIMIT 1').toArray()[0];
+  if (!row) return {...query,from:"",to:"",releaseMonth:null,made:null,figures:[]};
+  const month = String(row.month), data = JSON.parse(String(row.data)) as Release;
+  const dimensions = [...query.dimensions].sort();
+  const table = data.find(t=>t.months===query.months && t.dimensions.join()===dimensions.join())!;
+  // queryOf canonicalizes public queries; keeping canonical order here also protects internal callers.
+  return {from:shiftMonth(month,-query.months),to:shiftMonth(month,-1),months:query.months,dimensions,releaseMonth:month,made:Number(row.made),figures:table.figures};
 }
 
 export function queueResearchProfile(db:Db,answers:Demographics):void {

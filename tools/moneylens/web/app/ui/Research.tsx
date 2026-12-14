@@ -8,7 +8,7 @@ import en from "../../../legal/research.en.md";
 import zh from "../../../legal/research.zh.md";
 import { t } from "../i18n";
 import { appVersion, partsOf } from "../legal";
-import { downloadText, moneyText, Note, useLang } from "./common";
+import { downloadText, amountText, Note, useLang } from "./common";
 import { choiceLabel, questionLabel } from "./Survey";
 import { countUsage } from "./usage";
 
@@ -57,9 +57,10 @@ export function OwnerResearch({ask,signedOut}: {ask:Ask;signedOut:()=>void}) {
     <label class="field" for="research-period"><span class="field-label">{t("researchPeriod")}</span><select id="research-period" value={months} disabled={busy} onChange={e=>setMonths(Number(e.currentTarget.value) as 3|12)}><option value={3}>{t("researchThree")}</option><option value={12}>{t("researchTwelve")}</option></select></label>
     <button class="btn btn-quiet" disabled={busy} onClick={()=>void load()}>{t(busy?"working":"ownerRefresh")}</button>
     {failed && <Note tone="error">{t("ownerFailed")}</Note>}
-    {report && <><p>{report.from}{" – "}{report.to}</p>{(report.suppressed || !report.figures.length) && <p class="hint">{t("researchFew")}</p>}
+    {report && <>{report.releaseMonth && <><p>{t("researchRelease")}: {report.releaseMonth} · {t("researchMade")}: {report.made===null?"":new Date(report.made).toISOString()}</p><p>{report.from}{" – "}{report.to}</p></>}{!report.releaseMonth && <p class="hint">{t("researchFirstRelease")}</p>}{(report.releaseMonth && !report.figures.length) && <p class="hint">{t("researchFew")}</p>}
       <button class="btn btn-quiet" onClick={()=>downloadText(researchCsv(report),"moneylens-statistics.csv","text/csv;charset=utf-8")}>{t("researchExport")}</button>
-      {report.figures.length>0 && <div class="table-wrap"><table class="sample owner-table"><thead><tr><th>{t("researchGroup")}</th><th>{t("researchCategory")}</th><th>{t("researchContributors")}</th><th>{t("researchAverage")}</th></tr></thead><tbody>{report.figures.map((f,i)=><tr key={i}><td>{report.dimensions.length?report.dimensions.map((d,n)=>f.group[n]===null?t("researchSkipped"):choiceLabel(d,f.group[n]!)).join(" · "):t("researchNone")}</td><td>{f.category==="unsorted"?t("researchUnsorted"):CATEGORIES.find(c=>c.id===f.category)?.[lang]}</td><td>{f.contributors}</td><td>{moneyText(f.average,f.currency)}</td></tr>)}</tbody></table></div>}
+      {report.figures.length>0 && <div class="table-wrap" role="region" aria-label={t("researchOwner")} tabIndex={0}><table class="sample owner-table"><thead><tr><th>{t("researchGroup")}</th><th>{t("researchCategory")}</th><th>{t("researchContributors")}</th><th>{t("researchAverage")}</th></tr></thead><tbody>{report.figures.map((f,i)=><tr key={i}><td>{report.dimensions.length?report.dimensions.map((d,n)=>f.group[n]===null?t("researchSkipped"):choiceLabel(d,f.group[n]!)).join(" · "):t("researchNone")}</td><td>{f.category==="unsorted"?t("researchUnsorted"):CATEGORIES.find(c=>c.id===f.category)?.[lang]}</td><td>{f.peopleRounded}</td><td>{amountText(f.average,f.currency)} ± {amountText(f.margin,f.currency)}</td></tr>)}</tbody></table></div>}
+      <p class="hint">{t("researchNoiseNote")}</p>
     </>}
   </section>;
 }
