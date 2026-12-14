@@ -15,9 +15,11 @@ From [R1](../../audit/tuan-codex-review-2026-12-13/README.md). Failing test firs
    column) or is still waiting (`Your funds await!`). Only a line that clearly says money came in and was deposited,
    with a code and an amount that match one order alone, is ticked for the merchant. Sent, pending, cancelled,
    declined, reversed and refunded lines are never ticked; unknown wording and amount-only matches stay "check it
-   yourself". Keep what works now: one payment for several orders, the duplicate warning, the near matches. Tests:
-   English, French and Chinese samples of each kind (Interac and the big Canadian banks' wordings, made up), each with
-   the right result. The bank's text still never leaves the phone.
+   yourself". Keep what works now: one payment for several orders, the duplicate warning, the near matches. The green
+   「对上了」 hint, the ticking and the success sound all follow this one judgment. Tests: English, French and Chinese
+   samples of each kind (Interac and the big Canadian banks' wordings, made up), each with the right result, and three
+   more: one transfer pasted first as a pending notice and then as deposited (only the deposit is ticked); sent and
+   received lines in one paste; a bank line whose words contradict the payment's memo (not ticked). The bank's text still never leaves the phone.
 2. **B10, 站长重存会改变营业资格**: `POST /tuan/api/admin/shops` (`server/store.ts:987–995`) treats a save of an
    existing slug as a full replace: a form that leaves out `status` and `demo` makes a paused demo shop `live` and
    `demo = 0`, and replaces its members. Make creating and changing separate: creating with a slug that exists is
