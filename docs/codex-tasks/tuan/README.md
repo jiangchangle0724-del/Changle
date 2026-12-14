@@ -50,6 +50,7 @@ Always:
 | [T25](T25-worst-case-data.md) | 最坏的数据也不走样: every main buyer and merchant screen at 390 and 320px with the longest names, no photos, huge prices and counts, emoji; no sideways scroll, nothing spilling, buttons whole; fixes in CSS | `worst.spec.ts` (new), `styles.css` | written 2026-12-13, merged #1586 |
 | [T26](T26-ai-xiaohongshu-post.md) | AI 写小红书: in 发小红书, one tap has Claude write the post from the sheet's own facts (no invented facts, contact details stripped, the address line kept), back to the template with one tap; shares 写商品's 40 a day | `claude.ts`, one route, `XhsSheet.tsx`, tests | written 2026-12-13 |
 | [T27](T27-smart-search.md) | 聪明搜索: when home's search finds under 3 goods, Claude gives the other words a listing might use (Chinese for English and back), cached 30 days, 20 a day a network and 300 for the tool; results under "也帮你找了" | `claude.ts`, `/search/also`, `0052_search_terms`, `Home.tsx`, tests | written 2026-12-13 |
+| [R1](R1-industry-review.md) | 行业对标审查 (read-only): GPT-6.3 Astra at Ultra reads the whole tool and proposes how to make it the best in its class (against Uber Eats, Shopify, Taobao/Pinduoduo, Weee!, HungryPanda, Fantuan…), bugs first; Claude reviews and turns the agreed ones into cards | `docs/audit/tuan-codex-review-2026-12-13/README.md` only | written 2026-12-13 |
 
 What to send Codex, one card at a time:
 
