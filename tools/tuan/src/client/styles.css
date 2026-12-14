@@ -5415,7 +5415,10 @@ html[data-buyer-moved] :is(.stores, .deck, .goods-also) > li,
 html[data-arriving]::view-transition-group(*) {
   animation: none;
 }
-html[data-flip]:not([data-merchant])::view-transition {
+/* While a page slides, a tap is swallowed (as on iPhone): the live page underneath is already where the slide
+   ends, so a second tap would land on something not yet in sight. A crossfade lets taps through to the page
+   fading in, which is already where it's drawn. */
+html[data-arriving]::view-transition {
   pointer-events: none;
 }
 ::view-transition-old(root) {
