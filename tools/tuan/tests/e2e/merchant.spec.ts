@@ -417,7 +417,7 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await fits(buyer, "an order at its pickup point");
   await buyer.getByRole("button", { name: "我到了" }).click();
   const said = buyer.locator(".here-done");
-  await expect(said.locator("strong")).toHaveText("商家已收到：你到了");
+  await expect(said.locator("strong")).toHaveText("已告诉店家");
   await expect(said).toContainText("刚刚");
   await expect(said.getByRole("button", { name: "再提醒一次" })).toBeDisabled();
 
@@ -435,6 +435,9 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await expect(merchant.getByRole("dialog")).toContainText("顾客到了取货点：白色车，停在门口");
   await merchant.keyboard.press("Escape");
 
+  await buyer.reload();
+  await expect(said.locator("strong")).toHaveText("店家看到了");
+
   // handed over: back in its place, and the buyer's button is gone
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).status()).toBe(200);
   await merchant.reload();
@@ -444,6 +447,7 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await expect(buyer.locator(".stage-title")).toBeVisible();
   await expect(buyer.getByRole("button", { name: "我到了" })).toHaveCount(0);
   await expect(buyer.locator(".here-done")).toHaveCount(0);
+  await expect(buyer.locator(".stage-title")).toHaveText("已交付");
 });
 
 test("销售报表: the total counts up against the stretch before, a bar a stretch to tap, the goods that sold, and both as spreadsheets", async ({ browser, request }) => {
@@ -2191,6 +2195,31 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await startBulk.click();
   await expect(dock).toHaveCount(0);
   await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
+});
+
+test.describe("T45 mailing", () => {
+  test("one save sends the parcel with tracking", async ({ browser, request }) => {
+    const { id } = await start(request, { rules: [{ kind: "post", label: "邮寄", fee: 1500 }] });
+    const offer = await offerOf(request, id);
+    const { order: { code } } = await order(request, id, { name: "Test Parcel", phone: "6045550145" }, [["五常大米", 1000]], {
+      how: "delivery", ruleId: offer.rules[0].id, address: "45 Fiction St, Victoria BC V8W 1A1",
+    });
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/t/${id}`);
+    const row = page.locator(`#order-${code}`);
+    const writes: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST" && req.url().endsWith(`/my/orders/${code}`)) writes.push(req.postDataJSON().do);
+    });
+    await row.getByText("填快递单号").click();
+    await page.locator('input[name="track"]').fill("TEST-45");
+    await page.getByRole("dialog").getByText("保存", { exact: true }).click();
+    await expect(row).toContainText("TEST-45");
+    await expect(row.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "true");
+    expect(writes).toEqual(["track"]);
+    await row.getByRole("button", { name: "已签收" }).click();
+    await expect(row.getByRole("button", { name: "已签收" })).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 test.describe("T41 helper order details", () => {

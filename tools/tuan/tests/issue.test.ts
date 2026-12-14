@@ -15,6 +15,20 @@ describe("T38 issue storage", () => {
   });
 });
 
+describe("T45 mailed issue window", () => {
+  it("starts at receipt or after two weeks in transit", () => {
+    const sent = { status: "confirmed" as const, pickedAt: 100, post: true };
+    for (const receivedAt of [null, 200]) {
+      const start = receivedAt ?? 100 + ISSUE_WITHIN_MS;
+      const parcel = { ...sent, receivedAt };
+      expect(issueShut(parcel, start - 1)).toBe("notyet");
+      expect(issueShut(parcel, start)).toBeNull();
+      expect(issueShut(parcel, start + ISSUE_WITHIN_MS)).toBeNull();
+      expect(issueShut(parcel, start + ISSUE_WITHIN_MS + 1)).toBe("late");
+    }
+  });
+});
+
 describe("订单有问题", () => {
   it("a problem is one of the kinds, about the order's own goods, with tidy words and up to three pictures", () => {
     expect(readIssue({ kind: "missing", items: ["rice", "rice"], words: "  少了一袋 \n\n\n\n 大米 ", photos: [A, B, A] }, order)).toEqual({ kind: "missing", items: ["rice"], words: "少了一袋\n\n大米", photos: [A, B] });
