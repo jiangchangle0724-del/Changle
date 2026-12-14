@@ -772,3 +772,25 @@ describe("a shop's look (src/engine/look.ts)", () => {
     expect(readLook([])).toEqual({ ok: false });
   });
 });
+
+describe("T28 · store and group limits", () => {
+  it("uses Vancouver midnight for store quantities alone", async () => {
+    const { orderLimits } = await import("../src/engine/order");
+    const midnight = vancouverTime("2027-01-01", 0);
+    expect(orderLimits("store", midnight - 1)).toEqual({
+      max: null, outstandingOnly: true, day: { from: vancouverTime("2026-12-31", 0), until: midnight },
+    });
+    expect(orderLimits("store", midnight).day?.from).toBe(midnight);
+    expect(orderLimits("group", midnight)).toEqual({ max: 500, outstandingOnly: false, day: null });
+  });
+
+  it.each(["group", "store"] as const)("checks standing orders and counted quantities for %s", (kind) => {
+    const b = book();
+    b.offer.kind = kind;
+    const input = sent({ lines: [{ itemId: "millet", qty: 1000 }] });
+    const take = (orders: number, qty: number) => takeOrder(input, b, NOW, { orders, items: new Map([["millet", qty]]) });
+    expect(take(4, 1000).ok).toBe(true);
+    expect(take(5, 1000)).toMatchObject({ error: "many" });
+    expect(take(4, 2000)).toMatchObject({ error: "perbuyer", items: [{ id: "millet", left: 0 }] });
+  });
+});

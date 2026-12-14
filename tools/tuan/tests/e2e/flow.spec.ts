@@ -1592,3 +1592,17 @@ test("聪明搜索 waits for typing to stop, adds a matching good and never repe
   await expect(page.locator(".good-cell")).toHaveText([/韭菜水饺/]);
   await expect(page.locator("#home-also")).toHaveCount(0);
 });
+
+test.describe("T28 · buyer limits", () => {
+  test("the store's daily limit in both languages", async ({ browser, request }) => {
+    const { slug } = await start(request);
+    const id = await storeOf(request, slug);
+    const page = await phone(browser);
+    await page.goto(`/tuan/t/${id}`);
+    const tag = row(page, "黄小米").locator(".item-tag");
+    await expect(tag.filter({ hasText: "每人每天最多 2" })).toBeVisible();
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(tag.filter({ hasText: "2 per person a day" })).toBeVisible();
+    await fits(page, "store limits");
+  });
+});
