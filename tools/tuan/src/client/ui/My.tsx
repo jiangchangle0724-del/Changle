@@ -16,7 +16,7 @@ import type { Pulse } from "../../engine/pulse";
 import { weighed } from "../../engine/types";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
-import { answerReview, ApiFail, dingOn, getMy, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
+import { answerReview, ApiFail, dingOn, getMy, getOffer, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked, mayApply } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, Skeleton, useKept, useLang, useTitle } from "./common";
@@ -130,10 +130,32 @@ function chipOf(shop: MyShop, asked: Application | undefined): Key | null {
  * up or a group buy open, a first order. The things to do them with are in its card, under them;
  * once all three are done, the steps go.
  */
-function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
+function FirstSteps({ shop, now, onShare }: { shop: MyShop; now: number; onShare: () => void }) {
+  const shelf = shop.offers.find((offer) => offer.kind === "store");
+  const open = shop.offers.filter((offer) => offerState(offer, now) === "open");
+  const [listed, setListed] = useState<string | null>(null);
+  // The summary has no prices or fulfillment details. Stop at the first orderable offer.
+  useEffect(() => {
+    let current = true;
+    async function check() {
+      for (const offer of open) {
+        const page = await getOffer(offer.id).catch(() => null);
+        if (!current) return;
+        if (page?.offer.state === "open" && (page.points.length || page.rules.length) &&
+            page.items.some((item) => item.price > 0 && (item.left === null || item.left >= item.least))) {
+          setListed(offer.id);
+          return;
+        }
+      }
+      setListed(null);
+    }
+    void check();
+    return () => { current = false; };
+  }, [shop, now]);
+
   const steps: { key: "firstDress" | "firstSell" | "firstOrder"; line: "firstDressLine" | "firstSellLine" | "firstOrderLine"; icon: ComponentChildren; done: boolean; href?: string }[] = [
     { key: "firstDress", line: "firstDressLine", icon: <IconPalette />, done: shop.dressed, href: `${BASE}/my/s/${shop.slug}` },
-    { key: "firstSell", line: "firstSellLine", icon: <IconBox />, done: shop.offers.some((offer) => offer.status === "open"), href: `${BASE}/my/new/${shop.slug}` },
+    { key: "firstSell", line: "firstSellLine", icon: <IconBox />, done: open.some((offer) => offer.id === listed) },
     { key: "firstOrder", line: "firstOrderLine", icon: <IconPoster />, done: shop.offers.some((offer) => offer.orders > 0) },
   ];
   if (steps.every((step) => step.done)) return null;
@@ -150,6 +172,7 @@ function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
           <span key={step.key} class="progress-seg" data-done={at < n ? "" : undefined} />
         ))}
       </div>
+      <p class="hint">{t("firstFree")}</p>
       <ol class="setup-steps">
         {steps.map((step, at) => {
           const inside = (
@@ -161,7 +184,7 @@ function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
                 <strong>{t(step.key)}</strong>
                 {step.done ? <span class="first-said">{t("firstDone")}</span> : <span class="hint">{t(step.line)}</span>}
               </span>
-              {!step.done && <IconNext size={18} />}
+              {!step.done && step.key !== "firstSell" && <IconNext size={18} />}
             </>
           );
           return (
@@ -169,6 +192,14 @@ function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
               {step.done ? (
                 <div class="setup-step" data-done="">
                   {inside}
+                </div>
+              ) : step.key === "firstSell" ? (
+                <div class="setup-steps">
+                  <div class="setup-step" data-next={at === next ? "" : undefined}>{inside}</div>
+                  {shelf ? (
+                    <a class="btn btn-primary btn-block" href={`${BASE}/my/t/${shelf.id}/edit`}>{t("firstShelf")}</a>
+                  ) : <StoreStart slug={shop.slug} first />}
+                  <a class="btn btn-quiet btn-block" href={`${BASE}/my/new/${shop.slug}`}>{t("firstGroup")}</a>
                 </div>
               ) : step.href ? (
                 <a class="setup-step" href={step.href} data-next={at === next ? "" : undefined}>
@@ -557,6 +588,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
   const [gifting, setGifting] = useState(false);
   const chip = chipOf(shop, asked);
   const declined = asked?.state === "declined";
+  const setup = shop.status === "live" && can(shop.rights, "page") && can(shop.rights, "goods");
   return (
     <section class="panel">
       <div class="row-between">
@@ -565,7 +597,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
       </div>
       {asked && <Asked application={asked} email={email} />}
       {shop.status === "live" && can(shop.rights, "page") && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
-      {shop.status === "live" && can(shop.rights, "page") && can(shop.rights, "goods") && <FirstSteps shop={shop} onShare={() => setPoster(true)} />}
+      {setup && <FirstSteps shop={shop} now={now} onShare={() => setPoster(true)} />}
       {shop.status !== "pending" && can(shop.rights, "numbers") && <PulseCard pulse={shop.pulse} />}
       {declined ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
@@ -576,7 +608,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
           ))}
         </ul>
       )}
-      {!declined && can(shop.rights, "goods") && !asked && shop.status !== "pending" && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
+      {!declined && can(shop.rights, "goods") && !asked && shop.status !== "pending" && (!setup || shop.offers.length > 0) && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
       {!declined && can(shop.rights, "goods") && (
         <a class="btn btn-add btn-block" href={`${BASE}/my/new/${shop.slug}`}>
           <IconPlus size={18} />
@@ -683,7 +715,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
 }
 
 /** Listing a shop's own goods, to order any day: made empty on the server, then filled in the editor. */
-function StoreStart({ slug }: { slug: string }) {
+function StoreStart({ slug, first }: { slug: string; first?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function start() {
@@ -701,7 +733,7 @@ function StoreStart({ slug }: { slug: string }) {
     <>
       <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => void start()}>
         <IconPlus size={18} />
-        {t("storeStart")}
+        {t(first ? "firstShelf" : "storeStart")}
       </button>
       {problem && (
         <p class="problem" role="alert">
