@@ -89,11 +89,12 @@ import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
+import { merchantRoute } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
-import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
+import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
@@ -793,11 +794,12 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // (集点卡 and 店铺券: theirs go to a phone that holds an earlier order of this number at the shop, by its code)
     const kept = typed === STAMP_CODE || typed === GIFT_CODE ? proofOf(input) : null;
     const gift = typed === GIFT_CODE && typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : null;
-    const { had, ever, stamp } = await before(db, offerId, phone && phoneKey(phone), null, typed, kept, gift ? { id: gift, now } : null);
+    const limits = orderLimits(book.offer.kind, now);
+    const { had, ever, stamp } = await before(db, offerId, limits, phone && phoneKey(phone), null, typed, kept, gift ? { id: gift, now } : null);
     const taken = takeOrder(input, book, now, had);
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
-    if (ever >= ORDERS_MAX) return refuse("full");
+    if (limits.max !== null && ever >= limits.max) return refuse("full");
     // (拼单: placed from a friend's link, it keeps whose it was; a link of one's own, or a wrong one, is let go)
     const inviter = typeof input.from === "string" && ORDER_REF_RE.test(input.from) ? await inviterOf(db, offerId, input.from) : null;
     const invitedBy = inviter && inviter.phoneKey !== taken.phoneKey ? inviter.code : null;
@@ -806,7 +808,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    const { inserted, first } = await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source);
+    const { inserted, first } = await insertOrder(db, offerId, input.key, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source);
     if (inserted) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));
@@ -848,7 +850,7 @@ async function checkCode(req: Request, db: D1Database, offerId: string, now: num
     return refuse("code");
   }
   const phone = phoneDigits(input?.phone);
-  const { had } = await before(db, offerId, phone ? phoneKey(phone) : null, null, deal.code);
+  const { had } = await before(db, offerId, orderLimits(book.offer.kind, now), phone ? phoneKey(phone) : null, null, deal.code);
   const uses = had.code ?? { used: 0, mine: 0 };
   if (deal.uses !== null && uses.used >= deal.uses) return refuse("codeused");
   if (deal.once && phone && uses.mine > 0) return refuse("codeonce");
@@ -1183,11 +1185,12 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     // (集点卡 and 店铺券: the order itself shows this phone holds one of the number's orders; a coupon it has stays its own)
     const typedNow = typedCode(input.code);
     const gift = typedNow === GIFT_CODE ? (typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : (order.giftId ?? null)) : null;
-    const { had } = await before(db, order.offerId, phoneKey(order.phone), order.code, typedNow, order.code, gift ? { id: gift, now } : null);
+    const limits = orderLimits(book.offer.kind, order.createdAt);
+    const { had } = await before(db, order.offerId, limits, phoneKey(order.phone), order.code, typedNow, order.code, gift ? { id: gift, now } : null);
     // taken again, against the group buy as it would stand without this order; the phone number stays
     const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, had);
     if (!taken.ok) return refused(taken);
-    if (await replaceOrder(db, order, taken, now, book.offer.slots?.cap ?? 0, taken.dealCode === GIFT_CODE ? gift : null)) {
+    if (await replaceOrder(db, order, taken, limits, now, book.offer.slots?.cap ?? 0, taken.dealCode === GIFT_CODE ? gift : null)) {
       const fresh = await orderByCode(db, order.code);
       if (fresh) {
         await stepped(db, fresh.code, "changed", null, now);
@@ -1954,22 +1957,6 @@ async function sitemap(env: Env, url: URL): Promise<Response> {
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
 
-// Send the same route table with every merchant shell for navigation without a reload.
-// Match individual segments so a slash inside a decoded slug cannot create another path.
-const merchantRoutes = {
-  home: "my",
-  apply: "my/apply",
-  growth: "my/owner/growth",
-  weekly: "my/owner/weekly",
-  orders: "my/t/:offer",
-  edit: "my/t/:offer/edit",
-  create: "my/new/:shop",
-  shop: "my/s/:shop",
-  customers: "my/s/:shop/customers",
-  payments: "my/s/:shop/pay",
-  report: "my/s/:shop/report",
-};
-
 /** Which page an address is. The page for an order is the same whether or not there is such an order. */
 async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<Response> {
   if (req.method !== "GET" && req.method !== "HEAD") return plain("method not allowed", 405);
@@ -1999,14 +1986,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
-    const known = Object.values(merchantRoutes).some((path) => {
-      const route = path.split("/");
-      return route.length === n && route.every((part, i) =>
-        part === ":offer" ? OFFER_RE.test(parts[i]) : part === ":shop" ? SLUG_RE.test(parts[i]) : part === parts[i]);
-    });
-    return new HTMLRewriter().on("html", {
-      element: (el) => void el.setAttribute("data-merchant-routes", JSON.stringify(merchantRoutes)),
-    }).transform(await shell(env, url, null, known ? 200 : 404));
+    // (src/engine/routes.ts: the same list the merchant app reads)
+    return shell(env, url, null, merchantRoute(parts) ? 200 : 404);
   }
   if (n === 2 && a === "s" && SLUG_RE.test(b)) {
     let shop: Shop | null;

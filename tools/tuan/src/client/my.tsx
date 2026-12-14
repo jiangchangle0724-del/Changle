@@ -12,7 +12,8 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
 export { prepareMerchant } from "./api";
-import { OFFER_RE, SLUG_RE } from "../engine/ids";
+import { OFFER_RE } from "../engine/ids";
+import { merchantRoute } from "../engine/routes";
 import "./i18n-my";
 import { ApplyPage } from "./ui/Apply";
 import { Editor } from "./ui/Editor";
@@ -26,18 +27,10 @@ import { Report } from "./ui/Report";
 import { Payments } from "./ui/Payments";
 import { ShopEdit } from "./ui/ShopEdit";
 
-// The Worker includes its page routes in the merchant shell.
-const routes: Record<string, string> = JSON.parse(document.documentElement.dataset.merchantRoutes ?? "{}");
-
 /** `parts`: the address after /tuan, the first being "my". */
 export function MyPage({ parts, query }: { parts: string[]; query: URLSearchParams }) {
   const id = parts[2];
-  const match = Object.entries(routes).find(([, path]) => {
-    const route = path.split("/");
-    return route.length === parts.length && route.every((part, i) =>
-      part === ":offer" ? OFFER_RE.test(parts[i]) : part === ":shop" ? SLUG_RE.test(parts[i]) : part === parts[i]);
-  });
-  switch (match?.[0]) {
+  switch (merchantRoute(parts)) {
     case "home": return <My />;
     case "apply": return <ApplyPage />;
     case "growth": return <Growth />;

@@ -1,5 +1,6 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
+import { vancouverDay, vancouverTime } from "./time";
 import { slotFor } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
@@ -9,7 +10,7 @@ import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
 import { cleanLine, cleanLines } from "./text";
-import { fullName, type DeliveryRule, type How, type Item, type OfferBook, type Order, type Unit } from "./types";
+import { fullName, type DeliveryRule, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
 
 export const NAME_MAX = 30;
 export const WECHAT_MAX = 40;
@@ -17,10 +18,19 @@ export const ADDRESS_MAX = 200;
 export const NOTE_MAX = 300;
 /** The most different things in one order. */
 export const LINES_MAX = 60;
-/** Orders one phone number may have standing in one group buy. */
+/** Orders one phone number may have standing in one offer. */
 export const ORDERS_PER_PHONE = 5;
 /** Orders one group buy takes, cancelled ones included. */
 export const ORDERS_MAX = 500;
+
+/** Edits keep the original order's day. Only item limits use this window. */
+export function orderLimits(kind: OfferKind, createdAt: number) {
+  if (kind === "group") return { max: ORDERS_MAX, outstandingOnly: false, day: null };
+  const from = vancouverTime(vancouverDay(createdAt), 0);
+  return { max: null, outstandingOnly: true, day: { from, until: from + 86_400_000 } };
+}
+export type OrderLimits = ReturnType<typeof orderLimits>;
+
 /** Made by the buyer's phone, one per order it sends: sending it twice makes one order (the server checks it, not takeOrder). */
 export const KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
@@ -109,7 +119,7 @@ export interface Refused {
   prices?: { id: string; price: number }[];
 }
 
-/** What one phone number already has standing in a group buy. */
+/** Standing orders and quantities in the applicable period for one phone. */
 export interface Before {
   orders: number;
   /** how much of each item */
