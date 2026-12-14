@@ -466,7 +466,24 @@ export function rememberSearch(q: string): string[] {
   return kept;
 }
 export const forgetSearches = (): void => forget("tuan.searches");
-export const placeOrder = (offerId: string, order: OrderInput): Promise<OrderPage> => ask(`/offers/${offerId}/orders`, { method: "POST", body: order });
+/** Keep only a digest and the key while the answer is uncertain, across checkout remounts. */
+export async function placeOrder(offerId: string, order: OrderInput): Promise<OrderPage> {
+  const name = `tuan.pending.${offerId}`;
+  const contents = { ...order, key: undefined, name: order.name.trim(), wechat: order.wechat?.trim(), address: order.address?.trim() };
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(contents)));
+  const fingerprint = btoa(String.fromCharCode(...new Uint8Array(digest, 0, 16)));
+  const pending = readJson<Partial<{ key: string; fingerprint: string; at: number }>>(name, {});
+  const now = Date.now();
+  const reuse = pending.fingerprint === fingerprint && typeof pending.key === "string" && /^[A-Za-z0-9_-]{24}$/.test(pending.key)
+    && typeof pending.at === "number" && pending.at <= now && now - pending.at < 30 * 60_000;
+  const key = reuse ? pending.key : order.key;
+  const sent = JSON.stringify({ key, fingerprint, at: reuse ? pending.at : now });
+  write(name, sent);
+  const answer = await ask<OrderPage>(`/offers/${offerId}/orders`, { method: "POST", body: { ...contents, key } });
+  // A late answer mustn't clear a newer checkout's key.
+  if (read(name) === sent) forget(name);
+  return answer;
+}
 /** A code typed at checkout: what it takes off, from how much goods (checked again as the order goes in). */
 export const checkCode = (offerId: string, code: string, phone: string): Promise<CodeCheck> => ask(`/offers/${offerId}/code`, { method: "POST", body: { code, phone } });
 
