@@ -855,7 +855,7 @@ describe("changing a group buy", () => {
     // the order keeps what it was placed at; the new price is for what comes next
     const mine = (await get<OrderPage>(`/orders/${first.code}`, { tail: "0134" })).data;
     expect(mine.order.lines.map((l) => [l.name, l.price, l.qty])).toEqual([["五常大米 10kg", 3800, 2000], ["手切羊肉片", 1699, 1500]]);
-    expect(mine.point?.hours).toBe("周六 4–7pm");
+    expect(mine.point?.hours).toBe("周五 4–7pm");
     const next = await post<OrderPage>(`/offers/${at.id}/orders`, { key: key(), name: "Leo", phone: "604-555-0177", how: "pickup", pickupId: now.points[1].id, lines: [{ itemId: now.items[0].id, qty: 1000 }, { itemId: now.items[3].id, qty: 1000 }] });
     expect(next.data.order.goods).toBe(1799 + 2600);
     // the answer is the document as it now stands
@@ -1385,6 +1385,21 @@ describe("what buyers say", () => {
 
 describe("T36 · agreed price and appointment", () => {
   const items = [{ name: "Maple test bag", price: 3800, unit: "bag", stock: 40000 }];
+  it("accepts an old checkout with no quote and still validates its line price", async () => {
+    const at = await start({ items });
+    const path = `/offers/${at.id}/orders`;
+    const body = order(at, [["Maple test bag", 1000]], { name: "Test Birch", phone: "6045550146" });
+    const lines = [{ ...body.lines[0], price: 3800, multi: "" }];
+    const old = await call<OrderPage>("POST", path, { body: { ...body, lines } });
+    expect(old.status).toBe(201);
+    expect(old.data.order.goods).toBe(3800);
+    const edit = await call<OrderPage>("POST", `/orders/${old.data.order.code}`, { tail: "0146", body: { ...body, lines, note: "Test edit" } });
+    expect(edit.data.order.note).toBe("Test edit");
+    const stale = await call<ApiError>("POST", path, { body: { ...body, key: key(), lines: [{ ...lines[0], price: 100 }] } });
+    expect(said(stale)).toBe("409 price");
+    expect((await sheets(at)).orders).toHaveLength(1);
+  });
+
   it("requires confirmation when the spend discount goes away and writes once", async () => {
     const at = await start({ items, deals: [{ kind: "spend", min: 3000, off: 500 }] });
     const path = `/offers/${at.id}/orders`;
@@ -1460,6 +1475,7 @@ describe("T36 · agreed price and appointment", () => {
     ]);
     const edit = (time: number) => post<OrderPage>(`/orders/${code}`, order(at, [["Maple test bag", 1000]], { slot: time, note: "Test note", name: "Test Oak", phone: "6045550136" }), { tail: "0136" });
     const told = () => env.DB.prepare("SELECT slot_told FROM orders WHERE code = ?").bind(code).first("slot_told");
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0136" })).data.point).toEqual(one.data.point);
     const kept = await edit(slot.at);
     expect(kept.data.order.slot).toEqual(one.data.order.slot);
     expect(kept.data.order.slot?.words).toEqual({ zh: slotText(slot, "zh"), en: slotText(slot, "en") });
