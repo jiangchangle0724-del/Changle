@@ -16,7 +16,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
-import agreementFile from "../migrations/0057_order_agreement.sql";
+import agreementFile from "../migrations/0060_order_agreement.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
 import { JPEG_BASE64 } from "./photo";
@@ -133,6 +133,68 @@ async function stockAgrees(at: Started): Promise<void> {
   ).results;
   for (const row of rows) expect(`${row.name} ${row.sold}`).toBe(`${row.name} ${row.held}`);
 }
+
+describe("T46 · owner tasks", () => {
+  const tasks = (query = "") => get<import("../src/api").OwnerTasks>("/owner/tasks" + query, { session: SESSION.owner });
+
+  it("refuses a merchant and rejects a broken cursor", async () => {
+    expect(said(await get("/owner/tasks", { session: SESSION.leader }))).toBe("403 forbidden");
+    expect(said(await tasks("?cursor=oops"))).toBe("400 bad");
+  });
+
+  it("finds old work beyond 50 shops and 30 offers, without buyer details or gaps at ties", async () => {
+    await get("/my", { session: SESSION.owner });
+    const now = Date.now();
+    const db = env.DB;
+    const sql = (query: string) => db.prepare(query);
+    await db.batch([
+      sql(`INSERT INTO shops (id, slug, name, status, created_at) VALUES
+        ('old46','old46','米铺','live',0), ('ask46','ask46','花店','pending',?1)`).bind(now - DAY),
+      sql("INSERT INTO applications (shop_id,email,declared,sent_at) VALUES ('ask46','t46@example.com','yes',?)").bind(now - DAY),
+      sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<51)
+        INSERT INTO shops (id,slug,name,status,created_at) SELECT 'empty46-'||i,'empty46-'||i,'空店','live',? FROM n`).bind(now - 8 * DAY),
+      sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<31)
+        INSERT INTO offers (id,shop_id,title,status,closes_at,created_at) SELECT 'offer46'||i,'old46','米团','open',?1,i FROM n`).bind(now + DAY),
+      sql(`INSERT INTO orders (code,offer_id,seq,client_key,name,phone,phone_key,how,goods,pieces,created_at,updated_at,status)
+        VALUES ('ABC234','offer461',1,'a','买家甲','6045550146','6045550146','pickup',100,1,?1,?1,'confirmed'),
+               ('BCD345','offer462',1,'b','买家乙','6045550147','6045550147','pickup',100,1,?2,?2,'new')`).bind(now - 12 * DAY, now - 2 * DAY),
+      sql("INSERT INTO issues (order_code,shop_id,offer_id,kind,words,created_at) VALUES ('ABC234','old46','offer461','other','买家甲',?)").bind(now - 10 * DAY),
+      sql(`INSERT INTO questions (id,shop_id,good,words,asker,created_at,hidden) VALUES
+        ('q46','old46','米','买家乙','phone',?1,0), ('hidden46','old46','米','?','phone',?1,1),
+        ('new46','old46','米','?','phone',?2,0)`).bind(now - 3 * DAY, now - DAY),
+    ]);
+    const first = await tasks();
+    expect(first.status).toBe(200);
+    expect(first.data.counts).toEqual({ application: 1, issue: 1, question: 1, empty: 51, confirmation: 1 });
+    expect(first.data.items).toHaveLength(50);
+    expect(first.data.items[0]).toMatchObject({ kind: "issue", href: "/tuan/my/t/offer461?issue=ABC234" });
+    const second = await tasks("?cursor=" + encodeURIComponent(first.data.next!));
+    expect(second.data.next).toBeNull();
+    const all = [...first.data.items, ...second.data.items];
+    expect(new Set(all.map((item) => item.href)).size).toBe(55);
+    expect(all.map((item) => item.since)).toEqual(all.map((item) => item.since).sort((a, b) => a - b));
+    expect(first.data.oldest.map((item) => item.kind)).toEqual(["issue", "empty", "empty", "empty", "question", "confirmation", "application"]);
+    expect(all[0].ageMs).toBeGreaterThanOrEqual(10 * DAY);
+    expect(all.slice(-3).map((item) => item.kind)).toEqual(["question", "confirmation", "application"]);
+    expect(JSON.stringify([first.data, second.data])).not.toMatch(/买家|604555|phone|t46@/);
+    await db.batch([
+      sql("UPDATE issues SET replied_at = 1 WHERE order_code = 'ABC234'"),
+      sql("INSERT INTO answers (id,question_id,by_shop,words,created_at) VALUES ('a46','q46',1,'好',1)"),
+      sql("UPDATE orders SET created_at = ? WHERE code = 'ABC234'").bind(now),
+    ]);
+    expect((await tasks()).data.counts).toMatchObject({ issue: 0, question: 0, confirmation: 0 });
+    // (the tests share one database: take away what this one made, so later ones see no 51 empty shops)
+    await db.batch([
+      sql("DELETE FROM answers WHERE id = 'a46'"),
+      sql("DELETE FROM questions WHERE id IN ('q46', 'hidden46', 'new46')"),
+      sql("DELETE FROM issues WHERE order_code = 'ABC234'"),
+      sql("DELETE FROM orders WHERE code IN ('ABC234', 'BCD345')"),
+      sql("DELETE FROM offers WHERE id LIKE 'offer46%'"),
+      sql("DELETE FROM applications WHERE shop_id = 'ask46'"),
+      sql("DELETE FROM shops WHERE id IN ('old46', 'ask46') OR id LIKE 'empty46-%'"),
+    ]);
+  });
+});
 
 describe("a group buy from start to pickup", () => {
   it("takes three friends' orders, and the list, the shelf and the sheets match a hand count", async () => {
@@ -1844,10 +1906,23 @@ describe("销售报表 (a shop's sales a day, week or month at a time)", () => {
     const { sources } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=week`, { session: SESSION.leader })).data;
     const changed = (await get<OrderPage>(`/orders/${wechat.code}`, { tail: "0151" })).data.order;
     expect(sources).toEqual([
-      { source: "poster", orders: 2, sales: poster.goods + poster2.goods },
-      { source: null, orders: 2, sales: none.goods + odd.goods },
-      { source: "wechat", orders: 1, sales: changed.goods },
+      { source: "poster", orders: 2, sales: poster.goods + poster2.goods, handed: 0 },
+      { source: null, orders: 2, sales: none.goods + odd.goods, handed: 0 },
+      { source: "wechat", orders: 1, sales: changed.goods, handed: 0 },
     ]);
+  });
+});
+
+describe("T47 · owner growth privacy", () => {
+  it("returns only aggregate counts for mature buyers", async () => {
+    const at = await start();
+    const { order } = (await place(at, [["五常大米", 1000]], { name: "例子", phone: "604-555-0197" })).data;
+    await env.DB.prepare("UPDATE orders SET created_at=?1, picked_at=?1 WHERE code=?2").bind(Date.now() - 32 * DAY, order.code).run();
+    const { data } = await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner });
+    expect(JSON.stringify(data)).not.toMatch(/phone|604555|"(key|device|session)":/i);
+    expect(data.growth.follow.repeat.eligible).toBeGreaterThan(0);
+    // (the tests share one database: its 五常大米 with a sale would push the 限时特价 test's own out of the search's first page)
+    await env.DB.prepare("UPDATE shops SET listed = 0 WHERE id = (SELECT shop_id FROM offers WHERE id = ?)").bind(at.id).run();
   });
 });
 
@@ -4996,7 +5071,7 @@ describe("站长 · 增长", () => {
       });
       expect((await worker.fetch(req, env)).status).toBe(204);
     };
-    const view = { kind: "view", page: "buy", shop: "tea" };
+    const view = { kind: "view", page: "buy", shop: "tea", offer: "abcdefgh" };
     await send([view], "Playwright");
     await send([view], "HeadlessChrome");
     await send([view], "Safari", "160.79.111.255");
@@ -5013,10 +5088,10 @@ describe("站长 · 增长", () => {
     const data = (await get<GrowthPage>(path, owner)).data;
     expect(JSON.stringify(data)).not.toContain(device);
     expect(data.events.at(-1)).toEqual({
-      funnel: [1, 1, 1, 1],
+      funnel: [1, 1, 1, 1], directAdds: 0,
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
       searches: { helped: [], missing: [] },
-      shops: [{ shop: "tea", label: null, views: 1, adds: 1, orders: 1 }],
+      shops: [],
     });
     expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);
     for (let i = 0; i < 14; i++) await send(Array(20).fill(view));
@@ -5068,7 +5143,7 @@ describe("站长 · 增长", () => {
     for (const [source, count] of [["poster", 2], ["home", 1]] as const) {
       const prior = before.sources.find(row => row.source === source);
       expect(sources).toContainEqual({
-        source, orders: (prior?.orders ?? 0) + count, sales: (prior?.sales ?? 0) + first.goods * count,
+        source, handed: prior?.handed ?? 0, orders: (prior?.orders ?? 0) + count, sales: (prior?.sales ?? 0) + first.goods * count,
       });
     }
     expect(sources.reduce((sum, row) => sum + row.orders, 0)).toBe(growth.total.orders);

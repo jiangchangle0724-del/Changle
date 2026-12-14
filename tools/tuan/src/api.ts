@@ -370,7 +370,8 @@ export interface SearchCounts {
 export interface GrowthPage {
   aiUses: number | null;
   events: {
-    funnel: number[];
+    funnel: number[] | null;
+    directAdds: number | null;
     sources: { source: Source; devices: number; orders: number }[];
     /** Rolling 30 days, included just once on the latest period. */
     searches?: SearchCounts;
@@ -394,6 +395,7 @@ export interface ReportPage {
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
 export interface ReportSource {
+  handed: number;
   source: Source | null;
   orders: number;
   sales: number;
@@ -827,6 +829,24 @@ export interface AiItem {
 export interface AiXhs {
   title: string;
   body: string;
+}
+
+export interface OwnerTask {
+  kind: "application" | "issue" | "question" | "empty" | "confirmation";
+  slug: string;
+  name: string;
+  code: string | null;
+  good: string | null;
+  href: string;
+  since: number;
+  ageMs: number;
+}
+
+export interface OwnerTasks {
+  counts: Record<OwnerTask["kind"], number>;
+  oldest: OwnerTask[];
+  items: OwnerTask[];
+  next: string | null;
 }
 
 export interface MyHome {

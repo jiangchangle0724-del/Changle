@@ -12,17 +12,26 @@ interface Counts {
   sold: number;
 }
 
+export interface Follow {
+  week: { start: string; shops: number; retained: number; posted: number; real: number };
+  cohorts: { week: string; shops: number; listed: number | null; first: number | null; second: number | null }[];
+  ownerCreated: number;
+  repeat: { from: string; through: string; eligible: number; returned: number };
+}
+
 export interface Growth {
+  follow: Follow;
   by: GrowthBy;
   periods: (ReportPeriod & Counts)[];
   total: Counts & { orders: number; sales: number; again: number };
   now: { live: number; listed: number; sold: number; waiting: number };
 }
 
-/** Server input only. Each buyer has one row per Vancouver day they ordered. */
+/** D1 returns one aggregate per period and one for the entire span (day = null). */
 export interface GrowthRows {
   days: { day: string; orders: number; sales: number }[];
-  buyers: { day: string; key: string; first: number }[];
+  follow: Follow;
+  buyers: { day: string | null; buyers: number; newBuyers: number; again: number }[];
   applied: { day: string; n: number }[];
   opened: { day: string; n: number }[];
   sold: { day: string; n: number }[];
@@ -57,23 +66,17 @@ export function growthOf(rows: GrowthRows, by: GrowthBy, now: number): Growth {
   for (const period of periods) period.shops = period.opened;
   total.shops = total.opened;
 
-  const seen = new Map(periods.map(period => [period, new Set<string>()]));
-  const days = new Map<string, number>();
-  for (const { day, key, first } of rows.buyers) {
-    const period = at(day);
-    if (!period || !key) continue;
-    const count = days.get(key) ?? 0;
-    if (count === 1) total.again++;
-    days.set(key, count + 1);
-    const buyers = seen.get(period)!;
-    if (buyers.has(key)) continue;
-    buyers.add(key);
-    period.buyers++;
-    if (periodOf(vancouverDay(first), by) === period.day) {
-      period.newBuyers++;
-      total.newBuyers++;
+  for (const row of rows.buyers) {
+    if (row.day === null) {
+      total.buyers = row.buyers;
+      total.newBuyers = row.newBuyers;
+      total.again = row.again;
+    } else {
+      const period = byDay.get(row.day);
+      if (!period) continue;
+      period.buyers = row.buyers;
+      period.newBuyers = row.newBuyers;
     }
   }
-  total.buyers = days.size;
-  return { by, periods, total, now: rows.now };
+  return { by, periods, total, now: rows.now, follow: rows.follow };
 }
