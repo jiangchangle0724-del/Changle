@@ -1,6 +1,7 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
-import type { GrowthPage } from "../api";
+import { dueOf } from "../engine/summary";
+import type { CheckedPayment, GrowthPage } from "../api";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
 //
 // A change to an order is one transaction (db.batch): the order, its lines and the stock move
@@ -242,7 +243,10 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 
 // ---------- orders ----------
 
-const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id, ref, invited_by, refunded, here_at, here_note";
+// The last unpaid step distinguishes a scale correction from an intentional unmark.
+// Both are recorded in the same transaction as the mark itself.
+const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id, ref, invited_by, refunded, here_at, here_note, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual";
 
 const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual) });
@@ -260,6 +264,7 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   note: text(r.note),
   status: r.status as Order["status"],
   paidAt: numOrNull(r.paid_at),
+  ...(r.recheck ? { amountChanged: true } : {}),
   pickedAt: numOrNull(r.picked_at),
   track: text(r.track),
   goods: num(r.goods),
@@ -460,7 +465,8 @@ const BUYERS_OF = `SELECT o.phone_key, COUNT(*) AS n, MAX(o.created_at) AS last 
 export async function payOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<PayOrder[]> {
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS due, o.created_at
+      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, o.rev, o.final,
+              CASE WHEN o.paid_at IS NULL THEN ${recheck("o.code")} END AS recheck, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS due, o.created_at
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
     )
     .bind(shopId, since, limit)
@@ -472,6 +478,9 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
     seq: num(r.seq),
     name: text(r.name),
     due: num(r.due),
+    rev: num(r.rev),
+    unweighed: r.final === null,
+    amountChanged: Boolean(r.recheck),
     state: r.status === "cancelled" ? "cancelled" : r.paid_at === null ? "unpaid" : "paid",
     createdAt: num(r.created_at),
   }));
@@ -624,12 +633,16 @@ export async function issuesOfOffer(db: D1Database, offerId: string): Promise<Re
 }
 
 /** The shop's answer to an order's problem, as it stands now: its words, what it gave back, settled or not (when it first was). */
-export async function answerIssue(db: D1Database, code: string, answer: IssueAnswer, now: number): Promise<void> {
-  // (退款入账: what it gave back is kept with the order too, in one go, so every sum takes it off)
-  await db.batch([
-    db.prepare("UPDATE issues SET reply = ?, refund = ?, replied_at = ?, closed_at = CASE WHEN ? = 0 THEN NULL ELSE COALESCE(closed_at, ?) END WHERE order_code = ?").bind(answer.reply, answer.refund, now, answer.closed ? 1 : 0, now, code),
-    db.prepare("UPDATE orders SET refunded = ? WHERE code = ?").bind(answer.refund ?? 0, code),
+export async function answerIssue(db: D1Database, order: Order, answer: IssueAnswer, now: number): Promise<boolean> {
+  // Protect both halves of the refund against a concurrent weigh, answer or payment.
+  const done = await db.batch([
+    db.prepare(`UPDATE issues SET reply = ?3, refund = ?4, replied_at = ?5,
+      closed_at = CASE WHEN ?6 = 0 THEN NULL ELSE COALESCE(closed_at, ?5) END
+      WHERE order_code = ?1 AND ${AS_READ}`).bind(order.code, order.rev, answer.reply, answer.refund, now, answer.closed ? 1 : 0),
+    db.prepare("UPDATE orders SET refunded = ?3, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND changes() = 1")
+      .bind(order.code, order.rev, answer.refund ?? 0, now),
   ]);
+  return done[1].meta.changes === 1;
 }
 
 // ---------- 订单动态 (src/engine/timeline.ts) ----------
@@ -942,11 +955,40 @@ export async function cancelOrder(db: D1Database, order: Order, now: number): Pr
   return done[1].meta.changes === 1;
 }
 
+/** An ungrouped mark stands alone. A transfer can span offers, never shops.
+ * The IN set is computed before any row moves. A missing or stale member
+ * disqualifies its whole group, including when it belongs to another shop. */
+export async function markPayments(db: D1Database, shopId: string, offerId: string | null, rows: CheckedPayment[], on: boolean, now: number, by: string): Promise<Set<string>> {
+  const eligible = `
+    WITH wanted AS (
+      SELECT json_extract(value, '$.code') AS code, json_extract(value, '$.expectedRev') AS rev,
+             json_extract(value, '$.expectedDue') AS due, COALESCE(json_extract(value, '$.group'), -1-key) AS payment
+      FROM json_each(?1)
+    ), checked AS MATERIALIZED (
+      SELECT w.code, w.payment, o.code IS NOT NULL AS ok FROM wanted w
+      LEFT JOIN orders o ON o.code = w.code AND o.status != 'cancelled' AND o.rev = w.rev
+        AND MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) = w.due
+        AND (o.paid_at IS NULL) = ?2
+        AND ((?3 IS NULL AND o.final IS NOT NULL) OR o.offer_id = ?3)
+        AND o.offer_id IN (SELECT id FROM offers WHERE shop_id = ?4)
+    )
+    SELECT code FROM checked WHERE payment IN (SELECT payment FROM checked GROUP BY payment HAVING MIN(ok) = 1)`;
+  const args = [JSON.stringify(rows), on ? 1 : 0, offerId, shopId] as const;
+  const [, moved] = await db.batch<{ code: string }>([
+    db.prepare(`INSERT INTO order_steps (order_code, at, kind, who, name)
+      SELECT code, ?5, ?6, 'shop', ?7 FROM orders WHERE code IN (${eligible})`)
+      .bind(...args, now, on ? "paid" : "unpaid", by),
+    db.prepare(`UPDATE orders SET paid_at = ?5, updated_at = ?6, rev = rev + 1
+      WHERE code IN (${eligible}) RETURNING code`).bind(...args, on ? now : null, now),
+  ]);
+  return new Set(moved.results.map(row => row.code));
+}
+
 /** A merchant's mark on an order that stands. False when the order changed in the meantime. */
-export async function markOrder(db: D1Database, order: Order, mark: { status?: "confirmed"; paidAt?: number | null; pickedAt?: number | null; track?: string }, now: number): Promise<boolean> {
+export async function markOrder(db: D1Database, order: Order, mark: { status?: "confirmed"; pickedAt?: number | null; track?: string }, now: number): Promise<boolean> {
   const done = await db
     .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, track = ?7, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
-    .bind(order.code, order.rev, mark.status ?? order.status, mark.paidAt === undefined ? order.paidAt : mark.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track)
+    .bind(order.code, order.rev, mark.status ?? order.status, order.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track)
     .run();
   return done.meta.changes === 1;
 }
@@ -958,17 +1000,21 @@ export async function markHere(db: D1Database, code: string, note: string, now: 
 }
 
 /** What the scale said for some of an order's lines, and what the order comes to now (null while something still waits). False when the order changed in the meantime. */
-export async function weighOrder(db: D1Database, order: Order, weights: { itemId: string; actual: number | null }[], final: number | null, now: number): Promise<boolean> {
+export async function weighOrder(db: D1Database, order: Order, weights: { itemId: string; actual: number | null }[], final: number | null, now: number, by: string): Promise<boolean> {
+  const changed = order.paidAt !== null && dueOf(order) !== dueOf({ ...order, final });
   const done = await db.batch([
+    db.prepare(`INSERT INTO order_steps (order_code, at, kind, who, name, note)
+      SELECT ?1, ?3, 'unpaid', 'shop', ?4, 'weighed' WHERE ?5 AND ${AS_READ}`)
+      .bind(order.code, order.rev, now, by, changed ? 1 : 0),
     db
       .prepare(
         `UPDATE order_items SET actual = (SELECT json_extract(j.value, '$.actual') FROM json_each(?3) AS j WHERE json_extract(j.value, '$.itemId') = order_items.item_id)
          WHERE order_code = ?1 AND item_id IN (SELECT json_extract(j.value, '$.itemId') FROM json_each(?3) AS j) AND ${AS_READ}`,
       )
       .bind(order.code, order.rev, JSON.stringify(weights)),
-    db.prepare("UPDATE orders SET final = ?3, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, final, now),
+    db.prepare("UPDATE orders SET final = ?3, paid_at = CASE WHEN ?5 THEN NULL ELSE paid_at END, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, final, now, changed ? 1 : 0),
   ]);
-  return done[1].meta.changes === 1;
+  return done[2].meta.changes === 1;
 }
 
 // ---------- telling the merchant (src/server/notify.ts) ----------

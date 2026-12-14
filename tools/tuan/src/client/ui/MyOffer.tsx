@@ -4,7 +4,7 @@
 // counts as having been told of its new orders (the server stops the mail for them).
 import type { JSX } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { BulkMove, OfferMove, OrderMove } from "../../api";
+import type { AmountChange, BulkMove, OfferMove, OrderMove } from "../../api";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
@@ -19,7 +19,7 @@ import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey } from "../../engine/phone";
-import { dueOf, grossOf, summarize } from "../../engine/summary";
+import { amountChanged, dueOf, grossOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
@@ -91,9 +91,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
   // 订单批量操作: picking orders to move together, and those picked
   const [choosing, setChoosing] = useState(false);
-  const [continued, setContinued] = useState<ReadonlySet<string> | null>(null);
+  const [continued, setContinued] = useState<ReadonlyMap<string, Order> | null>(null);
   const [retry, setRetry] = useState<BulkMove | null>(null);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
+  // Freeze each checked order through background refreshes and retries.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, Order>>(() => new Map());
+  const [conflicts, setConflicts] = useState(new Map<string, string>());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
   const [see, setSee] = useState<{ code: string; text: string } | null>(null);
@@ -180,7 +182,15 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   async function act(order: Order, move: OrderMove): Promise<boolean> {
     setBusy(order.code);
     try {
-      put((await moveOrder(order.code, move)).order);
+      const got = await moveOrder(order.code, move);
+      put(got.order);
+      if (move.do === "paid") {
+        const next = new Map(conflicts);
+        if (got.changed) next.set(order.code, changedLine(got.changed));
+        else next.delete(order.code);
+        setConflicts(next);
+        if (got.changed) return false;
+      }
       return true;
     } catch (e) {
       const code = e instanceof ApiFail ? e.code : "failed";
@@ -207,6 +217,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       });
       setAnswering(null);
       setToast(t("issueSaved"));
+      void load(); // A refund also changes the revision used when marking paid.
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setToast(t(why === "network" ? "netDown" : "failed"));
@@ -217,7 +228,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   /** 订单批量操作: the orders picked confirmed, marked paid or handed over, together; then the page read again. */
   async function moveChosen(move: BulkMove) {
     setBusy("bulk");
-    const codes = [...chosen];
+    const codes = [...chosen.keys()];
+    const next = new Map(chosen);
+    const warnings = new Map(conflicts);
     const failed: string[] = [];
     const limit = 200; // BULK_MAX in the Worker
     let done = 0;
@@ -225,7 +238,25 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     for (let at = 0; at < codes.length; at += limit) {
       const batch = codes.slice(at, at + limit);
       try {
-        const got = await moveOrders(offerId, move, batch);
+        const rows = move === "paid" ? batch.map(code => {
+          const order = chosen.get(code)!;
+          return { code, expectedRev: order.rev, expectedDue: dueOf(order) };
+        }) : undefined;
+        const got = await moveOrders(offerId, move, batch, rows);
+        if (move === "confirm" && got.done === batch.length) {
+          // Continue with our own confirmation only. Any other edit still fails the payment check.
+          for (const code of batch) {
+            const before = chosen.get(code)!;
+            if (before.status === "new") next.set(code, { ...before, status: "confirmed", rev: before.rev + 1 });
+          }
+        }
+        if (move === "paid") {
+          for (const code of batch) warnings.delete(code);
+          for (const row of got.changed ?? []) {
+            warnings.set(row.code, changedLine(row));
+            next.delete(row.code);
+          }
+        }
         done += got.done;
         passed += got.passed;
       } catch {
@@ -239,8 +270,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       : passed ? t("bulkPassed", { n: passed }) : "";
     setToast(summary + counts);
     setRetry(failed.length ? move : null);
-    if (failed.length || move === "picked") setChosen(new Set(failed));
-    setContinued(failed.length || move === "picked" ? null : chosen);
+    setConflicts(warnings);
+    if (failed.length || move === "picked") {
+      setChosen(new Map(failed.map(code => [code, chosen.get(code)!])));
+      setContinued(null);
+    } else {
+      setChosen(next);
+      setContinued(next);
+    }
     await load();
     setBusy(null);
   }
@@ -309,6 +346,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     <OrderCard
       key={order.code}
       order={order}
+      warning={conflicts.get(order.code)}
       place={placeName(order)}
       post={wayOf(page, order.how, order.ruleId) === "post"}
       repeat={page.repeats[order.code] ?? 0}
@@ -323,7 +361,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
       onConfirm={() => void act(order, { do: "confirm" })}
-      onPaid={() => void act(order, { do: "paid", on: order.paidAt === null })}
+      onPaid={() => void act(order, { do: "paid", on: order.paidAt === null, expectedRev: order.rev, expectedDue: dueOf(order) })}
       onPicked={() => void act(order, { do: "picked", on: order.pickedAt === null })}
       onWeigh={() => setWeighing(order.code)}
       onCancel={cancel ? () => setCancelling(order.code) : undefined}
@@ -337,8 +375,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               locked: retry !== null,
               set: (on) =>
                 setChosen((had) => {
-                  const next = new Set(had);
-                  if (on) next.add(order.code);
+                  const next = new Map(had);
+                  if (on) next.set(order.code, order);
                   else next.delete(order.code);
                   return next;
                 }),
@@ -579,7 +617,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 <>
                   <button type="button" class="link-btn" disabled={busy !== null} onClick={() => {
                     setRetry(null);
-                    setChosen(chosen.size ? new Set() : new Set(listed.filter((one) => one.status !== "cancelled").map((one) => one.code)));
+                    setChosen(chosen.size ? new Map() : new Map(listed.filter((one) => one.status !== "cancelled").map((one) => [one.code, one])));
                   }}>
                     {t(chosen.size ? "bulkNone" : "bulkAll")}
                   </button>
@@ -587,7 +625,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                     setRetry(null);
                     setChoosing(false);
                     setContinued(null);
-                    setChosen(new Set());
+                    setChosen(new Map());
                   }}>
                     {t("bulkDone")}
                   </button>
@@ -1063,8 +1101,13 @@ function download(page: MyOfferPage) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
+function changedLine(row: AmountChange): string {
+  return t("reconChanged", { before: money(row.expectedDue), after: money(row.due) });
+}
+
 function OrderCard({
   order,
+  warning,
   place,
   post,
   repeat,
@@ -1089,6 +1132,7 @@ function OrderCard({
   now,
 }: {
   order: Order;
+  warning?: string;
   place: string;
   /** sent by post: handed over is sent */
   post: boolean;
@@ -1242,6 +1286,8 @@ function OrderCard({
         </div>
       </dl>
 
+      {warning && <p role="alert" class="problem">{warning}</p>}
+      {!gone && amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
       {!gone && (
         <div class="row">
           {handle ? (

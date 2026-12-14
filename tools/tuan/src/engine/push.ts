@@ -4,6 +4,7 @@
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
 import type { Issue } from "./issue";
+import { amountChanged } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
@@ -151,6 +152,7 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
       if (order.how === "pickup") return zh ? ["快到你约的取货时间了", line || where] : ["Your pickup time is coming up", line || where];
       return zh ? ["快到你约的送达时间了", line || where] : ["Your delivery time is coming up", line || where];
     }
+    if (event === "confirmed" && (order.final === null || order.paidAt !== null || amountChanged(order))) return [zh ? "商家确认了你的订单" : "Your order is confirmed", where];
     if (event === "confirmed") return zh ? ["商家确认了你的订单", `${where} · 付款时在备注里写订单号 ${order.code}`] : ["Your order is confirmed", `${where} · Put ${order.code} in the payment note`];
     if (event === "paid") return zh ? ["商家收到了你的付款", where] : ["The merchant got your payment", where];
     if (event === "sent") return zh ? ["已寄出", `${where}${order.track ? ` · 单号 ${order.track}` : ""}`] : ["Posted", `${where}${order.track ? ` · Tracking ${order.track}` : ""}`];
