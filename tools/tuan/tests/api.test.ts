@@ -117,6 +117,68 @@ async function stockAgrees(at: Started): Promise<void> {
   for (const row of rows) expect(`${row.name} ${row.sold}`).toBe(`${row.name} ${row.held}`);
 }
 
+describe("T46 · owner tasks", () => {
+  const tasks = (query = "") => get<import("../src/api").OwnerTasks>("/owner/tasks" + query, { session: SESSION.owner });
+
+  it("refuses a merchant and rejects a broken cursor", async () => {
+    expect(said(await get("/owner/tasks", { session: SESSION.leader }))).toBe("403 forbidden");
+    expect(said(await tasks("?cursor=oops"))).toBe("400 bad");
+  });
+
+  it("finds old work beyond 50 shops and 30 offers, without buyer details or gaps at ties", async () => {
+    await get("/my", { session: SESSION.owner });
+    const now = Date.now();
+    const db = env.DB;
+    const sql = (query: string) => db.prepare(query);
+    await db.batch([
+      sql(`INSERT INTO shops (id, slug, name, status, created_at) VALUES
+        ('old46','old46','米铺','live',0), ('ask46','ask46','花店','pending',?1)`).bind(now - DAY),
+      sql("INSERT INTO applications (shop_id,email,declared,sent_at) VALUES ('ask46','t46@example.com','yes',?)").bind(now - DAY),
+      sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<51)
+        INSERT INTO shops (id,slug,name,status,created_at) SELECT 'empty46-'||i,'empty46-'||i,'空店','live',? FROM n`).bind(now - 8 * DAY),
+      sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<31)
+        INSERT INTO offers (id,shop_id,title,status,closes_at,created_at) SELECT 'offer46'||i,'old46','米团','open',?1,i FROM n`).bind(now + DAY),
+      sql(`INSERT INTO orders (code,offer_id,seq,client_key,name,phone,phone_key,how,goods,pieces,created_at,updated_at,status)
+        VALUES ('ABC234','offer461',1,'a','买家甲','6045550146','6045550146','pickup',100,1,?1,?1,'confirmed'),
+               ('BCD345','offer462',1,'b','买家乙','6045550147','6045550147','pickup',100,1,?2,?2,'new')`).bind(now - 12 * DAY, now - 2 * DAY),
+      sql("INSERT INTO issues (order_code,shop_id,offer_id,kind,words,created_at) VALUES ('ABC234','old46','offer461','other','买家甲',?)").bind(now - 10 * DAY),
+      sql(`INSERT INTO questions (id,shop_id,good,words,asker,created_at,hidden) VALUES
+        ('q46','old46','米','买家乙','phone',?1,0), ('hidden46','old46','米','?','phone',?1,1),
+        ('new46','old46','米','?','phone',?2,0)`).bind(now - 3 * DAY, now - DAY),
+    ]);
+    const first = await tasks();
+    expect(first.status).toBe(200);
+    expect(first.data.counts).toEqual({ application: 1, issue: 1, question: 1, empty: 51, confirmation: 1 });
+    expect(first.data.items).toHaveLength(50);
+    expect(first.data.items[0]).toMatchObject({ kind: "issue", href: "/tuan/my/t/offer461?issue=ABC234" });
+    const second = await tasks("?cursor=" + encodeURIComponent(first.data.next!));
+    expect(second.data.next).toBeNull();
+    const all = [...first.data.items, ...second.data.items];
+    expect(new Set(all.map((item) => item.href)).size).toBe(55);
+    expect(all.map((item) => item.since)).toEqual(all.map((item) => item.since).sort((a, b) => a - b));
+    expect(first.data.oldest.map((item) => item.kind)).toEqual(["issue", "empty", "empty", "empty", "question", "confirmation", "application"]);
+    expect(all[0].ageMs).toBeGreaterThanOrEqual(10 * DAY);
+    expect(all.slice(-3).map((item) => item.kind)).toEqual(["question", "confirmation", "application"]);
+    expect(JSON.stringify([first.data, second.data])).not.toMatch(/买家|604555|phone|t46@/);
+    await db.batch([
+      sql("UPDATE issues SET replied_at = 1 WHERE order_code = 'ABC234'"),
+      sql("INSERT INTO answers (id,question_id,by_shop,words,created_at) VALUES ('a46','q46',1,'好',1)"),
+      sql("UPDATE orders SET created_at = ? WHERE code = 'ABC234'").bind(now),
+    ]);
+    expect((await tasks()).data.counts).toMatchObject({ issue: 0, question: 0, confirmation: 0 });
+    // (the tests share one database: take away what this one made, so later ones see no 51 empty shops)
+    await db.batch([
+      sql("DELETE FROM answers WHERE id = 'a46'"),
+      sql("DELETE FROM questions WHERE id IN ('q46', 'hidden46', 'new46')"),
+      sql("DELETE FROM issues WHERE order_code = 'ABC234'"),
+      sql("DELETE FROM orders WHERE code IN ('ABC234', 'BCD345')"),
+      sql("DELETE FROM offers WHERE id LIKE 'offer46%'"),
+      sql("DELETE FROM applications WHERE shop_id = 'ask46'"),
+      sql("DELETE FROM shops WHERE id IN ('old46', 'ask46') OR id LIKE 'empty46-%'"),
+    ]);
+  });
+});
+
 describe("a group buy from start to pickup", () => {
   it("takes three friends' orders, and the list, the shelf and the sheets match a hand count", async () => {
     const at = await start();
@@ -1848,58 +1910,6 @@ describe("商品问答", () => {
     const rice = (await page(at)).items.find((item) => item.name.startsWith("五常大米"))!;
     for (let n = 0; n < 10; n++) expect((await post(`/offers/${at.id}/goods/${rice.id}/questions`, { words: `问题 ${n}`, asker: ASKER })).status).toBe(201);
     expect(said(await post(`/offers/${at.id}/goods/${rice.id}/questions`, { words: "再问一个", asker: ASKER }))).toBe("429 limit");
-  });
-});
-
-describe("T46 · owner tasks", () => {
-  const tasks = (query = "") => get<import("../src/api").OwnerTasks>("/owner/tasks" + query, { session: SESSION.owner });
-
-  it("refuses a merchant and rejects a broken cursor", async () => {
-    expect(said(await get("/owner/tasks", { session: SESSION.leader }))).toBe("403 forbidden");
-    expect(said(await tasks("?cursor=oops"))).toBe("400 bad");
-  });
-
-  it("finds old work beyond 50 shops and 30 offers, without buyer details or gaps at ties", async () => {
-    await get("/my", { session: SESSION.owner });
-    const now = Date.now();
-    const db = env.DB;
-    const sql = (query: string) => db.prepare(query);
-    await db.batch([
-      sql(`INSERT INTO shops (id, slug, name, status, created_at) VALUES
-        ('old46','old46','米铺','live',0), ('ask46','ask46','花店','pending',?1)`).bind(now - DAY),
-      sql("INSERT INTO applications (shop_id,email,declared,sent_at) VALUES ('ask46','t46@example.com','yes',?)").bind(now - DAY),
-      sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<51)
-        INSERT INTO shops (id,slug,name,status,created_at) SELECT 'empty46-'||i,'empty46-'||i,'空店','live',? FROM n`).bind(now - 8 * DAY),
-      sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<31)
-        INSERT INTO offers (id,shop_id,title,status,closes_at,created_at) SELECT 'offer46'||i,'old46','米团','open',?1,i FROM n`).bind(now + DAY),
-      sql(`INSERT INTO orders (code,offer_id,seq,client_key,name,phone,phone_key,how,goods,pieces,created_at,updated_at,status)
-        VALUES ('ABC234','offer461',1,'a','买家甲','6045550146','6045550146','pickup',100,1,?1,?1,'confirmed'),
-               ('BCD345','offer462',1,'b','买家乙','6045550147','6045550147','pickup',100,1,?2,?2,'new')`).bind(now - 12 * DAY, now - 2 * DAY),
-      sql("INSERT INTO issues (order_code,shop_id,offer_id,kind,words,created_at) VALUES ('ABC234','old46','offer461','other','买家甲',?)").bind(now - 10 * DAY),
-      sql(`INSERT INTO questions (id,shop_id,good,words,asker,created_at,hidden) VALUES
-        ('q46','old46','米','买家乙','phone',?1,0), ('hidden46','old46','米','?','phone',?1,1),
-        ('new46','old46','米','?','phone',?2,0)`).bind(now - 3 * DAY, now - DAY),
-    ]);
-    const first = await tasks();
-    expect(first.status).toBe(200);
-    expect(first.data.counts).toEqual({ application: 1, issue: 1, question: 1, empty: 51, confirmation: 1 });
-    expect(first.data.items).toHaveLength(50);
-    expect(first.data.items[0]).toMatchObject({ kind: "issue", href: "/tuan/my/t/offer461?issue=ABC234" });
-    const second = await tasks("?cursor=" + encodeURIComponent(first.data.next!));
-    expect(second.data.next).toBeNull();
-    const all = [...first.data.items, ...second.data.items];
-    expect(new Set(all.map((item) => item.href)).size).toBe(55);
-    expect(all.map((item) => item.since)).toEqual(all.map((item) => item.since).sort((a, b) => a - b));
-    expect(first.data.oldest.map((item) => item.kind)).toEqual(["issue", "empty", "empty", "empty", "question", "confirmation", "application"]);
-    expect(all[0].ageMs).toBeGreaterThanOrEqual(10 * DAY);
-    expect(all.slice(-3).map((item) => item.kind)).toEqual(["question", "confirmation", "application"]);
-    expect(JSON.stringify([first.data, second.data])).not.toMatch(/买家|604555|phone|t46@/);
-    await db.batch([
-      sql("UPDATE issues SET replied_at = 1 WHERE order_code = 'ABC234'"),
-      sql("INSERT INTO answers (id,question_id,by_shop,words,created_at) VALUES ('a46','q46',1,'好',1)"),
-      sql("UPDATE orders SET created_at = ? WHERE code = 'ABC234'").bind(now),
-    ]);
-    expect((await tasks()).data.counts).toMatchObject({ issue: 0, question: 0, confirmation: 0 });
   });
 });
 
