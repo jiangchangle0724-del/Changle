@@ -94,7 +94,7 @@ import { merchantRoute } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
-import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
+import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
@@ -366,6 +366,32 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
   return data ? json(data) : refuse("notfound");
 }
 
+/** Use the merchant's order, with one extra row to tell whether to send a cursor.
+ * Shop search keeps the same width and case folding as the input (SQLite lower is ASCII only). */
+async function catalogPage(db: D1Database, id: string, now: number, after = "", q = "") {
+  const rows = await goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after);
+  const matches = q ? rows.filter(g => `${g.name} ${g.variant} ${g.section}`.normalize("NFKC").toLowerCase().includes(q)) : rows;
+  const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX));
+  const next = matches.length > STORE_GOODS_MAX ? goods[goods.length - 1].id : undefined;
+  return { goods: goods.map(({ offerId, ...good }) => good), next };
+}
+
+async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number) {
+  const after = url.searchParams.get("after") ?? "";
+  const ids = url.searchParams.get("ids")?.split(",");
+  if ((after && !ITEM_RE.test(after)) || (ids && (ids.length > ITEMS_MAX || ids.some(id => !ITEM_RE.test(id))))) return refuse("bad");
+  const shop = await shopBySlug(db, slug);
+  if (!shop || shop.status === "pending") return refuse("notfound");
+  const own = await storeOf(db, shop.id);
+  if (!own || own.status !== "open") return refuse("notfound");
+  if (ids) {
+    const rows = await goodsOf(db, [own.id], ids.length, now, "", ids);
+    return json({ goods: rows.map(({ offerId, ...good }) => good) });
+  }
+  const q = (url.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
+  return json(await catalogPage(db, own.id, now, after, q));
+}
+
 /** A shop's page, or null when there's none to show (also sent inside the page itself: `boot` in `shell`). */
 async function shopData(db: D1Database, slug: string, now: number): Promise<ShopPage | null> {
   const shop = await shopBySlug(db, slug);
@@ -380,10 +406,9 @@ async function shopData(db: D1Database, slug: string, now: number): Promise<Shop
   let store: ShopPage["store"] = null;
   if (own && own.status === "open") {
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
-    const [found, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX, now), storeWays(db, own.id)]);
-    const goods = await withSold(db, found);
+    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, own.id, now), storeWays(db, own.id)]);
     const hot = hotRanks(goods, ways.orders);
-    store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
+    store = { id: own.id, next, goods: goods.map(good => ({ ...good, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
   }
   // 回头客: the share of its buyers that came back, once it has enough of them
   const { buyers, again } = await repeatOf(db, shop.id);
@@ -2101,6 +2126,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "coupons" && b === "look" && post) return seeCoupons(req, db, now);
   if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);
+  if (n === 3 && a === "shops" && SLUG_RE.test(b) && c === "goods" && get) return seeShopGoods(db, b, url, now);
   if (n === 2 && a === "shops" && b === "push" && post) return shopsPush(req, env, now);
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);

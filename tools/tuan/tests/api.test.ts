@@ -10,7 +10,7 @@ import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1136,6 +1136,49 @@ describe("满减 and codes", () => {
     expect((await look([{ offerId: at.id, codes: ["FIVE"] }])).data.offers.map((offer) => offer.open)).toEqual([false]);
     // what isn't asked right
     for (const bad of [null, [{ offerId: "nope", codes: [] }], [{ offerId: at.id, codes: ["five"] }], [{ offerId: at.id, codes: Array(11).fill("FIVE") }], Array(41).fill({ offerId: at.id, codes: [] })]) expect(said(await look(bad))).toBe("400 bad");
+  });
+});
+
+describe("T39 · every good is findable", () => {
+  async function catalog(count: number) {
+    await get("/home"); // initialize the local schema
+    const slug = makeCode(rand, 8, true);
+    const db = env.DB;
+    await db.batch([
+      db.prepare("INSERT INTO shops (id, slug, name, category, status, created_at) VALUES (?, ?, '云朵铺', 'bakery', 'live', ?)").bind(slug, slug, Date.now()),
+      db.prepare("INSERT INTO offers (id, shop_id, title, status, kind, closes_at, created_at) VALUES (?, ?, '云朵', 'open', 'store', ?, ?)").bind(slug, slug, STORE_CLOSES, Date.now()),
+      ...Array.from({ length: count }, (_, i) => db.prepare("INSERT INTO items (id, offer_id, pos, name, price) VALUES (?, ?, ?, ?, ?)").bind(slug + i, slug, i, `云饼${i + 1}`, 100 + i)),
+    ]);
+    return slug;
+  }
+
+  it.each([49, 200])("pages through %i goods once in merchant order", async (count) => {
+    const slug = await catalog(count);
+    const first = (await get<ShopPage>(`/shops/${slug}`)).data;
+    expect(new TextEncoder().encode(JSON.stringify(first)).length).toBeLessThanOrEqual(10948); // before pagination
+    let page: ShopGoods = first.store!;
+    const ids: string[] = [];
+    for (let offset = 0; offset < count; offset += 48) {
+      if (offset) page = (await get<ShopGoods>(`/shops/${slug}/goods?after=${page.next}`)).data;
+      expect(page.goods).toHaveLength(Math.min(48, count - offset));
+      ids.push(...page.goods.map(good => good.id));
+      expect(Boolean(page.next)).toBe(ids.length < count);
+    }
+    expect(ids).toEqual(Array.from({ length: count }, (_, i) => slug + i));
+  });
+
+  it("searches the last page and prices selected IDs across pages", async () => {
+    const slug = await catalog(200);
+    const goods = async (params: string) => (await get<ShopGoods>(`/shops/${slug}/goods?${params}`)).data.goods;
+    expect(await goods("q=云饼200")).toMatchObject([{ id: slug + "199" }]);
+    expect(await goods(`ids=${slug}0,${slug}199`)).toMatchObject([{ id: slug + "0", price: 100 }, { id: slug + "199", price: 299 }]);
+  });
+
+  it("returns the kind even beyond the newest sixty shops", async () => {
+    const slug = await catalog(1);
+    await env.DB.batch(Array.from({ length: 60 }, (_, i) => env.DB.prepare("INSERT INTO shops (id, slug, name, status, created_at) VALUES (?, ?, '月亮铺', 'live', ?)").bind(slug + i, slug + i, Date.now() + i + 1)));
+    expect((await get<HomePage>("/home")).data.shops.some(shop => shop.slug === slug)).toBe(false);
+    expect((await get<SearchPage>("/search?q=云饼1")).data.goods.find(g => g.shop.slug === slug)?.shop.kind).toBe("bakery");
   });
 });
 
