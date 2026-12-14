@@ -6,6 +6,7 @@
 // context, so each has its own storage.
 import { expect, test, type Page } from "@playwright/test";
 import type { OfferPage } from "../../src/api";
+import { makeCode } from "../../src/engine/ids.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
@@ -1459,6 +1460,38 @@ test("a phone that has opened 我的团 for a shop isn't counted any more", asyn
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
   await page.waitForTimeout(500);
   expect(sent).toBe(0);
+});
+
+test.describe("T39 · shop catalog", () => {
+  test("scroll to item 49, filter it away and return with its subtotal", async ({ browser, request }) => {
+    // Seed only the disposable local D1, without signing in or changing any test account.
+    const { execFileSync } = await import("node:child_process");
+    await request.get("/tuan/api/home");
+    const slug = `cloud-${word()}`;
+    const id = makeCode(Math.random, 8, true);
+    execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e", "--command", `
+      INSERT INTO shops (id, slug, name, status, created_at) VALUES ('${slug}', '${slug}', '云朵铺', 'live', 1);
+      INSERT INTO offers (id, shop_id, title, status, kind, closes_at, created_at) VALUES ('${id}', '${slug}', '云朵', 'open', 'store', 4102444800000, 1);
+      WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<49)
+      INSERT INTO items (id, offer_id, pos, name, price) SELECT '${id}' || n, '${id}', n, '云饼' || n, 125 FROM seq;
+    `]);
+    const page = await phone(browser);
+    await page.goto(`/tuan/s/${slug}`);
+    const tiles = page.locator(".good-cell");
+    await expect(tiles).toHaveCount(48);
+    await tiles.last().scrollIntoViewIfNeeded();
+    await expect(tiles).toHaveCount(49);
+    await add(page, "云饼49");
+    const total = page.locator(".dock-cart");
+    await expect(total).toHaveAttribute("aria-label", /\$1\.25/);
+    await page.locator('input[name="find"]').fill("云饼22");
+    await expect(tiles).toHaveText([/云饼22/]);
+    await expect(total).toHaveAttribute("aria-label", /\$1\.25/);
+    await tiles.locator("a").first().click();
+    await expect(page).toHaveURL(/\/t\//);
+    await page.goBack();
+    await expect(total).toHaveAttribute("aria-label", /\$1\.25/);
+  });
 });
 
 test.describe("T37 · one order per tap", () => {
