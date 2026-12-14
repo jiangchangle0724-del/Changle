@@ -44,13 +44,13 @@ describe("订单有问题", () => {
     expect(listIn(null, 5)).toEqual([]);
   });
 
-  it("the shop's phones hear what went wrong with which order; the buyer's hear the answer", () => {
+  it("identifies the order without revealing the issue, reply or refund", () => {
     const book = { shop: { name: "大米团" }, offer: { id: "abcd2345", kind: "group", title: "本周大米团" } } as OfferBook;
     const one = { code: "ENZHWY", seq: 8 } as Order;
-    expect(issueMessage("zh", book, one, { kind: "missing", words: "少了一袋\n大米" })).toEqual({ t: "订单有问题 · 本周大米团", b: "第 8 单：少了东西 · 少了一袋 大米", u: "/tuan/my/t/abcd2345?issue=ENZHWY", g: "issue-ENZHWY" });
-    expect(issueMessage("en", book, one, { kind: "damaged", words: "" })).toMatchObject({ t: "A problem with an order · 本周大米团", b: "No. 8: Damaged or not fresh" });
-    expect(issueAnswerMessage("zh", book, one, { reply: "不好意思，退你一袋的钱", refund: 500, closed: false })).toEqual({ t: "商家回复了你反馈的问题", b: "不好意思，退你一袋的钱 · 退回 $5.00", u: "/tuan/o/ENZHWY", g: "order-ENZHWY" });
-    expect(issueAnswerMessage("en", book, one, { reply: "", refund: 500, closed: true })).toMatchObject({ t: "The shop answered about your order", b: "$5.00 back" });
-    expect(issueAnswerMessage("en", book, one, { reply: "", refund: null, closed: true })).toMatchObject({ t: "The shop says it's settled", b: "大米团 · 本周大米团" });
+    expect(issueMessage("zh", book, one, { kind: "missing", words: "少了一袋\n大米" })).toEqual({ t: "订单有问题", b: "#8", u: "/tuan/my/t/abcd2345?issue=ENZHWY", g: "issue-ENZHWY" });
+    expect(issueMessage("en", book, one, { kind: "damaged", words: "" })).toMatchObject({ t: "A problem with an order", b: "#8" });
+    expect(issueAnswerMessage("zh", book, one, { reply: "不好意思，退你一袋的钱", refund: 500, closed: false })).toEqual({ t: "商家回复了你反馈的问题", b: "#8", u: "/tuan/o/ENZHWY", g: "order-ENZHWY" });
+    expect(issueAnswerMessage("en", book, one, { reply: "", refund: 500, closed: true })).toMatchObject({ t: "The shop says it's settled", b: "#8" });
+    expect(issueAnswerMessage("en", book, one, { reply: "", refund: null, closed: true })).toMatchObject({ t: "The shop says it's settled", b: "#8" });
   });
 });

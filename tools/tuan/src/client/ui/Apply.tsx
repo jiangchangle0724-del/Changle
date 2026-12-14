@@ -4,9 +4,9 @@
 // way delivery apps take a new shop in (Steve 2026-12-02: the one long form was "过于繁琐太多文字"):
 // what it sells (one tap, and on), its name and link (the card buyers will see, drawn as it's typed),
 // optionally how buyers reach it and pay, and last a word for the site's owner with the
-// declaration. A bar along the top says how far along it is. What's typed is kept on this phone until
-// it's sent, the step with it, so a phone call loses nothing; it can be filled in signed out, signing
-// in coming last, where it's sent. Once sent, where it stands shows in the shop's panel on the
+// declaration. A bar along the top says how far along it is. The signed-in account can resume
+// the shop details and step, but contact and payment details stay in the open form only.
+// Once sent, where it stands shows in the shop's panel on the
 // merchant's home (`Asked`): sent, being looked at, open; or what to change; or no.
 // The shop is made at once and waits for the site's owner: no page, its group buys hidden from
 // buyers, no orders; its merchant can get a first group buy ready meanwhile.
@@ -21,7 +21,7 @@ import { readEmail } from "../../engine/shop";
 import { suggestSlug } from "../../engine/slug";
 import { SLUG_RE } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { ApiFail, applyForShop, dropApply, getMy, saveApply, savedApply } from "../api";
+import { ApiFail, applyForShop, applyKey, clearApplyDrafts, dropApply, getMy, saveApply, savedApply } from "../api";
 import { useMerchant } from "./My";
 import { t, type Key } from "../i18n";
 import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, Skeleton, Toast, useLang, useTitle } from "./common";
@@ -198,7 +198,17 @@ export function ApplyPage() {
   const who: Who = trouble === "signin" || trouble === "stale" ? { state: "out", stale: trouble === "stale" }
     : trouble ? { state: "trouble" } : page ? { state: "in", home: page } : { state: "loading" };
 
-  if (who.state === "loading")
+  const email = who.state === "in" ? who.home.me.email : null;
+  const [draft, setDraft] = useState<{ email: string; key: string }>();
+  useEffect(() => {
+    if (who.state === "out") clearApplyDrafts();
+    if (!email) return;
+    let active = true;
+    void applyKey(email).then(key => active && setDraft({ email, key }));
+    return () => { active = false; };
+  }, [email, who.state]);
+
+  if (who.state === "loading" || (email && draft?.email !== email))
     return (
       <Frame>
         <Skeleton />
@@ -244,7 +254,7 @@ export function ApplyPage() {
         </div>
       </Frame>
     );
-  return <Flow key="new" email={who.home.me.email} signedIn stale={false} onIn={load} />;
+  return <Flow key={who.home.me.email} draftKey={draft?.key ?? ""} email={who.home.me.email} signedIn stale={false} onIn={load} />;
 }
 
 /** The page around a step: back, how far along, the language. */
@@ -291,8 +301,8 @@ type Problem = { field: "name" | "slug" | "declare" | "send"; text: string };
  * The steps. `start`: the asking as it was sent, to change it (`again`: it was sent back), opened at
  * the last step; without one, a new asking, kept on this phone as it's typed, opened where it was left.
  */
-function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: Application; again?: boolean; email: string | null; signedIn: boolean; stale: boolean; onIn: () => void }) {
-  const [draft] = useState<Draft>(() => start ? {} : savedApply<Draft>() ?? {});
+function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onIn }: { draftKey?: string; start?: Application; again?: boolean; email: string | null; signedIn: boolean; stale: boolean; onIn: () => void }) {
+  const [draft] = useState<Draft>(() => start ? {} : savedApply<Draft>(draftKey) ?? {});
   // Older drafts had a separate contact step (3), followed by the declaration (4).
   const { step: was, editedSlug: edited, reachOpen, ...fields } = draft;
   const [editedSlug, setEditedSlug] = useState(!!start || (edited ?? !!fields.slug));
@@ -327,8 +337,10 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
   const moved = useRef(false);
 
   useEffect(() => {
-    if (!start && !sent) saveApply({ ...typed, step, editedSlug, reachOpen: open });
-  }, [typed, step, editedSlug, open]);
+    if (start || sent) return;
+    const { kind, name, slug, about, permit, permits, note } = typed;
+    saveApply(draftKey, { kind, name, slug, about, permit, permits, note, step, editedSlug, reachOpen: open });
+  }, [draftKey, typed, step, editedSlug, open, sent]);
   // a new step: from its top, its title said (and read out)
   useLayoutEffect(() => {
     if (!moved.current) return;
@@ -420,7 +432,7 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     setProblem(null);
     try {
       await applyForShop({ ...typed, slug, pays, declared: DECLARATION });
-      if (!start) dropApply();
+      if (!start) dropApply(draftKey);
       setBusy(false);
       return turn("sent", null, slug);
     } catch (e) {

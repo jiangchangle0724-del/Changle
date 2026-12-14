@@ -215,13 +215,36 @@ export const saveDraft = (slug: string, draft: object): void => write(`tuan.new.
 export function dropDraft(slug: string): void {
   forget(`tuan.new.${slug}`);
 }
-/** An application to open a shop, as typed so far on this phone: kept until it's sent. */
-export function savedApply<T extends object>(): T | null {
-  const kept = readJson<Record<string, unknown>>("tuan.apply", {});
-  return Object.keys(kept).length ? (kept as T) : null;
+// Bind to the account and this sign-in without putting an email or bearer token in a key.
+const APPLY = "tuan.apply.";
+export async function applyKey(email: string): Promise<string> {
+  const token = session();
+  if (!token) return "";
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([email, token])));
+    return token === session() ? APPLY + Array.from(new Uint8Array(digest)).join(".") : "";
+  } catch {
+    return ""; // The form still works without local drafts.
+  }
 }
-export const saveApply = (typed: object): void => write("tuan.apply", JSON.stringify(typed));
-export const dropApply = (): void => forget("tuan.apply");
+export function savedApply<T extends object>(key: string): T | null {
+  return key ? readJson<T>(key, {} as T) : null;
+}
+export const saveApply = (key: string, draft: object): void => {
+  if (key && session()) write(key, JSON.stringify(draft));
+};
+export const dropApply = (key: string): void => {
+  if (key) forget(key);
+};
+
+export function clearApplyDrafts(): void {
+  for (const key of memory.keys()) if (key.startsWith(APPLY)) forget(key);
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(APPLY)) forget(key);
+  } catch {
+    // Storage is unavailable.
+  }
+}
 function forget(name: string): void {
   memory.delete(name);
   try {
@@ -320,6 +343,8 @@ function clearAnswers(prefix = "") {
 
 export async function prepareMerchant() {
   const token = session();
+  forget("tuan.apply"); // Never adopt an unowned draft from an older version.
+  if (!token) clearApplyDrafts();
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
     const tag = Array.from(new Uint8Array(digest)).join(".");
@@ -330,6 +355,7 @@ export async function prepareMerchant() {
   }
   addEventListener("storage", (event) => {
     if (event.key === "changle.session" || event.key === null) {
+      clearApplyDrafts();
       clearAnswers();
       location.reload();
     }
@@ -617,7 +643,7 @@ export const getMyPayments = (slug: string, fresh = false): Promise<PaymentsPage
 export const getHelpers = (slug: string): Promise<HelpersPage> => merchant(`/my/shops/${slug}/helpers`);
 export const moveHelper = (slug: string, what: "add" | "remove" | "rights", email: string, rights?: readonly Right[]): Promise<HelpersPage> => ask(`/my/shops/${slug}/helpers`, { method: "POST", body: { do: what, email, rights }, signedIn: true });
 /** 顾客备注和标签: a customer's note and tags, kept (by their number's last ten digits). */
-export const noteCustomer = (slug: string, key: string, note: CustomerNote): Promise<CustomerNote> => ask(`/my/shops/${slug}/customers/${key}`, { method: "POST", body: note, signedIn: true });
+export const noteCustomer = (slug: string, key: string, note: CustomerNote): Promise<CustomerNote> => ask(`/my/shops/${slug}/customers`, { method: "POST", body: { ...note, phone: key }, signedIn: true });
 export const sendMyGifts = (slug: string, terms: GiftTerms): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { method: "POST", body: terms, signedIn: true });
 export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" | "stamps" | "invite" | "notice">, look: ShopLook, listed: boolean, summary: boolean, stamps: StampTerms | null, invite: InviteTerms | null, notice: Announcement | null): Promise<MyShopPage> =>
   ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary, stamps, invite, notice }, signedIn: true });

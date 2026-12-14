@@ -46,10 +46,10 @@ describe("我到了 (src/engine/here.ts)", () => {
     expect(hereFirst([], now)).toEqual([]);
   });
 
-  it("tells the shop's phones who is here and how to find them, a tap from handing it over", () => {
+  it("shows the arriving order number and opens handover without revealing the buyer or note", () => {
     const book = sampleBook(now);
     const order = { code: "K7M2QX", seq: 8, name: "王小美", hereNote: "白色车 停在门口" } as Order;
-    expect(hereMessage("zh", book, order)).toEqual({ t: `顾客到了 · ${book.offer.title}`, b: "第 8 单 王小美 · 白色车 停在门口", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
-    expect(hereMessage("en", book, { ...order, hereNote: "" })).toEqual({ t: `A buyer is here · ${book.offer.title}`, b: "No. 8 王小美", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
+    expect(hereMessage("zh", book, order)).toEqual({ t: "顾客到了", b: "#8", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
+    expect(hereMessage("en", book, { ...order, hereNote: "" })).toEqual({ t: "A buyer is here", b: "#8", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
   });
 });

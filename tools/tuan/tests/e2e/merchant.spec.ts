@@ -1126,18 +1126,27 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
   await expect(asker.getByRole("button", { name: "跳过" })).toBeVisible();
   await asker.locator('[name="about"]').fill("每周三开团，周五取。");
-  await asker.locator('[name="wechat"]').fill("kitchen-1");
-  await asker.locator('[name="phone"]').fill("604-555-0198");
-  await asker.locator('[name="email"]').fill("shop@example.com");
-  await asker.locator("label.choice", { hasText: "e-Transfer" }).click();
-  await asker.locator('[name="pay-email"]').fill("kitchen@example.com");
-  await asker.locator('[name="pay"]').fill("下单后一天内转账。");
+  const fillContactAndPayment = async () => {
+    await asker.locator('[name="wechat"]').fill("kitchen-1");
+    await asker.locator('[name="phone"]').fill("604-555-0198");
+    await asker.locator('[name="email"]').fill("shop@example.com");
+    await asker.locator("label.choice", { hasText: "e-Transfer" }).click();
+    await asker.locator('[name="pay-email"]').fill("kitchen@example.com");
+    await asker.locator('[name="pay"]').fill("下单后一天内转账。");
+  };
+  await fillContactAndPayment();
   await expect(asker.getByRole("button", { name: "下一步" })).toBeVisible();
-  // kept on this phone, the step with it: back on the page later, it's where it was left
-  await expect.poll(() => asker.evaluate(() => JSON.parse(localStorage.getItem("tuan.apply") ?? "{}") as { step?: number; pay?: string })).toMatchObject({ step: 2, pay: "下单后一天内转账。" });
+  // Only this account's shop details and step survive a reload.
+  const draft = () => asker.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith("tuan.apply."));
+    return key ? JSON.parse(localStorage.getItem(key)!) : null;
+  });
+  await expect.poll(draft).toMatchObject({ step: 2, name, reachOpen: true });
+  for (const field of ["contact", "reach", "pay", "pays"]) expect(await draft()).not.toHaveProperty(field);
   await asker.reload();
   await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
-  await expect(asker.locator('[name="pay"]')).toHaveValue("下单后一天内转账。");
+  for (const field of ["wechat", "phone", "email", "pay"]) await expect(asker.locator(`[name="${field}"]`)).toHaveValue("");
+  await fillContactAndPayment();
   await asker.getByRole("button", { name: "下一步" }).click();
 
   // last: a word for the site's owner, and the declaration
@@ -1158,6 +1167,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asker.getByText(`站长看过以后，结果会发到 ${email}。`)).toBeVisible();
   await expect(asker.getByRole("link", { name: "先准备第一个团" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
   expect(await asker.evaluate(() => localStorage.getItem("tuan.apply")), "sent: nothing kept").toBeNull();
+  expect(await draft()).toBeNull();
   await asker.getByRole("link", { name: "我的团" }).click();
 
   // waiting for the owner: where it stands, and no page yet
@@ -2182,6 +2192,98 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
 });
 
+test.describe("T31 – payment and shop guards", () => {
+  test("only a settled transfer starts checked", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0123" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    for (const wording of ["E-TRANSFER SENT", "Your funds await!", "交易", "Funds deposited!"]) {
+      await page.locator('[name="paste"]').fill(`${wording} $38.00 ${sample.code}`);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await expect(page.locator(".pay-row input")).toBeChecked({ checked: wording === "Funds deposited!" });
+    }
+  });
+
+  test("preview and cancel a rename, then send only that field once", async ({ browser, request }) => {
+    const { slug } = await shopOnly(request);
+    const page = await phone(browser, { session: SESSION.owner });
+    await page.goto("/tuan/my");
+    const sent: unknown[] = [];
+    page.on("request", req => {
+      if (req.url().endsWith("/api/admin/shops")) sent.push(req.postDataJSON());
+    });
+    await page.locator('[name="editShop"]').check();
+    await page.locator('[name="slug"]').fill(slug);
+    await page.locator('[name="change-name"]').check();
+    await page.locator('[name="shopname"]').fill("样例新店");
+    const save = page.getByRole("button", { name: "保存店铺" });
+    const prompts: string[] = [];
+    page.on("dialog", async dialog => {
+      prompts.push(dialog.message());
+      if (prompts.length === 1) await dialog.dismiss();
+      else await dialog.accept();
+    });
+    await save.click();
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain(slug);
+    expect(prompts[0]).toContain("样例新店");
+    expect(sent).toEqual([]);
+    await save.click();
+    await expect(page.getByText("店铺保存好了。")).toBeVisible();
+    expect(prompts).toHaveLength(2);
+    expect(sent).toEqual([{ action: "update", slug, name: "样例新店" }]);
+  });
+
+  test("the green hint, automatic tick and sound agree for a pending transfer, its deposit and conflicting memo", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0124" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.clock.install();
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    const paste = page.locator('[name="paste"]');
+    await paste.click();
+    await page.evaluate(() => {
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (when) {
+        document.body.dataset.notes = String(Number(document.body.dataset.notes ?? 0) + 1);
+        start.call(this, when);
+      };
+    });
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const pending = `Your funds await! $38.00 ${sample.code}`;
+    const deposit = `Funds deposited! $38.00 ${sample.code}`;
+    for (const [text, count] of [[pending, 0], [deposit + "\nMessage: refunded", 0], [pending + "\n" + deposit, 1]] as const) {
+      await paste.fill(text);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await page.clock.runFor(800);
+      await expect(page.locator(".pay-row-sure")).toHaveCount(count);
+      await expect(page.locator(".pay-why-ok")).toHaveCount(count);
+      await expect(page.locator(".pay-counts .chip-good")).toHaveCount(count);
+      await expect(page.locator(".pay-row input:checked")).toHaveCount(count);
+      expect(Number(await page.locator("body").getAttribute("data-notes"))).toBe(count * 3);
+    }
+    await expect(page.locator(".pay-row").last().locator("input")).toBeChecked();
+  });
+
+  test("a code and amount alone offer an unchecked candidate for manual selection", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0125" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    await page.locator('[name="paste"]').fill(`${sample.code} $38.00`);
+    await page.getByRole("button", { name: "对一对" }).click();
+    const candidate = page.locator(".pay-row-look").getByRole("checkbox");
+    await expect(candidate).toBeVisible();
+    await expect(candidate).not.toBeChecked();
+    await expect(page.locator(".pay-counts .chip-good")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
+    await candidate.check();
+    await expect(candidate).toBeChecked();
+    await expect(page.getByRole("button", { name: "标记已收款（1 单）" })).toBeEnabled();
+  });
+});
+
 test("the owner sees whole-tool growth by week and month on a phone", async ({ browser, request }) => {
   const { id } = await start(request);
   await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["五常大米", 1000]], { source: "poster" });
@@ -2209,18 +2311,18 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
 
 test("anonymous buyer activity fits the owner's growth page", async ({ browser, request }) => {
   const shop = "rice-house";
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const events = [
       { kind: "view", page: "shop", shop },
       { kind: "view", page: "buy", shop },
-      { kind: "search", page: "home", q: i ? "大米" : "桂花糕", n: i },
+      { kind: "search", page: "home", q: i < 5 ? "桂花糕" : "大米", n: i },
       { kind: "add", page: "buy", shop },
       { kind: "checkout", page: "buy", shop },
       { kind: "order", page: "order", shop },
-    ].slice(0, 6 - i);
+    ].slice(0, Math.max(3, 6 - i));
     const res = await request.post("/tuan/api/e", {
       headers: { "user-agent": "Safari" },
-      data: { device: "d_" + "abcd"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events },
+      data: { device: "d_" + "abcdef"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events },
     });
     expect(res.status()).toBe(204);
   }
@@ -2230,6 +2332,8 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   for (const name of ["从看到下单", "从哪来", "大家在搜什么", "最受关注的店"])
     await expect(panels.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(panels).toContainText("没搜到");
+  await expect(panels).toContainText("桂花糕");
+  await expect(panels).not.toContainText("大米");
   await expect(panels).toContainText(shop);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
@@ -2327,94 +2431,47 @@ test("AI 写小红书: no button when the merchant home has AI off", async ({ br
   await expect(sheet.getByRole("button", { name: "AI 写一篇" })).toHaveCount(0);
 });
 
-test.describe("T31 – payment and shop guards", () => {
-  test("only a settled transfer starts checked", async ({ browser, request }) => {
-    const { id, slug } = await start(request);
-    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0123" }, [["五常大米", 1000]]);
-    const page = await phone(browser, { session: SESSION.leader });
-    await page.goto(`/tuan/my/s/${slug}/pay`);
-    for (const wording of ["E-TRANSFER SENT", "Your funds await!", "交易", "Funds deposited!"]) {
-      await page.locator('[name="paste"]').fill(`${wording} $38.00 ${sample.code}`);
-      await page.getByRole("button", { name: "对一对" }).click();
-      await expect(page.locator(".pay-row input")).toBeChecked({ checked: wording === "Funds deposited!" });
-    }
+test.describe("T30 shared phone", () => {
+  test("only ordinary searches enter the address and recent list", async ({ browser, request }) => {
+    await start(request);
+    const page = await phone(browser);
+    await page.goto("/tuan/");
+    const box = page.getByRole("searchbox");
+    await box.fill("CHEESE");
+    await box.press("Enter");
+    await expect(page).toHaveURL(/q=CHEESE/);
+    await box.fill("６０４-５５５-０１０１");
+    await box.press("Enter");
+    await expect(page).not.toHaveURL(/q=/);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("tuan.searches")!))).toEqual(["CHEESE"]);
   });
 
-  test("preview and cancel a rename, then send only that field once", async ({ browser, request }) => {
-    const { slug } = await shopOnly(request);
-    const page = await phone(browser, { session: SESSION.owner });
-    await page.goto("/tuan/my");
-    const sent: unknown[] = [];
-    page.on("request", req => {
-      if (req.url().endsWith("/api/admin/shops")) sent.push(req.postDataJSON());
-    });
-    await page.locator('[name="editShop"]').check();
-    await page.locator('[name="slug"]').fill(slug);
-    await page.locator('[name="change-name"]').check();
-    await page.locator('[name="shopname"]').fill("样例新店");
-    const save = page.getByRole("button", { name: "保存店铺" });
-    const prompts: string[] = [];
-    page.on("dialog", async dialog => {
-      prompts.push(dialog.message());
-      if (prompts.length === 1) await dialog.dismiss();
-      else await dialog.accept();
-    });
-    await save.click();
-    expect(prompts).toHaveLength(1);
-    expect(prompts[0]).toContain(slug);
-    expect(prompts[0]).toContain("样例新店");
-    expect(sent).toEqual([]);
-    await save.click();
-    await expect(page.getByText("店铺保存好了。")).toBeVisible();
-    expect(prompts).toHaveLength(2);
-    expect(sent).toEqual([{ action: "update", slug, name: "样例新店" }]);
-  });
-
-  test("the green hint, automatic tick and sound agree for a pending transfer, its deposit and conflicting memo", async ({ browser, request }) => {
-    const { id, slug } = await start(request);
-    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0124" }, [["五常大米", 1000]]);
-    const page = await phone(browser, { session: SESSION.leader });
-    await page.clock.install();
-    await page.goto(`/tuan/my/s/${slug}/pay`);
-    const paste = page.locator('[name="paste"]');
-    await paste.click();
-    await page.evaluate(() => {
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (when) {
-        document.body.dataset.notes = String(Number(document.body.dataset.notes ?? 0) + 1);
-        start.call(this, when);
-      };
-    });
-    await page.clock.pauseAt(new Date(Date.now() + 60_000));
-    const pending = `Your funds await! $38.00 ${sample.code}`;
-    const deposit = `Funds deposited! $38.00 ${sample.code}`;
-    for (const [text, count] of [[pending, 0], [deposit + "\nMessage: refunded", 0], [pending + "\n" + deposit, 1]] as const) {
-      await paste.fill(text);
-      await page.getByRole("button", { name: "对一对" }).click();
-      await page.clock.runFor(800);
-      await expect(page.locator(".pay-row-sure")).toHaveCount(count);
-      await expect(page.locator(".pay-why-ok")).toHaveCount(count);
-      await expect(page.locator(".pay-counts .chip-good")).toHaveCount(count);
-      await expect(page.locator(".pay-row input:checked")).toHaveCount(count);
-      expect(Number(await page.locator("body").getAttribute("data-notes"))).toBe(count * 3);
-    }
-    await expect(page.locator(".pay-row").last().locator("input")).toBeChecked();
-  });
-
-  test("a code and amount alone offer an unchecked candidate for manual selection", async ({ browser, request }) => {
-    const { id, slug } = await start(request);
-    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0125" }, [["五常大米", 1000]]);
-    const page = await phone(browser, { session: SESSION.leader });
-    await page.goto(`/tuan/my/s/${slug}/pay`);
-    await page.locator('[name="paste"]').fill(`${sample.code} $38.00`);
-    await page.getByRole("button", { name: "对一对" }).click();
-    const candidate = page.locator(".pay-row-look").getByRole("checkbox");
-    await expect(candidate).toBeVisible();
-    await expect(candidate).not.toBeChecked();
-    await expect(page.locator(".pay-counts .chip-good")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
-    await candidate.check();
-    await expect(candidate).toBeChecked();
-    await expect(page.getByRole("button", { name: "标记已收款（1 单）" })).toBeEnabled();
+  test("a second applicant starts empty and signing out drops the draft", async ({ browser }) => {
+    const page = await phone(browser);
+    await page.goto("/tuan/");
+    const change = async (token: string) => {
+      await page.evaluate(value => value ? localStorage.setItem("changle.session", value) : localStorage.removeItem("changle.session"), token);
+      await page.goto("/tuan/my/apply");
+    };
+    await change(SESSION.asker1);
+    await page.getByRole("button", { name: "私厨" }).click();
+    const name = page.locator('[name="shopname"]');
+    await name.fill("虚构松饼店");
+    await page.locator(".wiz-more summary").click();
+    await page.locator('[name="wechat"]').fill("made-up-contact");
+    await page.locator('[name="pay"]').fill("made-up-payment");
+    await page.reload();
+    await expect(name).toHaveValue("虚构松饼店");
+    expect.soft(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("made-up-");
+    await change(SESSION.asker2);
+    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+    await page.getByRole("button", { name: "私厨" }).click();
+    await expect(name).toHaveValue("");
+    await name.fill("虚构果酱店");
+    await page.locator(".wiz-more summary").click();
+    await change("");
+    await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain("虚构果酱店");
+    await change(SESSION.asker2);
+    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
   });
 });
