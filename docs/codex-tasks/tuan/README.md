@@ -62,6 +62,11 @@ Always:
 | [T36](T36-what-the-buyer-agreed-to.md) | 下单凭据 (R1 B7 + B19): the whole quote goes with the order and a difference is shown before writing; the order keeps its place and time as agreed | checkout, `placeOrder`/`changeOrder`, order snapshot, slot reminders, tests | written 2026-12-13; starts after T34 |
 | [T37](T37-one-order-per-tap.md) | 一次下单只成一单 (R1 B18): the phone keeps a pending order's key 30 minutes; same key and contents give the same order | order key in `Offer.tsx`, `placeOrder`, tests | written 2026-12-13 |
 | [T38](T38-private-photos-and-promo-consent.md) | 售后照片私有、优惠推送另外同意 (R1 B13 + B16): new problem photos private with checked reads; coupon pushes only after a separate yes | issue photos, `/img`, gift pushes, `Me.tsx`, privacy page, tests | written 2026-12-13; starts after T33 |
+| [T39](T39-every-good-findable.md) | 货有就找得到 (R1 B9): a shop's every good on its page (paged), searched on the server; the cart prices by ID; search results carry the shop's kind | `engine/offer.ts`, shop page and home search, cart prices, `Shop.tsx`, `Home.tsx` filter, tests | written 2026-12-13 |
+| [T40](T40-order-again-adds.md) | 再来一单是加进去 (R1 B24): a preview of what can be added, changed price or gone; adds by default, replacing is a separate choice with undo | `Order.tsx` 再来一单, `Offer.tsx` restoring, kept cart, tests | written 2026-12-13 |
+| [T41](T41-helpers-see-what-they-need.md) | 店员只看需要的顾客资料 (Steve 12-13, R1 decision 3): helpers without `customers` see #seq and the last four digits; a delivery order also its address and phone; trimmed on the server and in exports | `engine/helpers.ts`, merchant order answers and exports, `MyOffer.tsx`, tests | written 2026-12-13 |
+| [T42](T42-this-weeks-pickups.md) | 先回答「这周在哪能拿到什么」 (Steve 12-13, R1 decision 1 and proposal 7): a skippable day · area · pickup or delivery line on home, shop and good pages, answered by the ordering rules | `engine/areas.ts`, `Home.tsx`, `Shop.tsx`, `GoodPage.tsx`, pickup place areas, tests | written 2026-12-13; starts after T36 and T39 |
+| [T43](T43-first-sale-first.md) | 新店先成交 (Steve 12-13, R1 decision 4 and proposal 10): two ways to start (sell any day, or a group buy), see it as a buyer, copy the link; free to open, said plainly | `My.tsx` first steps, editor done step, `Sell.tsx` wording, tests | written 2026-12-13 |
 
 What to send Codex, one card at a time:
 

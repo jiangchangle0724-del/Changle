@@ -1013,6 +1013,43 @@ describe("a good's own page", () => {
   });
 });
 
+describe("T37 · one order per tap", () => {
+  for (const concurrent of [false, true]) {
+    it(`takes stock and the last coupon once when sent ${concurrent ? "concurrently" : "again"}`, async () => {
+      const at = await start({ deals: [{ kind: "code", code: "T37", off: 100, uses: 1 }] });
+      const sent = order(at, [["土鸡蛋", 1000]], { code: "T37" });
+      const submit = () => post<OrderPage>(`/offers/${at.id}/orders`, sent);
+      const answers = concurrent ? await Promise.all([submit(), submit()]) : [await submit(), await submit()];
+      expect(answers.map((r) => r.status).sort()).toEqual([200, 201]);
+      expect(answers[1].data.order.code).toBe(answers[0].data.order.code);
+      expect(answers[0].data.order.off).toBe(100);
+      expect((await sheets(at)).orders).toHaveLength(1);
+      expect(await leftOf(at, "土鸡蛋")).toBe(9000);
+      expect(said(await post(`/offers/${at.id}/code`, { code: "T37" }))).toBe("409 codeused");
+    });
+  }
+
+  it("keeps one winner when different contents race for one key", async () => {
+    const at = await start();
+    const sent = order(at, [["土鸡蛋", 1000]]);
+    const answers = await Promise.all(["甲", "乙"].map((note) => post(`/offers/${at.id}/orders`, { ...sent, note })));
+    expect(answers.map(said).sort()).toEqual(["409 inuse", "ok"]);
+    expect((await sheets(at)).orders).toHaveLength(1);
+    expect(await leftOf(at, "土鸡蛋")).toBe(9000);
+  });
+
+  it("refuses changed contents without disclosing the original order", async () => {
+    const at = await start();
+    const path = `/offers/${at.id}/orders`;
+    const sent = order(at, [["土鸡蛋", 1000]]);
+    expect((await post(path, sent)).status).toBe(201);
+    const changed = await post(path, { ...sent, note: "测试备注" });
+    expect(changed.status).toBe(409);
+    expect(changed.data).toEqual({ error: "inuse" });
+    expect((await sheets(at)).orders).toHaveLength(1);
+  });
+});
+
 describe("满减 and codes", () => {
   /** What the mail door sent since last asked. */
   const mails = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/mails")).json()) as Notice[];
@@ -3488,6 +3525,27 @@ describe("pictures of the goods", () => {
   });
 });
 
+describe("T32 search beacon", () => {
+  it("saves both counts without words in visits", async ({ onTestFinished }) => {
+    const device = "d_mintmintmintmint";
+    onTestFinished(async () => {
+      await env.DB.batch(["events", "search_words"].map(table =>
+        env.DB.prepare(`DELETE FROM ${table} WHERE device=?`).bind(device)));
+    });
+    const events = ["云朵面", "mist@example.invalid"].map(q => ({ kind: "search", page: "home", q, n: 1, helped: 4 }));
+    const req = new Request("https://changle.ca/tuan/api/e", {
+      method: "POST", headers: { "content-type": "application/json", "user-agent": "Safari", "cf-connecting-ip": network },
+      body: JSON.stringify({ device, session: "s_mintmintmintmint", source: "home", lang: "zh", events }),
+    });
+    expect((await worker.fetch(req, env)).status).toBe(204);
+    const visits = (await env.DB.prepare("SELECT * FROM events WHERE device=?").bind(device).all()).results;
+    expect(visits).toHaveLength(2);
+    for (const row of visits) expect(row).toMatchObject({ q: null, n: 1, helped: 4 });
+    expect((await env.DB.prepare("SELECT q, n, helped FROM search_words WHERE device=?").bind(device).all()).results)
+      .toEqual([{ q: "云朵面", n: 1, helped: 4 }]);
+  });
+});
+
 describe("the daily counts", () => {
   it("forget days nobody needs any more", async () => {
     const now = Date.now();
@@ -4584,7 +4642,7 @@ describe("站长 · 增长", () => {
     expect(data.events.at(-1)).toEqual({
       funnel: [1, 1, 1, 1],
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
-      searches: [],
+      searches: { helped: [], missing: [] },
       shops: [{ shop: "tea", label: null, views: 1, adds: 1, orders: 1 }],
     });
     expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);
@@ -5053,7 +5111,7 @@ describe("T30 lock screens", () => {
 
 describe("T30 growth searches", () => {
   it("requires five distinct devices and keeps private searches without words", async () => {
-    const searches = async () => (await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner })).data.events.at(-1)!.searches;
+    const searches = async () => (await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner })).data.events.at(-1)!.searches!.missing;
     for (const suffix of "aabcde") {
       const device = "d_abcdefghijklmno" + suffix;
       const events = ["BUTTER", "V6B 1A1"].map(q => ({ kind: "search", page: "home", q, n: 0 }));
@@ -5064,8 +5122,8 @@ describe("T30 growth searches", () => {
       expect((await worker.fetch(req, env)).status).toBe(204);
       if (suffix === "d") expect.soft(await searches()).toEqual([]);
     }
-    expect.soft(await searches()).toEqual([{ q: "BUTTER", searches: 6, misses: 6 }]);
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE kind='search' AND q IS NULL").first("n")).toBe(6);
+    expect.soft(await searches()).toEqual([{ q: "butter", devices: 5 }]);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE kind='search' AND device GLOB 'd_abcdefghijklmno[a-e]' AND q IS NULL").first("n")).toBe(12);
   });
 });
 

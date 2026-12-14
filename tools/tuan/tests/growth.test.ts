@@ -1,3 +1,6 @@
+import { env } from "cloudflare:workers";
+import { ensureSchema } from "../src/server/schema";
+import { expireEvents, saveEvents, searchCounts } from "../src/server/store";
 import { describe, expect, it } from "vitest";
 import { growthOf, type GrowthRows } from "../src/engine/growth";
 import { reportOf } from "../src/engine/report";
@@ -5,6 +8,33 @@ import { vancouverTime } from "../src/engine/time";
 
 const now = vancouverTime("2026-01-06", 23);
 const empty: GrowthRows = { days: [], buyers: [], applied: [], opened: [], sold: [], now: { live: 0, listed: 0, sold: 0, waiting: 0 } };
+
+describe("T32 search lists", () => {
+  it("counts distinct devices per outcome across 30 days and expires older words", async () => {
+    await ensureSchema(env.DB);
+    for (let i = 0; i < 6; i++) {
+      const save = (age: number, q: string, n: number, helped: number) =>
+        saveEvents(env.DB, now - age * 86_400_000, "mint" + i, "test", "zh", "home", null,
+          [{ kind: "search", page: "home", q, n, helped }]);
+      await save(0, "雾桃", 0, 0);
+      await save(0, "月梨", 2, 0);
+      await save(31, "冰云", 0, 0);
+      if (i < 5) {
+        await save(i, "星饼", 0, 2);
+        await save(29, "云糖", 0, 0);
+      }
+      await save(0, "雪豆", 0, i < 4 ? 1 : 0);
+      await save(1, "雪豆", 0, i < 4 ? 1 : 0);
+    }
+    expect(await searchCounts(env.DB, now)).toEqual({
+      helped: [{ q: "星饼", devices: 5 }],
+      missing: [{ q: "雾桃", devices: 6 }, { q: "云糖", devices: 5 }],
+    });
+    await expireEvents(env.DB, now);
+    expect(await env.DB.prepare("SELECT count(*) FROM search_words WHERE q='冰云'").first("count(*)")).toBe(0);
+    expect(await env.DB.prepare("SELECT count(*) FROM search_words WHERE q='云糖'").first("count(*)")).toBe(5);
+  });
+});
 
 for (const by of ["week", "month"] as const) {
   describe(by, () => {
