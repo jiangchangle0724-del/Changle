@@ -8,6 +8,13 @@ const order = { lines: [{ itemId: "rice" }, { itemId: "oil" }] } as Pick<Order, 
 const A = "a".repeat(32);
 const B = "b".repeat(32);
 
+describe("T38 issue storage", () => {
+  it("separates private originals and thumbnails from public keys", async () => {
+    const { issuePhotoKey, photoKey } = await import("../src/server/photos");
+    expect(new Set([issuePhotoKey(A, true), issuePhotoKey(A, false), photoKey(A, true), photoKey(A, false)]).size).toBe(4);
+  });
+});
+
 describe("订单有问题", () => {
   it("a problem is one of the kinds, about the order's own goods, with tidy words and up to three pictures", () => {
     expect(readIssue({ kind: "missing", items: ["rice", "rice"], words: "  少了一袋 \n\n\n\n 大米 ", photos: [A, B, A] }, order)).toEqual({ kind: "missing", items: ["rice"], words: "少了一袋\n\n大米", photos: [A, B] });

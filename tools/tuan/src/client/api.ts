@@ -10,7 +10,7 @@ import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
-import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage, type AiXhs } from "../api";
+import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -449,6 +449,8 @@ export const raiseIssue = (code: string, tail: string, issue: NewIssue): Promise
 /** 我到了: its buyer is at the pickup point, with a line on how to find them ("" for none). */
 export const sayHere = (code: string, tail: string, note: string): Promise<OrderPage> => ask(`/orders/${code}/here`, { method: "POST", body: { note }, tail });
 /** A shop's own page. */
+export const getShopGoods = (slug: string, params: Record<string, string>): Promise<ShopGoods> =>
+  ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`);
 export const getShop = (slug: string): Promise<ShopPage> => ask(`/shops/${slug}`);
 export const getHome = (): Promise<HomePage> => ask("/home");
 /** Goods found by what's typed on home, at the shops shown there. */
@@ -464,7 +466,24 @@ export function rememberSearch(q: string): string[] {
   return kept;
 }
 export const forgetSearches = (): void => forget("tuan.searches");
-export const placeOrder = (offerId: string, order: OrderInput): Promise<OrderPage> => ask(`/offers/${offerId}/orders`, { method: "POST", body: order });
+/** Keep only a digest and the key while the answer is uncertain, across checkout remounts. */
+export async function placeOrder(offerId: string, order: OrderInput): Promise<OrderPage> {
+  const name = `tuan.pending.${offerId}`;
+  const contents = { ...order, key: undefined, name: order.name.trim(), wechat: order.wechat?.trim(), address: order.address?.trim() };
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(contents)));
+  const fingerprint = btoa(String.fromCharCode(...new Uint8Array(digest, 0, 16)));
+  const pending = readJson<Partial<{ key: string; fingerprint: string; at: number }>>(name, {});
+  const now = Date.now();
+  const reuse = pending.fingerprint === fingerprint && typeof pending.key === "string" && /^[A-Za-z0-9_-]{24}$/.test(pending.key)
+    && typeof pending.at === "number" && pending.at <= now && now - pending.at < 30 * 60_000;
+  const key = reuse ? pending.key : order.key;
+  const sent = JSON.stringify({ key, fingerprint, at: reuse ? pending.at : now });
+  write(name, sent);
+  const answer = await ask<OrderPage>(`/offers/${offerId}/orders`, { method: "POST", body: { ...contents, key } });
+  // A late answer mustn't clear a newer checkout's key.
+  if (read(name) === sent) forget(name);
+  return answer;
+}
 /** A code typed at checkout: what it takes off, from how much goods (checked again as the order goes in). */
 export const checkCode = (offerId: string, code: string, phone: string): Promise<CodeCheck> => ask(`/offers/${offerId}/code`, { method: "POST", body: { code, phone } });
 

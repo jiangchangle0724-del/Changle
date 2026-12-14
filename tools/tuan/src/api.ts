@@ -224,7 +224,7 @@ export interface HomePage {
   /** goods from the shops' own (taking orders, shown on home), each with its shop and its group buy's id */
   goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
   /** 限时特价: goods on sale now at the shops shown on home (a group buy's, or a shop's own), the soonest to end first; a group buy's sale ends when it closes, if that's sooner */
-  sales: SearchPage["goods"];
+  sales: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
   now: number;
 }
 
@@ -258,10 +258,16 @@ export interface ShopGood {
   ordered?: number;
 }
 
+export interface ShopGoods {
+  goods: ShopGood[];
+  /** Last item ID, only when another page follows. */
+  next?: string;
+}
+
 export interface ShopPage {
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
-  store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] } | null;
+  store: (ShopGoods & { id: string; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] }) | null;
   /** its group buys (no drafts); the ones taking orders (or about to: `opensAt`, 定时开团) with their first picture and the names of their first goods */
   offers: { id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
@@ -537,7 +543,7 @@ export interface ForYouPage {
 
 /** Goods found by what's typed on home (GET /search?q=): taking orders now at the shops shown on home, the best matches first. */
 export interface SearchPage {
-  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
+  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } })[];
   /** more were found than are listed */
   more: boolean;
 }

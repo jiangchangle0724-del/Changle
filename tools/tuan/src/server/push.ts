@@ -11,7 +11,7 @@
 import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
-import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, opensDue, ordersOf, ordersOfNumber, reviewsDue, slotsSoon, untoldGifts } from "./store";
+import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -438,7 +438,7 @@ const GIFT_TELL_WITHIN = 3 * 86_400_000;
 
 /**
  * Each run of the timer by day: the coupons sent lately that no phone was told of, the oldest first.
- * Each number's phones that asked to hear of its orders at that shop are told once ("大米团 送你一张券");
+ * Only phones that opted into this shop's offers for that number are told once ("大米团 送你一张券");
  * a number with none is marked too. A coupon whose phones don't fit this run waits for the next.
  */
 export async function tellGifts(env: Env, now: number): Promise<void> {
@@ -447,8 +447,7 @@ export async function tellGifts(env: Env, now: number): Promise<void> {
   const sends: { sub: KeptSub; message: PushMessage }[] = [];
   const told: string[] = [];
   for (const gift of gifts) {
-    const codes = await ordersOfNumber(env.DB, gift.shopId, gift.phoneKey, ORDERS_PER_PHONE);
-    const phones = [...new Map((codes.length ? await subsOf(env.DB, "order", codes) : []).map((sub) => [sub.endpoint, sub])).values()];
+    const phones = await promoPhones(env.DB, gift.shopId, gift.phoneKey);
     if (phones.length && sends.length + phones.length > GIFT_PHONES_PER_RUN) continue;
     for (const sub of phones) sends.push({ sub, message: giftMessage(sub.lang, gift) });
     told.push(gift.id);

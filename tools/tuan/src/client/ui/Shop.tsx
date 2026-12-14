@@ -10,13 +10,13 @@ import { track } from "../track";
 // that stays at the top, and past its name a slim bar with it.
 import { Fragment, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ShopGood, ShopPage } from "../../api";
+import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
 import { weighed } from "../../engine/types";
-import { ApiFail, booted, getMy, session, getShop, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
+import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { Good, tilesOf } from "./Good";
@@ -97,6 +97,13 @@ export function ShopView({ slug }: { slug: string }) {
   const [howOpen, setHowOpen] = useState(false);
   // what's typed in its own search: a name, an option, a part of its list
   const [find, setFind] = useState("");
+  const query = find.trim();
+  const [catalog, setCatalog] = useState<ShopGoods | null>(page?.store ?? null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const end = useRef<HTMLParagraphElement>(null);
+  const [prices, setPrices] = useState<ShopGood[]>([]);
+  const [priceFailed, setPriceFailed] = useState(false);
   // all of its reviews, a page at a time
   const [reviewing, setReviewing] = useState(false);
   // kept on this phone (收藏): home has it near the top
@@ -119,6 +126,54 @@ export function ShopView({ slug }: { slug: string }) {
       document.removeEventListener("visibilitychange", seen);
     };
   }, [storeId]);
+  // Keep prices independent of the visible shelves. Ignore replies for a previous cart.
+  useEffect(() => {
+    setPriceFailed(false);
+    const ids = Object.keys(cart);
+    if (!storeId || !ids.length) {
+      setPrices([]);
+      return;
+    }
+    let current = true;
+    getShopGoods(slug, { ids: ids.join(",") }).then(
+      result => { if (current) setPrices(result.goods); },
+      () => { if (current) setPriceFailed(true); },
+    );
+    return () => { current = false; };
+  }, [slug, cart, page, retry]);
+
+  // Restart from the embedded page when clearing search. Each observer requests one page.
+  useEffect(() => {
+    let current = true;
+    setFailed(false);
+    setCatalog(query ? null : page?.store ?? null);
+    if (!query || !storeId) return;
+    const timer = setTimeout(() => {
+      getShopGoods(slug, { q: query }).then(
+        result => { if (current) setCatalog(result); },
+        () => { if (current) setFailed(true); },
+      );
+    }, 180);
+    return () => { current = false; clearTimeout(timer); };
+  }, [slug, page, query, retry]);
+
+  useEffect(() => {
+    const after = catalog?.next;
+    if (!after || !end.current || failed) return;
+    let current = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      getShopGoods(slug, { after, q: query }).then(result => {
+        if (!current) return;
+        const unique = new Map([...catalog.goods, ...result.goods].map(good => [good.id, good]));
+        setCatalog({ goods: [...unique.values()], next: result.next });
+      }, () => { if (current) setFailed(true); });
+    }, { rootMargin: "400px" });
+    observer.observe(end.current);
+    return () => { current = false; observer.disconnect(); };
+  }, [slug, catalog, query, failed]);
+
   useEffect(() => {
     const name = nameRef.current;
     if (!name) return;
@@ -142,11 +197,11 @@ export function ShopView({ slug }: { slug: string }) {
   // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
   useEffect(() => {
     const at = Date.now();
-    const next = Math.min(...(page?.store?.goods ?? []).flatMap((good) => (good.sale ? [good.sale.from > at ? good.sale.from : good.sale.until] : [])));
+    const next = Math.min(...[...(catalog?.goods ?? []), ...prices].flatMap((good) => (good.sale ? [good.sale.from > at ? good.sale.from : good.sale.until] : [])));
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(() => void load(), Math.min(Math.max(next - at + 1000, 2000), 2 ** 31 - 1));
     return () => clearTimeout(timer);
-  }, [page]);
+  }, [catalog, prices]);
 
   if (problem === "gone") {
     return (
@@ -195,6 +250,7 @@ export function ShopView({ slug }: { slug: string }) {
     if (qty > 0) next[good.id] = qty;
     else delete next[good.id];
     if (qty > (cart[good.id] ?? 0)) track({ kind: "add", page: "shop", shop: slug, offer: store.id, item: good.id });
+    if (qty && !cart[good.id]) setPrices(previous => [...previous.filter(item => item.id !== good.id), good]);
     setCart(next);
     saveCart(store.id, next);
   };
@@ -209,21 +265,19 @@ export function ShopView({ slug }: { slug: string }) {
     const qty = (cart[good.id] ?? 0) - good.step;
     put(good, qty < good.least ? 0 : qty);
   };
-  const inCart = (store?.goods ?? []).filter((good) => (cart[good.id] ?? 0) > 0);
+  const inCart = prices.filter((good) => (cart[good.id] ?? 0) > 0);
   // (after the goods' 多件优惠, as checkout will have it)
   const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0) - centsOf(multiFor(inCart, (id) => cart[id] ?? 0));
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
-  const tiles = store ? tilesOf(store.goods) : [];
+  const tiles = tilesOf(catalog?.goods ?? []);
   // no cover of its own: its goods' pictures, three at most, as one (the plan's 好看: the photos are
   // the star): its own goods in its order, those still to be had first, then its group buys' firsts
   const shots = look.cover
     ? []
     : [...new Set([...[...(store?.goods ?? [])].sort((a, b) => Number(b.left) - Number(a.left)).map((good) => good.photo), ...open.map((offer) => offer.photo), ...coming.map((offer) => offer.photo)].filter((photo): photo is string => Boolean(photo)))].slice(0, 3);
   // searching: what's found, on one shelf
-  const words = find.normalize("NFKC").trim().toLowerCase();
-  const found = words ? tiles.filter(({ good, options }) => (options ?? [good]).some((one) => `${one.name} ${one.variant} ${one.section}`.normalize("NFKC").toLowerCase().includes(words))) : null;
-  const shelves = found ? [{ key: "found", name: "", tiles: found }] : shelvesOf(tiles);
+  const shelves = query ? [{ key: "found", name: "", tiles }] : shelvesOf(tiles);
 
   const parts: Record<Part, () => JSX.Element | null> = {
     // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart from its corner
@@ -232,13 +286,13 @@ export function ShopView({ slug }: { slug: string }) {
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
             {/* its own search, once there are a few to look through */}
-            {tiles.length >= SEARCH_FROM && (
+            {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
                 <IconSearch />
                 <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("shopFind")} placeholder={t("shopFind")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
               </label>
             )}
-            {found && <p class="hint">{found.length ? t("shopFound", { n: found.length }) : t("shopNoneFound")}</p>}
+            {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
             {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
             {shelves.map((shelf) => (
               <section key={shelf.key} id={`shelf-${shelf.key}`} class="shelf">
@@ -250,6 +304,9 @@ export function ShopView({ slug }: { slug: string }) {
                 </ul>
               </section>
             ))}
+            {failed || priceFailed ? (
+              <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
+            ) : (!catalog || catalog.next) && <p ref={end} class="hint">{t("loading")}</p>}
           </section>
         )
       : () => null,
