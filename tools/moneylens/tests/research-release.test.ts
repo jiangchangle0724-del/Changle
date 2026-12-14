@@ -78,7 +78,7 @@ test("an empty release is also frozen; random failure saves no partial release",
   const full=seed(20).db;assert.throws(()=>researchReport(full,q,NOW,()=>{throw Error("invented RNG failure");}));assert.equal(full.sql.exec('SELECT * FROM research_releases').toArray().length,0);assert.equal(grocery(researchReport(full,q,NOW,zero)).peopleRounded,20);
 });
 
-test("3-month-only cohort uses minimum cap; inconsistent profiles use latest month consistently",()=>{
+test("a 3-month-only cohort is capped from its own months; inconsistent profiles use the latest month consistently",()=>{
   const db=sqlite();for(let i=0;i<20;i++){const r=rows(50000).slice(-3);r[0]!.answers={age:"65+"};storeResearch(db,newId(),r,NOW);}
-  const three=researchReport(db,{...q,dimensions:["age"]},NOW,zero);assert.equal(grocery(three).average,100);assert.equal(grocery(three).margin,100);assert.deepEqual(grocery(three).group,[null]);assert.deepEqual(researchReport(db,{...q,months:12},NOW).figures,[]);
+  const three=researchReport(db,{...q,dimensions:["age"]},NOW,zero);assert.equal(grocery(three).average,50000);assert.equal(grocery(three).margin,7500);assert.deepEqual(grocery(three).group,[null]);assert.deepEqual(researchReport(db,{...q,months:12},NOW).figures,[]);
 });

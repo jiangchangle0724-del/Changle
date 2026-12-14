@@ -27,14 +27,14 @@ export function buildRelease(rows: (ResearchRow & {id:string})[], month: string,
   const release: Release = [];
   for (const months of [3,12] as const) for (const dimensions of GROUPINGS) release.push({months,dimensions,figures:[]});
   for (const [currency,people] of currencies) {
-    const full = complete(people,window12);
-    const caps = Object.fromEntries(SPENDING.map(category=>{
-      const values = full.flatMap(p=>window12.map(m=>Math.max(0,p.get(m)!.totals[category]!))).sort((a,b)=>a-b);
-      // No complete 12-month contributors: use the minimum cap, rather than infer one from an incomplete cohort.
-      return [category,Math.max(100,values[Math.ceil(values.length*0.95)-1] ?? 100)];
-    }));
     for (const months of [3,12] as const) {
       const window = window12.slice(-months), cohort = complete(people,window);
+      // Each period's caps come from its own cohort's person-months (C59 review): a three-month cohort without twelve
+      // complete months would otherwise be capped at the floor of 100 and give meaningless figures.
+      const caps = Object.fromEntries(SPENDING.map(category=>{
+        const values = cohort.flatMap(p=>window.map(m=>Math.max(0,p.get(m)!.totals[category]!))).sort((a,b)=>a-b);
+        return [category,Math.max(100,values[Math.ceil(values.length*0.95)-1] ?? 100)];
+      }));
       // Profile deliveries update all rows. If stored rows disagree, the latest month in this period wins.
       const persons = cohort.map(p=>({answers:p.get(window.at(-1)!)!.answers,values:Object.fromEntries(SPENDING.map(c=>[c,window.reduce((s,m)=>s+Math.min(caps[c]!,Math.max(0,p.get(m)!.totals[c]!)),0)/months]))}));
       for (const table of release.filter(t=>t.months===months)) {
