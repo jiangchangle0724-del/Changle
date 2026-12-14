@@ -7,7 +7,7 @@ import { toField, vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { offerDoc } from "../sample.ts";
+import { offerDoc, sampleBook } from "../sample.ts";
 import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, WECHAT } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
@@ -551,13 +551,13 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   await expect(setup.getByRole("progressbar", { name: "开店准备" })).toHaveAttribute("aria-valuenow", "0");
   await expect(setup.getByRole("link", { name: /装修门面/ })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
   await expect(setup.getByRole("link", { name: /装修门面/ })).toHaveAttribute("data-next", "");
-  await expect(setup.getByRole("link", { name: /上架商品/ })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
+  await expect(setup.getByRole("link", { name: "这次开团" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
   // the last, taking a first order: the shop's poster to send on
   await setup.getByRole("button", { name: /接到第一单/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await shop.getByRole("button", { name: "上架商品，随时接单" }).click();
+  await setup.getByRole("button", { name: "平时都卖" }).click();
   await expect(page).toHaveURL(/\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
   await expect(page.locator(".hero h1")).toHaveText("店里的商品");
   await expect(field(page, "title")).toHaveCount(0);
@@ -570,6 +570,7 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   await field(page, "point-name").fill("本拿比工作室");
   await field(page, "point-hours").fill("周六 11am–3pm");
   await page.getByRole("button", { name: "开始接单" }).click();
+  await page.getByRole("link", { name: "管理订单" }).click();
   await expect(page).toHaveURL(ID);
   await expect(page.locator(".hero h1")).toHaveText("店里的商品");
   await expect(page.locator(".state")).toHaveText("随时下单");
@@ -1855,6 +1856,29 @@ test("AI 帮我写 fills blanks, offers a replacement and keeps edits when busy"
   await expect(name).toHaveValue(replacement.name);
   await expect(detail).toHaveValue("现包现冻。");
   await expect(section).toHaveValue("手工面食");
+});
+
+test.describe("T43 first listing", () => {
+  for (const state of ["draft", "no pickup or delivery", "no price", "ready"]) {
+    test(`shelf with ${state}`, async ({ browser }) => {
+      const page = await phone(browser, { session: "test-session-t43-shelf-only" });
+      const now = Date.now();
+      const book = sampleBook(now);
+      const offer = { ...book.offer, kind: "store", status: state === "draft" ? "draft" : "open", orders: 0, fresh: 0, total: 0 };
+      const shop = { ...book.shop, slug: "shelf-test", rights: ["page", "goods"], role: "full", offers: [offer], firstAt: null };
+      const me = { name: "小米", email: "shelf@example.test", owner: false };
+      await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [shop] } }));
+      const items = [{ ...book.items[0], left: null, price: state === "no price" ? 0 : 800 }];
+      const points = state === "no pickup or delivery" ? [] : book.points;
+      await page.route(`**/api/offers/${offer.id}`, route => route.fulfill({ json: { shop, offer: { ...offer, state: "open" }, items, points, rules: [] } }));
+      const checked = state === "draft" ? null : page.waitForResponse(`**/api/offers/${offer.id}`);
+      await page.goto("/tuan/my");
+      await checked;
+      const setup = page.locator(".setup");
+      await expect(setup.locator(".setup-count")).toHaveText(state === "ready" ? "做好 1/3" : "做好 0/3");
+      if (state !== "ready") await expect(setup.getByRole("link", { name: "平时都卖" })).toHaveAttribute("href", `/tuan/my/t/${offer.id}/edit`);
+    });
+  }
 });
 
 test.describe("T29 B2 bulk units", () => {

@@ -16,7 +16,7 @@ import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
 import { weighed } from "../../engine/types";
-import { ApiFail, booted, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
+import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { Good, tilesOf } from "./Good";
@@ -76,6 +76,18 @@ const IconAgainBuyer = () =>
 
 export function ShopView({ slug }: { slug: string }) {
   useLang();
+  const [preview, setPreview] = useState<(() => string) | null>(null);
+  useEffect(() => {
+    const token = session();
+    if (!token || !new URLSearchParams(location.search).has("preview")) return;
+    let current = true;
+    getMy().then(async ({ shops }) => {
+      if (!shops.some((shop) => shop.slug === slug && shop.role === "full")) return;
+      const { previewLabel } = await import("../i18n-my");
+      if (current && session() === token) setPreview(() => previewLabel);
+    }).catch(() => {}); // If membership cannot be verified, show the ordinary buyer page.
+    return () => { current = false; };
+  }, [slug]);
   const [page, setPage] = useState<ShopPage | null>(() => booted<ShopPage>(`/shops/${slug}`));
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // a photo of its album, large
@@ -376,6 +388,7 @@ export function ShopView({ slug }: { slug: string }) {
   return (
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar />
+      {preview && <div class="demo-banner" role="status">{preview()}</div>}
       {shop.demo && <DemoBanner />}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
