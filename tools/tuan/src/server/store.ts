@@ -13,7 +13,7 @@ import { vancouverDay, vancouverTime } from "../engine/time";
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
 import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ReportSource, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
-import type { ReportDay, ReportGood } from "../engine/report";
+import { periodOf, reportFrom, type ReportDay, type ReportGood } from "../engine/report";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
@@ -495,20 +495,25 @@ export async function reportDaysOf(db: D1Database, shopId: string, since: number
   return results.map((r) => ({ day: text(r.day), how: r.how === "delivery" ? "delivery" : "pickup", orders: num(r.orders), sales: num(r.sales), paid: num(r.paid), off: num(r.off), refunded: num(r.refunded), fee: num(r.fee), cancelled: num(r.cancelled) }));
 }
 
-/** 销售报表: the goods sold since `since` in a shop's orders that stand, each name and unit once: how much (what the scale said where weighed), in how many orders, and what it came to before deals; the most money first. */
+const notRefunded = "(o.refunded=0 OR o.refunded < COALESCE(o.final,o.goods+o.fee)-o.off)";
+const localOrder = "(o.how='pickup' OR r.kind='area')";
+const handedCount = `COUNT(*) FILTER (WHERE o.picked_at IS NOT NULL AND ${localOrder} AND ${notRefunded}) AS handed`;
+
 /** 订单从哪来: a shop's orders that stand since `since` by where they came in from (none: from before it was kept), the most first; what they came to as 销售报表 counts it. */
 export async function reportSourcesOf(db: D1Database, shopId: string, since: number): Promise<ReportSource[]> {
   const { results } = await db
     .prepare(
-      `SELECT o.source, COUNT(*) AS orders, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) AS sales
+      `SELECT o.source, ${handedCount}, COUNT(*) AS orders, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) AS sales
        FROM offers f JOIN orders o ON o.offer_id = f.id
+       LEFT JOIN delivery_rules r ON r.id=o.rule_id
        WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY o.source ORDER BY orders DESC, sales DESC`,
     )
     .bind(shopId, since)
     .all<Row>();
-  return results.map((r) => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? (r.source as Source) : null, orders: num(r.orders), sales: num(r.sales) }));
+  return results.map((r) => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? (r.source as Source) : null, handed: num(r.handed), orders: num(r.orders), sales: num(r.sales) }));
 }
 
+/** 销售报表: the goods sold since `since` in a shop's orders that stand, each name and unit once: how much (what the scale said where weighed), in how many orders, and what it came to before deals; the most money first. */
 export async function reportGoodsOf(db: D1Database, shopId: string, since: number, limit: number): Promise<ReportGood[]> {
   const { results } = await db
     .prepare(
@@ -2279,48 +2284,132 @@ export async function hideReview(db: D1Database, code: string, hidden: boolean):
   await db.prepare("UPDATE reviews SET hidden = ? WHERE order_code = ?").bind(hidden ? 1 : 0, code).run();
 }
 
+const sqlDay = (column: string) => `date((${column} - ${vancouverTime("1970-01-01", 0)}) / 1000, 'unixepoch')`;
+
+// Migration 0003 gave the original test shop a random suffix. A private shop can still be real.
+const nonExample = "s.demo = 0 AND s.slug != 'damituan-test' AND s.slug NOT LIKE 'damituan-test-%'";
+const realShop = `s.status != 'pending' AND ${nonExample}`;
+const handovers = `FROM orders o JOIN offers f ON f.id=o.offer_id JOIN shops s ON s.id=f.shop_id
+  LEFT JOIN delivery_rules r ON r.id=o.rule_id
+  WHERE ${realShop} AND o.status!='cancelled' AND o.picked_at <= ?1 AND ${notRefunded}`;
+
+async function followOf(db: D1Database, now: number): Promise<GrowthRows["follow"]> {
+  const today = vancouverDay(now);
+  const start = periodOf(today, "week");
+  const monday = vancouverTime(start, 0);
+  const midnight = vancouverTime(today, 0);
+  const from = vancouverDay(midnight - 179 * DAY_MS);
+  const through = vancouverDay(midnight - 31 * DAY_MS);
+  const [weekly, approvals, buyers] = await db.batch<Row>([
+    db.prepare(`WITH active AS (
+      SELECT s.id, MAX(o.picked_at >= ?2 AND ${localOrder}) AS current,
+        MAX(o.picked_at < ?2 AND ${localOrder}) AS prior,
+        SUM(o.picked_at >= ?2 AND r.kind='post') AS posted
+      ${handovers} AND o.picked_at >= ?3 GROUP BY s.id)
+      SELECT SUM(current) AS shops, SUM(current AND prior) AS retained, SUM(posted) AS posted,
+        (SELECT COUNT(*) FROM shops s WHERE ${realShop} AND s.created_at <= ?1) AS real FROM active`)
+      .bind(now, monday, monday - 7 * DAY_MS),
+    // No publication log exists. Use the first non-draft offer, respecting scheduled openings.
+    db.prepare(`WITH approved AS (
+      SELECT s.id, a.shop_id IS NULL AS owner, COALESCE(a.decided_at,s.created_at) AS admitted
+      FROM shops s LEFT JOIN applications a ON a.shop_id=s.id
+      WHERE ${realShop} AND (a.state='accepted' OR a.shop_id IS NULL)
+    ), deliveries AS (
+      SELECT s.id, o.picked_at AS at, ${sqlDay("o.picked_at")} AS day ${handovers} AND ${localOrder}
+    ), milestones AS (
+      SELECT a.id, a.owner, date(${sqlDay("a.admitted")},'-6 days','weekday 1') AS week,
+        EXISTS (SELECT 1 FROM offers f WHERE f.shop_id=a.id AND f.status!='draft'
+          AND MAX(f.created_at,COALESCE(f.opens_at,0)) >= a.admitted
+          AND MAX(f.created_at,COALESCE(f.opens_at,0)) < a.admitted + 7 * ${DAY_MS}) AS listed,
+        MIN(d.at) < a.admitted + 14 * ${DAY_MS} AS first,
+        COUNT(DISTINCT d.day) >= 2 AS second
+      FROM approved a LEFT JOIN deliveries d ON d.id=a.id AND d.at >= a.admitted AND d.at < a.admitted + 28 * ${DAY_MS}
+      WHERE a.admitted BETWEEN ?2 AND ?1 GROUP BY a.id
+    ) SELECT week, owner, COUNT(*) AS shops, SUM(listed) AS listed, SUM(first) AS first, SUM(second) AS second
+      FROM milestones GROUP BY week, owner ORDER BY week`).bind(now, monday - 11 * 7 * DAY_MS),
+    // Find the first ever handover before restricting its date. Both keys stay inside SQLite.
+    db.prepare(`WITH days AS (
+      SELECT DISTINCT s.id, o.phone_key, ${sqlDay("o.picked_at")} AS day
+      ${handovers} AND ${localOrder} AND o.phone_key!=''
+    ), visits AS (
+      SELECT day, MIN(day) OVER buyer AS first, LEAD(day) OVER buyer AS next
+      FROM days WINDOW buyer AS (PARTITION BY id, phone_key ORDER BY day)
+    ) SELECT COUNT(*) AS eligible, COUNT(*) FILTER (WHERE next <= date(first,'+30 days')) AS returned
+      FROM visits WHERE day=first AND first BETWEEN ?2 AND ?3`).bind(now, from, through),
+  ]);
+  const w = weekly.results[0];
+  const b = buyers.results[0];
+  const cohorts: GrowthRows["follow"]["cohorts"] = [];
+  let ownerCreated = 0;
+  for (const row of approvals.results) {
+    if (row.owner) {
+      ownerCreated += num(row.shops);
+      continue;
+    }
+    const week = text(row.week);
+    // Even Sunday's last approval must have had the full observation window.
+    const mature = (days: number, count: unknown) =>
+      vancouverTime(week, 0) + (7 + days) * DAY_MS <= now ? Number(count ?? 0) : null;
+    cohorts.push({ week, shops: num(row.shops), listed: mature(7, row.listed), first: mature(14, row.first), second: mature(28, row.second) });
+  }
+  return {
+    week: { start, shops: num(w.shops), retained: num(w.retained), posted: num(w.posted), real: num(w.real) },
+    cohorts, ownerCreated,
+    repeat: { from, through, eligible: num(b.eligible), returned: num(b.returned) },
+  };
+}
+
 /** Whole-tool totals. Find first orders before filtering to the requested dates. */
 export async function growthRowsOf(db: D1Database, since: number, now: number): Promise<GrowthRows & { sources: ReportSource[] }> {
-  const midnight = vancouverTime("1970-01-01", 0);
-  const day = (column: string) => `date((${column} - ${midnight}) / 1000, 'unixepoch')`;
+  const period = since === reportFrom("month", now) ? "date(day,'start of month')" : "date(day,'-6 days','weekday 1')";
   const standing = `FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
-    WHERE s.status != 'pending' AND o.status != 'cancelled'`;
+    LEFT JOIN delivery_rules r ON r.id=o.rule_id
+    WHERE ${realShop} AND o.status != 'cancelled'`;
   const span = `${standing} AND o.created_at BETWEEN ? AND ?`;
   const sums = "COUNT(*) AS orders, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) AS sales";
   const [days, buyers, applied, opened, sold, current, sources] = await db.batch<Row>([
-    db.prepare(`SELECT ${day("o.created_at")} AS day, ${sums} ${span} GROUP BY day`).bind(since, now),
-    db.prepare(`WITH firsts AS (
-      SELECT o.phone_key, MIN(o.created_at) AS first ${standing} AND o.phone_key != '' GROUP BY o.phone_key
+    db.prepare(`SELECT ${sqlDay("o.created_at")} AS day, ${sums} ${span} GROUP BY day`).bind(since, now),
+    db.prepare(`WITH history AS (
+      SELECT DISTINCT o.phone_key, ${sqlDay("o.created_at")} AS day
+      ${standing} AND o.phone_key != '' AND o.created_at <= ?1
+    ), visits AS (
+      SELECT phone_key, day, MIN(day) OVER (PARTITION BY phone_key) AS first FROM history
+    ), buyers AS (
+      SELECT phone_key, ${period} AS period, MAX(day=first) AS fresh, COUNT(*) AS days
+      FROM visits WHERE day >= ?2 GROUP BY phone_key, period
     )
-    SELECT DISTINCT d.day, d.phone_key AS key, firsts.first
-    FROM (SELECT ${day("o.created_at")} AS day, o.phone_key ${span}) d JOIN firsts USING (phone_key)`).bind(since, now),
-    db.prepare(`SELECT ${day("s.created_at")} AS day, COUNT(*) AS n
+    SELECT period AS day, COUNT(*) AS buyers, SUM(fresh) AS fresh, SUM(days>1) AS again FROM buyers GROUP BY period
+    UNION ALL SELECT NULL, COUNT(*), SUM(fresh), SUM(days>1) FROM (
+      SELECT MAX(fresh) AS fresh, SUM(days) AS days FROM buyers GROUP BY phone_key
+    )`).bind(now, vancouverDay(since)),
+    db.prepare(`SELECT ${sqlDay("s.created_at")} AS day, COUNT(*) AS n
       FROM shops s JOIN applications a ON a.shop_id = s.id
-      WHERE s.created_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
-    db.prepare(`SELECT ${day("opened_at")} AS day, COUNT(*) AS n FROM (
-      SELECT decided_at AS opened_at FROM applications WHERE state = 'accepted'
+      WHERE ${nonExample} AND s.created_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
+    db.prepare(`SELECT ${sqlDay("opened_at")} AS day, COUNT(*) AS n FROM (
+      SELECT a.decided_at AS opened_at FROM applications a JOIN shops s ON s.id=a.shop_id WHERE a.state = 'accepted' AND ${realShop}
       UNION ALL
-      SELECT s.created_at FROM shops s WHERE s.status != 'pending'
+      SELECT s.created_at FROM shops s WHERE ${realShop}
         AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.shop_id = s.id)
     ) WHERE opened_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
-    db.prepare(`SELECT ${day("first_order_at")} AS day, COUNT(*) AS n FROM shops
-      WHERE status != 'pending' AND first_order_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
+    db.prepare(`SELECT ${sqlDay("first_order_at")} AS day, COUNT(*) AS n FROM shops s
+      WHERE ${realShop} AND first_order_at BETWEEN ? AND ? GROUP BY day`).bind(since, now),
     db.prepare(`SELECT COUNT(*) FILTER (WHERE status = 'live') AS live,
       COUNT(*) FILTER (WHERE status = 'live' AND listed = 1) AS listed, COUNT(first_order_at) AS sold,
       (SELECT COUNT(*) FROM applications WHERE state = 'waiting') AS waiting
-      FROM shops WHERE status != 'pending'`),
-    db.prepare(`SELECT o.source, ${sums} ${span} GROUP BY o.source ORDER BY orders DESC, sales DESC`).bind(since, now),
+      FROM shops s WHERE ${realShop}`),
+    db.prepare(`SELECT o.source, ${handedCount}, ${sums} ${span} GROUP BY o.source ORDER BY orders DESC, sales DESC`).bind(since, now),
   ]);
   const daily = (r: Row) => ({ day: text(r.day), n: num(r.n) });
   const counts = current.results[0];
   return {
     days: days.results.map(r => ({ day: text(r.day), orders: num(r.orders), sales: num(r.sales) })),
-    buyers: buyers.results.map(r => ({ day: text(r.day), key: text(r.key), first: num(r.first) })),
+    follow: await followOf(db, now),
+    buyers: buyers.results.map(r => ({ day: r.day === null ? null : text(r.day), buyers: num(r.buyers), newBuyers: num(r.fresh), again: num(r.again) })),
     applied: applied.results.map(daily),
     opened: opened.results.map(daily),
     sold: sold.results.map(daily),
     now: { live: num(counts.live), listed: num(counts.listed), sold: num(counts.sold), waiting: num(counts.waiting) },
-    sources: sources.results.map(r => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? r.source as Source : null, orders: num(r.orders), sales: num(r.sales) })),
+    sources: sources.results.map(r => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? r.source as Source : null, handed: num(r.handed), orders: num(r.orders), sales: num(r.sales) })),
   };
 }
 
@@ -2329,10 +2418,10 @@ export async function saveEvents(db: D1Database, at: number, device: string, ses
   const allowance = "(SELECT count(*) FROM events WHERE device = ? AND at > ?) <= ?";
   const limit = [device, at - 3_600_000, 300 - events.length];
   const words = events.filter(e => e.kind === "search" && e.q && e.n != null);
-  const visits = db.prepare(`INSERT INTO events (at, device, session, lang, source, city, kind, page, shop, offer, item, n, helped, what)
+  const visits = db.prepare(`INSERT INTO events (at, device, session, lang, source, city, kind, page, shop, offer, item, n, helped, what, batch_pos)
     SELECT ?, ?, ?, ?, ?, ?, value->>'kind', value->>'page', value->>'shop', value->>'offer',
-      value->>'item', value->>'n', value->>'helped', value->>'what'
-    FROM json_each(?) WHERE ${allowance}`)
+      value->>'item', value->>'n', value->>'helped', value->>'what', key
+    FROM json_each(?) WHERE ${allowance} ORDER BY key`)
     .bind(at, device, session, lang, source, city, JSON.stringify(events), ...limit);
   if (!words.length) {
     await visits.run();
@@ -2369,26 +2458,50 @@ export async function searchCounts(db: D1Database, now: number) {
 type Panels = GrowthPage["events"][number];
 export async function eventCounts(db: D1Database, periods: { day: string }[], now: number): Promise<Panels[]> {
   const starts = periods.map(p => vancouverTime(p.day, 0));
+  const first = starts.findIndex(start => start >= now - 180 * DAY_MS);
+  const unavailable: Panels = { funnel: null, directAdds: null, sources: [], shops: [] };
+  if (first < 0) return periods.map(() => unavailable);
   const rows = await db.batch(starts.flatMap((start, i) => {
+    if (i < first) return [];
     const range = (fields: string, filter = "") => db.prepare(
       `SELECT ${fields} FROM events WHERE at >= ? AND at < ? ${filter}`
     ).bind(start, starts[i + 1] ?? now + 1);
     return [
-      range(`count(DISTINCT CASE WHEN kind='view' AND page='buy' THEN device END) AS views,
-        count(DISTINCT CASE WHEN kind='add' THEN device END) AS adds,
-        count(DISTINCT CASE WHEN kind='checkout' THEN device END) AS checkouts,
-        count(DISTINCT CASE WHEN kind='order' THEN device END) AS orders`),
-      range("source, count(DISTINCT device) AS devices, sum(kind='order') AS orders", "GROUP BY source ORDER BY devices DESC, source"),
+      // Each window can only advance a path after its preceding step. Rowids break
+      // ties between beacons in the same millisecond; JSON positions order a beacon.
+      db.prepare(`WITH steps AS (
+        SELECT device, session, offer, kind, page,
+          ROW_NUMBER() OVER (PARTITION BY device,session,offer
+            ORDER BY at, rowid-COALESCE(batch_pos,0), batch_pos) AS pos
+        FROM events WHERE at>=? AND at<? AND kind IN ('view','add','checkout','order')
+          AND (offer IS NOT NULL OR (kind='add' AND page IN ('good','shop')))
+      ), viewed AS (
+        SELECT *, MIN(pos) FILTER (WHERE kind='view' AND page='buy') OVER path AS v
+        FROM steps WINDOW path AS (PARTITION BY device,session,offer)
+      ), added AS (
+        SELECT *, MIN(pos) FILTER (WHERE kind='add' AND page='buy' AND pos>v) OVER path AS a
+        FROM viewed WINDOW path AS (PARTITION BY device,session,offer)
+      ), paths AS (
+        SELECT device,session,offer, v,a, MIN(pos) FILTER (WHERE kind='checkout' AND page='buy' AND pos>a) AS c,
+          MAX(pos) FILTER (WHERE kind='order') AS last_order,
+          MAX(kind='add' AND page IN ('good','shop')) AS direct
+        FROM added GROUP BY device,session,offer
+      ) SELECT COUNT(v) AS views, COUNT(a) AS adds, COUNT(c) AS checkouts,
+        COUNT(*) FILTER (WHERE last_order>c) AS orders, COUNT(DISTINCT device) FILTER (WHERE direct) AS directAdds
+      FROM paths`).bind(start, starts[i + 1] ?? now + 1),
+      range("source, count(DISTINCT device) AS devices, sum(kind='order') AS orders", "GROUP BY source ORDER BY source"),
       range("shop, (SELECT s.name FROM shops s WHERE s.slug = events.shop) AS label, sum(kind='view' AND page='shop') AS views, sum(kind='add') AS adds, sum(kind='order') AS orders",
-        "AND shop IS NOT NULL GROUP BY shop HAVING views > 0 ORDER BY views DESC, shop LIMIT 10"),
+        "AND shop IS NOT NULL GROUP BY shop HAVING count(DISTINCT CASE WHEN kind='view' AND page='shop' THEN device END) >= 5 ORDER BY views DESC, shop LIMIT 10"),
     ];
   }));
   const searches = await searchCounts(db, now);
   return periods.map((_, i) => {
-    const [counts, sources, shops] = rows.slice(i * 3, i * 3 + 3);
-    const { views, adds, checkouts, orders } = counts.results[0] as Record<string, number>;
+    if (i < first) return unavailable;
+    const offset = (i - first) * 3;
+    const [counts, sources, shops] = rows.slice(offset, offset + 3);
+    const { views, adds, checkouts, orders, directAdds } = counts.results[0] as Record<string, number>;
     return {
-      funnel: [views, adds, checkouts, orders].map(Number),
+      funnel: [views, adds, checkouts, orders].map(Number), directAdds,
       sources: sources.results as Panels["sources"],
       searches: i === periods.length - 1 ? searches : undefined,
       shops: shops.results as Panels["shops"],
