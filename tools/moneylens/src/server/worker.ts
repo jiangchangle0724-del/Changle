@@ -63,7 +63,7 @@ import { addUsage, addFeedback, ownerView, pruneUsage, type Usage, type Feedback
 import { HEAD_MAX } from "./wire";
 import { addSurvey, pendingSurvey, saveSurvey, surveyDelivered, surveyTotals, type PendingSurvey } from "./survey";
 import { forOwner } from "./survey-schema";
-import { researchOf, leavingResearch, researchDeleted, storeResearch, deleteResearch, researchReport, pruneResearch, pendingResearchProfile, profileDelivered, updateResearchProfile } from "./research";
+import { researchOf, leavingResearch, researchDeleted, storeResearch, deleteResearch, researchReport, pruneResearch, pendingResearchProfile, profileDelivered, updateResearchProfile, pendingResearchConsent, consentDelivered, setResearchConsent } from "./research";
 import type { ResearchRow, ResearchQuery, Demographics } from "./research-schema";
 
 /** What the accounts service offers MoneyLens (site/worker, the `Handoff` entrypoint; docs/moneylens/accounts-requests.md). */
@@ -375,6 +375,15 @@ export class VaultDO extends DurableObject<Env> {
   }
   private erasingSurvey = false;
 
+  /** Undelivered versions fail closed at the Registry; retries never block ordinary vault use. */
+  private async deliverResearchConsent(db:Db):Promise<void> {
+    const work=pendingResearchConsent(db);if(!work)return;
+    await this.surveyAgain();
+    try {
+      const done=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchConsent(work.id,work.version));
+      if(done!=="late") consentDelivered(db,work.delivery);
+    } catch { /* the alarm retries after outages and restarts */ }
+  }
   /** Survey edits remove/change research demographics too. This outbox never blocks a survey save. */
   private async deliverResearchProfile(db:Db):Promise<void> {
     const work=pendingResearchProfile(db);if(!work)return;
@@ -414,6 +423,7 @@ export class VaultDO extends DurableObject<Env> {
       if (next === null || again < next) await this.ctx.storage.setAlarm(again);
     }
     if (surveyLeft) await this.surveyAgain();
+    await this.deliverResearchConsent(db);
     await this.deliverResearchProfile(db);
     const link=researchOf(db);
     if(link?.leaving) {
@@ -522,6 +532,7 @@ export class VaultDO extends DurableObject<Env> {
                 if(done === "late") answer={status:503,json:{ok:false,why:"try-again"}};
                 else {researchDeleted(db,work.id);answer={status:200,json:{ok:true}};}
               } else if(work.kind === "research-send") {
+                await this.deliverResearchConsent(db);
                 await this.deliverResearchProfile(db);
                 const took=await withinMailWait(registry.researchSend(work.id,work.rows,work.revision));
                 const link=researchOf(db);
@@ -537,6 +548,7 @@ export class VaultDO extends DurableObject<Env> {
                 answer = checked.status === 200 ? {status: 200, json: {ok: true, ...view}} : checked;
               }
             }
+            if(action === "research/join" && answer.status===200) await this.deliverResearchConsent(db);
             if(action === "survey/save" || action === "survey/delete") await this.deliverResearchProfile(db);
             if(action.startsWith("research/")) {
               const checked=sessionFor(db,{account,hash},Date.now(),(configOf(this.env) ?? told).gate);
@@ -603,6 +615,7 @@ const SWEEP_AGAIN = 24 * 3_600_000;
 
 /** The accounts that have signed in (registry.ts). One object for all of them, named "registry". */
 export class Registry extends DurableObject<Env> {
+  researchConsent(id:string,version:number):void { setResearchConsent(this.open(),id,version); }
   researchSend(id:string,rows:ResearchRow[],revision:number):boolean { return storeResearch(this.open(),id,rows,Date.now(),revision); }
   researchDelete(id:string):void { deleteResearch(this.open(),id); }
   researchProfile(id:string,answers:Demographics,revision:number):void { updateResearchProfile(this.open(),id,answers,Date.now(),revision); }

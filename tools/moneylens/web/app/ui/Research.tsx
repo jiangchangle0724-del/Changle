@@ -14,22 +14,24 @@ import { countUsage } from "./usage";
 
 export function Research({ask,store,signedOut}: {ask:Ask;store:Store;signedOut:()=>void}) {
   const lang=useLang();
-  const [joined,setJoined]=useState<boolean|null>(null),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState(false),[failed,setFailed]=useState(false),[done,setDone]=useState(false);
-  useEffect(()=>{let live=true;void ask("research").then(r=>{if(!live)return;if(r?.status===401)return signedOut();if(r?.status===200){setJoined(typeof r.json.id === "string" || r.json.leaving===true);if(r.json.leaving===true){setConfirm(true);setFailed(true);}}else setFailed(true);});return()=>{live=false;};},[ask]);
-  const change=async()=>{
+  const [again,setAgain]=useState(false),[joined,setJoined]=useState<boolean|null>(null),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState(false),[failed,setFailed]=useState(false),[done,setDone]=useState(false);
+  useEffect(()=>{let live=true;void ask("research").then(r=>{if(!live)return;if(r?.status===401)return signedOut();if(r?.status===200){setAgain(r.json.again===true);setJoined(typeof r.json.id === "string" || r.json.leaving===true);if(r.json.leaving===true){setConfirm(true);setFailed(true);}}else setFailed(true);});return()=>{live=false;};},[ask]);
+  const change=async(leave=joined===true)=>{
     if(busy || joined===null)return;
     setBusy(true);setFailed(false);setDone(false);
-    const r=await ask(joined?"research/leave":"research/join",joined?{}:{version:RESEARCH_VERSION,hash:RESEARCH_HASH[lang],lang,app:appVersion()});
+    const r=await ask(leave?"research/leave":"research/join",leave?{}:{version:RESEARCH_VERSION,hash:RESEARCH_HASH[lang],lang,app:appVersion()});
     if(r?.status===401){setBusy(false);return signedOut();}
     if(r?.status!==200 || !r.json.ok){setBusy(false);setFailed(true);return;}
-    if(joined) {forgetResearch(store);await store.flush().catch(()=>undefined);countUsage("research-left");}
+    if(leave) {forgetResearch(store);await store.flush().catch(()=>undefined);countUsage("research-left");}
     else {countUsage("research-joined");await contributeResearch(store,ask).catch(()=>undefined);}
-    setJoined(!joined);setBusy(false);setConfirm(false);setDone(true);
+    setAgain(false);setJoined(!leave);setBusy(false);setConfirm(false);setDone(true);
   };
   return <section class="panel privacy-section research-privacy" aria-labelledby="research-title" id="research">
     <h2 class="sub" id="research-title">{t("researchTitle")}</h2>
-    <details><summary>{t("researchRead")}</summary>{partsOf(lang==="zh"?zh:en).parts.map((p,i)=><p key={i}>{p.text}</p>)}</details>
-    <label class="survey-choice"><input type="checkbox" role="switch" aria-label={t("researchSwitch")} checked={joined===true} disabled={busy || joined===null} onChange={()=>{setConfirm(true);setDone(false);}}/><span>{t("researchSwitch")}</span></label>
+    {again && <p role="status">{t("researchAgain")}</p>}
+    <details open={again}><summary>{t("researchRead")}</summary>{partsOf(lang==="zh"?zh:en).parts.map((p,i)=><p key={i}>{p.text}</p>)}</details>
+    {again && <div class="row"><button class="btn btn-primary" disabled={busy} onClick={()=>void change(false)}>{t("researchAgreeAgain")}</button><button class="btn btn-quiet" disabled={busy} onClick={()=>{setConfirm(true);setDone(false);}}>{t("researchLeaveAgain")}</button></div>}
+    {!again && <label class="survey-choice"><input type="checkbox" role="switch" aria-label={t("researchSwitch")} checked={joined===true} disabled={busy || joined===null} onChange={()=>{setConfirm(true);setDone(false);}}/><span>{t("researchSwitch")}</span></label>}
     {confirm && <div><p>{t(joined?"researchLeaveConfirm":"researchJoinConfirm")}</p><div class="row"><button class="btn btn-primary" disabled={busy} onClick={()=>void change()}>{t(busy?"working":joined?"researchLeave":"researchJoin")}</button><button class="btn btn-quiet" disabled={busy} onClick={()=>setConfirm(false)}>{t("syncCancel")}</button></div></div>}
     {failed && <Note tone="error">{t("researchFailed")}</Note>}
     {done && <Note tone="done">{t(joined?"researchJoined":"researchLeft")}</Note>}

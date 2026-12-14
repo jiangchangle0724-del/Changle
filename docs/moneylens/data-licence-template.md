@@ -2,7 +2,7 @@
 
 Template drafted by Claude (an AI) on 2026-12-13, not reviewed by a lawyer. Fill in the [brackets], and sign one copy per buyer before sending any figures. See `legal-review-2026-12.md`.
 
-**Between** [operator: Steve Jiang, or the company once incorporated], British Columbia, Canada ("MoneyLens"), **and** [buyer's legal name, address] ("the Licensee").
+**Between** Steve Jiang, British Columbia, Canada ("MoneyLens"), **and** [buyer's legal name, address] ("the Licensee").
 
 ## 1. What is licensed
 
@@ -26,7 +26,7 @@ The Licensee must not, and must not let anyone else:
 1. try to identify, single out or contact any person behind the Statistics, or infer anything about a specific person;
 2. combine the Statistics with other data in order to do so;
 3. use the Statistics to make or support a decision about a particular person, including credit, insurance, employment, housing, pricing offered to an individual, or eligibility for any service;
-4. sell, sublicense, share or publish the Statistics or any table of them, except as Schedule B allows. Publishing the Licensee's own conclusions without the tables is allowed, with the source named as "MoneyLens spending statistics";
+4. sell, sublicense, share or publish the Statistics or any table of them, with no exception in Schedule B. Publishing the Licensee's own conclusions without the tables is allowed, with the source named as "MoneyLens spending statistics";
 5. remove the margins, or present a figure as more precise than its margin.
 
 ## 4. Accuracy
@@ -63,4 +63,4 @@ Signed for the Licensee (name, title): ______________________ Date: __________
 
 **Schedule A: Statistics licensed.** [Release months, currencies, groupings (for example, age × work), periods (3 or 12 months), file format.]
 
-**Schedule B: Permitted Purpose and any permitted publication.** [Describe.]
+**Schedule B: Permitted Purpose (no onward transfer of tables).** [Describe.]

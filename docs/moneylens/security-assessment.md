@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.46, 13 December 2026 / 版本 0.46，2026 年 12 月 13 日。It records the choices the requirements leave to this document
+Version 0.47, 13 December 2026 / 版本 0.47，2026 年 12 月 13 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -99,11 +99,14 @@ Version 0.42 adds both explicit rollback recovery choices (1.26, C50), reviewed 
 Version 0.43 adds anonymous usage counts, feedback and the owner page (1.27, C56), reviewed under SEC-9 on #1581.
 Version 0.44 adds the optional survey, personal deletion and aggregate owner totals (1.28, C57). Reviewed under SEC-9 on #1583 (Claude, non-author), with fixes: a count never holds back deletion, the alarm or a save, and the owner sees a question's totals from 5 answers. / 版本 0.44 增加选填问卷、个人删除和后台合计（1.28，C57）；已在 #1583 由 Claude 作为非作者按 SEC-9 审查并修正。
 版本 0.43 加入匿名的功能用量、提意见和后台页（1.27、C56），SEC-9 审查记录在 #1581。
-Version 0.46 replaces only the report method (1.30, C59); Claude SEC-9 review pending. C49 reserves 0.47 / 1.31.
-版本 0.46 只替换出数方法（1.30、C59），待 Claude SEC-9 审；C49 留用 0.47 / 1.31。
+Version 0.46 replaces only the report method (1.30, C59); reviewed by Claude under SEC-9 on #1596. C49 uses the next free numbers, now 0.48 / 1.32.
+版本 0.46 只替换出数方法（1.30、C59），Claude 已在 #1596 按 SEC-9 审过；C49 留用 0.48 / 1.32。
 
 Version 0.45 adds the opt-in anonymous spending statistics (1.29, C58). Reviewed under SEC-9 on #1587 (Claude, non-author), with one fix: someone who leaves leaves no change marks under their revoked id, and a cell never shown keeps none at all.
 版本 0.45 加入自愿参加的匿名消费统计（1.29、C58），SEC-9 审查记录在 #1587，修了一处：退出的人在变动记录里不再留着被撤销的编号，从没显示过的组合什么都不留。
+
+Version 0.47 adds research consent version 2 and current-version-only releases (1.31, C60); Claude SEC-9 review pending.
+版本 0.47 加入统计第 2 版同意及只纳入当前同意的发布（1.31、C60）；待 Claude SEC-9 审。
 
 ## 1. The vault
 
@@ -2706,6 +2709,8 @@ Private `research_release` caches only aggregates for full demographic cells at 
 
 ### 1.30 Release method for the spending statistics (replaces the report rule in 1.29)
 
+C60 note: 1.31 supersedes this section’s old consent/legal-review statements; the C59 calculation below remains unchanged.
+
 Version 0.46 / C59 changes only reporting. C58 collection, separate consent, contribution wire format/storage, raw-row deletion, revocation and profile revisions remain; C57's five-answer rule remains. Legal documents/hashes/versions do not change. This requires Claude's non-author SEC-9 review before merge and counsel before any sale.
 
 **Fixed release.** The first owner report request on or after UTC day 8 makes that month's release synchronously in one SQLite transaction. Before day 8 the newest earlier release is served; without one the UI says the first figures come on the 8th. The optional alarm creation path is not used: the owner request is the single trigger. All 29 groupings (none, each dimension, each pair) for both 3- and 12-month windows are calculated together from the stored rows. The owner only selects from that snapshot. One row in `research_releases(month TEXT PRIMARY KEY, made INTEGER, data TEXT)` stores only the resulting tables. Making the next release deletes older rows; even an empty release is final for its month. Edits, new contributions, withdrawals, deletion, retention cleanup and repeated requests never recompute it. This prevents repeated requests averaging away newly sampled noise and prevents within-month temporal subtraction. Recovery of an earlier database can undo this protection; consistent restoration and retained exports remain operational risks.
@@ -2716,7 +2721,23 @@ Version 0.46 / C59 changes only reporting. C58 collection, separate consent, con
 
 **Limits stated plainly.** This is noise-based disclosure control with per-figure ε of 1. It is **not a formal differential-privacy guarantee over all releases**: one person appears in many overlapping figures and many months; data-dependent caps, minimum thresholds and rounded counts also disclose population information. Subtracting overlapping figures carries noise, but combining many estimates reduces it. Averaging a unique person's isolated estimate over a year of releases narrows the noise by about √12. A released figure includes someone who later deletes until the next release; raw contributions are still deleted before confirmation and the deletion link is forgotten only after success. Exports cannot be recalled. Small populations give few or no groups. Self-selection, missing history and clipping affect accuracy. Owner/session/Origin/gate authorization remains unchanged, including the post-RPC recheck. Invented-data tests cover all 58 tables, minimums, gaps, percentile/negative clipping, scale/rounding/margins, real RNG distribution, rollover/stability, deletion, failed RNG rollback and owner-only platform access. Claude review is pending, not implied by these tests.
 
-中文：本节取代 1.29 的出数规则。每月 UTC 8 日起由后台第一次请求固定发布，29 种分组、两段期间一起生成；不足 20 人的组不放入，人数按 5 向下取，95% 截顶后每个平均数加独立随机误差，四舍五入到 100 最小货币单位，附 95% 的 ±。当月任何增删改都不重算，退出仍先删原始贡献；当前发布到下次才排除退出者。每段期间的截顶取该期间完整人群自己的数（审查时改：原来三个月人群在没有十二个月完整人群时会被截到 100，出来的数没有意义）；同一人不同月份的人口选项不同时取该期间最后一个月。每个数 ε=1，但跨多个数和多次发布不构成正式差分隐私保证；全年平均会把噪声缩小约 √12，小人群可能没有数。调查、同意、收集、传输、删除和法律文字不改。合并前 Claude 按 SEC-9 审，销售前律师看。C49 留用 0.47 / 1.31。
+中文：本节取代 1.29 的出数规则。每月 UTC 8 日起由后台第一次请求固定发布，29 种分组、两段期间一起生成；不足 20 人的组不放入，人数按 5 向下取，95% 截顶后每个平均数加独立随机误差，四舍五入到 100 最小货币单位，附 95% 的 ±。当月任何增删改都不重算，退出仍先删原始贡献；当前发布到下次才排除退出者。每段期间的截顶取该期间完整人群自己的数（审查时改：原来三个月人群在没有十二个月完整人群时会被截到 100，出来的数没有意义）；同一人不同月份的人口选项不同时取该期间最后一个月。每个数 ε=1，但跨多个数和多次发布不构成正式差分隐私保证；全年平均会把噪声缩小约 √12，小人群可能没有数。调查、同意、收集、传输、删除和法律文字不改。合并前 Claude 按 SEC-9 审，销售前律师看。C49 留用 0.48 / 1.32。
+
+### 1.31 Research text version 2 and current-consent releases (C60)
+
+Version 0.47 follows Steve's 13 December 2026 decision to rely on Claude's AI legal review for now, not a lawyer. The feature is Spending statistics (group averages only) / 消费统计（只卖群体平均数）. Research text 2 describes the unchanged C59 fixed monthly method, recipients/purposes, mandatory buyer licence, and forbidden identification, data linkage for identification, individual decisions and onward transfer. Only released anonymous group tables may be licensed; stored contributions remain traceable through the deletion link, protected as personal information, and never sold or shown as rows. Operator and privacy officer: Steve Jiang, jiangchangle0724@gmail.com (agreed 2026-12-13). Privacy adds access/correction/complaint routes, OIPC and serious-harm breach notification. Mandatory terms 3 / privacy 4 use the existing same-version correction mechanism, appending hashes and retaining every historical accepted hash; no new compulsory agreement. The optional purpose change requires explicit research version 2 consent.
+
+**Account gate and choices.** The latest research consent version is read from the account-local history. Version 1 returns `again:true`; `research/send` refuses with 428 `research-consent`. The device pauses without removing digests. Privacy shows the full bilingual text open, with agree-to-v2 and leave-and-delete choices. Agreeing appends a version 2 record with the exact text hash, language, app and time, preserving contributor id, join month and stored contributions; duplicate joins write nothing. Leaving uses the unchanged disabling/deletion/retry path. No text migration chooses withdrawal. Retention cleanup, account deletion and user-selected withdrawal remain unchanged; C57's five-answer totals and C58 profile revisions/outbox remain unchanged.
+
+**Registry gate and delivery.** Each successful join/re-agreement transaction writes `research_consent_pending(one,delivery,id,version)` in the account DO. The Worker schedules the existing hourly retry alarm before delivery, tries after joining and before sending, and retries from the alarm after restart. Acknowledgement removes only that delivery id. Registry `research_consent(id TEXT PRIMARY KEY, version INTEGER)` stores no account or time and accepts monotone versions; revoked ids reject late consent. Contributions and consent versions are deleted together. An absent/old Registry version excludes all that person's rows before cohort selection, clipping, counts or noise; delivery failure therefore fails closed without blocking ordinary use. Research consent versions and demographic revision numbers are separate.
+
+**Frozen-release migration.** Release rows carry `consent_version`; legacy rows default to 1. They are withheld from reports/CSV, never recomputed or discarded early. If the current month already has a C59 release, no replacement is made that month, even after everyone agrees again. The next regular release from UTC day 8 replaces it. A current-version release remains fixed after consent deliveries, new contributions or withdrawals, exactly as C59 requires. This deliberately permits an empty report until the next scheduled release. No raw contribution is deleted by migration. Previously exported figures cannot be recalled.
+
+**Operational records and limits.** The written re-identification risk analysis in 1.30 is reviewed at least annually (next by 2027-12-13) and whenever the statistics method changes. Before any delivery, each buyer signs the data licence; the operator records the date, buyer, exact release/table and signed licence in the private sales register (`sales-records.md`). No sale, buyer API or delivery is implemented here. The noise/composition, self-selection, restoration and export limitations in 1.30 remain. This implementation still requires Claude's independent SEC-9 review before merge; the AI legal review is not that code review or lawyer advice.
+
+**Verification.** Invented-data tests cover exact hashes/renames, v1 refusal and both choices, preservation of rows/history/id, absent/v1 exclusion in all release tables, mixed populations, immutable snapshots, old release migration, duplicate joins, outages/lost acknowledgement/restart retries and revoked ids. The browser walk checks the open bilingual re-consent text and both actions, using a simulated legacy read response and the real local join/leave APIs; actual v1 server authorization is tested against SQLite. No sign-in, encryption, sync-format or gate change.
+
+中文：第 2 版如实说明 Claude 的 AI 法律审阅，不是律师意见；运营方及隐私负责人为 Steve Jiang（jiangchangle0724@gmail.com）。条款 3、隐私 4 追加修正哈希，保留所有旧哈希；可选统计须重新明确同意。第 1 版停发、返回 again，发送报 428；不因更新删贡献，用户可同意继续或退出删除。账号库持久队列把版本送到独立登记处，失败按小时重试，登记版本缺失或不是当前版就不进入任何分组、截顶或发布。旧发布加版本标记后隐藏，不重算当月；下次 UTC 8 日起的正常发布替换。C57、C58、C59 的其他规则不变。风险分析每年至少复核一次，改办法也复核；买家先签合同，私下记录每次交付。未做出售或买家接口，待 Claude 按 SEC-9 审查。C49 用下一空号 0.48 / 1.32。
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

@@ -4,7 +4,7 @@ Draft for counsel's review, not reviewed by a lawyer. Version 3. These terms add
 
 ## 1. What MoneyLens is
 
-MoneyLens (心里有数) turns the bank and card statements you download yourself into records you can read: transactions, categories, budgets, goals and summaries. It is run by [operator, decision D3] in British Columbia, Canada. It is not a bank, a financial advisor, a credit bureau or a regulated financial firm. It does not connect to your bank and cannot move money.
+MoneyLens (心里有数) turns the bank and card statements you download yourself into records you can read: transactions, categories, budgets, goals and summaries. It is run by Steve Jiang in British Columbia, Canada. It is not a bank, a financial advisor, a credit bureau or a regulated financial firm. It does not connect to your bank and cannot move money.
 
 ## 2. Who may use it
 
@@ -40,8 +40,8 @@ MoneyLens is free during the beta, and imports are not counted. After the beta, 
 
 ## 10. Contact
 
-[privacy contact, decision D3]
+Privacy officer Steve Jiang, jiangchangle0724@gmail.com
 
 ## Optional statistics
 
-Joining anonymous spending statistics is optional and starts off. After separate consent the operator may sell monthly group averages over at least 20 people to companies and researchers. Contributions are kept apart from accounts and deleted on withdrawal or account deletion. The Privacy Notice and the separate optional text explain the data, deletion link, retention and reporting limits. Counsel must review before any sale.
+Joining spending statistics (group averages only) is optional and starts off. After separate consent the operator may sell monthly group averages over at least 20 people to companies and researchers. Contributions are kept apart from accounts and deleted on withdrawal or account deletion. The Privacy Notice and the separate optional text explain the data, deletion link, retention and reporting limits. These texts and the statistics method were reviewed against British Columbia's privacy law by Claude, an AI, on 13 December 2026, not by a lawyer. Only anonymous group tables are sold, after each buyer signs the licence described in the optional text.

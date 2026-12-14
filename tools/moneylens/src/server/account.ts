@@ -465,6 +465,7 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       if(consentNeeded(db).length) return no(428,"consent");
       const body=said(asked.body,65_536),link=researchOf(db);
       if(!link || link.leaving) return no(403,"not-joined");
+      if(link.again) return no(428,"research-consent");
       if(!body || Object.keys(body).sort().join()!=="id,rows" || body.id!==link.id) return no(400,"bad-request");
       const rows=contributionsOf(body.rows,link.since,now);
       if(!rows) return no(400,"bad-request");
