@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS search_terms (
+  q TEXT PRIMARY KEY,
+  terms TEXT NOT NULL,
+  at INTEGER NOT NULL
+);

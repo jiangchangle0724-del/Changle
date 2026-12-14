@@ -41,6 +41,7 @@
 //   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
 //   POST /tuan/api/foryou                     为你推荐: goods this phone may like ({ orders: [{ code, tail }], shops: [slug], goods: [{ offerId, itemId }] })
 //   POST /tuan/api/coupons/look               the coupons this phone claimed ({ offers: [{ offerId, codes }] }, 40 at most), as they stand
+//   GET  /tuan/api/search/also?q=             goods listed under other words for the search
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
@@ -81,7 +82,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type AlsoPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -109,7 +110,7 @@ import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
-import { describeItem } from "./claude";
+import { describeItem, searchTerms } from "./claude";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
@@ -181,7 +182,7 @@ import {
   lookGoods,
   shopNews,
   codeUses,
-  findGoods,
+  findGoods, cachedTerms, saveTerms, expireTerms,
   listedGoods,
   sumsOf,
   shopReviews,
@@ -435,10 +436,14 @@ const SEARCH_MAX = 40;
 const SEARCH_CHARS = 40;
 const SEARCH_WORDS = 4;
 
+function searchQuery(url: URL): string {
+  const typed = (url.searchParams.get("q") ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  return Array.from(typed).slice(0, SEARCH_CHARS).join("").trim();
+}
+
 /** Goods found by what's typed on home: taking orders now at the shops shown there (case and width set aside, as a buyer types). */
 async function seeSearch(db: D1Database, url: URL, now: number): Promise<Response> {
-  const typed = (url.searchParams.get("q") ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
-  const whole = Array.from(typed).slice(0, SEARCH_CHARS).join("").trim();
+  const whole = searchQuery(url);
   const words = [...new Set(whole.split(" ").filter(Boolean))].slice(0, SEARCH_WORDS);
   if (!words.length) return refuse("bad");
   const found = await findGoods(db, words, whole, now, SEARCH_MAX + 1);
@@ -2184,6 +2189,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "orders" && post) return moveOrders(req, env, ctx, who, c, now);
     if (n === 2 && b === "push" && post) return pushSwitch(req, env, "merchant", who.email, now);
   }
+  if (n === 2 && a === "search" && b === "also" && get) return seeAlso(req, env, url, now);
   return refuse("notfound");
 }
 
@@ -2234,8 +2240,10 @@ export default {
     const run = (async () => {
       await ensureSchema(env.DB);
       // One ten-minute tick per day. Manual runs also sweep expired events.
-      if (!_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000)
+      if (!_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000) {
         await expireEvents(env.DB, Date.now()).catch(() => console.error("tuan event cleanup failed"));
+        await expireTerms(env.DB, Date.now()).catch(() => console.error("tuan search cleanup failed"));
+      }
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
       await remindSlots(env, Date.now()).catch((e) => console.error("tuan slots soon", e));
@@ -2257,3 +2265,40 @@ export default {
     await run;
   },
 } satisfies ExportedHandler<Env>;
+
+async function seeAlso(req: Request, env: Env, url: URL, now: number): Promise<Response> {
+  const q = searchQuery(url);
+  if (Array.from(q).length < 2) return refuse("bad");
+  const empty: AlsoPage = { terms: [], goods: [] };
+  if (!env.ANTHROPIC_API_KEY) return json(empty);
+
+  const db = env.DB;
+  let terms = await cachedTerms(db, q, now);
+  if (terms === null) {
+    const network = `ai-search:${await networkOf(req)}`;
+    // Check the shared budget first, then enforce both limits even on concurrent misses.
+    if (await used(db, "ai-search", now) >= 300 || await bump(db, network, now) > 20 || await bump(db, "ai-search", now) > 300) return json(empty);
+    try {
+      terms = await searchTerms(env.ANTHROPIC_API_KEY, q);
+    } catch {
+      return json(empty);
+    }
+    await saveTerms(db, q, terms, now);
+  }
+
+  const hits: string[] = [];
+  const goods: AlsoPage["goods"] = [];
+  const seen = new Set<string>();
+  for (const term of terms) {
+    const found = await findGoods(db, [term], term, now, 20);
+    if (found.length) hits.push(term);
+    for (const good of found) {
+      if (goods.length === 20) break;
+      const key = `${good.offerId}:${good.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      goods.push(good);
+    }
+  }
+  return json({ terms: hits, goods: await withSold(db, goods) } satisfies AlsoPage);
+}
