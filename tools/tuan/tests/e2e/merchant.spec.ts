@@ -7,6 +7,7 @@
 // in its storage.
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { encode } from "uqr";
 import { QR_OPTIONS, qrPath } from "../../src/client/ui/qr.ts";
 import { expect, test } from "@playwright/test";
@@ -14,7 +15,7 @@ import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -2325,4 +2326,48 @@ test("AI 写小红书: no button when the merchant home has AI off", async ({ br
   const sheet = page.getByRole("dialog", { name: "发小红书" });
   await expect(sheet.getByRole("textbox", { name: /标题/ })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "AI 写一篇" })).toHaveCount(0);
+});
+
+test.describe("T33 常开店过了 500 单", () => {
+  test("501 orders, confirm 201 in sequence and retry only a failed payment batch", async ({ browser, request }) => {
+    const id = await storeOf(request, (await shopOnly(request)).slug);
+    const seed = await order(request, id, { name: "测试买家", phone: "6045550100" }, [["五常大米", 1000]]);
+    // Clone one synthetic order in Playwright's local D1 only. The page and bulk writes use the real Worker.
+    const code = seed.order.code;
+    const sql = `WITH RECURSIVE nums(i) AS (VALUES(2) UNION ALL SELECT i+1 FROM nums WHERE i < 501)
+      INSERT INTO orders(code, offer_id, seq, client_key, name, phone, phone_key, how, pickup_id, goods, final, pieces, status, created_at, updated_at)
+      SELECT '${code.slice(0, 2)}${code[2] === 'A' ? 'B' : 'A'}' || (2+i/64) || (2+i/8%8) || (2+i%8), offer_id, i, 'key'||i, name||i, phone, phone_key, how, pickup_id, goods, final, pieces,
+        CASE WHEN i <= 201 THEN 'new' ELSE 'confirmed' END, created_at, updated_at FROM orders, nums WHERE code = '${code}';
+      INSERT INTO order_items(order_code, item_id, pos, name, unit, price, qty)
+      SELECT o.code, l.item_id, l.pos, l.name, l.unit, l.price, l.qty FROM orders o JOIN order_items l ON l.order_code = '${code}'
+      WHERE o.offer_id = '${id}' AND o.seq > 1;`;
+    execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e", "--command", sql]);
+    const page = await phone(browser, { session: SESSION.leader });
+    const path = `/tuan/api/my/offers/${id}`;
+    const calls: string[][] = [];
+    await page.route(path + "/orders", async (route) => {
+      calls.push(route.request().postDataJSON().codes);
+      if (calls.length === 3) return route.fulfill({ status: 503, json: { error: "failed" } });
+      await route.continue();
+    });
+    const response = page.waitForResponse((r) => r.url().endsWith(path));
+    await page.goto(`/tuan/my/t/${id}`);
+    const json = await response;
+    console.log("501 orders, JSON bytes", (await json.body()).length, "encoded", (await json.request().sizes()).responseBodySize);
+    await expect(page.locator(".order")).toHaveCount(501);
+    await page.getByRole("button", { name: "待确认 201" }).click();
+    await page.getByRole("button", { name: "批量处理" }).click();
+    await page.getByRole("button", { name: "全选" }).click();
+    const dock = page.locator(".bulk-dock");
+    await expect(dock).toContainText("已选 201 单");
+    await dock.getByRole("button", { name: "确认" }).click();
+    await expect(page.getByText("确认了 201 单", { exact: false })).toBeVisible();
+    expect(calls.map((c) => c.length)).toEqual([200, 1]);
+    expect(new Set(calls.flat()).size).toBe(201);
+    await dock.getByRole("button", { name: "已收款" }).click();
+    await expect(page.getByText(/1 单标为已收款.*跳过 0 单.*失败 200 单/)).toBeVisible();
+    await page.getByRole("button", { name: "重试失败的 200 单" }).click();
+    await expect(page.getByText("200 单标为已收款", { exact: false })).toBeVisible();
+    expect(calls.slice(2)).toEqual([calls[0], calls[1], calls[0]]);
+  });
 });
