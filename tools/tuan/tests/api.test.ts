@@ -1775,6 +1775,8 @@ describe("T47 · owner growth privacy", () => {
     const { data } = await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner });
     expect(JSON.stringify(data)).not.toMatch(/phone|604555|"(key|device|session)":/i);
     expect(data.growth.follow.repeat.eligible).toBeGreaterThan(0);
+    // (the tests share one database: its 五常大米 with a sale would push the 限时特价 test's own out of the search's first page)
+    await env.DB.prepare("UPDATE shops SET listed = 0 WHERE id = (SELECT shop_id FROM offers WHERE id = ?)").bind(at.id).run();
   });
 });
 
