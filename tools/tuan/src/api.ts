@@ -536,6 +536,11 @@ export interface SearchPage {
   more: boolean;
 }
 
+export interface AlsoPage {
+  terms: string[];
+  goods: SearchPage["goods"];
+}
+
 /** What's new at the shops this phone kept (POST /shops/news): the last week's, only shops with some, in the order asked. */
 export interface NewsPage {
   shops: ShopNews[];

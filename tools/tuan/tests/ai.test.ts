@@ -209,3 +209,71 @@ describe("AI 写小红书", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("聪明搜索", () => {
+  const empty = { status: 200, data: { terms: [], goods: [] } };
+  const also = (q: string, enabled = true) => call("/search/also?q=" + encodeURIComponent(q), undefined, "", enabled);
+  const cached = (q: string) => env.DB.prepare("SELECT terms FROM search_terms WHERE q = ?").bind(q).first<string>("terms");
+  const answer = (terms: string[]) => Response.json({ content: [{ type: "text", text: JSON.stringify({ terms }) }] });
+
+  it("sends only the normalized query to Haiku and caches six distinct short phrases", async () => {
+    send.mockResolvedValueOnce(answer(["", "  ", "BEEF brisket", " 牛腩 ", "牛腩", "ＢＥＥＦ", "beef", "a".repeat(11) + "🥩!", "炖肉", "牛肉", "牛胸肉", "extra"]));
+    await also("  Ｂeef   Brisket ");
+    const sent = JSON.parse(String(send.mock.calls[0][1].body));
+    expect(sent.model).toBe("claude-haiku-5-5");
+    expect(sent.messages).toEqual([{ role: "user", content: [{ type: "text", text: "beef brisket" }] }]);
+    expect(sent.output_config.format).toEqual({ type: "json_schema", schema: {
+      type: "object", additionalProperties: false, required: ["terms"],
+      properties: { terms: { type: "array", items: { type: "string" } } },
+    } });
+    expect(JSON.parse((await cached("beef brisket"))!)).toEqual(["牛腩", "beef", "a".repeat(11) + "🥩", "炖肉", "牛肉", "牛胸肉"]);
+  });
+
+  it("finds 韭菜水饺 once across phrases and refreshes goods even on a cache hit", async () => {
+    const doc = { ...offerDoc(Date.now() + 86_400_000), items: [{ name: "韭菜水饺", price: 999, unit: "bag" }] };
+    expect((await call(shop + "/offers", doc)).status).toBe(201);
+    send.mockResolvedValueOnce(answer(["饺子", "水饺", "韭菜"]));
+    expect(await also("dumplings")).toMatchObject({
+      status: 200, data: { terms: ["水饺", "韭菜"], goods: [{ name: "韭菜水饺", ordered: 0 }] },
+    });
+    await env.DB.prepare("UPDATE shops SET listed = 0 WHERE id = ?").bind(id).run();
+    expect(await also("DUMPLINGS")).toEqual(empty);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("caches an empty answer for 30 days but retries failures", async () => {
+    send.mockRejectedValueOnce(new Error("offline")).mockImplementation(() => Promise.resolve(answer([])));
+    expect(await also("unknown")).toEqual(empty);
+    expect(await cached("unknown")).toBeNull();
+    expect(await also("unknown")).toEqual(empty);
+    expect(await also("unknown")).toEqual(empty);
+    expect(send).toHaveBeenCalledTimes(2);
+    vi.mocked(Date.now).mockReturnValue(Date.now() + 30 * 86_400_000 + 1);
+    expect(await also("unknown")).toEqual(empty);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects short searches and stays silent when disabled", async () => {
+    expect((await also(" 🥟 ")).status).toBe(400);
+    expect(await also("disabled", false)).toEqual(empty);
+    expect(send).not.toHaveBeenCalled();
+    expect(await cached("disabled")).toBeNull();
+  });
+
+  it.each([20, 300])("serves cached phrases but never caches a miss over %i calls", async limit => {
+    const day = limit === 20 ? "2027-04-01" : "2027-04-02";
+    vi.mocked(Date.now).mockReturnValue(vancouverTime(day, 12));
+    const q = "millet" + limit;
+    const { networkOf } = await import("../src/server/gate");
+    const network = await networkOf(new Request("https://changle.ca", { headers: { "cf-connecting-ip": "203.0.113.15" } }));
+    const key = limit === 20 ? "ai-search:" + network : "ai-search";
+    await env.DB.prepare("INSERT INTO gates (key, day, used) VALUES (?, ?, ?)").bind(key, day, limit - 1).run();
+    send.mockResolvedValueOnce(answer(["小米"]));
+    await also(q);
+    expect(await also("oats")).toEqual(empty);
+    expect(await cached("oats")).toBeNull();
+    await also(q);
+    expect(send).toHaveBeenCalledOnce();
+    expect(await cached(q)).toBe(JSON.stringify(["小米"]));
+  });
+});

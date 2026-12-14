@@ -9,11 +9,11 @@ import { track } from "../track";
 // here, picture or not, a group buy's too: GET /tuan/api/search); it stays in the address (?q=), so
 // back from a good finds the same, and this phone keeps its last few searches to tap again.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
+import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, AlsoPage } from "../../api";
 import { BASE } from "../../base";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
+import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { spendText } from "./Deals";
@@ -51,7 +51,7 @@ export function Home() {
   // (what was being searched for comes back with the address: back from a good, a reload)
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
   const [found, setFound] = useState<{ q: string; page: SearchPage } | null>(null);
-  const asked = useRef("");
+  const [also, setAlso] = useState<AlsoPage | null>(null);
   const [recent, setRecent] = useState(recentSearches);
   const [focused, setFocused] = useState(false);
   const [kind, setKind] = useState<ShopKind | null>(null);
@@ -79,15 +79,24 @@ export function Home() {
   const q = query.normalize("NFKC").trim().toLowerCase();
   // the goods: asked of the server once typing rests (only the latest answer counts)
   useEffect(() => {
-    asked.current = q;
-    if (!q) return setFound(null);
-    const timer = setTimeout(() => {
-      searchGoods(q).then(
-        (got) => asked.current === q && setFound({ q, page: got }),
-        () => undefined,
-      );
+    setFound(null);
+    setAlso(null);
+    if (!q) return;
+    let active = true;
+    let timer = setTimeout(() => {
+      searchGoods(q).then((page) => {
+        if (!active) return;
+        setFound({ q, page });
+        if (page.goods.length >= 3 || Array.from(q).length < 2) return;
+        timer = setTimeout(() => {
+          searchAlso(q).then((extra) => active && setAlso(extra), () => undefined);
+        }, 1000);
+      }, () => undefined);
     }, SEARCH_WAIT);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [q]);
   useEffect(() => {
     const url = new URL(location.href);
@@ -154,7 +163,14 @@ export function Home() {
   useEffect(() => {
     if (page && q && found?.q === q) track({ kind: "search", page: "home", q, n: matches });
   }, [found, !!page]);
-  const nothing = page !== null && !shops.length && !offers.length && !goods.length;
+  const extra = useMemo(() => {
+    if (!also?.terms.length || found?.q !== q) return [];
+    const shown = new Set(goods.map(good => `${good.offerId}:${good.id}`));
+    return tilesOf(also.goods.filter(good =>
+      !shown.has(`${good.offerId}:${good.id}`) && (!kind || page?.shops.some(shop => shop.slug === good.shop.slug && shop.kind === kind)),
+    ), good => `${good.offerId}\n${good.name}`);
+  }, [also, found, q, goods, kind, page]);
+  const nothing = page !== null && !shops.length && !offers.length && !goods.length && !extra.length;
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);
   const comingUp = offers.filter((offer) => offer.opensAt !== null);
@@ -368,6 +384,16 @@ export function Home() {
           <ul class="deck">
             {comingUp.map((offer, at) => (
               <Deal key={offer.id} offer={offer} now={page.now} at={at} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {also && extra.length > 0 && (
+        <section class="home-block" aria-labelledby="home-also">
+          <p class="hint" id="home-also">{t("searchAlso", { terms: also.terms.join(" · ") })}</p>
+          <ul class="goods goods-also">
+            {extra.map(({ good, options }) => (
+              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
             ))}
           </ul>
         </section>

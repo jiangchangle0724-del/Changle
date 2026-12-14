@@ -4198,6 +4198,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.goods-also > li,
 .stores > li {
   --at: 0; /* its place in the list: Home.tsx sets it */
   animation: rise var(--dur-emphasis) var(--ease-out) both;
@@ -4919,6 +4920,12 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 /* on the shop's page, into the cart from the picture's corner, as on the goods' page: a paper circle,
    then a pill of ink along the picture's foot, opening out from where the circle was */
+.goods-also > li:nth-child(2) { --at: 1; }
+.goods-also > li:nth-child(3) { --at: 2; }
+.goods-also > li:nth-child(4) { --at: 3; }
+.goods-also > li:nth-child(5) { --at: 4; }
+.goods-also > li:nth-child(6) { --at: 5; }
+.goods-also > li:nth-child(n+7) { --at: 6; }
 .good-cell {
   position: relative;
 }
