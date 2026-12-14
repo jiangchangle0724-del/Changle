@@ -2019,7 +2019,7 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   await page.goto(`/tuan/my/s/${slug}`);
   await page.locator("summary").getByText("店员", { exact: true }).click();
   const panel = page.locator(".panel", { has: page.getByRole("heading", { name: "店员", exact: true }) });
-  await expect(panel.locator(".helpers-see")).toHaveText("店员能看到订单上顾客的名字、电话和地址。只加你信得过的人。");
+  await expect(panel.locator(".helpers-see")).toContainText("电话后四位");
   await expect(panel.locator(".helpers li")).toHaveCount(0);
   const add = panel.getByRole("button", { name: "加店员" });
   await expect(add).toBeDisabled();
@@ -2057,11 +2057,11 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   // the group buy's orders: confirming and marking paid are theirs; cancelling, changing the group buy and the export aren't
   await expect(helper.locator(".hero")).toContainText("你是这家店的店员");
   const card = (who: string) => helper.locator(".order", { hasText: who });
-  await expect(card("王阿姨").getByRole("link", { name: "打电话给 王阿姨" })).toHaveText("604-555-0134");
-  await card("王阿姨").getByRole("button", { name: "确认" }).click();
-  await expect(card("王阿姨").locator(".chip").first()).toHaveText("已确认");
-  await card("王阿姨").getByRole("button", { name: "已收款" }).click();
-  await expect(card("王阿姨").getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card("0134").getByRole("link")).toHaveCount(0);
+  await card("0134").getByRole("button", { name: "确认" }).click();
+  await expect(card("0134").locator(".chip").first()).toHaveText("已确认");
+  await card("0134").getByRole("button", { name: "已收款" }).click();
+  await expect(card("0134").getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
   await expect(helper.getByRole("button", { name: "取消订单" })).toHaveCount(0);
   for (const tile of ["改这个团", "再开一团", "导出表格", "现在截单", "货到了"]) await expect(helper.locator(".acts").getByText(tile, { exact: true })).toHaveCount(0);
   await expect(helper.locator(".acts").getByText("复制链接", { exact: true })).toBeVisible();
@@ -2191,6 +2191,61 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await startBulk.click();
   await expect(dock).toHaveCount(0);
   await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
+});
+
+test.describe("T41 helper order details", () => {
+  test("identifies pickups by number and tail and gives the driver the address", async ({ browser, request, browserName }) => {
+    const { id, slug } = await start(request, { rules: [...offerDoc(Date.now() + DAY).rules, { kind: "post", label: "邮寄", fee: 1500 }] });
+    const offer = await offerOf(request, id);
+    const session = browserName === "webkit" ? SESSION.helper2 : SESSION.helper;
+    const email = browserName === "webkit" ? "helper2@example.com" : "helper@example.com";
+    const membership = (action: string) => request.post(`/tuan/api/my/shops/${slug}/helpers`, {
+      headers: as(SESSION.leader), data: { do: action, email, rights: ["handle"] },
+    });
+    for (const tail of ["0104", "0105"]) {
+      await order(request, id, { name: "Test Plum", phone: `604555${tail}` }, [["五常大米", 1000]]);
+    }
+    await order(request, id, { name: "Test Pear", phone: "6045550107" }, [["五常大米", 1000]], {
+      how: "delivery", ruleId: offer.rules.find((rule) => rule.label === "列治文")!.id, address: "8 Test Lane",
+    });
+    await order(request, id, { name: "Test Mail", phone: "6045550106" }, [["五常大米", 1000]], {
+      how: "delivery", ruleId: offer.rules.find((rule) => rule.kind === "post")!.id, address: "9 Fiction St, Victoria BC V8W 1A1",
+    });
+    expect((await membership("add")).ok()).toBe(true);
+    try {
+      const page = await phone(browser, { session });
+      await catchCopies(page);
+      await page.goto(`/tuan/my/t/${id}`);
+      const cards = page.locator(".order");
+      await expect(cards).toHaveCount(4);
+      const hidden = /Test Plum|Test Pear|Test Mail|9 Fiction|604-555-010[456]/;
+      await expect(page.locator("body")).not.toContainText(hidden);
+      const pickup = cards.filter({ hasText: "0104" });
+      await expect(pickup).toContainText("#1");
+      await expect(pickup.locator('a[href^="tel:"]')).toHaveCount(0);
+      await expect(cards.filter({ hasText: "8 Test Lane" })).toContainText("604-555-0107");
+      const find = page.locator('input[name="find"]');
+      for (const term of ["Test Plum", "6045550104", "#1", "0104", "6045550107"]) {
+        await find.fill(term);
+        await expect(cards).toHaveCount(["Test Plum", "6045550104"].includes(term) ? 0 : 1);
+      }
+      for (const tab of ["备货单", "分拣单"]) {
+        await page.getByRole("button", { name: tab }).click();
+        await page.getByRole("button", { name: "复制这张表" }).click();
+        const text = await copied(page);
+        expect(text).toContain(tab);
+        expect(text).not.toMatch(hidden);
+        if (tab === "分拣单") {
+          expect(text).toContain("8 Test Lane");
+          expect(text).toContain("604-555-0107");
+          expect(text).toContain("0106");
+          expect(text).not.toMatch(/undefined|\+0106/);
+        }
+      }
+    } finally {
+      expect((await membership("remove")).ok()).toBe(true);
+    }
+  });
 });
 
 test.describe("T38 shop offers", () => {
