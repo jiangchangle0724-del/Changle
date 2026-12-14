@@ -8,6 +8,8 @@ export const LINE_MAX = 1_000;
 
 /** One payment notice read out of the pasted text. */
 export interface Notice {
+  /** Positive settlement evidence from the bank, never from the sender’s memo. */
+  readonly deposited?: boolean;
   /** cents received, or null when the text gave no amount */
   amount: number | null;
   /** who sent it, as the bank wrote it ("" when it couldn't be read), 40 characters at most */
@@ -30,8 +32,8 @@ export interface OpenOrder {
   state: "unpaid" | "paid" | "cancelled";
 }
 
-export type MatchKind = "sure" | "look" | "already" | "cancelled" | "twice" | "none";
-export type LookWhy = "amount" | "noamount" | "name" | "only" | "mixed";
+export type MatchKind = "sure" | "look" | "already" | "cancelled" | "twice" | "superseded" | "none";
+export type LookWhy = "unconfirmed" | "amount" | "noamount" | "name" | "only" | "mixed";
 
 export interface Match {
   kind: MatchKind;
@@ -116,17 +118,63 @@ function sender(line: string): string {
   return "";
 }
 
+// A negative status anywhere in a notice overrides a positive subject or column.
+const outgoing = /\b(?:sent(?!\s+(?:you\b|from\s*:))|withdrawal|outgoing|recipient|destinataire|d[ée]bit|retrait|envoi|envoy[ée])|转出|汇出|支出|扣款|借记|已发送|付款给|对方账户|收款方/iu;
+const pendingOrReturned = /\b(?:pending|await|waiting|cancel|declin|reject|revers|refund|return|expir|fail|not\b|\w+n't\b|never|will\b|accept|request|attente|annul|refus|rejet|contrepass|rembours|retourn|pas\b|sera\b|accepter)|待|未|取消|拒绝|退回|退款|退还|冲正|撤销|撤回|失败|过期|将于/iu;
+const settled = /\b(?:deposited|credited|e-?transfer\s+(?:received|rcvd|recd)|e-?transfer\s*-\s*auto-?deposit|(?:interac\s+)?e-?(?:transfer|trf)\s+dep(?:osit)?(?!\s+(?:is|was|will|pending|request))|virement interac\s+(?:re[cç]u|d[ée]pos[ée])|fonds (?:ont [ée]t[ée] )?(?:d[ée]pos[ée]s|cr[ée]dit[ée]s))(?=$|[^\p{L}])|已(?:经)?(?:到账|入账|存入)|到账成功|入账成功/iu;
+
+function unsettled(line: string): boolean {
+  const wording = line.replace(/vous a envoy[ée]|please do not reply/gi, "");
+  return outgoing.test(wording) || pendingOrReturned.test(wording);
+}
+
+const debit = /^(?:withdrawals?|debits?|débits?|retraits?|支出|借方|转出)$/i;
+const credit = /^(?:deposits?|credits?|crédits?|dépôts?|收入|贷方|入账)$/i;
+
+/** Only trust a column when the row fits its header, including quoted CSV fields. */
+function columns(line: string, separator: string): string[] {
+  const cells = [""];
+  let quoted = false;
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && ch === separator) cells.push("");
+    else cells[cells.length - 1] += ch;
+  }
+  return quoted ? [] : cells.map(cell => cell.trim());
+}
+
 export function readNotices(text: string, known: ReadonlySet<string>): Notice[] {
   const tidy = text.slice(0, PASTE_MAX).normalize("NFKC").replace(/[’‘]/g, "'");
   let pending = false;
+  let header: { separator: string; size: number; incoming: number; outgoing: number } | undefined;
   const lines = tidy.split(/\r\n?|\n/).map(s => s.slice(0, LINE_MAX).trim()).filter(Boolean).map(line => {
     const label = message.exec(line)?.[1];
     const isMessage = pending || label !== undefined;
     pending = label === "";
+    let amount = isMessage ? null : moneyOn(line);
+    // A memo can contradict the bank but can never prove a deposit.
+    let blocked = amount === "out" || unsettled(line);
+    let deposited = !isMessage && settled.test(line.split(/\b(?:message|memo|note)\s*:|备注:|留言:/i, 1)[0]);
+    if (!isMessage && /[,\t;|]/.test(line)) {
+      const separator = line.match(/[\t;|]/)?.[0] ?? ",";
+      const cells = columns(line, separator);
+      const incoming = cells.findIndex(cell => credit.test(cell));
+      const outgoing = cells.findIndex(cell => debit.test(cell));
+      if (amount === null && (incoming >= 0 || outgoing >= 0)) {
+        header = { separator, size: cells.length, incoming, outgoing };
+      } else if (header && header.separator === separator) {
+        const fits = cells.length === header.size;
+        const paid = fits ? cells[header.incoming] : "";
+        const spent = fits ? cells[header.outgoing] : "";
+        if (spent || !paid) blocked = true;
+        if (paid || spent) amount = moneyOn(spent || paid);
+        deposited = !!paid && typeof amount === "number";
+      }
+    }
     return {
-      line, label, start: isMessage ? "" : marker(line),
+      blocked, deposited, line, label, start: isMessage ? "" : marker(line),
       name: isMessage ? "" : sender(line),
-      amount: isMessage ? null : moneyOn(line),
+      amount,
     };
   });
   const email = lines.some(row => row.start);
@@ -144,8 +192,10 @@ export function readNotices(text: string, known: ReadonlySet<string>): Notice[] 
     const differentAmount = group && typeof amount === "number" &&
       group.amounts.size > 0 && !group.amounts.has(amount);
     const differentName = name && group?.name && !nameAlike(group.name, name);
+    const bankRow = amount !== null && (row.deposited || row.blocked) && !start;
     const split = email
-      ? !group || (start && (seen.has(start) || pastSentence || differentAmount || differentName))
+      ? !group || (group.amounts.size > 0 && (bankRow || start === "subject")) ||
+        (start && (seen.has(start) || pastSentence || differentAmount || differentName))
       : amount !== null;
     if (split) {
       group = { rows: [], amounts: new Set(), name: "" };
@@ -166,7 +216,10 @@ export function readNotices(text: string, known: ReadonlySet<string>): Notice[] 
   for (const { rows: group, amounts, name } of groups) {
     const codes = new Set<string>();
     const amount = amounts.size === 1 ? [...amounts][0] : null;
+    const deposited = group.some(row => row.deposited) && !group.some(row => row.blocked);
     const notice: Notice = { amount, name, memo: "", ref: "", codes: [] };
+    // Settlement is local to the parsed notice. Copying its public fields must not copy approval.
+    if (deposited) Object.defineProperty(notice, "deposited", { value: true });
     for (const [i, row] of group.entries()) {
       if (row.label !== undefined && !notice.memo) {
         notice.memo = (row.label || group[i + 1]?.line || "").slice(0, 80);
@@ -184,8 +237,12 @@ export function readNotices(text: string, known: ReadonlySet<string>): Notice[] 
       }
     }
     if (!notice.amount && !notice.name && !codes.size) continue;
-    if (notice.ref && refs.has(notice.ref)) continue;
-    if (notice.ref) refs.add(notice.ref);
+    // A pending email and its later settlement share the bank reference.
+    if (notice.ref) {
+      const key = String(deposited) + ":" + notice.ref;
+      if (refs.has(key)) continue;
+      refs.add(key);
+    }
     notice.codes = [...codes];
     notices.push(notice);
     if (notices.length === NOTICES_MAX) break;
@@ -204,15 +261,26 @@ export function nameAlike(a: string, b: string): boolean {
 
 export function matchNotices(notices: readonly Notice[], orders: readonly OpenOrder[]): Match[] {
   const byCode = new Map<string, OpenOrder>();
+  const ambiguous = new Set<string>();
   for (const order of orders) {
+    if (byCode.has(order.code)) ambiguous.add(order.code);
     if (!byCode.has(order.code)) byCode.set(order.code, order);
   }
   const unclaimed = new Set([...byCode.values()].filter(o => o.state === "unpaid"));
   const results: Match[][] = notices.map(() => []);
 
-  // Reserve explicit codes before considering any amount-only candidates.
-  notices.forEach(({ codes, amount }, notice) => {
+  // Reserve exact deposits first, without changing display order. An earlier pending
+  // email cannot claim the order or present a second checkbox for the same code.
+  const coded = notices.map(({ codes, amount, deposited }, notice) => {
     const named = codes.flatMap(code => byCode.get(code) ?? []);
+    const confirmed = !!deposited && named.length > 0 && named.length === codes.length &&
+      named.every(o => o.state === "unpaid" && !ambiguous.has(o.code)) &&
+      amount === named.reduce((sum, o) => sum + o.due, 0);
+    return { named, amount, notice, confirmed, deposited };
+  });
+  const settledCodes = new Set<string>();
+  coded.sort((a, b) => Number(b.confirmed) - Number(a.confirmed));
+  for (const { named, amount, notice, confirmed, deposited } of coded) {
     const paying = named.filter(o => unclaimed.has(o));
     const total = paying.reduce((sum, o) => sum + o.due, 0);
     const together = paying.length;
@@ -221,12 +289,19 @@ export function matchNotices(notices: readonly Notice[], orders: readonly OpenOr
       const base = { notice, code };
       if (state === "paid") return { ...base, kind: "already" };
       if (state === "cancelled") return { ...base, kind: "cancelled" };
+      if (!deposited && settledCodes.has(code)) return { ...base, kind: "superseded" };
       if (!unclaimed.delete(order)) return { ...base, kind: "twice" };
       if (amount === total && named.length > together) return { ...base, kind: "look", together, why: "mixed" };
-      if (amount === total) return { ...base, kind: "sure", together };
+      if (amount === total && !confirmed) {
+        return { ...base, kind: "look", together, why: "unconfirmed" };
+      }
+      if (confirmed && named.length === together) {
+        settledCodes.add(code);
+        return { ...base, kind: "sure", together };
+      }
       return { ...base, kind: "look", together, why: amount === null ? "noamount" : "amount" };
     });
-  });
+  }
 
   notices.forEach(({ amount, name }, notice) => {
     if (results[notice].length) return;

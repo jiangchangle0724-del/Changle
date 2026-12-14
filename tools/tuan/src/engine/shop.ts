@@ -61,17 +61,17 @@ export function readShopWords(input: unknown, previous?: Shop, now = 0): ReadWor
 }
 
 /** Check what a shop says about itself, as its own people (or the site's owner) sent it. */
-function readWords(input: unknown): { ok: true; words: ShopWords } | { ok: false; error: "bad" | "name" } {
+function readWords(input: unknown, partial = false): { ok: true; words: ShopWords } | { ok: false; error: "bad" | "name" } {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "bad" };
   const raw = input as Record<string, unknown>;
   const name = cleanLine(raw.name, 40);
-  if (!name) return { ok: false, error: "name" };
+  if (!name && !(partial && raw.name === undefined)) return { ok: false, error: "name" };
   const kind = raw.kind ?? "leader";
   if (!(SHOP_KINDS as readonly unknown[]).includes(kind)) return { ok: false, error: "bad" };
   return {
     ok: true,
     words: {
-      name,
+      name: name ?? "",
       kind: kind as ShopKind,
       about: cleanLines(raw.about, 600),
       contact: cleanLines(raw.contact, 300),
@@ -82,24 +82,43 @@ function readWords(input: unknown): { ok: true; words: ShopWords } | { ok: false
   };
 }
 
-/** Check a shop as the owner sent it. */
-export function readShop(input: unknown): ReadShop {
+export type ShopPatch = Partial<NewShop> & { slug: string };
+type ReadPatch = { ok: true; shop: ShopPatch } | { ok: false; error: ShopError };
+
+/** Creation requires a name and managers. Updates keep omitted fields out of the write. */
+export function readShop(input: unknown): ReadShop;
+export function readShop(input: unknown, update: boolean): ReadPatch;
+export function readShop(input: unknown, update = false): ReadPatch {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "bad" };
   const raw = input as Record<string, unknown>;
   if (typeof raw.slug !== "string" || !SLUG_RE.test(raw.slug)) return { ok: false, error: "slug" };
-  const read = readWords(raw);
-  if (!read.ok) return read;
-  if (raw.demo !== undefined && typeof raw.demo !== "boolean") return { ok: false, error: "bad" };
-  const status = raw.status ?? "live";
-  if (status !== "pending" && status !== "live" && status !== "paused") return { ok: false, error: "bad" };
-
-  if (!Array.isArray(raw.members) || raw.members.length === 0 || raw.members.length > MEMBERS_MAX) return { ok: false, error: "members" };
-  const members = new Set<string>();
-  for (const one of raw.members as unknown[]) {
-    const email = typeof one === "string" ? one.trim().toLowerCase() : "";
-    if (!EMAIL_RE.test(email)) return { ok: false, error: "members" };
-    members.add(email);
+  const shop: ShopPatch = { slug: raw.slug };
+  for (const key of ["name", "kind", "about", "contact", "pay", "permit", "tagline"] as const) {
+    if (raw[key] !== undefined && typeof raw[key] !== "string") return { ok: false, error: "bad" };
   }
-
-  return { ok: true, shop: { slug: raw.slug, ...(raw.demo === undefined ? {} : { demo: raw.demo }), ...read.words, status, members: [...members] } };
+  const read = readWords(raw, update);
+  if (!read.ok) return read;
+  for (const [key, value] of Object.entries(read.words)) {
+    if (!update || raw[key] !== undefined) Object.assign(shop, { [key]: value });
+  }
+  if (raw.demo !== undefined) {
+    if (typeof raw.demo !== "boolean") return { ok: false, error: "bad" };
+    shop.demo = raw.demo;
+  }
+  if (!update || raw.status !== undefined) {
+    const status = raw.status === undefined ? "live" : raw.status;
+    if (status !== "pending" && status !== "live" && status !== "paused") return { ok: false, error: "bad" };
+    shop.status = status;
+  }
+  if (!update || raw.members !== undefined) {
+    if (!Array.isArray(raw.members) || !raw.members.length || raw.members.length > MEMBERS_MAX) return { ok: false, error: "members" };
+    const members = new Set<string>();
+    for (const one of raw.members) {
+      const email = readEmail(one);
+      if (!email) return { ok: false, error: "members" };
+      members.add(email);
+    }
+    shop.members = [...members];
+  }
+  return Object.keys(shop).length > 1 ? { ok: true, shop } : { ok: false, error: "bad" };
 }
