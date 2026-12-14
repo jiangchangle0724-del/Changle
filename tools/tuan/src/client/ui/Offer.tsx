@@ -9,7 +9,7 @@ import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, typ
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
-import { deliveryFee, ORDERS_PER_PHONE } from "../../engine/order";
+import { quoteOf, type Quote, deliveryFee, ORDERS_PER_PHONE } from "../../engine/order";
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import { STAMP_CODE } from "../../engine/stamps";
 import { GIFT_CODE } from "../../engine/gifts";
@@ -1180,8 +1180,9 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
               })}
             </div>
             <div class="slot-times" role="group" aria-label={title}>
-              {shown?.slots.map((slot) => {
+              {shown?.slots.map((time) => {
                 // (an order being changed holds its own time: that one's never full for it)
+                const slot = time.at === kept?.at ? { ...time, end: kept.end } : time;
                 const full = (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
                 return (
                   <button type="button" key={slot.at} class="slot" aria-pressed={picked === slot.at} disabled={full && picked !== slot.at} aria-label={`${slotWords(slot)}${full ? ` · ${t("slotFull")}` : ""}`} onClick={() => onPick(slot.at)}>
@@ -1201,6 +1202,41 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
           {problem}
         </p>
       )}
+    </section>
+  );
+}
+
+/** Keep both versions on screen until the buyer accepts this exact replacement or edits the draft. */
+function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
+  return (
+    <section class="panel" role="alert">
+      <h2 class="panel-title problem">{t("quoteChanged")}</h2>
+      {[before, after].map((q, index) => {
+        const estimate = q.lines.some((line) => weighed(line.unit));
+        return (
+          <div key={index}>
+            <h3>{t(index ? "quoteAfter" : "quoteBefore")}</h3>
+            {q.point && <p>{[q.point.name, q.point.address, q.point.hours].filter(Boolean).join(" · ")}</p>}
+            {q.rule && <p>{q.rule.label} · {ruleText(q.rule)}</p>}
+            {q.slot && <p>{slotWords(q.slot)}</p>}
+            <dl class="sums">
+              {q.lines.map((line) => (
+                <div key={line.itemId}>
+                  <dt>{line.name} · {priceText(line.price, line.unit)} × {qtyText(line.unit, line.qty)}</dt>
+                  <dd>{money(lineAmount(line.price, line.qty))}</dd>
+                </div>
+              ))}
+              <DealLines deals={q.deals} />
+              {q.rule && <div><dt>{t(q.rule.kind === "post" ? "postFee" : "fee")}</dt><dd>{money(q.fee)}</dd></div>}
+              <div class="sums-total">
+                <dt>{t(estimate ? "totalEstimate" : "total")}</dt>
+                <dd>{money(q.total)}</dd>
+              </div>
+            </dl>
+            {estimate && <p class="hint">{t("weighNote")}</p>}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -1233,6 +1269,7 @@ function Checkout({
 }) {
   const me = useMemo(savedMe, []);
   const was = changing?.order;
+  const [review, setReview] = useState<{ before: Quote; after: Quote } | null>(null);
   const rulesOf = (way: Way) => page.rules.filter((rule) => (rule.kind === "post") === (way === "post"));
   const ways: Way[] = [...(page.points.length ? (["pickup"] as const) : []), ...(rulesOf("delivery").length ? (["delivery"] as const) : []), ...(rulesOf("post").length ? (["post"] as const) : [])];
   // (a delivery that's by post is chosen as post)
@@ -1260,7 +1297,13 @@ function Checkout({
   );
   const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
   // 预约时间: this group buy has times to book, and they're not for what's mailed
-  const booking = page.slots !== null && how !== "post";
+  const samePlace = wasWay === how && (how === "pickup" ? pickupId === changing?.point?.id : ruleId === changing?.rule?.id);
+  const kept = samePlace ? was?.slot ?? null : null;
+  const keeping = samePlace && form.slot === (kept?.at ?? null);
+  const booking = (page.slots !== null || kept !== null) && how !== "post";
+  const points = keeping && changing?.point ? page.points.map((point) => point.id === pickupId ? changing.point! : point) : page.points;
+  const areas = rulesOf(how).map((area) => keeping && area.id === ruleId && changing?.rule
+    ? { ...area, label: changing.rule.label, hours: changing.rule.hours, kind: changing.rule.kind } : area);
   const [takenUp, setTakenUp] = useState<ReadonlySet<number>>(new Set());
   // who's ordering, as this phone last ordered: a card to check at a glance, opened to change
   // (an order being changed shows its fields, its number fixed); the extras, folded until wanted
@@ -1305,6 +1348,7 @@ function Checkout({
   const [busy, setBusy] = useState(false);
   const sheet = useRef<HTMLFormElement>(null);
   const set = (change: Partial<Typed>) => {
+    if ("how" in change || "pickupId" in change || "ruleId" in change || "slot" in change || "phone" in change || "code" in change) setReview(null);
     const next = { ...form, ...change };
     setForm(next);
     onTyped(next);
@@ -1340,16 +1384,17 @@ function Checkout({
     if (!tries) return;
     const field = sheet.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     if (field) field.focus({ preventScroll: true });
-    (field ?? sheet.current?.querySelector(".problem"))?.scrollIntoView({ block: "center" });
+    (field ?? sheet.current?.querySelector('[role="alert"]') ?? sheet.current?.querySelector(".problem"))?.scrollIntoView({ block: "center" });
   }, [tries]);
 
   // (delivery and post are both delivered: the rule chosen, of the way chosen)
-  const rule = how === "pickup" ? null : (rulesOf(how).find((r) => r.id === ruleId) ?? null);
-  const chosen = how === "pickup" ? page.points.find((point) => point.id === pickupId)?.name : rule?.label;
+  const rule = how === "pickup" ? null : (areas.find((r) => r.id === ruleId) ?? null);
+  const point = how === "pickup" ? points.find((p) => p.id === pickupId) ?? null : null;
+  const chosen = point?.name ?? rule?.label;
   const singlePickup = page.points.length === 1 && !page.rules.length;
   const summary = folded && chosen && (
     <button type="button" class="btn btn-quiet btn-block row-between" onClick={() => setFolded(false)}>
-      <strong>{chosen}</strong>
+      <strong>{[chosen, point?.address, point?.hours ?? rule?.hours].filter(Boolean).join(" · ")}</strong>
       <span>{t("changePoint")}</span>
     </button>
   );
@@ -1358,7 +1403,13 @@ function Checkout({
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   // what comes off, as the server will reckon it: each good's 多件优惠 (above), then on what's left the 满减 it reaches and the code (from its minimum)
   const priced = dealsFor(page.deals, left, code && left >= code.min ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
-  const total = left + fee - priced.off;
+  const selected = page.slots?.flatMap((day) => day.slots).find((slot) => slot.at === form.slot);
+  const slot = keeping ? kept : booking && selected ? { at: selected.at, end: selected.end } : null;
+  const quote = review?.after ?? quoteOf({
+    lines: lines.map(({ item, qty }) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: item.price, qty })),
+    deals: [...multi, ...priced.applied], goods, fee, point, rule, slot,
+  });
+  const { total } = quote;
   // what the goods' prices before come to over their prices (an estimate for what's weighed)
   const saved = lines.reduce((sum, { item, qty }) => sum + (item.compareAt !== null && item.compareAt > item.price ? lineAmount(item.compareAt, qty) - lineAmount(item.price, qty) : 0), 0);
 
@@ -1375,13 +1426,24 @@ function Checkout({
     if (how !== "pickup" && rule && short > 0) found.where = t("short", { m: money(short) });
     if (how !== "pickup" && !address.trim()) found.address = t("needAddress");
     else if (how === "post" && !POSTCODE_RE.test(address)) found.address = t("needPostcode");
-    if (booking && form.slot === null) found.slot = t("needSlot");
+    if (booking && !keeping && !slot && !review) found.slot = t("needSlot");
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
-    const order: OrderInput = { key: newKey(), name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}), ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }) };
+    const order: OrderInput = {
+      key: newKey(), quote, name, phone: was ? "" : phone, wechat, note,
+      how: how === "pickup" ? "pickup" : "delivery",
+      ...(how === "pickup" ? { pickupId } : { ruleId, address }),
+      lines: quote.lines.map(({ itemId, qty, price }) => ({ itemId, qty, price, multi: multiKey(page.items.find((item) => item.id === itemId)?.multi ?? null) })),
+      code: code?.code ?? "",
+      ...(quote.slot ? { slot: quote.slot.at } : {}),
+      ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
+      ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}),
+      ...(from ? { from } : {}),
+      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }),
+    };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1395,6 +1457,11 @@ function Checkout({
       const why = e instanceof ApiFail ? e.code : "failed";
       const detail = e instanceof ApiFail ? e.detail : {};
       setBusy(false);
+      if (why === "quote" && detail.newQuote) {
+        setReview({ before: quote, after: detail.newQuote });
+        return turnBack({});
+      }
+      if (why === "how" || why === "min" || why === "address" || why === "postcode") setReview(null);
       if (!was && why === "inuse") return turnBack({ pending: t("orderPending") });
       if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : page.offer.kind === "store" ? "errPerbuyerDay" : "errPerbuyer"));
       if (why === "closed") return void onClosed();
@@ -1438,7 +1505,7 @@ function Checkout({
         <span class="bar-brand">{was ? t("changeTitle", { code: was.code }) : t("checkoutTitle")}</span>
       </header>
 
-      <section class="panel">
+      {!review && <section class="panel">
         <h2 class="panel-title">{t("howLabel")}</h2>
         {ways.length > 1 && (
           <div class="seg" role="group" aria-label={t("howLabel")}>
@@ -1455,7 +1522,10 @@ function Checkout({
         {how === "pickup" ? (
           <fieldset class="choices">
             <legend class="field-label">{t("whereLabel")}</legend>
-            {singlePickup ? <strong>{chosen}</strong> : summary || page.points.map((point) => (
+            {singlePickup ? <span class="choice-what">
+              <strong>{chosen}</strong>
+              <span class="hint">{[point?.address, point?.hours].filter(Boolean).join(" · ")}</span>
+            </span> : summary || points.map((point) => (
               <label key={point.id} class="choice">
                 <input type="radio" name="pickup" checked={pickupId === point.id} onClick={() => choosePlace({ pickupId: point.id })} />
                 <span class="choice-what">
@@ -1470,7 +1540,7 @@ function Checkout({
           <>
             <fieldset class="choices">
               <legend class="field-label">{t(how === "post" ? "postLabel" : "areaLabel")}</legend>
-              {summary || rulesOf(how).map((r) => (
+              {summary || areas.map((r) => (
                 <label key={r.id} class="choice">
                   <input type="radio" name="area" checked={ruleId === r.id} onClick={() => choosePlace({ ruleId: r.id })} />
                   <span class="choice-what">
@@ -1494,16 +1564,16 @@ function Checkout({
           </p>
         )}
         {how !== "pickup" && rule && short > 0 && !problems.where && <p class="problem">{t("short", { m: money(short) })}</p>}
-      </section>
+      </section>}
 
       {/* 预约时间: a day, then a time (full ones can't be picked); what's mailed books none */}
-      {booking && (
+      {!review && booking && (
         <SlotPicker
           title={t(how === "pickup" ? "slotPickup" : "slotDelivery")}
           days={page.slots ?? []}
           now={page.now}
           picked={form.slot}
-          kept={was?.slot ?? null}
+          kept={kept}
           takenUp={takenUp}
           problem={problems.slot ?? null}
           onPick={(at) => set({ slot: at })}
@@ -1570,7 +1640,13 @@ function Checkout({
         )}
       </section>
 
-      <section class="panel">
+      {review ? (
+        <>
+          {review.after.rule && <p class="hint">{address}</p>}
+          <QuoteReview {...review} />
+          <button type="button" class="link-btn" onClick={() => setReview(null)}>{t("quoteEdit")}</button>
+        </>
+      ) : <section class="panel">
         <h2 class="panel-title">{t("goods")}</h2>
         <ul class="sum-lines sum-lines-pics">
           {lines.map(({ item, qty, amount }) => (
@@ -1621,7 +1697,7 @@ function Checkout({
         {estimate && <p class="hint">{t("weighNote")}</p>}
         <p class="hint">{t("payNow")}</p>
         <PayHow shop={page.shop} heading={null} />
-      </section>
+      </section>}
 
       {problems.pending && (
         <p class="problem center" role="alert">
@@ -1637,7 +1713,7 @@ function Checkout({
       <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
       <div class="dock">
         <button type="submit" class="btn btn-primary btn-block" disabled={busy || lines.length === 0}>
-          {busy ? t("placing") : t(was ? "saveChange" : "place", { m: `${estimate ? `${t("estimate")} ` : ""}${money(total)}` })}
+          {busy ? t("placing") : t(review ? (was ? "quoteSave" : "quotePlace") : was ? "saveChange" : "place", { m: `${quote.lines.some((line) => weighed(line.unit)) ? `${t("estimate")} ` : ""}${money(total)}` })}
         </button>
       </div>
     </form>

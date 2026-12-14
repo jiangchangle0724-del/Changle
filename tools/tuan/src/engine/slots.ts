@@ -4,7 +4,7 @@
 // how many days ahead; the buyer picks one at checkout. Times are Vancouver's (src/engine/time.ts).
 // Pure rules: the server keeps the plan with its group buy and each order's time with the order.
 
-import { vancouverClock, vancouverDay, vancouverTime } from "./time";
+import { vancouverClock, vancouverDay, vancouverHour, vancouverTime } from "./time";
 
 export interface SlotPlan {
   /** the days of the week it runs: 0 Sunday to 6 Saturday */
@@ -75,11 +75,26 @@ export function slotPlanIn(kept: unknown): SlotPlan | null {
 const WEEK_ZH = "日一二三四五六";
 const WEEK_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** A moment's time on Vancouver's clock: "11:30". */
-export const clockOf = (ms: number): string => vancouverClock(ms).slice(11, 16);
+// Historical bookings can predate BC's last spring change. Only consult
+// timezone data for those instants: older phones still fall back in Nov 2026.
+const permanent = Date.UTC(2026, 2, 8, 10);
+const historical = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver", hour: "2-digit", hourCycle: "h23" });
+function onClock(ms: number): number {
+  if (ms >= permanent) return ms;
+  return Number(historical.format(ms)) === vancouverHour(ms) ? ms : ms - 3600000;
+}
 
-/** An order's booked time, or null (none booked). */
-export const slotOf = (order: { slotAt?: number | null; slotEnd?: number | null }): { at: number; end: number } | null => (order.slotAt != null && order.slotEnd != null ? { at: order.slotAt, end: order.slotEnd } : null);
+/** A moment's time on Vancouver's clock: "11:30". */
+export const clockOf = (ms: number): string => vancouverClock(onClock(ms)).slice(11, 16);
+
+type Words = { zh: string; en: string };
+type Booking = { at: number; end: number; words?: Words };
+
+/** Older rows and the compact order list may carry only the two instants. */
+export function slotOf(order: { slotAt?: number | null; slotEnd?: number | null; slotWords?: Words | null }): Booking | null {
+  if (order.slotAt == null || order.slotEnd == null) return null;
+  return { at: order.slotAt, end: order.slotEnd, ...(order.slotWords ? { words: order.slotWords } : {}) };
+}
 
 /** A booked time and its orders, as the merchant's list shows them under it (src/client/ui/MyOffer.tsx); none: those that booked no time. */
 export interface SlotGroup<T> {
@@ -90,15 +105,16 @@ type Booked = { slotAt?: number | null; slotEnd?: number | null; seq: number };
 
 /** Orders by the time they booked, the soonest first and each time's in the order they came; those that booked none last. */
 export function slotGroups<T extends Booked>(orders: readonly T[]): SlotGroup<T>[] {
-  const byTime = new Map<number, SlotGroup<T>>();
+  const byTime = new Map<string, SlotGroup<T>>();
   const none: T[] = [];
   for (const order of [...orders].sort((a, b) => a.seq - b.seq)) {
     const slot = slotOf(order);
     if (!slot) none.push(order);
     else {
-      const group = byTime.get(slot.at);
+      const interval = `${slot.at}/${slot.end}`;
+      const group = byTime.get(interval);
       if (group) group.orders.push(order);
-      else byTime.set(slot.at, { slot, orders: [order] });
+      else byTime.set(interval, { slot, orders: [order] });
     }
   }
   const timed = [...byTime.values()].sort((a, b) => a.slot!.at - b.slot!.at);
@@ -116,17 +132,20 @@ export function nextSlot<T extends Booked & { status: string; pickedAt: number |
 }
 
 /** A booked time as an order, a mail or a phone says it: "12月5日 周六 11:00–11:30", "Sat Dec 5, 11:00–11:30". */
-export function slotText(slot: { at: number; end: number }, lang: "zh" | "en"): string {
-  const day = vancouverDay(slot.at);
+export function slotText(slot: Booking, lang: "zh" | "en"): string {
+  if (slot.words) return slot.words[lang];
+  const day = vancouverDay(onClock(slot.at));
   const [, month, date] = day.split("-").map(Number);
   const week = weekdayOf(day);
   const time = `${clockOf(slot.at)}–${clockOf(slot.end)}`;
   return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${time}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${time}`;
 }
 
+export const slotWords = (slot: { at: number; end: number }) => ({ zh: slotText(slot, "zh"), en: slotText(slot, "en") });
+
 /** A moment on Vancouver's clock, with its day: "12月12日 周六 10:00", "Sat Dec 12, 10:00". */
 export function momentText(at: number, lang: "zh" | "en"): string {
-  const day = vancouverDay(at);
+  const day = vancouverDay(onClock(at));
   const [, month, date] = day.split("-").map(Number);
   const week = weekdayOf(day);
   return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${clockOf(at)}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${clockOf(at)}`;
@@ -144,13 +163,15 @@ const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${d
  */
 export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number, number>): SlotDay[] {
   const out: SlotDay[] = [];
-  const today = vancouverDay(now);
+  const today = vancouverDay(onClock(now));
   for (let n = 0; n < plan.ahead; n++) {
     const day = dayAfter(today, n);
     if (!plan.days.includes(weekdayOf(day))) continue;
     const slots: Slot[] = [];
     for (let start = plan.from; start + plan.length <= plan.to; start += plan.length) {
-      const at = vancouverTime(day, Math.floor(start / 60), start % 60);
+      const wall = vancouverTime(day, Math.floor(start / 60), start % 60);
+      const at = onClock(wall) === wall ? wall : wall + 3600000;
+      if (onClock(at) !== wall) continue; // skipped spring hour
       if (at < now + plan.lead * 60_000) continue;
       slots.push({ at, end: at + plan.length * 60_000, full: plan.cap > 0 && (taken.get(at) ?? 0) >= plan.cap });
     }

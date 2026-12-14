@@ -7,7 +7,7 @@ import { sheetOrder, CLERK, HELPERS_MAX, MANAGER } from "../src/engine/helpers";
 import { orderMessage } from "../src/engine/push";
 import { sampleBook } from "./sample";
 import { dueOf } from "../src/engine/summary";
-import { orderByCode, membersOf } from "../src/server/store";
+import { insertOrder, replaceOrder, loadBook, orderByCode, membersOf } from "../src/server/store";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
@@ -16,17 +16,18 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
+import agreementFile from "../migrations/0060_order_agreement.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
 import { JPEG_BASE64 } from "./photo";
 import { makeCode, SLUG_RE } from "../src/engine/ids";
 import { STORE_CLOSES } from "../src/engine/offer";
-import { ORDERS_PER_PHONE } from "../src/engine/order";
+import { orderLimits, takeOrder, ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
 import { actPass, announceArrival, askReviews, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
-import { clockOf, momentText } from "../src/engine/slots";
+import { slotText, clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
@@ -900,7 +901,7 @@ describe("changing a group buy", () => {
     // the order keeps what it was placed at; the new price is for what comes next
     const mine = (await get<OrderPage>(`/orders/${first.code}`, { tail: "0134" })).data;
     expect(mine.order.lines.map((l) => [l.name, l.price, l.qty])).toEqual([["五常大米 10kg", 3800, 2000], ["手切羊肉片", 1699, 1500]]);
-    expect(mine.point?.hours).toBe("周六 4–7pm");
+    expect(mine.point?.hours).toBe("周五 4–7pm");
     const next = await post<OrderPage>(`/offers/${at.id}/orders`, { key: key(), name: "Leo", phone: "604-555-0177", how: "pickup", pickupId: now.points[1].id, lines: [{ itemId: now.items[0].id, qty: 1000 }, { itemId: now.items[3].id, qty: 1000 }] });
     expect(next.data.order.goods).toBe(1799 + 2600);
     // the answer is the document as it now stands
@@ -1428,6 +1429,137 @@ describe("what buyers say", () => {
   });
 });
 
+describe("T36 · agreed price and appointment", () => {
+  const items = [{ name: "Maple test bag", price: 3800, unit: "bag", stock: 40000 }];
+  it("accepts an old checkout with no quote and still validates its line price", async () => {
+    const at = await start({ items });
+    const path = `/offers/${at.id}/orders`;
+    const body = order(at, [["Maple test bag", 1000]], { name: "Test Birch", phone: "6045550146" });
+    const lines = [{ ...body.lines[0], price: 3800, multi: "" }];
+    const old = await call<OrderPage>("POST", path, { body: { ...body, lines } });
+    expect(old.status).toBe(201);
+    expect(old.data.order.goods).toBe(3800);
+    const edit = await call<OrderPage>("POST", `/orders/${old.data.order.code}`, { tail: "0146", body: { ...body, lines, note: "Test edit" } });
+    expect(edit.data.order.note).toBe("Test edit");
+    const stale = await call<ApiError>("POST", path, { body: { ...body, key: key(), lines: [{ ...lines[0], price: 100 }] } });
+    expect(said(stale)).toBe("409 price");
+    expect((await sheets(at)).orders).toHaveLength(1);
+  });
+
+  it("requires confirmation when the spend discount goes away and writes once", async () => {
+    const at = await start({ items, deals: [{ kind: "spend", min: 3000, off: 500 }] });
+    const path = `/offers/${at.id}/orders`;
+    const body = order(at, [["Maple test bag", 1000]], { name: "Test Maple", phone: "6045550136" });
+    const first = await call<ApiError>("POST", path, { body: { ...body, quote: null } });
+    expect(first.status).toBe(409);
+    const quote = first.data.newQuote!;
+    expect(quote.total).toBe(3300);
+    await env.DB.prepare("UPDATE offers SET deals = '[]' WHERE id = ?").bind(at.id).run();
+    const moved = await call<ApiError>("POST", path, { body: { ...body, quote } });
+    expect(moved.status).toBe(409);
+    expect(moved.data).toMatchObject({ error: "quote", oldQuote: quote, newQuote: { deals: [], total: 3800 } });
+    expect((await sheets(at)).orders).toHaveLength(0);
+    const confirmed = { ...body, quote: moved.data.newQuote };
+    const both = await Promise.all([1, 2].map(() => call<OrderPage>("POST", path, { body: confirmed })));
+    expect(both.map(r => r.data.order.goods)).toEqual([3800, 3800]);
+    expect((await sheets(at)).orders).toHaveLength(1);
+  });
+
+  it("reprices a delivery edit without changing its area or writing an unapproved fee", async () => {
+    const at = await start({ items });
+    const ruleId = at.rule("列治文");
+    const details = { name: "Test Fir", phone: "6045550138", how: "delivery", ruleId, address: "36 Example Lane" };
+    const one = await place(at, [["Maple test bag", 1000]], details);
+    const path = `/orders/${one.data.order.code}`;
+    const body = order(at, [["Maple test bag", 1000]], { ...details, note: "Test update" });
+    const tail = "0138";
+    const quote = (await call<ApiError>("POST", path, { body: { ...body, quote: {} }, tail })).data.newQuote!;
+    expect(quote.fee).toBe(500);
+    await env.DB.prepare("UPDATE delivery_rules SET fee = 600, label = 'Test North' WHERE id = ?").bind(ruleId).run();
+    const moved = await call<ApiError>("POST", path, { body: { ...body, quote }, tail });
+    expect(moved.status).toBe(409);
+    expect(moved.data).toMatchObject({ oldQuote: quote, newQuote: { fee: 600, total: 4400, rule: { label: one.data.rule!.label } } });
+    expect(await orderByCode(env.DB, one.data.order.code)).toMatchObject({ fee: 500, note: "", rev: 0 });
+    const updated = await call<OrderPage>("POST", path, { body: { ...body, quote: moved.data.newQuote }, tail });
+    expect(updated.data.order).toMatchObject({ fee: 600, note: "Test update" });
+  });
+
+  it("checks again inside both write batches when the shop changes after pricing", async () => {
+    const at = await start({ items, deals: [{ kind: "spend", min: 1000, off: 50 }] });
+    const body = order(at, [["Maple test bag", 1000]], { name: "Test Pine", phone: "6045550137" });
+    const book = (await loadBook(env.DB, at.id))!;
+    const now = Date.now();
+    const limits = orderLimits(book.offer.kind, now);
+    const priced = takeOrder(body, book, now);
+    if (!priced.ok) throw Error(priced.error);
+    const code = makeCode(rand, 6);
+    const commit = () => insertOrder(env.DB, at.id, body.key, priced, code, limits, now, null, 0, null, null, null, null, book);
+    await env.DB.prepare("UPDATE offers SET deals = '[]' WHERE id = ?").bind(at.id).run();
+    expect((await commit()).inserted).toBe(false);
+    expect((await sheets(at)).orders).toHaveLength(0);
+    await env.DB.prepare("UPDATE offers SET deals = ? WHERE id = ?").bind(JSON.stringify(book.deals), at.id).run();
+    expect((await commit()).inserted).toBe(true);
+    const previous = (await orderByCode(env.DB, code))!;
+    const next = takeOrder({ ...body, lines: [{ ...body.lines[0], qty: 2000 }] }, book, now, { orders: 0, items: new Map(), previous });
+    if (!next.ok) throw Error(next.error);
+    await env.DB.prepare("UPDATE items SET price = 4200 WHERE id = ?").bind(body.lines[0].itemId).run();
+    expect(await replaceOrder(env.DB, previous, next, limits, now, 0, null, book)).toBe(false);
+    expect(await orderByCode(env.DB, code)).toEqual(previous);
+    expect((await loadBook(env.DB, at.id))!.items.find(i => i.id === body.lines[0].itemId)!.sold).toBe(1000);
+  });
+
+  it("keeps the original place, interval and reminder until a different booking", async () => {
+    const plan = { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 30, cap: 1, lead: 0, ahead: 3 };
+    const at = await start({ items, slots: plan });
+    const slot = (await page(at)).slots!.at(-1)!.slots[2];
+    const one = await place(at, [["Maple test bag", 1000]], { slot: slot.at, name: "Test Oak", phone: "6045550136" });
+    const { code } = one.data.order;
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET slot_told = 123 WHERE code = ?").bind(code),
+      env.DB.prepare("UPDATE offers SET slots = ? WHERE id = ?").bind(JSON.stringify({ ...plan, length: 60 }), at.id),
+      env.DB.prepare("UPDATE pickup_points SET name = 'Test East' WHERE id = ?").bind(one.data.point!.id),
+    ]);
+    const edit = (time: number) => post<OrderPage>(`/orders/${code}`, order(at, [["Maple test bag", 1000]], { slot: time, note: "Test note", name: "Test Oak", phone: "6045550136" }), { tail: "0136" });
+    const told = () => env.DB.prepare("SELECT slot_told FROM orders WHERE code = ?").bind(code).first("slot_told");
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0136" })).data.point).toEqual(one.data.point);
+    const kept = await edit(slot.at);
+    expect(kept.data.order.slot).toEqual(one.data.order.slot);
+    expect(kept.data.order.slot?.words).toEqual({ zh: slotText(slot, "zh"), en: slotText(slot, "en") });
+    expect(kept.data.point).toEqual(one.data.point);
+    expect(await told()).toBe(123);
+    const merchant = await sheets(at);
+    expect(merchant.orders[0]).toMatchObject({ point: one.data.point, slotAt: slot.at, slotEnd: slot.end });
+    expect(merchant.summary.places[0].name).toBe(one.data.point!.name);
+    await env.DB.prepare("UPDATE offers SET slots = '' WHERE id = ?").bind(at.id).run();
+    expect((await edit(slot.at)).data.order.slot).toEqual(one.data.order.slot);
+    expect(await told()).toBe(123);
+    await env.DB.prepare("UPDATE offers SET slots = ? WHERE id = ?").bind(JSON.stringify({ ...plan, length: 60 }), at.id).run();
+    const next = slot.at + 3600000;
+    expect((await edit(next)).data.order.slot).toMatchObject({ at: next, end: next + 3600000 });
+    expect(await told()).toBeNull();
+  });
+
+  it.each([["2026-01-04T07:30Z", "Sat Jan 3"], ["2026-12-06T06:30Z", "Sat Dec 5"]])("uses Vancouver midnight for %s even on a Tokyo phone", async (iso, day) => {
+    const at = Date.parse(iso);
+    expect(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short" }).format(at)).toBe("Sun");
+    const slot = { at, end: at + 1800000 };
+    expect(slotText(slot, "en")).toBe(`${day}, 23:30–00:00`);
+    const shop = await start({ items });
+    const placed = await place(shop, [["Maple test bag", 1000]], { name: "Test Cedar", phone: "6045550139" });
+    const { code } = placed.data.order;
+    // Exercise the actual backfill on just this legacy row, leaving other fixtures untouched.
+    const backfill = statements(agreementFile).find(sql => sql.startsWith("WITH instants"))!;
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET agreement = NULL, slot_at = ?, slot_end = ? WHERE code = ?").bind(at, slot.end, code),
+      env.DB.prepare(backfill + " WHERE code = ?").bind(code),
+    ]);
+    expect(await orderByCode(env.DB, code)).toMatchObject({
+      point: placed.data.point, slotAt: at, slotEnd: slot.end,
+      slotWords: { en: `${day}, 23:30–00:00`, zh: slotText(slot, "zh") },
+    });
+  });
+});
+
 describe("预约时间", () => {
   const PLAN = { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 24 * 60, length: 60, cap: 1, lead: 0, ahead: 2 };
 
@@ -1443,14 +1575,14 @@ describe("预约时间", () => {
     expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0141", slot: first.at + 60_000 }))).toBe("400 slot");
     const one = await place(at, [["五常大米", 1000]], { phone: "604-555-0141", slot: first.at });
     expect(one.status).toBe(201);
-    expect(one.data.order.slot).toEqual({ at: first.at, end: first.end });
+    expect(one.data.order.slot).toMatchObject({ at: first.at, end: first.end });
     // a time takes one order here: the next is turned down, and the page says it's full
     expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0142", slot: first.at }))).toBe("409 slotfull");
     expect((await page(at)).slots?.flatMap((day) => day.slots).find((slot) => slot.at === first.at)?.full).toBe(true);
     // changed to another time: the first frees up; kept as it is: still its own
     const code = one.data.order.code;
     const moved = await post<OrderPage>(`/orders/${code}`, order(at, [["五常大米", 1000]], { phone: "604-555-0141", slot: second.at }), { tail: "0141" });
-    expect(moved.data.order.slot).toEqual({ at: second.at, end: second.end });
+    expect(moved.data.order.slot).toMatchObject({ at: second.at, end: second.end });
     expect((await page(at)).slots?.flatMap((day) => day.slots).find((slot) => slot.at === first.at)?.full).toBe(false);
     expect(said(await post(`/orders/${code}`, order(at, [["五常大米", 2000]], { phone: "604-555-0141", slot: second.at }), { tail: "0141" }))).toBe("ok");
     // another order can't take the time it has
@@ -1476,7 +1608,7 @@ describe("预约时间", () => {
     expect(said(await save({ ...PLAN, length: 45 }))).toBe("400 slots");
     expect(said(await save(null))).toBe("ok");
     expect((await page(at)).slots).toBeNull();
-    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0151" })).data.order.slot).toEqual({ at: first?.at, end: first?.end });
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0151" })).data.order.slot).toMatchObject({ at: first?.at, end: first?.end });
     // no plan: an order books no time, whatever it sends
     expect((await place(at, [["五常大米", 1000]], { phone: "604-555-0152", slot: first?.at })).data.order.slot).toBeNull();
   });

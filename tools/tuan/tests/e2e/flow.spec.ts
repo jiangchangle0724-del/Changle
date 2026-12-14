@@ -1576,6 +1576,83 @@ test.describe("T39 · shop catalog", () => {
   });
 });
 
+test.describe("T36 · confirm a changed quote", () => {
+  test("reopening and editing keep the old pickup while the merchant sees both versions", async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    const buyer = await phone(browser);
+    const code = await orderRice(buyer, url, { name: "Test Pine", phone: "6045550144" });
+    const endpoint = `/tuan/api/my/offers/${id}/doc`;
+    const headers = as(SESSION.leader);
+    const doc = await (await request.get(endpoint, { headers })).json();
+    const strip = <T extends { used?: unknown; sold?: unknown }>({ used: _used, sold: _sold, ...rest }: T) => rest;
+    const points = doc.points.map(strip);
+    points[0] = { ...points[0], name: "Test East", address: "36 Example Lane" };
+    const saved = await request.post(endpoint, {
+      headers,
+      data: { ...offerDoc(doc.offer.closesAt), open: true, items: doc.items.map(strip), points, rules: doc.rules.map(strip) },
+    });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    await buyer.reload();
+    await expect(buyer.getByRole("heading", { name: "自提 · 温哥华西区" })).toBeVisible();
+    await buyer.getByRole("link", { name: "改订单" }).click();
+    await expect(buyer.locator(".hero h1")).toHaveText(`改订单 ${code}`);
+    await toCheckout(buyer);
+    const edit = buyer.waitForRequest(r => r.method() === "POST" && r.url().endsWith(`/orders/${code}`));
+    await send(buyer);
+    expect((await edit).postDataJSON().quote.point.name).toBe("温哥华西区");
+    await expect(buyer).toHaveURL(ORDER_URL);
+    const next = await order(request, id, { name: "Test Cedar", phone: "6045550145" }, [["五常大米", 1000]]);
+    const merchant = await phone(browser, { session: SESSION.leader });
+    await merchant.goto(`/tuan/my/t/${id}`);
+    await expect(merchant.locator(`#order-${code}`)).toContainText("下单后发具体门牌");
+    await expect(merchant.locator(`#order-${next.order.code}`)).toContainText("36 Example Lane");
+    await merchant.getByRole("button", { name: "分拣单" }).click();
+    await expect(merchant.locator(".panel", { hasText: "温哥华西区" })).toContainText("Test Pine");
+    await expect(merchant.locator(".panel", { hasText: "Test East" })).toContainText("Test Cedar");
+  });
+
+  for (const lang of ["zh", "en"]) {
+    test(`a removed discount needs one new confirmation · ${lang}`, async ({ browser, request }, info) => {
+      const { id, url } = await start(request, { deals: [{ kind: "spend", min: 3000, off: 500 }] });
+      const page = await phone(browser, { viewport: { width: 390, height: 844 }, timezoneId: "Asia/Tokyo" });
+      await page.goto(url);
+      if (lang === "en") await page.getByRole("button", { name: "English" }).click();
+      await page.getByRole("button", { name: lang === "en" ? "Add one 五常大米 10kg" : "加一份 五常大米 10kg" }).click();
+      await dock(page).getByRole("button", { name: lang === "en" ? "Check out" : "去结算" }).click();
+      await choose(page, "大学区");
+      await typeWho(page, "Test Maple", "6045550136");
+      await expect(page.locator(".sums-total")).toContainText("$33.00");
+
+      const endpoint = `/tuan/api/my/offers/${id}/doc`;
+      const headers = as(SESSION.leader);
+      const doc = await (await request.get(endpoint, { headers })).json();
+      const strip = <T extends { used?: unknown; sold?: unknown }>({ used: _used, sold: _sold, ...rest }: T) => rest;
+      const saved = await request.post(endpoint, {
+        headers,
+        data: { ...offerDoc(doc.offer.closesAt), open: true, items: doc.items.map(strip), points: doc.points.map(strip), rules: doc.rules.map(strip), deals: [] },
+      });
+      expect(saved.ok(), await saved.text()).toBe(true);
+      await send(page);
+      const alert = page.getByRole("alert");
+      await expect(alert).toContainText(lang === "en" ? "Something changed. Please look again" : "价钱或取货有变，请再看一眼");
+      await expect(alert).toContainText("$33.00");
+      await expect(alert).toContainText("$38.00");
+      await expect(page.locator('input[name="name"]')).toHaveValue("Test Maple");
+      expect((await sheets(request, id)).orders).toHaveLength(0);
+      await fits(page, "changed quote");
+      await alert.scrollIntoViewIfNeeded();
+      const path = info.outputPath(`T36-${lang}.png`);
+      await page.screenshot({ path, scale: "css", animations: "disabled" });
+      await info.attach(`T36-${lang}`, { path, contentType: "image/png" });
+
+      await send(page);
+      await expect(page).toHaveURL(ORDER_URL);
+      await expect(page.locator(".sums-total")).toContainText("$38.00");
+      expect((await sheets(request, id)).orders).toHaveLength(1);
+    });
+  }
+});
+
 test.describe("T37 · one order per tap", () => {
   test("reopening checkout after losing the answer shows the original order", async ({ browser, request }) => {
     const { id, url } = await start(request);
