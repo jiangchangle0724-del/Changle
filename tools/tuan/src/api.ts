@@ -828,6 +828,24 @@ export interface AiXhs {
   body: string;
 }
 
+export interface OwnerTask {
+  kind: "application" | "issue" | "question" | "empty" | "confirmation";
+  slug: string;
+  name: string;
+  code: string | null;
+  good: string | null;
+  href: string;
+  since: number;
+  ageMs: number;
+}
+
+export interface OwnerTasks {
+  counts: Record<OwnerTask["kind"], number>;
+  oldest: OwnerTask[];
+  items: OwnerTask[];
+  next: string | null;
+}
+
 export interface MyHome {
   ai: boolean;
   me: Me;

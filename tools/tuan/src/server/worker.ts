@@ -50,6 +50,7 @@
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
+//   GET  /tuan/api/owner/tasks                open work for the owner, oldest first (?cursor=)
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
@@ -210,7 +211,7 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
-  growthRowsOf, expireEvents, saveEvents, eventCounts,
+  ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts,
   reportDaysOf,
   reportGoodsOf,
   reportSourcesOf,
@@ -2257,6 +2258,13 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (get && c === "issue" && d === "photos" && (n === 5 || (n === 6 && parts[5] === "s"))) return issuePicture(req, env, ctx, b, parts[4], n === 6, now);
     if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
+  }
+  if (n === 2 && a === "owner" && b === "tasks" && get) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    const tasks = await ownerTasks(db, now, url.searchParams.get("cursor"));
+    return tasks ? json(tasks) : refuse("bad");
   }
   if (n === 2 && a === "owner" && b === "growth" && get) {
     const who = await signedIn(req, env, ctx, now);

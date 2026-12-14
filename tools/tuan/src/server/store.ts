@@ -1,7 +1,8 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import { dueOf } from "../engine/summary";
-import type { CheckedPayment, GrowthPage } from "../api";
+import type { CheckedPayment, GrowthPage, OwnerTask, OwnerTasks } from "../api";
+import { BASE } from "../base";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
 //
 // A change to an order is one transaction (db.batch): the order, its lines and the stock move
@@ -1742,6 +1743,75 @@ export async function keepPhoto(db: D1Database, id: string, shopId: string, byte
 // ---------- the site's owner ----------
 
 const DAY_MS = 86_400_000;
+
+/** Independent of the capped merchant home. Rank before paging so every kind gets a
+ * count and its oldest three even when the first page is all one kind. */
+export async function ownerTasks(db: D1Database, now: number, cursor: string | null): Promise<OwnerTasks | null> {
+  const after = cursor === null ? null : /^(\d+):([a-z]+:[\w-]+)$/.exec(cursor);
+  if (cursor !== null && (!after || !Number.isSafeInteger(Number(after[1])))) return null;
+  const limit = 50;
+  const { results } = await db.prepare(`
+    WITH latest AS (
+      SELECT f.shop_id, o.code, o.offer_id, o.status, o.created_at,
+        ROW_NUMBER() OVER (PARTITION BY f.shop_id ORDER BY o.created_at DESC, o.rowid DESC) AS pos
+      FROM orders o JOIN offers f ON f.id = o.offer_id
+    ), tasks(kind, id, shop_id, since, offer, code, good) AS (
+      SELECT 'application', shop_id, shop_id, sent_at, NULL, NULL, NULL FROM applications WHERE state = 'waiting'
+      UNION ALL
+      SELECT 'issue', order_code, shop_id, created_at, offer_id, order_code, NULL FROM issues
+        WHERE closed_at IS NULL AND replied_at IS NULL AND created_at <= ?1
+      UNION ALL
+      SELECT 'question', q.id, q.shop_id, q.created_at, NULL, NULL, q.good FROM questions q
+        WHERE q.hidden = 0 AND q.created_at <= ?2
+          AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id AND a.by_shop = 1)
+      UNION ALL
+      SELECT 'empty', s.id, s.id, COALESCE(a.decided_at, s.created_at), NULL, NULL, NULL
+        FROM shops s LEFT JOIN applications a ON a.shop_id = s.id AND a.state = 'accepted'
+        WHERE s.status = 'live' AND COALESCE(a.decided_at, s.created_at) <= ?3
+          AND NOT EXISTS (SELECT 1 FROM offers f WHERE f.shop_id = s.id AND f.status != 'draft')
+      UNION ALL
+      SELECT 'confirmation', code, shop_id, created_at, offer_id, code, NULL FROM latest
+        WHERE pos = 1 AND status = 'new' AND created_at < ?1
+    ), ranked AS (
+      SELECT t.*, s.slug, s.name, t.kind || ':' || t.id AS task_key,
+        COUNT(*) OVER (PARTITION BY t.kind) AS total,
+        ROW_NUMBER() OVER (PARTITION BY t.kind ORDER BY since, t.id) AS position
+      FROM tasks t JOIN shops s ON s.id = t.shop_id
+    ), page AS (
+      SELECT task_key FROM ranked WHERE (since, task_key) > (?4, ?5) ORDER BY since, task_key LIMIT ?6
+    )
+    SELECT ranked.*, page.task_key IS NOT NULL AS in_page FROM ranked LEFT JOIN page USING (task_key)
+      WHERE position <= 3 OR page.task_key IS NOT NULL ORDER BY since, ranked.task_key
+  `).bind(now - DAY_MS, now - 2 * DAY_MS, now - 7 * DAY_MS, after ? Number(after[1]) : -1, after?.[2] ?? "", limit + 1)
+    .all<{ kind: OwnerTask["kind"]; task_key: string; since: number; slug: string; name: string; offer: string | null;
+      code: string | null; good: string | null; total: number; position: number; in_page: number }>();
+
+  const counts = { application: 0, issue: 0, question: 0, empty: 0, confirmation: 0 };
+  const items: OwnerTask[] = [];
+  const oldest: OwnerTask[] = [];
+  let last = "";
+  let next = null;
+  for (const row of results) {
+    const { kind, slug, name, code, good, offer } = row;
+    counts[kind] = row.total;
+    const href = {
+      application: `${BASE}/my#review-${slug}`,
+      issue: `${BASE}/my/t/${offer}?issue=${code}`,
+      question: `${BASE}/my?shop=${slug}#questions`,
+      empty: `${BASE}/my/new/${slug}`,
+      confirmation: `${BASE}/my/t/${offer}#order-${code}`,
+    }[kind];
+    const item = { kind, slug, name, code, good, href, since: row.since, ageMs: now - row.since };
+    if (row.position <= 3) oldest.push(item);
+    if (!row.in_page) continue;
+    if (items.length === limit) next = last;
+    else {
+      items.push(item);
+      last = `${row.since}:${row.task_key}`;
+    }
+  }
+  return { counts, oldest, items, next };
+}
 
 /** The owner opened their home here: keep their email for the mail about new applications (written at most once a day). */
 export async function sawOwner(db: D1Database, email: string, now: number): Promise<void> {
