@@ -90,6 +90,7 @@ import { appliedNotice, decidedNotice, readApplication, readDecision, type NewAp
 import { planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
+import { merchantRoute } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
@@ -2001,11 +2002,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
-    if (n === 3 && b === "owner" && parts[2] === "growth") return shell(env, url, null, 200);
-    if (n === 3 && b === "owner" && parts[2] === "weekly") return shell(env, url, null, 200);
-    const group = b === "t" && OFFER_RE.test(parts[2] ?? "");
-    // home; asking to open a shop; a group buy's orders; changing it; starting one in a shop; what a shop says about itself; its customers (顾客名单)
-    if (n === 1 || (n === 2 && b === "apply") || (n === 3 && group) || (n === 4 && group && parts[3] === "edit") || (n === 3 && (b === "new" || b === "s") && SLUG_RE.test(parts[2])) || (n === 4 && b === "s" && SLUG_RE.test(parts[2]) && parts[3] === "customers")) return shell(env, url, null, 200);
+    // (src/engine/routes.ts: the same list the merchant app reads)
+    return shell(env, url, null, merchantRoute(parts) ? 200 : 404);
   }
   if (n === 2 && a === "s" && SLUG_RE.test(b)) {
     let shop: Shop | null;

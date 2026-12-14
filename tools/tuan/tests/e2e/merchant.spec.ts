@@ -2247,6 +2247,45 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
 });
 
+test.describe("T29 B23 merchant routes", () => {
+  test("every merchant page opens directly and an unknown page returns 404", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const shop = `/s/${slug}`;
+    for (const path of ["", "/apply", "/owner/growth", "/owner/weekly", `/t/${id}`, `/t/${id}/edit`, `/new/${slug}`, shop, shop + "/customers", shop + "/pay", shop + "/report"]) {
+      expect.soft((await page.goto("/tuan/my" + path))?.status(), path).toBe(200);
+      if (path.endsWith("/pay")) await expect(page).toHaveTitle(/收款对账/);
+      if (path.endsWith("/report")) await expect(page).toHaveTitle(/销售报表/);
+    }
+    expect((await page.goto(`/tuan/my${shop}/unknown`))?.status()).toBe(404);
+  });
+});
+
+test.describe("T29 B25 helper application", () => {
+  test("a helper can apply once for a shop of their own", async ({ browser, request, browserName }) => {
+    const { slug } = await shopOnly(request);
+    const account = browserName === "webkit" ? "helpAskWebkit" : "helpAskChromium";
+    const added = await request.post(`/tuan/api/my/shops/${slug}/helpers`, {
+      headers: as(SESSION.leader), data: { do: "add", email: `${account.toLowerCase()}@example.com` },
+    });
+    expect(added.status()).toBe(200);
+    const page = await phone(browser, { session: SESSION[account] });
+    await page.goto("/tuan/my");
+    const apply = page.getByRole("link", { name: "开始申请" });
+    await apply.click({ timeout: 10000 });
+    await page.getByRole("button", { name: "烘焙甜点" }).click();
+    await page.locator('[name="shopname"]').fill("云朵测试饼屋");
+    await page.locator('[name="slug"]').fill(`cloud-${word()}`);
+    await page.getByRole("button", { name: "下一步" }).click();
+    await page.getByText("我确认：我有所卖食品需要的许可").click();
+    await page.getByRole("button", { name: "提交申请" }).click();
+    await expect(page.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
+    await page.goto("/tuan/my");
+    await expect(page.getByText("待审核", { exact: true })).toBeVisible();
+    await expect(apply).toHaveCount(0);
+  });
+});
+
 test("a saved shop's toast fades away before it leaves the page", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
