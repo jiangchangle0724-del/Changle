@@ -56,6 +56,9 @@ import m0053 from "../../migrations/0053_arrival_pushes.sql";
 import m0054 from "../../migrations/0054_search_words.sql";
 import m0055 from "../../migrations/0055_order_key.sql";
 import m0056 from "../../migrations/0056_issue_photos_promo.sql";
+import m0057 from "../../migrations/0057_event_order.sql";
+import m0058 from "../../migrations/0058_receipts.sql";
+import m0059 from "../../migrations/0059_offer_revision.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -115,10 +118,9 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0054_search_words", m0054],
   ["0055_order_key", m0055],
   ["0056_issue_photos_promo", m0056],
-  ["0057_offer_revision", `
-    ALTER TABLE offers ADD COLUMN doc_rev INTEGER NOT NULL DEFAULT 0 CHECK (doc_rev >= 0);
-    ALTER TABLE offers ADD COLUMN doc_fields TEXT NOT NULL DEFAULT '{}';
-  `],
+  ["0057_event_order", m0057],
+  ["0058_receipts", m0058],
+  ["0059_offer_revision", m0059],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";". (No ";" inside a string or a comment in these files.) */

@@ -496,6 +496,26 @@ describe("asking to open a shop", () => {
   });
 });
 
+describe("amounts due on marked orders", () => {
+  it("uses estimates until weighing, and counts the new amount as marked only after another check", () => {
+    const lamb = taken(sent({ lines: [{ itemId: "lamb", qty: 1000 }] }));
+    const estimate = kept(lamb, 1, { paidAt: NOW });
+    const waiting = kept(lamb, 2);
+    const marked = kept(taken(sent()), 3, { paidAt: NOW, off: 200, refunded: 100 });
+    expect(summarize(book(), [estimate, waiting, marked])).toMatchObject({
+      total: 1699 + 1699 + 7300, paid: 2, paidTotal: 1699 + 7300, unweighed: 2,
+    });
+
+    const weighed = { ...estimate, final: 2039, lines: estimate.lines.map((line) => ({ ...line, actual: 1200 })), paidAt: null };
+    expect(summarize(book(), [weighed, waiting, marked])).toMatchObject({
+      total: 2039 + 1699 + 7300, paid: 1, paidTotal: 7300, unweighed: 1,
+    });
+    expect(summarize(book(), [{ ...weighed, paidAt: NOW + 1 }, waiting, marked])).toMatchObject({
+      total: 2039 + 1699 + 7300, paid: 2, paidTotal: 2039 + 7300,
+    });
+  });
+});
+
 describe("the merchant's sheets", () => {
   // three friends, one order each
   const orders = () => {

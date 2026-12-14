@@ -24,7 +24,8 @@ import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type 
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
-import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { shopLink } from "./ShopPoster";
+import { CopyButton, IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
 import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
@@ -1096,6 +1097,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** 定时开团: its opening time as it was read (null: none) */
   const [originalOpen, setOpenedAt] = useState<number | null>(null);
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
+  const [listed, setListed] = useState(false);
   const [store, setStore] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [other, setOther] = useState<Draft | null>(null);
@@ -1322,7 +1324,14 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setPending(open ? "open" : "save");
     setSaid(null);
     try {
-      const id = offerId ? (await saveMyDoc(offerId, { ...checked.doc, revision: current?.revision ?? revision.current })).offer.id : (await startOffer(shop.slug, checked.doc)).id;
+      const saved = offerId ? await saveMyDoc(offerId, { ...checked.doc, revision: current?.revision ?? revision.current }) : null;
+      if (saved && store && status === "draft" && open && saved.offer.status === "open" &&
+          saved.items.some((item) => item.price > 0 && (item.stock === null || item.stock - item.sold >= item.least)) && (saved.points.length || saved.rules.length)) {
+        setListed(true);
+        window.scrollTo(0, 0);
+        return;
+      }
+      const id = saved ? saved.offer.id : (await startOffer(shop.slug, checked.doc)).id;
       if (!offerId) {
         if (other) {
           saveDraft(shop.slug, other);
@@ -1399,6 +1408,22 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       </select>
     </Field>
   );
+  if (listed && shop) {
+    const link = shopLink(shop.slug);
+    return (
+      <div class="page page-grouped">
+        <section class="hero">
+          <p class="shop-name">{shop.name}</p>
+          <h1>{t("firstListed")}</h1>
+        </section>
+        <section class="panel">
+          <a class="btn btn-primary btn-block" href={`${link}?preview`}>{t("firstView")}</a>
+          <CopyButton text={link} label={t("firstCopy")} />
+          <a class="btn btn-quiet btn-block" href={`${BASE}/my/t/${offerId}`}>{t("firstManage")}</a>
+        </section>
+      </div>
+    );
+  }
   return (
     <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">

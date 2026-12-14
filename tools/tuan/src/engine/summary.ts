@@ -39,11 +39,12 @@ export interface Summary {
   orders: number;
   cancelled: number;
   pieces: number;
-  /** cents, as ordered: goods, delivery, what deals took off, what was given back for problems (退款入账), and all of it together */
+  /** cents, as ordered: goods, delivery, what deals took off, and what was given back for problems (退款入账) */
   goods: number;
   fee: number;
   off: number;
   refunded: number;
+  /** cents due across standing orders, using the estimate only until weighed */
   total: number;
   /** orders marked paid, and what those come to (the weighed amount where there is one) */
   paid: number;
@@ -109,7 +110,7 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
     fee,
     off,
     refunded,
-    total: Math.max(0, goods + fee - off - refunded),
+    total: standing.reduce((sum, order) => sum + dueOf(order), 0),
     paid: paid.length,
     paidTotal: paid.reduce((sum, order) => sum + dueOf(order), 0),
     picked: standing.filter((order) => order.pickedAt !== null).length,
@@ -121,3 +122,6 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
     places,
   };
 }
+
+/** Set by the store when weighing invalidated the merchant's paid mark. */
+export const amountChanged = (order: Order & { amountChanged?: boolean }): boolean => order.amountChanged === true;

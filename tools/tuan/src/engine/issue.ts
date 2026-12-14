@@ -54,11 +54,21 @@ export function readIssue(input: unknown, order: Pick<Order, "lines">): NewIssue
   return { kind, items: [...new Set(items)], words, photos: [...new Set(photos)] };
 }
 
+export const POST_GRACE_MS = 14 * 86_400_000;
+type Handover = Pick<Order, "status" | "pickedAt" | "post" | "receivedAt">;
+
+/** A postal handover is dispatch. Only an explicit receipt or the grace period starts the clock. */
+export function inHandsAt(order: Handover): number | null {
+  if (!order.post || order.pickedAt === null) return order.pickedAt;
+  return order.receivedAt ?? order.pickedAt + POST_GRACE_MS;
+}
+
 /** Why a problem can't be raised about this order now, or null when it can: cancelled, not in its buyer's hands yet, or there too long. */
-export function issueShut(order: Pick<Order, "status" | "pickedAt">, now: number): "cancelled" | "notyet" | "late" | null {
+export function issueShut(order: Handover, now: number): "cancelled" | "notyet" | "late" | null {
   if (order.status === "cancelled") return "cancelled";
-  if (order.pickedAt === null) return "notyet";
-  return now - order.pickedAt > ISSUE_WITHIN_MS ? "late" : null;
+  const start = inHandsAt(order);
+  if (start === null || now < start) return "notyet";
+  return now - start > ISSUE_WITHIN_MS ? "late" : null;
 }
 
 export interface IssueAnswer {

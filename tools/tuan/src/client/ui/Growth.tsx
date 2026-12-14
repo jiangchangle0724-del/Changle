@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { GrowthPage } from "../../api";
+import { vancouverDay, vancouverTime } from "../../engine/time";
 import { BASE } from "../../base";
 import type { GrowthBy } from "../../engine/growth";
 import { getGrowth } from "../api";
@@ -37,6 +38,52 @@ function Stat({ label, value }: { label: Key; value: number | string }) {
   return <p><strong>{value}</strong><span class="hint">{t(label)}</span></p>;
 }
 
+function ratio(count: number | null, total: number) {
+  if (count === null || !total) return t("growthNoData");
+  return `${count} / ${total} · ${Math.round(100 * count / total)}%`;
+}
+
+function Follow({ page }: { page: GrowthPage }) {
+  const { week, cohorts, repeat, ownerCreated } = page.growth.follow;
+  const complete = cohorts.filter(c => c.second !== null).at(-1);
+  return (
+    <>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthWeekly")}</h2>
+        <p class="hint">{week.start} – {vancouverDay(page.now)} · {t("growthLocal")}</p>
+        <ul class="rep-goods">
+          <li><span>{t("growthActive")}</span><strong>{week.shops} / {week.real}</strong></li>
+          <li><span>{t("growthRetained")}</span><strong>{ratio(week.retained, week.shops)}</strong></li>
+          <li><span>{t("growthPosted")}</span><strong>{week.posted}</strong></li>
+        </ul>
+        <p class="hint">{t("growthScope")}</p>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthRepeat")}</h2>
+        <strong>{ratio(repeat.returned, repeat.eligible)}</strong>
+        <p class="hint">{t("growthFirstDates")} {repeat.from} – {repeat.through}</p>
+        <p class="hint">{t("growthRepeatHint")}</p>
+      </section>
+      <section class="panel">
+        <h2 class="panel-title">{t("growthCohorts")}</h2>
+        <p class="hint">{t("growthWindows")}</p>
+        {!cohorts.length && <p>{t("growthNoData")}</p>}
+        {cohorts.slice().reverse().map(row => (
+          <details class="wiz-more" key={row.week} open={row === complete}>
+            <summary>{row.week} · {t("growthApproved", { n: row.shops })}</summary>
+            <ul class="rep-goods">
+              <li><span>{t("growthSeven")}</span><strong>{ratio(row.listed, row.shops)}</strong></li>
+              <li><span>{t("growthFourteen")}</span><strong>{ratio(row.first, row.shops)}</strong></li>
+              <li><span>{t("growthTwentyEight")}</span><strong>{ratio(row.second, row.shops)}</strong></li>
+            </ul>
+          </details>
+        ))}
+        <p class="hint">{t("growthManual", { n: ownerCreated })}</p>
+      </section>
+    </>
+  );
+}
+
 function Figures({ by }: { by: GrowthBy }) {
   const { page, trouble, load } = useMerchant(`/owner/growth?by=${by}`, () => getGrowth(by));
   const [picked, setPicked] = useState<number | null>(null);
@@ -48,9 +95,12 @@ function Figures({ by }: { by: GrowthBy }) {
   const { periods, total, now } = page.growth;
   const index = picked ?? periods.length - 1;
   const current = periods[index];
+  const next = periods[index + 1];
+  const end = next ? vancouverDay(vancouverTime(next.day, 0) - 1) : vancouverDay(page.now);
 
   return (
     <>
+      <Follow page={page} />
       <section class="panel rep-top">
         <span class="field-label">{t("reportOrders")}</span>
         <strong class="rep-total">{current.orders}</strong>
@@ -59,7 +109,7 @@ function Figures({ by }: { by: GrowthBy }) {
           <Stat label="growthNewBuyers" value={current.newBuyers} />
           <Stat label="growthNewShops" value={current.shops} />
         </div>
-        {index > 0 && <p class="hint">{t("reportColSales")} <Change sales={current.sales} before={periods[index - 1].sales} /></p>}
+        {index > 0 && current.orders >= 5 && periods[index - 1].orders >= 5 && index < periods.length - 1 && <p class="hint">{t("reportColSales")} <Change sales={current.sales} before={periods[index - 1].sales} /></p>}
         <Chart periods={periods} by={by} picked={index} onPick={setPicked} />
       </section>
       <section class="panel">
@@ -72,6 +122,7 @@ function Figures({ by }: { by: GrowthBy }) {
           <Stat label="growthAgain" value={total.again} />
           <Stat label="growthNewShops" value={total.shops} />
         </div>
+        <p class="hint">{t("growthAgainHint")}</p>
       </section>
       <section class="panel">
         <h2 class="panel-title">{t("growthFunnelTitle")}</h2>
@@ -94,7 +145,7 @@ function Figures({ by }: { by: GrowthBy }) {
       </section>
       {page.aiUses != null && <p class="hint">{t("growthAi", { n: page.aiUses })}</p>}
       <Sources sources={page.sources} />
-      {page.events?.[index] && <Activity counts={page.events[index]} searches={page.events.at(-1)?.searches} />}
+      {page.events?.[index] && <Activity range={`${current.day} – ${end}`} ongoing={!next} counts={page.events[index]} searches={page.events.at(-1)?.searches} />}
     </>
   );
 }
@@ -103,22 +154,27 @@ const sourceLabels = { poster: "srcPoster", friend: "srcFriend", home: "srcHome"
 
 type ActivityCounts = GrowthPage["events"][number];
 
-function Activity({ counts, searches }: { counts: ActivityCounts; searches: ActivityCounts["searches"] }) {
+function Activity({ range, ongoing, counts, searches }: { range: string; ongoing: boolean; counts: ActivityCounts; searches: ActivityCounts["searches"] }) {
   const { funnel, sources, shops } = counts;
   const empty = <p class="hint">{t("growthEmpty")}</p>;
+  if (!funnel) return <section class="panel"><h2 class="panel-title">{t("growthFunnel")}</h2><p>{range} · {t("growthNoData")}</p></section>;
   return (
     <div class="stack" data-activity="">
       <section class="panel">
         <h2 class="panel-title">{t("growthFunnel")}</h2>
+        <p class="hint">{range}{ongoing && ` · ${t("growthLocal")}`}</p>
+        {ongoing && <p class="hint">{t("growthPartial")}</p>}
         <p class="hint">{t("growthUncounted")}</p>
         <ol class="rep-goods">
           {t("growthFunnelSteps").split(" · ").map((label, i) => (
             <li key={label}>
               <span>{label}</span>
-              <strong>{i > 0 && <span class="hint">{funnel[i - 1] ? Math.round(100 * funnel[i] / funnel[i - 1]) + "%" : "—"} · </span>}{funnel[i]}</strong>
+              <strong>{i ? ratio(funnel[i], funnel[i - 1]) : funnel[i]}</strong>
             </li>
           ))}
         </ol>
+        <p>{t("growthDirect")} · <strong>{t("growthDevices", { n: counts.directAdds ?? 0 })}</strong></p>
+        <p class="hint">{t("growthDirectHint")}</p>
       </section>
       <section class="panel">
         <h2 class="panel-title">{t("growthSources")}</h2>
@@ -147,6 +203,7 @@ function Activity({ counts, searches }: { counts: ActivityCounts; searches: Acti
       </section>
       <section class="panel">
         <h2 class="panel-title">{t("growthShops")}</h2>
+        <p class="hint">{t("growthThreshold")}</p>
         {!shops.length ? empty : <ol class="rep-goods">
           {shops.map(row => <li key={row.shop}>
             <span class="rep-good">{row.label || row.shop}</span>

@@ -14,7 +14,7 @@ import { expect, test } from "@playwright/test";
 import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { offerDoc } from "../sample.ts";
+import { offerDoc, sampleBook } from "../sample.ts";
 import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
@@ -301,7 +301,7 @@ test("收款对账: a buyer increasing the order after matching leaves it unpaid
   } });
   expect((await edit.json()).order.goods).toBe(7600);
   await page.getByRole("button", { name: /标记已收款/ }).click();
-  await expect(page.locator(".pay-row")).toContainText("金额或状态变了，请重新对一对");
+  await expect(page.locator(".pay-row")).toContainText(/金额变了，再核一下.*\$38\.00.*\$76\.00/);
   await expect(page.getByText("1 单变了，没有标")).toBeVisible();
   expect((await (await request.get(url, { headers })).json()).order.paid).toBe(false);
 });
@@ -417,7 +417,7 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await fits(buyer, "an order at its pickup point");
   await buyer.getByRole("button", { name: "我到了" }).click();
   const said = buyer.locator(".here-done");
-  await expect(said.locator("strong")).toHaveText("商家已收到：你到了");
+  await expect(said.locator("strong")).toHaveText("已告诉店家");
   await expect(said).toContainText("刚刚");
   await expect(said.getByRole("button", { name: "再提醒一次" })).toBeDisabled();
 
@@ -435,6 +435,9 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await expect(merchant.getByRole("dialog")).toContainText("顾客到了取货点：白色车，停在门口");
   await merchant.keyboard.press("Escape");
 
+  await buyer.reload();
+  await expect(said.locator("strong")).toHaveText("店家看到了");
+
   // handed over: back in its place, and the buyer's button is gone
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).status()).toBe(200);
   await merchant.reload();
@@ -444,6 +447,7 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await expect(buyer.locator(".stage-title")).toBeVisible();
   await expect(buyer.getByRole("button", { name: "我到了" })).toHaveCount(0);
   await expect(buyer.locator(".here-done")).toHaveCount(0);
+  await expect(buyer.locator(".stage-title")).toHaveText("已交付");
 });
 
 test("销售报表: the total counts up against the stretch before, a bar a stretch to tap, the goods that sold, and both as spreadsheets", async ({ browser, request }) => {
@@ -1296,7 +1300,10 @@ test("the merchant's home opens each shop on how it's doing: today and the last 
   await expect(pulse.locator(".pulse-todo .chip")).toHaveText(["待确认 2", "未收款 2", "未交货 2"]);
   await expect(pulse.locator(".pulse-best li")).toHaveText([/^五常大米 10kg\s*2 单$/, /^土鸡蛋 30 枚\s*1 单$/]);
   // confirmed and paid: no longer waiting for that
-  for (const move of [{ do: "confirm" }, { do: "paid", on: true }]) expect((await request.post(`/tuan/api/my/orders/${first}`, { headers: as(SESSION.leader), data: move })).ok()).toBe(true);
+  const move = (data: Record<string, unknown>) => request.post(`/tuan/api/my/orders/${first}`, { headers: as(SESSION.leader), data });
+  const confirmed = await move({ do: "confirm" });
+  expect(confirmed.ok()).toBe(true);
+  expect((await move({ do: "paid", on: true, expectedRev: (await confirmed.json()).order.rev, expectedDue: 5150 })).ok()).toBe(true);
   await page.reload();
   await expect(pulse.locator(".pulse-todo .chip")).toHaveText(["待确认 1", "未收款 1", "未交货 2"]);
   // goods running low: three or fewer left
@@ -1351,13 +1358,14 @@ test("an order's page keeps itself up to date: the merchant confirms, takes the 
   const merchant = (data: Record<string, unknown>) => request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data });
   // (the page asks again every 20 seconds, and as soon as it's looked at again: here, the latter)
   const lookAgain = () => buyer.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  expect((await merchant({ do: "confirm" })).ok()).toBe(true);
+  const confirmed = await merchant({ do: "confirm" });
+  expect(confirmed.ok()).toBe(true);
   await lookAgain();
   await expect(buyer.locator(".stage-title")).toHaveText("商家确认了，请付款");
   await expect(buyer.locator(".stage-line")).toHaveText(`付款时在备注里写订单号 ${code}。`);
   await expect(buyer.locator(".toast")).toHaveText("商家确认了你的订单");
   await expect(buyer.locator(".track-step[data-new]")).toHaveCount(1);
-  expect((await merchant({ do: "paid", on: true })).ok()).toBe(true);
+  expect((await merchant({ do: "paid", on: true, expectedRev: (await confirmed.json()).order.rev, expectedDue: 3800 })).ok()).toBe(true);
   await lookAgain();
   await expect(buyer.locator(".stage-title")).toHaveText("已付款，等到货");
   await expect(buyer.locator(".toast")).toHaveText("商家收到了你的付款");
@@ -2193,6 +2201,157 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
 });
 
+test.describe("T45 mailing", () => {
+  test("one save sends the parcel with tracking", async ({ browser, request }) => {
+    const { id } = await start(request, { rules: [{ kind: "post", label: "邮寄", fee: 1500 }] });
+    const offer = await offerOf(request, id);
+    const { order: { code } } = await order(request, id, { name: "Test Parcel", phone: "6045550145" }, [["五常大米", 1000]], {
+      how: "delivery", ruleId: offer.rules[0].id, address: "45 Fiction St, Victoria BC V8W 1A1",
+    });
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto(`/tuan/my/t/${id}`);
+    const row = page.locator(`#order-${code}`);
+    const writes: string[] = [];
+    page.on("request", (req) => {
+      if (req.method() === "POST" && req.url().endsWith(`/my/orders/${code}`)) writes.push(req.postDataJSON().do);
+    });
+    await row.getByText("填快递单号").click();
+    await page.locator('input[name="track"]').fill("TEST-45");
+    await page.getByRole("dialog").getByText("保存", { exact: true }).click();
+    await expect(row).toContainText("TEST-45");
+    await expect(row.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "true");
+    expect(writes).toEqual(["track"]);
+    await row.getByRole("button", { name: "已签收" }).click();
+    await expect(row.getByRole("button", { name: "已签收" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+test.describe("T34 – weighing and payment", () => {
+  test("a changed paid estimate stays flagged on both screens until checked again", async ({ browser, request }) => {
+    // Keep the shop's membership and all its orders private to this run. The owner can operate it without joining it.
+    const slug = `scale-${word()}`;
+    const headers = as(SESSION.owner);
+    const shop = await request.post("/tuan/api/admin/shops", { headers, data: {
+      slug, name: "虚构称重店", contact: "微信 scale-test", pay: "e-Transfer: scale@example.com", members: [`${slug}@example.com`],
+    } });
+    expect(shop.status(), await shop.text()).toBe(200);
+    const offer = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers, data: offerDoc(Date.now() + DAY) });
+    expect(offer.status(), await offer.text()).toBe(201);
+    const { id } = await offer.json();
+    const { order: sample } = await order(request, id, { name: "虚构称重买家", phone: "604-555-0138" }, [["手切羊肉片", 1500]]);
+    const page = await phone(browser, { session: SESSION.owner });
+    const match = async (amount: string) => {
+      await page.goto(`/tuan/my/s/${slug}/pay`);
+      await page.locator('[name="paste"]').fill(`Funds deposited! $${amount} ${sample.code}`);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await expect(page.locator(".pay-row")).toBeVisible();
+    };
+    await match("25.49");
+    await expect(page.locator(".pay-row input:checked")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
+
+    const orders = `/tuan/my/t/${id}`;
+    await page.goto(orders);
+    const card = page.locator(".order", { hasText: sample.name });
+    const paid = card.getByRole("button", { name: "已收款" });
+    const warning = "金额已变，待核对";
+    await expect(card.locator(".sums-total")).toHaveText("应收（预估）$25.49");
+    await paid.click();
+    await expect(paid).toHaveAttribute("aria-pressed", "true");
+    await expect(card).not.toContainText(warning);
+
+    await card.getByRole("button", { name: "称重" }).click();
+    const scale = page.getByRole("dialog", { name: /称重/ });
+    await scale.locator("input").fill("1.62");
+    await scale.getByRole("button", { name: "保存" }).click();
+    await expect(card.locator(".sums-total")).toHaveText("应收$27.52");
+    await expect(card).toContainText(warning);
+
+    const buyer = await phone(browser);
+    await buyer.goto(`/tuan/o/${sample.code}`);
+    await buyer.fill('input[name="tail"]', "0138");
+    await buyer.getByRole("button", { name: "打开" }).click();
+    await expect(buyer.locator(".stage-title")).toHaveText("商家在核对金额");
+    await expect(buyer.locator("body")).not.toContainText(/待付款|请付款|付款时在备注里写订单号/);
+    await buyer.getByRole("button", { name: "English" }).click();
+    await expect(buyer.locator(".stage-title")).toHaveText("The shop is checking the amount");
+    await expect(buyer.locator("body")).not.toContainText(/time to pay|payment note/i);
+
+    await match("27.52");
+    await expect(page.getByText(warning, { exact: false }).first()).toBeVisible();
+    await page.goto(orders);
+    await expect(card).toContainText(warning);
+    await paid.click();
+    await expect(paid).toHaveAttribute("aria-pressed", "true");
+    await expect(card).not.toContainText(warning);
+    await match("27.52");
+    await expect(page.locator(".pay-row")).toContainText("这单已经标过收款");
+    await expect(page.getByText(warning, { exact: false })).toHaveCount(0);
+  });
+});
+
+test.describe("T43 first sale", () => {
+  test("start a shelf, publish, copy a clean link and preview only as its merchant", async ({ browser }) => {
+    // A private account and shop for this phone. No writes to the shared test database.
+    const page = await phone(browser, { session: "test-session-t43-jam-shop" });
+    await catchCopies(page);
+    const now = Date.now();
+    const book = sampleBook(now);
+    const shop = { ...book.shop, slug: "jam-test", name: "果酱小屋", role: "full", rights: ["goods", "page"], since: now, listed: true, firstAt: null };
+    const offer = { ...book.offer, kind: "store", status: "draft", title: "店里的商品", opensAt: null, orders: 0, fresh: 0, total: 0 };
+    const me = { name: "小莓", email: "jam@example.test", owner: false };
+    await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [{ ...shop, offers: offer.status === "open" ? [offer] : [] }] } }));
+    await page.route("**/api/my/shops/jam-test/store", route => {
+      expect(route.request().method()).toBe("POST");
+      return route.fulfill({ json: { id: offer.id } });
+    });
+    await page.route(`**/api/my/offers/${offer.id}/doc`, route => {
+      const saved = route.request().postDataJSON();
+      if (saved?.open) offer.status = "open";
+      return route.fulfill({ json: { now, shop, offer, items: saved?.items ?? [], points: saved?.points ?? [], rules: [], deals: [], uses: {} } });
+    });
+    const storefront = { shop, offers: [], reviews: { count: 0 }, now, store: { id: offer.id, goods: [{ ...book.items[0], name: "蓝莓酱", left: true, most: 10000 }], points: book.points, rules: [], deals: [], coupons: [] } };
+    await page.context().route("**/api/shops/jam-test", route => route.fulfill({ json: storefront }));
+    await page.goto("/tuan/my");
+    const setup = page.locator(".setup");
+    await expect(setup.getByRole("link", { name: "这次开团" })).toHaveAttribute("href", "/tuan/my/new/jam-test");
+    await expect(setup).toContainText("开店和接单免费，不抽成");
+    await setup.getByRole("button", { name: "平时都卖" }).click();
+    await expect(page.locator(".hero h1")).toHaveText("店里的商品");
+    await expect(page.locator('[name="closes"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "加商品" }).click();
+    await page.locator('[name="item-name"]').fill("蓝莓酱");
+    await page.locator('[name="item-price"]').fill("8");
+    await page.locator(".sheet").getByRole("button", { name: "确定" }).click();
+    await page.locator('[name="point-name"]').fill("果园门口");
+    await page.getByRole("button", { name: "开始接单" }).click();
+    await page.getByRole("button", { name: "复制店铺链接" }).click();
+    expect(await copied(page)).toBe(new URL("/tuan/s/jam-test", page.url()).href);
+    await page.getByRole("link", { name: "用顾客的眼睛看看" }).click();
+    await expect(page.getByText("蓝莓酱")).toBeVisible();
+    await expect(page.getByText("顾客视角预览")).toBeVisible();
+
+    const buyer = await phone(browser, { session: "test-session-t43-other-shop" });
+    await buyer.route("**/api/my", route => route.fulfill({ json: { now, me: { ...me, email: "other@example.test" }, shops: [{ ...shop, slug: "other-test" }] } }));
+    await buyer.route("**/api/shops/jam-test", route => route.fulfill({ json: storefront }));
+    await buyer.goto(page.url());
+    await expect(buyer.getByText("蓝莓酱")).toBeVisible();
+    await expect(buyer.getByText("顾客视角预览")).toHaveCount(0);
+  });
+
+  test("free to open and take orders in both languages", async ({ browser }) => {
+    const page = await phone(browser);
+    await page.goto("/tuan/sell");
+    const money = page.locator(".sell-money");
+    await expect(money).toContainText("开店和接单免费，不抽成");
+    await expect(money).toContainText("不会自动扣款");
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(money).toContainText("Opening a shop and taking orders are free");
+    await expect(money).toContainText("no cut");
+    await expect(money).toContainText("never charge you automatically");
+  });
+});
+
 test.describe("T41 helper order details", () => {
   test("identifies pickups by number and tail and gives the driver the address", async ({ browser, request, browserName }) => {
     const { id, slug } = await start(request, { rules: [...offerDoc(Date.now() + DAY).rules, { kind: "post", label: "邮寄", fee: 1500 }] });
@@ -2244,6 +2403,40 @@ test.describe("T41 helper order details", () => {
       }
     } finally {
       expect((await membership("remove")).ok()).toBe(true);
+    }
+  });
+});
+
+test.describe("T46 · owner tasks", () => {
+  test("counts above the reviews link to the oldest waiting shop", async ({ browser }, info) => {
+    const page = await phone(browser, { session: SESSION.owner });
+    // Other browser flows can leave applications waiting in this shared database.
+    const [before] = await Promise.all([page.waitForResponse("**/tuan/api/owner/tasks"), page.goto("/tuan/my")]);
+    const { counts } = await before.json();
+    const prefix = `t46-${info.project.name}`;
+    const execute = (sql: string) => execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e", "--command", sql]);
+    try {
+      execute([["a", "云朵花房", 2], ["b", "松林烘焙", 4]].map(([id, name, days]) => {
+        const slug = prefix + id;
+        const sent = Date.now() - Number(days) * DAY;
+        return `INSERT INTO shops (id,slug,name,created_at) VALUES ('${slug}','${slug}','${name}',${sent});
+          INSERT INTO applications (shop_id,email,declared,sent_at) VALUES ('${slug}','${slug}@example.com','yes',${sent});`;
+      }).join("\n"));
+      await page.reload();
+      const tasks = page.getByRole("region", { name: "站长待办" });
+      await expect(tasks.getByText(`待审核 ${counts.application + 2}`, { exact: true })).toBeVisible();
+      await expect(tasks.getByText(`售后未回复 ${counts.issue}`, { exact: true })).toBeVisible();
+      const oldest = tasks.getByRole("link").first();
+      await expect(oldest).toContainText("松林烘焙");
+      await expect(oldest).toContainText("4 天");
+      await expect(page.locator(".hero").getByRole("region", { name: "站长待办" })).toBeVisible();
+      await fits(page, "owner tasks");
+      await oldest.click();
+      await expect(page.locator("article:target .review-name")).toHaveText("松林烘焙");
+      await expect(page.locator("article:target")).toBeInViewport();
+    } finally {
+      execute(`DELETE FROM applications WHERE shop_id IN ('${prefix}a','${prefix}b');
+        DELETE FROM shops WHERE id IN ('${prefix}a','${prefix}b');`);
     }
   });
 });
