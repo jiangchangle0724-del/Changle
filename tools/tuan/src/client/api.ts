@@ -215,13 +215,36 @@ export const saveDraft = (slug: string, draft: object): void => write(`tuan.new.
 export function dropDraft(slug: string): void {
   forget(`tuan.new.${slug}`);
 }
-/** An application to open a shop, as typed so far on this phone: kept until it's sent. */
-export function savedApply<T extends object>(): T | null {
-  const kept = readJson<Record<string, unknown>>("tuan.apply", {});
-  return Object.keys(kept).length ? (kept as T) : null;
+// Bind to the account and this sign-in without putting an email or bearer token in a key.
+const APPLY = "tuan.apply.";
+export async function applyKey(email: string): Promise<string> {
+  const token = session();
+  if (!token) return "";
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([email, token])));
+    return token === session() ? APPLY + Array.from(new Uint8Array(digest)).join(".") : "";
+  } catch {
+    return ""; // The form still works without local drafts.
+  }
 }
-export const saveApply = (typed: object): void => write("tuan.apply", JSON.stringify(typed));
-export const dropApply = (): void => forget("tuan.apply");
+export function savedApply<T extends object>(key: string): T | null {
+  return key ? readJson<T>(key, {} as T) : null;
+}
+export const saveApply = (key: string, draft: object): void => {
+  if (key && session()) write(key, JSON.stringify(draft));
+};
+export const dropApply = (key: string): void => {
+  if (key) forget(key);
+};
+
+export function clearApplyDrafts(): void {
+  for (const key of memory.keys()) if (key.startsWith(APPLY)) forget(key);
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(APPLY)) forget(key);
+  } catch {
+    // Storage is unavailable.
+  }
+}
 function forget(name: string): void {
   memory.delete(name);
   try {
@@ -320,6 +343,8 @@ function clearAnswers(prefix = "") {
 
 export async function prepareMerchant() {
   const token = session();
+  forget("tuan.apply"); // Never adopt an unowned draft from an older version.
+  if (!token) clearApplyDrafts();
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
     const tag = Array.from(new Uint8Array(digest)).join(".");
@@ -330,6 +355,7 @@ export async function prepareMerchant() {
   }
   addEventListener("storage", (event) => {
     if (event.key === "changle.session" || event.key === null) {
+      clearApplyDrafts();
       clearAnswers();
       location.reload();
     }

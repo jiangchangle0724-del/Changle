@@ -1,3 +1,4 @@
+import { looksPersonal } from "../../engine/personal";
 import { track } from "../track";
 // Home: what's open now, to browse and search. The group buys open at the shops that are shown
 // here (a merchant can keep theirs off: ShopEdit.tsx), soonest to close first, as cards with their
@@ -52,7 +53,7 @@ export function Home() {
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
   const [found, setFound] = useState<{ q: string; page: SearchPage } | null>(null);
   const [also, setAlso] = useState<AlsoPage | null>(null);
-  const [recent, setRecent] = useState(recentSearches);
+  const [recent, setRecent] = useState(() => recentSearches().filter(word => !looksPersonal(word)));
   const [focused, setFocused] = useState(false);
   const [kind, setKind] = useState<ShopKind | null>(null);
   // finding an order by its code: a link until it's wanted
@@ -76,6 +77,7 @@ export function Home() {
     if (!page) getHome().then(setPage, () => setFailed(true));
   }, []);
 
+  const publicQuery = looksPersonal(query) ? "" : query.trim();
   const q = query.normalize("NFKC").trim().toLowerCase();
   // the goods: asked of the server once typing rests (only the latest answer counts)
   useEffect(() => {
@@ -100,11 +102,11 @@ export function Home() {
   }, [q]);
   useEffect(() => {
     const url = new URL(location.href);
-    if (query.trim()) url.searchParams.set("q", query.trim());
+    if (publicQuery) url.searchParams.set("q", publicQuery);
     else url.searchParams.delete("q");
     history.replaceState(history.state, "", url.pathname + url.search);
-  }, [query]);
-  const remember = () => query.trim() && setRecent(rememberSearch(query.trim()));
+  }, [publicQuery]);
+  const remember = () => publicQuery && setRecent(rememberSearch(publicQuery).filter(word => !looksPersonal(word)));
   const offers = useMemo(() => (page?.offers ?? []).filter((offer) => (!kind || offer.shop.kind === kind) && (!q || has(q, offer.title, offer.shop.name, ...offer.goods))), [page, kind, q]);
   const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
   // Only real shops get a turn in the new shops row. Keep the server order when filtering.

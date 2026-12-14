@@ -184,6 +184,12 @@ describe("AI 写小红书", () => {
     expect(await call(path, post)).toEqual({ status: 502, data: { error: "ai" } });
   });
 
+  it("ends with the Chinese address line even when the sheet was in English", async () => {
+    const english = { input, draft: { title: "Rice", body: `Fresh rice\n\nOpen ${input.address} in a browser to order\n\n#Burnaby` } };
+    send.mockResolvedValueOnce(canned({ ...answer, body: `本拿比自取\nOpen ${input.address} in a browser to order` }));
+    expect((await call(path, english)).data).toEqual({ title: answer.title, body: `本拿比自取\n\n${address}\n\n#米 #本拿比 #温村` });
+  });
+
   it("requires sign-in, page rights, availability and bounded template data before sending", async () => {
     expect((await call(path, post, "")).status).toBe(401);
     expect((await call(path, post, SESSION.helper)).status).toBe(403);
@@ -241,6 +247,15 @@ describe("聪明搜索", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
+  it("finds goods by their own words, not their shop's name", async () => {
+    await env.DB.prepare("UPDATE shops SET listed = 1, name = '乐乐包子' WHERE id = ?").bind(id).run();
+    const doc = { ...offerDoc(Date.now() + 86_400_000), items: [{ name: "韭菜水饺", price: 999, unit: "bag" }] };
+    expect((await call(shop + "/offers", doc)).status).toBe(201);
+    send.mockResolvedValueOnce(answer(["包子"]));
+    expect(await also("steamed buns")).toEqual(empty);
+    await env.DB.prepare("UPDATE shops SET name = '大米' WHERE id = ?").bind(id).run();
+  });
+
   it("caches an empty answer for 30 days but retries failures", async () => {
     send.mockRejectedValueOnce(new Error("offline")).mockImplementation(() => Promise.resolve(answer([])));
     expect(await also("unknown")).toEqual(empty);
@@ -275,5 +290,18 @@ describe("聪明搜索", () => {
     await also(q);
     expect(send).toHaveBeenCalledOnce();
     expect(await cached(q)).toBe(JSON.stringify(["小米"]));
+  });
+});
+
+describe("T30 personal searches", () => {
+  it("ignores an existing match and neither sends nor caches a miss", async () => {
+    const also = (q: string) => call("/search/also?q=" + encodeURIComponent(q), undefined, "");
+    const empty = { status: 200, data: { terms: [], goods: [] } };
+    await env.DB.prepare("INSERT INTO search_terms(q,terms,at) VALUES(?,?,?)").bind("p3n8wd", JSON.stringify(["大米"]), Date.now()).run();
+    expect.soft(await also("Ｐ３Ｎ８ＷＤ")).toEqual(empty);
+    send.mockResolvedValueOnce(Response.json({ content: [{ type: "text", text: '{"terms":["大米"]}' }] }));
+    expect.soft(await also("604-555-0101")).toEqual(empty);
+    expect.soft(send).not.toHaveBeenCalled();
+    expect(await env.DB.prepare("SELECT terms FROM search_terms WHERE q='604-555-0101'").first()).toBeNull();
   });
 });
