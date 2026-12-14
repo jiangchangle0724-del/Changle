@@ -11,14 +11,15 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
 import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
-import { allCarts, getGood, getOffer, getOrderHere, getShop, noteEntry, restoreSession, tailOf } from "./api";
+import { allCarts, getGood, getOffer, getOrderHere, getShop, noteEntry, photoUrl, restoreSession, tailOf } from "./api";
+import { preload, remember, seen } from "./pictures";
 import { t } from "./i18n";
 import { track } from "./track";
 import { Privacy } from "./ui/Privacy";
 import { Home, NotFound, warmHome } from "./ui/Home";
 import { OfferView } from "./ui/Offer";
 import { OrderView } from "./ui/Order";
-import { ShopView } from "./ui/Shop";
+import { ShopView, shopWindow } from "./ui/Shop";
 import { Carts, Me, warmMe } from "./ui/Me";
 import { startApp } from "./ui/install";
 
@@ -37,25 +38,36 @@ document.addEventListener(
   },
   true,
 );
-// A picture shows once it has come: styles.css fades it in rather than letting it draw in line by
-// line. (A picture's "load" doesn't bubble, so it's caught on its way down.)
-document.addEventListener(
-  "load",
-  (event) => {
-    if (event.target instanceof HTMLImageElement) event.target.dataset.in = "";
-  },
-  true,
-);
-// …and one the phone already has (shown before, a page come back to) shows at once, not after a fade
-new MutationObserver((changes) => {
-  for (const change of changes)
-    for (const node of change.addedNodes) {
-      if (!(node instanceof Element)) continue;
-      for (const img of node instanceof HTMLImageElement ? [node] : node.querySelectorAll("img")) if (img.complete && img.naturalWidth > 0) img.dataset.in = "";
-    }
-}).observe(document.documentElement, { childList: true, subtree: true });
-
 const parts = partsOf(location.pathname);
+const buyer = parts[0] !== "my" && parts[0] !== "sell";
+
+// A load doesn't bubble. Keep the existing fade for a new picture, but never
+// start a transition for an address that was ready before this node arrived.
+document.addEventListener("load", event => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (buyer) remember(img.src);
+  img.dataset.in ??= "";
+}, true);
+
+function inserted(img: HTMLImageElement) {
+  const complete = img.complete && img.naturalWidth > 0;
+  if (buyer && (complete || seen(img.src))) {
+    if (complete) remember(img.src);
+    img.dataset.in = "instant";
+  } else if (complete) img.dataset.in = "";
+  else if (buyer) delete img.dataset.in;
+}
+
+new MutationObserver(changes => {
+  for (const change of changes) {
+    if (change.type === "attributes" && change.target instanceof HTMLImageElement) inserted(change.target);
+    for (const node of change.addedNodes) {
+      if (node instanceof HTMLImageElement) inserted(node);
+      else if (node instanceof Element) node.querySelectorAll("img").forEach(inserted);
+    }
+  }
+}).observe(document.documentElement, { childList: true, subtree: true, ...(buyer && { attributeFilter: ["src"] }) });
 
 // A sheet or checkout that was open when the page was last left or reloaded marked this step of
 // the history; the page starts without them, so the mark goes.
@@ -91,13 +103,36 @@ async function warm(url: URL) {
     case "home": return warmHome(url.searchParams);
     case "cart": return Promise.all(allCarts().map(({ offerId }) => getOffer.warm(offerId)));
     case "me": return warmMe();
-    case "shop": return getShop.warm(id); // includes the first page of goods
+    case "shop": {
+      // The card already uses the shop's sizes, even for a cover made of goods.
+      for (const img of document.querySelectorAll<HTMLImageElement>(`a.store[href="${BASE}/s/${id}"] img`)) preload(img.src);
+      const page = await getShop.warm(id);
+      const { cover, logo } = page.shop.look;
+      if (cover) preload(photoUrl(cover, false));
+      else for (const shot of shopWindow(page).shots) preload(photoUrl(shot, false));
+      if (logo) preload(photoUrl(logo, true));
+      for (const good of page.store?.goods.slice(0, 6) ?? []) if (good.photo) preload(photoUrl(good.photo, true));
+      return page;
+    }
     case "order": return order(tidyOrderCode(id));
     case "offer": {
       const change = changeOf(url.searchParams);
-      return Promise.all([getOffer.warm(id), change && order(change)]);
+      const offer = getOffer.warm(id).then(page => {
+        const cover = page.items.find(one => one.photo)?.photo ?? page.shop.look.cover;
+        if (!change && cover) preload(photoUrl(cover, false));
+        for (const item of page.items.slice(0, 6)) if (item.photo) preload(photoUrl(item.photo, true));
+      });
+      return Promise.all([offer, change && order(change)]);
     }
-    case "good": return Promise.all([getOffer.warm(id), getGood.warm(id, item)]);
+    case "good": {
+      const tile = document.querySelector<HTMLImageElement>(`a.good[href="${BASE}/t/${id}/${item}"] .good-pic img`);
+      if (tile) preload(tile.src.replace(/\/s$/, ""));
+      const offer = getOffer.warm(id).then(page => {
+        const photo = page.items.find(one => one.id === item)?.photo;
+        if (photo) preload(photoUrl(photo, false));
+      });
+      return Promise.all([offer, getGood.warm(id, item)]);
+    }
   }
 }
 

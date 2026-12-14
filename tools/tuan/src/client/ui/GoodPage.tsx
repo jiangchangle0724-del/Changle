@@ -1,3 +1,4 @@
+import { smallPicture } from "../pictures";
 import { track, watchLink } from "../track";
 // A good's own page (/tuan/t/<group buy>/<good>), as a shop's product page is on Shopify or Taobao:
 // its pictures edge to edge, what it is and costs, its options, how it gets to the buyer, what
@@ -105,6 +106,7 @@ export function GoodPage(props: GoodPageProps) {
           <div class="gallery-track" onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
             {pictures.map((id, at) => (
               <div key={id} class="look-frame detail-slide" style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
+                {smallPicture(id)}
                 <img class="look-photo detail-photo" src={photoUrl(id, false)} alt={pictures.length > 1 ? t("pictureOf", { name, n: at + 1, of: pictures.length }) : name} decoding="async" loading={at ? "lazy" : undefined} />
               </div>
             ))}

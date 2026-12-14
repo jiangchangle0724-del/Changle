@@ -1,3 +1,4 @@
+import { smallPicture, preload } from "../pictures";
 import { track } from "../track";
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
@@ -664,6 +665,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       {page.shop.demo && <DemoBanner />}
       {cover && (
         <div class="cover" aria-hidden="true">
+          {smallPicture(cover)}
           <img class="cover-img" src={photoUrl(cover, false)} alt="" decoding="async" />
         </div>
       )}
@@ -823,19 +825,12 @@ function Photo({ id, small, name, low = false, onError }: { id: string; small: b
   return <img ref={img} class={`${small ? "item-photo" : low ? "look-photo look-photo-low" : "look-photo"}${waiting ? " photo-waiting" : ""}`} src={photoUrl(id, small)} alt={small ? "" : name} width={small ? 72 : undefined} height={small ? 72 : undefined} loading={small ? "lazy" : undefined} decoding="async" onLoad={came} onError={onError} />;
 }
 
-/** An item's large picture, asked for as the finger comes down on its small one (it's on its way when the details open). */
-const fetchLarge = (id: string): HTMLImageElement => {
-  const large = new Image();
-  large.src = photoUrl(id, false);
-  return large;
-};
-
 /** An item's picture in its row (none for an item without one, as on a menu): it opens the details, growing into them. */
 function Thumb({ item, onLook, onGone }: { item: PublicItem; onLook: (from: HTMLElement | null) => void; onGone: () => void }) {
   const [broken, setBroken] = useState(false);
   if (!item.photo || broken) return null;
   return (
-    <button type="button" class="item-photo-btn" aria-label={t("look", { name: fullName(item) })} onPointerDown={() => item.photo && fetchLarge(item.photo)} onClick={(event) => onLook(event.currentTarget.querySelector("img"))}>
+    <button type="button" class="item-photo-btn" aria-label={t("look", { name: fullName(item) })} onPointerDown={() => item.photo && preload(photoUrl(item.photo, false))} onClick={(event) => onLook(event.currentTarget.querySelector("img"))}>
       <Photo
         id={item.photo}
         small
@@ -994,6 +989,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
           <div class="gallery-track" onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
             {pictures.map((id, at) => (
               <div key={id} class="look-frame gallery-slide" ref={at === 0 ? frame : undefined} style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
+                {smallPicture(id)}
                 <Photo id={id} small={false} name={t("pictureOf", { name: fullName(item), n: at + 1, of: pictures.length })} />
               </div>
             ))}
@@ -1005,6 +1001,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       ) : (
         item.photo && (
           <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
+            {smallPicture(item.photo)}
             <Photo id={item.photo} small={false} name={fullName(item)} />
           </div>
         )

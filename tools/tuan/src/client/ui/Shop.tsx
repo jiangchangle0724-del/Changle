@@ -1,3 +1,4 @@
+import { smallPicture } from "../pictures";
 import { track } from "../track";
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
 // Steve 2026-11-29: each of 温村好物's shops decorates its own): its cover across the top (or its
@@ -27,6 +28,20 @@ import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+
+/** The cover shown by the shop and warmed on the way in. */
+export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
+  // the one that closes soonest first; the earlier ones, the latest first (as they come)
+  const open = offers.filter((offer) => offer.state === "open").sort((a, b) => a.closesAt - b.closesAt);
+  // 定时开团: the ones put up ahead, the soonest to open first, after the ones taking orders
+  const coming = offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  // no cover of its own: its goods' pictures, three at most, as one (the plan's 好看: the photos are
+  // the star): its own goods in its order, those still to be had first, then its group buys' firsts
+  const shots = look.cover
+    ? []
+    : [...new Set([...[...(store?.goods ?? [])].sort((a, b) => Number(b.left) - Number(a.left)).map((good) => good.photo), ...open.map((offer) => offer.photo), ...coming.map((offer) => offer.photo)].filter((photo): photo is string => Boolean(photo)))].slice(0, 3);
+  return { open, coming, shots };
+}
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
@@ -243,10 +258,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
 
   const { shop } = page;
   const { look } = shop;
-  // the one that closes soonest first; the earlier ones, the latest first (as they come)
-  const open = page.offers.filter((offer) => offer.state === "open").sort((a, b) => a.closesAt - b.closesAt);
-  // 定时开团: the ones put up ahead, the soonest to open first, after the ones taking orders
-  const coming = page.offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  const { open, coming, shots } = shopWindow(page);
   const past = page.offers.filter((offer) => offer.state !== "open" && offer.state !== "soon");
   const store = page.store;
   /** A good's amount in the cart: kept at once, where their page will find it. */
@@ -277,11 +289,6 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
   const tiles = tilesOf(catalog?.goods ?? []);
-  // no cover of its own: its goods' pictures, three at most, as one (the plan's 好看: the photos are
-  // the star): its own goods in its order, those still to be had first, then its group buys' firsts
-  const shots = look.cover
-    ? []
-    : [...new Set([...[...(store?.goods ?? [])].sort((a, b) => Number(b.left) - Number(a.left)).map((good) => good.photo), ...open.map((offer) => offer.photo), ...coming.map((offer) => offer.photo)].filter((photo): photo is string => Boolean(photo)))].slice(0, 3);
   // searching: what's found, on one shelf
   const shelves = query ? [{ key: "found", name: "", tiles }] : shelvesOf(tiles);
 
@@ -399,11 +406,17 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
         {look.cover ? (
-          <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" />
+          <>
+            {smallPicture(look.cover)}
+            <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" />
+          </>
         ) : shots.length ? (
           <div class={shots.length === 3 ? "cover-shots cover-shots-3" : shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
             {shots.map((photo) => (
-              <img key={photo} src={photoUrl(photo, false)} alt="" decoding="async" />
+              <span key={photo} class="cover-shot">
+                {smallPicture(photo)}
+                <img src={photoUrl(photo, false)} alt="" decoding="async" />
+              </span>
             ))}
           </div>
         ) : (

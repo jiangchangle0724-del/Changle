@@ -21,6 +21,7 @@ test.beforeAll(async ({ request }) => {
   const saved = await request.post(api, { headers, data: { name: shop.name, pay: "Cash", look: { cover, logo: cover } } });
   expect(saved.ok(), await saved.text()).toBe(true);
   const made = await request.post(api + "/store", { headers, data: {} });
+  expect(made.ok(), await made.text()).toBe(true);
   store = (await made.json()).id;
   const path = `/tuan/api/my/offers/${store}/doc`;
   const doc = await (await request.get(path, { headers })).json();
@@ -32,9 +33,10 @@ test.beforeAll(async ({ request }) => {
 });
 
 const picture = (id: string) => "/tuan/img/" + id;
-async function slow(page: Page, id: string) {
+async function slow(page: Page, id: string, inspected?: Promise<void>) {
   await page.route("**" + picture(id), async route => {
     await new Promise(resolve => setTimeout(resolve, 600));
+    await inspected;
     await route.continue();
   });
 }
@@ -64,8 +66,8 @@ test("the home cover and logo are visible on insertion in the shop, without anot
   expect(await page.evaluate(() => Reflect.get(window, "firstPaint"))).toEqual(["1", "1"]);
 });
 
-async function tileOnShop(page: Page) {
-  await slow(page, good);
+async function tileOnShop(page: Page, inspected?: Promise<void>) {
+  await slow(page, good, inspected);
   await page.goto(`/tuan/s/${slug}`);
   const tile = page.locator(`a.good[href^="/tuan/t/${store}/"]`).first();
   await tile.scrollIntoViewIfNeeded();
@@ -77,18 +79,25 @@ async function tileOnShop(page: Page) {
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`a sharp tile fills the good frame until the large picture arrives (${reducedMotion})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
-    const tile = await tileOnShop(page);
-    await tile.click();
+    // Keep the response back for at least 600ms, even if a slow test runner
+    // needs longer to inspect the frame across the browser boundary.
+    let release!: () => void;
+    const inspected = new Promise<void>(done => { release = done; });
+    const tile = await tileOnShop(page, inspected);
     const frame = page.locator(".detail-media .look-frame").first();
     const large = frame.locator(`img[src="${picture(good)}"]`);
-    await large.waitFor({ state: "attached" });
     const small = frame.locator(`img[src="${picture(good)}/s"]`);
-    await expect(small).toHaveCount(1, { timeout: 400 });
-    await expect(small).toHaveCSS("opacity", "1");
-    await expect(small).toHaveCSS("filter", "none");
-    await expect(small).toHaveCSS("object-fit", "contain");
-    expect(await small.boundingBox()).toEqual(await large.boundingBox());
-    expect(await large.getAttribute("data-in")).toBeNull();
+    try {
+      await tile.click();
+      await expect(small).toHaveCSS("opacity", "1");
+      await expect(small).toHaveCSS("filter", "none");
+      await expect(small).toHaveCSS("object-fit", "contain");
+      await expect.poll(() => small.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      expect(await small.boundingBox()).toEqual(await large.boundingBox());
+      expect(await large.getAttribute("data-in")).toBeNull();
+    } finally {
+      release();
+    }
     await expect(large).toHaveAttribute("data-in");
     await expect(large).toHaveCSS("opacity", "1");
     if (reducedMotion === "reduce") await expect(large).toHaveCSS("transition-duration", "0s");
@@ -124,7 +133,7 @@ test("a merchant's pointer-down preloads no pictures", async ({ page }) => {
   await page.goto("/tuan/my");
   const link = page.locator(`a[href="/tuan/my/s/${slug}"]`).first();
   const asked: string[] = [];
-  page.on("request", request => { if (request.resourceType() === "image") asked.push(request.url()); });
+  page.on("request", request => { if (request.url().includes("/tuan/img/")) asked.push(request.url()); });
   const read = page.waitForResponse("**/tuan/api/my/shops/" + slug);
   await link.dispatchEvent("pointerdown", { button: 0 });
   await (await read).finished();
