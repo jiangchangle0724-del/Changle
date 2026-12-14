@@ -8,7 +8,7 @@ import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
-import type { Helper, HelperError, MemberRole, Right } from "./engine/helpers";
+import type { Helper, HelperError, MemberRole, MerchantOrder, Right } from "./engine/helpers";
 import type { OfferError } from "./engine/offer";
 import type { RefusalCode } from "./engine/order";
 import type { ShopError } from "./engine/shop";
@@ -857,7 +857,7 @@ export interface PushActed {
 }
 
 /** One group buy with every order in it, cancelled ones too, and the sheets. Only for those who run the shop. */
-export interface MyOfferPage {
+export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   shop: Shop;
   offer: Offer;
   items: Item[];
@@ -865,7 +865,7 @@ export interface MyOfferPage {
   rules: DeliveryRule[];
   /** 满减 and codes */
   deals: Deal[];
-  orders: Order[];
+  orders: T[];
   /** by order code, how many orders its buyer (by phone) had placed at this shop before it, still standing: a buyer coming back (only those with one) */
   repeats: Record<string, number>;
   /** 顾客备注和标签: the shop's word about the numbers in it, by their last ten digits */
@@ -924,5 +924,5 @@ export interface Made {
 
 /** An order after a merchant's move, as the merchant sees it. */
 export interface Moved {
-  order: Order;
+  order: MerchantOrder;
 }
