@@ -2313,7 +2313,9 @@ test.describe("T41 helper order details", () => {
 test.describe("T46 · owner tasks", () => {
   test("counts above the reviews link to the oldest waiting shop", async ({ browser }, info) => {
     const page = await phone(browser, { session: SESSION.owner });
-    await Promise.all([page.waitForResponse("**/tuan/api/my"), page.goto("/tuan/my")]);
+    // Other browser flows can leave applications waiting in this shared database.
+    const [before] = await Promise.all([page.waitForResponse("**/tuan/api/owner/tasks"), page.goto("/tuan/my")]);
+    const { counts } = await before.json();
     const prefix = `t46-${info.project.name}`;
     const execute = (sql: string) => execFileSync("npx", ["wrangler", "d1", "execute", "DB", "--local", "--persist-to", ".wrangler/e2e", "--command", sql]);
     try {
@@ -2325,8 +2327,8 @@ test.describe("T46 · owner tasks", () => {
       }).join("\n"));
       await page.reload();
       const tasks = page.getByRole("region", { name: "站长待办" });
-      await expect(tasks.getByText("待审核 2")).toBeVisible();
-      await expect(tasks.getByText("售后未回复 0")).toBeVisible();
+      await expect(tasks.getByText(`待审核 ${counts.application + 2}`, { exact: true })).toBeVisible();
+      await expect(tasks.getByText(`售后未回复 ${counts.issue}`, { exact: true })).toBeVisible();
       const oldest = tasks.getByRole("link").first();
       await expect(oldest).toContainText("松林烘焙");
       await expect(oldest).toContainText("4 天");
