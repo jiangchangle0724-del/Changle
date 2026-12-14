@@ -7,17 +7,19 @@
 // and a merchant's (/tuan/my…) in one of their own, src/client/my.tsx, loaded only for them; 开店
 // (/tuan/sell, for whoever might open a shop: ui/Sell.tsx, with its words and films) in another.
 import { render, type VNode } from "preact";
+import { useLayoutEffect, useState } from "preact/hooks";
+import { address, navigate, partsOf } from "./nav";
 import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
-import { noteEntry, restoreSession } from "./api";
+import { allCarts, getGood, getOffer, getOrderHere, getShop, noteEntry, restoreSession, tailOf } from "./api";
 import { t } from "./i18n";
 import { track } from "./track";
 import { Privacy } from "./ui/Privacy";
-import { Home, NotFound } from "./ui/Home";
+import { Home, NotFound, warmHome } from "./ui/Home";
 import { OfferView } from "./ui/Offer";
 import { OrderView } from "./ui/Order";
 import { ShopView } from "./ui/Shop";
-import { Carts, Me } from "./ui/Me";
+import { Carts, Me, warmMe } from "./ui/Me";
 import { startApp } from "./ui/install";
 
 // On a phone's home screen, as an app: its service worker, and the browser's offer to install it (ui/install.tsx)
@@ -25,23 +27,6 @@ startApp();
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
-// Back from a good's page (or on from it to its shop, or home): its pictures land in that page's tile
-// of the same good, as they grew out of it (styles.css names a good page's pictures; Good.tsx the tile
-// tapped). The good's page notes which good it was as it's left; the page arriving names its tile.
-type Turn = Event & { viewTransition?: ViewTransition | null };
-addEventListener("pageswap", (event: Turn) => {
-  const good = /\/t\/[^/]+\/([^/]+)$/.exec(location.pathname)?.[1];
-  if (event.viewTransition && good) sessionStorage.setItem("tuan.from-good", good);
-});
-addEventListener("pagereveal", (event: Turn) => {
-  const good = sessionStorage.getItem("tuan.from-good");
-  sessionStorage.removeItem("tuan.from-good");
-  if (!event.viewTransition || !good || document.querySelector(".page-good")) return;
-  const pic = document.querySelector<HTMLElement>(`a.good[href$="/${good}"] .good-pic`);
-  if (!pic) return;
-  pic.style.viewTransitionName = "good-pic";
-  void event.viewTransition.finished.finally(() => (pic.style.viewTransitionName = ""));
-});
 // A fold opened by a tap shows what it holds with a short rise (styles.css); one open from the start holds still.
 document.addEventListener(
   "click",
@@ -70,48 +55,83 @@ new MutationObserver((changes) => {
     }
 }).observe(document.documentElement, { childList: true, subtree: true });
 
-const parts = location.pathname
-  .slice(BASE.length)
-  .split("/")
-  .filter(Boolean)
-  .map((part) => {
-    try {
-      return decodeURIComponent(part);
-    } catch {
-      return part;
-    }
-  });
-const query = new URLSearchParams(location.search);
+const parts = partsOf(location.pathname);
 
 // A sheet or checkout that was open when the page was last left or reloaded marked this step of
 // the history; the page starts without them, so the mark goes.
 if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
 
-function Page() {
-  const [a, b] = parts;
-  if (parts.length === 1 && a === "privacy") return <Privacy title="privacyTitle" paragraphs={["privacyCount", "privacyOrders", "privacyKeep", "privacyStop"]} />;
-  if (parts.length === 0) return <Home />;
-  if (parts.length === 1 && a === "cart") return <Carts />;
-  if (parts.length === 1 && a === "me") return <Me />;
-  if (parts.length === 2 && a === "t" && OFFER_RE.test(b)) {
-    const change = tidyOrderCode(query.get("change") ?? "");
-    return <OfferView offerId={b} changeCode={ORDER_RE.test(change) ? change : null} />;
+function route(path: string) {
+  if (!path.startsWith(BASE + "/")) return null;
+  const parts = partsOf(path);
+  const [a, b, item] = parts;
+  if (!a) return "home";
+  if (parts.length === 1 && (a === "privacy" || a === "cart" || a === "me")) return a;
+  if (parts.length === 2 && a === "s" && SLUG_RE.test(b)) return "shop";
+  if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return "order";
+  if (a === "t" && OFFER_RE.test(b)) {
+    if (parts.length === 2) return "offer";
+    if (parts.length === 3 && ITEM_RE.test(item)) return "good";
   }
-  if (parts.length === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) return <OfferView offerId={b} changeCode={null} goodId={parts[2]} />;
-  if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return <OrderView code={tidyOrderCode(b)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />;
-  if (parts.length === 2 && a === "s" && SLUG_RE.test(b)) return <ShopView slug={b} />;
-  return <NotFound />;
+  return null;
 }
 
-// 订单从哪来: a visit to the buyers' pages notes its way in (src/client/api.ts noteEntry)
-if (parts[0] !== "my") {
-  noteEntry(parts.length === 0);
-  const [a, b] = parts;
-  if (!a) track({ kind: "view", page: "home" });
-  else if (a === "s" && b && SLUG_RE.test(b)) track({ kind: "view", page: "shop", shop: b });
-  else if (a === "o") track({ kind: "view", page: "order" });
-  else if (a !== "t") track({ kind: "view", page: a === "sell" || a === "privacy" ? a : "other" });
+function changeOf(query: URLSearchParams) {
+  const code = tidyOrderCode(query.get("change") ?? "");
+  return ORDER_RE.test(code) ? code : null;
 }
+
+async function warm(url: URL) {
+  const [, id, item] = partsOf(url.pathname);
+  const order = (code: string) => {
+    const tail = tailOf(code);
+    return tail && getOrderHere.warm(code, tail);
+  };
+  switch (route(url.pathname)) {
+    case "home": return warmHome(url.searchParams);
+    case "cart": return Promise.all(allCarts().map(({ offerId }) => getOffer.warm(offerId)));
+    case "me": return warmMe();
+    case "shop": return getShop.warm(id); // includes the first page of goods
+    case "order": return order(tidyOrderCode(id));
+    case "offer": {
+      const change = changeOf(url.searchParams);
+      return Promise.all([getOffer.warm(id), change && order(change)]);
+    }
+    case "good": return Promise.all([getOffer.warm(id), getGood.warm(id, item)]);
+  }
+}
+
+function Page({ path, query }: { path: string; query: URLSearchParams }) {
+  const [, id, item] = partsOf(path);
+  const page = route(path);
+  useLayoutEffect(() => {
+    if (page === "shop") track({ kind: "view", page, shop: id });
+    else if (page === "home" || page === "order" || page === "privacy") track({ kind: "view", page });
+    else if (page !== "offer" && page !== "good") track({ kind: "view", page: "other" });
+  }, []);
+  switch (page) {
+    case "privacy": return <Privacy title="privacyTitle" paragraphs={["privacyCount", "privacyOrders", "privacyKeep", "privacyStop"]} />;
+    case "home": return <Home search={query} />;
+    case "cart": return <Carts />;
+    case "me": return <Me />;
+    case "offer": return <OfferView offerId={id} changeCode={changeOf(query)} query={query} />;
+    case "good": return <OfferView offerId={id} changeCode={null} goodId={item} query={query} />;
+    case "order": return <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />;
+    case "shop": return <ShopView slug={id} previewing={query.has("preview")} />;
+    default: return <NotFound />;
+  }
+}
+
+function BuyerApp() {
+  const [path, show] = useState(address);
+  useLayoutEffect(() => navigate(show, path => !!route(path), warm), []);
+  const url = new URL(path, location.origin);
+  return <Page key={path} path={url.pathname} query={url.searchParams} />;
+}
+
+// The way into the app is recorded once, views are recorded on each mount.
+if (parts[0] !== "my") noteEntry(parts.length === 0);
+if (parts[0] === "sell") track({ kind: "view", page: "sell" });
 
 const root = document.getElementById("app")!;
 /** A page in a script of its own (the merchant's, 开店): a word while it comes, and a way to try again if it can't. */
@@ -141,4 +161,4 @@ function later(load: () => Promise<VNode>): void {
 // (a merchant's page: the sign-in the site keeps in its cookie, if this phone lost its own, comes back as it loads)
 if (parts[0] === "my") later(() => Promise.all([import("./my"), restoreSession()]).then(async ([{ MyApp, prepareMerchant }]) => { await prepareMerchant(); return <MyApp />; }));
 else if (parts.length === 1 && parts[0] === "sell") later(() => import("./ui/Sell").then(({ Sell }) => <Sell />));
-else render(<Page />, root);
+else render(<BuyerApp />, root);

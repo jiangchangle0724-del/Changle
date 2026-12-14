@@ -5401,71 +5401,89 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--danger-ink);
 }
 
-/* ---------- from page to page: each address is a page of its own, and the new one comes up as the
-   old one fades, as an app's screens follow each other; the tab bar stays where it is ---------- */
+/* ---------- from page to page ---------- */
+:root {
+  /* 跟一单's own Apple-like page moves (Steve, 2026-12-13). */
+  --ease-page: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-page: calc(var(--dur-emphasis) * 1.25);
+}
 @view-transition {
   navigation: auto;
+}
+/* Lists returning from memory are already in place in the incoming snapshot. */
+html[data-buyer-moved] :is(.stores, .deck, .goods-also) > li,
+html[data-arriving]::view-transition-group(*) {
+  animation: none;
+}
+/* While a page slides, a tap is swallowed (as on iPhone): the live page underneath is already where the slide
+   ends, so a second tap would land on something not yet in sight. A crossfade lets taps through to the page
+   fading in, which is already where it's drawn. */
+html[data-arriving]::view-transition {
+  pointer-events: none;
 }
 ::view-transition-old(root) {
   animation: fade-out var(--dur-exit) var(--ease-out) both;
 }
-::view-transition-new(root) {
-  animation: rise var(--dur-enter) var(--ease-out) both;
+html[data-arriving] {
+  view-transition-name: none;
 }
-.tabbar {
+html[data-arriving] #app,
+::view-transition-new(root) {
+  animation: fade var(--dur-enter) var(--ease-out) both;
+}
+/* Only a tab-to-tab move has a bar on both screens, including a reduced-motion fade. */
+html[data-tabs] .tabbar {
   view-transition-name: tabbar;
 }
-/* checkout (Offer.tsx) comes in from the right over the goods, which give way a little, and goes back
-   out to the right over them */
-html[data-flip="push"]::view-transition-old(root) {
-  animation: flip-give var(--dur-emphasis) var(--ease-out) both;
-}
-html[data-flip="push"]::view-transition-new(root) {
-  animation: flip-in var(--dur-emphasis) var(--ease-out) both;
-}
-html[data-flip="pop"]::view-transition-old(root) {
-  z-index: 1;
-  animation: flip-out var(--dur-emphasis) var(--ease-out) both;
-}
-html[data-flip="pop"]::view-transition-new(root) {
-  animation: flip-take var(--dur-emphasis) var(--ease-out) both;
-}
-@keyframes flip-in {
-  from {
-    transform: translateX(100%);
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-flip])::view-transition-new(root) {
+    animation-name: rise;
+  }
+  html[data-flip="push"]::view-transition-old(root),
+  html[data-flip="pop"]::view-transition-new(root) {
+    animation: page-aside var(--dur-page) var(--ease-page) both;
+    mix-blend-mode: normal;
+  }
+  html[data-flip="push"]::view-transition-new(root),
+  html[data-flip="pop"]::view-transition-old(root) {
+    animation: page-in var(--dur-page) var(--ease-page) both;
+    mix-blend-mode: normal;
+  }
+  html[data-flip="pop"]::view-transition-old(root) {
+    z-index: 1;
+    animation-name: page-out;
+  }
+  html[data-flip="pop"]::view-transition-new(root) {
+    animation-name: page-return;
+  }
+  ::view-transition-group(good-pic) {
+    animation-duration: var(--dur-page);
+    animation-timing-function: var(--ease-page);
+  }
+  ::view-transition-old(good-pic),
+  ::view-transition-new(good-pic) {
+    height: 100%;
+    object-fit: cover;
+  }
+  .tabbar-tab[aria-current="page"] .tabbar-icon {
+    animation: tab-settle var(--dur-emphasis) var(--ease-pop) both;
   }
 }
-@keyframes flip-give {
-  to {
-    transform: translateX(-24%);
-  }
+@keyframes page-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
 }
-@keyframes flip-out {
-  to {
-    transform: translateX(100%);
-  }
+@keyframes page-aside {
+  from { transform: translateX(0); filter: brightness(1); }
+  to { transform: translateX(-30%); filter: brightness(0.92); }
 }
-@keyframes flip-take {
-  from {
-    transform: translateX(-24%);
-  }
+@keyframes page-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
 }
-/* a good's tile tapped (Good.tsx): its picture grows into the good's page, where its pictures are */
-.page-good .detail-media {
-  view-transition-name: good-pic;
-}
-::view-transition-group(good-pic) {
-  animation-duration: var(--dur-emphasis);
-  animation-timing-function: var(--ease-out);
-}
-::view-transition-old(good-pic),
-::view-transition-new(good-pic) {
-  height: 100%;
-  object-fit: cover;
-}
-/* the tab of the page you've come to settles in with a small spring */
-.tabbar-tab[aria-current="page"] .tabbar-icon {
-  animation: tab-settle var(--dur-emphasis) var(--ease-pop) both;
+@keyframes page-return {
+  from { transform: translateX(-30%); filter: brightness(0.92); }
+  to { transform: translateX(0); filter: brightness(1); }
 }
 @keyframes tab-settle {
   from {

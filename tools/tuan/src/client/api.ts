@@ -106,10 +106,50 @@ export const claimedEvery = (): { offerId: string; codes: string[] }[] =>
     .map(([offerId, codes]) => ({ offerId, codes: codes.filter((code) => CODE_RE.test(code)) }))
     .filter((one) => OFFER_RE.test(one.offerId) && one.codes.length)
     .slice(-40);
+/**
+ * A buyer's last answer lives only in this document. Key by the complete input (including
+ * order tails). A pointer-down may finish before the page mounts: let that mount take the
+ * fresh answer once. A cancelled tap mustn't suppress a refresh much later.
+ */
+function buyerRead<Args extends unknown[], T>(load: (...args: Args) => Promise<T>) {
+  type Entry = { answer?: T; pending?: Promise<T>; freshUntil?: number };
+  const cache = new Map<string, Entry>();
+  function read(...args: Args) {
+    const key = JSON.stringify(args);
+    const entry = cache.get(key) ?? {};
+    cache.set(key, entry);
+    const fresh = (entry.freshUntil ?? 0) > Date.now();
+    entry.freshUntil = undefined;
+    if (entry.pending) return entry.pending;
+    if (fresh && entry.answer !== undefined) return Promise.resolve(entry.answer);
+    entry.pending = load(...args).then(answer => {
+      entry.answer = answer;
+      return answer;
+    }, error => {
+      entry.freshUntil = undefined;
+      if (cache.get(key) === entry && (entry.answer === undefined || (error instanceof ApiFail && error.code === "notfound"))) cache.delete(key);
+      throw error;
+    }).finally(() => { entry.pending = undefined; });
+    return entry.pending;
+  }
+  read.warm = (...args: Args) => {
+    const request = read(...args);
+    cache.get(JSON.stringify(args))!.freshUntil = Date.now() + 3000;
+    return request;
+  };
+  read.kept = (...args: Args) => cache.get(JSON.stringify(args))?.answer ?? null;
+  // An embedded response or the result of checkout also supplies the first read.
+  read.seed = (answer: T, ...args: Args) => {
+    cache.set(JSON.stringify(args), { answer, freshUntil: Date.now() + 3000 });
+    return answer;
+  };
+  return read;
+}
+
 /** 为你推荐: goods this phone may like, from what it remembers (its orders with their last four, the shops and goods it kept). */
-export const getForYou = (input: { orders: { code: string; tail: string }[]; shops: string[]; goods: { offerId: string; itemId: string }[] }): Promise<ForYouPage> => ask("/foryou", { method: "POST", body: input });
+export const getForYou = buyerRead((input: { orders: { code: string; tail: string }[]; shops: string[]; goods: { offerId: string; itemId: string }[] }): Promise<ForYouPage> => ask("/foryou", { method: "POST", body: input }));
 /** The coupons this phone claimed, as they stand now. */
-export const lookCoupons = (offers: { offerId: string; codes: string[] }[]): Promise<CouponsPage> => ask("/coupons/look", { method: "POST", body: { offers } });
+export const lookCoupons = buyerRead((offers: { offerId: string; codes: string[] }[]): Promise<CouponsPage> => ask("/coupons/look", { method: "POST", body: { offers } }));
 /** Let claimed coupons go (they can't be used any more): what's claimed then. */
 export function dropClaimed(gone: { offerId: string; code: string }[]): { offerId: string; codes: string[] }[] {
   const all = claimedAll();
@@ -148,7 +188,7 @@ export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] 
   return kept;
 }
 /** The goods this phone kept, as they stand now. */
-export const lookGoods = (goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } });
+export const lookGoods = buyerRead((goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } }));
 /** How long a good back in stock says 到货了: three days from when it was seen back. */
 export const BACK_MS = 3 * 86_400_000;
 /**
@@ -167,7 +207,7 @@ export function markLooked(looked: LookPage["goods"], now = Date.now()): KeptGoo
   return marked;
 }
 /** What's new at the shops this phone kept. */
-export const shopNews = (slugs: string[]): Promise<NewsPage> => ask("/shops/news", { method: "POST", body: { slugs } });
+export const shopNews = buyerRead((slugs: string[]): Promise<NewsPage> => ask("/shops/news", { method: "POST", body: { slugs } }));
 
 export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug"> = {}): string[] {
   const kept = [...(keep ? [{ ...card, slug }] : []), ...keptCards().filter((one) => one.slug !== slug)].slice(0, 30);
@@ -462,7 +502,7 @@ async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unkn
 /** Where a picture of the goods is: the one to look at, or the small square one for the list. */
 export const photoUrl = (id: string, small: boolean): string => `${BASE}/img/${id}${small ? "/s" : ""}`;
 
-export const getOffer = (offerId: string): Promise<OfferPage> => ask(`/offers/${offerId}`);
+export const getOffer = buyerRead((offerId: string): Promise<OfferPage> => ask(`/offers/${offerId}`));
 /**
  * What the server sent inside the page itself (src/server/worker.ts `boot`), if it's what `path`
  * would answer: read once, so the page is drawn whole the moment it opens; null to ask as before.
@@ -480,7 +520,7 @@ export function booted<T>(path: string): T | null {
 }
 /** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it. */
 /** A good's own page's talk; with this phone's word for itself, its own questions waiting (商品问答). */
-export const getGood = (offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}?asker=${voterId()}`);
+export const getGood = buyerRead((offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}?asker=${voterId()}`));
 /** 商品问答: a question about a good, from this phone. */
 export const askQuestion = (offerId: string, itemId: string, words: string): Promise<PublicQuestion> => ask(`/offers/${offerId}/goods/${itemId}/questions`, { method: "POST", body: { words, asker: voterId() } });
 /** 商品问答: the buyer answers, from their order (its last four), a question about one of its goods: their order's page again. */
@@ -490,13 +530,13 @@ export const raiseIssue = (code: string, tail: string, issue: NewIssue): Promise
 /** 我到了: its buyer is at the pickup point, with a line on how to find them ("" for none). */
 export const sayHere = (code: string, tail: string, note: string): Promise<OrderPage> => ask(`/orders/${code}/here`, { method: "POST", body: { note }, tail });
 /** A shop's own page. */
-export const getShopGoods = (slug: string, params: Record<string, string>): Promise<ShopGoods> =>
-  ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`);
-export const getShop = (slug: string): Promise<ShopPage> => ask(`/shops/${slug}`);
-export const getHome = (): Promise<HomePage> => ask("/home");
+export const getShopGoods = buyerRead((slug: string, params: Record<string, string>): Promise<ShopGoods> =>
+  ask(`/shops/${slug}/goods?${new URLSearchParams(params)}`));
+export const getShop = buyerRead((slug: string): Promise<ShopPage> => ask(`/shops/${slug}`));
+export const getHome = buyerRead((): Promise<HomePage> => ask("/home"));
 /** Goods found by what's typed on home, at the shops shown there. */
-export const searchGoods = (q: string): Promise<SearchPage> => ask(`/search?q=${encodeURIComponent(q)}`);
-export const searchAlso = (q: string): Promise<AlsoPage> => ask(`/search/also?q=${encodeURIComponent(q)}`);
+export const searchGoods = buyerRead((q: string): Promise<SearchPage> => ask(`/search?q=${encodeURIComponent(q)}`));
+export const searchAlso = buyerRead((q: string): Promise<AlsoPage> => ask(`/search/also?q=${encodeURIComponent(q)}`));
 
 /** What this phone searched for on home, newest first, a few. */
 const SEARCHES_MAX = 8;
@@ -528,27 +568,12 @@ export async function placeOrder(offerId: string, order: OrderInput): Promise<Or
 /** A code typed at checkout: what it takes off, from how much goods (checked again as the order goes in). */
 export const checkCode = (offerId: string, code: string, phone: string): Promise<CodeCheck> => ask(`/offers/${offerId}/code`, { method: "POST", body: { code, phone } });
 
-// The order just placed or changed comes back with the answer, so the order's page, opened next,
-// shows it at once instead of asking for it again. Kept only for that next page, in this tab.
-const HANDED = "tuan.handed";
-export function handOver(page: OrderPage): void {
-  try {
-    sessionStorage.setItem(HANDED, JSON.stringify(page));
-  } catch {
-    // (no room, or not allowed: the order's page asks for it, as before)
-  }
+// Checkout hands the order to the next page in this document only. Its last four are
+// part of the key, including on Back and when the same code is opened with another number.
+export function handOver(page: OrderPage) {
+  getOrderHere.seed({ page, kept: false }, page.order.code, page.order.tail);
 }
-export function takeHanded(code: string): OrderPage | null {
-  try {
-    const raw = sessionStorage.getItem(HANDED);
-    sessionStorage.removeItem(HANDED);
-    const page = raw ? (JSON.parse(raw) as OrderPage) : null;
-    return page?.order.code === code ? page : null;
-  } catch {
-    return null;
-  }
-}
-export const getOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}`, { tail });
+export const getOrder = async (code: string, tail: string) => (await getOrderHere(code, tail)).page;
 // 手机推送 (src/server/push.ts): the Worker's public key, and a phone asking to be told, or not any more
 export const getPushKey = (): Promise<PushKey> => ask("/push");
 export const setMyPush = (input: PushInput): Promise<PushState> => ask("/my/push", { method: "POST", body: input, signedIn: true });
@@ -561,11 +586,11 @@ export const opensIcsUrl = (offerId: string, lang: string): string => `${BASE}/a
 /** 开团提醒我: this phone is told when a group buy put up ahead opens, or not any more (off: it wasn't kept, having opened meanwhile). */
 export const setOpensPush = (offerId: string, input: PushInput): Promise<PushState> => ask(`/offers/${offerId}/push`, { method: "POST", body: input });
 /** An order, and whether it's the copy this phone kept (no network: src/client/sw.js), as it was when last opened. */
-export async function getOrderHere(code: string, tail: string): Promise<{ page: OrderPage; kept: boolean }> {
+export const getOrderHere = buyerRead(async (code: string, tail: string) => {
   let kept = false;
   const page = await ask<OrderPage>(`/orders/${code}`, { tail, kept: () => (kept = true) });
   return { page, kept };
-}
+});
 export const changeOrder = (code: string, tail: string, order: OrderInput): Promise<OrderPage> => ask(`/orders/${code}`, { method: "POST", body: order, tail });
 export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}/cancel`, { method: "POST", body: {}, tail });
 /** The buyer reviews their order, once it's in their hands (src/engine/review.ts): their order's page, with the review. */
@@ -661,7 +686,7 @@ export const keepMyRef = (ref: string): void => {
   if (!myRefs().includes(ref)) write("tuan.myrefs", JSON.stringify([ref, ...myRefs()].slice(0, MY_REFS_KEPT)));
 };
 /** This phone's orders, where each stands (the 我的 page): each with its last four. */
-export const lookMine = (orders: { code: string; tail: string }[]): Promise<MinePage> => ask("/orders/mine", { method: "POST", body: { orders } });
+export const lookMine = buyerRead((orders: { code: string; tail: string }[]): Promise<MinePage> => ask("/orders/mine", { method: "POST", body: { orders } }));
 
 // ---------- a merchant, signed in with their changle.ca account ----------
 

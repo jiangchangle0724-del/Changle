@@ -18,7 +18,9 @@ import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
+import { flip, go, replaceAddress } from "../nav";
+import { turnOf } from "../turn";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
@@ -76,25 +78,30 @@ function InviteFrom({ invite }: { invite: InviteCard }) {
  * A group buy's page (or a shop's goods'): its goods, the cart, checkout. With `goodId`, one of its
  * goods on a page of its own (GoodPage.tsx), with the same cart and checkout.
  */
-export function OfferView({ offerId, changeCode, goodId = null }: { offerId: string; changeCode: string | null; goodId?: string | null }) {
+export function OfferView({ offerId, changeCode, query, goodId = null }: { query: URLSearchParams; offerId: string; changeCode: string | null; goodId?: string | null }) {
   useLang();
   // (sent inside the page itself, it's drawn whole at once; else asked for: load)
   const [page, setPage] = useState<OfferPage | null>(() => {
     const sent = booted<OfferPage>(`/offers/${offerId}`);
     if (sent) heardNow(sent.now);
-    return sent;
+    return sent ? getOffer.seed(sent, offerId) : getOffer.kept(offerId);
   });
   // a good's own page: the good on show (an option chosen there takes its place), what buyers who had it say
   const [shown, setShown] = useState<string | null>(goodId);
-  const [talk, setTalk] = useState<GoodTalk | null>(null);
+  const [talk, setTalk] = useState<GoodTalk | null>(() => goodId ? getGood.kept(offerId, goodId) : null);
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
-  const [cart, setCartState] = useState<Cart>(() => (changeCode ? {} : savedCart(offerId)));
-  const [again, setAgain] = useState(() => !changeCode && new URLSearchParams(location.search).get("go") === "again" ? takePreview(offerId) : null);
+  // When editing, both the heading and quantities can come straight from the order just shown.
+  const [changing, setChanging] = useState(() => {
+    const tail = changeCode && tailOf(changeCode);
+    const order = changeCode && tail ? getOrderHere.kept(changeCode, tail)?.page : null;
+    return order?.offer.id === offerId && order.mayChange ? order : null;
+  });
+  const quantities = (order: OrderPage) => Object.fromEntries(order.order.lines.map(line => [line.itemId, line.qty]));
+  const [cart, setCartState] = useState<Cart>(() => changing ? quantities(changing) : changeCode ? {} : savedCart(offerId));
+  const [again, setAgain] = useState(() => !changeCode && query.get("go") === "again" ? takePreview(offerId) : null);
   const previewClosed = useRef(false);
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState<"failed" | "againReview" | null>(null);
-  /** the order being changed, when this page was opened to change one */
-  const [changing, setChanging] = useState<OrderPage | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [looking, setLooking] = useState<string | null>(null);
   // a good with options: the one on show (its item's id), by good
@@ -109,7 +116,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const [checkout, setCheckoutNow] = useState(false);
   /**
    * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
-   * screen does (a view transition, where the browser has them; none with reduced motion, nor when
+   * screen does (a view transition, where the browser has them; a fade with reduced motion, none when
    * the phone has already drawn its own, a swipe back).
    */
   useEffect(() => {
@@ -117,21 +124,17 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   }, [!!page]);
   const setCheckout = (on: boolean, drawn = false) => {
     if (on && !checkout && page) track({ kind: "checkout", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId });
-    if (drawn || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return setCheckoutNow(on);
-    const root = document.documentElement;
-    root.dataset.flip = on ? "push" : "pop";
-    const flip = document.startViewTransition(async () => {
+    const turn = turnOf("goods", "checkout", { back: !on, uaDidIt: drawn, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches });
+    flip(turn, async () => {
       setCheckoutNow(on);
-      // (the page is drawn anew before the transition looks at it)
-      await new Promise((done) => setTimeout(done));
+      await Promise.resolve();
     });
-    void flip.finished.finally(() => delete root.dataset.flip);
   };
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
   // 拼单: opened from a friend's link (?from=): kept on this phone for this group buy, and whose it is
   const [invite, setInvite] = useState<InviteCard | null>(null);
   useEffect(() => {
-    const from = new URLSearchParams(location.search).get("from");
+    const from = query.get("from");
     if (from && REF_RE.test(from)) keepFrom(offerId, from);
     // (订单从哪来: the way this phone first came to it, kept for its order)
     keepSource(offerId);
@@ -168,26 +171,29 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    let active = true;
     void (async () => {
-      const got = page ?? (await load());
-      if (!got || !changeCode) return;
+      const got = await load();
+      if (!active || !got || !changeCode) return;
       // changing an order placed from this phone: the cart starts as what the order holds
       const tail = tailOf(changeCode);
       try {
         if (!tail) throw new ApiFail("notfound");
         const order = await getOrder(changeCode, tail);
+        if (!active) return;
         if (order.offer.id !== offerId || !order.mayChange) throw new ApiFail("paid");
         setChanging(order);
-        setCartState(Object.fromEntries(order.order.lines.map((line) => [line.itemId, line.qty])));
+        // A refresh must not undo edits made since this page opened.
+        setCartState(current => current === cart ? quantities(order) : current);
       } catch {
-        location.replace(`${BASE}/o/${changeCode}`);
+        if (active) go(`${BASE}/o/${changeCode}`, { replace: true });
       }
     })();
     const timer = setInterval(() => setTick((n) => n + 1), 30_000);
     // (what's said of a good is a page's extra: without it, the page is still the good's)
     if (goodId) getGood(offerId, goodId).then(setTalk, () => undefined);
-    return () => clearInterval(timer);
+    return () => { active = false; clearInterval(timer); };
   }, []);
 
   // a sale starting or over while the page is open: its prices are read again just after (src/engine/sale.ts)
@@ -203,16 +209,18 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   // 定时开团: a group buy still to open is read again just after its time (and a little later, if that didn't go), and says it opened
   useEffect(() => {
     if (!page || page.offer.state !== "soon" || page.offer.opensAt === null) return;
+    let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const wait = (ms: number) => {
       timer = setTimeout(async () => {
         const got = await load();
+        if (!active) return;
         if (!got) wait(5000);
         else if (got.offer.state === "open") setToast({ text: t("opensNowSaid") });
       }, Math.min(Math.max(ms, 1000), 2 ** 31 - 1));
     };
     wait(page.offer.opensAt - (Date.now() + skew.current) + 800);
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [page]);
 
   // what the cart holds is kept to what can be ordered now (something may have sold out since)
@@ -255,11 +263,10 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   // address loses either
   useEffect(() => {
     if (!page) return;
-    const asked = new URLSearchParams(location.search);
-    const want = asked.get("item");
-    const go = asked.get("go");
+    const want = query.get("item");
+    const go = query.get("go");
     if (!want && !go) return;
-    history.replaceState(history.state, "", location.pathname);
+    replaceAddress(location.pathname + location.hash);
     const wanted = want ? page.items.find((item) => item.id === want) : undefined;
     if (wanted) {
       setLooking(wanted.id);
@@ -408,7 +415,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
             keepFrom(offerId, null);
           }
           handOver(order);
-          location.assign(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
+          go(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
         }}
       />
     );
@@ -617,7 +624,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
               onChoose={(one) => {
                 // (the address follows the option chosen, so a link sent on shows it)
                 setShown(one.id);
-                history.replaceState(history.state, "", `${BASE}/t/${offerId}/${one.id}`);
+                replaceAddress(`${BASE}/t/${offerId}/${one.id}`);
               }}
             />
           )

@@ -9,7 +9,7 @@ import { track } from "../track";
 // under its name, its goods by the parts of its list with its best sellers first, a row of the parts
 // that stays at the top, and past its name a slim bar with it.
 import { Fragment, type JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
@@ -74,12 +74,12 @@ const IconAgainBuyer = () =>
     </>,
   );
 
-export function ShopView({ slug }: { slug: string }) {
+export function ShopView({ slug, previewing }: { slug: string; previewing: boolean }) {
   useLang();
   const [preview, setPreview] = useState<(() => string) | null>(null);
   useEffect(() => {
     const token = session();
-    if (!token || !new URLSearchParams(location.search).has("preview")) return;
+    if (!token || !previewing) return;
     let current = true;
     getMy().then(async ({ shops }) => {
       if (!shops.some((shop) => shop.slug === slug && shop.role === "full")) return;
@@ -88,12 +88,15 @@ export function ShopView({ slug }: { slug: string }) {
     }).catch(() => {}); // If membership cannot be verified, show the ordinary buyer page.
     return () => { current = false; };
   }, [slug]);
-  const [page, setPage] = useState<ShopPage | null>(() => booted<ShopPage>(`/shops/${slug}`));
+  const [page, setPage] = useState(() => {
+    const sent = booted<ShopPage>(`/shops/${slug}`);
+    return sent ? getShop.seed(sent, slug) : getShop.kept(slug);
+  });
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // a photo of its album, large
   const [seeing, setSeeing] = useState<number | null>(null);
   // the cart of its own goods: the one their page keeps on this phone
-  const [cart, setCart] = useState<Cart>({});
+  const [cart, setCart] = useState<Cart>(() => page?.store ? savedCart(page.store.id) : {});
   const [howOpen, setHowOpen] = useState(false);
   // what's typed in its own search: a name, an option, a part of its list
   const [find, setFind] = useState("");
@@ -102,7 +105,10 @@ export function ShopView({ slug }: { slug: string }) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const end = useRef<HTMLParagraphElement>(null);
-  const [prices, setPrices] = useState<ShopGood[]>([]);
+  const [prices, setPrices] = useState<ShopGood[]>(() => {
+    const ids = Object.keys(cart).join(",");
+    return ids ? getShopGoods.kept(slug, { ids })?.goods ?? [] : [];
+  });
   const [priceFailed, setPriceFailed] = useState(false);
   // all of its reviews, a page at a time
   const [reviewing, setReviewing] = useState(false);
@@ -193,7 +199,7 @@ export function ShopView({ slug }: { slug: string }) {
     }
   }
   // (sent inside the page itself, it's drawn whole at once; else asked for)
-  useEffect(() => void (page ?? load()), []);
+  useLayoutEffect(() => void load(), []);
   // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
   useEffect(() => {
     const at = Date.now();

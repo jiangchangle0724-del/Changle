@@ -1,0 +1,263 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { ShopPage } from "../../src/api";
+import { ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
+
+test.afterEach(putAway);
+
+const home = "/tuan/";
+const visit = async (page: Page, path = home) => {
+  await page.goto(path);
+  await page.evaluate(() => Reflect.set(window, "firstDocument", true));
+};
+const sameDocument = (page: Page) => page.evaluate(() => Reflect.has(window, "firstDocument"));
+const settled = (page: Page) => expect(page.locator("html")).not.toHaveAttribute("data-flip");
+const tab = (page: Page, where: string) => page.locator(`.tabbar a[href="/tuan/${where}"]`);
+
+for (const locale of ["zh-CN", "en-CA"]) {
+  test(`home, shop, good and back twice in the same document, one view each (${locale})`, async ({ browser, request, browserName }) => {
+    const { slug, name } = await shopOnly(request);
+    const store = await storeOf(request, slug);
+    const page = await phone(browser, { locale });
+    const views: string[] = [];
+    await page.addInitScript(webkit => {
+      Object.defineProperty(navigator, "webdriver", { get: () => false });
+      // Playwright WebKit drops a beacon's body when routing it. Forward the same
+      // batch as text so both engines can inspect the actual events.
+      if (webkit) navigator.sendBeacon = (url, data) => {
+        if (!(data instanceof Blob)) return false;
+        void data.text().then(body => fetch(url, { method: "POST", body }));
+        return true;
+      };
+    }, browserName === "webkit");
+    await page.route("**/tuan/api/e", route => {
+      for (const event of route.request().postDataJSON().events) if (event.kind === "view") views.push(event.page);
+      return route.fulfill({ status: 204 });
+    });
+    await visit(page);
+    const shop = `/tuan/s/${slug}`;
+    const link = page.locator(`a.store[href="${shop}"]`).last();
+    await page.evaluate(() => document.fonts.ready);
+    await still(page);
+    await link.evaluate(el => el.scrollIntoView({ block: "center" }));
+    const y = await page.evaluate(() => scrollY);
+    expect(y).toBeGreaterThan(2);
+    await link.click();
+    await expect(page).toHaveURL(shop);
+    expect(await sameDocument(page)).toBe(true);
+    await expect(page.locator("html")).toHaveAttribute("data-flip", "push");
+    await expect(page.locator("h1")).toHaveText(name);
+    await expect(page).toHaveTitle(new RegExp(name));
+    await settled(page);
+    const tile = page.locator(`a.good[href^="/tuan/t/${store}/"]`).first();
+    const good = (await tile.getAttribute("href"))!;
+    await tile.click();
+    await expect(page).toHaveURL(good);
+    await expect(page.locator(".page-good h1")).toBeVisible();
+    await settled(page);
+    await page.goBack();
+    await expect(page).toHaveURL(shop);
+    await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+    await expect(page.locator("h1")).toHaveText(name);
+    await settled(page);
+    await page.goBack();
+    await expect(page).toHaveURL(home);
+    await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "大温小店的好东西" : "Good things from small shops nearby");
+    await settled(page);
+    expect(await sameDocument(page)).toBe(true);
+    expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThanOrEqual(2);
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
+    await expect.poll(() => views).toEqual(["home", "shop", "good", "shop", "home"]);
+    await tab(page, "").click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await tab(page, "cart").click();
+    await expect(page.locator("html")).toHaveAttribute("data-flip", "tab");
+    await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "购物车" : "Cart");
+    expect(await sameDocument(page)).toBe(true);
+  });
+
+  test(`a completed pointer-down read feeds the first shop render just once (${locale})`, async ({ browser, request }) => {
+    const { slug, name } = await shopOnly(request);
+    const page = await phone(browser, { locale });
+    await visit(page);
+    const path = `/tuan/s/${slug}`;
+    const link = page.locator(`a.store[href="${path}"]`).last();
+    let reads = 0;
+    page.on("request", r => { if (r.url().endsWith("/api/shops/" + slug)) reads++; });
+    const ready = page.waitForResponse(r => r.url().endsWith("/api/shops/" + slug), { timeout: 5000 });
+    await link.dispatchEvent("pointerdown", { button: 0 });
+    await (await ready).finished();
+    await expect(page).toHaveURL(home);
+    await link.evaluate((el: HTMLAnchorElement) => { el.click(); el.click(); });
+    await expect(page.locator("h1")).toHaveText(name);
+    await settled(page);
+    expect(reads).toBe(1);
+    await page.goBack();
+    await expect(page).toHaveURL(home);
+    expect(await sameDocument(page)).toBe(true);
+  });
+}
+
+test("reduced motion fades without any sliding or scaling", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { reducedMotion: "reduce" });
+  await visit(page);
+  await page.locator(`a.store[href="/tuan/s/${slug}"]`).last().click();
+  await expect(page.locator("html")).toHaveAttribute("data-flip", "fade");
+  const motion = await page.waitForFunction(() => {
+    const all = document.getAnimations();
+    if (!all.some(a => a instanceof CSSAnimation && a.animationName === "fade")) return;
+    // The outgoing snapshot must not eat taps on the incoming controls.
+    const brand = document.querySelector(".bar-brand")!;
+    const box = brand.getBoundingClientRect();
+    if (!brand.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
+    return all.filter(a => a.effect instanceof KeyframeEffect && a.effect.getKeyframes()
+      .some(frame => frame.transform && frame.transform !== "none")).map(a => a instanceof CSSAnimation ? a.animationName : a.id);
+  }, null, { timeout: 3000 });
+  expect(await motion.jsonValue()).toEqual([]);
+});
+
+for (const outside of ["my", "sell"]) {
+  test(`leaving for ${outside} loads its own document`, async ({ browser }) => {
+    const page = await phone(browser);
+    await visit(page);
+    const path = "/tuan/" + outside;
+    await page.locator(`a[href="${path}"]`).first().click();
+    await expect(page).toHaveURL(path);
+    expect(await sameDocument(page)).toBe(false);
+  });
+}
+
+async function place(page: Page) {
+  await page.locator(".items button.add").first().click();
+  await page.locator(".dock .btn-primary").click();
+  await page.locator(".choice").first().click();
+  await typeWho(page, "Test Buyer", "6045550181");
+  await page.locator('form.page button[type="submit"]').click();
+  await expect(page).toHaveURL(ORDER_URL);
+  return (await page.locator("h1 .code").innerText()).trim();
+}
+
+test("placing an order pushes ?new=1 once, Back returns to the goods and stops order reads", async ({ browser, request }) => {
+  const { url } = await start(request);
+  const page = await phone(browser);
+  await visit(page, url);
+  const addresses: string[] = [];
+  page.on("framenavigated", frame => { if (frame === page.mainFrame()) addresses.push(frame.url()); });
+  const code = await place(page);
+  expect(addresses.filter(a => a.endsWith("/o/" + code + "?new=1"))).toHaveLength(1);
+  expect(await sameDocument(page)).toBe(true);
+  await settled(page);
+  await page.goBack();
+  await expect(page).toHaveURL(url);
+  await expect(page.locator(".items").first()).toBeVisible();
+  await settled(page);
+  let reads = 0;
+  page.on("request", r => { if (r.url().endsWith("/api/orders/" + code)) reads++; });
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await page.waitForTimeout(3000);
+  expect(reads).toBe(0);
+});
+
+test("the shop link pops to the kept shelves and scroll while the refresh is held", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  await storeOf(request, slug);
+  const page = await phone(browser);
+  const shop = `/tuan/s/${slug}`;
+  const endpoint = `/tuan/api/shops/${slug}`;
+  const data = await (await request.get(endpoint)).json() as ShopPage;
+  data.store!.goods.forEach((good, n) => { good.section = "Sample shelf number " + n; });
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  let reads = 0;
+  await page.route("**" + endpoint, async route => {
+    if (++reads > 1) await gate;
+    await route.fulfill({ json: data });
+  });
+  await visit(page);
+  await page.locator(`a.store[href="${shop}"]`).last().click();
+  const strip = page.locator(".tabs-line");
+  await expect(strip).toBeVisible();
+  await settled(page);
+  const tile = page.locator("a.good").first();
+  const good = (await tile.getAttribute("href"))!;
+  await tile.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await still(page);
+  const left = await strip.evaluate(row => row.scrollLeft = row.scrollWidth - row.clientWidth);
+  expect(left).toBeGreaterThan(0);
+  await tile.click();
+  await expect(page).toHaveURL(good);
+  await expect(page.locator(".page-good .shop-name")).toBeVisible();
+  await settled(page);
+  try {
+    await page.locator(".page-good .shop-name").click();
+    await expect(page).toHaveURL(shop);
+    await expect(strip).toBeVisible();
+    await settled(page);
+    expect(await strip.evaluate(row => row.scrollLeft)).toBe(left);
+    expect(reads).toBe(2);
+  } finally {
+    resume();
+  }
+  await page.goForward();
+  await expect(page).toHaveURL(good);
+  await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+  await expect(page.locator(".page-good h1")).toBeVisible();
+  expect(await sameDocument(page)).toBe(true);
+});
+
+test("without view transitions a cold shop has a placeholder and Back restores home", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser);
+  await page.addInitScript(() => Object.defineProperty(document, "startViewTransition", { value: undefined }));
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/shops/" + slug, async route => {
+    await gate;
+    await route.continue();
+  });
+  await visit(page);
+  const link = page.locator(`a.store[href="/tuan/s/${slug}"]`).last();
+  try {
+    await link.click();
+    await expect(page.locator(".ghosts")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(home);
+    await expect(link).toBeVisible();
+    expect(await sameDocument(page)).toBe(true);
+  } finally {
+    resume();
+  }
+});
+
+test("changing an order starts with its quantities and a slow refresh leaves edits alone", async ({ browser, request }) => {
+  const { url } = await start(request);
+  const page = await phone(browser);
+  await visit(page, url);
+  const code = await place(page);
+  await settled(page);
+  const endpoint = "**/api/orders/" + code;
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  await page.route(endpoint, async route => {
+    await gate;
+    await route.continue();
+  });
+  const response = page.waitForResponse(endpoint);
+  const qty = page.locator(".items .step-n").first();
+  try {
+    await page.locator(`a[href$="?change=${code}"]`).click();
+    await expect(page).toHaveURL(url + "?change=" + code);
+    await expect(qty).toHaveText("1");
+    await page.locator(".items .step-more").first().click();
+    await expect(qty).toHaveText("2");
+  } finally {
+    resume();
+    await (await response).finished();
+  }
+  await settled(page);
+  await still(page);
+  await expect(qty).toHaveText("2");
+});

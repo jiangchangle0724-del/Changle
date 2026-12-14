@@ -436,6 +436,11 @@ let spare = 0;
 let stepsBack = 0;
 let listening = false;
 const step = () => history.pushState({ ...history.state, sheet: true }, "");
+function stopListening() {
+  if (sheets.length || stepsBack || spare) return;
+  window.removeEventListener("popstate", onBack);
+  listening = false;
+}
 function onBack() {
   if (stepsBack > 0) {
     stepsBack -= 1;
@@ -444,12 +449,14 @@ function onBack() {
         open.owed = false;
         step();
       }
+    stopListening();
     return;
   }
   const top = sheets[sheets.length - 1];
   if (top) top.byBack();
   // (no sheet open: the back button took a step a closed sheet left behind)
   else if (spare > 0) spare -= 1;
+  stopListening();
 }
 function release() {
   if (!spare) return;
@@ -458,6 +465,7 @@ function release() {
     history.go(-spare);
   }
   spare = 0;
+  stopListening();
 }
 /** A sheet comes: it takes a step left behind, or adds its own (now, or once a step back has happened). */
 function opened(open: Open) {
@@ -475,7 +483,7 @@ function opened(open: Open) {
 function closed(open: Open, back: boolean) {
   sheets.splice(sheets.indexOf(open), 1);
   if (!sheets.length) document.documentElement.classList.remove("has-sheet");
-  if (back || open.owed) return;
+  if (back || open.owed) return stopListening();
   spare += 1;
   // (as soon as this drawing of the page is done: a sheet drawn with it has had the chance to take the step)
   queueMicrotask(release);

@@ -16,18 +16,6 @@ import { IconPlus, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from ".
 import { multiText } from "./Deals";
 import { SaleTag } from "./Sale";
 
-// The tile tapped: its picture is the one that grows into the good's page (a cross-document view
-// transition, styles.css: the good's page names its pictures the same). One tile at a time.
-let carried: HTMLElement | null = null;
-function carryPicture(pic: Element | null) {
-  if (carried) carried.style.viewTransitionName = "";
-  carried = pic instanceof HTMLElement ? pic : null;
-  if (!carried) return;
-  // (from a good's own page, its tiles of the shop's other goods: the page's own pictures stay put, one name at a time)
-  document.querySelector<HTMLElement>(".page-good .detail-media")?.style.setProperty("view-transition-name", "none");
-  carried.style.viewTransitionName = "good-pic";
-}
-
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
 export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
   const tiles: { good: T; options: T[] | null }[] = [];
@@ -71,7 +59,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
   const left = all.some((one) => one.left);
   return (
     <li class="good-cell">
-      <a class={left ? "good" : "good good-out"} href={details} onClick={(event) => carryPicture(event.currentTarget.querySelector(".good-pic"))}>
+      <a class={left ? "good" : "good good-out"} href={details}>
         <span class="good-pic">
           {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
           {!left && <span class="good-tag">{t("goodSoldOut")}</span>}

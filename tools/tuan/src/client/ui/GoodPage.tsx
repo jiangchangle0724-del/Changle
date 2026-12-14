@@ -123,7 +123,7 @@ export function GoodPage(props: GoodPageProps) {
 
       <section class="detail-info">
         <div class="row-between">
-          <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={shopHref}>
+          <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={shopHref} data-back>
             {page.shop.look.logo && <img class="shop-name-pic" src={photoUrl(page.shop.look.logo, true)} alt="" width={28} height={28} decoding="async" />}
             {page.shop.name}
             <IconNext size={14} />
