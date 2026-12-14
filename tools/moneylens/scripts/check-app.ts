@@ -2049,8 +2049,8 @@ try {
   await screen(page,"survey-owner-zh");
   await page.getByRole("button",{name:"English",exact:true}).click();
   await place(page,"Privacy and data");
-  // C58 consent is unchanged; C59 serves fixed noisy figures from the twenty invented contributors.
-  const researchSwitch=page.getByRole("switch",{name:"Join anonymous spending statistics",exact:true});
+  // C60: new joiners see version 2; C59 still serves fixed noisy figures.
+  const researchSwitch=page.getByRole("switch",{name:"Join spending statistics (group averages only)",exact:true});
   assert.equal(await researchSwitch.isChecked(),false);
   await page.locator(".research-privacy summary").click();
   await screen(page,"research-consent-en");
@@ -2061,6 +2061,26 @@ try {
   await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
   assert.equal(await researchSwitch.isChecked(),true);
   assert.ok(times("research/send")>0,"invented ended-month contributions sent after recorded consent");
+  // Simulate the legacy read response; agreement/withdrawal still use the actual local Worker.
+  // Backend v1 authorization and Registry migration are exercised in research-v2.test.ts.
+  const legacyResearch=async(route:Route)=>{
+    const response=await route.fetch({url:route.request().url().replace(ORIGIN,server.base)});const json=await response.json();
+    await route.fulfill({response,json:{...json,again:true}});
+  };
+  await place(page,"Owner");
+  await page.route("**/api/research",legacyResearch);
+  await place(page,"Privacy and data");
+  await page.getByText("The statistics text changed (version 2)",{exact:true}).waitFor();
+  assert.equal(await page.locator(".research-privacy details").getAttribute("open"),"");
+  await page.getByRole("button",{name:"Agree to version 2 and stay in",exact:true}).waitFor();
+  await screen(page,"research-again-en");
+  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await page.getByRole("button",{name:"同意第 2 版，继续参加",exact:true}).waitFor();
+  await screen(page,"research-again-zh");
+  await page.getByRole("button",{name:"English",exact:true}).click();
+  await page.unroute("**/api/research",legacyResearch);
+  await page.getByRole("button",{name:"Agree to version 2 and stay in",exact:true}).click();
+  await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
   await place(page,"Owner");
   const reportSection=page.locator(".research-owner");
   if(new Date().getUTCDate()>=8){await reportSection.locator("tbody tr").first().waitFor();assert.ok((await reportSection.locator("tbody").innerText()).includes("±"));await reportSection.locator("#research-dimension-0").selectOption("age");await reportSection.locator("tbody tr").first().waitFor();await reportSection.locator("#research-period").selectOption("12");await reportSection.locator("tbody tr").first().waitFor();}
@@ -2068,8 +2088,11 @@ try {
   await screen(page,"research-owner-en");
   await page.getByRole("button",{name:"中文",exact:true}).click();await screen(page,"research-owner-zh");
   await page.getByRole("button",{name:"English",exact:true}).click();
+  await page.route("**/api/research",legacyResearch);
   await place(page,"Privacy and data");
-  await page.getByRole("switch",{name:"Join anonymous spending statistics",exact:true}).click();
+  await page.getByRole("button",{name:"Leave and delete my contributions",exact:true}).waitFor();
+  await page.unroute("**/api/research",legacyResearch);
+  await page.getByRole("button",{name:"Leave and delete my contributions",exact:true}).click();
   await page.getByRole("button",{name:"Confirm leaving and delete",exact:true}).click();
   await page.getByText("Left. Your contributions have been deleted.",{exact:true}).waitFor();
   await screen(page,"research-left-en");

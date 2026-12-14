@@ -1856,3 +1856,43 @@ test("AI 帮我写 fills blanks, offers a replacement and keeps edits when busy"
   await expect(detail).toHaveValue("现包现冻。");
   await expect(section).toHaveValue("手工面食");
 });
+
+test.describe("T29 B2 bulk units", () => {
+  test("stock and price round trip through both sheets in each item's unit", async ({ browser, request }) => {
+    const items = ["g", "kg", "lb", "oz", "each", "bag"].map((unit) => ({ name: `样品-${unit}`, unit, price: 125 }));
+    const { id } = await start(request, { items });
+    const page = await phone(browser, { session: SESSION.leader });
+    const edit = `/tuan/my/t/${id}/edit`;
+    const bulk = page.getByRole("button", { name: "一起改价钱和库存" });
+    await page.goto(edit);
+    await bulk.click();
+    for (let i = 0; i < 5; i++) {
+      await field(page, `bulk-stock-${i}`).fill("600");
+      await field(page, `bulk-price-${i}`).fill("2.50");
+    }
+    await done(page).click();
+    await page.getByRole("button", { name: "保存" }).click();
+    await expect(page).toHaveURL(ID);
+    const saved = (await offerOf(request, id)).items;
+    expect(saved.map((item) => item.left)).toEqual([6000, 600000, 600000, 600000, 600000, null]);
+    expect(saved.map((item) => item.price)).toEqual([250, 250, 250, 250, 250, 125]);
+    await page.goto(edit);
+    await bulk.click();
+    await expect(field(page, "bulk-price-0")).toHaveAccessibleName(/每 100 克/);
+    await expect(field(page, "bulk-stock-0")).toHaveAccessibleName(/克/);
+    for (const i of items.keys()) await expect(field(page, `bulk-stock-${i}`)).toHaveValue(i === 5 ? "" : "600");
+    await done(page).click();
+    for (const [i, item] of items.entries()) {
+      await row(page, item.name).click();
+      await expect(field(page, "item-stock")).toHaveValue(i === 5 ? "" : "600");
+      await done(page).click();
+    }
+    await page.evaluate(() => localStorage.setItem("tuan.lang", "en"));
+    await page.reload();
+    await page.getByRole("button", { name: "Change prices and stock together" }).click();
+    for (const [i, { unit }] of items.entries()) {
+      await expect(field(page, `bulk-price-${i}`)).toHaveAccessibleName(`Price (per ${unit === "g" ? "100 g" : unit})`);
+      await expect(field(page, `bulk-stock-${i}`)).toHaveAccessibleName(`Stock (${unit})`);
+    }
+  });
+});

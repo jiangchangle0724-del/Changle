@@ -21,7 +21,7 @@ import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
-import { actPass, askReviews, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, announceArrival, askReviews, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -421,7 +421,7 @@ describe("opening and closing", () => {
 
   it("shows a shop that isn't taking orders as paused", async () => {
     const at = await start();
-    await post("/admin/shops", { slug: at.slug, name: "大米团（测试）", status: "paused", members: ["leader@example.com"] }, { session: SESSION.owner });
+    await post("/admin/shops", { action: "update", slug: at.slug, name: "大米团（测试）", status: "paused", members: ["leader@example.com"] }, { session: SESSION.owner });
     expect((await page(at)).offer.state).toBe("paused");
     expect(said(await place(at, [["五常大米", 1000]]))).toBe("409 closed");
   });
@@ -2467,7 +2467,7 @@ describe("who may do what", () => {
 
   it("lets only the site's owner set shops up, and a change of hands takes the old hands off", async () => {
     const at = await start();
-    const shop = { slug: at.slug, name: "大米团（换人）", members: ["visitor@example.com"] };
+    const shop = { action: "update", slug: at.slug, name: "大米团（换人）", members: ["visitor@example.com"] };
     expect(said(await post("/admin/shops", shop))).toBe("401 signin");
     expect(said(await post("/admin/shops", shop, { session: SESSION.leader }))).toBe("403 forbidden");
     expect(said(await post("/admin/shops", { ...shop, slug: "Not A Slug" }, { session: SESSION.owner }))).toBe("400 slug");
@@ -3117,7 +3117,7 @@ describe("telling the merchant by mail", () => {
 
   it("mails the first two accounts that run the shop", async () => {
     const at = await start();
-    await post("/admin/shops", { slug: at.slug, name: "大米团（测试）", members: ["visitor@example.com", "leader@example.com", "owner@example.com"] }, { session: SESSION.owner });
+    await post("/admin/shops", { action: "update", slug: at.slug, name: "大米团（测试）", members: ["visitor@example.com", "leader@example.com", "owner@example.com"] }, { session: SESSION.owner });
     await mails();
     await place(at, [["五常大米", 1000]]);
     expect((await mails()).map((m) => m.to)).toEqual(["visitor@example.com", "leader@example.com"]);
@@ -3164,7 +3164,7 @@ describe("telling the merchant by mail", () => {
 
   it("doesn't keep trying a shop whose accounts the door doesn't mail", async () => {
     const at = await start();
-    await post("/admin/shops", { slug: at.slug, name: "大米团（测试）", members: ["someone-else@example.com"] }, { session: SESSION.owner });
+    await post("/admin/shops", { action: "update", slug: at.slug, name: "大米团（测试）", members: ["someone-else@example.com"] }, { session: SESSION.owner });
     await mails();
     await place(at, [["五常大米", 1000]]);
     expect(await mails()).toEqual([]);
@@ -4263,7 +4263,7 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(said(await helpers(at, "remove", "leader@example.com"))).toBe("404 notfound");
     expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).status).toBe(200);
     // the site's owner saving the shop again leaves its helpers; one of them listed there runs it from then on
-    const again = { slug: at.slug, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com", "h1@example.com"] };
+    const again = { action: "update", slug: at.slug, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com", "h1@example.com"] };
     expect(said(await post("/admin/shops", again, { session: SESSION.owner }))).toBe("ok");
     const after = (await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers?.map((one) => one.email);
     expect(after).toContain(HELPER);
@@ -4623,6 +4623,70 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
   });
 });
 
+describe("T33 到货提醒续送", () => {
+  const tick = () => worker.scheduled({} as ScheduledController, env);
+
+  it.each([91, 201])("sends once for each of %i waiting orders, even across repeated runs", async (n) => {
+    const at = await start();
+    const buyer = await phone("batch");
+    const gone = await phone("gone/batch");
+    const first = (await place(at, [["五常大米", 1000]])).data.order.code;
+    await env.DB.prepare(`WITH RECURSIVE nums(i) AS (VALUES(2) UNION ALL SELECT i+1 FROM nums WHERE i < ?)
+      INSERT INTO orders(code, offer_id, seq, client_key, name, phone, phone_key, how, pickup_id, goods, pieces, created_at, updated_at)
+      SELECT code||'-'||i, offer_id, i, 'key'||i, name, phone, phone_key, how, pickup_id, goods, pieces, created_at, updated_at
+      FROM orders, nums WHERE code = ?`).bind(n, first).run();
+    await env.DB.prepare(`INSERT INTO push_subs(kind, ref, endpoint, p256dh, auth, created_at)
+      SELECT 'order', code, ? || seq, ?, ?, created_at FROM orders WHERE offer_id = ?`)
+      .bind(buyer.endpoint, buyer.sub.keys.p256dh, buyer.sub.keys.auth, at.id).run();
+    await env.DB.prepare("INSERT INTO push_subs(kind, ref, endpoint, p256dh, auth, created_at) VALUES ('order', ?, ?, ?, ?, ?)")
+      .bind(first, gone.endpoint, gone.sub.keys.p256dh, gone.sub.keys.auth, Date.now()).run();
+    const arrive = () => post(`/my/offers/${at.id}`, { do: "arrived" }, { session: SESSION.leader });
+    await pushed();
+    expect(said(await arrive())).toBe("ok");
+    const sent = await pushed();
+    expect(sent.length).toBeLessThanOrEqual(40);
+    for (let i = 0; i < Math.ceil(n / 40); i++) {
+      await tick();
+      const batch = await pushed();
+      expect(batch.length).toBeLessThanOrEqual(40);
+      sent.push(...batch);
+    }
+    expect(sent.map((one) => one.endpoint).sort()).toEqual(Array.from({ length: n }, (_, i) => buyer.endpoint + (i + 1)).sort());
+    expect(await env.DB.prepare("SELECT 1 FROM push_subs WHERE endpoint = ?").bind(gone.endpoint).first()).toBeNull();
+    await arrive();
+    await tick();
+    expect(await pushed()).toEqual([]);
+  });
+
+  it("retries a temporary failure once, including two orders on the same phone, and resets on a new arrival", async () => {
+    const at = await start();
+    const buyer = await phone("shared");
+    const codes = [];
+    for (const item of ["五常大米", "黄小米"]) {
+      const { code } = (await place(at, [[item, 1000]])).data.order;
+      codes.push(code);
+      expect(said(await post(`/orders/${code}/push`, { do: "on", sub: buyer.sub }, { tail: "0134" }))).toBe("ok");
+    }
+    const now = Date.now();
+    await pushed();
+    await announceArrival(env.DB, at.id, "", now);
+    let attempts = 0;
+    const flaky = { ...env, PUSH_SINK: { fetch: async () => new Response(null, { status: ++attempts === 1 ? 503 : 201 }) } };
+    await Promise.all([tellArrived(flaky, now, at.id), tellArrived(flaky, now, at.id)]);
+    expect(attempts).toBe(2);
+    expect(await tellArrived(env, now, at.id)).toBe(0);
+    const later = now + 10 * 60_000;
+    expect(await tellArrived(env, later, at.id)).toBe(1);
+    expect(await tellArrived(env, later, at.id)).toBe(0);
+    expect(to(await pushed(), buyer.endpoint)).toHaveLength(1);
+    await announceArrival(env.DB, at.id, null, later);
+    await announceArrival(env.DB, at.id, "again", later);
+    await tellArrived(env, later, at.id);
+    const messages = await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read));
+    expect(messages.map((one) => one.u).sort()).toEqual(codes.map((code) => `/tuan/o/${code}`).sort());
+  });
+});
+
 describe("T35 shared order lock", () => {
   it("excludes a locked order everywhere while both good orders still work", async () => {
     const a = await start();
@@ -4688,6 +4752,24 @@ describe("T35 private customer notes", () => {
       log.mockRestore();
       await env.DB.prepare("DROP TRIGGER fail_note").run();
     }
+  });
+});
+
+describe("T29 B8 home store ways", () => {
+  it.each([101, 150])("returns each card's own ways among %i listed stores", async (count) => {
+    await get("/home"); // let the Worker create the tables
+    const ids = JSON.stringify(Array.from({ length: count }, (_, i) => `b${count}${String(i).padStart(4, "0")}`));
+    await env.DB.batch([
+      env.DB.prepare("UPDATE shops SET listed = 0"),
+      env.DB.prepare("INSERT INTO shops (id, slug, name, status, listed, created_at) SELECT value, value, value, 'live', 1, key FROM json_each(?)").bind(ids),
+      env.DB.prepare("INSERT INTO offers (id, shop_id, title, kind, status, closes_at, created_at) SELECT value, value, value, 'store', 'open', ?, key FROM json_each(?)").bind(STORE_CLOSES, ids),
+      env.DB.prepare("INSERT INTO pickup_points (id, offer_id, pos, name) SELECT value, value, 0, value FROM json_each(?)").bind(ids),
+      env.DB.prepare("INSERT INTO delivery_rules (id, offer_id, pos, label) SELECT value, value, 0, value FROM json_each(?)").bind(ids),
+    ]);
+    const home = await get<HomePage>("/home");
+    expect(home.status).toBe(200);
+    expect(home.data.shops).toHaveLength(60);
+    for (const shop of home.data.shops) expect(shop.ways).toEqual({ pickups: 1, areas: [shop.slug], post: false });
   });
 });
 
@@ -4800,6 +4882,43 @@ describe("T28 · stores keep taking orders", () => {
     expect((await Promise.all([millet(at), millet(at)])).map(said).sort()).toEqual(["409 perbuyer", "ok"]);
     expect((await sheets(at)).orders).toHaveLength(3);
     await stockAgrees(at);
+  });
+});
+
+describe("T31 – owner shop changes", () => {
+  const save = (body: unknown) => post("/admin/shops", body, { session: SESSION.owner });
+  async function paused() {
+    const slug = "guard-" + makeCode(rand, 8, true);
+    const members = ["fixture-a@example.com", "fixture-b@example.com"];
+    expect(said(await save({ slug, name: "样例店", status: "paused", demo: true, kind: "farm", contact: "样例", members }))).toBe("ok");
+    return slug;
+  }
+
+  it("renames a paused demo shop without changing access or other fields", async () => {
+    const slug = await paused();
+    expect(said(await save({ action: "update", slug, name: "新样例店" }))).toBe("ok");
+    const shop = await env.DB.prepare("SELECT id, name, status, demo, category, contact FROM shops WHERE slug = ?").bind(slug).first<{ id: string }>();
+    expect(shop).toMatchObject({ name: "新样例店", status: "paused", demo: 1, category: "farm", contact: "样例" });
+    expect((await membersOf(env.DB, shop!.id, 10)).sort()).toEqual(["fixture-a@example.com", "fixture-b@example.com"]);
+  });
+
+  it("refuses to create over an existing slug", async () => {
+    const slug = await paused();
+    expect((await save({ slug, name: "冲突", members: ["fixture-c@example.com"] })).status).toBe(409);
+  });
+
+  it("only changes access on explicit instructions and never creates on update", async () => {
+    const slug = await paused();
+    const action = "update";
+    expect((await save({ action, slug: "absent-" + makeCode(rand, 8, true), name: "样例" })).status).toBe(404);
+    expect((await save({ action, slug, status: null })).status).toBe(400);
+    expect((await save({ action, slug, demo: "false" })).status).toBe(400);
+    expect((await save({ action, slug, members: [] })).status).toBe(400);
+    expect((await save({ action, slug, status: "live", demo: false })).status).toBe(200);
+    expect((await save({ action, slug, members: ["fixture-c@example.com"] })).status).toBe(200);
+    const shop = await env.DB.prepare("SELECT id, status, demo FROM shops WHERE slug = ?").bind(slug).first<{ id: string }>();
+    expect(shop).toMatchObject({ status: "live", demo: 0 });
+    expect(await membersOf(env.DB, shop!.id, 10)).toEqual(["fixture-c@example.com"]);
   });
 });
 

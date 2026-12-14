@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   amountOn, matchNotices, nameAlike, readNotices, NOTICES_MAX, PASTE_MAX,
   type Notice, type OpenOrder,
@@ -97,15 +97,15 @@ const orders: OpenOrder[] = [
 ];
 
 const payments: Notice[] = [
-  { amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
+  { deposited: true, amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
   { amount: 4000, name: "DAVID CHEN", codes: ["P3N8WD"], memo: "", ref: "" },
   { amount: null, name: "", codes: ["9X3E5R"], memo: "", ref: "" },
   { amount: 14850, name: "Sarah Jenkins", codes: [], memo: "", ref: "" },
   { amount: 2000, name: "TOM LEE", codes: [], memo: "", ref: "" },
   { amount: 6000, name: "WEN", codes: ["D5F9GH"], memo: "", ref: "" },
   { amount: 3000, name: "", codes: ["E3S7MN"], memo: "", ref: "" },
-  { amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
-  { amount: 4000, name: "MIA", codes: ["F2A6PQ", "G9C3RS"], memo: "", ref: "" },
+  { deposited: true, amount: 4500, name: "HANNAH MERCER", codes: ["K7M2QX"], memo: "", ref: "" },
+  { deposited: true, amount: 4000, name: "MIA", codes: ["F2A6PQ", "G9C3RS"], memo: "", ref: "" },
   { amount: 132050, name: "", codes: [], memo: "", ref: "" },
   { amount: 9999, name: "X", codes: [], memo: "", ref: "" },
   { amount: null, name: "MARCUS VANCE", codes: [], memo: "", ref: "" },
@@ -283,7 +283,7 @@ Interac e-Transfer <notify@payments.interac.ca>
 3:05 PM (2 hours ago)
 to me
 Hi STEVE,
-WANG LI sent you $45.00 (CAD).
+WANG LI sent you $45.00 (CAD). Funds deposited automatically.
 Message: P3N8WD
 Reference Number: CA1MPq9Rt8Wz`;
 
@@ -331,7 +331,7 @@ it.each(["paid", "cancelled"] as const)("requires review alongside a %s order", 
 });
 
 it("requires review alongside a claimed order and still claims the other order", () => {
-  const rows = readNotices("$45.00 P3N8WD\n" + mixed + "\n$45 9X3E5R", known);
+  const rows = readNotices("E-TRANSFER RECEIVED $45.00 P3N8WD\nE-TRANSFER RECEIVED " + mixed + "\n$45 9X3E5R", known);
   expect(matchNotices(rows, [unpaid, second])).toMatchObject([
     { kind: "sure" }, { kind: "twice" }, review, { kind: "twice" },
   ]);
@@ -349,4 +349,79 @@ it.each(["Bob sent you $45", "Alice sent you $80"])("splits on a single conflict
 
 it("starts another email after the payment sentence and its body", () => {
   expect(readNotices("Alice sent you $45\nMessage: P3N8WD\nHi Steve,\n$45", known)).toHaveLength(2);
+});
+
+describe("T31 – only settled incoming payments", () => {
+  const unpaid: OpenOrder = { code: "P3N8WD", name: "Fixture A", due: 4500, state: "unpaid" };
+  const second = { ...unpaid, code: "9X3E5R" };
+  const known = new Set([unpaid.code, second.code]);
+  const matches = (line: string) => matchNotices(readNotices(line, known), [unpaid]);
+  it.each([
+    "TD E-TRANSFER SENT", "RBC INTERAC E-TRANSFER PENDING", "Your funds await!",
+    "CIBC Transfer cancelled", "BMO transfer declined", "Deposit reversed", "Deposit refunded",
+    "Virement Interac envoyé", "Fonds en attente", "Virement annulé", "Virement refusé",
+    "Dépôt contrepassé", "Dépôt remboursé", "转账已转出", "等待收款", "转账已取消",
+    "转账被拒绝", "入账已冲正", "到账后已退款", "Interac", "Virement", "交易",
+    "Register for Autodeposit", "To deposit your money, click here",
+  ])("leaves %s for review", wording => {
+    expect(matches(wording + " $45.00 P3N8WD")).toMatchObject([{ kind: "look" }]);
+  });
+
+  it.each([
+    "INTERAC e-Transfer: Funds deposited!", "TD E-TRANSFER RECEIVED",
+    "e-Transfer - Autodeposit", "INTERAC E-TRANSFER DEPOSIT", "INTERAC E-TRF DEP",
+    "Virement Interac déposé", "Les fonds ont été déposés automatiquement",
+    "电子转账已到账", "转账已存入您的账户",
+  ])("recognises %s", wording => {
+    expect(matches(wording + " $45.00 P3N8WD")).toMatchObject([{ kind: "sure" }]);
+    expect(matches(wording + " $45.00")).toMatchObject([{ kind: "look" }]);
+  });
+
+  it.each(["Debit,Credit", "Débit,Crédit", "支出,收入"])("checks the column in %s", columns => {
+    expect(matches("Date,Description," + columns + "\n2026-01-01,Deposit P3N8WD,45.00,")).toMatchObject([{ kind: "look" }]);
+    expect(matches("Date,Description," + columns + "\n2026-01-01,Interac P3N8WD,,45.00")).toMatchObject([{ kind: "sure" }]);
+  });
+
+  it.each(["Funds deposited!", "Fonds déposés", "转账已到账"])("keeps duplicate and combined payments for %s", wording => {
+    const both = readNotices(wording + " $90.00 P3N8WD 9X3E5R", known);
+    expect(matchNotices(both, [unpaid, second]).map(m => m.kind)).toEqual(["sure", "sure"]);
+    expect(matches(wording + " $45 P3N8WD\n" + wording + " $45 P3N8WD").map(m => m.kind)).toEqual(["sure", "twice"]);
+  });
+
+  it.each([
+    "Funds deposited! Transfer pending", "Fonds déposés puis remboursés", "已到账，后撤回",
+    "The recipient has deposited your transfer", "Funds haven't been deposited", "转账已存入对方账户",
+    "Virement Interac déposé chez le destinataire", "Your funds await!\nFunds deposited!", "Interac $45\nMessage: Funds deposited!", "Transaction Memo: credited",
+  ])("does not trust contradictory text or a memo (%s)", wording => {
+    expect(matches(wording + " $45 P3N8WD")).toMatchObject([{ kind: "look" }]);
+  });
+
+  it("reads the credit cell even when a quoted description and balance contain commas", () => {
+    expect(matches('Description,Withdrawals,Deposits,Balance\n"Interac, P3N8WD",,"45.00","1,234.56"')).toMatchObject([{ kind: "sure" }]);
+  });
+
+  it("does not choose between orders with the same code", () => {
+    const rows = readNotices("Funds deposited! $45 P3N8WD", known);
+    expect(matchNotices(rows, [unpaid, unpaid])).toMatchObject([{ kind: "look" }]);
+  });
+
+  it("only selects the later deposit with the same transfer reference", () => {
+    const pending = "INTERAC e-Transfer: Your funds await! $45 P3N8WD\nReference: FIXTURE123";
+    const paid = "INTERAC e-Transfer: Funds deposited! $45 P3N8WD\nReference: FIXTURE123";
+    expect(matches(pending + "\n" + paid).filter(m => m.kind === "sure").map(m => m.notice)).toEqual([1]);
+  });
+
+  it("separates outgoing and incoming rows within a paste", () => {
+    const rows = readNotices("E-TRANSFER SENT $45 P3N8WD\nINTERAC e-Transfer: Funds deposited! $45 9X3E5R", known);
+    expect(matchNotices(rows, [unpaid, second]).filter(m => m.kind === "sure").map(m => m.code)).toEqual(["9X3E5R"]);
+  });
+
+  it.each(["Message: Transfer cancelled", "Message:\nVirement remboursé", "备注：待收款"])("checks contradicting memo %s", memo => {
+    expect(matches("INTERAC e-Transfer: Funds deposited! $45 P3N8WD\n" + memo)).toMatchObject([{ kind: "look" }]);
+  });
+
+  it("does not tick the remainder of a combined payment after a duplicate", () => {
+    const rows = readNotices("Funds deposited! $45 P3N8WD\nFunds deposited! $90 P3N8WD 9X3E5R", known);
+    expect(matchNotices(rows, [unpaid, second]).map(m => m.kind)).toEqual(["sure", "twice", "look"]);
+  });
 });
