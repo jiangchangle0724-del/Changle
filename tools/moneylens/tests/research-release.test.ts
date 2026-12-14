@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newId } from "../src/core/ids";
-import { SPENDING, RELEASE_EPSILON, researchCsv, shiftMonth, type ResearchRow } from "../src/server/research-schema";
+import { SPENDING, RELEASE_EPSILON, RESEARCH_VERSION, researchCsv, shiftMonth, type ResearchRow } from "../src/server/research-schema";
 import { buildRelease, GROUPINGS, laplace, type RandomBits } from "../src/server/research-release";
-import { deleteResearch, researchReport, storeResearch, updateResearchProfile, pruneResearch } from "../src/server/research";
+import { deleteResearch, researchReport, storeResearch as storeRows, setResearchConsent, updateResearchProfile, pruneResearch } from "../src/server/research";
 import { sqlite } from "./sqlremote";
+const storeResearch:typeof storeRows=(db,id,...rest)=>{setResearchConsent(db,id,RESEARCH_VERSION);return storeRows(db,id,...rest);};
 const NOW=Date.UTC(2026,11,13), MONTH="2026-12", q={dimensions:[],months:3 as const};
 const zero:RandomBits=words=>{words[0]=0x100000;words[1]=0;}; // u=0: zero noise
 const positive:RandomBits=words=>{words[0]=0x180000;words[1]=0;}; // u=1/4: x=b ln 2

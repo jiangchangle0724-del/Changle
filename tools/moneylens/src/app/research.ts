@@ -39,6 +39,7 @@ export async function contributeResearch(store: Store, ask: Ask, now=Date.now())
   try {
     const result=await ask("research");
     if(result?.status!==200 || result.json.ok!==true) return;
+    if(result.json.again===true)return; // A text change never chooses withdrawal or deletes history.
     const {id,since,answers}=result.json;
     if(!isId(id) || typeof since!=="string" || !answers || typeof answers!=="object") { forgetResearch(store);await store.flush();return; }
     const current=monthAt(now), rows=researchMonths(store,since,current);
