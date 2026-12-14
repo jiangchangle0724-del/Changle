@@ -14,7 +14,7 @@ import { expect, test } from "@playwright/test";
 import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { offerDoc } from "../sample.ts";
+import { offerDoc, sampleBook } from "../sample.ts";
 import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
@@ -2191,6 +2191,68 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await startBulk.click();
   await expect(dock).toHaveCount(0);
   await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
+});
+
+test.describe("T43 first sale", () => {
+  test("start a shelf, publish, copy a clean link and preview only as its merchant", async ({ browser }) => {
+    // A private account and shop for this phone. No writes to the shared test database.
+    const page = await phone(browser, { session: "test-session-t43-jam-shop" });
+    await catchCopies(page);
+    const now = Date.now();
+    const book = sampleBook(now);
+    const shop = { ...book.shop, slug: "jam-test", name: "果酱小屋", role: "full", rights: ["goods", "page"], since: now, listed: true, firstAt: null };
+    const offer = { ...book.offer, kind: "store", status: "draft", title: "店里的商品", opensAt: null, orders: 0, fresh: 0, total: 0 };
+    const me = { name: "小莓", email: "jam@example.test", owner: false };
+    await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [{ ...shop, offers: offer.status === "open" ? [offer] : [] }] } }));
+    await page.route("**/api/my/shops/jam-test/store", route => {
+      expect(route.request().method()).toBe("POST");
+      return route.fulfill({ json: { id: offer.id } });
+    });
+    await page.route(`**/api/my/offers/${offer.id}/doc`, route => {
+      const saved = route.request().postDataJSON();
+      if (saved?.open) offer.status = "open";
+      return route.fulfill({ json: { now, shop, offer, items: saved?.items ?? [], points: saved?.points ?? [], rules: [], deals: [], uses: {} } });
+    });
+    const storefront = { shop, offers: [], reviews: { count: 0 }, now, store: { id: offer.id, goods: [{ ...book.items[0], name: "蓝莓酱", left: true, most: 10000 }], points: book.points, rules: [], deals: [], coupons: [] } };
+    await page.context().route("**/api/shops/jam-test", route => route.fulfill({ json: storefront }));
+    await page.goto("/tuan/my");
+    const setup = page.locator(".setup");
+    await expect(setup.getByRole("link", { name: "这次开团" })).toHaveAttribute("href", "/tuan/my/new/jam-test");
+    await expect(setup).toContainText("开店和接单免费，不抽成");
+    await setup.getByRole("button", { name: "平时都卖" }).click();
+    await expect(page.locator(".hero h1")).toHaveText("店里的商品");
+    await expect(page.locator('[name="closes"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "加商品" }).click();
+    await page.locator('[name="item-name"]').fill("蓝莓酱");
+    await page.locator('[name="item-price"]').fill("8");
+    await page.locator(".sheet").getByRole("button", { name: "确定" }).click();
+    await page.locator('[name="point-name"]').fill("果园门口");
+    await page.getByRole("button", { name: "开始接单" }).click();
+    await page.getByRole("button", { name: "复制店铺链接" }).click();
+    expect(await copied(page)).toBe(new URL("/tuan/s/jam-test", page.url()).href);
+    await page.getByRole("link", { name: "用顾客的眼睛看看" }).click();
+    await expect(page.getByText("蓝莓酱")).toBeVisible();
+    await expect(page.getByText("顾客视角预览")).toBeVisible();
+
+    const buyer = await phone(browser, { session: "test-session-t43-other-shop" });
+    await buyer.route("**/api/my", route => route.fulfill({ json: { now, me: { ...me, email: "other@example.test" }, shops: [{ ...shop, slug: "other-test" }] } }));
+    await buyer.route("**/api/shops/jam-test", route => route.fulfill({ json: storefront }));
+    await buyer.goto(page.url());
+    await expect(buyer.getByText("蓝莓酱")).toBeVisible();
+    await expect(buyer.getByText("顾客视角预览")).toHaveCount(0);
+  });
+
+  test("free to open and take orders in both languages", async ({ browser }) => {
+    const page = await phone(browser);
+    await page.goto("/tuan/sell");
+    const money = page.locator(".sell-money");
+    await expect(money).toContainText("开店和接单免费，不抽成");
+    await expect(money).toContainText("不会自动扣款");
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(money).toContainText("Opening a shop and taking orders are free");
+    await expect(money).toContainText("no cut");
+    await expect(money).toContainText("never charge you automatically");
+  });
 });
 
 test.describe("T31 – payment and shop guards", () => {
