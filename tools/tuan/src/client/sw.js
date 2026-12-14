@@ -38,7 +38,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((name) => name !== KEEP && name !== ORDERS).map((name) => caches.delete(name))))
+      .then((names) => Promise.all(names.filter((name) => name.startsWith("tuan-") && name !== KEEP && name !== ORDERS).map((name) => caches.delete(name))))
       .then(() => self.clients.claim()),
   );
 });
