@@ -672,7 +672,7 @@ export const MY_STRINGS = {
   giftNotePlaceholder: { zh: "谢谢支持，下次见！", en: "Thanks for ordering. See you soon!" },
   giftPreview: { zh: "顾客在「我的券」里看到的样子", en: "What buyers see in their coupons" },
   giftSend: { zh: "发给 {n} 位顾客", en: "Send to {n} buyers" },
-  giftSent: { zh: "发好了：{n} 位顾客会在「我的券」里看到。", en: "Sent: {n} buyers will find it in their coupons." },
+  giftSent: { zh: "发好了：{n} 位顾客会在「我的券」里看到。只有开启本店优惠通知的手机会收到推送。", en: "Sent: {n} buyers will find it in their coupons. Only phones opted into your shop's offers get a notification." },
   giftNone: { zh: "这些顾客里还没有人", en: "No buyers here yet" },
   giftDone: { zh: "已发出", en: "Sent" },
   giftErr: { zh: "券没设好：要减一些钱；写了满多少，要比减的多。", en: "Check the coupon: it takes something off, and its minimum is more than that." },

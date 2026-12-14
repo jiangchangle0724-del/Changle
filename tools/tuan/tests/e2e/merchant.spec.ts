@@ -2193,6 +2193,39 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await expect(page.locator(".order-pick input:checked")).toHaveCount(0);
 });
 
+test.describe("T38 shop offers", () => {
+  test("a failed withdrawal stays on and can be retried", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("tuan.orders", JSON.stringify([{ code: "ENZHWY", tail: "0138" }]));
+      const sub = { options: { applicationServerKey: new Uint8Array([1]).buffer }, toJSON: () => ({ endpoint: "https://push.test/t38", keys: { auth: "a", p256dh: "b" } }) };
+      const registration = { pushManager: { getSubscription: async () => sub } };
+      Object.defineProperty(navigator, "userAgent", { value: "Test Android" });
+      Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve(registration), getRegistration: async () => registration, register: async () => registration } });
+      Object.defineProperty(window, "Notification", { value: { permission: "granted", requestPermission: async () => "granted" } });
+      Object.defineProperty(window, "PushManager", { value: {} });
+    });
+    await page.route("**/api/orders/mine", route => route.fulfill({ json: { stamps: [], gifts: [], orders: [{ code: "ENZHWY", shop: { slug: "t38", name: "测试米铺" }, title: "测试", status: "confirmed", how: "pickup", due: 100, pieces: 1, createdAt: Date.now() }] } }));
+    await page.route("**/api/push", route => route.fulfill({ json: { key: "AQ" } }));
+    let tries = 0;
+    await page.route("**/api/orders/ENZHWY/promo", route => {
+      const action = route.request().postDataJSON().do;
+      if (action === "off" && ++tries === 1) return route.abort();
+      return route.fulfill({ json: { on: action === "on" } });
+    });
+    await page.goto("/tuan/me");
+    const toggle = page.getByRole("button", { name: "这家店的优惠" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(page.getByText("还没取消成功，再试一次")).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(tries).toBe(2);
+  });
+});
+
 test.describe("T31 – payment and shop guards", () => {
   test("only a settled transfer starts checked", async ({ browser, request }) => {
     const { id, slug } = await start(request);

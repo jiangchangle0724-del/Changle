@@ -1,3 +1,4 @@
+import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import type { GrowthPage } from "../api";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
@@ -596,6 +597,17 @@ export async function addIssue(db: D1Database, order: Order, shopId: string, iss
   return done.meta.changes === 1;
 }
 
+export async function noteIssuePhoto(db: D1Database, code: string, id: string, now: number): Promise<void> {
+  await db.prepare("INSERT INTO issue_uploads (order_code, photo_id, created_at) VALUES (?, ?, ?)").bind(code, id, now).run();
+}
+
+export async function sentForIssue(db: D1Database, code: string, ids: readonly string[]): Promise<boolean> {
+  if (!ids.length) return true;
+  const count = await db.prepare(`SELECT COUNT(*) AS n FROM issue_uploads WHERE order_code = ? AND photo_id IN (${ids.map(() => "?").join(", ")})`)
+    .bind(code, ...ids).first<number>("n");
+  return count === ids.length;
+}
+
 /** An order's problem with what its shop answered, or null when it has none. */
 export async function orderIssue(db: D1Database, code: string): Promise<Issue | null> {
   const row = await db.prepare("SELECT * FROM issues WHERE order_code = ?").bind(code).first<Row>();
@@ -763,13 +775,26 @@ export async function markGiftsTold(db: D1Database, ids: readonly string[], now:
   await db.prepare(`UPDATE gifts SET told = ? WHERE id IN (${ids.map(() => "?").join(", ")})`).bind(now, ...ids).run();
 }
 
-/** A number's orders at a shop (the latest first): what its phones asked to hear of. */
-export async function ordersOfNumber(db: D1Database, shopId: string, phoneKey: string, limit: number): Promise<string[]> {
-  const { results } = await db
-    .prepare("SELECT o.code FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.phone_key = ? ORDER BY o.created_at DESC LIMIT ?")
-    .bind(shopId, phoneKey, limit)
-    .all<Row>();
-  return results.map((r) => text(r.code));
+/** This phone's explicit choice, scoped to the shop and buyer number proved by the order. */
+export async function promoChoice(db: D1Database, shop: string, phone: string, sub: PushSub, lang: PushLang, action: "on" | "off" | "check", now: number): Promise<boolean> {
+  const active = "shop_id = ? AND phone_key = ? AND endpoint = ? AND withdrawn_at IS NULL";
+  if (action === "check") return !!(await db.prepare(`SELECT 1 FROM promo_consent WHERE ${active}`).bind(shop, phone, sub.endpoint).first());
+  if (action === "off") {
+    await db.prepare(`UPDATE promo_consent SET withdrawn_at = ?, auth = '', p256dh = '' WHERE ${active}`).bind(now, shop, phone, sub.endpoint).run();
+    return false;
+  }
+  await db.prepare(`INSERT INTO promo_consent (shop_id, phone_key, endpoint, p256dh, auth, lang, purpose, version, granted_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'shop-offers', 1, ?)
+    ON CONFLICT(shop_id, phone_key, endpoint) WHERE withdrawn_at IS NULL DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth, lang=excluded.lang`)
+    .bind(shop, phone, sub.endpoint, sub.p256dh, sub.auth, lang, now).run();
+  return true;
+}
+
+export async function promoPhones(db: D1Database, shop: string, phone: string) {
+  const { results } = await db.prepare(`SELECT shop_id AS ref, endpoint, p256dh, auth, lang FROM promo_consent
+    WHERE shop_id = ? AND phone_key = ? AND withdrawn_at IS NULL AND purpose = 'shop-offers' AND version = 1 ORDER BY granted_at DESC LIMIT ?`)
+    .bind(shop, phone, SUBS_PER_ORDER).all<PushSub & { ref: string; lang: PushLang }>();
+  return results;
 }
 
 /** 拼单: the order a link's public name belongs to, standing, in this group buy; or null. */

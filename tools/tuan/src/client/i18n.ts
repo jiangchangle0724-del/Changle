@@ -20,6 +20,8 @@ const STRINGS = {
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
   privacyCount: { zh: "我们统计页面浏览、搜索词和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, search terms and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop. We also record random device and session IDs, city, language and how you arrived." },
   privacyOrders: { zh: "疑似含个人信息的搜索只计次数和结果数，不保留搜索词，也不写入地址栏或最近搜索，不发给 Claude。其他搜索词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单会另行保留你填写的内容，方便店家交货。", en: "For searches that look personal, we count searches and results but omit the words from statistics, the address bar and recent searches. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders separately keep what you enter so the shop can deliver." },
+  privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
+  privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
   privacyKeep: { zh: "统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep analytics on our own server for 180 days. We never share these records with others or sell any information." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
@@ -599,6 +601,10 @@ const STRINGS = {
   meNotifyLine: { zh: "订单有变化时，手机锁着也通知你", en: "Hear when an order moves, phone locked or not" },
   pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。", en: "Done: you'll hear of new orders, even with the phone locked." },
   pushOnOpens: { zh: "好了：一开团就通知你，手机锁着也会。", en: "Done: you'll hear the moment it opens, even with the phone locked." },
+  promoLabel: { zh: "这家店的优惠", en: "This shop's offers" },
+  promoRetry: { zh: "（重试查询）", en: " (retry status)" },
+  pushOnPromo: { zh: "已开启这家店的优惠通知。", en: "This shop's offer alerts are on." },
+  pushOffFailed: { zh: "还没取消成功，再试一次", en: "Not turned off yet. Try again" },
   pushOffSaid: { zh: "不再通知了。", en: "Notifications off." },
   pushDenied: { zh: "通知被关掉了：在手机的设置里给这个网站（或温村好物）打开通知。", en: "Notifications are blocked: allow them for this site (or Van Finds) in your phone's settings." },
   pushInstall: { zh: "先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。", en: "Put Van Finds on your home screen first (Me shows how), then you can get notifications." },
@@ -647,6 +653,7 @@ const STRINGS = {
 } as const;
 
 export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS;
+export const orderPrivacy: readonly Key[] = ["privacyOrders", "privacyPhotos", "privacyPromo"];
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so does the 开店 page (src/client/i18n-sell.ts). */

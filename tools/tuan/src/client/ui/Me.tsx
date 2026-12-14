@@ -102,6 +102,13 @@ export function Me() {
   // 集点卡: the cards with coupons to use first; a shop this phone ordered from with two numbers shows which is which
   const cardsShown = [...stamps].sort((a, b) => b.rewards - a.rewards);
   const twice = (slug: string) => stamps.filter((card) => card.shop.slug === slug).length > 1;
+  const promos = new Map<string, { code: string; tail: string; name: string }>();
+  for (const { shop, code } of cards ?? []) {
+    const tail = mine.find(one => one.code === code)?.tail;
+    if (!tail) continue;
+    const key = shop.slug + ":" + tail;
+    if (!promos.has(key)) promos.set(key, { code, tail, name: shop.name });
+  }
   const shown = (cards ?? []).filter((card) => filter === "all" || stageOf(card) === filter);
   const reviewed = (cards ?? []).filter((card) => card.stars !== null);
 
@@ -164,6 +171,12 @@ export function Me() {
                 <PushToggle where={{ kind: "mine", orders: (cards ?? []).filter((card) => stageOf(card) === "going").flatMap((card) => mine.filter((one) => one.code === card.code).map(({ code, tail }) => ({ code, tail }))) }} label={t("meNotify")} say={setToast} />
               </div>
             )}
+            {pushCan() !== "no" && [...promos.values()].map(({ code, tail, name }) => (
+              <div key={code} class="me-notify">
+                <p class="me-notify-line">{name} · ••••{tail}</p>
+                <PushToggle where={{ kind: "promo", code, tail }} label={t("promoLabel")} say={setToast} />
+              </div>
+            ))}
             <div class="tabs" role="group" aria-label={t("myOrders")}>
               {(["all", "going", "review"] as const).map((one) => (
                 <button key={one} type="button" class="tab" aria-pressed={filter === one} onClick={() => setFilter(one)}>

@@ -118,7 +118,7 @@ import { describeItem, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
 import type { AiXhs } from "../api";
-import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
+import { copiesOf, photoId, photoKey, issuePhotoKey, serveIssuePhoto, servePhoto } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
@@ -197,6 +197,9 @@ import {
   markReviewsNoticed,
   knownPhotos,
   noteReviewPhoto,
+  noteIssuePhoto,
+  sentForIssue,
+  promoChoice,
   sentForReview,
   setShopListed,
   setShopSummary,
@@ -1041,10 +1044,17 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number, fo
   if (forIssue ? await orderIssue(db, found.order.code) : await orderReview(db, code)) return refuse(forIssue ? "issued" : "reviewed");
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
-  const id = await photoId(copies.large);
+  const id = forIssue ? crypto.randomUUID().replaceAll("-", "") : await photoId(copies.large);
   const gate = `${forIssue ? "iphoto" : "rphoto"}:${found.order.code}`;
   if ((await used(db, gate, now)) >= REVIEW_PHOTOS_PER_ORDER || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
   await bump(db, gate, now);
+  if (forIssue) {
+    await env.PHOTOS.put(issuePhotoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
+    await env.PHOTOS.put(issuePhotoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
+    await noteIssuePhoto(db, found.order.code, id, now);
+    await bump(db, PHOTOS_ALL, now);
+    return json({ id } satisfies Made, 201);
+  }
   if (!(await hasPhoto(db, id))) {
     await env.PHOTOS.put(photoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
     await env.PHOTOS.put(photoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
@@ -1054,6 +1064,37 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number, fo
   await noteReviewPhoto(db, found.order.code, id, now);
   return json({ id } satisfies Made, 201);
 }
+
+async function issuePicture(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, id: string, small: boolean, now: number): Promise<Response> {
+  const db = env.DB;
+  if (!PHOTO_RE.test(id) || !ORDER_RE.test(code)) return refuse("notfound");
+  if (req.headers.has(TAIL_HEADER)) {
+    const found = await findMine(req, db, code, now);
+    if (found instanceof Response) return found;
+  } else {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    const order = await orderByCode(db, code);
+    const book = order && await loadBook(db, order.offerId);
+    if (!book) return refuse("notfound");
+    const member = await memberRole(db, book.shop.id, who.email);
+    if (!member || !can(member.rights, "handle")) return refuse("forbidden");
+  }
+  const issue = await orderIssue(db, code);
+  if (!issue?.photos.includes(id)) return refuse("notfound");
+  return serveIssuePhoto(env, id, small, !(await sentForIssue(db, code, [id])));
+}
+
+async function promoPush(req: Request, env: Env, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env.DB, code, now);
+  if (found instanceof Response) return found;
+  const input = await body(req, PUSH_BODY_MAX);
+  const sub = readSub(input?.sub, testHostOf(env));
+  if (!input || !sub || (input.do !== "on" && input.do !== "off" && input.do !== "check")) return refuse("bad");
+  const on = await promoChoice(env.DB, found.book.shop.id, phoneKey(found.order.phone), sub, readLang(input.lang), input.do, now);
+  return json({ on } satisfies PushState);
+}
+
 /** Pictures one order's review may send in a day: three, and a few more tries. */
 const REVIEW_PHOTOS_PER_ORDER = 10;
 
@@ -1073,7 +1114,7 @@ async function issueMine(req: Request, env: Env, ctx: ExecutionContext | undefin
   const issue = readIssue(input, found.order);
   if (issue === "bad") return refuse("bad");
   // (its pictures: ones its buyer sent from its order's page first)
-  if (!(await sentForReview(db, found.order.code, issue.photos))) return refuse("photo");
+  if (!(await sentForIssue(db, found.order.code, issue.photos))) return refuse("photo");
   if (!(await addIssue(db, found.order, found.book.shop.id, issue, now))) return refuse("issued");
   await stepped(db, found.order.code, "issue", null, now, issue.kind);
   await afterwards(ctx, tellIssue(env, found.book, found.order, issue, now));
@@ -2130,6 +2171,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
     if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
+    if (n === 3 && c === "promo" && post) return promoPush(req, env, b, now);
+    if (get && c === "issue" && d === "photos" && (n === 5 || (n === 6 && parts[5] === "s"))) return issuePicture(req, env, ctx, b, parts[4], n === 6, now);
     if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }
