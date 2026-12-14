@@ -2344,7 +2344,7 @@ async function seeAlso(req: Request, env: Env, url: URL, now: number): Promise<R
   const goods: AlsoPage["goods"] = [];
   const seen = new Set<string>();
   for (const term of terms) {
-    const found = await findGoods(db, [term], term, now, 20);
+    const found = await findGoods(db, [term], term, now, 20, false);
     if (found.length) hits.push(term);
     for (const good of found) {
       if (goods.length === 20) break;

@@ -106,11 +106,10 @@ Return 3 to 6 single-word tags separately without #.`,
   if (typeof answer.title !== "string" || typeof answer.body !== "string" ||
       !Array.isArray(answer.tags) || !answer.tags.every(tag => typeof tag === "string")) throw new Error("claude: invalid post");
 
-  // Reserve the template's address before cutting. xhsText strips even the shop's own domain.
-  const template = draft.body.split("\n").find(line => line.includes(input.address));
-  const address = template && template.split(input.address).every(part => xhsText(part) === part.trim())
-    ? template.trim() : input.address;
-  const lines = answer.body.split(/\r?\n/).filter(line => line.trim() !== address && line.trim() !== input.address);
+  // The post is Chinese whatever the sheet's language, so its address line is too (i18n-my's xhsFind).
+  // Any line of Claude's that holds the address goes: xhsText strips even the shop's own domain.
+  const address = `浏览器打开 ${input.address} 就能下单`;
+  const lines = answer.body.split(/\r?\n/).filter(line => !line.includes(input.address));
   const prose = lines.map(xhsText).join("\n").trim();
   const title = [...xhsText(answer.title)].slice(0, XHS_TITLE_MAX).join("").trimEnd();
   if (!title || !prose) throw new Error("claude: empty post");
