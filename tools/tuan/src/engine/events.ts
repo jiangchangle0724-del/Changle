@@ -12,6 +12,7 @@ export interface NewEvent {
   item?: string;
   q?: string;
   n?: number;
+  helped?: number;
   what?: string;
 }
 
@@ -25,10 +26,15 @@ export function readEvents(input: unknown): NewEvent[] | null {
     if (typeof row.offer === "string" && OFFER_RE.test(row.offer)) event.offer = row.offer;
     if (typeof row.item === "string" && ITEM_RE.test(row.item)) event.item = row.item;
     if (row.kind === "search" && typeof row.q === "string") {
-      if (!looksPersonal(row.q)) event.q = Array.from(row.q.trim()).slice(0, 40).join("");
+      const word = row.q.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+      const short = Array.from(word).slice(0, 40).join("").trim();
+      if (short && !looksPersonal(word) && !looksPersonal(short)) event.q = short;
     }
     if (Number.isSafeInteger(row.n) && row.n >= 0) {
-      if (row.kind === "search") event.n = row.n;
+      if (row.kind === "search") {
+        event.n = row.n;
+        if (Number.isSafeInteger(row.helped) && row.helped >= 0) event.helped = row.helped;
+      }
       if (row.kind === "order") event.n = row.n - row.n % 1000;
     }
     if (row.kind === "share" && ["link", "poster", "xhs"].includes(row.what)) event.what = row.what;

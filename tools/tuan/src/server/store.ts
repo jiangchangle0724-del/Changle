@@ -8,7 +8,7 @@ import type { GrowthPage } from "../api";
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import type { GrowthRows } from "../engine/growth";
-import { vancouverTime } from "../engine/time";
+import { vancouverDay, vancouverTime } from "../engine/time";
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
 import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ReportSource, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
@@ -2294,16 +2294,45 @@ export async function growthRowsOf(db: D1Database, since: number, now: number): 
 }
 
 export async function saveEvents(db: D1Database, at: number, device: string, session: string, lang: string, source: Source, city: string | null, events: NewEvent[]) {
-  // Check the whole batch inside the insert so simultaneous beacons share one limit.
-  await db.prepare(`INSERT INTO events (at, device, session, lang, source, city, kind, page, shop, offer, item, q, n, what)
+  // Both inserts see the same hourly allowance in one transaction. Visits go last.
+  const allowance = "(SELECT count(*) FROM events WHERE device = ? AND at > ?) <= ?";
+  const limit = [device, at - 3_600_000, 300 - events.length];
+  const words = events.filter(e => e.kind === "search" && e.q && e.n != null);
+  const visits = db.prepare(`INSERT INTO events (at, device, session, lang, source, city, kind, page, shop, offer, item, n, helped, what)
     SELECT ?, ?, ?, ?, ?, ?, value->>'kind', value->>'page', value->>'shop', value->>'offer',
-      value->>'item', value->>'q', value->>'n', value->>'what'
-    FROM json_each(?) WHERE (SELECT count(*) FROM events WHERE device = ? AND at > ?) <= ?`)
-    .bind(at, device, session, lang, source, city, JSON.stringify(events), device, at - 3_600_000, 300 - events.length).run();
+      value->>'item', value->>'n', value->>'helped', value->>'what'
+    FROM json_each(?) WHERE ${allowance}`)
+    .bind(at, device, session, lang, source, city, JSON.stringify(events), ...limit);
+  if (!words.length) {
+    await visits.run();
+    return;
+  }
+  await db.batch([
+    db.prepare(`INSERT INTO search_words (day, device, q, n, helped)
+      SELECT ?, ?, value->>'q', value->>'n', coalesce(value->>'helped', 0)
+      FROM json_each(?) WHERE ${allowance}
+      ON CONFLICT(day, device, q) DO UPDATE SET n=excluded.n, helped=excluded.helped`)
+      .bind(vancouverDay(at), device, JSON.stringify(words), ...limit),
+    visits,
+  ]);
 }
 
+const firstSearchDay = (now: number) => vancouverDay(now - 29 * DAY_MS);
+
 export async function expireEvents(db: D1Database, now: number) {
-  await db.prepare("DELETE FROM events WHERE at < ?").bind(now - 180 * 86_400_000).run();
+  await db.batch([
+    db.prepare("DELETE FROM events WHERE at < ?").bind(now - 180 * DAY_MS),
+    db.prepare("DELETE FROM search_words WHERE day < ?").bind(firstSearchDay(now)),
+  ]);
+}
+
+export async function searchCounts(db: D1Database, now: number) {
+  const { results } = await db.prepare(`SELECT q, helped > 0 AS found, count(DISTINCT device) AS devices
+    FROM search_words WHERE day BETWEEN ? AND ? AND n = 0
+    GROUP BY q, found HAVING count(DISTINCT device) >= 5 ORDER BY devices DESC, q`)
+    .bind(firstSearchDay(now), vancouverDay(now)).all<{ q: string; found: number; devices: number }>();
+  const list = (flag: number) => results.filter(row => row.found === flag).map(({ q, devices }) => ({ q, devices }));
+  return { helped: list(1), missing: list(0) };
 }
 
 type Panels = GrowthPage["events"][number];
@@ -2319,19 +2348,18 @@ export async function eventCounts(db: D1Database, periods: { day: string }[], no
         count(DISTINCT CASE WHEN kind='checkout' THEN device END) AS checkouts,
         count(DISTINCT CASE WHEN kind='order' THEN device END) AS orders`),
       range("source, count(DISTINCT device) AS devices, sum(kind='order') AS orders", "GROUP BY source ORDER BY devices DESC, source"),
-      range("q, count(*) AS searches, sum(CASE WHEN n=0 THEN 1 ELSE 0 END) AS misses",
-        "AND kind='search' AND q <> '' GROUP BY q HAVING count(DISTINCT device) >= 5 ORDER BY searches DESC, q LIMIT 20"),
       range("shop, (SELECT s.name FROM shops s WHERE s.slug = events.shop) AS label, sum(kind='view' AND page='shop') AS views, sum(kind='add') AS adds, sum(kind='order') AS orders",
         "AND shop IS NOT NULL GROUP BY shop HAVING views > 0 ORDER BY views DESC, shop LIMIT 10"),
     ];
   }));
+  const searches = await searchCounts(db, now);
   return periods.map((_, i) => {
-    const [counts, sources, searches, shops] = rows.slice(i * 4, i * 4 + 4);
+    const [counts, sources, shops] = rows.slice(i * 3, i * 3 + 3);
     const { views, adds, checkouts, orders } = counts.results[0] as Record<string, number>;
     return {
       funnel: [views, adds, checkouts, orders].map(Number),
       sources: sources.results as Panels["sources"],
-      searches: searches.results as Panels["searches"],
+      searches: i === periods.length - 1 ? searches : undefined,
       shops: shops.results as Panels["shops"],
     };
   });

@@ -3488,6 +3488,27 @@ describe("pictures of the goods", () => {
   });
 });
 
+describe("T32 search beacon", () => {
+  it("saves both counts without words in visits", async ({ onTestFinished }) => {
+    const device = "d_mintmintmintmint";
+    onTestFinished(async () => {
+      await env.DB.batch(["events", "search_words"].map(table =>
+        env.DB.prepare(`DELETE FROM ${table} WHERE device=?`).bind(device)));
+    });
+    const events = ["云朵面", "mist@example.invalid"].map(q => ({ kind: "search", page: "home", q, n: 1, helped: 4 }));
+    const req = new Request("https://changle.ca/tuan/api/e", {
+      method: "POST", headers: { "content-type": "application/json", "user-agent": "Safari", "cf-connecting-ip": network },
+      body: JSON.stringify({ device, session: "s_mintmintmintmint", source: "home", lang: "zh", events }),
+    });
+    expect((await worker.fetch(req, env)).status).toBe(204);
+    const visits = (await env.DB.prepare("SELECT * FROM events WHERE device=?").bind(device).all()).results;
+    expect(visits).toHaveLength(2);
+    for (const row of visits) expect(row).toMatchObject({ q: null, n: 1, helped: 4 });
+    expect((await env.DB.prepare("SELECT q, n, helped FROM search_words WHERE device=?").bind(device).all()).results)
+      .toEqual([{ q: "云朵面", n: 1, helped: 4 }]);
+  });
+});
+
 describe("the daily counts", () => {
   it("forget days nobody needs any more", async () => {
     const now = Date.now();
@@ -4491,7 +4512,7 @@ describe("站长 · 增长", () => {
     expect(data.events.at(-1)).toEqual({
       funnel: [1, 1, 1, 1],
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
-      searches: [],
+      searches: { helped: [], missing: [] },
       shops: [{ shop: "tea", label: null, views: 1, adds: 1, orders: 1 }],
     });
     expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);
@@ -4960,7 +4981,7 @@ describe("T30 lock screens", () => {
 
 describe("T30 growth searches", () => {
   it("requires five distinct devices and keeps private searches without words", async () => {
-    const searches = async () => (await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner })).data.events.at(-1)!.searches;
+    const searches = async () => (await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner })).data.events.at(-1)!.searches!.missing;
     for (const suffix of "aabcde") {
       const device = "d_abcdefghijklmno" + suffix;
       const events = ["BUTTER", "V6B 1A1"].map(q => ({ kind: "search", page: "home", q, n: 0 }));
@@ -4971,8 +4992,8 @@ describe("T30 growth searches", () => {
       expect((await worker.fetch(req, env)).status).toBe(204);
       if (suffix === "d") expect.soft(await searches()).toEqual([]);
     }
-    expect.soft(await searches()).toEqual([{ q: "BUTTER", searches: 6, misses: 6 }]);
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE kind='search' AND q IS NULL").first("n")).toBe(6);
+    expect.soft(await searches()).toEqual([{ q: "butter", devices: 5 }]);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE kind='search' AND device GLOB 'd_abcdefghijklmno[a-e]' AND q IS NULL").first("n")).toBe(12);
   });
 });
 
