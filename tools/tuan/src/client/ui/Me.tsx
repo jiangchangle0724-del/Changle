@@ -102,6 +102,13 @@ export function Me() {
   // 集点卡: the cards with coupons to use first; a shop this phone ordered from with two numbers shows which is which
   const cardsShown = [...stamps].sort((a, b) => b.rewards - a.rewards);
   const twice = (slug: string) => stamps.filter((card) => card.shop.slug === slug).length > 1;
+  const promos = new Map<string, { code: string; tail: string; name: string }>();
+  for (const { shop, code } of cards ?? []) {
+    const tail = mine.find(one => one.code === code)?.tail;
+    if (!tail) continue;
+    const key = shop.slug + ":" + tail;
+    if (!promos.has(key)) promos.set(key, { code, tail, name: shop.name });
+  }
   const shown = (cards ?? []).filter((card) => filter === "all" || stageOf(card) === filter);
   const reviewed = (cards ?? []).filter((card) => card.stars !== null);
 
@@ -202,6 +209,18 @@ export function Me() {
           </>
         )}
       </section>
+
+      {pushCan() !== "no" && promos.size > 0 && (
+        <section class="home-block" aria-labelledby="me-promos">
+          <h2 class="home-title" id="me-promos">{t("promoTitle")}</h2>
+          {[...promos.values()].map(({ code, tail, name }) => (
+            <div key={code} class="me-notify" role="group" aria-label={`${name} · ••••${tail}`}>
+              <p class="me-notify-line">{name} · ••••{tail}</p>
+              <PushToggle where={{ kind: "promo", code, tail }} label={t("promoLabel")} say={setToast} />
+            </div>
+          ))}
+        </section>
+      )}
 
       {cardsShown.length > 0 && (
         <section class="home-block" aria-labelledby="me-stamps">

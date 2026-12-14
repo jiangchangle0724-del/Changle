@@ -10,7 +10,7 @@
 // the subscription and the permission. An iPhone can be told only once the app is on its home
 // screen (iOS 16.4 and later): there, a tap says so instead. WeChat can't.
 import { useEffect, useState } from "preact/hooks";
-import type { PushInput } from "../../api";
+import { TAIL_HEADER, type PushInput, type PushState } from "../../api";
 import { BASE } from "../../base";
 import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setMyPush, setOpensPush, setOrderPush, setShopsPush } from "../api";
 import { getLang, inWeChat, t } from "../i18n";
@@ -18,7 +18,21 @@ import { IconBell } from "./common";
 import { onHomeScreen, onIPhone } from "./install";
 
 type Kept = { offerId: string; itemId: string };
-export type PushWhere = { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
+type Promo = { kind: "promo"; code: string; tail: string };
+
+async function promo(where: Promo, input: PushInput, action: PushInput["do"] | "check" = input.do): Promise<PushState> {
+  const res = await fetch(`${BASE}/api/orders/${where.code}/promo`, {
+    method: "POST",
+    headers: { "content-type": "application/json", [TAIL_HEADER]: where.tail },
+    body: JSON.stringify({ ...input, do: action }),
+  });
+  if (!res.ok) throw new Error("promo");
+  const state: PushState = await res.json();
+  if (typeof state.on !== "boolean" || (action !== "check" && state.on !== (action === "on"))) throw new Error("promo");
+  return state;
+}
+
+export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
 
 /** This phone: can be told; can once the app is on its home screen; can't (WeChat, a browser without push). */
 export function pushCan(): "yes" | "install" | "no" {
@@ -27,7 +41,7 @@ export function pushCan(): "yes" | "install" | "no" {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window ? "yes" : "no";
 }
 
-const asked = (where: PushWhere): boolean => {
+const asked = (where: Exclude<PushWhere, Promo>): boolean => {
   const kept = pushedHere();
   if (where.kind === "shops" || where.kind === "shop") return kept.shops;
   if (where.kind === "opens") return kept.opens.includes(where.offerId);
@@ -51,6 +65,11 @@ const subscription = async (): Promise<PushSubscription | null> => (await naviga
 
 /** Told of it now, as far as this phone knows. */
 async function onHere(where: PushWhere): Promise<boolean> {
+  if (where.kind === "promo") {
+    if (pushCan() !== "yes" || Notification.permission !== "granted") return false;
+    const sub = await subscription();
+    return sub ? (await promo(where, inputOf(sub, false), "check")).on : false;
+  }
   if (!asked(where) || pushCan() !== "yes" || Notification.permission !== "granted") return false;
   return (await subscription().catch(() => null)) !== null;
 }
@@ -65,6 +84,7 @@ function inputOf(sub: PushSubscription, on: boolean): PushInput {
   return { do: on ? "on" : "off", sub: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } }, lang: getLang() };
 }
 function tell(where: PushWhere, input: PushInput) {
+  if (where.kind === "promo") return promo(where, input);
   if (where.kind === "merchant") return setMyPush(input);
   if (where.kind === "mine") return setMinePush({ ...input, orders: where.orders });
   if (where.kind === "goods") return setGoodsPush({ ...input, goods: where.goods });
@@ -115,12 +135,18 @@ async function subscribe(where: PushWhere): Promise<void> {
   const told = await tell(where, inputOf(sub, true));
   // (开团提醒: a group buy that opened meanwhile kept nothing, and says so)
   const kept = where.kind !== "opens" || told.on;
-  note(where, kept);
+  if (where.kind !== "promo") note(where, kept);
   if (!kept) throw new Error("opened");
 }
 
 /** Off: the Worker told (the subscription stays: this phone may be told of other things). */
 async function turnOff(where: PushWhere): Promise<void> {
+  if (where.kind === "promo") {
+    const sub = await subscription();
+    if (!sub) throw new Error("subscription");
+    await tell(where, inputOf(sub, false));
+    return;
+  }
   note(where, false);
   const sub = await subscription().catch(() => null);
   if (sub) await tell(where, inputOf(sub, false)).catch(() => undefined);
@@ -129,8 +155,9 @@ async function turnOff(where: PushWhere): Promise<void> {
 /** The bell to turn it on or off, as a chip (pressed: on). `say`: the page's toast. */
 export function PushToggle({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) {
   const [on, setOn] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const key = where.kind === "order" ? where.code : where.kind === "mine" ? `mine:${where.orders.length}` : where.kind === "goods" ? `goods:${where.goods.length}` : where.kind === "good" ? `good:${where.itemId}` : where.kind === "shops" ? `shops:${where.shops.length}` : where.kind === "shop" ? `shop:${where.slug}` : where.kind === "opens" ? `opens:${where.offerId}` : where.kind;
+  const [busy, setBusy] = useState(where.kind === "promo");
+  const [unknown, setUnknown] = useState(false);
+  const key = where.kind === "promo" ? `promo:${where.code}` : where.kind === "order" ? where.code : where.kind === "mine" ? `mine:${where.orders.length}` : where.kind === "goods" ? `goods:${where.goods.length}` : where.kind === "good" ? `good:${where.itemId}` : where.kind === "shops" ? `shops:${where.shops.length}` : where.kind === "shop" ? `shop:${where.slug}` : where.kind === "opens" ? `opens:${where.offerId}` : where.kind;
   useEffect(() => {
     let gone = false;
     void (async () => {
@@ -138,8 +165,16 @@ export function PushToggle({ where, label, say }: { where: PushWhere; label: str
       // all of this phone's orders asked for (我的): one that isn't yet is now, without asking (the phone said yes before), unless it was turned off by itself
       const kept = pushedHere();
       if (!yes && where.kind === "order" && kept.all && !kept.off.includes(where.code) && pushCan() === "yes" && Notification.permission === "granted") yes = await subscribe(where).then(() => true, () => false);
-      if (!gone) setOn(yes);
-    })();
+      if (!gone) {
+        setOn(yes);
+        setBusy(false);
+      }
+    })().catch(() => {
+      if (!gone) {
+        setUnknown(true);
+        setBusy(false);
+      }
+    });
     return () => void (gone = true);
   }, [key]);
   const can = pushCan();
@@ -153,20 +188,32 @@ export function PushToggle({ where, label, say }: { where: PushWhere; label: str
       onClick={async () => {
         if (can === "install") return say(t("pushInstall"));
         setBusy(true);
-        if (on) {
-          await turnOff(where);
+        if (unknown) {
+          try {
+            setOn(await onHere(where));
+            setUnknown(false);
+          } catch {
+            say(t("netDown"));
+          }
+        } else if (on) {
+          try {
+            await turnOff(where);
+          } catch {
+            setBusy(false);
+            return say(t("pushOffFailed"));
+          }
           setOn(false);
           say(t("pushOffSaid"));
         } else {
           const got = await turnOn(where);
           setOn(got === "on");
-          say(t(got === "on" ? (where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
+          say(t(got === "on" ? (where.kind === "promo" ? "pushOnPromo" : where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
         }
         setBusy(false);
       }}
     >
       <IconBell />
-      {label}
+      {label}{unknown && t("promoRetry")}
     </button>
   );
 }
