@@ -121,7 +121,7 @@ function sender(line: string): string {
 // A negative status anywhere in a notice overrides a positive subject or column.
 const outgoing = /\b(?:sent(?!\s+(?:you\b|from\s*:))|withdrawal|outgoing|recipient|destinataire|d[ée]bit|retrait|envoi|envoy[ée])|转出|汇出|支出|扣款|借记|已发送|付款给|对方账户|收款方/iu;
 const pendingOrReturned = /\b(?:pending|await|waiting|cancel|declin|reject|revers|refund|return|expir|fail|not\b|\w+n't\b|never|will\b|accept|request|attente|annul|refus|rejet|contrepass|rembours|retourn|pas\b|sera\b|accepter)|待|未|取消|拒绝|退回|退款|退还|冲正|撤销|撤回|失败|过期|将于/iu;
-const settled = /\b(?:deposited|credited|e-?transfer\s+(?:received|rcvd|recd)|virement interac\s+(?:re[cç]u|d[ée]pos[ée])|fonds (?:ont [ée]t[ée] )?(?:d[ée]pos[ée]s|cr[ée]dit[ée]s))(?=$|[^\p{L}])|已(?:经)?(?:到账|入账|存入)|到账成功|入账成功/iu;
+const settled = /\b(?:deposited|credited|e-?transfer\s+(?:received|rcvd|recd)|e-?transfer\s*-\s*auto-?deposit|(?:interac\s+)?e-?(?:transfer|trf)\s+dep(?:osit)?(?!\s+(?:is|was|will|pending|request))|virement interac\s+(?:re[cç]u|d[ée]pos[ée])|fonds (?:ont [ée]t[ée] )?(?:d[ée]pos[ée]s|cr[ée]dit[ée]s))(?=$|[^\p{L}])|已(?:经)?(?:到账|入账|存入)|到账成功|入账成功/iu;
 
 function unsettled(line: string): boolean {
   const wording = line.replace(/vous a envoy[ée]|please do not reply/gi, "");

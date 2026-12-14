@@ -362,12 +362,14 @@ describe("T31 – only settled incoming payments", () => {
     "Virement Interac envoyé", "Fonds en attente", "Virement annulé", "Virement refusé",
     "Dépôt contrepassé", "Dépôt remboursé", "转账已转出", "等待收款", "转账已取消",
     "转账被拒绝", "入账已冲正", "到账后已退款", "Interac", "Virement", "交易",
+    "Register for Autodeposit", "To deposit your money, click here",
   ])("leaves %s for review", wording => {
     expect(matches(wording + " $45.00 P3N8WD")).toMatchObject([{ kind: "look" }]);
   });
 
   it.each([
     "INTERAC e-Transfer: Funds deposited!", "TD E-TRANSFER RECEIVED",
+    "e-Transfer - Autodeposit", "INTERAC E-TRANSFER DEPOSIT", "INTERAC E-TRF DEP",
     "Virement Interac déposé", "Les fonds ont été déposés automatiquement",
     "电子转账已到账", "转账已存入您的账户",
   ])("recognises %s", wording => {

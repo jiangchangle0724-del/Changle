@@ -34,7 +34,7 @@ import { STEP_KINDS, STEP_NOTE_MAX, STEPS_MAX, type Step, type StepKind } from "
 import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
-import type { Before, Taken } from "../engine/order";
+import { ORDERS_PER_PHONE, type Before, type OrderLimits, type Taken } from "../engine/order";
 import { NO_PAY, readPayWays } from "../engine/pay";
 import { readPermitKinds } from "../engine/permits";
 import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
@@ -353,18 +353,19 @@ export async function rosterOf(db: D1Database, offerId: string): Promise<RosterE
   return rows.results.map((r) => ({ seq: num(r.seq), name: text(r.name), pieces: num(r.pieces) }));
 }
 
-/**
- * What one phone number already has standing in a group buy, leaving out one order (the one being
- * changed); and how many orders the group buy has ever taken. (No phone number: nothing standing.)
- */
-export async function before(db: D1Database, offerId: string, phoneKey: string | null, except: string | null, dealCode: string | null = null, stampProof: string | null = null, gift: { id: string; now: number } | null = null): Promise<{ had: Before; ever: number; stamp: StampGuard | null }> {
+// Keep the preflight and the conditional writes on exactly the same set of orders.
+const standing = (limits: OrderLimits) => limits.outstandingOnly ? " AND o.picked_at IS NULL" : "";
+const inPeriod = (from: string, until: string) => `(${from} IS NULL OR (o.created_at >= ${from} AND o.created_at < ${until}))`;
+
+/** Counts for this phone, excluding the order being edited. Coupons and slots span all days. */
+export async function before(db: D1Database, offerId: string, limits: OrderLimits, phoneKey: string | null, except: string | null, dealCode: string | null = null, stampProof: string | null = null, gift: { id: string; now: number } | null = null): Promise<{ had: Before; ever: number; stamp: StampGuard | null }> {
   const [count, items, last, code, slots, kept, card, sent] = await db.batch<Row>([
-    db.prepare("SELECT COUNT(*) AS n FROM orders WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3").bind(offerId, phoneKey ?? "", except ?? ""),
+    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3 ${standing(limits)}`).bind(offerId, phoneKey ?? "", except ?? ""),
     db
       .prepare(
-        "SELECT oi.item_id, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.code = oi.order_code WHERE o.offer_id = ?1 AND o.phone_key = ?2 AND o.status != 'cancelled' AND o.code != ?3 GROUP BY oi.item_id",
+        `SELECT oi.item_id, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.code = oi.order_code WHERE o.offer_id = ?1 AND o.phone_key = ?2 AND o.status != 'cancelled' AND o.code != ?3 AND ${inPeriod("?4", "?5")} GROUP BY oi.item_id`,
       )
-      .bind(offerId, phoneKey ?? "", except ?? ""),
+      .bind(offerId, phoneKey ?? "", except ?? "", limits.day?.from ?? null, limits.day?.until ?? null),
     db.prepare("SELECT COALESCE(MAX(seq), 0) AS ever FROM orders WHERE offer_id = ?").bind(offerId),
     // (the code being typed: the orders that stand with it, and this number's among them)
     db
@@ -817,6 +818,19 @@ const AS_READ = asRead();
 const roomAt = (slot: string, cap: string) =>
   `(${slot} IS NULL OR ${cap} = 0 OR (SELECT COUNT(*) FROM orders o2 WHERE o2.offer_id = (SELECT offer_id FROM orders WHERE code = ?1) AND o2.slot_at = ${slot} AND o2.status != 'cancelled' AND o2.code != ?1) < ${cap})`;
 
+// Check the new lines against other orders inside the batch, even if two requests
+// both passed before(). A replacement's old lines never count against itself.
+const withinLimits = (offer: string, phone: string, lines: string, from: string, until: string, limits: OrderLimits, except?: string) => {
+  const mine = `o.offer_id = ${offer} AND o.phone_key = ${phone} AND o.status != 'cancelled'${except ? ` AND o.code != ${except}` : ""}`;
+  return `(SELECT COUNT(*) FROM orders o WHERE ${mine}${standing(limits)}) < ${ORDERS_PER_PHONE}
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(${lines}) j JOIN items i ON i.id = json_extract(j.value, '$.itemId')
+      WHERE i.per_buyer IS NOT NULL AND json_extract(j.value, '$.qty') + (
+        SELECT COALESCE(SUM(oi.qty), 0) FROM orders o JOIN order_items oi ON oi.order_code = o.code
+        WHERE ${mine} AND oi.item_id = i.id AND ${inPeriod(from, until)}
+      ) > i.per_buyer)`;
+};
+
 /**
  * A transaction the tables themselves turned down (more than is left, the same order twice, a code
  * already taken): false, and nothing of it is kept. Anything else that goes wrong is an error.
@@ -831,21 +845,22 @@ function refusedByTable(e: unknown): false {
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null): Promise<{ inserted: boolean; first: boolean }> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, limits: OrderLimits, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null): Promise<{ inserted: boolean; first: boolean }> {
   try {
     const done = await db.batch([
       db
         .prepare(
           `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source)
            SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31 FROM orders WHERE offer_id = ?2
-           HAVING COALESCE(MAX(seq), 0) < ?18
+           HAVING (?18 IS NULL OR COALESCE(MAX(seq), 0) < ?18)
+             AND ${withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
              AND (SELECT demo FROM shops WHERE id = (SELECT shop_id FROM offers WHERE id = ?2)) = 0
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND status != 'cancelled') < ?22)
                AND (?23 = 0 OR NOT EXISTS (SELECT 1 FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND phone_key = ?6 AND status != 'cancelled'))))
              AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
              AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null),
       // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
       // before another order can arrive. Shops with older sales keep their null timestamp.
       db.prepare(
@@ -864,22 +879,25 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
 }
 
 /** Put a buyer's changes in place of what the order held. False when the order changed in the meantime, or something ran out. */
-export async function replaceOrder(db: D1Database, order: Order, taken: Taken, now: number, slotCap = 0, giftId: string | null = null): Promise<boolean> {
+export async function replaceOrder(db: D1Database, order: Order, taken: Taken, limits: OrderLimits, now: number, slotCap = 0, giftId: string | null = null): Promise<boolean> {
   // (预约时间: every statement goes only if the time it's to have has room, so all of it goes or none)
   const slot = taken.slot?.at ?? null;
+  const lines = linesJson(taken);
+  const args = [order.offerId, taken.phoneKey, lines, limits.day?.from ?? null, limits.day?.until ?? null];
+  const guard = (n: number) => withinLimits(`?${n}`, `?${n + 1}`, `?${n + 2}`, `?${n + 3}`, `?${n + 4}`, limits, "?1");
   try {
     const done = await db.batch([
-      db.prepare(`${moveStock("-")} AND ${AS_READ} AND ${roomAt("?3", "?4")}`).bind(order.code, order.rev, slot, slotCap),
-      db.prepare(`DELETE FROM order_items WHERE order_code = ?1 AND ${AS_READ} AND ${roomAt("?3", "?4")}`).bind(order.code, order.rev, slot, slotCap),
-      db.prepare(`${INSERT_LINES} WHERE ${asRead("?3")} AND ${roomAt("?4", "?5")}`).bind(order.code, linesJson(taken), order.rev, slot, slotCap),
-      db.prepare(`${moveStock("+")} AND ${AS_READ} AND ${roomAt("?3", "?4")}`).bind(order.code, order.rev, slot, slotCap),
+      db.prepare(`${moveStock("-")} AND ${AS_READ} AND ${roomAt("?3", "?4")} AND ${guard(5)}`).bind(order.code, order.rev, slot, slotCap, ...args),
+      db.prepare(`DELETE FROM order_items WHERE order_code = ?1 AND ${AS_READ} AND ${roomAt("?3", "?4")} AND ${guard(5)}`).bind(order.code, order.rev, slot, slotCap, ...args),
+      db.prepare(`${INSERT_LINES} WHERE ${asRead("?3")} AND ${roomAt("?4", "?5")} AND ${guard(6)}`).bind(order.code, lines, order.rev, slot, slotCap, ...args),
+      db.prepare(`${moveStock("+")} AND ${AS_READ} AND ${roomAt("?3", "?4")} AND ${guard(5)}`).bind(order.code, order.rev, slot, slotCap, ...args),
       // (a changed order waits for the merchant to confirm it again)
       db
         .prepare(
           `UPDATE orders SET name = ?3, wechat = ?4, how = ?5, pickup_id = ?6, rule_id = ?7, address = ?8, note = ?9, status = 'new', goods = ?10, fee = ?11, final = ?12, pieces = ?13, off = ?15, deals = ?16, deal_code = ?17, slot_at = ?18, slot_end = ?19, gift_id = ?21, rev = rev + 1, updated_at = ?14
-           WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND ${roomAt("?18", "?20")}`,
+           WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND ${roomAt("?18", "?20")} AND ${guard(22)}`,
         )
-        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode, slot, taken.slot?.end ?? null, slotCap, giftId),
+        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode, slot, taken.slot?.end ?? null, slotCap, giftId, ...args),
     ]);
     return done[4].meta.changes === 1;
   } catch (e) {
