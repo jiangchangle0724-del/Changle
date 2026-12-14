@@ -14,6 +14,8 @@ import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 import { MemoryRemote } from "../src/vault/memory";
 import { packPulled, packPushed, unpackPush } from "../src/server/wire";
 
+import { RESEARCH_ACCOUNTS, seedResearch } from "../tests/platform/research-fixture";
+
 const PORT = Number(process.env.MONEYLENS_TEST_PORT ?? 8802);
 const ACCOUNT = "utestaaaa1";
 // Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
@@ -44,7 +46,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 execFileSync("node", ["scripts/build-app.mjs"], { stdio: "ignore" });
 // (agreeing first is asked for, as where the app is deployed: wrangler.jsonc)
-const server = await start(PORT, { GATE: "list", ALLOWED_ACCOUNTS: ACCOUNT, CONSENT: "required" }, undefined, true);
+const server = await start(PORT, { GATE: "list", ALLOWED_ACCOUNTS: [ACCOUNT,...RESEARCH_ACCOUNTS].join(","), CONSENT: "required" }, undefined, true);
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
   headless: true,
@@ -2035,6 +2037,7 @@ try {
   await page.locator("#survey-age").selectOption("35-44");
   await page.getByRole("button",{name:"Save answers",exact:true}).click();
   await page.getByText("Thank you. Answers saved. View, change or delete them in Privacy and data.",{exact:true}).waitFor();
+  await seedResearch(server); // twenty invented complete contributors, before the first owner report
   await place(page,"Owner");
   await title(page,"Owner").waitFor();
   // (one person answered: the owner sees how many answered, not what; the NPS waits for 5 too)
@@ -2046,7 +2049,7 @@ try {
   await screen(page,"survey-owner-zh");
   await page.getByRole("button",{name:"English",exact:true}).click();
   await place(page,"Privacy and data");
-  // C58: nothing ticked; a separate confirmation joins, then only suppressed figures can be read.
+  // C58 consent is unchanged; C59 serves fixed noisy figures from the twenty invented contributors.
   const researchSwitch=page.getByRole("switch",{name:"Join anonymous spending statistics",exact:true});
   assert.equal(await researchSwitch.isChecked(),false);
   await page.locator(".research-privacy summary").click();
@@ -2058,7 +2061,10 @@ try {
   await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
   assert.equal(await researchSwitch.isChecked(),true);
   assert.ok(times("research/send")>0,"invented ended-month contributions sent after recorded consent");
-  await place(page,"Owner");await page.locator(".research-owner").getByText("Too few, or withheld to protect a smaller group.",{exact:true}).waitFor();
+  await place(page,"Owner");
+  const reportSection=page.locator(".research-owner");
+  if(new Date().getUTCDate()>=8){await reportSection.locator("tbody tr").first().waitFor();assert.ok((await reportSection.locator("tbody").innerText()).includes("±"));await reportSection.locator("#research-dimension-0").selectOption("age");await reportSection.locator("tbody tr").first().waitFor();await reportSection.locator("#research-period").selectOption("12");await reportSection.locator("tbody tr").first().waitFor();}
+  else await reportSection.getByText("The first figures come out on the 8th.",{exact:true}).waitFor();
   await screen(page,"research-owner-en");
   await page.getByRole("button",{name:"中文",exact:true}).click();await screen(page,"research-owner-zh");
   await page.getByRole("button",{name:"English",exact:true}).click();

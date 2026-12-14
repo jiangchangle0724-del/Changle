@@ -3649,3 +3649,8 @@ html.moving-sort::view-transition-new(sort-card) {
   top: var(--bar-h);
   z-index: 1;
 }
+
+/* Owner report controls share space on narrow screens. */
+.research-owner .btn, .research-owner select { min-height: var(--tap-crowded); }
+
+.research-owner td:last-child { white-space: nowrap; }

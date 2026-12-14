@@ -1041,19 +1041,20 @@ test("C58 on the platform: separate consent, twenty contributors, private owner 
       }
       assert.equal((await call("research/send",user.jar,{id:own.id,rows:payload})).status,200);
       made.push({jar:user.jar,id:own.id});
-      if(i===19) {const r=await report();assert.deepEqual(r.figures,[]);assert.equal(researchCsv(r).includes("635"),false);}
     }
-    let view=await report();assert.equal(view.figures.find(f=>f.category==="groceries")!.average,635);assert.equal(view.figures[0]!.contributors,20);
+    let view=await report();const released=new Date().getUTCDate()>=8;
+    if(released){assert.equal(view.releaseMonth,current);assert.equal(view.figures[0]!.peopleRounded,20);for(const f of view.figures){assert.equal(f.average%100,0);assert.equal(f.margin%100,0);assert.ok(f.margin>=100);}assert.match(researchCsv(view),/people_rounded/);}else{assert.equal(view.releaseMonth,null);assert.deepEqual(view.figures,[]);}
+    const original=view;
     for(const user of made)assert.equal(JSON.stringify(view).includes(user.id),false);
     const first=made[0]!;
     assert.equal((await call("research/leave",first.jar)).status,200);
     assert.equal((await call("research/leave",first.jar)).status,200);
     assert.equal((await(await call("research",first.jar)).json() as {id?:string}).id,undefined);
     assert.equal((await call("research/send",first.jar,{id:first.id,rows:payload})).status,403);
-    assert.deepEqual((await report()).figures,[],"withdrawal invalidates old aggregates, no subtraction result");
+    assert.deepEqual(await report(),original,"withdrawal deletes contributions without recomputing the monthly release");
     // Delete all remaining accounts through the actual ARCH-10 notice, which invokes the sweep's same erase path.
     for(let i=2;i<ids.length;i++)assert.equal((await fetch(`${run.base}/test/gone?id=${ids[i]}`)).status,200);
-    view=await report();assert.deepEqual(view.figures,[]);
+    view=await report();assert.deepEqual(view,original,"account deletion also leaves this month’s figures unchanged");
     assert.equal((await call("owner/research",new Map(),{dimensions:[],months:3})).status,401);
     assert.equal((await call("owner/research",owner.jar,{dimensions:["age","work","home"],months:3})).status,400);
   } finally {await run.stop();rmSync(run.kept,{recursive:true,force:true,maxRetries:10,retryDelay:100});}

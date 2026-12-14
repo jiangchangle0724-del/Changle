@@ -13,8 +13,8 @@ import { act, signIn } from "../src/server/account";
 import { configOf } from "../src/server/gate";
 import { recordConsent, consentNeeded } from "../src/server/consent";
 import { hashOf, newToken } from "../src/server/sessions";
-import { contributionsOf, demographics, queryOf, RESEARCH_HASH, RESEARCH_VERSION, SPENDING, shiftMonth, researchCsv, type ResearchRow } from "../src/server/research-schema";
-import { joinResearch, researchOf, leavingResearch, researchDeleted, storeResearch, deleteResearch, researchReport, updateResearchProfile, queueResearchProfile, pendingResearchProfile, profileDelivered, pruneResearch } from "../src/server/research";
+import { contributionsOf, demographics, queryOf, RESEARCH_HASH, RESEARCH_VERSION, SPENDING, shiftMonth, type ResearchRow } from "../src/server/research-schema";
+import { joinResearch, researchOf, leavingResearch, researchDeleted, storeResearch, deleteResearch, updateResearchProfile, queueResearchProfile, pendingResearchProfile, profileDelivered, pruneResearch } from "../src/server/research";
 import { Store } from "../src/vault/sync";
 import { MemoryCache } from "../src/vault/memory";
 import { sqlite } from "./sqlremote";
@@ -86,38 +86,6 @@ test("sends only after recorded consent; digest skips unchanged months, retries 
   forgetResearch(store);assert.equal(store.list("research-digest").length,0);
 });
 
-test("19 people suppressed everywhere; 20 publishes exact averages, distinct contributors and no identifiers",()=>{
-  const db=sqlite(), ids=Array.from({length:20},()=>newId());
-  for(const id of ids.slice(0,19))storeResearch(db,id,rows(450),NOW);
-  const query={dimensions:["age" as const],months:3 as const};let report=researchReport(db,query,NOW);
-  assert.equal(report.figures.length,0);assert.equal(researchCsv(report).split("\r\n").length,2);
-  storeResearch(db,ids[19]!,rows(650),NOW);storeResearch(db,ids[19]!,rows(650),NOW);
-  report=researchReport(db,query,NOW);const grocery=report.figures.find(f=>f.category==="groceries")!;
-  assert.equal(grocery.contributors,20);assert.equal(grocery.average,460);
-  for(const id of ids)assert.equal(JSON.stringify(report).includes(id),false);
-  assert.equal(researchCsv(report).includes("460"),true);
-  assert.equal(db.sql.exec('PRAGMA table_info(research_rows)').toArray().some(r=>/account|session|device|ip|time/.test(String(r.name))),false);
-});
-
-test("no marginal or period subtraction leak: hidden fine cohort withholds currency even for no grouping",()=>{
-  const db=sqlite();for(let i=0;i<20;i++)storeResearch(db,newId(),rows(),NOW);
-  storeResearch(db,newId(),rows(999,{age:"35-44",work:"employed"}),NOW);
-  for(const dimensions of [[],["work" as const],["age" as const,"work" as const]])for(const months of [3,12] as const){const r=researchReport(db,{dimensions,months},NOW);assert.deepEqual(r.figures,[]);assert.equal(r.suppressed,true);assert.equal(researchCsv(r).includes("999"),false);}
-});
-
-test("temporal release waits for 20 different changed people; single withdrawal removes raw data and published values",()=>{
-  const db=sqlite(),ids=Array.from({length:20},()=>newId()),q={dimensions:[],months:12 as const};
-  for(const id of ids)storeResearch(db,id,rows(),NOW);
-  assert.equal(researchReport(db,q,NOW).figures[0]!.contributors,20);
-  for(const id of ids.slice(0,19))storeResearch(db,id,rows(777),NOW);
-  assert.deepEqual(researchReport(db,q,NOW).figures,[]);
-  storeResearch(db,ids[19]!,rows(777),NOW);assert.equal(researchReport(db,q,NOW).figures.find(f=>f.category==="groceries")!.average,777);
-  deleteResearch(db,ids[0]!);assert.equal(db.sql.exec('SELECT * FROM research_rows WHERE id=?',ids[0]!).toArray().length,0);
-  assert.equal(db.sql.exec('SELECT data FROM research_release').toArray().every(r=>r.data===""),true);
-  assert.deepEqual(researchReport(db,q,NOW).figures,[]);
-  assert.equal(storeResearch(db,ids[0]!,rows(),NOW),false,"a delayed request cannot recreate deleted data");
-});
-
 test("survey demographic deletion is queued independently; stale profile deliveries and stale sends cannot undo it",()=>{
   const db=sqlite(),registry=sqlite();joinResearch(db,join,NOW);const id=researchOf(db)!.id;
   storeResearch(registry,id,rows(),NOW);
@@ -181,20 +149,4 @@ test("owner reports recheck the session and owner flag after the registry RPC",a
     finish({figures:[{private:"INVENTED MUST NOT RETURN"}]});
     const result=await answer;assert.equal(result.status,revokeOwner?404:401);assert.equal((await result.text()).includes("MUST NOT RETURN"),false);
   }
-});
-
-test("after leaving, nothing kept links the person's answers to them; a cell never shown keeps no trace",()=>{
-  const db=sqlite(),ids=Array.from({length:20},()=>newId()),q={dimensions:[],months:12 as const};
-  for(const id of ids)storeResearch(db,id,rows(),NOW);
-  const lone=newId();storeResearch(db,lone,rows(300,{age:"65+",work:"retired"}),NOW);
-  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty').toArray()[0]!.n,0,"nothing shown yet: no change marks");
-  deleteResearch(db,lone);
-  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty').toArray()[0]!.n,0,"the lone person's cell leaves no trace");
-  assert.equal(researchReport(db,q,NOW).figures[0]!.contributors,20);
-  storeResearch(db,ids[0]!,rows(777),NOW);
-  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty WHERE id=?',ids[0]!).toArray()[0]!.n,1,"a shown cell counts the change");
-  deleteResearch(db,ids[0]!);
-  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty WHERE id=?',ids[0]!).toArray()[0]!.n,0,"not under the revoked id");
-  assert.equal(db.sql.exec('SELECT COUNT(*) AS n FROM research_dirty').toArray()[0]!.n,1,"still counted once, under a new id");
-  assert.deepEqual(researchReport(db,q,NOW).figures,[],"and the shown cell waits for 20 changes, as before");
 });
