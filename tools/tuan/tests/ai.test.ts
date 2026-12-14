@@ -142,3 +142,70 @@ describe("AI 帮我写", () => {
     expect((await growth(false)).data).toMatchObject({ aiUses: 400 });
   });
 });
+
+import { XHS_BODY_MAX, XHS_GOODS, XHS_TAGS, XHS_TITLE_MAX } from "../src/engine/xhs";
+
+describe("AI 写小红书", () => {
+  const path = shop + "/ai/xhs";
+  const input = {
+    shop: "大米", kind: "farm", address: "changle.ca/tuan/s/ai-rice", line: "周五到货", title: null,
+    goods: [{ name: "五常大米", price: "$12" }], when: null, pickup: ["本拿比"], delivery: [], posts: false,
+  };
+  const address = `浏览器打开 ${input.address} 就能下单`;
+  const post = { input, draft: { title: "大米", body: `周五到货\n\n${address}\n\n#本拿比` } };
+  const answer = { title: "周五取米", body: "本拿比自取", tags: ["米", "本拿比", "温村"] };
+  const canned = (value: unknown) => Response.json({ content: [{ type: "text", text: JSON.stringify(value) }] });
+
+  it("sends only the sheet facts and template to Haiku and cleans each line, title and tags", async () => {
+    const tags = Array.from({ length: XHS_TAGS + 2 }, (_, i) => ` #标签${i} `);
+    send.mockResolvedValueOnce(canned({
+      title: "🍚".repeat(25), body: "周五 604-555-0100\n\n本拿比 https://example.org/abc\n微信: rice", tags,
+    }));
+    expect(await call(path, post)).toEqual({ status: 200, data: {
+      title: "🍚".repeat(XHS_TITLE_MAX),
+      body: `周五\n\n本拿比\n\n${address}\n\n${tags.slice(0, XHS_TAGS).map(t => t.trim()).join(" ")}`,
+    } });
+    const sent = JSON.parse(String(send.mock.calls[0][1].body));
+    expect(sent.model).toBe("claude-haiku-5-5");
+    expect(sent.messages).toEqual([{ role: "user", content: [{ type: "text", text: JSON.stringify(post) }] }]);
+    expect(sent.output_config.format).toEqual({ type: "json_schema", schema: {
+      type: "object", additionalProperties: false, required: ["title", "body", "tags"],
+      properties: { title: { type: "string" }, body: { type: "string" }, tags: { type: "array", items: { type: "string" } } },
+    } });
+  });
+
+  it("reserves room for exactly one address and the tags, even after a long paragraph", async () => {
+    send.mockResolvedValueOnce(canned({ ...answer, body: "米".repeat(1100) + "\n" + address }));
+    const { body } = (await call(path, post)).data as { body: string };
+    expect([...body]).toHaveLength(XHS_BODY_MAX);
+    expect(body.split(address)).toHaveLength(2);
+    expect(body.endsWith(address + "\n\n#米 #本拿比 #温村")).toBe(true);
+    send.mockResolvedValueOnce(canned({ ...answer, tags: [null] }));
+    expect(await call(path, post)).toEqual({ status: 502, data: { error: "ai" } });
+  });
+
+  it("requires sign-in, page rights, availability and bounded template data before sending", async () => {
+    expect((await call(path, post, "")).status).toBe(401);
+    expect((await call(path, post, SESSION.helper)).status).toBe(403);
+    expect(await call(path, post, SESSION.leader, false)).toEqual({ status: 503, data: { error: "off" } });
+    for (const bad of [
+      { kind: "unknown" }, { line: "米".repeat(201) }, { title: false }, { posts: 1 }, { pickup: [null] },
+      { delivery: Array(7).fill("西温") }, { goods: Array(XHS_GOODS + 1).fill(input.goods[0]) },
+      { goods: [{ ...input.goods[0], photo: "extra" }] }, { extra: true },
+    ]) expect((await call(path, { ...post, input: { ...input, ...bad } })).status).toBe(400);
+    for (const bad of [{ title: "米".repeat(21) }, { body: "米".repeat(1001) }])
+      expect((await call(path, { ...post, draft: { ...post.draft, ...bad } })).status).toBe(400);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("shares the shop's 40 daily calls with item suggestions", async () => {
+    const day = "2027-04-01";
+    vi.mocked(Date.now).mockReturnValue(vancouverTime(day, 12));
+    await env.DB.prepare("INSERT INTO ai_uses (day, shop_id, n) VALUES (?, ?, 38)").bind(day, id).run();
+    expect((await call(route, { photo, lang: "zh" })).status).toBe(200);
+    send.mockResolvedValueOnce(canned(answer));
+    expect((await call(path, post)).status).toBe(200);
+    expect(await call(path, post)).toEqual({ status: 429, data: { error: "busy" } });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+});

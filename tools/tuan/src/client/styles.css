@@ -1260,6 +1260,9 @@ a.shop-name {
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
+.field .ghost > :is(input, textarea) {
+  visibility: hidden;
+}
 .field .xhs-body {
   min-height: calc(10 * var(--text-md) * var(--leading));
   resize: vertical;

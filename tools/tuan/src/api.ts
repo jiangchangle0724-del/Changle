@@ -799,6 +799,11 @@ export interface AiItem {
   section: string;
 }
 
+export interface AiXhs {
+  title: string;
+  body: string;
+}
+
 export interface MyHome {
   ai: boolean;
   me: Me;

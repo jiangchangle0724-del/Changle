@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import type { MyOfferPage, ShopPage } from "../../api";
-import { XHS_TITLE_MAX, xhsPost, xhsText, type XhsWords } from "../../engine/xhs";
-import { getShop } from "../api";
+import type { AiXhs, MyOfferPage, ShopPage } from "../../api";
+import { XHS_GOODS, type XhsInput, XHS_TITLE_MAX, xhsPost, xhsText, type XhsWords } from "../../engine/xhs";
+import { useMerchant } from "./My";
+import { ApiFail, getMy, getShop, writeXhs } from "../api";
 import { t } from "../i18n";
 import { CopyButton, kindWord, Sheet, useLang } from "./common";
 import { IconLink, IconNote } from "./icons-my";
@@ -95,10 +96,12 @@ export function XhsSheet({ slug, group, onClose }: { slug: string; group?: Group
 
 function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterParts }) {
   const { shop } = page;
-  const [post] = useState(() => {
+  const { page: home } = useMerchant("/my", getMy);
+  const ai = home?.ai && home.shops.some(s => s.slug === shop.slug && s.rights.includes("page"));
+  const [{ input, draft }] = useState(() => {
     const places = "store" in page ? page.store : page;
     const rules = places?.rules ?? [];
-    return xhsPost({
+    const facts: XhsInput = {
       shop: shop.name,
       address: addressOf(shop.slug),
       kind: shop.kind,
@@ -109,7 +112,16 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       pickup: places?.points.map((point) => point.name + " " + point.address) ?? [],
       delivery: rules.filter((rule) => rule.kind === "area").map((rule) => rule.label),
       posts: rules.some((rule) => rule.kind === "post"),
-    }, xhsWords());
+    };
+    const limit = (text: string) => [...text].slice(0, 200).join("");
+    const input = {
+      ...facts,
+      line: limit(facts.line),
+      goods: facts.goods.slice(0, XHS_GOODS).map(({ name, price }) => ({ name: limit(name), price })),
+      pickup: facts.pickup.slice(0, 6).map(limit),
+      delivery: facts.delivery.slice(0, 6).map(limit),
+    };
+    return { input, draft: xhsPost(facts, xhsWords()) };
   });
   const link = new URL(parts.link);
   link.searchParams.set("from", "xhs");
@@ -133,27 +145,60 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
   return (
     <div class="stack">
       <PosterPicture name={parts.title} draw={draw} />
-      <XhsFields initial={post} />
+      <XhsFields initial={draft} write={ai ? () => writeXhs(shop.slug, input, draft) : undefined} />
       <CopyButton label={t("copyLink")} text={link.href} icon={<IconLink />} />
     </div>
   );
 }
 
-export function XhsFields({ initial }: { initial: { title: string; body: string } }) {
+export function XhsFields({ initial, write }: { initial: AiXhs; write?: () => Promise<AiXhs> }) {
   const [post, setPost] = useState(initial);
+  const [writing, setWriting] = useState(false);
+  const [generated, setGenerated] = useState(false);
+  const [problem, setProblem] = useState<"editAiBusy" | "editAiFailed" | null>(null);
+
+  async function generate() {
+    if (!write || writing) return;
+    setWriting(true);
+    setProblem(null);
+    try {
+      setPost(await write());
+      setGenerated(true);
+    } catch (e) {
+      setProblem(e instanceof ApiFail && e.code === "busy" ? "editAiBusy" : "editAiFailed");
+    } finally {
+      setWriting(false);
+    }
+  }
+
+  function restore() {
+    setPost(initial);
+    setGenerated(false);
+    setProblem(null);
+  }
+
   return (
     <>
+      {write && <button type="button" class="btn btn-quiet btn-block" disabled={writing} aria-busy={writing} onClick={generate}>
+        {t(generated ? "xhsAgain" : "xhsAi")}
+      </button>}
+      {generated && <div><button type="button" class="btn btn-quiet btn-sm" disabled={writing} onClick={restore}>{t("xhsTemplate")}</button></div>}
+      {problem && <p class="problem" role="alert">{t(problem)}</p>}
       <label class="field">
         <span class="field-label xhs-label">{t("xhsTitleLabel")}<span aria-hidden="true">{[...post.title].length}/{XHS_TITLE_MAX}</span></span>
-        <input type="text" maxLength={XHS_TITLE_MAX} value={post.title} onInput={(e) => setPost({ ...post, title: e.currentTarget.value })} />
+        <span class={writing ? "ghost" : undefined}>
+          <input disabled={writing} type="text" maxLength={XHS_TITLE_MAX} value={post.title} onInput={(e) => setPost({ ...post, title: e.currentTarget.value })} />
+        </span>
       </label>
       <CopyButton label={t("xhsCopyTitle")} text={post.title} />
       <label class="field">
         <span class="field-label">{t("xhsBodyLabel")}</span>
-        <textarea class="xhs-body" rows={10} value={post.body} onInput={(e) => setPost({ ...post, body: e.currentTarget.value })} />
+        <span class={writing ? "ghost" : undefined}>
+          <textarea disabled={writing} class="xhs-body" rows={10} value={post.body} onInput={(e) => setPost({ ...post, body: e.currentTarget.value })} />
+        </span>
       </label>
       <CopyButton label={t("xhsCopyBody")} text={post.body} />
-      <p class="hint">{t("xhsHint")}</p>
+      <p class="hint">{t("xhsHint")}{generated && <><br />{t("xhsCheck")}</>}</p>
     </>
   );
 }
