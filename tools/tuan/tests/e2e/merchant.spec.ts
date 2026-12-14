@@ -301,7 +301,7 @@ test("收款对账: a buyer increasing the order after matching leaves it unpaid
   } });
   expect((await edit.json()).order.goods).toBe(7600);
   await page.getByRole("button", { name: /标记已收款/ }).click();
-  await expect(page.locator(".pay-row")).toContainText("金额或状态变了，请重新对一对");
+  await expect(page.locator(".pay-row")).toContainText(/金额变了，再核一下.*\$38\.00.*\$76\.00/);
   await expect(page.getByText("1 单变了，没有标")).toBeVisible();
   expect((await (await request.get(url, { headers })).json()).order.paid).toBe(false);
 });
@@ -1300,7 +1300,10 @@ test("the merchant's home opens each shop on how it's doing: today and the last 
   await expect(pulse.locator(".pulse-todo .chip")).toHaveText(["待确认 2", "未收款 2", "未交货 2"]);
   await expect(pulse.locator(".pulse-best li")).toHaveText([/^五常大米 10kg\s*2 单$/, /^土鸡蛋 30 枚\s*1 单$/]);
   // confirmed and paid: no longer waiting for that
-  for (const move of [{ do: "confirm" }, { do: "paid", on: true }]) expect((await request.post(`/tuan/api/my/orders/${first}`, { headers: as(SESSION.leader), data: move })).ok()).toBe(true);
+  const move = (data: Record<string, unknown>) => request.post(`/tuan/api/my/orders/${first}`, { headers: as(SESSION.leader), data });
+  const confirmed = await move({ do: "confirm" });
+  expect(confirmed.ok()).toBe(true);
+  expect((await move({ do: "paid", on: true, expectedRev: (await confirmed.json()).order.rev, expectedDue: 5150 })).ok()).toBe(true);
   await page.reload();
   await expect(pulse.locator(".pulse-todo .chip")).toHaveText(["待确认 1", "未收款 1", "未交货 2"]);
   // goods running low: three or fewer left
@@ -1355,13 +1358,14 @@ test("an order's page keeps itself up to date: the merchant confirms, takes the 
   const merchant = (data: Record<string, unknown>) => request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data });
   // (the page asks again every 20 seconds, and as soon as it's looked at again: here, the latter)
   const lookAgain = () => buyer.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  expect((await merchant({ do: "confirm" })).ok()).toBe(true);
+  const confirmed = await merchant({ do: "confirm" });
+  expect(confirmed.ok()).toBe(true);
   await lookAgain();
   await expect(buyer.locator(".stage-title")).toHaveText("商家确认了，请付款");
   await expect(buyer.locator(".stage-line")).toHaveText(`付款时在备注里写订单号 ${code}。`);
   await expect(buyer.locator(".toast")).toHaveText("商家确认了你的订单");
   await expect(buyer.locator(".track-step[data-new]")).toHaveCount(1);
-  expect((await merchant({ do: "paid", on: true })).ok()).toBe(true);
+  expect((await merchant({ do: "paid", on: true, expectedRev: (await confirmed.json()).order.rev, expectedDue: 3800 })).ok()).toBe(true);
   await lookAgain();
   await expect(buyer.locator(".stage-title")).toHaveText("已付款，等到货");
   await expect(buyer.locator(".toast")).toHaveText("商家收到了你的付款");
@@ -2219,6 +2223,70 @@ test.describe("T45 mailing", () => {
     expect(writes).toEqual(["track"]);
     await row.getByRole("button", { name: "已签收" }).click();
     await expect(row.getByRole("button", { name: "已签收" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+test.describe("T34 – weighing and payment", () => {
+  test("a changed paid estimate stays flagged on both screens until checked again", async ({ browser, request }) => {
+    // Keep the shop's membership and all its orders private to this run. The owner can operate it without joining it.
+    const slug = `scale-${word()}`;
+    const headers = as(SESSION.owner);
+    const shop = await request.post("/tuan/api/admin/shops", { headers, data: {
+      slug, name: "虚构称重店", contact: "微信 scale-test", pay: "e-Transfer: scale@example.com", members: [`${slug}@example.com`],
+    } });
+    expect(shop.status(), await shop.text()).toBe(200);
+    const offer = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers, data: offerDoc(Date.now() + DAY) });
+    expect(offer.status(), await offer.text()).toBe(201);
+    const { id } = await offer.json();
+    const { order: sample } = await order(request, id, { name: "虚构称重买家", phone: "604-555-0138" }, [["手切羊肉片", 1500]]);
+    const page = await phone(browser, { session: SESSION.owner });
+    const match = async (amount: string) => {
+      await page.goto(`/tuan/my/s/${slug}/pay`);
+      await page.locator('[name="paste"]').fill(`Funds deposited! $${amount} ${sample.code}`);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await expect(page.locator(".pay-row")).toBeVisible();
+    };
+    await match("25.49");
+    await expect(page.locator(".pay-row input:checked")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /标记已收款/ })).toHaveCount(0);
+
+    const orders = `/tuan/my/t/${id}`;
+    await page.goto(orders);
+    const card = page.locator(".order", { hasText: sample.name });
+    const paid = card.getByRole("button", { name: "已收款" });
+    const warning = "金额已变，待核对";
+    await expect(card.locator(".sums-total")).toHaveText("应收（预估）$25.49");
+    await paid.click();
+    await expect(paid).toHaveAttribute("aria-pressed", "true");
+    await expect(card).not.toContainText(warning);
+
+    await card.getByRole("button", { name: "称重" }).click();
+    const scale = page.getByRole("dialog", { name: /称重/ });
+    await scale.locator("input").fill("1.62");
+    await scale.getByRole("button", { name: "保存" }).click();
+    await expect(card.locator(".sums-total")).toHaveText("应收$27.52");
+    await expect(card).toContainText(warning);
+
+    const buyer = await phone(browser);
+    await buyer.goto(`/tuan/o/${sample.code}`);
+    await buyer.fill('input[name="tail"]', "0138");
+    await buyer.getByRole("button", { name: "打开" }).click();
+    await expect(buyer.locator(".stage-title")).toHaveText("商家在核对金额");
+    await expect(buyer.locator("body")).not.toContainText(/待付款|请付款|付款时在备注里写订单号/);
+    await buyer.getByRole("button", { name: "English" }).click();
+    await expect(buyer.locator(".stage-title")).toHaveText("The shop is checking the amount");
+    await expect(buyer.locator("body")).not.toContainText(/time to pay|payment note/i);
+
+    await match("27.52");
+    await expect(page.getByText(warning, { exact: false }).first()).toBeVisible();
+    await page.goto(orders);
+    await expect(card).toContainText(warning);
+    await paid.click();
+    await expect(paid).toHaveAttribute("aria-pressed", "true");
+    await expect(card).not.toContainText(warning);
+    await match("27.52");
+    await expect(page.locator(".pay-row")).toContainText("这单已经标过收款");
+    await expect(page.getByText(warning, { exact: false })).toHaveCount(0);
   });
 });
 

@@ -338,6 +338,9 @@ export interface Customer {
 
 /** 收款对账: one of a shop's recent orders, as matching a payment needs it (src/engine/reconcile.ts). */
 export interface PayOrder {
+  rev: number;
+  unweighed: boolean;
+  amountChanged: boolean;
   code: string;
   offerId: string;
   /** its group buy's title ("" for the shop's own goods) */
@@ -365,7 +368,8 @@ export interface SearchCounts {
 export interface GrowthPage {
   aiUses: number | null;
   events: {
-    funnel: number[];
+    funnel: number[] | null;
+    directAdds: number | null;
     sources: { source: Source; devices: number; orders: number }[];
     /** Rolling 30 days, included just once on the latest period. */
     searches?: SearchCounts;
@@ -389,6 +393,7 @@ export interface ReportPage {
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
 export interface ReportSource {
+  handed: number;
   source: Source | null;
   orders: number;
   sales: number;
@@ -495,6 +500,7 @@ export type BulkMove = "confirm" | "paid" | "picked";
 
 /** 订单批量操作: how many orders moved, and how many were passed by (as asked already, cancelled, or not the group buy's). */
 export interface BulkMoved {
+  changed?: AmountChange[];
   done: number;
   passed: number;
 }
@@ -718,6 +724,7 @@ export interface BuyerOrder {
 }
 
 export interface OrderPage {
+  amountChanged?: boolean;
   order: BuyerOrder;
   offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite"> & {
@@ -913,7 +920,7 @@ export type OrderMove =
   | { do: "received" }
   | { do: "seen"; here: number }
   | { do: "confirm" }
-  | { do: "paid"; on: boolean }
+  | { do: "paid"; on: boolean; expectedRev: number; expectedDue: number }
   | { do: "picked"; on: boolean }
   /** its tracking number (and carrier), or "" to take it off: a delivery's only */
   | { do: "track"; track: string }
@@ -937,5 +944,20 @@ export interface Made {
 
 /** An order after a merchant's move, as the merchant sees it. */
 export interface Moved {
+  changed?: AmountChange;
   order: MerchantOrder;
+}
+
+/** Snapshot checked on the phone. Rows sharing a transfer must move together. */
+export interface CheckedPayment {
+  code: string;
+  expectedRev: number;
+  expectedDue: number;
+  group?: number;
+}
+
+export interface AmountChange {
+  code: string;
+  expectedDue: number;
+  due: number;
 }

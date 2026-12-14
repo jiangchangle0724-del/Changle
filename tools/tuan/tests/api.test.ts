@@ -4,7 +4,10 @@
 import { STAMP_CODE } from "../src/engine/stamps";
 import { ordersCsv } from "../src/engine/csv";
 import { sheetOrder, CLERK, HELPERS_MAX, MANAGER } from "../src/engine/helpers";
-import { membersOf } from "../src/server/store";
+import { orderMessage } from "../src/engine/push";
+import { sampleBook } from "./sample";
+import { dueOf } from "../src/engine/summary";
+import { orderByCode, membersOf } from "../src/server/store";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
@@ -67,14 +70,14 @@ const key = () => makeCode(rand, 24);
 const DAY = 86_400_000;
 
 /** A shop of its own and a group buy in it, open for a day. `item`, `point`, `rule`: their ids, by the start of their names. */
-async function start(more: Record<string, unknown> = {}, demo?: boolean) {
+async function start(more: Record<string, unknown> = {}, demo?: boolean, merchant?: string) {
   const slug = `rice-${makeCode(rand, 8, true)}`;
-  const shop = await post<Made>("/admin/shops", { slug, demo, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", members: ["leader@example.com"] }, { session: SESSION.owner });
+  const shop = await post<Made>("/admin/shops", { slug, demo, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", members: [merchant ?? "leader@example.com"] }, { session: SESSION.owner });
   expect(said(shop)).toBe("ok");
-  const made = await post<Made>(`/my/shops/${slug}/offers`, { ...offerDoc(Date.now() + DAY), ...more }, { session: SESSION.leader });
+  const made = await post<Made>(`/my/shops/${slug}/offers`, { ...offerDoc(Date.now() + DAY), ...more }, { session: merchant ? SESSION.owner : SESSION.leader });
   expect(made.status).toBe(201);
   const id = made.data.id;
-  const mine = (await get<MyOfferPage>(`/my/offers/${id}`, { session: SESSION.leader })).data;
+  const mine = (await get<MyOfferPage>(`/my/offers/${id}`, { session: merchant ? SESSION.owner : SESSION.leader })).data;
   const by = <T extends { id: string }>(list: T[], name: (one: T) => string) => (starts: string) => {
     const one = list.find((x) => name(x).startsWith(starts));
     if (!one) throw new Error(`nothing called ${starts}`);
@@ -92,7 +95,14 @@ const place = (at: Started, lines: [string, number][], more: Record<string, unkn
 const page = async (at: Started) => (await get<OfferPage>(`/offers/${at.id}`)).data;
 const sheets = async (at: Started) => (await get<MyOfferPage>(`/my/offers/${at.id}`, { session: SESSION.leader })).data;
 const leftOf = async (at: Started, name: string) => (await page(at)).items.find((i) => i.id === at.item(name))!.left;
-const move = (code: string, body: unknown, session: string = SESSION.leader) => post<Moved>(`/my/orders/${code}`, body, { session });
+const snapshot = async (code: string) => {
+  const order = (await orderByCode(env.DB, code))!;
+  return { code, expectedRev: order.rev, expectedDue: dueOf(order) };
+};
+const move = async (code: string, body: unknown, session: string = SESSION.leader) => {
+  if (typeof body === "object" && body && "do" in body && body.do === "paid" && "on" in body) body = { ...await snapshot(code), ...body };
+  return post<Moved>(`/my/orders/${code}`, body, { session });
+};
 
 /** What's on the shelf according to the stock column, and according to the orders themselves: the two must agree. */
 async function stockAgrees(at: Started): Promise<void> {
@@ -1688,10 +1698,21 @@ describe("销售报表 (a shop's sales a day, week or month at a time)", () => {
     const { sources } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=week`, { session: SESSION.leader })).data;
     const changed = (await get<OrderPage>(`/orders/${wechat.code}`, { tail: "0151" })).data.order;
     expect(sources).toEqual([
-      { source: "poster", orders: 2, sales: poster.goods + poster2.goods },
-      { source: null, orders: 2, sales: none.goods + odd.goods },
-      { source: "wechat", orders: 1, sales: changed.goods },
+      { source: "poster", orders: 2, sales: poster.goods + poster2.goods, handed: 0 },
+      { source: null, orders: 2, sales: none.goods + odd.goods, handed: 0 },
+      { source: "wechat", orders: 1, sales: changed.goods, handed: 0 },
     ]);
+  });
+});
+
+describe("T47 · owner growth privacy", () => {
+  it("returns only aggregate counts for mature buyers", async () => {
+    const at = await start();
+    const { order } = (await place(at, [["五常大米", 1000]], { name: "例子", phone: "604-555-0197" })).data;
+    await env.DB.prepare("UPDATE orders SET created_at=?1, picked_at=?1 WHERE code=?2").bind(Date.now() - 32 * DAY, order.code).run();
+    const { data } = await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner });
+    expect(JSON.stringify(data)).not.toMatch(/phone|604555|"(key|device|session)":/i);
+    expect(data.growth.follow.repeat.eligible).toBeGreaterThan(0);
   });
 });
 
@@ -2035,6 +2056,112 @@ describe("订单动态", () => {
   });
 });
 
+describe("T34 收款金额", () => {
+  const session = SESSION.owner;
+  const freshShop = () => start({}, false, `t34-${key()}@example.com`);
+  const read = async (at: Started) => (await get<MyOfferPage>(`/my/offers/${at.id}`, { session })).data;
+  const change = (code: string, body: unknown) => move(code, body, session);
+  const checked = (o: Moved["order"]) => ({ code: o.code, expectedRev: o.rev, expectedDue: dueOf(o) });
+  const pay = (o: Moved["order"]) => post<Moved>(`/my/orders/${o.code}`, { do: "paid", on: true, ...checked(o) }, { session });
+
+  it("refuses a refund between checking and marking, even if the old amount returns", async () => {
+    const at = await freshShop();
+    const { code } = (await place(at, [["五常大米", 1000]])).data.order;
+    const seen = (await change(code, { do: "picked", on: true })).data.order;
+    expect(said(await post(`/orders/${code}/issue`, { kind: "missing" }, { tail: "0134" }))).toBe("ok");
+    const refund = (refund: number | null) => post(`/my/orders/${code}/issue`, { reply: "测试退款", refund }, { session });
+    expect(said(await refund(300))).toBe("ok");
+    expect((await pay(seen)).data).toMatchObject({ changed: { code, expectedDue: 3800, due: 3500 }, order: { paidAt: null } });
+    expect(said(await refund(null))).toBe("ok");
+    expect((await pay(seen)).data).toMatchObject({ changed: { code, expectedDue: 3800, due: 3800 }, order: { paidAt: null } });
+  });
+
+  it("does not remind or reconcile an estimate, and refuses the old mark after weighing", async () => {
+    const at = await freshShop();
+    await place(at, [["手切羊肉片", 1000]]);
+    const [seen] = (await read(at)).orders;
+    const { code } = seen;
+    for (const lang of ["zh", "en"] as const) expect(orderMessage("confirmed", lang, sampleBook(Date.now()), sheetOrder(seen)).b).not.toMatch(/付款|payment/i);
+    const bulk = await post<BulkMoved>(`/my/offers/${at.id}/orders`, { do: "paid", codes: [code], rows: [checked(seen)], reconcile: true }, { session });
+    expect(bulk.data.done).toBe(0);
+    await change(code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual: 2000 }] });
+    expect((await pay(seen)).data).toMatchObject({ changed: { code, expectedDue: 1699, due: 3398 }, order: { paidAt: null } });
+  });
+
+  it("only one of two concurrent marks wins, and a same-price weighing preserves it", async () => {
+    const at = await freshShop();
+    await place(at, [["手切羊肉片", 1000]]);
+    const [seen] = (await read(at)).orders;
+    const { code } = seen;
+    const path = `/my/orders/${code}`;
+    expect(said(await post(path, { do: "paid", on: true }, { session }))).toBe("400 bad");
+    const wrong = await post<Moved>(path, { do: "paid", on: true, ...checked(seen), expectedDue: 1 }, { session });
+    expect(wrong.data).toMatchObject({ changed: { expectedDue: 1, due: 1699 }, order: { paidAt: null } });
+    const results = await Promise.all([pay(seen), pay(seen)]);
+    expect(results.filter(r => r.data.changed)).toHaveLength(1);
+    const same = await change(code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual: 1000 }] });
+    expect(same.data.order.paidAt).toBeTypeOf("number");
+    const steps = (await get<StepsPage>(`${path}/steps`, { session })).data.steps;
+    expect(steps.filter(step => step.kind === "paid")).toHaveLength(1);
+  });
+
+  it("keeps a previously paid order locked for the buyer while its new amount awaits review", async () => {
+    const at = await freshShop();
+    await place(at, [["手切羊肉片", 1000]]);
+    const [seen] = (await read(at)).orders;
+    await pay(seen);
+    const { code } = seen;
+    await change(code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual: 900 }] });
+    const buyer = { tail: "0134" };
+    expect((await get<OrderPage>(`/orders/${code}`, buyer)).data).toMatchObject({ mayChange: false, order: { paid: false } });
+    expect(said(await post(`/orders/${code}/cancel`, {}, buyer))).toBe("409 paid");
+    expect(said(await post(`/orders/${code}`, order(at, [["五常大米", 1000]]), buyer))).toBe("409 paid");
+  });
+
+  it("sends no payment prompt after a paid estimate changes, even on the scheduled reminder tick", async () => {
+    const at = await freshShop();
+    await place(at, [["手切羊肉片", 1000]]);
+    const [seen] = (await read(at)).orders;
+    const { code } = seen;
+    expect((await pay(seen)).data.order.paidAt).toBeTypeOf("number");
+    const buyer = await phone("t34-review");
+    expect((await post<PushState>(`/orders/${code}/push`, { do: "on", sub: buyer.sub, lang: "zh" }, { tail: "0134" })).data.on).toBe(true);
+    await pushed();
+    const weighed = await change(code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual: 1200 }] });
+    expect(weighed.data.order).toMatchObject({ amountChanged: true, paidAt: null, final: 2039 });
+    expect(said(await change(code, { do: "confirm" }))).toBe("ok");
+    const confirmed = await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read));
+    expect(confirmed.map(m => m.t)).toEqual(["商家确认了你的订单"]);
+    expect(confirmed[0].b).not.toMatch(/付款|转账|payment/i);
+
+    // Give the timer a real pickup reminder to deliver, so silence cannot pass the test.
+    const now = Date.now();
+    await env.DB.prepare("UPDATE orders SET created_at = ?, slot_at = ?, slot_end = ? WHERE code = ?")
+      .bind(now - 3 * 3_600_000, now + 30 * 60_000, now + 90 * 60_000, code).run();
+    await worker.scheduled({ scheduledTime: now } as ScheduledController, env);
+    const messages = await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read));
+    expect(messages.map(m => m.t)).toEqual(["快到你约的取货时间了"]);
+    expect(messages[0].b).not.toMatch(/付款|转账|payment/i);
+  });
+
+  it("keeps one transfer atomic and never retries a changed bulk row", async () => {
+    const at = await freshShop();
+    await place(at, [["手切羊肉片", 1000]]);
+    await place(at, [["五常大米", 1000]], { phone: "604-555-0179" });
+    const [a, b] = (await read(at)).orders;
+    const weigh = (actual: number) => change(a.code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual }] });
+    const seen = (await weigh(1000)).data.order;
+    await weigh(2000);
+    const bulk = (reconcile: boolean) => post<BulkMoved>(`/my/offers/${at.id}/orders`, {
+      do: "paid", codes: [a.code, b.code], reconcile, rows: [seen, b].map(o => ({ ...checked(o), group: reconcile ? 1 : undefined })),
+    }, { session });
+    expect((await bulk(true)).data.done).toBe(0);
+    expect((await read(at)).orders.map(o => o.paidAt)).toEqual([null, null]);
+    expect((await bulk(false)).data).toMatchObject({ done: 1, passed: 1, changed: [{ code: a.code, expectedDue: 1699, due: 3398 }] });
+    expect((await read(at)).orders.map(o => o.paidAt)).toEqual([null, expect.any(Number)]);
+  });
+});
+
 describe("T41 merchant order privacy", () => {
   it("filters lists, moves, sheets, payments and CSV by current rights and delivery rule", async () => {
     const at = await start({ rules: [...offerDoc(Date.now() + DAY).rules, { kind: "post", label: "邮寄", fee: 1500 }] });
@@ -2057,7 +2184,11 @@ describe("T41 merchant order privacy", () => {
         for (const row of sheet.orders) {
           const i = row.seq - 1;
           const moved = (await move(row.code, { do: "paid", on: !row.paidAt }, session.session)).data.order;
-          for (const answer of [row, moved]) {
+          const stale = await post<Moved>(`/my/orders/${row.code}`, {
+            do: "paid", on: !row.paidAt, expectedDue: dueOf(row), expectedRev: row.rev,
+          }, session);
+          expect(stale.data.changed?.code).toBe(row.code);
+          for (const answer of [row, moved, stale.data.order]) {
             expect(answer).toMatchObject({ seq: row.seq, note: "blue bag", lines: [{ qty: 1000 }] });
             if (all) expect(answer).toMatchObject({ name: `Plum${i}`, wechat: `wx_fake${i}`, phone: `604555010${i}` });
             else {
@@ -2117,7 +2248,7 @@ describe("订单批量操作", () => {
     expect((await bulk({ do: "confirm", codes: [...codes, gone, elsewhere] })).data).toEqual({ done: 2, passed: 3 });
     const status = async () => Object.fromEntries((await sheets(at)).orders.map((one) => [one.code, [one.status, one.paidAt !== null, one.pickedAt !== null]]));
     expect(await status()).toEqual({ [codes[0]]: ["confirmed", false, false], [codes[1]]: ["confirmed", false, false], [codes[2]]: ["confirmed", false, false], [gone]: ["cancelled", false, false] });
-    expect((await bulk({ do: "paid", codes: codes.slice(1) })).data).toEqual({ done: 2, passed: 0 });
+    expect((await bulk({ do: "paid", codes: codes.slice(1), rows: await Promise.all(codes.slice(1).map(snapshot)) })).data).toEqual({ done: 2, passed: 0 });
     expect((await bulk({ do: "picked", codes })).data).toEqual({ done: 3, passed: 0 });
     expect((await bulk({ do: "picked", codes })).data).toEqual({ done: 0, passed: 3 });
     expect(await status()).toMatchObject({ [codes[0]]: ["confirmed", false, true], [codes[1]]: ["confirmed", true, true], [codes[2]]: ["confirmed", true, true] });
@@ -4665,7 +4796,7 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(batch.data).toMatchObject({ done: 2 });
     // …and the order says who did it
     const steps = (await get<StepsPage>(`/my/orders/${one.code}/steps`, help)).data.steps;
-    expect(steps.filter((step) => step.who === "shop").map((step) => `${step.kind} ${step.name}`)).toEqual(["confirmed 小陈", "paid 小陈", "weighed 小陈", "picked 小陈"]);
+    expect(steps.filter((step) => step.who === "shop").map((step) => `${step.kind} ${step.name}`)).toEqual(["confirmed 小陈", "paid 小陈", "unpaid 小陈", "weighed 小陈", "picked 小陈"]);
     // not theirs: cancelling an order, answering a problem (with what's given back)
     expect(said(await move(three.code, { do: "cancel" }, SESSION.helper))).toBe("403 forbidden");
     expect(said(await move(three.code, { do: "refund" }, SESSION.helper))).toBe("403 forbidden");
@@ -4792,7 +4923,7 @@ describe("站长 · 增长", () => {
       });
       expect((await worker.fetch(req, env)).status).toBe(204);
     };
-    const view = { kind: "view", page: "buy", shop: "tea" };
+    const view = { kind: "view", page: "buy", shop: "tea", offer: "abcdefgh" };
     await send([view], "Playwright");
     await send([view], "HeadlessChrome");
     await send([view], "Safari", "160.79.111.255");
@@ -4809,10 +4940,10 @@ describe("站长 · 增长", () => {
     const data = (await get<GrowthPage>(path, owner)).data;
     expect(JSON.stringify(data)).not.toContain(device);
     expect(data.events.at(-1)).toEqual({
-      funnel: [1, 1, 1, 1],
+      funnel: [1, 1, 1, 1], directAdds: 0,
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
       searches: { helped: [], missing: [] },
-      shops: [{ shop: "tea", label: null, views: 1, adds: 1, orders: 1 }],
+      shops: [],
     });
     expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);
     for (let i = 0; i < 14; i++) await send(Array(20).fill(view));
@@ -4864,7 +4995,7 @@ describe("站长 · 增长", () => {
     for (const [source, count] of [["poster", 2], ["home", 1]] as const) {
       const prior = before.sources.find(row => row.source === source);
       expect(sources).toContainEqual({
-        source, orders: (prior?.orders ?? 0) + count, sales: (prior?.sales ?? 0) + first.goods * count,
+        source, handed: prior?.handed ?? 0, orders: (prior?.orders ?? 0) + count, sales: (prior?.sales ?? 0) + first.goods * count,
       });
     }
     expect(sources.reduce((sum, row) => sum + row.orders, 0)).toBe(growth.total.orders);

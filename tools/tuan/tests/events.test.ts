@@ -48,6 +48,16 @@ describe("T32 search words", () => {
   });
 });
 
+describe("T47 · batch order", () => {
+  it("persists each position even when all timestamps match", async () => {
+    await ensureSchema(env.DB);
+    await saveEvents(env.DB, 123, "batch", "one", "zh", "home", null,
+      readEvents(["add", "view", "checkout"].map(kind => ({ kind, page: "buy", offer: "abcdefgh" })))!);
+    expect((await env.DB.prepare("SELECT kind, batch_pos FROM events WHERE device='batch' ORDER BY batch_pos").all()).results)
+      .toEqual([{ kind: "add", batch_pos: 0 }, { kind: "view", batch_pos: 1 }, { kind: "checkout", batch_pos: 2 }]);
+  });
+});
+
 describe("T30 search privacy", () => {
   const event = { kind: "search", page: "home", n: 0 };
   it.each(["604-555-0101", "(604) 555 0101", "茶 １２．［３］４", "V6B 1A1", "v6b1a1", "米＠", "http://test", "www.demo", "tea.ca", "bread.com", "测试路 P3N8WD", "ｐ３ｎ８ｗｄ"])("counts %s without its words", q => {

@@ -340,7 +340,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             {steps.map(([word, done], at, all) => (
               <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"} data-new={done && filled.current[at] === false ? "" : undefined}>
                 <span class="track-dot">{done && <IconCheck />}</span>
-                {t(word)}
+                {t(word === "trackPaid" && page.amountChanged ? "trackChecking" : word)}
               </li>
             ))}
           </ol>
@@ -359,22 +359,28 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 
       {!gone && (
         <section class="panel">
-          <h2 class="panel-title">{t("payTitle")}</h2>
+          <h2 class="panel-title">{t(page.amountChanged ? "orderAmount" : "payTitle")}</h2>
           <dl class="sums">
             <div class="sums-total">
               <dt>{t(waits ? "totalEstimate" : order.lines.some((line) => weighed(line.unit)) ? "finalAmount" : "total")}</dt>
               <dd>{money(due)}</dd>
             </div>
           </dl>
-          {waits && <p class="hint">{t("payWait")}</p>}
-          <PayHow shop={shop} heading={null} />
-          <div class="fact">
-            <h3>{t("payMemo")}</h3>
-            <div class="row-between">
-              <strong class="code-inline">{order.code}</strong>
-              <CopyButton text={order.code} label={t("copyCode")} />
-            </div>
-          </div>
+          {page.amountChanged ? (
+            stage.title !== "checkWeightPayment" && <p class="hint">{t("checkWeightPayment")}</p>
+          ) : (
+            <>
+              {waits && <p class="hint">{t("payWait")}</p>}
+              <PayHow shop={shop} heading={null} />
+              <div class="fact">
+                <h3>{t("payMemo")}</h3>
+                <div class="row-between">
+                  <strong class="code-inline">{order.code}</strong>
+                  <CopyButton text={order.code} label={t("copyCode")} />
+                </div>
+              </div>
+            </>
+          )}
           <Reach look={shop.look} contact={shop.contact} />
         </section>
       )}
@@ -602,7 +608,7 @@ function QrCode({ text, label }: { text: string; label: string }) {
 const LIVE_MS = 20_000;
 
 /** Where an order is, in a line, and what's next: what to write, or where to go and when (the merchant's own words on it, once the goods are in). */
-function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: string } {
+function stageOf({ order, offer, point, rule, amountChanged }: OrderPage): { title: Key; line: string } {
   if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked && order.here && order.how === "pickup") return { title: hereState(order), line: t("stageThanks") };
@@ -615,7 +621,10 @@ function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: 
     if (order.how === "pickup") return { title: "stageArrivedPickup", line: [point?.name, booked, said || (booked ? "" : point?.hours)].filter(Boolean).join(" · ") };
     return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: post ? said : [booked, said].filter(Boolean).join(" · ") };
   }
+  if (amountChanged) return { title: "checkWeightPayment", line: "" };
   if (order.paid) return { title: "stageWaitGoods", line: t("stageWaitGoodsLine") };
+  if (order.status === "confirmed" && order.final === null) return { title: "stageWaitWeight", line: "" };
+  if (order.status === "confirmed" && order.lines.some(line => weighed(line.unit))) return { title: "stageWeightReady", line: t("stagePayLine", { code: order.code }) };
   if (order.status === "confirmed") return { title: "stagePay", line: t("stagePayLine", { code: order.code }) };
   return { title: "stageWaitConfirm", line: t("stageWaitConfirmLine") };
 }

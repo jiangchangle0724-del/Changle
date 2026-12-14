@@ -2,11 +2,11 @@
 // paste what the bank sent for the e-Transfers that came in (the emails, their subject lines, or rows
 // from online banking), and each payment is matched to an order by the code its buyer put in the
 // message and by the amount (src/engine/reconcile.ts). The ones that agree are ticked already, the
-// ones to check are said why, and one button marks the ticked ones paid, a group buy at a time, the
+// ones to check are said why, and one button marks the ticked ones paid, keeping each payment together, the
 // way the bulk move on a group buy's orders does (their buyers' phones told). The pasted text is read
 // on the phone and never sent anywhere. Only the merchant's pages download it.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { PaymentsPage, PayOrder } from "../../api";
+import type { CheckedPayment, PaymentsPage, PayOrder } from "../../api";
 import { BASE } from "../../base";
 import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from "../../engine/reconcile";
 import { ApiFail, getMyPayments, moveOrders } from "../api";
@@ -54,8 +54,8 @@ export function Payments({ slug }: { slug: string }) {
   const [found, setFound] = useState<Found[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
   // Keep the amounts for manual picks too. Once stale, a match needs a fresh round.
-  const matched = useRef(new Map<string, number>());
-  const [changed, setChanged] = useState<ReadonlySet<string>>(() => new Set());
+  const matched = useRef(new Map<string, CheckedPayment>());
+  const [changed, setChanged] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [example, setExample] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -70,17 +70,25 @@ export function Payments({ slug }: { slug: string }) {
   useSoundReady();
   useEffect(() => () => clearTimeout(ring.current), []);
 
-  function check(orders: readonly PayOrder[]): Set<string> {
+  // A stale member blocks the entire payment, even across group buys.
+  function check(orders: readonly PayOrder[], conflicts: ReadonlyMap<string, string> = new Map()) {
     const current = new Map(orders.map((order) => [order.code, order]));
-    const stale = new Set<string>();
-    for (const [code, due] of matched.current) {
+    const stale = new Map([...changed, ...conflicts]);
+    const groups = new Set<number>();
+    for (const [code, row] of matched.current) {
       const order = current.get(code);
-      if (order?.state !== "unpaid" || order.due !== due) stale.add(code);
+      if (!stale.has(code) && (order?.state !== "unpaid" || order.unweighed || order.rev !== row.expectedRev || order.due !== row.expectedDue)) {
+        stale.set(code, order ? t("reconChanged", { before: money(row.expectedDue), after: money(order.due) }) : t("reconAgainCheck"));
+      }
+      if (stale.has(code) && row.group !== undefined) groups.add(row.group);
+    }
+    for (const [code, row] of matched.current) {
+      if (row.group !== undefined && groups.has(row.group) && !stale.has(code)) stale.set(code, t("reconAgainCheck"));
     }
     if (stale.size) {
       clearTimeout(ring.current);
-      setChanged((had) => new Set([...had, ...stale]));
-      setChosen((had) => new Set([...had].filter((code) => !stale.has(code))));
+      setChanged(stale);
+      setChosen((had) => new Set([...had].filter(code => !stale.has(code))));
     }
     return stale;
   }
@@ -114,9 +122,22 @@ export function Payments({ slug }: { slug: string }) {
     const notices = readNotices(pasted, new Set(orders.map((order) => order.code)));
     const matches = matchNotices(notices, orders);
     const list: Found[] = notices.map((notice, at) => ({ notice, matches: matches.filter((one) => one.notice === at) }));
-    const pickable = new Set(matches.filter((m) => m.kind === "sure" || m.kind === "look").map((m) => m.code));
-    matched.current = new Map(orders.filter((o) => pickable.has(o.code)).map((o) => [o.code, o.due]));
-    setChanged(new Set());
+    matched.current.clear();
+    // Never tick an estimate, or a transfer which also covers an estimate.
+    // A previously marked amount needs a deliberate check, even for an exact deposit.
+    for (const payment of list) {
+      const rows = payment.matches.flatMap(m => {
+        const order = m.code && byCode.get(m.code);
+        return order && (m.kind === "sure" || m.kind === "look") ? [{ m, order }] : [];
+      });
+      const blocked = rows.length > BULK_MAX || rows.some(({ order }) => order.unweighed || order.rev == null);
+      const manual = blocked || rows.some(({ order }) => order.amountChanged);
+      for (const { m, order } of rows) {
+        if (manual) m.kind = "look";
+        if (!blocked && order.rev != null) matched.current.set(order.code, { code: order.code, expectedRev: order.rev, expectedDue: order.due, group: m.notice });
+      }
+    }
+    setChanged(new Map());
     setFound(list);
     const sure = matches.filter(isSure).map(one => one.code);
     setChosen(new Set(sure));
@@ -131,7 +152,7 @@ export function Payments({ slug }: { slug: string }) {
   function resetMatches() {
     clearTimeout(ring.current);
     matched.current.clear();
-    setChanged(new Set());
+    setChanged(new Map());
     setFound(null);
     setChosen(new Set());
     setMarked(new Set());
@@ -154,26 +175,33 @@ export function Payments({ slug }: { slug: string }) {
       setBusy(false);
       return;
     }
-    // a group buy at a time, as many as one move takes
-    const byOffer = new Map<string, string[]>();
-    for (const code of was) {
-      const order = byCode.get(code);
-      if (!order) continue;
-      byOffer.set(order.offerId, [...(byOffer.get(order.offerId) ?? []), code]);
+    // Pack whole notices, never splitting one payment at a request boundary.
+    const batches: CheckedPayment[][] = [];
+    const conflicts = new Map<string, string>();
+    for (const { matches } of found ?? []) {
+      const rows = matches.flatMap(m => {
+        const row = m.code && was.has(m.code) && matched.current.get(m.code);
+        return row && row.group === m.notice ? [row] : [];
+      });
+      if (!rows.length) continue;
+      const last = batches.at(-1);
+      if (last && last.length + rows.length <= BULK_MAX) last.push(...rows);
+      else batches.push(rows);
     }
     let done = 0;
     let passed = 0;
     let failed = false;
-    for (const [offerId, codes] of byOffer) {
-      for (let at = 0; at < codes.length; at += BULK_MAX) {
-        try {
-          const moved = await moveOrders(offerId, "paid", codes.slice(at, at + BULK_MAX));
-          done += moved.done;
-          passed += moved.passed;
-        } catch (e) {
-          failed = true;
-          if (e instanceof ApiFail && e.code === "signin") setTrouble("signin");
+    for (const rows of batches) {
+      try {
+        const moved = await moveOrders(byCode.get(rows[0].code)!.offerId, "paid", rows.map(row => row.code), rows, true);
+        done += moved.done;
+        passed += moved.passed;
+        for (const row of moved.changed ?? []) {
+          conflicts.set(row.code, t("reconChanged", { before: money(row.expectedDue), after: money(row.due) }));
         }
+      } catch (e) {
+        failed = true;
+        if (e instanceof ApiFail && e.code === "signin") setTrouble("signin");
       }
     }
     // the ones that turned paid say so where they are (matched again from scratch, one found by its
@@ -182,7 +210,7 @@ export function Payments({ slug }: { slug: string }) {
     if (got) {
       // (still ticked: only what is still unpaid; one cancelled meanwhile says so, one gone is let go)
       const now = new Map(got.orders.map((one) => [one.code, one.state]));
-      const paid = new Set([...was].filter((code) => now.get(code) === "paid"));
+      const paid = new Set([...was].filter((code) => now.get(code) === "paid" && !conflicts.has(code)));
       const cancelled = new Set([...was].filter((code) => now.get(code) === "cancelled"));
       for (const code of paid) matched.current.delete(code);
       setMarked(paid);
@@ -191,6 +219,7 @@ export function Payments({ slug }: { slug: string }) {
     } else {
       setChosen(new Set());
     }
+    check(got?.orders ?? fresh.orders, new Map([...stale, ...conflicts]));
     const result = failed && !done ? t("failed") : passed || failed ? t("reconMarkedSome", { n: done, m: was.size - done }) : t("reconMarked", { n: done });
     setToast(left ? result + " · " + t("reconLeftOut", { n: left }) : result);
     setBusy(false);
@@ -266,6 +295,11 @@ export function Payments({ slug }: { slug: string }) {
             )}
           </section>
 
+          {page.orders.filter(order => order.amountChanged && order.state === "unpaid" && !matched.current.has(order.code)).map(order => (
+            <p class="problem" key={order.code}>
+              {t("amountToCheck")} · {t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") })}
+            </p>
+          ))}
           {found && counts && (
             <section class="panel" aria-live="polite">
               {found.length === 0 ? (
@@ -279,12 +313,16 @@ export function Payments({ slug }: { slug: string }) {
                   </p>
                   <ul class="pay-list">
                     {found.map((one, at) => (
-                      <NoticeRow key={`${round}-${at}`} found={one} byCode={byCode} chosen={chosen} changed={changed} marked={marked} popped={popped} busy={busy} onPick={(code, on) => setChosen((had) => {
+                      <NoticeRow key={`${round}-${at}`} found={one} byCode={byCode} chosen={chosen} changed={changed} checked={matched.current} marked={marked} popped={popped} busy={busy} onPick={(code, on) => setChosen((had) => {
                         const next = new Set(had);
-                        if (on) next.add(code);
-                        else {
-                          next.delete(code);
-                          if (popped.has(code)) clearTimeout(ring.current);
+                        // An exact multi-order payment is one selection.
+                        for (const m of one.matches) {
+                          if (!m.code || (m.code !== code && !isSure(m) && !(m.kind === "look" && !m.why))) continue;
+                          if (on) next.add(m.code);
+                          else {
+                            next.delete(m.code);
+                            if (popped.has(m.code)) clearTimeout(ring.current);
+                          }
                         }
                         return next;
                       })} />
@@ -309,7 +347,7 @@ export function Payments({ slug }: { slug: string }) {
 }
 
 /** One payment: who paid what and their message, then each order it matched with a tick, or why it needs a look. */
-function NoticeRow({ found, byCode, chosen, changed, marked, popped, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; changed: ReadonlySet<string>; marked: ReadonlySet<string>; popped: ReadonlyMap<string, number>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
+function NoticeRow({ found, byCode, chosen, changed, checked, marked, popped, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; changed: ReadonlyMap<string, string>; checked: ReadonlyMap<string, CheckedPayment>; marked: ReadonlySet<string>; popped: ReadonlyMap<string, number>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
   const { notice, matches } = found;
   const sure = matches.some(one => isSure(one) && chosen.has(one.code));
   const look = matches.some((one) => one.kind === "look");
@@ -323,9 +361,12 @@ function NoticeRow({ found, byCode, chosen, changed, marked, popped, busy, onPic
         const order = one.code ? byCode.get(one.code) : undefined;
         const line = order ? t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") }) : null;
         if (one.code && changed.has(one.code)) {
-          return <p key={at} class="pay-match"><span class="pay-match-words">{line || one.code}<span class="pay-why">{t("reconChanged")}</span></span></p>;
+          return <p key={at} class="pay-match"><span class="pay-match-words">{line || one.code}<span class="pay-why">{changed.get(one.code)}</span>{order?.amountChanged && <span class="pay-why">{t("amountToCheck")}</span>}</span></p>;
         }
         if ((one.kind === "sure" || one.kind === "look") && order) {
+          if (!checked.has(order.code)) {
+            return <p key={at} class="pay-match"><span class="pay-match-words">{line}<span class="pay-why">{order.unweighed ? t("statWeigh") : t("reconAgainCheck")}</span></span></p>;
+          }
           return (
             <label key={at} class="pay-match">
               <span class={popped.has(order.code) ? "cust-pick pay-pop" : "cust-pick"} style={popped.has(order.code) ? { "--n": popped.get(order.code) } : undefined}>
@@ -366,6 +407,8 @@ function whyOf(match: Match, notice: Notice, order: PayOrder | undefined): strin
     case "sure":
       return t("reconSure") + together;
     case "look":
+      if (order?.amountChanged) return t("amountToCheck") + together;
+      if (!match.why) return t("reconAgainCheck") + together;
       if (match.why === "unconfirmed") return t("reconUnconfirmed") + together;
       return (
         (match.why === "amount" && order && notice.amount !== null

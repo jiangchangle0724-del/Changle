@@ -239,7 +239,7 @@ export function Sources({ sources }: { sources: ReportSource[] }) {
           <li key={one.source ?? "none"} style={{ "--w": one.orders / most }}>
             <span class="rep-good">{t(SOURCE_WORDS[one.source ?? "none"])}</span>
             <strong>{t("pulseOrders", { n: one.orders })}</strong>
-            <span class="hint rep-good-line">{money(one.sales)}</span>
+            <span class="hint rep-good-line">{money(one.sales)} · {t("reportHanded", { n: one.handed })}</span>
             <span class="rep-good-bar" aria-hidden="true" />
           </li>
         ))}
