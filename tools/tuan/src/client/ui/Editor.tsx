@@ -9,6 +9,7 @@
 // part an order names can change, but it can't go.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
 import type { MyOfferDoc } from "../../api";
 import { replaceAddress } from "../nav";
@@ -60,6 +61,7 @@ interface ItemDraft {
   allergens: string;
 }
 interface PointDraft {
+  area?: string;
   id?: string;
   used?: boolean;
   name: string;
@@ -812,13 +814,20 @@ function ItemSheet({ slug, ai, item, from, previous, sections, canUp, canDown, o
   );
 }
 
-const emptyPoint = { name: "", address: "", hours: "" };
+const emptyPoint: PointDraft = { name: "", address: "", hours: "" };
 
 function PointFields({ typed, setTyped, focus, invalid }: { typed: PointDraft; setTyped: (point: PointDraft) => void; focus?: boolean; invalid: boolean }) {
+  const lang = useLang();
   return (
     <>
       <Field label={t("editName")} problem={invalid ? t("editErrName") : null} hint={t("editPointHint")}>
         <input type="text" name="point-name" maxLength={40} autocomplete="off" data-autofocus={focus ? "" : undefined} value={typed.name} aria-invalid={invalid ? "true" : undefined} onInput={(event) => setTyped({ ...typed, name: event.currentTarget.value })} />
+      </Field>
+      <Field label={t("pickupArea")}>
+        <select name="point-area" value={typed.area ?? ""} onChange={(event) => setTyped({ ...typed, area: event.currentTarget.value || undefined })}>
+          <option value="">{t("areaUnset")}</option>
+          {areas.map((area) => <option key={area.id} value={area.id}>{area[lang]}</option>)}
+        </select>
       </Field>
       <Field label={t("editAddress")}>
         <textarea name="point-address" rows={2} maxLength={200} value={typed.address} onInput={(event) => setTyped({ ...typed, address: event.currentTarget.value })} />
@@ -834,7 +843,7 @@ function PointSheet({ point, onSave, onRemove, onClose }: { point: PointDraft | 
   const [typed, setTyped] = useState(point ?? emptyPoint);
   const [tried, setTried] = useState(false);
   const noName = !typed.name.trim();
-  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), address: typed.address.trim(), hours: typed.hours.trim() }));
+  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), area: typed.area, address: typed.address.trim(), hours: typed.hours.trim() }));
   return (
     <Sheet title={t(point ? "editPoint" : "editAddPoint")} onClose={onClose} footer={<SheetFoot canRemove={point !== null && !point.used} onRemove={onRemove} onDone={done} />}>
       {point?.used && <p class="hint">{t("editUsedPlace")}</p>}
@@ -1560,7 +1569,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     typed={draft.points[0] ?? emptyPoint}
                     invalid={!!draft.points.length && !draft.points[0].name.trim()}
                     setTyped={(point) => {
-                      const started = point.name.trim() || point.address.trim() || point.hours.trim();
+                      const started = point.name.trim() || point.address.trim() || point.hours.trim() || point.area;
                       setDraft({ ...draft, points: started ? [point] : [] });
                       setSaid(null);
                     }}

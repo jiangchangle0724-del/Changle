@@ -5,6 +5,8 @@ import type { Unit, WeightUnit } from "../engine/types";
 import { addStrings, getLang } from "./i18n";
 
 export const MY_STRINGS = {
+  pickupArea: { zh: "自提区域", en: "Pickup area" },
+  areaUnset: { zh: "未设置（其他）", en: "Unset (Other)" },
   // ---------- a merchant ----------
   myTitle: { zh: "我的团", en: "My group buys" },
   signedInAs: { zh: "已登录：{name}（{email}）", en: "Signed in as {name} ({email})" },

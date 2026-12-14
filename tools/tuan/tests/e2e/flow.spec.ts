@@ -7,6 +7,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { OfferPage } from "../../src/api";
 import { makeCode } from "../../src/engine/ids.ts";
+import { vancouverDay, vancouverTime } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
@@ -1542,6 +1543,56 @@ test.describe("T40 · order again", () => {
       expect(await cart()).toEqual(before);
     });
   }
+});
+
+test.describe("T42 · this week's pickups", () => {
+  test("skip to see all, then find Saturday in Burnaby and book the advertised time", async ({ browser, request }) => {
+    const now = Date.now();
+    const weekday = new Date(vancouverDay(now)).getUTCDay();
+    const saturday = vancouverDay(now + ((6 - weekday) || 7) * DAY);
+    const at = vancouverTime(saturday, 11);
+    const slots = { days: [6], from: 660, to: 690, length: 30, cap: 2, lead: 0, ahead: 8 };
+    const name = `Plum buns ${word()}`;
+    const group = {
+      closesAt: now + 30 * 60_000,
+      items: [{ name, price: 650, unit: "pack" }],
+      points: [{ name: "Orchard", address: "Moon Lane", area: "burnaby" }],
+      rules: [],
+      slots,
+    };
+    const match = await start(request, group);
+    const elsewhere = await start(request, { ...group, points: [{ name: "Garden", area: "richmond" }] });
+    const sunday = await start(request, { ...group, slots: { ...slots, days: [0] } });
+    const page = await phone(browser, { locale: "en-CA" });
+    await page.goto("/tuan/");
+    const card = ({ url }: typeof match) => page.locator(`a.deal-link[href="${url}"]`);
+    for (const offer of [match, elsewhere, sunday]) await expect(card(offer)).toBeVisible();
+
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    await page.getByRole("combobox", { name: "Day" }).selectOption(saturday);
+    await page.getByRole("combobox", { name: "Area" }).selectOption("burnaby");
+    await page.getByRole("combobox", { name: "Method" }).selectOption("pickup");
+    await page.reload();
+    await expect(page.getByText("Saturday · Burnaby · Pickup", { exact: true })).toBeVisible();
+    await expect(card(match)).toBeVisible();
+    await expect(card(elsewhere)).toHaveCount(0);
+    await expect(card(sunday)).toHaveCount(0);
+
+    await page.getByRole("searchbox").fill(name);
+    const found = page.locator(".goods > li", { hasText: name });
+    await expect(found).toHaveCount(1);
+    await expect(found).toContainText("11:00–11:30");
+    await found.locator(`a[href^="${match.url}/"]`).click();
+    await dock(page).getByRole("button", { name: "Buy now" }).click();
+    // On Saturday both today and next Saturday can be offered.
+    await page.locator(".slot-day").last().click();
+    await page.locator(".slot", { hasText: "11:00–11:30" }).click();
+    await typeWho(page, "Sky", "6045550167");
+    await send(page);
+    await expect(page).toHaveURL(ORDER_URL);
+    const { orders } = await sheets(request, match.id);
+    expect(orders).toMatchObject([{ how: "pickup", slotAt: at, slotEnd: at + 30 * 60_000 }]);
+  });
 });
 
 test.describe("T39 · shop catalog", () => {

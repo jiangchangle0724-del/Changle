@@ -1858,6 +1858,25 @@ test("AI 帮我写 fills blanks, offers a replacement and keeps edits when busy"
   await expect(section).toHaveValue("手工面食");
 });
 
+test.describe("T42 · pickup areas", () => {
+  test("an unset point keeps the area chosen by its merchant", async ({ browser, request }) => {
+    const { id } = await start(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const edit = `/tuan/my/t/${id}/edit`;
+    await page.goto(edit);
+    await row(page, "大学区").click();
+    const area = page.getByRole("combobox", { name: "自提区域" });
+    await expect(area).toHaveValue("");
+    await area.selectOption({ label: "本拿比" });
+    await done(page).click();
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(page).toHaveURL(ID);
+    await page.goto(edit);
+    await row(page, "大学区").click();
+    await expect(area).toHaveValue("burnaby");
+  });
+});
+
 test.describe("T44 · two editors", () => {
   test("reapplying a title leaves the other phone's price and sold quantity intact", async ({ browser }) => {
     // A private document for this pair of phones. The Worker contract is tested in api.test.ts.

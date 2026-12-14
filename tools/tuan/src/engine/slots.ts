@@ -27,6 +27,8 @@ export interface Slot {
   at: number;
   end: number;
   full: boolean;
+  /** Spots remaining when requested for discovery and the plan has a cap. */
+  left?: number;
 }
 
 /** A day's times (its date on Vancouver's clock: "2026-12-05"). */
@@ -156,12 +158,18 @@ export const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).g
 /** The Vancouver date so many days after this one. */
 const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
+/** Today and the next seven dates on the same clock as checkout. */
+export function pickupDays(now: number): string[] {
+  const today = vancouverDay(onClock(now));
+  return Array.from({ length: 8 }, (_, n) => dayAfter(today, n));
+}
+
 /**
  * The times that can be booked now, by day: from today for `ahead` days, on the plan's days of the
  * week, each starting at least `lead` minutes from now; a time with as many orders as it takes is
  * full (`taken`: how many orders that stand each time has, by its start). Days with none are left out.
  */
-export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number, number>): SlotDay[] {
+export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number, number>, showSpots = false): SlotDay[] {
   const out: SlotDay[] = [];
   const today = vancouverDay(onClock(now));
   for (let n = 0; n < plan.ahead; n++) {
@@ -173,7 +181,8 @@ export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number,
       const at = onClock(wall) === wall ? wall : wall + 3600000;
       if (onClock(at) !== wall) continue; // skipped spring hour
       if (at < now + plan.lead * 60_000) continue;
-      slots.push({ at, end: at + plan.length * 60_000, full: plan.cap > 0 && (taken.get(at) ?? 0) >= plan.cap });
+      const left = plan.cap ? Math.max(0, plan.cap - (taken.get(at) ?? 0)) : undefined;
+      slots.push({ at, end: at + plan.length * 60_000, full: left === 0, ...(showSpots && left !== undefined ? { left } : {}) });
     }
     if (slots.length) out.push({ day, slots });
   }

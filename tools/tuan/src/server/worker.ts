@@ -95,6 +95,7 @@ import { merchantRoute } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
+import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
@@ -130,7 +131,7 @@ import {
   cancelOrder,
   decideApplication,
   hasPhoto, ownsPhoto, takeAiUse, monthlyAiUses, itemSections,
-  homeBook,
+  homeBook, pickupAvailability,
   insertApplication,
   insertOffer,
   insertOrder,
@@ -366,20 +367,32 @@ async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | 
 
 // ---------- buyers ----------
 
+function pickupFilter(url: URL): PickupFilter | undefined | "bad" {
+  const day = url.searchParams.get("day") || undefined;
+  const area = url.searchParams.get("area") || undefined;
+  const method = url.searchParams.get("method") || undefined;
+  if (area && !isArea(area)) return "bad";
+  if (method !== undefined && method !== "pickup" && method !== "delivery") return "bad";
+  if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return "bad";
+  return area || method || day ? { area, method, day } : undefined;
+}
+
 /** A shop's own page. A shop the owner hasn't let in yet isn't there. */
-async function seeShop(db: D1Database, slug: string, now: number): Promise<Response> {
-  const data = await shopData(db, slug, now);
+async function seeShop(db: D1Database, slug: string, now: number, url: URL): Promise<Response> {
+  const filter = pickupFilter(url);
+  if (filter === "bad") return refuse("bad");
+  const data = await shopData(db, slug, now, filter);
   return data ? json(data) : refuse("notfound");
 }
 
 /** Use the merchant's order, with one extra row to tell whether to send a cursor.
  * Shop search keeps the same width and case folding as the input (SQLite lower is ASCII only). */
-async function catalogPage(db: D1Database, id: string, now: number, after = "", q = "") {
-  const rows = await goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after);
+async function catalogPage(db: D1Database, id: string, now: number, after = "", q = "", pickup?: PickupMatch, filtered = false) {
+  const rows = await goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered);
   const matches = q ? rows.filter(g => `${g.name} ${g.variant} ${g.section}`.normalize("NFKC").toLowerCase().includes(q)) : rows;
   const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX));
   const next = matches.length > STORE_GOODS_MAX ? goods[goods.length - 1].id : undefined;
-  return { goods: goods.map(({ offerId, ...good }) => good), next };
+  return { goods: goods.map(({ offerId, ...good }) => ({ ...good, pickup })), next };
 }
 
 async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number) {
@@ -395,24 +408,29 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
     return json({ goods: rows.map(({ offerId, ...good }) => good) });
   }
   const q = (url.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
-  return json(await catalogPage(db, own.id, now, after, q));
+  const filter = pickupFilter(url);
+  if (filter === "bad") return refuse("bad");
+  const pickup = (await pickupAvailability(db, now, filter, shop.id)).offers.get(own.id);
+  if (filter && !pickup) return json({ goods: [] });
+  return json(await catalogPage(db, own.id, now, after, q, pickup, !!filter));
 }
 
 /** A shop's page, or null when there's none to show (also sent inside the page itself: `boot` in `shell`). */
-async function shopData(db: D1Database, slug: string, now: number): Promise<ShopPage | null> {
+async function shopData(db: D1Database, slug: string, now: number, filter?: PickupFilter): Promise<ShopPage | null> {
   const shop = await shopBySlug(db, slug);
   if (!shop || shop.status === "pending") return null;
-  const listed = await shopOffers(db, shop.id);
+  const available = await pickupAvailability(db, now, filter, shop.id);
+  const listed = await shopOffers(db, shop.id, available);
   // (the ones taking orders, or put up and about to, get their first picture and goods: they're cards on the page)
   const open = listed.filter((offer) => ["open", "soon"].includes(stateOf({ shop, offer }, now))).map((offer) => offer.id);
-  const faces = await offerFaces(db, open);
-  const offers = listed.map((offer) => ({ id: offer.id, title: offer.title, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
+  const faces = await offerFaces(db, open, !!filter);
+  const offers = listed.map((offer) => ({ pickup: available.offers.get(offer.id), id: offer.id, title: offer.title, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
   // its own goods, while they're taking orders
   const own = await storeOf(db, shop.id);
   let store: ShopPage["store"] = null;
-  if (own && own.status === "open") {
+  if (own && own.status === "open" && (!filter || available.offers.has(own.id))) {
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
-    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, own.id, now), storeWays(db, own.id)]);
+    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, own.id, now, "", "", available.offers.get(own.id), !!filter), storeWays(db, own.id)]);
     const hot = hotRanks(goods, ways.orders);
     store = { id: own.id, next, goods: goods.map(good => ({ ...good, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
   }
@@ -422,7 +440,7 @@ async function shopData(db: D1Database, slug: string, now: number): Promise<Shop
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
   const sum = said.get(shop.id);
   const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, shots: sum?.shots ?? 0, latest };
-  return { shop: cardOf(shop, now), store, offers, reviews, again: repeatShare(buyers, again), now } satisfies ShopPage;
+  return { windows: available.windows, shop: cardOf(shop, now), store, offers, reviews, again: repeatShare(buyers, again), now } satisfies ShopPage;
 }
 
 /** More of a shop's reviews: the next page, older than the last one shown. */
@@ -482,7 +500,11 @@ async function seeSearch(db: D1Database, url: URL, now: number): Promise<Respons
   const whole = searchQuery(url);
   const words = [...new Set(whole.split(" ").filter(Boolean))].slice(0, SEARCH_WORDS);
   if (!words.length) return refuse("bad");
-  const found = await findGoods(db, words, whole, now, SEARCH_MAX + 1);
+  const filter = pickupFilter(url);
+  if (filter === "bad") return refuse("bad");
+  const available = await pickupAvailability(db, now, filter);
+  const found = (await findGoods(db, words, whole, now, SEARCH_MAX + 1, true, available))
+    .map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
   return json({ goods: await withSold(db, found.slice(0, SEARCH_MAX)), more: found.length > SEARCH_MAX } satisfies SearchPage);
 }
 
@@ -535,8 +557,9 @@ const NEWS_SHOPS_MAX = 30;
 const NEWS_MS = 7 * 86_400_000;
 
 /** The tool's home: what's open now, at the shops that are shown there. */
-async function seeHome(db: D1Database, now: number): Promise<Response> {
-  return json(await homeData(db, now));
+async function seeHome(db: D1Database, now: number, url: URL): Promise<Response> {
+  const filter = pickupFilter(url);
+  return filter === "bad" ? refuse("bad") : json(await homeData(db, now, filter));
 }
 
 /** 已售: goods (each with its group buy) with how many orders at their shop have had them. */
@@ -546,21 +569,23 @@ async function withSold<T extends { offerId: string; name: string }>(db: D1Datab
 }
 
 /** Home: what's open now (also sent inside the page itself). */
-async function homeData(db: D1Database, now: number): Promise<HomePage> {
+async function homeData(db: D1Database, now: number, filter?: PickupFilter): Promise<HomePage> {
+  const available = await pickupAvailability(db, now, filter);
   // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
-  const stores = await homeStores(db, HOME_STORES_MAX);
+  const stores = await homeStores(db, HOME_STORES_MAX, available);
   const shopOfStore = new Map(stores.map((store) => [store.id, { slug: store.slug, name: store.name }]));
   const goods = fewEach(
     (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now)).filter((good) => good.photo && good.left),
     HOME_GOODS_EACH,
   )
     .slice(0, HOME_GOODS_MAX)
-    .map((good) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
+    .map((good) => ({ ...good, pickup: available.offers.get(good.offerId), shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
   // (限时特价: what's on sale now, a few a group buy, the soonest to end first)
-  const sales = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED), HOME_GOODS_EACH).slice(0, HOME_SALES_MAX);
+  const sales = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED, available), HOME_GOODS_EACH).slice(0, HOME_SALES_MAX)
+    .map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
   // (已售: how many orders have had each, counted once for both rows)
   const [sold, onSale] = await Promise.all([withSold(db, goods), withSold(db, sales)]);
-  return { ...(await homeBook(db, now)), goods: sold, sales: onSale, now } satisfies HomePage;
+  return { windows: available.windows, ...(await homeBook(db, now, available)), goods: sold, sales: onSale, now } satisfies HomePage;
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -1567,12 +1592,26 @@ async function myOffer(db: D1Database, who: Who, offerId: string, now: number): 
   return json({ ...book, deals, orders: visible, repeats, notes, issues, reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
 }
 
+/** The offer reader validates points in input order. Keep only a known area on each. */
+function readAreas(input: Record<string, unknown> | null, points: { area?: string }[]): boolean {
+  const raw = input?.points;
+  if (!Array.isArray(raw)) return !points.length;
+  return points.every((point, i) => {
+    const area = raw[i]?.area;
+    if (area !== undefined && area !== "" && !isArea(area)) return false;
+    point.area = area || undefined;
+    return true;
+  });
+}
+
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
-  const read = readOffer(await body(req, OFFER_BODY_MAX), now);
+  const input = await body(req, OFFER_BODY_MAX);
+  const read = readOffer(input, now);
   if (!read.ok) return refuse(read.error, read.at === undefined ? {} : { at: read.at });
+  if (!readAreas(input, read.offer.points)) return refuse("place");
   for (let tries = 0; tries < 3; tries++) {
     const id = makeCode(rand, OFFER_LENGTH, true);
     if (await insertOffer(db, shop.id, read.offer, id, () => makeCode(rand, 10, true), now)) return json({ id } satisfies Made, 201);
@@ -1633,6 +1672,7 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
   const plan = planEdit(book, await usedOf(db, offerId), input, now);
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
+  if (!readAreas(input, plan.edit.points)) return refuse("place");
   const changes = changedFields(book, plan.edit);
   if (!legacy) changes.push("_versioned");
   if (!(await saveEdit(db, offerId, plan.edit, () => makeCode(rand, 10, true), now, revision, changes))) {
@@ -2295,7 +2335,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   const [a, b, c, d] = parts;
   const n = parts.length;
 
-  if (n === 1 && a === "home" && get) return seeHome(db, now);
+  if (n === 1 && a === "home" && get) return seeHome(db, now, url);
   // the public half of this Worker's push key, which phones subscribe with (src/server/push.ts)
   if (n === 1 && a === "push" && get) return json({ key: (await pushKeys(db, now)).publicKey } satisfies PushKey);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
@@ -2305,7 +2345,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 3 && a === "shops" && SLUG_RE.test(b) && c === "goods" && get) return seeShopGoods(db, b, url, now);
   if (n === 2 && a === "shops" && b === "push" && post) return shopsPush(req, env, now);
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
-  if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
+  if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now, url);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
   if (n === 3 && a === "reviews" && REVIEW_REF_RE.test(b ?? "") && c === "helpful" && post) return helpOne(req, db, b, now);
   if (a === "offers" && OFFER_RE.test(b ?? "")) {

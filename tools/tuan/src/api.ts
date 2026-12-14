@@ -17,6 +17,7 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
+import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
@@ -172,6 +173,7 @@ export interface OfferPage {
 /** A shop's own page: who they are, and their group buys (not drafts), the one that closes last first. */
 /** A group buy open now (or put up and about to open), as the tool's home shows it: enough for a card, and to find it by what's in it. */
 export interface HomeOffer {
+  pickup?: PickupMatch;
   demo?: boolean;
   id: string;
   title: string;
@@ -200,6 +202,7 @@ export interface HomeOffer {
 
 /** A shop the home shows, dressed as its page is (its cover, logo and color), with how many group buys it has open. */
 export interface HomeShop {
+  pickup?: PickupMatch;
   demo?: boolean;
   slug: string;
   /** when the shop was created, in milliseconds since 1970 */
@@ -223,6 +226,7 @@ export interface HomeShop {
 
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
 export interface HomePage {
+  windows?: Record<string, PickupWindow>;
   offers: HomeOffer[];
   shops: HomeShop[];
   /** goods from the shops' own (taking orders, shown on home), each with its shop and its group buy's id */
@@ -234,6 +238,7 @@ export interface HomePage {
 
 /** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details (and on its page, into the cart). */
 export interface ShopGood {
+  pickup?: PickupMatch;
   id: string;
   name: string;
   /** one of the good's options, or "": a shop's page and home show a good's options as one tile */
@@ -269,11 +274,12 @@ export interface ShopGoods {
 }
 
 export interface ShopPage {
+  windows?: Record<string, PickupWindow>;
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
   store: (ShopGoods & { id: string; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] }) | null;
   /** its group buys (no drafts); the ones taking orders (or about to: `opensAt`, 定时开团) with their first picture and the names of their first goods */
-  offers: { id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
+  offers: { pickup?: PickupMatch; id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
   reviews: { stars: number | null; count: number; shots: number; latest: PublicReview[] };
   /** 回头客: the share of its buyers with two orders or more, in percent, or null (too few buyers yet: src/engine/hot.ts) */

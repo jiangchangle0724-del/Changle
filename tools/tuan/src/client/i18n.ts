@@ -17,6 +17,18 @@ import type { SELL_STRINGS } from "./i18n-sell";
 export type Lang = "zh" | "en";
 
 const STRINGS = {
+  findDay: { zh: "日期", en: "Day" },
+  findArea: { zh: "区域", en: "Area" },
+  findMethod: { zh: "取货方式", en: "Method" },
+  anyDay: { zh: "不限日期", en: "Any day" },
+  anyArea: { zh: "不限区域", en: "Any area" },
+  eitherWay: { zh: "自提或送货", en: "Pickup or delivery" },
+  changeFind: { zh: "换", en: "Change" },
+  clearFind: { zh: "清除筛选", en: "Clear filters" },
+  askTimes: { zh: "时间问店家", en: "Ask the shop for times" },
+  noPickupMatch: { zh: "没有符合条件的商品，换个条件试试。", en: "No goods match. Try changing your filters." },
+  spotsLeft: { zh: "还有 {n} 个位", en: "{n} spot(s) left" },
+  orderBefore: { zh: "{when} 截单", en: "Order by {when}" },
   privacyLink: { zh: "隐私说明", en: "Privacy" },
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
   privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop. We also record random device and session IDs, city, language and how you arrived." },
