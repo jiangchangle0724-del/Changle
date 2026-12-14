@@ -1104,7 +1104,7 @@ function Roster({ page }: { page: OfferPage }) {
   );
 }
 
-type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form", string>>;
+type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form" | "pending", string>>;
 
 /** What a code takes off so much goods (none under its minimum). */
 const worth = (check: CodeCheck | null, goods: number): number => (!check || goods < check.min ? 0 : check.percent ? Math.floor((goods * check.percent) / 100) : Math.min(check.off, goods));
@@ -1303,7 +1303,6 @@ function Checkout({
   /** how many times sending it has been turned back */
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
-  const key = useRef(newKey());
   const sheet = useRef<HTMLFormElement>(null);
   const set = (change: Partial<Typed>) => {
     const next = { ...form, ...change };
@@ -1314,6 +1313,7 @@ function Checkout({
     if ("how" in change || "pickupId" in change || "ruleId" in change) delete still.where;
     for (const field of ["name", "phone", "address", "code"] as const) if (field in change) delete still[field];
     delete still.form;
+    delete still.pending;
     if (Object.keys(still).length !== Object.keys(problems).length) setProblems(still);
   };
   const [folded, setFolded] = useState(false);
@@ -1381,7 +1381,7 @@ function Checkout({
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}), ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }) };
+    const order: OrderInput = { key: newKey(), name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}), ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1395,6 +1395,7 @@ function Checkout({
       const why = e instanceof ApiFail ? e.code : "failed";
       const detail = e instanceof ApiFail ? e.detail : {};
       setBusy(false);
+      if (!was && why === "inuse") return turnBack({ pending: t("orderPending") });
       if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : page.offer.kind === "store" ? "errPerbuyerDay" : "errPerbuyer"));
       if (why === "closed") return void onClosed();
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
@@ -1622,6 +1623,11 @@ function Checkout({
         <PayHow shop={page.shop} heading={null} />
       </section>
 
+      {problems.pending && (
+        <p class="problem center" role="alert">
+          {problems.pending} <a href={`${BASE}/me#me-orders`}>{t("myOrders")}</a>
+        </p>
+      )}
       {problems.form && (
         <p class="problem center" role="alert">
           {problems.form}

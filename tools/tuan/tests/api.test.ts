@@ -1013,6 +1013,43 @@ describe("a good's own page", () => {
   });
 });
 
+describe("T37 · one order per tap", () => {
+  for (const concurrent of [false, true]) {
+    it(`takes stock and the last coupon once when sent ${concurrent ? "concurrently" : "again"}`, async () => {
+      const at = await start({ deals: [{ kind: "code", code: "T37", off: 100, uses: 1 }] });
+      const sent = order(at, [["土鸡蛋", 1000]], { code: "T37" });
+      const submit = () => post<OrderPage>(`/offers/${at.id}/orders`, sent);
+      const answers = concurrent ? await Promise.all([submit(), submit()]) : [await submit(), await submit()];
+      expect(answers.map((r) => r.status).sort()).toEqual([200, 201]);
+      expect(answers[1].data.order.code).toBe(answers[0].data.order.code);
+      expect(answers[0].data.order.off).toBe(100);
+      expect((await sheets(at)).orders).toHaveLength(1);
+      expect(await leftOf(at, "土鸡蛋")).toBe(9000);
+      expect(said(await post(`/offers/${at.id}/code`, { code: "T37" }))).toBe("409 codeused");
+    });
+  }
+
+  it("keeps one winner when different contents race for one key", async () => {
+    const at = await start();
+    const sent = order(at, [["土鸡蛋", 1000]]);
+    const answers = await Promise.all(["甲", "乙"].map((note) => post(`/offers/${at.id}/orders`, { ...sent, note })));
+    expect(answers.map(said).sort()).toEqual(["409 inuse", "ok"]);
+    expect((await sheets(at)).orders).toHaveLength(1);
+    expect(await leftOf(at, "土鸡蛋")).toBe(9000);
+  });
+
+  it("refuses changed contents without disclosing the original order", async () => {
+    const at = await start();
+    const path = `/offers/${at.id}/orders`;
+    const sent = order(at, [["土鸡蛋", 1000]]);
+    expect((await post(path, sent)).status).toBe(201);
+    const changed = await post(path, { ...sent, note: "测试备注" });
+    expect(changed.status).toBe(409);
+    expect(changed.data).toEqual({ error: "inuse" });
+    expect((await sheets(at)).orders).toHaveLength(1);
+  });
+});
+
 describe("满减 and codes", () => {
   /** What the mail door sent since last asked. */
   const mails = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/mails")).json()) as Notice[];
