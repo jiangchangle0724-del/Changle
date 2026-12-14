@@ -345,7 +345,10 @@ export async function markSlotsTold(db: D1Database, codes: readonly string[], no
   await db.prepare(`UPDATE orders SET slot_told = ? WHERE code IN (${codes.map(() => "?").join(", ")})`).bind(now, ...codes).run();
 }
 /** The order a phone already made with this key, if it did (the same order sent twice). */
-export const orderByKey = (db: D1Database, offerId: string, key: string): Promise<Order | null> => oneOrder(db, "offer_id = ? AND client_key = ?", offerId, key);
+export const orderByKey = (db: D1Database, offerId: string, key: string) =>
+  db.prepare("SELECT code, client_key FROM orders WHERE offer_id = ? AND substr(client_key, 1, instr(client_key || ':', ':') - 1) = ?")
+    .bind(offerId, key)
+    .first<{ code: string; client_key: string }>();
 
 /** The public list: the orders that stand, in the order they came. */
 export async function rosterOf(db: D1Database, offerId: string): Promise<RosterEntry[]> {

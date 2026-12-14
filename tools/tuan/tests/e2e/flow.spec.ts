@@ -1461,6 +1461,68 @@ test("a phone that has opened 我的团 for a shop isn't counted any more", asyn
   expect(sent).toBe(0);
 });
 
+test.describe("T37 · one order per tap", () => {
+  test("reopening checkout after losing the answer shows the original order", async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    const page = await phone(browser);
+    await page.goto(url);
+    await add(page, "五常大米 10kg");
+    await toCheckout(page);
+    await choose(page, "温哥华西区");
+    await typeWho(page, "测试小松", "6045550137");
+    await page.route(`**/offers/${id}/orders`, async (route) => {
+      const answer = await route.fetch();
+      expect(answer.status()).toBe(201);
+      await route.abort();
+    }, { times: 1 });
+    await send(page);
+    await expect(page.getByRole("alert")).toContainText("连不上");
+    const [first] = (await sheets(request, id)).orders;
+    await page.goto(url);
+    await toCheckout(page);
+    await send(page);
+    await expect(page).toHaveURL(ORDER_URL);
+    expect(await codeOf(page)).toBe(first.code);
+    expect((await sheets(request, id)).orders).toHaveLength(1);
+    expect(await page.evaluate((id) => localStorage.getItem(`tuan.pending.${id}`), id)).toBeNull();
+  });
+
+  test("changes and expiry get fresh keys, and a conflict offers a lookup", async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    const page = await phone(browser);
+    await page.goto(url);
+    await add(page, "五常大米 10kg");
+    await toCheckout(page);
+    await choose(page, "温哥华西区");
+    await typeWho(page, "测试小麦", "6045550138");
+    const keys: string[] = [];
+    await page.route(`**/offers/${id}/orders`, async (route) => {
+      keys.push(route.request().postDataJSON().key);
+      if (keys.length < 3) return route.abort();
+      await route.fulfill({ status: 409, json: { error: "inuse" } });
+    });
+    const alert = page.getByRole("alert");
+    await send(page);
+    await expect(alert).toContainText("连不上");
+    await page.getByRole("button", { name: "加微信号或给商家留言（选填）" }).click();
+    await page.fill('textarea[name="note"]', "测试留言");
+    await send(page);
+    await expect(alert).toContainText("连不上");
+    const fields = await page.evaluate((id) => {
+      const name = `tuan.pending.${id}`;
+      const pending = JSON.parse(localStorage.getItem(name)!);
+      pending.at -= 30 * 60_000;
+      localStorage.setItem(name, JSON.stringify(pending));
+      return Object.keys(pending).sort();
+    }, id);
+    expect(fields).toEqual(["at", "fingerprint", "key"]);
+    await send(page);
+    await expect(alert).toContainText("刚才那一单可能已经下好了");
+    await expect(alert.getByRole("link")).toHaveAttribute("href", "/tuan/me#me-orders");
+    expect(new Set(keys).size).toBe(3);
+  });
+});
+
 test.describe("cart sheet gestures", () => {
   test.beforeEach(async ({ page, request }) => {
     const { url } = await start(request);

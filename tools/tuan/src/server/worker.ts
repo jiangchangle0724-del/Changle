@@ -111,7 +111,7 @@ import { CLERK, RIGHTS, can, helperShut, readRights, rightForMove, type Right } 
 import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
-import { bump, networkOf, used } from "./gate";
+import { bump, networkOf, sha256, used } from "./gate";
 import { doorOf } from "./mail";
 import { describeItem, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
@@ -786,19 +786,31 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   const typed = typedCode(input.code);
   if (typed !== null && (await used(db, `code:${net}`, now)) >= WRONG_PER_NETWORK) return refuse("limit");
 
+  // Keep the original request digest with its key in the same insert, even if the order is later edited.
+  // Object member order doesn't matter. Arrays keep their order.
+  const contents = JSON.stringify(input, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
+      : value);
+  const storedKey = `${input.key}:${await sha256(contents)}`;
+
   for (let tries = 0; tries < 3; tries++) {
     const book = tries === 0 ? initial : await publicBook(db, offerId);
     if (!book) return refuse("notfound");
     if (book.shop.demo) return refuse("demo");
-    // the same order, sent again (a weak signal, a second tap): it's already in
-    const again = await orderByKey(db, offerId, input.key);
-    if (again) return json((await withOwn(db, book, again, now)) satisfies OrderPage);
-
     // (集点卡 and 店铺券: theirs go to a phone that holds an earlier order of this number at the shop, by its code)
     const kept = typed === STAMP_CODE || typed === GIFT_CODE ? proofOf(input) : null;
     const gift = typed === GIFT_CODE && typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : null;
     const limits = orderLimits(book.offer.kind, now);
     const { had, ever, stamp } = await before(db, offerId, limits, phone && phoneKey(phone), null, typed, kept, gift ? { id: gift, now } : null);
+    // Check after reading usage: a concurrent submit may just have taken the last coupon.
+    const again = await orderByKey(db, offerId, input.key);
+    if (again) {
+      // A legacy key has no digest to verify. Never return an unverified order.
+      if (again.client_key !== storedKey) return refuse("inuse");
+      const order = await orderByCode(db, again.code);
+      return order ? json((await withOwn(db, book, order, now)) satisfies OrderPage) : refuse("busy");
+    }
     const taken = takeOrder(input, book, now, had);
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
@@ -811,7 +823,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    const { inserted, first } = await insertOrder(db, offerId, input.key, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source);
+    const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source);
     if (inserted) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));

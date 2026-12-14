@@ -53,6 +53,7 @@ const STRINGS = {
   copyContact: { zh: "复制联系方式", en: "Copy this" },
   copied: { zh: "复制好了", en: "Copied" },
   copyByHand: { zh: "按住下面这一行，全选再复制", en: "Press and hold the line below, select all, and copy" },
+  orderPending: { zh: "刚才那一单可能已经下好了", en: "Your last order may have gone through" },
   netDown: { zh: "连不上，看看网络再试一次", en: "Can't connect. Check the network and try again." },
   failed: { zh: "出了点问题，稍后再试", en: "Something went wrong. Try again in a moment." },
   limit: { zh: "这个网络今天试得太多了，明天再来", en: "Too many tries from this network today. Come back tomorrow." },
