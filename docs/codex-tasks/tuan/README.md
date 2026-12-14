@@ -59,6 +59,9 @@ Always:
 | [T33](T33-stores-past-500-orders.md) | 常开店过了 500 单 (R1 B20): bulk moves 200 at a time with retry of the failed ones; every arrival notice sent | bulk moves, arrival notices, `MyOffer.tsx` selecting, tests | written 2026-12-13; starts after T28 |
 | [T34](T34-honest-amounts.md) | 收款金额诚实 (R1 B6 + B5 small): marks carry the amount checked; refunds and weighing change `rev`; weighed orders get no reminder and show 「金额已变，待核对」 | `Payments.tsx`, marking paid, `answerIssue`, report sums, tests | written 2026-12-13; starts after T31 |
 | [T35](T35-three-small-guards.md) | 三个安全小修 (R1 B12, B22, phone in path): one lock for every order lookup; the service worker clears only its own caches; no phone numbers in addresses or logs | `findMine`/`ordersHeld`/`seeForYou`/`minePush`, `sw.js` activate, customer note route, error logs, tests | written 2026-12-13 |
+| [T36](T36-what-the-buyer-agreed-to.md) | 下单凭据 (R1 B7 + B19): the whole quote goes with the order and a difference is shown before writing; the order keeps its place and time as agreed | checkout, `placeOrder`/`changeOrder`, order snapshot, slot reminders, tests | written 2026-12-13; starts after T34 |
+| [T37](T37-one-order-per-tap.md) | 一次下单只成一单 (R1 B18): the phone keeps a pending order's key 30 minutes; same key and contents give the same order | order key in `Offer.tsx`, `placeOrder`, tests | written 2026-12-13 |
+| [T38](T38-private-photos-and-promo-consent.md) | 售后照片私有、优惠推送另外同意 (R1 B13 + B16): new problem photos private with checked reads; coupon pushes only after a separate yes | issue photos, `/img`, gift pushes, `Me.tsx`, privacy page, tests | written 2026-12-13; starts after T33 |
 
 What to send Codex, one card at a time:
 
