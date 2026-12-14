@@ -2264,9 +2264,9 @@ test.describe("T29 B23 merchant routes", () => {
 test.describe("T29 B25 helper application", () => {
   test("a helper can apply once for a shop of their own", async ({ browser, request, browserName }) => {
     const { slug } = await shopOnly(request);
-    const account = browserName === "webkit" ? "asker2" : "asker1";
+    const account = browserName === "webkit" ? "helpAskWebkit" : "helpAskChromium";
     const added = await request.post(`/tuan/api/my/shops/${slug}/helpers`, {
-      headers: as(SESSION.leader), data: { do: "add", email: `${account}@example.com` },
+      headers: as(SESSION.leader), data: { do: "add", email: `${account.toLowerCase()}@example.com` },
     });
     expect(added.status()).toBe(200);
     const page = await phone(browser, { session: SESSION[account] });
