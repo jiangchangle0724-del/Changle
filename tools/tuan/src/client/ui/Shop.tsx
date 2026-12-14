@@ -1,4 +1,4 @@
-import { smallPicture } from "../pictures";
+import { seen } from "../pictures";
 import { track } from "../track";
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
 // Steve 2026-11-29: each of 温村好物's shops decorates its own): its cover across the top (or its
@@ -28,6 +28,12 @@ import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+
+/** A sharp copy behind the large picture, without a second accessible name. */
+export function SmallPicture({ id }: { id: string }) {
+  const src = photoUrl(id, true);
+  return seen(src) ? <img class="picture-small" src={src} alt="" decoding="sync" /> : null;
+}
 
 /** The cover shown by the shop and warmed on the way in. */
 export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
@@ -407,14 +413,14 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       <div class="cover" aria-hidden="true">
         {look.cover ? (
           <>
-            {smallPicture(look.cover)}
+            <SmallPicture id={look.cover} />
             <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" />
           </>
         ) : shots.length ? (
           <div class={shots.length === 3 ? "cover-shots cover-shots-3" : shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
             {shots.map((photo) => (
               <span key={photo} class="cover-shot">
-                {smallPicture(photo)}
+                <SmallPicture id={photo} />
                 <img src={photoUrl(photo, false)} alt="" decoding="async" />
               </span>
             ))}

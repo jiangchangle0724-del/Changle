@@ -1,6 +1,3 @@
-import { h } from "preact";
-import { photoUrl } from "./api";
-
 // The same picture can arrive as a relative photoUrl or an absolute img.src.
 const ready = new Set<string>();
 const address = (url: string) => new URL(url, document.baseURI).href;
@@ -36,10 +33,4 @@ async function next() {
     active--;
     void next();
   }
-}
-
-/** A sharp copy behind the large picture, without a second accessible name. */
-export function smallPicture(id: string) {
-  const src = photoUrl(id, true);
-  return seen(src) ? h("img", { class: "picture-small", src, alt: "", decoding: "sync" }) : null;
 }

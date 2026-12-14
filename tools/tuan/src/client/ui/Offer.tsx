@@ -1,4 +1,4 @@
-import { smallPicture, preload } from "../pictures";
+import { preload } from "../pictures";
 import { track } from "../track";
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
@@ -26,7 +26,7 @@ import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } f
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
-import { DemoBanner } from "./Shop";
+import { DemoBanner, SmallPicture } from "./Shop";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
@@ -665,7 +665,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       {page.shop.demo && <DemoBanner />}
       {cover && (
         <div class="cover" aria-hidden="true">
-          {smallPicture(cover)}
+          <SmallPicture id={cover} />
           <img class="cover-img" src={photoUrl(cover, false)} alt="" decoding="async" />
         </div>
       )}
@@ -989,7 +989,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
           <div class="gallery-track" onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
             {pictures.map((id, at) => (
               <div key={id} class="look-frame gallery-slide" ref={at === 0 ? frame : undefined} style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
-                {smallPicture(id)}
+                <SmallPicture id={id} />
                 <Photo id={id} small={false} name={t("pictureOf", { name: fullName(item), n: at + 1, of: pictures.length })} />
               </div>
             ))}
@@ -1001,7 +1001,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       ) : (
         item.photo && (
           <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
-            {smallPicture(item.photo)}
+            <SmallPicture id={item.photo} />
             <Photo id={item.photo} small={false} name={fullName(item)} />
           </div>
         )
