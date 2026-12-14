@@ -80,7 +80,7 @@ import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
 import { readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
-import { issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
+import { inHandsAt, issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
 import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
@@ -139,6 +139,7 @@ import {
   loadBook,
   markNoticed,
   markHere,
+  seeHere,
   markOrder,
   markPayments,
   membersOf,
@@ -789,7 +790,7 @@ async function tellAsked(env: Env, shopId: string, id: string, good: string, wor
 async function answerMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
   const found = await findMine(req, db, code, now);
   if (found instanceof Response) return found;
-  const why = reviewShut(found.order);
+  const why = reviewReady(found.order, now);
   if (why) return refuse(why);
   const input = await body(req, REVIEW_BODY_MAX);
   const words = readAnswer(input?.words);
@@ -959,6 +960,11 @@ async function seeOrder(req: Request, db: D1Database, code: string, now: number)
 /** 拼单: the names an order's page shows of the friends who ordered from its link (the latest). */
 const INVITES_SHOWN = 6;
 
+function reviewReady(order: Order, now: number) {
+  const start = inHandsAt(order);
+  return reviewShut({ status: order.status, pickedAt: start !== null && start <= now ? start : null });
+}
+
 /**
  * A buyer's own order with their review of it and whether they may write one now; and 拼单: the
  * friends who ordered from its link, and whose link it came from (names kept short).
@@ -968,16 +974,18 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     orderReview(db, order.code),
     invitesOf(db, order.code, INVITES_SHOWN),
     order.invitedBy ? nameOfOrder(db, order.invitedBy) : null,
-    reviewShut(order) === null ? orderQuestions(db, order.code, ORDER_QUESTIONS) : [],
+    reviewReady(order, now) === null ? orderQuestions(db, order.code, ORDER_QUESTIONS) : [],
     orderIssue(db, order.code),
   ]);
+  const page = orderPage(book, order, now);
   return {
-    ...orderPage(book, order, now),
+    ...page,
+    order: { ...page.order, receivedAt: order.receivedAt, hereSeen: order.hereSeen },
     ...(order.point && { point: order.point }),
     ...(order.rule && { rule: order.rule }),
     ...(amountChanged(order) ? { mayChange: false, amountChanged: true } : {}),
     review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
-    mayReview: !review && reviewShut(order) === null,
+    mayReview: !review && reviewReady(order, now) === null,
     invited: { count: invites.count, names: invites.names.map(shortName), rewarded: invites.rewarded },
     joined: inviter === null ? null : shortName(inviter),
     asked,
@@ -1068,7 +1076,7 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
   if (found.book.shop.demo) return refuse("demo");
   const read = readReview(await body(req, REVIEW_BODY_MAX));
   if (!read.ok) return refuse(read.error);
-  const why = reviewShut(found.order);
+  const why = reviewReady(found.order, now);
   if (why) return refuse(why);
   // (its pictures: ones its buyer sent from its order's page first)
   if (!(await sentForReview(db, found.order.code, read.review.photos))) return refuse("photo");
@@ -1092,7 +1100,7 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number, fo
   const found = await findMine(req, db, code, now);
   if (found instanceof Response) return found;
   // (订单有问题: a picture of what went wrong is sent the same way, while a problem may be raised and none has been)
-  const why = forIssue ? issueShut(found.order, now) : reviewShut(found.order);
+  const why = forIssue ? issueShut(found.order, now) : reviewReady(found.order, now);
   if (why) return refuse(why);
   if (forIssue ? await orderIssue(db, found.order.code) : await orderReview(db, code)) return refuse(forIssue ? "issued" : "reviewed");
   const copies = await copiesOf(req);
@@ -1174,6 +1182,21 @@ async function issueMine(req: Request, env: Env, ctx: ExecutionContext | undefin
   return json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage, 201);
 }
 
+async function receive(db: D1Database, order: Order, now: number): Promise<Order | ApiErrorCode | null> {
+  if (order.status === "cancelled") return "cancelled";
+  if (!order.post || order.pickedAt === null) return "bad";
+  if (order.receivedAt != null) return order;
+  return (await markOrder(db, order, { receivedAt: now }, now)) ? orderByCode(db, order.code) : null;
+}
+
+async function receivedMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const got = await receive(db, found.order, now);
+  if (!got || typeof got === "string") return refuse(got ?? "busy");
+  return json(await withOwn(db, found.book, got, now));
+}
+
 /**
  * 我到了: a pickup's buyer is at the pickup point (src/engine/here.ts), with a line on how to find
  * them if they like. The phones of the shop's people that asked to be told ring at once, helpers'
@@ -1189,7 +1212,7 @@ async function hereMine(req: Request, env: Env, ctx: ExecutionContext | undefine
   if (why) return refuse(why);
   const note = cleanLine(input.note ?? "", HERE_NOTE_MAX) ?? "";
   const rings = hereRings(found.order, note, now);
-  if (!(await markHere(db, found.order.code, note, now))) return refuse("busy");
+  if (rings && !(await markHere(db, found.order.code, note, now))) return refuse("busy");
   const fresh = await reread(db, found.order);
   if (!fresh) return refuse("notfound");
   if (rings) {
@@ -1704,18 +1727,26 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
     ok = await cancelOrder(db, order, now);
   } else if (order.status === "cancelled") {
     return "cancelled";
+  } else if (input.do === "seen" && typeof input.here === "number") {
+    if (order.how !== "pickup" || !order.hereAt) return "bad";
+    await seeHere(db, order.code, input.here, now);
+    return orderByCode(db, order.code);
+  } else if (input.do === "received") {
+    return receive(db, order, now);
   } else if (input.do === "confirm") {
     if (order.status === "confirmed") return order;
     ok = await markOrder(db, order, { status: "confirmed" }, now);
   } else if (input.do === "picked" && typeof input.on === "boolean") {
+    if (!input.on && order.receivedAt) return "bad";
     if ((order.pickedAt !== null) === input.on) return order;
     ok = await markOrder(db, order, { pickedAt: input.on ? now : null }, now);
   } else if (input.do === "track" && typeof input.track === "string") {
     // a delivery's tracking number (and carrier): one line, no longer than allowed; "" takes it off
     const track = cleanLine(input.track, TRACK_MAX) ?? "";
     if (order.how !== "delivery") return "bad";
-    if (track === order.track) return order;
-    ok = await markOrder(db, order, { track }, now);
+    const sending = order.post && track && order.pickedAt === null;
+    if (!sending && track === order.track) return order;
+    ok = await markOrder(db, order, { track, pickedAt: sending ? now : order.pickedAt }, now);
   } else if (input.do === "weigh") {
     const weights = readWeights(input.lines, order);
     if (!weights) return "bad";
@@ -1732,10 +1763,10 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
     input.do === "cancel" ? ["cancelled", ""] : input.do === "confirm" ? ["confirmed", ""] : input.do === "picked" ? [input.on ? "picked" : "unpicked", ""] : input.do === "track" ? ["track", fresh.track] : ["weighed", ""];
   await stepped(db, fresh.code, step[0], by, now, step[1]);
   // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
-  const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track ? "sent" : null;
+  const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track && (!order.post || order.pickedAt === null) ? "sent" : null;
   if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
   // (邀请有礼: a friend's order in their hands thanks the number whose link it came from)
-  if (input.do === "picked" && fresh.pickedAt !== null && fresh.invitedBy && book.shop.invite) await rewardInvite(db, fresh.code, book.shop.invite, now);
+  if (order.pickedAt === null && fresh.pickedAt !== null && fresh.invitedBy && book.shop.invite) await rewardInvite(db, fresh.code, book.shop.invite, now);
   return fresh;
 }
 
@@ -1759,8 +1790,8 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
     // (someone else's order and no order at all are answered alike: a code isn't confirmed to anyone but its shop)
     const member = order && book ? await roleAt(db, who, book.shop.id) : null;
     if (!order || !book || !member) return refuse("notfound");
-    const right = typeof input?.do === "string" ? rightForMove(input.do) : null;
-    if (right ? !can(member.rights, right) : member.role !== "full") return refuse("forbidden");
+    const right = input.do === "received" ? "handle" : typeof input.do === "string" ? rightForMove(input.do) : null;
+    if (input.do !== "seen" && (right ? !can(member.rights, right) : member.role !== "full")) return refuse("forbidden");
     const visible = (one: BookedOrder) => merchantOrder(one, member.role, member.rights, one.rule?.kind ?? book.rules.find(rule => rule.id === one.ruleId)?.kind);
     if (input.do === "paid") {
       const row = { ...input, code };
@@ -2270,6 +2301,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "answers" && post) return answerMine(req, db, b, now);
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
+    if (n === 3 && c === "received" && post) return receivedMine(req, env.DB, b, now);
     if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
     if (n === 3 && c === "promo" && post) return promoPush(req, env, b, now);
     if (get && c === "issue" && d === "photos" && (n === 5 || (n === 6 && parts[5] === "s"))) return issuePicture(req, env, ctx, b, parts[4], n === 6, now);

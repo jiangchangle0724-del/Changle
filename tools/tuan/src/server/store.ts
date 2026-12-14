@@ -24,6 +24,7 @@ import { opensForNew } from "../engine/opens";
 import { CLERK, RIGHTS, can, readRights, type Helper, type MemberRole, type Right } from "../engine/helpers";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
+import { inHandsAt, POST_GRACE_MS } from "../engine/issue";
 import { REVIEW_ASK_AFTER_MS, REVIEW_ASK_WITHIN_MS, reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
 import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn, slotWords } from "../engine/slots";
@@ -183,7 +184,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   if (!codes.length) return [];
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.pieces, o.created_at, o.slot_at, o.slot_end,
+      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.pieces, o.created_at, o.slot_at, o.slot_end,
          f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, s.slug, s.name, s.status AS shop_status,
          COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars
        FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
@@ -196,6 +197,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
     const status = r.status as OrderStatus;
     const picked = r.picked_at !== null && r.picked_at !== undefined;
     const stars = numOrNull(r.stars);
+    const start = inHandsAt({ status, pickedAt: numOrNull(r.picked_at), receivedAt: numOrNull(r.received_at), post: r.rule_kind === "post" });
     return {
       code: text(r.code),
       offerId: text(r.offer_id),
@@ -210,7 +212,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
       pieces: num(r.pieces),
       createdAt: num(r.created_at),
       stars,
-      mayReview: stars === null && reviewShut({ status, pickedAt: picked ? 1 : null }) === null,
+      mayReview: stars === null && reviewShut({ status, pickedAt: start !== null && start <= now ? start : null }) === null,
       open: r.offer_status === "open" && num(r.closes_at) > now && opened(r, now) && r.shop_status === "live",
       slot: slotOf({ slotAt: numOrNull(r.slot_at), slotEnd: numOrNull(r.slot_end), slotWords: r.slot_words ? JSON.parse(text(r.slot_words)) : null }),
     };
@@ -248,7 +250,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 // The last unpaid step distinguishes a scale correction from an intentional unmark.
 // Both are recorded in the same transaction as the mark itself.
 const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
-const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual";
 
 const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual) });
@@ -288,6 +290,9 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   ref: text(r.ref ?? ""),
   invitedBy: textOrNull(r.invited_by),
   hereAt: numOrNull(r.here_at),
+  hereSeen: r.here_seen_at != null,
+  receivedAt: numOrNull(r.received_at),
+  post: num(r.is_post) === 1,
   hereNote: text(r.here_note ?? ""),
 });
 
@@ -336,7 +341,10 @@ export async function slotsSoon(db: D1Database, now: number, limit: number): Pro
 /** 评价提醒: orders in their buyers' hands long enough, not so long ago, with no review and not asked about yet; the longest held first. */
 export async function reviewsDue(db: D1Database, now: number, limit: number): Promise<Order[]> {
   const { results } = await db
-    .prepare(`SELECT ${ORDER_COLS} FROM orders o WHERE o.picked_at IS NOT NULL AND o.review_told IS NULL AND o.picked_at <= ?1 AND o.picked_at > ?2 AND o.status != 'cancelled' AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.order_code = o.code) ORDER BY o.picked_at LIMIT ?3`)
+    .prepare(`SELECT *, CASE WHEN is_post THEN COALESCE(received_at, picked_at + ${POST_GRACE_MS}) ELSE picked_at END AS held_at
+      FROM (SELECT ${ORDER_COLS} FROM orders o WHERE o.picked_at IS NOT NULL AND o.review_told IS NULL
+        AND o.picked_at <= ?1 AND o.status != 'cancelled' AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.order_code = o.code))
+      WHERE held_at <= ?1 AND held_at > ?2 ORDER BY held_at LIMIT ?3`)
     .bind(now - REVIEW_ASK_AFTER_MS, now - REVIEW_ASK_WITHIN_MS, limit)
     .all<Row>();
   return results.map((row) => orderOf(row, []));
@@ -1050,17 +1058,22 @@ export async function markPayments(db: D1Database, shopId: string, offerId: stri
 }
 
 /** A merchant's mark on an order that stands. False when the order changed in the meantime. */
-export async function markOrder(db: D1Database, order: Order, mark: { status?: "confirmed"; pickedAt?: number | null; track?: string }, now: number): Promise<boolean> {
+export async function markOrder(db: D1Database, order: Order, mark: { status?: "confirmed"; pickedAt?: number | null; track?: string; receivedAt?: number }, now: number): Promise<boolean> {
   const done = await db
-    .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, track = ?7, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
-    .bind(order.code, order.rev, mark.status ?? order.status, order.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track)
+    .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, track = ?7, received_at = ?8, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
+    .bind(order.code, order.rev, mark.status ?? order.status, order.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track, mark.receivedAt ?? order.receivedAt ?? null)
     .run();
   return done.meta.changes === 1;
 }
 
+/** An old notification must not acknowledge a later arrival. */
+export async function seeHere(db: D1Database, code: string, here: number, now: number): Promise<void> {
+  await db.prepare("UPDATE orders SET here_seen_at = ? WHERE code = ? AND here_at = ? AND here_seen_at IS NULL AND picked_at IS NULL AND status != 'cancelled'").bind(now, code, here).run();
+}
+
 /** 我到了: its buyer is at the pickup point, with the line they added. Not a change to the order itself (its rev stays): false when it was cancelled or handed over meanwhile. */
 export async function markHere(db: D1Database, code: string, note: string, now: number): Promise<boolean> {
-  const done = await db.prepare("UPDATE orders SET here_at = ?, here_note = ? WHERE code = ? AND status != 'cancelled' AND picked_at IS NULL AND how = 'pickup'").bind(now, note, code).run();
+  const done = await db.prepare("UPDATE orders SET here_at = ?, here_note = ?, here_seen_at = NULL WHERE code = ? AND status != 'cancelled' AND picked_at IS NULL AND how = 'pickup'").bind(now, note, code).run();
   return done.meta.changes === 1;
 }
 
