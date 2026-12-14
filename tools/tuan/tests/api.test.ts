@@ -2724,6 +2724,68 @@ describe("a buyer coming back", () => {
   });
 });
 
+describe("T45 parcels and pickup receipts", () => {
+  const items = [{ name: "星云测试包", section: "测试", price: 4500, unit: "bag" }];
+  async function parcel() {
+    const at = await start({ items, rules: [{ kind: "post", label: "邮寄", fee: 1500 }] });
+    return (await place(at, [["星云测试包", 1000]], {
+      how: "delivery", ruleId: at.rule("邮寄"), address: "45 Fiction St, Victoria BC V8W 1A1",
+    })).data.order.code;
+  }
+  const mine = async (code: string) => (await get<OrderPage>(`/orders/${code}`, { tail: "0134" })).data;
+  const send = (code: string) => move(code, { do: "track", track: "TEST-45" });
+
+  it("cannot leave tracking behind when the handover fails, and saves a retry only once", async () => {
+    const code = await parcel();
+    await env.DB.prepare("CREATE TRIGGER fail_sent BEFORE UPDATE OF picked_at ON orders WHEN NEW.picked_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'test handover'); END").run();
+    try {
+      expect((await send(code)).status).toBeGreaterThanOrEqual(500);
+      expect((await mine(code)).order).toMatchObject({ picked: false, track: "" });
+    } finally {
+      await env.DB.prepare("DROP TRIGGER fail_sent").run();
+    }
+    const sent = (await send(code)).data.order;
+    expect(sent.pickedAt).toEqual(expect.any(Number));
+    expect((await send(code)).data.order.rev).toBe(sent.rev);
+    expect((await mine(code)).order).toMatchObject({ picked: true, track: "TEST-45" });
+  });
+
+  it.each(["shop", "buyer", "fallback"])("times issues and review asks from %s", async (who) => {
+    const { reviewsDue } = await import("../src/server/store");
+    const { REVIEW_ASK_AFTER_MS } = await import("../src/engine/review");
+    const code = await parcel();
+    const sent = (await send(code)).data.order.pickedAt!;
+    expect(await mine(code)).toMatchObject({ mayIssue: false, mayReview: false });
+    const due = async (time: number) => (await reviewsDue(env.DB, time, 100)).some((o) => o.code === code);
+    expect(await due(sent + REVIEW_ASK_AFTER_MS)).toBe(false);
+    if (who === "shop") expect(said(await move(code, { do: "received" }))).toBe("ok");
+    if (who === "buyer") expect(said(await post(`/orders/${code}/received`, {}, { tail: "0134" }))).toBe("ok");
+    const got = await mine(code);
+    const start = who === "fallback" ? sent + 14 * DAY : got.order.receivedAt!;
+    if (who === "fallback") {
+      await env.DB.prepare("UPDATE orders SET picked_at = ? WHERE code = ?").bind(sent - 14 * DAY, code).run();
+      expect((await mine(code)).mayIssue).toBe(true);
+      await env.DB.prepare("UPDATE orders SET picked_at = ? WHERE code = ?").bind(sent, code).run();
+    } else expect(got).toMatchObject({ mayIssue: true, mayReview: true });
+    expect(await due(start + REVIEW_ASK_AFTER_MS - 1)).toBe(false);
+    expect(await due(start + REVIEW_ASK_AFTER_MS)).toBe(true);
+  });
+
+  it("only acknowledges a pickup when opened, without push", async () => {
+    const at = await start({ items });
+    const { code } = (await place(at, [["星云测试包", 1000]])).data.order;
+    const here = async (note: string) => (await post<OrderPage>(`/orders/${code}/here`, { note }, { tail: "0134" })).data.order;
+    const first = await here("blue");
+    await sheets(at);
+    expect((await mine(code)).order.hereSeen).toBe(false);
+    await move(code, { do: "seen", here: first.here });
+    expect((await mine(code)).order.hereSeen).toBe(true);
+    expect((await here("green")).hereSeen).toBe(false);
+    await move(code, { do: "picked", on: true });
+    expect((await mine(code)).order.picked).toBe(true);
+  });
+});
+
 describe("a shop's own goods (to order any day)", () => {
   it("are one a shop, never close, list no one, show on its page and home, and take orders like a group buy", async () => {
     // (its group buy closes before the other tests' do: home lists the 40 that close soonest)

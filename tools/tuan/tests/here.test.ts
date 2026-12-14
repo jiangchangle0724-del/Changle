@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HERE_AGAIN_MS, HERE_SHOWN_MS, hereFirst, hereRings, hereShut, waitingHere } from "../src/engine/here";
 import { hereMessage } from "../src/engine/push";
 import { sampleBook } from "./sample";
@@ -6,6 +6,17 @@ import type { Order } from "../src/engine/types";
 
 const now = Date.UTC(2026, 11, 12, 21, 0);
 const at = (minutes: number) => now - minutes * 60_000;
+
+describe("T45 pickup receipts", () => {
+  it("distinguishes telling the shop, opening the order and handover", async () => {
+    vi.doMock("../src/client/i18n", () => ({ t: (key: string) => key }));
+    vi.doMock("react/jsx-dev-runtime", () => ({}));
+    const { hereState } = await vi.importActual<{ hereState: (order: { picked: boolean; hereSeen: boolean }) => string }>("../src/client/ui/Here");
+    expect(hereState({ picked: false, hereSeen: false })).toBe("hereSaid");
+    expect(hereState({ picked: false, hereSeen: true })).toBe("hereSeen");
+    expect(hereState({ picked: true, hereSeen: true })).toBe("hereDone");
+  });
+});
 
 describe("我到了 (src/engine/here.ts)", () => {
   it("lets a pickup's buyer say it while it stands and isn't in their hands", () => {

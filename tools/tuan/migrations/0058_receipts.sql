@@ -1,0 +1,2 @@
+ALTER TABLE orders ADD COLUMN received_at INTEGER;
+ALTER TABLE orders ADD COLUMN here_seen_at INTEGER;
