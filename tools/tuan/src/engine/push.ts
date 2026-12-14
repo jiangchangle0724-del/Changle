@@ -2,13 +2,11 @@
 // A merchant's phone hears of each new order in their shops; a buyer's, of where their order
 // stands (confirmed, paid, the goods in, posted, cancelled), and of the goods it kept: one that
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
-// it, so a buyer's name, phone and address are never in it: the order's number, what it comes to
-// and how it goes. Each in the language the phone asked in.
-import type { Issue, IssueKind } from "./issue";
+// it. Leave personal details in the app. Each message is in the language the phone asked for.
+import type { Issue } from "./issue";
 import { dollars } from "./money";
-import { dueOf } from "./summary";
 import type { Sale } from "./sale";
-import { vancouverDay, vancouverHour } from "./time";
+import { vancouverHour } from "./time";
 import { clockOf, momentText, slotOf, slotText } from "./slots";
 import { priceUnit, weighed, type OfferBook, type Order, type Unit } from "./types";
 
@@ -116,31 +114,21 @@ const offerName = (book: OfferBook, zh: boolean): string => (book.offer.kind ===
 const placeOf = (book: OfferBook, order: Order) => (order.how === "pickup" ? book.points.find((point) => point.id === order.pickupId) : undefined);
 const ruleOf = (book: OfferBook, order: Order) => (order.how === "delivery" ? book.rules.find((rule) => rule.id === order.ruleId) : undefined);
 
-/**
- * A merchant's phone: a new order. "新订单 · 本周大米团", "第 8 单 · $38.00 · 自提 温哥华西区". The
- * shop's very first (卖出第一单) says so, and opens the merchant's home, where it's cheered.
- */
+/** A tap on the first sale opens the merchant's home for its celebration. */
 export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order, first = false): PushMessage {
   const zh = lang === "zh";
-  const rule = ruleOf(book, order);
-  const place = order.how === "pickup" ? (placeOf(book, order)?.name ?? "") : (rule?.label ?? "");
-  const way = order.how === "pickup" ? (zh ? "自提" : "pickup") : rule?.kind === "post" ? (zh ? "邮寄" : "by post") : zh ? "送货" : "delivery";
-  const amount = `${order.final === null && order.lines.some((line) => weighed(line.unit)) ? (zh ? "约 " : "about ") : ""}${dollars(dueOf(order))}`;
-  // (预约时间: the time booked, after the way)
-  const slot = slotOf(order);
   return {
-    t: `${first ? (zh ? "卖出第一单啦" : "Your first sale") : zh ? "新订单" : "New order"} · ${offerName(book, zh)}`,
-    b: (zh ? `第 ${order.seq} 单 · ${amount} · ${way}${place ? ` ${place}` : ""}` : `No. ${order.seq} · ${amount} · ${way}${place ? ` (${place})` : ""}`) + (slot ? ` · ${slotText(slot, lang)}` : ""),
+    t: first ? (zh ? "卖出第一单啦" : "Your first sale") : zh ? "新订单" : "New order",
+    b: `#${order.seq}`,
     u: first ? "/tuan/my" : `/tuan/my/t/${book.offer.id}`,
     g: `order-${order.code}`,
-    a: [{ action: "confirm", title: zh ? "确认订单" : "Confirm" }],
   };
 }
 
 /** What a merchant's phone shows once its button was pressed: confirmed, or why not (already, or cancelled). */
-export function actedMessage(outcome: "confirmed" | "already" | "cancelled", lang: PushLang, book: OfferBook, order: Order): Pick<PushMessage, "t" | "b"> {
+export function actedMessage(outcome: "confirmed" | "already" | "cancelled", lang: PushLang, _book: OfferBook, order: Order): Pick<PushMessage, "t" | "b"> {
   const zh = lang === "zh";
-  const b = `${offerName(book, zh)} · ${zh ? `第 ${order.seq} 单` : `No. ${order.seq}`}`;
+  const b = `#${order.seq}`;
   if (outcome === "confirmed") return { t: zh ? "已确认" : "Confirmed", b };
   if (outcome === "already") return { t: zh ? "这一单已经确认过了" : "Already confirmed", b };
   return { t: zh ? "这一单已经取消了" : "This order was cancelled", b };
@@ -186,50 +174,37 @@ export function reviewAskMessage(lang: PushLang, book: OfferBook, order: Order):
   return { t: zh ? "这一单怎么样？" : "How was your order?", b: zh ? `${where} · 点一下写评价` : `${where} · Tap to review it`, u: `/tuan/o/${order.code}?review=1`, g: `review-${order.code}` };
 }
 
-const ISSUE_WORDS: Record<IssueKind, [zh: string, en: string]> = { missing: ["少了东西", "Something's missing"], damaged: ["坏了或不新鲜", "Damaged or not fresh"], wrong: ["给错了", "Wrong item"], other: ["别的问题", "Something else"] };
-
-/** 订单有问题, to a merchant's phone: "订单有问题 · 本周大米团", "第 8 单：少了东西 · 少了一袋米"; a tap opens the group buy's orders at that one. */
-export function issueMessage(lang: PushLang, book: OfferBook, order: Order, issue: Pick<Issue, "kind" | "words">): PushMessage {
-  const zh = lang === "zh";
-  const kind = ISSUE_WORDS[issue.kind][zh ? 0 : 1];
-  const said = issue.words.replace(/\s+/g, " ");
+// Leave names, notes and all free text behind the authenticated page.
+export function issueMessage(lang: PushLang, book: OfferBook, order: Order, _issue: Pick<Issue, "kind" | "words">): PushMessage {
   return {
-    t: `${zh ? "订单有问题" : "A problem with an order"} · ${offerName(book, zh)}`,
-    b: `${zh ? `第 ${order.seq} 单：` : `No. ${order.seq}: `}${kind}${said ? ` · ${said}` : ""}`,
+    t: lang === "zh" ? "订单有问题" : "A problem with an order",
+    b: `#${order.seq}`,
     u: `/tuan/my/t/${book.offer.id}?issue=${order.code}`,
     g: `issue-${order.code}`,
   };
 }
 
-/** 我到了, to a merchant's phone: "顾客到了 · 本周大米团", "第 8 单 王小美 · 白色车，停在门口"; a tap opens the group buy's orders with that one ready to hand over. */
 export function hereMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {
-  const zh = lang === "zh";
-  const note = (order.hereNote ?? "").replace(/\s+/g, " ");
   return {
-    t: `${zh ? "顾客到了" : "A buyer is here"} · ${offerName(book, zh)}`,
-    b: `${zh ? `第 ${order.seq} 单 ${order.name}` : `No. ${order.seq} ${order.name}`}${note ? ` · ${note}` : ""}`,
+    t: lang === "zh" ? "顾客到了" : "A buyer is here",
+    b: `#${order.seq}`,
     u: `/tuan/my/t/${book.offer.id}?pick=${order.code}`,
     g: `here-${order.code}`,
   };
 }
 
-/** 订单有问题, to its buyer's phone: the shop answered ("商家回复了你反馈的问题", its words or what it gave back under it); a tap opens the order. */
-export function issueAnswerMessage(lang: PushLang, book: OfferBook, order: Order, issue: Pick<Issue, "reply" | "refund" | "closed">): PushMessage {
+export function issueAnswerMessage(lang: PushLang, _book: OfferBook, order: Order, issue: Pick<Issue, "reply" | "refund" | "closed">): PushMessage {
   const zh = lang === "zh";
-  const back = issue.refund === null ? "" : zh ? `退回 ${dollars(issue.refund)}` : `${dollars(issue.refund)} back`;
-  const said = [issue.reply.replace(/\s+/g, " "), back].filter(Boolean).join(" · ");
   return {
-    t: issue.closed && !said ? (zh ? "商家说问题解决了" : "The shop says it's settled") : zh ? "商家回复了你反馈的问题" : "The shop answered about your order",
-    b: said || `${book.shop.name} · ${offerName(book, zh)}`,
+    t: issue.closed ? (zh ? "商家说问题解决了" : "The shop says it's settled") : zh ? "商家回复了你反馈的问题" : "The shop answered about your order",
+    b: `#${order.seq}`,
     u: `/tuan/o/${order.code}`,
     g: `order-${order.code}`,
   };
 }
 
-/** 商品问答: someone asked about one of a shop's goods ("有人问：五常大米", the question under it); a tap opens the shop's people's home. */
-export function questionMessage(lang: PushLang, id: string, good: string, words: string): PushMessage {
-  const zh = lang === "zh";
-  return { t: zh ? `有人问：${good}` : `A question about ${good}`, b: words, u: "/tuan/my", g: `question-${id}` };
+export function questionMessage(lang: PushLang, id: string, _good: string, _words: string): PushMessage {
+  return { t: lang === "zh" ? "有人提问了" : "New product question", b: "", u: "/tuan/my", g: `question-${id}` };
 }
 
 /** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */
@@ -239,20 +214,8 @@ export function joinMessage(lang: PushLang, book: OfferBook, code: string, frien
   return { t: zh ? `${friend} 跟你一起拼了` : `${friend} joined your group buy`, b: where, u: `/tuan/o/${code}`, g: `join-${code}` };
 }
 
-/**
- * 商家发券: a shop sent this phone's number a coupon ("大米团 送你一张券", "减 $5.00 · 满 $30.00 可用 ·
- * 有效期至 12月18日", the shop's line after). A tap opens 我的, where its coupons are.
- */
 export function giftMessage(lang: PushLang, gift: { id: string; off: number; min: number; until: number; note: string; name: string; invite?: boolean }): PushMessage {
-  const zh = lang === "zh";
-  const [, month, date] = vancouverDay(gift.until).split("-").map(Number);
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const terms = zh
-    ? [`减 ${dollars(gift.off)}`, gift.min ? `满 ${dollars(gift.min)} 可用` : "", `有效期至 ${month}月${date}日`]
-    : [`${dollars(gift.off)} off`, gift.min ? `from ${dollars(gift.min)}` : "", `good through ${MONTHS[month - 1]} ${date}`];
-  // (邀请有礼's says why, in the phone's language)
-  const note = gift.invite ? (zh ? "谢谢你邀请朋友来下单" : "Thanks for bringing a friend") : gift.note;
-  return { t: zh ? `${gift.name} 送你一张券` : `${gift.name} sent you a coupon`, b: [...terms, note].filter(Boolean).join(" · "), u: "/tuan/me", g: `gift-${gift.id}` };
+  return { t: lang === "zh" ? "收到一张优惠券" : "You received a coupon", b: "", u: "/tuan/me", g: `gift-${gift.id}` };
 }
 
 /**

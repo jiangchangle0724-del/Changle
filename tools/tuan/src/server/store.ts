@@ -1229,10 +1229,11 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
  * first: its name starting with all that's typed, then holding it; what can be had before what
  * can't; then the most sold.
  */
-export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
+export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
   // (instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, 16 Chinese characters typed; lower() on
   // both sides keeps it blind to case, as LIKE was, for the Latin letters)
-  const where = "instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '') || ' ' || s.name), lower(?)) > 0";
+  // (shopToo false, for 聪明搜索's words: only the good's own words, or a shop called 乐乐包子 brings all its goods)
+  const where = `instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '')${shopToo ? " || ' ' || s.name" : ""}), lower(?)) > 0`;
   const { results } = await db
     .prepare(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name
@@ -2290,7 +2291,7 @@ export async function eventCounts(db: D1Database, periods: { day: string }[], no
         count(DISTINCT CASE WHEN kind='order' THEN device END) AS orders`),
       range("source, count(DISTINCT device) AS devices, sum(kind='order') AS orders", "GROUP BY source ORDER BY devices DESC, source"),
       range("q, count(*) AS searches, sum(CASE WHEN n=0 THEN 1 ELSE 0 END) AS misses",
-        "AND kind='search' AND q <> '' GROUP BY q ORDER BY searches DESC, q LIMIT 20"),
+        "AND kind='search' AND q <> '' GROUP BY q HAVING count(DISTINCT device) >= 5 ORDER BY searches DESC, q LIMIT 20"),
       range("shop, (SELECT s.name FROM shops s WHERE s.slug = events.shop) AS label, sum(kind='view' AND page='shop') AS views, sum(kind='add') AS adds, sum(kind='order') AS orders",
         "AND shop IS NOT NULL GROUP BY shop HAVING views > 0 ORDER BY views DESC, shop LIMIT 10"),
     ];

@@ -53,7 +53,7 @@
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
-//   POST /tuan/api/my/shops/<slug>/customers/<number> 顾客备注和标签: a customer's { note, tags } (src/engine/customers.ts)
+//   POST /tuan/api/my/shops/<slug>/customers 顾客备注和标签: a customer's { phone, note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
 //   POST /tuan/api/my/questions/<id>          answer one ({ answer }, "" takes it away), or hide it ({ hidden }); /my/answers/<id> hides an answer
 //   GET  /tuan/api/my/shops/<slug>/gifts      商家发券: who each choice reaches, the sendings; POST sends one ({ who, phones?, off, min, days, note })
@@ -88,6 +88,7 @@ import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type Cou
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
+import { looksPersonal } from "../engine/personal";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
@@ -584,11 +585,14 @@ const PAY_DAYS = 90;
 const PAY_ORDERS_MAX = 3000;
 
 /** 顾客备注和标签: a customer's note and tags, by their number's last ten digits; only a number with an order at the shop. */
-async function noteCustomer(req: Request, db: D1Database, who: Who, slug: string, key: string, now: number): Promise<Response> {
+async function noteCustomer(req: Request, db: D1Database, who: Who, slug: string, legacyKey: string | undefined, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
-  const note = readCustomerNote(await body(req, REVIEW_BODY_MAX));
+  const input = await body(req, REVIEW_BODY_MAX);
+  const key = legacyKey ?? input?.phone;
+  if (typeof key !== "string" || !/^\d{10}$/.test(key)) return refuse("bad");
+  const note = readCustomerNote(input);
   if (note === "bad") return refuse("bad");
   if (!(await isCustomer(db, shop.id, key))) return refuse("notfound");
   await setCustomerNote(db, shop.id, key, note, now);
@@ -702,7 +706,7 @@ async function bootOf(what: () => Promise<{ path: string; data: unknown } | null
   try {
     return (await what()) ?? undefined;
   } catch (e) {
-    console.error("tuan boot", where, e);
+    console.error("tuan boot", where, errorKind(e));
     return undefined;
   }
 }
@@ -853,6 +857,17 @@ async function checkCode(req: Request, db: D1Database, offerId: string, now: num
   return json({ code: deal.code, off: deal.off, percent: deal.percent, min: deal.min } satisfies CodeCheck);
 }
 
+/** Count valid-looking codes even when absent so a lock never discloses whether a code was issued. */
+async function checkTail(db: D1Database, network: string, code: string, tail: string, phone: string | undefined, now: number) {
+  const key = `tail:${code}`;
+  const valid = ORDER_RE.test(code);
+  if (valid && (await used(db, key, now)) >= WRONG_PER_ORDER) return "locked";
+  if (phone && TAIL_RE.test(tail) && tail === tailOf(phone)) return null;
+  await bump(db, network, now);
+  if (valid) await bump(db, key, now);
+  return "notfound";
+}
+
 /**
  * A buyer's own order: its code and the last four digits of the phone number it was placed with.
  * A wrong code and a wrong number are answered alike. Wrong tries are counted, for the network
@@ -863,13 +878,8 @@ async function findMine(req: Request, db: D1Database, codeText: string, now: num
   if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const code = tidyOrderCode(codeText);
   const order = ORDER_RE.test(code) ? await orderByCode(db, code) : null;
-  if (order && (await used(db, `tail:${order.code}`, now)) >= WRONG_PER_ORDER) return refuse("locked");
-  const tail = req.headers.get(TAIL_HEADER) ?? "";
-  if (!order || !TAIL_RE.test(tail) || tail !== tailOf(order.phone)) {
-    await bump(db, network, now);
-    if (order) await bump(db, `tail:${order.code}`, now);
-    return refuse("notfound");
-  }
+  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", order?.phone, now);
+  if (error || !order) return refuse(error ?? "notfound");
   const book = await loadBook(db, order.offerId);
   return book ? { book, order } : refuse("notfound");
 }
@@ -960,10 +970,12 @@ async function ordersHeld(req: Request, db: D1Database, asked: unknown[], now: n
     if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
   }
   const cards = await mineCards(db, [...wanted.keys()], now);
-  const mine: (MineCard & { phone: string })[] = [];
-  for (const card of cards) {
-    if (wanted.get(card.code) === tailOf(card.phone)) mine.push(card);
-    else await bump(db, network, now);
+  const byCode = new Map(cards.map((card) => [card.code, card]));
+  const mine: typeof cards = [];
+  for (const [code, tail] of wanted) {
+    const card = byCode.get(code);
+    const error = await checkTail(db, network, code, tail, card?.phone, now);
+    if (!error && card) mine.push(card);
   }
   return mine;
 }
@@ -1315,26 +1327,14 @@ async function minePush(req: Request, env: Env, now: number): Promise<Response> 
   const sub = readSub(input?.sub, testHostOf(env));
   const asked = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
   if (!input || (input.do !== "on" && input.do !== "off") || !sub || !asked || asked.length > MINE_MAX) return refuse("bad");
-  const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
-  const wanted = new Map<string, string>();
-  for (const one of asked) {
-    const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
-    const code = tidyOrderCode(typeof raw.code === "string" ? raw.code : "");
-    if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
-  }
+  const held = await ordersHeld(req, db, asked, now);
+  if (held instanceof Response) return held;
   const lang = readLang(input.lang);
-  let held = 0;
-  for (const { phone, code } of await mineCards(db, [...wanted.keys()], now)) {
-    if (wanted.get(code) !== tailOf(phone)) {
-      await bump(db, network, now);
-      continue;
-    }
-    held++;
+  for (const { code } of held) {
     if (input.do === "on") await keepSub(db, "order", code, sub, lang, now);
     else await dropSub(db, "order", code, sub.endpoint);
   }
-  return json({ on: input.do === "on", orders: held } satisfies PushState);
+  return json({ on: input.do === "on", orders: held.length } satisfies PushState);
 }
 
 /** A new order: the phones of the shop's people that asked hear of it at once, each with a pass to confirm it from there. */
@@ -1343,7 +1343,20 @@ async function tellMerchants(env: Env, book: OfferBook, order: Order, now: numbe
   const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
   if (!subs.length) return;
   const keys = await pushKeys(env.DB, now);
-  const sends = await Promise.all(subs.map(async (sub) => ({ sub, message: { ...newOrderMessage(sub.lang, book, order, first), k: await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now) } })));
+  // Check once per account, even when it has several subscribed phones.
+  const rights = new Map<string, boolean>();
+  await Promise.all([...new Set(subs.map(sub => sub.ref))].map(async email => {
+    const member = await memberRole(env.DB, book.shop.id, email);
+    rights.set(email, !!member && can(member.rights, "handle"));
+  }));
+  const sends = await Promise.all(subs.map(async sub => {
+    const message = newOrderMessage(sub.lang, book, order, first);
+    if (rights.get(sub.ref)) {
+      message.a = [{ action: "confirm", title: sub.lang === "zh" ? "确认订单" : "Confirm" }];
+      message.k = await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now);
+    }
+    return { sub, message };
+  }));
   await sendPushes(env, sends, now, true);
 }
 
@@ -1359,7 +1372,10 @@ async function pushAct(req: Request, env: Env, ctx: ExecutionContext | undefined
   if (!act) return refuse("bad");
   const order = await orderByCode(db, act.code);
   const book = order && (await loadBook(db, order.offerId));
-  if (!order || !book || !(await isMember(db, book.shop.id, act.email))) return refuse("notfound");
+  if (!order || !book) return refuse("notfound");
+  const member = await memberRole(db, book.shop.id, act.email);
+  if (!member) return refuse("notfound");
+  if (!can(member.rights, "handle")) return refuse("forbidden");
   const said = (outcome: Parameters<typeof actedMessage>[0], latest: Order) => json(actedMessage(outcome, act.lang, book, latest) satisfies PushActed);
   if (order.status === "cancelled") return said("cancelled", order);
   if (order.status === "confirmed") return said("already", order);
@@ -1951,7 +1967,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const boot = await bootOf(async () => {
       await ensureSchema(env.DB);
       return { path: "/home", data: await homeData(env.DB, Date.now()) };
-    }, url.pathname);
+    }, "/");
     return shell(env, url, null, 200, true, undefined, undefined, boot);
   }
   if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
@@ -1977,7 +1993,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       shop = await shopBySlug(env.DB, b);
     } catch (e) {
-      console.error("tuan page", url.pathname, e);
+      console.error("tuan page", "/s/:slug", errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!shop || shop.status === "pending") return shell(env, url, null, 404);
@@ -1990,14 +2006,14 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     try {
       listed = shop.status === "live" && (await shopListed(env.DB, shop.id));
     } catch (e) {
-      console.error("tuan page", url.pathname, e);
+      console.error("tuan page", "/s/:slug", errorKind(e));
     }
     const canonical = `${url.origin}${BASE}/s/${shop.slug}`;
     const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null) } : undefined;
     const boot = await bootOf(async () => {
       const data = await shopData(env.DB, shop.slug, Date.now());
       return data && { path: `/shops/${shop.slug}`, data };
-    }, url.pathname);
+    }, "/s/:slug");
     return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found, boot);
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
@@ -2007,14 +2023,14 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       head = await offerHead(env.DB, b);
     } catch (e) {
       // the page still opens, and says what's wrong when it asks for the group buy itself
-      console.error("tuan page", url.pathname, e);
+      console.error("tuan page", "/t/:offer", errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!head) return shell(env, url, null, 404);
     const boot = await bootOf(async () => {
       const data = await offerData(env.DB, b, Date.now());
       return data && { path: `/offers/${b}`, data };
-    }, url.pathname);
+    }, "/t/:offer");
     // (a shop's own goods: the shop's name is its title)
     return shell(env, url, head.store ? head.shop : `${head.title} · ${head.shop}`, 200, false, head, undefined, boot);
   }
@@ -2028,7 +2044,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
       if (book?.offer.kind === "store" && book.shop.status === "live") listed = await shopListed(env.DB, book.shop.id);
     } catch (e) {
-      console.error("tuan page", url.pathname, e);
+      console.error("tuan page", "/t/:offer/:item", errorKind(e));
       return shell(env, url, null, 200);
     }
     const item = book?.items.find((one) => one.id === parts[2]);
@@ -2049,7 +2065,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const boot = await bootOf(async () => {
       const data = await offerData(env.DB, book.offer.id, now, book);
       return data && { path: `/offers/${book.offer.id}`, data };
-    }, url.pathname);
+    }, "/t/:offer/:item");
     return shell(env, url, title, 200, listed, { goods: [], photo, line }, found, boot);
   }
   return shell(env, url, null, 404);
@@ -2160,7 +2176,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "payments" && get) return myPayments(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "questions" && get) return myQuestions(db, who, c);
     if (n === 3 && (b === "questions" || b === "answers") && QUESTION_ID_RE.test(c ?? "") && post) return moveAsked(req, db, who, b === "questions" ? "question" : "answer", c, now);
-    if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && /^\d{10}$/.test(parts[4] ?? "") && post) return noteCustomer(req, db, who, c, parts[4], now);
+    // Cached app shells still send the phone in the last path segment.
+    if (b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && post && (n === 4 || (n === 5 && /^\d{10}$/.test(parts[4])))) return noteCustomer(req, db, who, c, parts[4], now);
     if (n === 3 && b === "reviews" && post) return answerOne(req, db, who, c, now);
     if (n === 3 && b === "offers" && OFFER_RE.test(c ?? "")) {
       if (get) return myOffer(db, who, c, now);
@@ -2198,6 +2215,22 @@ async function beacon(req: Request, env: Env, url: URL) {
   await saveEvents(env.DB, Date.now(), device, session, lang, source as Source, typeof city === "string" ? city : null, events);
 }
 
+// Log only fixed route labels. Exceptions can include request data even in their messages.
+function errorKind(error: unknown): string {
+  if (error instanceof TypeError) return "TypeError";
+  if (error instanceof SyntaxError) return "SyntaxError";
+  if (error instanceof RangeError) return "RangeError";
+  return error instanceof Error ? "Error" : "Unknown";
+}
+
+function apiRoute([, area, resource, , action]: string[]): string {
+  if (area === "my" && resource === "shops" && action === "customers") return "/api/my/shops/:slug/customers";
+  if (area === "my" && ["shops", "orders", "offers"].includes(resource)) return `/api/my/${resource}/:id/*`;
+  if (["home", "search", "foryou"].includes(area)) return `/api/${area}`;
+  if (["admin", "coupons", "goods", "my", "offers", "orders", "owner", "push", "reviews", "shops"].includes(area)) return `/api/${area}/*`;
+  return "/api/*";
+}
+
 export default {
   // (ctx is optional for the tests, which call fetch without one)
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -2218,7 +2251,7 @@ export default {
     try {
       return await api(req, env, ctx, url, parts.slice(1));
     } catch (e) {
-      console.error("tuan", req.method, url.pathname, e);
+      console.error("tuan", req.method, apiRoute(parts), errorKind(e));
       return refuse("failed");
     }
   },
@@ -2287,9 +2320,10 @@ async function xhsOf(req: Request, env: Env, who: Who, slug: string, now: number
 }
 
 async function seeAlso(req: Request, env: Env, url: URL, now: number): Promise<Response> {
+  const empty: AlsoPage = { terms: [], goods: [] };
+  if (looksPersonal(url.searchParams.get("q") ?? "")) return json(empty);
   const q = searchQuery(url);
   if (Array.from(q).length < 2) return refuse("bad");
-  const empty: AlsoPage = { terms: [], goods: [] };
   if (!env.ANTHROPIC_API_KEY) return json(empty);
 
   const db = env.DB;
@@ -2310,7 +2344,7 @@ async function seeAlso(req: Request, env: Env, url: URL, now: number): Promise<R
   const goods: AlsoPage["goods"] = [];
   const seen = new Set<string>();
   for (const term of terms) {
-    const found = await findGoods(db, [term], term, now, 20);
+    const found = await findGoods(db, [term], term, now, 20, false);
     if (found.length) hits.push(term);
     for (const good of found) {
       if (goods.length === 20) break;
