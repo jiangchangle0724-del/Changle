@@ -3559,10 +3559,10 @@ describe("手机推送", () => {
     const { key } = (await get<PushKey>("/push")).data;
     expect(push.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
     // (卖出第一单: the shop's very first says so, and opens the merchant's home, where it's cheered)
-    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦 · 本周大米团 · 周五到货", b: `第 ${placed.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: "/tuan/my", g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     const next = await place(at, [["五常大米", 1000]]);
     const [again] = to(await pushed(), mine.endpoint);
-    expect(await mine.read(again)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: `第 ${next.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: `/tuan/my/t/${at.id}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     // off: nothing more
     expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
     await place(at, [["五常大米", 1000]]);
@@ -3577,9 +3577,11 @@ describe("手机推送", () => {
     expect((await post<PushState>("/my/push", { do: "on", sub: lead.sub, lang: "zh" }, { session: SESSION.leader })).status).toBe(200);
     expect((await post<PushState>("/my/push", { do: "on", sub: help.sub, lang: "en" }, { session: SESSION.helper })).status).toBe(200);
     const placed = await place(at, [["五常大米", 1000]]);
-    const { code, seq, name } = placed.data.order;
+    const { code, seq } = placed.data.order;
     expect(placed.data.order.here).toBeNull();
-    await pushed();
+    const incoming = await help.read(to(await pushed(), help.endpoint)[0]);
+    expect(incoming.a).toEqual([{ action: "confirm", title: "Confirm" }]);
+    expect(incoming.k).toEqual(expect.any(String));
     // (its phone's last four, as for anything else done to it)
     expect(said(await post(`/orders/${code}/here`, { note: "" }, { tail: "9999" }))).toBe("404 notfound");
     expect(said(await post(`/orders/${code}/here`, "not json", { tail: "0134" }))).toBe("400 bad");
@@ -3589,8 +3591,8 @@ describe("手机推送", () => {
     const all = await pushed();
     const [rung] = to(all, lead.endpoint);
     expect(rung.headers.urgency).toBe("high");
-    expect(await lead.read(rung)).toEqual({ t: "顾客到了 · 本周大米团 · 周五到货", b: `第 ${seq} 单 ${name} · 白色车， 停在门口`, u: `/tuan/my/t/${at.id}?pick=${code}`, g: `here-${code}` });
-    expect((await help.read(to(all, help.endpoint)[0])).t).toBe("A buyer is here · 本周大米团 · 周五到货");
+    expect(await lead.read(rung)).toEqual({ t: "顾客到了", b: `#${seq}`, u: `/tuan/my/t/${at.id}?pick=${code}`, g: `here-${code}` });
+    expect((await help.read(to(all, help.endpoint)[0])).t).toBe("A buyer is here");
     // pressed again at once with the same line: kept, not rung again; with another line, rung
     expect((await post<OrderPage>(`/orders/${code}/here`, { note: "白色车， 停在门口" }, { tail: "0134" })).status).toBe(200);
     expect(to(await pushed(), lead.endpoint)).toHaveLength(0);
@@ -3622,7 +3624,7 @@ describe("手机推送", () => {
     // (no session: the pass is all it has)
     const pressed = await post<PushActed>("/push/act", { do: "confirm", pass: told.k });
     expect(pressed.status).toBe(200);
-    expect(pressed.data).toEqual({ t: "已确认", b: `本周大米团 · 周五到货 · 第 ${placed.data.order.seq} 单` });
+    expect(pressed.data).toEqual({ t: "已确认", b: `#${placed.data.order.seq}` });
     expect((await get<OrderPage>(`/orders/${code}`, { tail: "0134" })).data.order.status).toBe("confirmed");
     expect((await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read))).map((one) => one.t)).toEqual(["商家确认了你的订单"]);
     // (订单动态: confirmed from the notification is kept as that phone's account's doing)
@@ -3768,7 +3770,7 @@ describe("手机推送", () => {
       return Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
     };
     const [told] = await look();
-    expect(told).toEqual({ t: "大米团（测试） 送你一张券", b: expect.stringMatching(/^减 \$5\.00 · 满 \$30\.00 可用 · 有效期至 \d{1,2}月\d{1,2}日 · 谢谢支持！$/), u: "/tuan/me", g: expect.stringMatching(/^gift-[0-9a-f]{16}$/) });
+    expect(told).toEqual({ t: "收到一张优惠券", b: "", u: "/tuan/me", g: expect.stringMatching(/^gift-[0-9a-f]{16}$/) });
     expect(await look()).toEqual([]);
     // both coupons are marked, the one with no phone too
     const { results } = await env.DB.prepare("SELECT told FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE s.slug = ?").bind(at.slug).all<{ told: number | null }>();
@@ -3783,7 +3785,7 @@ describe("手机推送", () => {
     const rice = (await page(at)).items.find((item) => item.name.startsWith("五常大米"))!;
     const q = (await post<PublicQuestion>(`/offers/${at.id}/goods/${rice.id}/questions`, { words: "煮粥好吃吗？", asker: "askerbbbbbbbbbbbbb" })).data;
     const told = await Promise.all(to(await pushed(), mine.endpoint).map(mine.read));
-    expect(told).toEqual([{ t: `有人问：${rice.name}`, b: "煮粥好吃吗？", u: "/tuan/my", g: `question-${q.id}` }]);
+    expect(told).toEqual([{ t: "有人提问了", b: "", u: "/tuan/my", g: `question-${q.id}` }]);
   });
 
   it("订单有问题: a problem tells the shop's people's phones; the shop's answer tells the buyer's", async () => {
@@ -3797,11 +3799,11 @@ describe("手机推送", () => {
     await pushed();
     expect((await post<OrderPage>(`/orders/${order.code}/issue`, { kind: "missing", words: "少了一袋" }, { tail: "0146" })).status).toBe(201);
     const raised = await pushed();
-    expect(await Promise.all(to(raised, shop.endpoint).map(shop.read))).toEqual([{ t: "订单有问题 · 本周大米团 · 周五到货", b: `第 ${order.seq} 单：少了东西 · 少了一袋`, u: `/tuan/my/t/${at.id}?issue=${order.code}`, g: `issue-${order.code}` }]);
+    expect(await Promise.all(to(raised, shop.endpoint).map(shop.read))).toEqual([{ t: "订单有问题", b: `#${order.seq}`, u: `/tuan/my/t/${at.id}?issue=${order.code}`, g: `issue-${order.code}` }]);
     expect(to(raised, buyer.endpoint)).toHaveLength(0);
     expect(said(await post(`/my/orders/${order.code}/issue`, { reply: "不好意思，补给你", refund: 500 }, { session: SESSION.leader }))).toBe("ok");
     const answered = await pushed();
-    expect(await Promise.all(to(answered, buyer.endpoint).map(buyer.read))).toEqual([{ t: "商家回复了你反馈的问题", b: "不好意思，补给你 · 退回 $5.00", u: `/tuan/o/${order.code}`, g: `order-${order.code}` }]);
+    expect(await Promise.all(to(answered, buyer.endpoint).map(buyer.read))).toEqual([{ t: "商家回复了你反馈的问题", b: `#${order.seq}`, u: `/tuan/o/${order.code}`, g: `order-${order.code}` }]);
     expect(to(answered, shop.endpoint)).toHaveLength(0);
   });
 
@@ -4489,7 +4491,7 @@ describe("站长 · 增长", () => {
     expect(data.events.at(-1)).toEqual({
       funnel: [1, 1, 1, 1],
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
-      searches: [{ q: "茶", searches: 1, misses: 1 }],
+      searches: [],
       shops: [{ shop: "tea", label: null, views: 1, adds: 1, orders: 1 }],
     });
     expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);

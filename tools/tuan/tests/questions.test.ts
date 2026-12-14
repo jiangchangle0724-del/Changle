@@ -16,8 +16,8 @@ describe("商品问答", () => {
     for (const bad of ["", "   ", 5, null]) expect(readAnswer(bad)).toBe("bad");
   });
 
-  it("the shop's people are told what was asked, and of which good", () => {
-    expect(questionMessage("zh", "0123456789abcdef", "五常大米 10kg", "煮粥好吃吗？")).toEqual({ t: "有人问：五常大米 10kg", b: "煮粥好吃吗？", u: "/tuan/my", g: "question-0123456789abcdef" });
-    expect(questionMessage("en", "0123456789abcdef", "Rice", "Good for congee?").t).toBe("A question about Rice");
+  it("alerts the shop without showing the product or question", () => {
+    expect(questionMessage("zh", "0123456789abcdef", "五常大米 10kg", "煮粥好吃吗？")).toEqual({ t: "有人提问了", b: "", u: "/tuan/my", g: "question-0123456789abcdef" });
+    expect(questionMessage("en", "0123456789abcdef", "Rice", "Good for congee?")).toMatchObject({ t: "New product question", b: "" });
   });
 });

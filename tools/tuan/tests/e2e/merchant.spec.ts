@@ -1126,18 +1126,27 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
   await expect(asker.getByRole("button", { name: "跳过" })).toBeVisible();
   await asker.locator('[name="about"]').fill("每周三开团，周五取。");
-  await asker.locator('[name="wechat"]').fill("kitchen-1");
-  await asker.locator('[name="phone"]').fill("604-555-0198");
-  await asker.locator('[name="email"]').fill("shop@example.com");
-  await asker.locator("label.choice", { hasText: "e-Transfer" }).click();
-  await asker.locator('[name="pay-email"]').fill("kitchen@example.com");
-  await asker.locator('[name="pay"]').fill("下单后一天内转账。");
+  const fillContactAndPayment = async () => {
+    await asker.locator('[name="wechat"]').fill("kitchen-1");
+    await asker.locator('[name="phone"]').fill("604-555-0198");
+    await asker.locator('[name="email"]').fill("shop@example.com");
+    await asker.locator("label.choice", { hasText: "e-Transfer" }).click();
+    await asker.locator('[name="pay-email"]').fill("kitchen@example.com");
+    await asker.locator('[name="pay"]').fill("下单后一天内转账。");
+  };
+  await fillContactAndPayment();
   await expect(asker.getByRole("button", { name: "下一步" })).toBeVisible();
-  // kept on this phone, the step with it: back on the page later, it's where it was left
-  await expect.poll(() => asker.evaluate(() => JSON.parse(localStorage.getItem("tuan.apply") ?? "{}") as { step?: number; pay?: string })).toMatchObject({ step: 2, pay: "下单后一天内转账。" });
+  // Only this account's shop details and step survive a reload.
+  const draft = () => asker.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith("tuan.apply."));
+    return key ? JSON.parse(localStorage.getItem(key)!) : null;
+  });
+  await expect.poll(draft).toMatchObject({ step: 2, name, reachOpen: true });
+  for (const field of ["contact", "reach", "pay", "pays"]) expect(await draft()).not.toHaveProperty(field);
   await asker.reload();
   await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
-  await expect(asker.locator('[name="pay"]')).toHaveValue("下单后一天内转账。");
+  for (const field of ["wechat", "phone", "email", "pay"]) await expect(asker.locator(`[name="${field}"]`)).toHaveValue("");
+  await fillContactAndPayment();
   await asker.getByRole("button", { name: "下一步" }).click();
 
   // last: a word for the site's owner, and the declaration
@@ -1158,6 +1167,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asker.getByText(`站长看过以后，结果会发到 ${email}。`)).toBeVisible();
   await expect(asker.getByRole("link", { name: "先准备第一个团" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
   expect(await asker.evaluate(() => localStorage.getItem("tuan.apply")), "sent: nothing kept").toBeNull();
+  expect(await draft()).toBeNull();
   await asker.getByRole("link", { name: "我的团" }).click();
 
   // waiting for the owner: where it stands, and no page yet
@@ -2209,18 +2219,18 @@ test("the owner sees whole-tool growth by week and month on a phone", async ({ b
 
 test("anonymous buyer activity fits the owner's growth page", async ({ browser, request }) => {
   const shop = "rice-house";
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const events = [
       { kind: "view", page: "shop", shop },
       { kind: "view", page: "buy", shop },
-      { kind: "search", page: "home", q: i ? "大米" : "桂花糕", n: i },
+      { kind: "search", page: "home", q: i < 5 ? "桂花糕" : "大米", n: i },
       { kind: "add", page: "buy", shop },
       { kind: "checkout", page: "buy", shop },
       { kind: "order", page: "order", shop },
-    ].slice(0, 6 - i);
+    ].slice(0, Math.max(3, 6 - i));
     const res = await request.post("/tuan/api/e", {
       headers: { "user-agent": "Safari" },
-      data: { device: "d_" + "abcd"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events },
+      data: { device: "d_" + "abcdef"[i].repeat(16), session: "s_abcdefghijklmnop", lang: "zh", source: i ? "home" : "friend", events },
     });
     expect(res.status()).toBe(204);
   }
@@ -2230,6 +2240,8 @@ test("anonymous buyer activity fits the owner's growth page", async ({ browser, 
   for (const name of ["从看到下单", "从哪来", "大家在搜什么", "最受关注的店"])
     await expect(panels.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(panels).toContainText("没搜到");
+  await expect(panels).toContainText("桂花糕");
+  await expect(panels).not.toContainText("大米");
   await expect(panels).toContainText(shop);
   await fits(page, "owner activity");
   await test.info().attach("growth-390", { body: await page.screenshot({ scale: "css", animations: "disabled", fullPage: true }), contentType: "image/png" });
