@@ -89,9 +89,12 @@ export function Home() {
       searchGoods(q).then((page) => {
         if (!active) return;
         setFound({ q, page });
-        if (page.goods.length >= 3 || Array.from(q).length < 2) return;
+        if (page.goods.length >= 3 || Array.from(q).length < 2) {
+          setAlso({ terms: [], goods: [] });
+          return;
+        }
         timer = setTimeout(() => {
-          searchAlso(q).then((extra) => active && setAlso(extra), () => undefined);
+          searchAlso(q).then((extra) => active && setAlso(extra), () => active && setAlso({ terms: [], goods: [] }));
         }, 1000);
       }, () => undefined);
     }, SEARCH_WAIT);
@@ -162,9 +165,6 @@ export function Home() {
     (good) => `${good.offerId}\n${good.name}`,
   );
   const matches = shops.length + offers.length + finds.length;
-  useEffect(() => {
-    if (page && q && found?.q === q) track({ kind: "search", page: "home", q, n: matches });
-  }, [found, !!page]);
   const extra = useMemo(() => {
     if (!also?.terms.length || found?.q !== q) return [];
     const shown = new Set(goods.map(good => `${good.offerId}:${good.id}`));
@@ -172,6 +172,18 @@ export function Home() {
       !shown.has(`${good.offerId}:${good.id}`) && (!kind || page?.shops.some(shop => shop.slug === good.shop.slug && shop.kind === kind)),
     ), good => `${good.offerId}\n${good.name}`);
   }, [also, found, q, goods, kind, page]);
+  // Wait for the extra tiles, but never count a late answer a second time.
+  const counted = useRef<typeof found>(null);
+  useEffect(() => {
+    if (!page || !q || found?.q !== q || counted.current === found) return;
+    const count = () => {
+      counted.current = found;
+      track({ kind: "search", page: "home", q, n: matches, helped: extra.length });
+    };
+    if (also) return count();
+    const deadline = setTimeout(count, 3000);
+    return () => clearTimeout(deadline);
+  }, [found, !!page, q, also]);
   const nothing = page !== null && !shops.length && !offers.length && !goods.length && !extra.length;
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);

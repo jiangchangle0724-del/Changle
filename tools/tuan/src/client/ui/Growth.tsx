@@ -94,15 +94,17 @@ function Figures({ by }: { by: GrowthBy }) {
       </section>
       {page.aiUses != null && <p class="hint">{t("growthAi", { n: page.aiUses })}</p>}
       <Sources sources={page.sources} />
-      {page.events?.[index] && <Activity counts={page.events[index]} />}
+      {page.events?.[index] && <Activity counts={page.events[index]} searches={page.events.at(-1)?.searches} />}
     </>
   );
 }
 
 const sourceLabels = { poster: "srcPoster", friend: "srcFriend", home: "srcHome", wechat: "srcWechat", xhs: "srcXhs", other: "srcOther" } as const;
 
-function Activity({ counts }: { counts: GrowthPage["events"][number] }) {
-  const { funnel, sources, searches, shops } = counts;
+type ActivityCounts = GrowthPage["events"][number];
+
+function Activity({ counts, searches }: { counts: ActivityCounts; searches: ActivityCounts["searches"] }) {
+  const { funnel, sources, shops } = counts;
   const empty = <p class="hint">{t("growthEmpty")}</p>;
   return (
     <div class="stack" data-activity="">
@@ -129,12 +131,19 @@ function Activity({ counts }: { counts: GrowthPage["events"][number] }) {
       </section>
       <section class="panel">
         <h2 class="panel-title">{t("growthSearches")}</h2>
-        {!searches.length ? empty : <ol class="rep-goods">
-          {searches.map(row => <li key={row.q}>
-            <span class="rep-good">{row.q}</span>
-            <strong>{row.misses > 0 && <span class="hint">{t("growthNoFind")} {row.misses} · </span>}{row.searches}</strong>
-          </li>)}
-        </ol>}
+        <p class="hint">{t("growthSearchWindow")}</p>
+        {(["helped", "missing"] as const).map(key => (
+          <div class="stack" key={key}>
+            <h3>{t(key === "helped" ? "growthHelped" : "growthMissing")}</h3>
+            <p class="hint">{t(key === "helped" ? "growthRename" : "growthInvite")}</p>
+            {!searches?.[key]?.length ? <p class="hint">{t("growthNoWords")}</p> : <ol class="rep-goods">
+              {searches[key].map(row => <li key={row.q}>
+                <span class="rep-good">{row.q}</span>
+                <strong>{t("growthDevices", { n: row.devices })}</strong>
+              </li>)}
+            </ol>}
+          </div>
+        ))}
       </section>
       <section class="panel">
         <h2 class="panel-title">{t("growthShops")}</h2>
