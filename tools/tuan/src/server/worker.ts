@@ -88,6 +88,7 @@ import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type Cou
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
+import { looksPersonal } from "../engine/personal";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
@@ -1345,7 +1346,20 @@ async function tellMerchants(env: Env, book: OfferBook, order: Order, now: numbe
   const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
   if (!subs.length) return;
   const keys = await pushKeys(env.DB, now);
-  const sends = await Promise.all(subs.map(async (sub) => ({ sub, message: { ...newOrderMessage(sub.lang, book, order, first), k: await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now) } })));
+  // Check once per account, even when it has several subscribed phones.
+  const rights = new Map<string, boolean>();
+  await Promise.all([...new Set(subs.map(sub => sub.ref))].map(async email => {
+    const member = await memberRole(env.DB, book.shop.id, email);
+    rights.set(email, !!member && can(member.rights, "handle"));
+  }));
+  const sends = await Promise.all(subs.map(async sub => {
+    const message = newOrderMessage(sub.lang, book, order, first);
+    if (rights.get(sub.ref)) {
+      message.a = [{ action: "confirm", title: sub.lang === "zh" ? "确认订单" : "Confirm" }];
+      message.k = await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now);
+    }
+    return { sub, message };
+  }));
   await sendPushes(env, sends, now, true);
 }
 
@@ -1361,7 +1375,10 @@ async function pushAct(req: Request, env: Env, ctx: ExecutionContext | undefined
   if (!act) return refuse("bad");
   const order = await orderByCode(db, act.code);
   const book = order && (await loadBook(db, order.offerId));
-  if (!order || !book || !(await isMember(db, book.shop.id, act.email))) return refuse("notfound");
+  if (!order || !book) return refuse("notfound");
+  const member = await memberRole(db, book.shop.id, act.email);
+  if (!member) return refuse("notfound");
+  if (!can(member.rights, "handle")) return refuse("forbidden");
   const said = (outcome: Parameters<typeof actedMessage>[0], latest: Order) => json(actedMessage(outcome, act.lang, book, latest) satisfies PushActed);
   if (order.status === "cancelled") return said("cancelled", order);
   if (order.status === "confirmed") return said("already", order);
@@ -2321,9 +2338,10 @@ async function xhsOf(req: Request, env: Env, who: Who, slug: string, now: number
 }
 
 async function seeAlso(req: Request, env: Env, url: URL, now: number): Promise<Response> {
+  const empty: AlsoPage = { terms: [], goods: [] };
+  if (looksPersonal(url.searchParams.get("q") ?? "")) return json(empty);
   const q = searchQuery(url);
   if (Array.from(q).length < 2) return refuse("bad");
-  const empty: AlsoPage = { terms: [], goods: [] };
   if (!env.ANTHROPIC_API_KEY) return json(empty);
 
   const db = env.DB;
