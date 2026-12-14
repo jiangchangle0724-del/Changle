@@ -5,11 +5,11 @@ import { fullName } from "../../engine/types";
 import { WEEKLY_DAYS, weeklyPicks, weeklyPost, type WeeklyInput, type WeeklyWords } from "../../engine/weekly";
 import { XHS_TITLE_MAX, xhsText } from "../../engine/xhs";
 import { getHome, getMy, getOffer, getShop } from "../api";
-import { dayText, inWeChat, t, unitName, whenText } from "../i18n";
-import { IconBack, money, Skeleton, useLang, useTitle } from "./common";
+import { dayText, inWeChat, t, whenText } from "../i18n";
+import { IconBack, Skeleton, useLang, useTitle } from "./common";
 import { useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { PosterParts } from "./poster";
-import { shopParts } from "./ShopPoster";
+import { posterHeading, posterItem, shopParts } from "./ShopPoster";
 import { addressOf, XhsFields, xhsWords } from "./XhsSheet";
 
 function words(): WeeklyWords {
@@ -29,12 +29,13 @@ function words(): WeeklyWords {
 }
 
 function buyParts({ shop, offer, items }: OfferPage, when: string): PosterParts {
+  const now = Date.now();
   return {
-    shop: shop.name,
+    shop: posterHeading(shop.name, now),
     title: offer.title,
     closes: when,
     items: items.filter((item) => item.left === null || item.left >= item.least)
-      .map((item) => ({ name: fullName(item), price: `${money(item.price)} / ${unitName(item.unit)}`, photo: item.photo })),
+      .map((item) => posterItem(fullName(item), item, now)),
     brand: t("posterBrand"),
     more: (n) => t("xhsMore", { n }),
     link: "",
@@ -114,7 +115,7 @@ async function roundup(home: HomePage, progress: (text: string) => void, stopped
     const cover = await drawCover({
       title, dates: t("weeklyCoverDates", { from, to }),
       count: t("weeklyCoverCount", { shops: input.kinds.length, buys: buys.length }),
-      photos, brand: t("posterBrand"), find: t("weeklyOpen"), address: "changle.ca/tuan",
+      photos, brand: posterHeading(t("posterBrand"), home.now), find: t("weeklyOpen"), address: "changle.ca/tuan",
     });
     pictures.unshift(await picture(cover, title, 1));
   } catch (e) {

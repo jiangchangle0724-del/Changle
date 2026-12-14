@@ -622,6 +622,15 @@ describe("filling cases", () => {
   });
 });
 
+describe("T44 · a weighed quote", () => {
+  it("estimates five 100 g units at the current price", async () => {
+    const { labelAt } = await import("../src/engine/label");
+    const good = { unit: "g" as const, price: 400, sale: { from: 1, until: 3, price: 300 } };
+    expect(labelAt(good, 2, "zh").estimate(5000)).toBe("$3 / 100 克，500 克预估 $15");
+    expect(labelAt(good, 2, "en").estimate(5000)).toBe("$3 / 100 g, 500 g estimated at $15");
+  });
+});
+
 describe("the 接龙 text a merchant pastes into a group", () => {
   const words: ChainWords = { closes: "截单：11月21日 周五 20:00", link: (to) => `下单：${to}`, joined: (n) => `接龙（${n} 单）`, none: "还没有人下单，点上面的链接就能跟团。", least: (n) => `${n}起`, perBuyer: (n) => `每人限 ${n}`, caseSize: (n) => `整箱 ${n}`, caseShort: (n) => `这一箱还差 ${n}`, and: "、", unit: { bag: "袋", pack: "包", box: "盒", each: "个", portion: "份", lb: "磅" } };
   const link = "https://changle.ca/tuan/t/aaaa2222";

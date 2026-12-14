@@ -114,3 +114,53 @@ export function planEdit(book: OfferBook, used: Used, input: unknown, now: numbe
     },
   };
 }
+
+/** Keep only the last revision touching each field, independent of the number of edits or goods. */
+export function changedFields(book: OfferBook, edit: Edit): string[] {
+  const fields = new Set<string>();
+  const different = (a: unknown, b: unknown) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
+  for (const key of ["title", "note", "closesAt", "opensAt", "roster", "slots"] as const) {
+    if (different(book.offer[key], edit[key])) fields.add(key);
+  }
+  if (edit.publish) fields.add("status");
+  if (different(book.deals, edit.deals)) fields.add("deals");
+  for (const list of ["items", "points", "rules"] as const) {
+    const old = new Map<string, object>();
+    for (const part of book[list]) old.set(part.id, part);
+    if (edit.gone[list].length) fields.add(list);
+    for (const [i, part] of edit[list].entries()) {
+      if (part.id !== book[list][i]?.id) fields.add(list);
+      const before = part.id && old.get(part.id);
+      if (!before) continue;
+      for (const [key, value] of Object.entries(part)) {
+        if (different(Reflect.get(before, key), value)) fields.add(`${list}.${key}`);
+      }
+    }
+  }
+  return [...fields];
+}
+
+/** Replay only fields edited locally. Keep remote additions, deletions and sold/used counters. */
+export function replayFields<T extends object>(base: T, mine: T, latest: T): T {
+  const result = { ...latest };
+  for (const key of Object.keys(mine) as (keyof T)[]) {
+    if (key === "sold" || key === "used" || JSON.stringify(base[key]) === JSON.stringify(mine[key])) continue;
+    result[key] = mine[key];
+  }
+  return result;
+}
+
+export function replayParts<T extends { id?: string }>(base: T[], mine: T[], latest: T[]): T[] {
+  const original = new Map(base.map((part) => [part.id, part]));
+  const local = new Map(mine.map((part) => [part.id, part]));
+  const merged = latest.flatMap((part) => {
+    const before = original.get(part.id);
+    if (!before) return [part];
+    const change = local.get(part.id);
+    return change ? [replayFields(before, change, part)] : [];
+  });
+  const ids = (parts: T[]) => parts.map((part) => part.id);
+  if (JSON.stringify(ids(base)) === JSON.stringify(ids(mine))) return merged;
+  const kept = new Map(merged.map((part) => [part.id, part]));
+  return [...mine.flatMap((part) => part.id ? kept.get(part.id) ?? [] : part), ...merged.filter((part) => !original.has(part.id))];
+}

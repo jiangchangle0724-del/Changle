@@ -67,6 +67,8 @@ export type ApiErrorCode =
 export interface ApiError {
   oldQuote?: Quote | null;
   newQuote?: Quote;
+  current?: MyOfferDoc;
+  changes?: string[];
   error: ApiErrorCode | "quote";
   /** soldout, perbuyer: the items, and how much of each can still be taken */
   items?: { id: string; left: number }[];
@@ -916,6 +918,7 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
  * under its id. `used`: an order names the part, so it can change but not go.
  */
 export interface MyOfferDoc {
+  revision: number;
   shop: Pick<Shop, "slug" | "name">;
   offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
   items: (Item & { used: boolean })[];
