@@ -1,4 +1,6 @@
 // The rules alone (src/engine): no database, no network.
+import { pickupMatch } from "../src/engine/areas";
+import { pickupDays, slotDays } from "../src/engine/slots";
 import { LOOK, lookOf, photosOf, readLook } from "../src/engine/look";
 import { describe, expect, it } from "vitest";
 import { appliedNotice, DECLARATION, decidedNotice, NOTE_MAX, readApplication, readDecision, REPLY_MAX } from "../src/engine/apply";
@@ -525,6 +527,46 @@ describe("T36 · the buyer’s quote", () => {
     expect(sameQuote({ ...q, point: { ...q.point!, id: "east" } }, q)).toBe(false);
     expect(sameQuote({ ...q, fee: 500, deals: [{ cents: 500 }] }, q)).toBe(false);
     expect(sameQuote({ ...q, lines: q.lines.map(line => ({ ...line, price: 1 })) }, q)).toBe(false);
+  });
+});
+
+describe("T42 · what can be picked up this week", () => {
+  const friday = "2026-12-04";
+  const saturday = "2026-12-05";
+  const now = vancouverTime(friday, 23, 59);
+  const source = { state: "open", closesAt: now + 3600000, inStock: true, points: [{ area: "burnaby" }], rules: [{ kind: "area" }], slots: null };
+
+  it("uses only the pickup area's code and keeps unscheduled hours unknown", () => {
+    expect(pickupMatch(source, { area: "burnaby", method: "pickup", day: saturday }, now)).toEqual({ closesAt: source.closesAt, slot: null });
+    expect(pickupMatch(source, { area: "richmond" }, now)).toBeNull();
+    expect(pickupMatch({ ...source, points: [{}] }, { area: "other" }, now)).toBeTruthy();
+    expect(pickupMatch({ ...source, points: [] }, { method: "pickup" }, now)).toBeNull();
+    expect(pickupMatch(source, { method: "delivery" }, now)).toBeTruthy();
+    expect(pickupMatch({ ...source, rules: [{ kind: "post" }] }, { method: "delivery" }, now)).toBeNull();
+    expect(pickupMatch(source, { method: "delivery", area: "burnaby" }, now)).toBeNull();
+  });
+
+  it("requires an open offer before cutoff and enough stock", () => {
+    for (const change of [{ state: "soon" }, { state: "paused" }, { state: "closed" }, { closesAt: now }, { inStock: false }]) {
+      expect(pickupMatch({ ...source, ...change }, { method: "pickup" }, now)).toBeNull();
+    }
+  });
+
+  it("rolls the eight dates over at Vancouver midnight and skips too-soon and full slots", () => {
+    const midnight = vancouverTime(saturday, 0);
+    expect(pickupDays(now)).toHaveLength(8);
+    expect(pickupDays(now)[0]).toBe(friday);
+    expect(pickupDays(midnight)[0]).toBe(saturday);
+    expect(pickupDays(midnight)[7]).toBe("2026-12-12");
+    expect(pickupMatch(source, { day: friday }, midnight)).toBeNull();
+    const plan = { days: [6], from: 0, to: 90, length: 30, cap: 3, lead: 15, ahead: 2 };
+    const one = vancouverTime(saturday, 1);
+    const taken = new Map([[vancouverTime(saturday, 0, 30), 3], [one, 1]]);
+    const scheduled = { ...source, slots: slotDays(plan, now, taken, true) };
+    expect(pickupMatch(scheduled, { day: friday }, now)).toBeNull();
+    expect(pickupMatch(scheduled, { day: saturday }, now)?.slot).toMatchObject({ at: one, left: 2 });
+    taken.set(one, 3);
+    expect(pickupMatch({ ...source, slots: slotDays(plan, now, taken, true) }, {}, now)).toBeNull();
   });
 });
 

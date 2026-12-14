@@ -7,6 +7,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { OfferPage } from "../../src/api";
 import { makeCode } from "../../src/engine/ids.ts";
+import { vancouverDay, vancouverTime } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
@@ -802,15 +803,15 @@ test("a shop with no cover of its own wears its goods' pictures across the top, 
   });
   expect(changed.status(), await changed.text()).toBe(200);
   await page.reload();
-  await expect(page.locator(".cover-shots img")).toHaveCount(1);
-  await expect(page.locator(".cover-shots img")).toHaveAttribute("src", new RegExp(photo));
+  await expect(page.locator(".cover-shots img:not(.picture-small)")).toHaveCount(1);
+  await expect(page.locator(".cover-shots img:not(.picture-small)")).toHaveAttribute("src", new RegExp(photo));
   await expect(page.locator(".cover .store-blank")).toHaveCount(0);
   await fits(page, "a shop wearing its goods' pictures");
   // and its card on home, the same
   await page.goto("/tuan/");
   const card = page.locator(`a.store[href$="/s/${slug}"]`);
-  await expect(card.locator(".store-cover .cover-shots img")).toHaveCount(1);
-  await expect(card.locator(".store-cover .cover-shots img")).toHaveAttribute("src", new RegExp(photo));
+  await expect(card.locator(".store-cover .cover-shots img:not(.picture-small)")).toHaveCount(1);
+  await expect(card.locator(".store-cover .cover-shots img:not(.picture-small)")).toHaveAttribute("src", new RegExp(photo));
   await expect(card.locator(".store-blank")).toHaveCount(0);
 });
 
@@ -1542,6 +1543,128 @@ test.describe("T40 · order again", () => {
       expect(await cart()).toEqual(before);
     });
   }
+});
+
+test.describe("T42 · this week's pickups", () => {
+  test("area selection searches beyond the first forty results and clear restores them", async ({ browser, request }) => {
+    const term = "青梅" + word();
+    const item = (name: string) => ({ name, price: 750, unit: "pack" });
+    const target = "手作" + term;
+    await start(request, { items: [item(target)], points: [{ name: "栗子巷", area: "burnaby" }] });
+    await start(request, { items: Array.from({ length: 41 }, (_, i) => item(term + i)), points: [{ name: "杏花巷", area: "richmond" }] });
+    const page = await phone(browser);
+    await page.goto("/tuan/?q=" + encodeURIComponent(term));
+    const tiles = page.locator("#home-goods").locator("..").locator(".goods > .good-cell");
+    await expect(tiles).toHaveCount(40);
+    await expect(tiles.filter({ hasText: target })).toHaveCount(0);
+    await page.getByRole("button", { name: "任何区域" }).click({ timeout: 5000 });
+    await page.getByRole("dialog").getByRole("button", { name: "本拿比" }).click();
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles).toContainText(target);
+    await page.getByRole("button", { name: "清除", exact: true }).click();
+    await expect(tiles).toHaveCount(40);
+  });
+
+  test("Chinese day sheet and clear, with no distant cutoff on a tile", async ({ browser, request }) => {
+    const name = "杏仁酥" + word();
+    await start(request, { items: [{ name, unit: "pack", price: 430 }], closesAt: Date.now() + 3 * DAY });
+    const page = await phone(browser);
+    await page.goto("/tuan/?q=" + encodeURIComponent(name));
+    const search = page.getByRole("searchbox");
+    const day = page.getByRole("button", { name: "任何一天" });
+    await expect(day).toBeVisible();
+    expect((await day.boundingBox())!.y).toBeGreaterThan((await search.boundingBox())!.y);
+    await day.click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByRole("button", { name: "明天" })).toBeVisible();
+    await expect(sheet.getByText(/^周. [0-9]+\/[0-9]+$/)).toHaveCount(6);
+    // The tab bar must not cover the last day on a phone.
+    await sheet.locator(".row-btn").last().click({ trial: true, timeout: 4000 });
+    await sheet.getByRole("button", { name: "今天" }).click();
+    const tile = page.locator(".goods > .good-cell", { hasText: name });
+    await expect(tile).toContainText("时间问店家");
+    await expect(tile).not.toContainText(/截单|前下单/);
+    await page.getByRole("button", { name: "清除", exact: true }).click();
+    await expect(day).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "清除", exact: true })).toHaveCount(0);
+  });
+
+  test("skip to see all, then find Saturday in Burnaby and book the advertised time", async ({ browser, request }) => {
+    const now = Date.now();
+    const weekday = new Date(vancouverDay(now)).getUTCDay();
+    const saturday = vancouverDay(now + ((6 - weekday) || 7) * DAY);
+    const at = vancouverTime(saturday, 11);
+    const slots = { days: [6], from: 660, to: 690, length: 30, cap: 2, lead: 0, ahead: 8 };
+    const name = `Plum buns ${word()}`;
+    const group = {
+      closesAt: now + 30 * 60_000,
+      items: [{ name, price: 650, unit: "pack" }],
+      points: [{ name: "Orchard", address: "Moon Lane", area: "burnaby" }],
+      rules: [],
+      slots,
+    };
+    const match = await start(request, group);
+    const elsewhere = await start(request, { ...group, points: [{ name: "Garden", area: "richmond" }] });
+    const sunday = await start(request, { ...group, slots: { ...slots, days: [0] } });
+    const page = await phone(browser, { locale: "en-CA" });
+    await page.goto("/tuan/");
+    const card = ({ url }: typeof match) => page.locator(`a.deal-link[href="${url}"]`);
+    for (const offer of [match, elsewhere, sunday]) await expect(card(offer)).toBeVisible();
+
+    const filters = page.locator(".finder .tabs").first();
+    const choose = async (chip: string, option: string) => {
+      await filters.getByRole("button", { name: chip, exact: true }).click();
+      const sheet = page.getByRole("dialog");
+      const row = sheet.getByRole("button", { name: option, exact: true });
+      await expect(row).toBeVisible();
+      expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await row.click();
+      await expect(sheet).toHaveCount(0);
+    };
+    const date = new Date(saturday + "T12:00:00Z");
+    const chosenDay = weekday === 5 ? "Tomorrow" : "Sat " + date.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+    await expect(filters.getByRole("button", { name: "Any day" })).toBeVisible();
+    await choose("Any day", chosenDay);
+    await choose("Any area", "Burnaby");
+    const filtered = (path: string) => page.waitForResponse(response => {
+      const { pathname, searchParams } = new URL(response.url());
+      return pathname === "/tuan/api/" + path && searchParams.get("area") === "burnaby" && searchParams.get("method") === "pickup" && searchParams.get("day") === saturday;
+    });
+    const home = filtered("home");
+    await choose("Pickup or delivery", "Pickup");
+    expect((await home).ok()).toBe(true);
+    await page.reload();
+    await expect(filters.locator('[aria-pressed="true"]')).toHaveCount(3);
+    await filters.getByRole("button", { name: "Burnaby" }).click();
+    await expect(page.getByRole("dialog").locator('[aria-pressed="true"] svg')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card(match)).toBeVisible();
+    await expect(card(elsewhere)).toHaveCount(0);
+    await expect(card(sunday)).toHaveCount(0);
+
+    const search = filtered("search");
+    await page.getByRole("searchbox").fill(name);
+    expect((await search).ok()).toBe(true);
+    const found = page.locator(".goods > li.good-cell", { hasText: name });
+    await expect(found).toHaveCount(1);
+    await expect(found.locator("ul")).toHaveCount(0);
+    await expect(found).toContainText("Sat 11:00 · 2 left");
+    await expect(found).toContainText("Order by");
+    await expect(found).not.toContainText("11:30");
+    await found.locator(`a[href^="${match.url}/"]`).click();
+    await expect(page.locator(".detail-info")).toContainText("11:00–11:30");
+    await expect(page.locator(".detail-info")).toContainText("2 spots left");
+    await dock(page).getByRole("button", { name: "Buy now" }).click();
+    // On Saturday both today and next Saturday can be offered.
+    await page.locator(".slot-day").last().click();
+    await page.locator(".slot", { hasText: "11:00–11:30" }).click();
+    await typeWho(page, "Sky", "6045550167");
+    await send(page);
+    await expect(page).toHaveURL(ORDER_URL);
+    const { orders } = await sheets(request, match.id);
+    expect(orders).toMatchObject([{ how: "pickup", slotAt: at, slotEnd: at + 30 * 60_000 }]);
+  });
 });
 
 test.describe("T39 · shop catalog", () => {

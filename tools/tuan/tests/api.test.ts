@@ -1293,6 +1293,54 @@ describe("T39 · every good is findable", () => {
   });
 });
 
+describe("T42 · this week’s pickups", () => {
+  it("filters home and search by place, way and bookable day, including old points under Other", async () => {
+    const name = "云朵饼测试42";
+    const items = [{ name, price: 1200, unit: "box" }];
+    const slots = { days: [0, 1, 2, 3, 4, 5, 6], from: 660, to: 690, length: 30, cap: 1, lead: 0, ahead: 2 };
+    const point = offerDoc(Date.now() + DAY).points[0];
+    const at = await start({ items, slots, points: [{ ...point, area: "burnaby" }], rules: [] });
+    const old = await start({ items, slots, points: [point] });
+    const day = vancouverDay(Date.now() + DAY);
+    const check = async (filter: string, expected: Started[]) => {
+      const home = (await get<HomePage>(`/home?${filter}`)).data;
+      const search = (await get<SearchPage>(`/search?q=${name}&${filter}`)).data;
+      const ids = expected.map(one => one.id).sort();
+      expect(home.offers.filter(o => o.goods.includes(name)).map(o => o.id).sort(), filter).toEqual(ids);
+      expect(search.goods.map(g => g.offerId).sort(), filter).toEqual(ids);
+      for (const one of [at, old]) expect(home.shops.some(shop => shop.slug === one.slug), filter).toBe(expected.includes(one));
+    };
+    await check("area=burnaby", [at]);
+    await check("area=other", [old]);
+    await check("method=delivery", [old]);
+    await check("method=pickup", [at, old]);
+    await check(`day=${vancouverDay(Date.now() + 3 * DAY)}`, []);
+    await check(`day=${day}&area=burnaby&method=pickup`, [at]);
+    const slot = (await page(at)).slots!.find(d => d.day === day)!.slots[0];
+    expect(said(await place(at, [[name, 1000]], { slot: slot.at }))).toBe("ok");
+    await check(`day=${day}`, [old]);
+  });
+
+  it("applies availability before the search limit and uses an edited area on the shop page", async () => {
+    const name = "桔灯糕测试42";
+    const items = Array.from({ length: 42 }, (_, i) => ({ name: name + i, price: 200, unit: "each", stock: i === 41 ? 0 : 1000 }));
+    const at = await start({ items, points: [offerDoc(Date.now() + DAY).points[0]] });
+    const path = `/my/offers/${at.id}/doc`;
+    const session = SESSION.leader;
+    const doc = (await get<MyOfferDoc>(path, { session })).data;
+    const points = [{ ...doc.points[0], area: "richmond" }];
+    const edit = { ...doc.offer, items: doc.items, points, rules: doc.rules, deals: doc.deals };
+    expect(said(await post(path, edit, { session }))).toBe("ok");
+    const shop = async (area: string) => (await get<ShopPage>(`/shops/${at.slug}?area=${area}`)).data;
+    expect((await shop("other")).offers).toEqual([]);
+    expect((await shop("richmond")).offers[0].id).toBe(at.id);
+    const result = (await get<SearchPage>(`/search?q=${name}&area=richmond`)).data;
+    expect(result.goods).toHaveLength(40);
+    expect(result.more).toBe(true);
+    expect(result.goods.every(g => g.left)).toBe(true);
+  });
+});
+
 describe("searching home for goods", () => {
   it("finds goods taking orders at the shops shown on home, by any of their words, the best first", async () => {
     // (a word no other test's goods have)

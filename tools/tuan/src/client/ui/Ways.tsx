@@ -3,8 +3,16 @@
 // buy's page shows it under its title (Offer.tsx); a shop's page under its name, for its own goods
 // (Shop.tsx), the way a delivery app's store says its fee and where it delivers before its menu.
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
-import { t } from "../i18n";
-import { IconNext, IconPin, Lines, money, Sheet } from "./common";
+import { cloneElement } from "preact";
+import { createPortal } from "preact/compat";
+import { getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
+import { useEffect, useState } from "preact/hooks";
+import { vancouverDay } from "../../engine/time";
+import { Good } from "./Good";
+import { areas, isArea, pickupMatch, type PickupWindow, type PickupFilter, type PickupMatch } from "../../engine/areas";
+import { clockOf, momentText, pickupDays } from "../../engine/slots";
+import { STORE_CLOSES } from "../../engine/offer";
+import { IconCheck, IconNext, IconPin, Lines, money, Sheet } from "./common";
 
 /** A delivery rule's terms in a line (by post in its own words: 邮费, 包邮). */
 export const ruleText = (rule: DeliveryRule): string => {
@@ -69,5 +77,152 @@ export function HowSheet({ points, rules, onClose }: { points: PickupPoint[]; ru
           ),
       )}
     </Sheet>
+  );
+}
+
+const key = "tuan.pickup";
+let remembered: PickupFilter = {};
+
+export function pickupHere(): PickupFilter {
+  let saved = remembered;
+  try {
+    saved = JSON.parse(localStorage.getItem(key) ?? "{}") ?? {};
+  } catch {
+    // Private browsing can limit storage to this document.
+  }
+  const { day, area, method } = saved;
+  return {
+    ...(day && pickupDays(Date.now()).includes(day) ? { day } : {}),
+    ...(isArea(area) && method !== "delivery" ? { area } : {}),
+    ...(method === "pickup" || method === "delivery" ? { method } : {}),
+  };
+}
+
+export function usePickup() {
+  const [filter, setFilter] = useState(pickupHere);
+  function change(next: PickupFilter) {
+    remembered = next;
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // The next page in this app still has it.
+    }
+    setFilter(next);
+  }
+  useEffect(() => {
+    const refresh = () => setFilter(pickupHere());
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+  return { filter, change, active: !!(filter.day || filter.area || filter.method) };
+}
+
+export function PickupLine({ filter, change, active }: ReturnType<typeof usePickup>) {
+  const [open, setOpen] = useState<keyof PickupFilter | null>(null);
+  const dates = pickupDays(Date.now());
+  const fields = {
+    day: {
+      title: t("findDay"),
+      options: [{ value: "", label: t("anyDay") }, ...dates.map((value, offset) => ({ value, label: pickupDayLabel(value, offset) }))],
+    },
+    area: {
+      title: t("findArea"),
+      options: [{ value: "", label: t("anyArea") }, ...areas.map(one => ({ value: one.id, label: one[getLang()] }))],
+    },
+    method: {
+      title: t("findMethod"),
+      options: [{ value: "", label: t("eitherWay") }, { value: "pickup", label: t("pickup") }, { value: "delivery", label: t("delivery") }],
+    },
+  };
+  function pick(field: keyof PickupFilter, value: string) {
+    const next = { ...filter, [field]: value || undefined };
+    // Delivery has no structured area yet. The latest choice wins.
+    if (field === "method" && value === "delivery") delete next.area;
+    if (field === "area" && value && next.method === "delivery") delete next.method;
+    change(next);
+    setOpen(null);
+  }
+  return (
+    <>
+      <div class="tabs home-kinds" style={{ paddingBlock: "var(--space-1)" }}>
+        {(["day", "area", "method"] as const).map(field => {
+          const { options } = fields[field];
+          const selected = options.find(one => one.value === filter[field]) ?? options[0];
+          return (
+            <button key={field} type="button" class="tab" style={{ paddingInline: "var(--space-3)" }} aria-pressed={!!selected.value}
+              aria-haspopup="dialog" aria-expanded={open === field} onClick={() => setOpen(field)}>
+              {selected.label} <span aria-hidden="true">▾</span>
+            </button>
+          );
+        })}
+        {active && <button type="button" class="link-btn" style={{ flexShrink: 0 }} onClick={() => change({})}>{t("clearFind")}</button>}
+      </div>
+      {/* Outside the sticky finder and shop header, above the fixed tab and cart bars. */}
+      {open && createPortal(
+        <Sheet title={fields[open].title} onClose={() => setOpen(null)}>
+          <ul class="mine">
+            {fields[open].options.map(({ value, label }) => {
+              const selected = (filter[open] ?? "") === value;
+              return (
+                <li key={value}>
+                  <button type="button" class="row-btn" aria-pressed={selected} onClick={() => pick(open, value)}>
+                    <span class="mine-what">{selected ? <strong>{label}</strong> : label}</span>
+                    {selected && <IconCheck />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Sheet>, document.body,
+      )}
+    </>
+  );
+}
+
+export function pickupText({ closesAt, slot }: PickupMatch, cutoff = true) {
+  return [
+    cutoff && closesAt < STORE_CLOSES && t("orderBefore", { when: momentText(closesAt, getLang()) }),
+    slot ? slotWords(slot) : t("askTimes"),
+    slot?.left != null && t("spotsLeft", { n: slot.left }),
+  ].filter(Boolean).join(" · ");
+}
+
+/** Reuse the buyerRead response when changing a filter, including on Back. */
+export function matchesFor(windows: Record<string, PickupWindow> | undefined, filter: PickupFilter, now: number) {
+  const offers = new Map<string, PickupMatch>();
+  const shops = new Map<string, PickupMatch>();
+  for (const [id, entry] of Object.entries(windows ?? {})) {
+    const match = pickupMatch({
+      state: "open", inStock: true, closesAt: entry.closesAt,
+      points: entry.areas.map(area => ({ area })),
+      rules: entry.delivery ? [{ kind: "area" }] : [],
+      slots: entry.times?.map(slot => ({ day: vancouverDay(slot.at), slots: [slot] })) ?? null,
+    }, filter, now);
+    if (!match) continue;
+    offers.set(id, match);
+    const previous = shops.get(entry.shop);
+    if (!previous || (match.slot && (!previous.slot || match.slot.at < previous.slot.at))) shops.set(entry.shop, match);
+  }
+  return { offers, shops };
+}
+
+/** Keep the original good-cell, including its price, offer badges and cart controls. */
+export function TimedGood({ pickup, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch }) {
+  const cell = Good(props);
+  if (!pickup) return cell;
+  const { slot, closesAt } = pickup;
+  const now = Date.now();
+  const soon = closesAt > now && closesAt - now <= 86_400_000;
+  const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
+  return cloneElement(cell, {}, cell.props.children,
+    <p class="hint">
+      {slot ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.at)}` : t("askTimes")}
+      {slot?.left != null && ` · ${t("tileLeft", { n: slot.left })}`}
+    </p>,
+    soon && <p class="hint">{t("tileDeadline", { when: `${day} ${clockOf(closesAt)}` })}</p>,
   );
 }

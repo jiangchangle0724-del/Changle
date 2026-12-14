@@ -12,7 +12,7 @@ import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
-import { ApiFail, askQuestion, keepGood, keptGoods, photoUrl } from "../api";
+import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
 import { soldWords, t } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
@@ -20,7 +20,8 @@ import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./Shop";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
-import { HowChip } from "./Ways";
+import { pickupMatch } from "../../engine/areas";
+import { HowChip, PickupLine, pickupText, usePickup } from "./Ways";
 import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, Lines, money, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, svg, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
@@ -64,6 +65,25 @@ export interface GoodPageProps {
 
 export function GoodPage(props: GoodPageProps) {
   const { page, item, talk, open, gone, qty } = props;
+  const pickup = usePickup();
+  const match = pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots: page.slots, inStock: !gone }, pickup.filter, page.now);
+  // Checkout supplies the time. Only the directory carries remaining capacity.
+  // A direct link can show the good straight away while that count arrives.
+  const { slug } = page.shop;
+  const offerId = page.offer.id;
+  const [directory, setDirectory] = useState(() => getShop.kept(slug) ?? getHome.kept());
+  const scheduled = !!page.slots;
+  useEffect(() => {
+    if (!scheduled) return;
+    let current = true;
+    getShop(slug).then(shop => { if (current) setDirectory(shop); }, () => undefined);
+    return () => { current = false; };
+  }, [slug, scheduled]);
+  if (match?.slot) {
+    const { at, end } = match.slot;
+    const exact = directory?.windows?.[offerId]?.times?.find(slot => slot.at === at && slot.end === end);
+    if (exact) match.slot = exact;
+  }
   const [seen, setSeen] = useState(0);
   const name = fullName(item);
   // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
@@ -123,6 +143,8 @@ export function GoodPage(props: GoodPageProps) {
       </div>
 
       <section class="detail-info">
+        <PickupLine {...pickup} />
+        {match ? <p class="hint">{pickupText(match)}</p> : pickup.active && <p class="hint">{t("noPickupMatch")}</p>}
         <div class="row-between">
           <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={shopHref} data-back>
             {page.shop.look.logo && <img class="shop-name-pic" src={photoUrl(page.shop.look.logo, true)} alt="" width={28} height={28} decoding="async" />}

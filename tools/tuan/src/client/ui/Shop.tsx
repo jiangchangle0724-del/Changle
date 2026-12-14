@@ -20,9 +20,9 @@ import { weighed } from "../../engine/types";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { keptShopToo } from "./push";
-import { Good, tilesOf } from "./Good";
+import { tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
-import { HowChip, HowSheet } from "./Ways";
+import { HowChip, HowSheet, matchesFor, PickupLine, pickupText, TimedGood, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
@@ -97,6 +97,7 @@ const IconAgainBuyer = () =>
 
 export function ShopView({ slug, previewing }: { slug: string; previewing: boolean }) {
   useLang();
+  const pickup = usePickup();
   const [preview, setPreview] = useState<(() => string) | null>(null);
   useEffect(() => {
     const token = session();
@@ -263,10 +264,17 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   }
 
   const { shop } = page;
+  const available = matchesFor(page.windows, pickup.filter, page.now);
+  const offers = pickup.active ? page.offers.filter(one => available.offers.has(one.id)).map(one => ({ ...one, pickup: available.offers.get(one.id) })) : page.offers;
   const { look } = shop;
-  const { open, coming, shots } = shopWindow(page);
-  const past = page.offers.filter((offer) => offer.state !== "open" && offer.state !== "soon");
-  const store = page.store;
+  // the cover's pictures come from the whole shop, whatever the filter (and are warmed on the way in: shopWindow)
+  const { shots } = shopWindow(page);
+  // the one that closes soonest first; the earlier ones, the latest first (as they come)
+  const open = offers.filter((offer) => offer.state === "open").sort((a, b) => a.closesAt - b.closesAt);
+  // 定时开团: the ones put up ahead, the soonest to open first, after the ones taking orders
+  const coming = offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  const past = offers.filter((offer) => offer.state !== "open" && offer.state !== "soon");
+  const store = pickup.active && page.store && !available.offers.has(page.store.id) ? null : page.store;
   /** A good's amount in the cart: kept at once, where their page will find it. */
   const put = (good: ShopGood, qty: number) => {
     if (!store) return;
@@ -294,7 +302,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0) - centsOf(multiFor(inCart, (id) => cart[id] ?? 0));
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
-  const tiles = tilesOf(catalog?.goods ?? []);
+  const tiles = tilesOf(catalog?.goods.filter(good => !pickup.active || good.left) ?? []);
   // searching: what's found, on one shelf
   const shelves = query ? [{ key: "found", name: "", tiles }] : shelvesOf(tiles);
 
@@ -318,7 +326,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
                 {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
                 <ul class="goods">
                   {shelf.tiles.map(({ good, options }) => (
-                    <Good key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
+                    <TimedGood pickup={good.left ? available.offers.get(store.id) : undefined} key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
                   ))}
                 </ul>
               </section>
@@ -450,6 +458,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
             }}
           />
         </div>
+        <PickupLine {...pickup} />
+        {pickup.active && !store && !open.length && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">
           <span class="shop-kind-chip">{kindWord(shop.kind)}</span>
@@ -572,6 +582,7 @@ function Buy({ offer }: { offer: Offer }) {
         <span class="buy-pic">{offer.photo ? <img src={photoUrl(offer.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}</span>
         <strong class="buy-title">{offer.title}</strong>
         {offer.opensAt !== null ? <span class="hint buy-soon">{t("opensAt", { when: whenText(offer.opensAt) })}</span> : <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>}
+        {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
         {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.join(t("homeAnd"))}</span>}
       </a>
     </li>
