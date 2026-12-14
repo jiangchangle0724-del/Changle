@@ -951,7 +951,7 @@ test("a good's pictures: the merchant adds more after its first; buyers swipe th
   await buyer.goto(`/tuan/t/${id}?item=${rice.id}`);
   await expect(buyer.locator(".sheet .gallery-slide")).toHaveCount(3);
   await expect(buyer.locator(".sheet .gallery-count")).toHaveText("1/3");
-  await expect(buyer.locator(".sheet .gallery-slide img").nth(1)).toHaveAttribute("alt", "五常大米 10kg，第 2 张，共 3 张");
+  await expect(buyer.locator(".sheet .gallery-slide .look-photo").nth(1)).toHaveAttribute("alt", "五常大米 10kg，第 2 张，共 3 张");
   await buyer.locator(".sheet .gallery-track").evaluate((track) => track.scrollTo({ left: track.clientWidth, behavior: "instant" }));
   await expect(buyer.locator(".sheet .gallery-count")).toHaveText("2/3");
   await fits(buyer, "a good's details with three pictures");

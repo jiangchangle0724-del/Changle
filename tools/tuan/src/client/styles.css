@@ -2846,7 +2846,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   overflow: hidden;
   background: var(--color-surface);
 }
+.cover > .picture-small,
 .cover-img {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -2855,6 +2857,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
+    .cover > .picture-small,
     .cover-img {
       animation: cover-drift linear both;
       animation-timeline: scroll(root);
@@ -3162,6 +3165,18 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   filter: var(--blur-glass);
   opacity: 0.7;
   transform: scale(1.2);
+}
+/* The sharp thumbnail shares the large picture's box, above the blur. */
+.look-frame .picture-small,
+.cover .picture-small {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cover .picture-small {
+  object-fit: cover;
 }
 .look-frame .look-photo {
   position: relative;
@@ -4368,7 +4383,16 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   grid-template-columns: 2fr 1fr;
   grid-template-rows: 1fr 1fr;
 }
-.cover-shots-3 img:first-child {
+.cover-shot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.cover-shot img {
+  position: absolute;
+  inset: 0;
+}
+.cover-shots-3 > :first-child {
   grid-row: span 2;
 }
 .cover-shots img {
@@ -5496,6 +5520,17 @@ img {
 }
 img:not([data-in]) {
   opacity: 0;
+}
+img[data-in="instant"] {
+  transition: none;
+}
+img.photo-waiting[data-in] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-merchant]) img {
+    transition: none;
+  }
 }
 
 /* ---------- a page while it comes (Ghosts, common.tsx): the shapes it will have, a light passing over them ---------- */

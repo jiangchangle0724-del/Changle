@@ -17,7 +17,7 @@ import { keptToo } from "./push";
 import { soldWords, t } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
-import { DemoBanner } from "./Shop";
+import { DemoBanner, SmallPicture } from "./Shop";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
@@ -125,6 +125,7 @@ export function GoodPage(props: GoodPageProps) {
           <div class="gallery-track" onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
             {pictures.map((id, at) => (
               <div key={id} class="look-frame detail-slide" style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
+                <SmallPicture id={id} />
                 <img class="look-photo detail-photo" src={photoUrl(id, false)} alt={pictures.length > 1 ? t("pictureOf", { name, n: at + 1, of: pictures.length }) : name} decoding="async" loading={at ? "lazy" : undefined} />
               </div>
             ))}
