@@ -19,7 +19,7 @@ export function shopLine(shop: Pick<ShopCard, "tagline" | "about">): string {
   return shop.tagline || (/^[^。！？!?\n]*[。！？!?]?/.exec(shop.about.trim())?.[0] ?? "").trim();
 }
 
-export const posterBrand = (now: number) => `${t("posterBrand")} · ${t("posterMade", { day: vancouverDay(now) })}`;
+export const posterHeading = (shop: string, now: number) => `${t("posterMade", { day: vancouverDay(now) })} · ${shop}`;
 
 // Keep the date on the two-line name, leaving the single price line for the complete quote.
 export function posterItem(name: string, item: Parameters<typeof labelAt>[0] & { photo: string | null }, now: number, from = false) {
@@ -49,7 +49,7 @@ export function shopParts(page: ShopPage): PosterParts {
     : buys.map((offer) => ({ name: offer.title, price: t("posterCloses", { when: dayText(offer.closesAt) }), photo: offer.photo }));
   const line = shopLine(shop);
   return {
-    shop: kindWord(shop.kind),
+    shop: posterHeading(kindWord(shop.kind), now),
     title: shop.name,
     closes: line || (page.store ? t("storeOpen") : ""),
     story: shop.about.trim().slice(shop.tagline ? 0 : line.length).trim(),
@@ -57,7 +57,7 @@ export function shopParts(page: ShopPage): PosterParts {
     more: (n) => t("posterMore", { n }),
     link: shopLink(shop.slug),
     scan: t("posterScanShop"),
-    brand: posterBrand(now),
+    brand: t("posterBrand"),
     cover: shop.look.cover,
     logo: shop.look.logo,
     accent,

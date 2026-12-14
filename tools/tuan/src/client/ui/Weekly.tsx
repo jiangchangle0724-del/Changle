@@ -9,7 +9,7 @@ import { dayText, inWeChat, t, whenText } from "../i18n";
 import { IconBack, Skeleton, useLang, useTitle } from "./common";
 import { useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { PosterParts } from "./poster";
-import { posterBrand, posterItem, shopParts } from "./ShopPoster";
+import { posterHeading, posterItem, shopParts } from "./ShopPoster";
 import { addressOf, XhsFields, xhsWords } from "./XhsSheet";
 
 function words(): WeeklyWords {
@@ -31,12 +31,12 @@ function words(): WeeklyWords {
 function buyParts({ shop, offer, items }: OfferPage, when: string): PosterParts {
   const now = Date.now();
   return {
-    shop: shop.name,
+    shop: posterHeading(shop.name, now),
     title: offer.title,
     closes: when,
     items: items.filter((item) => item.left === null || item.left >= item.least)
       .map((item) => posterItem(fullName(item), item, now)),
-    brand: posterBrand(now),
+    brand: t("posterBrand"),
     more: (n) => t("xhsMore", { n }),
     link: "",
     scan: "",
@@ -115,7 +115,7 @@ async function roundup(home: HomePage, progress: (text: string) => void, stopped
     const cover = await drawCover({
       title, dates: t("weeklyCoverDates", { from, to }),
       count: t("weeklyCoverCount", { shops: input.kinds.length, buys: buys.length }),
-      photos, brand: posterBrand(home.now), find: t("weeklyOpen"), address: "changle.ca/tuan",
+      photos, brand: posterHeading(t("posterBrand"), home.now), find: t("weeklyOpen"), address: "changle.ca/tuan",
     });
     pictures.unshift(await picture(cover, title, 1));
   } catch (e) {

@@ -433,7 +433,7 @@ test("changing one that has orders: what an order names can change but not go, a
   // the page opened before all that is behind: it says so, and nothing of it is kept
   await field(behind, "note").fill("我这边还是老样子");
   await behind.getByRole("button", { name: "保存" }).click();
-  await expect(behind.locator(".problem")).toHaveText("这个团刚刚有变化（有人下单，或者别处改过）。重新打开这一页再改。");
+  await expect(behind.locator(".problem")).toContainText(/其他设备已修改.*团名.*价格.*库存/);
   expect((await offerOf(request, id)).offer.note).toBe(now.offer.note);
 
   // someone who doesn't run the shop is told so, here as on every merchant's page
@@ -817,7 +817,7 @@ test("限时特价: the merchant gives a good a sale price for a while; buyers s
   const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
   const now = Date.now();
   const items = doc.items.map((item) => strip(item.name.startsWith("东北珍珠米") ? { ...item, sale: { price: 1990, from: now - 60_000, until: now + 4000 } } : item));
-  const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items, points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
+  const body = { revision: doc.revision, title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items, points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
   expect((await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: auth, data: body })).ok()).toBe(true);
   const late = await phone(browser);
   await late.goto(`/tuan/t/${id}`);

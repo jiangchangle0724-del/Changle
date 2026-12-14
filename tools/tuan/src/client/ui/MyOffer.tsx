@@ -31,7 +31,7 @@ import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, Skeleton, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
-import { posterBrand, posterItem, ShopPoster } from "./ShopPoster";
+import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
 import { offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
@@ -1012,7 +1012,7 @@ function offerParts(page: MyOfferPage, link: string): PosterParts {
   const now = Date.now();
   const open = page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least);
   return {
-    shop: page.shop.name,
+    shop: posterHeading(page.shop.name, now),
     title: page.offer.title,
     // (定时开团: while it's still to open, the poster says when that is)
     closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
@@ -1020,7 +1020,7 @@ function offerParts(page: MyOfferPage, link: string): PosterParts {
     more: (n) => t("posterMore", { n }),
     link,
     scan: t("posterScan"),
-    brand: posterBrand(now),
+    brand: t("posterBrand"),
   };
 }
 
