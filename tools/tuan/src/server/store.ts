@@ -1229,10 +1229,11 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
  * first: its name starting with all that's typed, then holding it; what can be had before what
  * can't; then the most sold.
  */
-export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
+export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
   // (instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, 16 Chinese characters typed; lower() on
   // both sides keeps it blind to case, as LIKE was, for the Latin letters)
-  const where = "instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '') || ' ' || s.name), lower(?)) > 0";
+  // (shopToo false, for 聪明搜索's words: only the good's own words, or a shop called 乐乐包子 brings all its goods)
+  const where = `instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '')${shopToo ? " || ' ' || s.name" : ""}), lower(?)) > 0`;
   const { results } = await db
     .prepare(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name
