@@ -1698,10 +1698,21 @@ describe("销售报表 (a shop's sales a day, week or month at a time)", () => {
     const { sources } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=week`, { session: SESSION.leader })).data;
     const changed = (await get<OrderPage>(`/orders/${wechat.code}`, { tail: "0151" })).data.order;
     expect(sources).toEqual([
-      { source: "poster", orders: 2, sales: poster.goods + poster2.goods },
-      { source: null, orders: 2, sales: none.goods + odd.goods },
-      { source: "wechat", orders: 1, sales: changed.goods },
+      { source: "poster", orders: 2, sales: poster.goods + poster2.goods, handed: 0 },
+      { source: null, orders: 2, sales: none.goods + odd.goods, handed: 0 },
+      { source: "wechat", orders: 1, sales: changed.goods, handed: 0 },
     ]);
+  });
+});
+
+describe("T47 · owner growth privacy", () => {
+  it("returns only aggregate counts for mature buyers", async () => {
+    const at = await start();
+    const { order } = (await place(at, [["五常大米", 1000]], { name: "例子", phone: "604-555-0197" })).data;
+    await env.DB.prepare("UPDATE orders SET created_at=?1, picked_at=?1 WHERE code=?2").bind(Date.now() - 32 * DAY, order.code).run();
+    const { data } = await get<import("../src/api").GrowthPage>("/owner/growth", { session: SESSION.owner });
+    expect(JSON.stringify(data)).not.toMatch(/phone|604555|"(key|device|session)":/i);
+    expect(data.growth.follow.repeat.eligible).toBeGreaterThan(0);
   });
 });
 
@@ -4850,7 +4861,7 @@ describe("站长 · 增长", () => {
       });
       expect((await worker.fetch(req, env)).status).toBe(204);
     };
-    const view = { kind: "view", page: "buy", shop: "tea" };
+    const view = { kind: "view", page: "buy", shop: "tea", offer: "abcdefgh" };
     await send([view], "Playwright");
     await send([view], "HeadlessChrome");
     await send([view], "Safari", "160.79.111.255");
@@ -4867,10 +4878,10 @@ describe("站长 · 增长", () => {
     const data = (await get<GrowthPage>(path, owner)).data;
     expect(JSON.stringify(data)).not.toContain(device);
     expect(data.events.at(-1)).toEqual({
-      funnel: [1, 1, 1, 1],
+      funnel: [1, 1, 1, 1], directAdds: 0,
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
       searches: { helped: [], missing: [] },
-      shops: [{ shop: "tea", label: null, views: 1, adds: 1, orders: 1 }],
+      shops: [],
     });
     expect(data.events.at(-2)?.funnel).toEqual([0, 0, 0, 0]);
     for (let i = 0; i < 14; i++) await send(Array(20).fill(view));
@@ -4922,7 +4933,7 @@ describe("站长 · 增长", () => {
     for (const [source, count] of [["poster", 2], ["home", 1]] as const) {
       const prior = before.sources.find(row => row.source === source);
       expect(sources).toContainEqual({
-        source, orders: (prior?.orders ?? 0) + count, sales: (prior?.sales ?? 0) + first.goods * count,
+        source, handed: prior?.handed ?? 0, orders: (prior?.orders ?? 0) + count, sales: (prior?.sales ?? 0) + first.goods * count,
       });
     }
     expect(sources.reduce((sum, row) => sum + row.orders, 0)).toBe(growth.total.orders);

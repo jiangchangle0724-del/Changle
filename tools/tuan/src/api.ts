@@ -368,7 +368,8 @@ export interface SearchCounts {
 export interface GrowthPage {
   aiUses: number | null;
   events: {
-    funnel: number[];
+    funnel: number[] | null;
+    directAdds: number | null;
     sources: { source: Source; devices: number; orders: number }[];
     /** Rolling 30 days, included just once on the latest period. */
     searches?: SearchCounts;
@@ -392,6 +393,7 @@ export interface ReportPage {
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
 export interface ReportSource {
+  handed: number;
   source: Source | null;
   orders: number;
   sales: number;
