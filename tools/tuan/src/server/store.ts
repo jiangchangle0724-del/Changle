@@ -1904,15 +1904,17 @@ export async function usedOf(db: D1Database, offerId: string): Promise<Used> {
  * One transaction. False, and nothing changed, when the tables turned it down: an order came in
  * meanwhile that names a part that would go, or takes more of an item than its new limit.
  */
-export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newId: () => string, now: number): Promise<boolean> {
+export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newId: () => string, now: number, revision = 0, changes: string[] = []): Promise<boolean> {
   const withIds = <T extends { id: string | null }>(list: T[]) => JSON.stringify(list.map((one) => ({ ...one, id: one.id ?? newId() })));
   const gone = (table: string, ids: string[]) => db.prepare(`DELETE FROM ${table} WHERE offer_id = ?1 AND id IN (SELECT value FROM json_each(?2))`).bind(offerId, JSON.stringify(ids));
   try {
     await db.batch([
       db
         // (定时开团: an opening time that moved is one its phones haven't been told of yet)
-        .prepare("UPDATE offers SET title = ?2, note = ?3, closes_at = ?4, roster = ?5, deals = ?7, slots = ?8, opens_told = CASE WHEN opens_at IS ?9 THEN opens_told ELSE 0 END, opens_at = ?9, status = CASE WHEN ?6 = 1 AND status = 'draft' THEN 'open' ELSE status END WHERE id = ?1")
-        .bind(offerId, edit.title, edit.note, edit.closesAt, edit.roster, edit.publish ? 1 : 0, JSON.stringify(edit.deals), edit.slots ? JSON.stringify(edit.slots) : "", edit.opensAt),
+        // A stale writer must abort the entire batch, including the subsequent part upserts.
+        // The doc_rev CHECK makes a failed comparison roll back even on a concurrent save.
+        .prepare("UPDATE offers SET doc_rev = CASE WHEN doc_rev = ?10 THEN doc_rev + 1 ELSE -1 END, doc_fields = json_patch(doc_fields, ?11), title = ?2, note = ?3, closes_at = ?4, roster = ?5, deals = ?7, slots = ?8, opens_told = CASE WHEN opens_at IS ?9 THEN opens_told ELSE 0 END, opens_at = ?9, status = CASE WHEN ?6 = 1 AND status = 'draft' THEN 'open' ELSE status END WHERE id = ?1")
+        .bind(offerId, edit.title, edit.note, edit.closesAt, edit.roster, edit.publish ? 1 : 0, JSON.stringify(edit.deals), edit.slots ? JSON.stringify(edit.slots) : "", edit.opensAt, revision, JSON.stringify(Object.fromEntries(changes.map((key) => [key, revision + 1])))),
       gone("items", edit.gone.items),
       gone("pickup_points", edit.gone.points),
       gone("delivery_rules", edit.gone.rules),

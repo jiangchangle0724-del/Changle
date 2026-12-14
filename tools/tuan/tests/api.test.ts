@@ -3038,6 +3038,69 @@ describe("the shelf under a crowd", () => {
   });
 });
 
+describe("T44 · one quote and one document revision", () => {
+  async function fixture() {
+    const slug = `mint-${makeCode(rand, 8, true)}`;
+    const auth = { session: `test-session-t44-${key()}` };
+    const who = { id: key(), email: `${slug}@example.com`, name: "薄荷", owner: true };
+    await caches.default.put(whoKey(await sha256(auth.session)), Response.json(who, { headers: { "cache-control": "max-age=300" } }));
+    expect(said(await post("/admin/shops", { slug, name: "薄荷样品店", contact: "薄荷", pay: "现付", members: [who.email] }, auth))).toBe("ok");
+    const id = (await post<Made>(`/my/shops/${slug}/store`, {}, auth)).data.id;
+    const path = `/my/offers/${id}/doc`;
+    const empty = (await get<MyOfferDoc>(path, auth)).data;
+    const sale = { price: 300, from: Date.now() - DAY, until: Date.now() + DAY };
+    const items = [{ name: "薄荷叶", unit: "g", price: 400, sale, stock: 10000 }];
+    const saved = await post<MyOfferDoc>(path, { ...offerDoc(Date.now() + DAY), title: empty.offer.title, revision: empty.revision, items, open: true }, auth);
+    expect(said(saved)).toBe("ok");
+    return { path, auth, id, doc: saved.data };
+  }
+
+  it("quotes the shelf price on the card and in the structured offer", async () => {
+    const { id, doc } = await fixture();
+    expect((await get<OfferPage>(`/offers/${id}`)).data.items[0]).toMatchObject({ price: 300, unit: "g" });
+    const html = await (await worker.fetch(new Request(`https://changle.ca/tuan/t/${id}/${doc.items[0].id}`), env)).text();
+    expect(html).toContain('property="og:description" content="$3.00 / 100 g');
+    const product = JSON.parse(/<script type="application\/ld\+json">([^<]*)/.exec(html)![1]);
+    expect(product.offers).toMatchObject({ price: "3.00", priceSpecification: { price: "3.00", referenceQuantity: { value: 100, unitCode: "GRM" } } });
+    expect(html).not.toContain("LBR");
+  });
+
+  it("keeps an intervening order and its sale price through a draft save", async () => {
+    const { path, auth, doc, id } = await fixture();
+    const placed = await post<OrderPage>(`/offers/${id}/orders`, {
+      key: key(), name: "小薄荷", phone: "6045550144", how: "pickup", pickupId: doc.points[0].id,
+      lines: [{ itemId: doc.items[0].id, qty: 5000, price: 300 }],
+    });
+    expect(said(placed)).toBe("ok");
+    const body = { ...doc.offer, revision: doc.revision, points: doc.points, rules: doc.rules };
+    const saved = await post<MyOfferDoc>(path, { ...body, items: [{ ...doc.items[0], sale: null }] }, auth);
+    expect(saved.data.items[0]).toMatchObject({ sold: 5000, stock: 10000, price: 400 });
+    const order = await get<OrderPage>(`/orders/${placed.data.order.code}`, { tail: "0144" });
+    expect(order.data.order.lines[0]).toMatchObject({ price: 300, amount: 1500 });
+  });
+
+  it("commits exactly one complete document when writers race", async () => {
+    const { path, auth, doc } = await fixture();
+    const attempts = await Promise.all([500, 600].map((price) => post(path, {
+      ...doc.offer, revision: doc.revision, title: `薄荷 ${price}`, items: [{ ...doc.items[0], price }], points: doc.points, rules: doc.rules,
+    }, auth)));
+    expect(attempts.map((res) => res.status).sort()).toEqual([200, 409]);
+    const kept = (await get<MyOfferDoc>(path, auth)).data;
+    expect(kept.revision).toBe(doc.revision + 1);
+    expect(kept.offer.title).toBe(`薄荷 ${kept.items[0].price}`);
+  });
+
+  it("rejects the second writer with the changed price and fresh document", async () => {
+    const { path, auth, doc } = await fixture();
+    const sent = { ...doc.offer, revision: doc.revision, items: doc.items, points: doc.points, rules: doc.rules };
+    const saved = await post<MyOfferDoc>(path, { ...sent, items: [{ ...doc.items[0], price: 600 }] }, auth);
+    expect(said(saved)).toBe("ok");
+    const stale = await post(path, { ...sent, title: "新标题" }, auth);
+    expect(stale.status).toBe(409);
+    expect(stale.data).toMatchObject({ error: "busy", changes: expect.arrayContaining(["items.price"]), current: { revision: doc.revision + 1, items: [{ price: 600 }] } });
+  });
+});
+
 describe("the pages", () => {
   /** A page as a phone asks for it: its status, its text, its headers. */
   async function open(path: string, method = "GET") {

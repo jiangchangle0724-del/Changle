@@ -433,7 +433,7 @@ test("changing one that has orders: what an order names can change but not go, a
   // the page opened before all that is behind: it says so, and nothing of it is kept
   await field(behind, "note").fill("我这边还是老样子");
   await behind.getByRole("button", { name: "保存" }).click();
-  await expect(behind.locator(".problem")).toHaveText("这个团刚刚有变化（有人下单，或者别处改过）。重新打开这一页再改。");
+  await expect(behind.locator(".problem")).toContainText(/其他设备已修改.*团名.*价格.*库存/);
   expect((await offerOf(request, id)).offer.note).toBe(now.offer.note);
 
   // someone who doesn't run the shop is told so, here as on every merchant's page
@@ -818,7 +818,7 @@ test("限时特价: the merchant gives a good a sale price for a while; buyers s
   const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
   const now = Date.now();
   const items = doc.items.map((item) => strip(item.name.startsWith("东北珍珠米") ? { ...item, sale: { price: 1990, from: now - 60_000, until: now + 4000 } } : item));
-  const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items, points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
+  const body = { revision: doc.revision, title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items, points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
   expect((await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: auth, data: body })).ok()).toBe(true);
   const late = await phone(browser);
   await late.goto(`/tuan/t/${id}`);
@@ -1856,6 +1856,52 @@ test("AI 帮我写 fills blanks, offers a replacement and keeps edits when busy"
   await expect(name).toHaveValue(replacement.name);
   await expect(detail).toHaveValue("现包现冻。");
   await expect(section).toHaveValue("手工面食");
+});
+
+test.describe("T44 · two editors", () => {
+  test("reapplying a title leaves the other phone's price and sold quantity intact", async ({ browser }) => {
+    // A private document for this pair of phones. The Worker contract is tested in api.test.ts.
+    const now = Date.now();
+    const book = sampleBook(now);
+    const auth = { session: "test-session-t44-mint-0000" };
+    const one = await phone(browser, auth);
+    const two = await phone(browser, auth);
+    const unused = <T,>(part: T) => ({ ...part, used: false });
+    const doc: MyOfferDoc = {
+      ...book, now, uses: {}, revision: 0,
+      items: [unused({ ...book.items[0], name: "薄荷叶", price: 400 }), unused(book.items[1])],
+      points: book.points.map(unused), rules: book.rules.map(unused),
+    };
+    const edit = `/tuan/my/t/${book.offer.id}/edit`;
+    for (const page of [one, two]) {
+      await page.route(`**/api/my/offers/${book.offer.id}/doc`, async (route) => {
+        if (route.request().method() === "POST") {
+          const body = route.request().postDataJSON();
+          if (body.revision !== doc.revision) return route.fulfill({ status: 409, json: { error: "busy", current: doc, changes: ["items.price"] } });
+          expect(body.items[0]).not.toHaveProperty("sold");
+          doc.revision++;
+          doc.offer.title = body.title;
+          doc.items[0].price = body.items[0].price;
+          if (doc.revision === 1) doc.items[0].sold = 1000;
+        }
+        await route.fulfill({ json: doc });
+      });
+      await page.goto(edit);
+      await expect(field(page, "title")).toHaveValue(book.offer.title);
+    }
+    await field(two, "title").fill("薄荷新团");
+    await one.getByRole("button", { name: "一起改价钱和库存" }).click();
+    await field(one, "bulk-price-0").fill("6");
+    await done(one).click();
+    await one.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(one).toHaveURL(ID);
+    await two.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(two.getByRole("alert")).toContainText("价");
+    await two.getByRole("button", { name: "只应用我的修改" }).click();
+    await expect(two).toHaveURL(ID);
+    expect(doc.offer.title).toBe("薄荷新团");
+    expect(doc.items[0]).toMatchObject({ price: 600, sold: 1000 });
+  });
 });
 
 test.describe("T43 first listing", () => {

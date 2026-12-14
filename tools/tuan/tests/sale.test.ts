@@ -17,6 +17,22 @@ const onSaleBook = (one: Sale | null = sale()): OfferBook => {
 };
 const sent = (lines: unknown[]) => ({ name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: "west", lines });
 
+describe("T44 · price labels at both sale boundaries", () => {
+  it("keeps the quote unit separate from the quantity in both languages", async () => {
+    const { labelAt } = await import("../src/engine/label");
+    const deal = sale({ price: 300 });
+    for (const [unit, zh, en] of [["g", "100 克", "100 g"], ["kg", "公斤", "kg"], ["lb", "磅", "lb"], ["oz", "盎司", "oz"], ["each", "个", "each"], ["box", "盒", "box"]] as const) {
+      const good = { unit, sale: deal, price: 400 };
+      for (const [lang, per] of [["zh", zh], ["en", en]] as const) {
+        for (const time of [deal.from - 1, deal.until]) {
+          expect(labelAt(good, time, lang)).toMatchObject({ price: 400, per, was: null, until: null });
+        }
+        expect(labelAt(good, deal.from, lang)).toMatchObject({ price: 300, per, was: 400, until: deal.until });
+      }
+    }
+  });
+});
+
 describe("限时特价: a good's price for a while", () => {
   it("is read from the merchant's page: a price, a start and a later end, a month at most", () => {
     expect(readSale(undefined)).toBeNull();

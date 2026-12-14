@@ -25,20 +25,4 @@ export function readSale(raw: unknown): Sale | null | undefined {
   return { price, from, until };
 }
 
-type Priced = { price: number; sale: Sale | null };
-
-/** On at this moment, and under the good's price. */
-export const onSale = (item: Priced, now: number): boolean => item.sale !== null && item.sale.price < item.price && item.sale.from <= now && now < item.sale.until;
-
-/** What one unit costs at this moment. */
-export const priceAt = (item: Priced, now: number): number => (onSale(item, now) ? item.sale!.price : item.price);
-
-/**
- * A good's price as buyers see it at this moment: on sale, the sale's price, with its price struck
- * through beside it; and its sale while it's to come or on (none once it's over, or one that isn't
- * under its price).
- */
-export function pricedAt(item: Priced & { compareAt: number | null }, now: number): { price: number; compareAt: number | null; sale: Sale | null } {
-  const sale = item.sale !== null && item.sale.price < item.price && now < item.sale.until ? item.sale : null;
-  return sale && sale.from <= now ? { price: sale.price, compareAt: item.price, sale } : { price: item.price, compareAt: item.compareAt, sale };
-}
+export { onSale, priceAt, pricedAt } from "./label";
