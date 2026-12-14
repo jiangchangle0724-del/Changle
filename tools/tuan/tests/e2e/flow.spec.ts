@@ -457,7 +457,7 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await page.fill('textarea[name="note"]', "下午来取");
 
   // someone else takes the last box first
-  await order(request, id, { name: "Test Elm", phone: "604-555-0134" }, [["土鸡蛋", 1000]]);
+  await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["土鸡蛋", 1000]]);
 
   // this buyer is shown the goods again, the cart put right, and told why
   await send(page);
