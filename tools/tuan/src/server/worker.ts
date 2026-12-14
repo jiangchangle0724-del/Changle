@@ -96,7 +96,7 @@ import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
@@ -121,7 +121,7 @@ import type { AiXhs } from "../api";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
+import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -157,7 +157,6 @@ import {
   saveShopLook,
   saveShopWords,
   sawOwner,
-  setArrived,
   setOfferStatus,
   openNow,
   remindersOf,
@@ -259,8 +258,6 @@ const REVIEW_BODY_MAX = 4_000;
 const PUSH_BODY_MAX = 4_000;
 /** A shop's people whose phones hear of its new orders. */
 const MEMBERS_PUSHED = 5;
-/** Orders of one group buy told at once that its goods are in (D1 binds at most 100 values to a query). */
-const ARRIVED_PUSHED = 90;
 /** A shop's own goods on its page, and on home: how many at most, of how many shops, a few a shop. */
 const STORE_GOODS_MAX = 48;
 const HOME_STORES_MAX = 12;
@@ -1407,22 +1404,6 @@ async function tellInviter(env: Env, book: OfferBook, code: string, friend: Orde
   await sendPushes(env, subs.map((sub) => ({ sub, message: joinMessage(sub.lang, book, code, shortName(friend.name)) })), now);
 }
 
-/** The goods are in: each order still to hand over that a phone asked about, in its own words (where to go for it, or that it's coming). */
-async function tellArrived(env: Env, book: OfferBook, now: number): Promise<void> {
-  const codes = (await toldOrders(env.DB, book.offer.id)).slice(0, ARRIVED_PUSHED);
-  if (!codes.length) return;
-  const orders = new Map((await ordersOf(env.DB, book.offer.id)).map((order) => [order.code, order]));
-  const subs = await subsOf(env.DB, "order", codes);
-  await sendPushes(
-    env,
-    subs.flatMap((sub) => {
-      const order = orders.get(sub.ref);
-      return order ? [{ sub, message: orderMessage("arrived", sub.lang, book, order) }] : [];
-    }),
-    now,
-  );
-}
-
 // ---------- merchants ----------
 
 async function signedIn(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Who | Response> {
@@ -1580,14 +1561,13 @@ async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefin
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await may(db, who, book.shop.id, "goods"))) return refuse("forbidden");
-  if (input.do === "arrived" || input.do === "unarrived") await setArrived(db, offerId, input.do === "arrived" ? { at: now, note } : null);
-  else if (input.do === "opennow") {
+  if (input.do === "arrived" || input.do === "unarrived") {
+    const queued = await announceArrival(db, offerId, input.do === "arrived" ? note : null, now);
+    if (queued) await afterwards(ctx, tellArrived(env, now, offerId).then(() => undefined));
+  } else if (input.do === "opennow") {
     // 现在就开团: one put up ahead opens now, and the phones that asked hear at once (one that wasn't waiting stays as it is)
     if (await openNow(db, offerId, now)) await afterwards(ctx, remindOpens(env, now).then(() => undefined));
   } else await setOfferStatus(db, offerId, input.do === "open" ? "open" : "closed");
-  // the goods newly in (not a line changed after): the phones that asked about orders of it are told
-  const told = input.do === "arrived" && !book.offer.arrived ? await loadBook(db, offerId) : null;
-  if (told) await afterwards(ctx, tellArrived(env, told, now));
   return myOffer(db, who, offerId, now);
 }
 
@@ -2295,13 +2275,15 @@ export default {
       }
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
-      await remindSlots(env, Date.now()).catch((e) => console.error("tuan slots soon", e));
+      const slots = await remindSlots(env, Date.now()).catch((e) => (console.error("tuan slots soon", e), 10));
       // 开团提醒: the group buys put up ahead that open now, any time of day too. A run that told of
       // one leaves what can wait (below) to the next: a run may make only so many requests of its own
       const opened = await remindOpens(env, Date.now()).catch((e) => (console.error("tuan opens", e), 0));
+      // Arrival retries share this tick's push budget with booked slots and openings.
+      const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (console.error("tuan arrivals", e), PUSH_SENDS_MAX));
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
       // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
-      if (byDay(Date.now()) && !opened) {
+      if (byDay(Date.now()) && !opened && !arrivals) {
         await tellKeepers(env, Date.now()).catch((e) => console.error("tuan kept goods", e));
         await tellShopKeepers(env, Date.now()).catch((e) => console.error("tuan kept shops", e));
         // 商家发券: the coupons shops sent, told by day like the rest of what isn't an order's own

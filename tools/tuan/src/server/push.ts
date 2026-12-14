@@ -11,7 +11,7 @@
 import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
-import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, opensDue, ordersOfNumber, reviewsDue, slotsSoon, untoldGifts } from "./store";
+import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, opensDue, ordersOf, ordersOfNumber, reviewsDue, slotsSoon, untoldGifts } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -227,13 +227,53 @@ export async function subsOf(db: D1Database, kind: PushKind, refs: readonly stri
   return results.map((row) => ({ ...row, lang: row.lang === "en" ? "en" : "zh" }));
 }
 
-/** The order codes of a group buy, standing and not yet handed over, that some phone asked to be told of. */
-export async function toldOrders(db: D1Database, offerId: string): Promise<string[]> {
-  const { results } = await db
-    .prepare("SELECT DISTINCT o.code AS code FROM orders o JOIN push_subs s ON s.kind = 'order' AND s.ref = o.code WHERE o.offer_id = ? AND o.status != 'cancelled' AND o.picked_at IS NULL")
-    .bind(offerId)
-    .all<{ code: string }>();
-  return results.map((row) => row.code);
+/** Snapshot the waiting phones in the same transaction as the first announcement.
+ * Editing the note never refills the queue, even if two announcements race. */
+export async function announceArrival(db: D1Database, offerId: string, note: string | null, now: number): Promise<boolean> {
+  const [queued] = await db.batch([
+    note === null
+      ? db.prepare("DELETE FROM arrival_pushes WHERE offer_id = ?").bind(offerId)
+      : db.prepare(`INSERT INTO arrival_pushes(offer_id, code, endpoint, due)
+          SELECT o.offer_id, o.code, s.endpoint, ? FROM orders o
+          JOIN offers f ON f.id = o.offer_id
+          JOIN push_subs s ON s.kind = 'order' AND s.ref = o.code
+          WHERE o.offer_id = ? AND f.arrived_at IS NULL AND o.status != 'cancelled' AND o.picked_at IS NULL`).bind(now, offerId),
+    db.prepare("UPDATE offers SET arrived_at = ?, arrived_note = ? WHERE id = ?").bind(note === null ? null : now, note ?? "", offerId),
+  ]);
+  return note !== null && queued.meta.changes > 0;
+}
+
+type Arrival = { id: number; code: string; endpoint: string };
+type Send = { sub: KeptSub; message: PushMessage };
+
+/** Claim one offer's batch atomically. A failed attempt or interrupted run becomes due
+ * again on a later tick. IDs never recur, even if an arrival is withdrawn and reissued. */
+export async function tellArrived(env: Env, now: number, offerId?: string, limit = PUSH_SENDS_MAX): Promise<number> {
+  const db = env.DB;
+  if (limit <= 0) return 0;
+  const id = offerId ?? await db.prepare("SELECT offer_id FROM arrival_pushes WHERE due <= ? ORDER BY due, id LIMIT 1").bind(now).first<string>("offer_id");
+  if (!id) return 0;
+  const { results } = await db.prepare(`UPDATE arrival_pushes SET due = ?
+    WHERE id IN (SELECT id FROM arrival_pushes WHERE offer_id = ? AND due <= ? ORDER BY due, id LIMIT ?)
+    RETURNING id, code, endpoint`).bind(now + 10 * 60_000, id, now, limit).all<Arrival>();
+  if (!results.length) return 0;
+  const book = await loadBook(db, id);
+  if (!book?.offer.arrived) return 0;
+  const orders = new Map((await ordersOf(db, id)).map((order) => [order.code, order]));
+  const subs = await subsOf(db, "order", [...new Set(results.map((row) => row.code))]);
+  const sends: (Send & { id: number })[] = [];
+  for (const row of results) {
+    const order = orders.get(row.code);
+    const sub = subs.find((one) => one.ref === row.code && one.endpoint === row.endpoint);
+    if (sub && order && order.status !== "cancelled" && order.pickedAt === null) {
+      sends.push({ id: row.id, sub, message: orderMessage("arrived", sub.lang, book, order) });
+    }
+  }
+  // One phone may be waiting for several orders. Each has its own link and notification tag.
+  const retry = await deliver(env, sends, now, false);
+  const done = results.filter((row) => !retry.has(row.id));
+  if (done.length) await db.prepare(`DELETE FROM arrival_pushes WHERE id IN (${done.map(() => "?").join(",")})`).bind(...done.map((row) => row.id)).run();
+  return sends.length;
 }
 
 /**
@@ -241,15 +281,20 @@ export async function toldOrders(db: D1Database, offerId: string): Promise<strin
  * best effort: a push that fails is noted and passed by, and a phone its service says is gone is
  * let go. `urgent`: a new order, which a merchant should hear of at once.
  */
-export async function sendPushes(env: Env, sends: readonly { sub: KeptSub; message: PushMessage }[], now: number, urgent = false): Promise<void> {
+export async function sendPushes(env: Env, sends: readonly Send[], now: number, urgent = false): Promise<void> {
   const once = [...new Map(sends.map((send) => [send.sub.endpoint, send])).values()].slice(0, PUSH_SENDS_MAX);
-  if (!once.length) return;
   if (sends.length > PUSH_SENDS_MAX) console.error("tuan push: more phones than one go takes", sends.length);
+  await deliver(env, once, now, urgent);
+}
+
+async function deliver(env: Env, sends: readonly (Send & { id?: number })[], now: number, urgent: boolean): Promise<Set<number>> {
+  const retry = new Set<number>();
+  if (!sends.length) return retry;
   const keys = await pushKeys(env.DB, now);
   const sink = sinkOf(env);
   const gone: string[] = [];
   await Promise.all(
-    once.map(async ({ sub, message }) => {
+    sends.map(async ({ sub, message, id }) => {
       try {
         const body = await encrypt(enc.encode(JSON.stringify(message)), sub);
         const init: RequestInit = {
@@ -259,13 +304,18 @@ export async function sendPushes(env: Env, sends: readonly { sub: KeptSub; messa
         };
         const res = sink ? await sink.fetch(sub.endpoint, init) : await fetch(sub.endpoint, init);
         if (res.status === 404 || res.status === 410) gone.push(sub.endpoint);
-        else if (!res.ok) console.error("tuan push", res.status, new URL(sub.endpoint).host);
+        else if (!res.ok) {
+          if (id !== undefined) retry.add(id);
+          console.error("tuan push", res.status, new URL(sub.endpoint).host);
+        }
       } catch (e) {
+        if (id !== undefined) retry.add(id);
         console.error("tuan push", e);
       }
     }),
   );
   if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+  return retry;
 }
 
 // ---------- 预约提醒: a buyer's booked time is near ----------
@@ -282,9 +332,9 @@ const SLOT_ORDERS_MAX = 40;
  * hear of it ("快到你约的取货时间了 · 温哥华西区 · 11:00–11:30"); one no phone asked of is marked told
  * too. One whose phones don't fit this run waits for the next.
  */
-export async function remindSlots(env: Env, now: number): Promise<void> {
+export async function remindSlots(env: Env, now: number): Promise<number> {
   const orders = await slotsSoon(env.DB, now, SLOT_ORDERS_MAX);
-  if (!orders.length) return;
+  if (!orders.length) return 0;
   const subs = await subsOf(env.DB, "order", orders.map((order) => order.code));
   const books = new Map<string, OfferBook | null>();
   const sends: { sub: KeptSub; message: PushMessage }[] = [];
@@ -302,6 +352,7 @@ export async function remindSlots(env: Env, now: number): Promise<void> {
   // (marked first: a run cut short tells no one twice)
   await markSlotsTold(env.DB, told, now);
   await sendPushes(env, sends, now);
+  return sends.length;
 }
 
 // ---------- 开团提醒: a group buy put up ahead opens ----------

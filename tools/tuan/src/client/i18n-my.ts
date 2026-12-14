@@ -581,6 +581,8 @@ export const MY_STRINGS = {
   bulkDoneConfirm: { zh: "确认了 {n} 单", en: "{n} order(s) confirmed" },
   bulkDonePaid: { zh: "{n} 单标为已收款", en: "{n} order(s) marked paid" },
   bulkDonePicked: { zh: "{n} 单标为已取货", en: "{n} order(s) handed over" },
+  bulkCounts: { zh: "，跳过 {passed} 单，失败 {failed} 单", en: ", {passed} skipped, {failed} failed" },
+  bulkRetry: { zh: "重试失败的 {n} 单", en: "Retry {n} failed orders" },
   bulkPassed: { zh: "（{n} 单本来就是，或已取消）", en: " ({n} already so, or cancelled)" },
   // 订单动态: what happened to an order, when, and who did it (src/engine/timeline.ts)
   stepsOpen: { zh: "订单动态", en: "Timeline" },

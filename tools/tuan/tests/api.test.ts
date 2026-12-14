@@ -21,7 +21,7 @@ import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
-import { actPass, askReviews, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, announceArrival, askReviews, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -4599,6 +4599,70 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
     expect((await find(long)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg", "5kg"]);
     expect((await find(long.slice(4, 24))).goods.filter((good) => good.name === long)).toHaveLength(2);
     expect((await find(`${long.slice(0, 20)} 10KG`)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg"]);
+  });
+});
+
+describe("T33 到货提醒续送", () => {
+  const tick = () => worker.scheduled({} as ScheduledController, env);
+
+  it.each([91, 201])("sends once for each of %i waiting orders, even across repeated runs", async (n) => {
+    const at = await start();
+    const buyer = await phone("batch");
+    const gone = await phone("gone/batch");
+    const first = (await place(at, [["五常大米", 1000]])).data.order.code;
+    await env.DB.prepare(`WITH RECURSIVE nums(i) AS (VALUES(2) UNION ALL SELECT i+1 FROM nums WHERE i < ?)
+      INSERT INTO orders(code, offer_id, seq, client_key, name, phone, phone_key, how, pickup_id, goods, pieces, created_at, updated_at)
+      SELECT code||'-'||i, offer_id, i, 'key'||i, name, phone, phone_key, how, pickup_id, goods, pieces, created_at, updated_at
+      FROM orders, nums WHERE code = ?`).bind(n, first).run();
+    await env.DB.prepare(`INSERT INTO push_subs(kind, ref, endpoint, p256dh, auth, created_at)
+      SELECT 'order', code, ? || seq, ?, ?, created_at FROM orders WHERE offer_id = ?`)
+      .bind(buyer.endpoint, buyer.sub.keys.p256dh, buyer.sub.keys.auth, at.id).run();
+    await env.DB.prepare("INSERT INTO push_subs(kind, ref, endpoint, p256dh, auth, created_at) VALUES ('order', ?, ?, ?, ?, ?)")
+      .bind(first, gone.endpoint, gone.sub.keys.p256dh, gone.sub.keys.auth, Date.now()).run();
+    const arrive = () => post(`/my/offers/${at.id}`, { do: "arrived" }, { session: SESSION.leader });
+    await pushed();
+    expect(said(await arrive())).toBe("ok");
+    const sent = await pushed();
+    expect(sent.length).toBeLessThanOrEqual(40);
+    for (let i = 0; i < Math.ceil(n / 40); i++) {
+      await tick();
+      const batch = await pushed();
+      expect(batch.length).toBeLessThanOrEqual(40);
+      sent.push(...batch);
+    }
+    expect(sent.map((one) => one.endpoint).sort()).toEqual(Array.from({ length: n }, (_, i) => buyer.endpoint + (i + 1)).sort());
+    expect(await env.DB.prepare("SELECT 1 FROM push_subs WHERE endpoint = ?").bind(gone.endpoint).first()).toBeNull();
+    await arrive();
+    await tick();
+    expect(await pushed()).toEqual([]);
+  });
+
+  it("retries a temporary failure once, including two orders on the same phone, and resets on a new arrival", async () => {
+    const at = await start();
+    const buyer = await phone("shared");
+    const codes = [];
+    for (const item of ["五常大米", "黄小米"]) {
+      const { code } = (await place(at, [[item, 1000]])).data.order;
+      codes.push(code);
+      expect(said(await post(`/orders/${code}/push`, { do: "on", sub: buyer.sub }, { tail: "0134" }))).toBe("ok");
+    }
+    const now = Date.now();
+    await pushed();
+    await announceArrival(env.DB, at.id, "", now);
+    let attempts = 0;
+    const flaky = { ...env, PUSH_SINK: { fetch: async () => new Response(null, { status: ++attempts === 1 ? 503 : 201 }) } };
+    await Promise.all([tellArrived(flaky, now, at.id), tellArrived(flaky, now, at.id)]);
+    expect(attempts).toBe(2);
+    expect(await tellArrived(env, now, at.id)).toBe(0);
+    const later = now + 10 * 60_000;
+    expect(await tellArrived(env, later, at.id)).toBe(1);
+    expect(await tellArrived(env, later, at.id)).toBe(0);
+    expect(to(await pushed(), buyer.endpoint)).toHaveLength(1);
+    await announceArrival(env.DB, at.id, null, later);
+    await announceArrival(env.DB, at.id, "again", later);
+    await tellArrived(env, later, at.id);
+    const messages = await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read));
+    expect(messages.map((one) => one.u).sort()).toEqual(codes.map((code) => `/tuan/o/${code}`).sort());
   });
 });
 
