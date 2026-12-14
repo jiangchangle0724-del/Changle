@@ -682,6 +682,8 @@ export interface OrderInput {
 
 /** An order as its buyer sees it. */
 export interface BuyerOrder {
+  receivedAt?: number | null;
+  hereSeen?: boolean;
   code: string;
   seq: number;
   name: string;
@@ -897,8 +899,19 @@ export interface MyOfferDoc {
   now: number;
 }
 
+// Additional persisted fields carried on the merchant's order.
+declare module "./engine/types" {
+  interface Order {
+    post?: boolean;
+    receivedAt?: number | null;
+    hereSeen?: boolean;
+  }
+}
+
 /** What a merchant does to an order. */
 export type OrderMove =
+  | { do: "received" }
+  | { do: "seen"; here: number }
   | { do: "confirm" }
   | { do: "paid"; on: boolean }
   | { do: "picked"; on: boolean }

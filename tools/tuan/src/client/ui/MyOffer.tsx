@@ -324,6 +324,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       busy={busy !== null}
       onConfirm={() => void act(order, { do: "confirm" })}
       onPaid={() => void act(order, { do: "paid", on: order.paidAt === null })}
+      onReceived={() => void act(order, { do: "received" })}
       onPicked={() => void act(order, { do: "picked", on: order.pickedAt === null })}
       onWeigh={() => setWeighing(order.code)}
       onCancel={cancel ? () => setCancelling(order.code) : undefined}
@@ -784,9 +785,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           busy={busy !== null}
           onClose={() => setTracking(null)}
           onSave={async (track) => {
-            // (a tracking number written means it's on its way: sent, if it wasn't marked so)
             if (!(await act(trackingOrder, { do: "track", track }))) return;
-            if (track && trackingOrder.pickedAt === null) await act(trackingOrder, { do: "picked", on: true });
             setTracking(null);
           }}
         />
@@ -911,6 +910,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             return;
           }
           const code = see?.code;
+          const opened = page.orders.find((order) => order.code === code);
+          if (opened?.hereAt && !opened.hereSeen) void moveOrder(opened.code, { do: "seen", here: opened.hereAt }).catch(() => {});
           setToast(null);
           // (the list as it is may not show it: then all of it)
           if (code && !listed.some((order) => order.code === code)) {
@@ -951,6 +952,16 @@ const chainWords = (page: MyOfferPage): ChainWords => ({
 /** A word for the group chat that the goods are in: the group buy, the merchant's line, its link. */
 const arrivedText = (page: MyOfferPage, link: string): string => [`【${page.shop.name}】${page.offer.title}`, t("arrivedChain"), page.offer.arrived?.note ?? "", t("arrivedChainLink", { link })].filter(Boolean).join("\n");
 
+// A background refresh of the list is not evidence that someone opened this order.
+function useSeenHere(order?: Order) {
+  const code = order?.code;
+  const here = order?.hereAt;
+  const waiting = order && !order.hereSeen && !order.pickedAt && order.status !== "cancelled";
+  useEffect(() => {
+    if (code && here && waiting) void moveOrder(code, { do: "seen", here }).catch(() => {});
+  }, [code, here, waiting]);
+}
+
 /**
  * At the pickup point: an order found by its code (scanned from the buyer's pickup code, or typed) or
  * by the last digits of its phone number, as its card, to mark it paid and handed over.
@@ -965,6 +976,7 @@ function PickSheet({ orders, first, render, onClose }: { orders: Order[]; first:
       : /^\d{4,}$/.test(digits)
         ? orders.filter((order) => order.status !== "cancelled" && order.phone.endsWith(digits))
         : null;
+  useSeenHere(found?.length === 1 ? found[0] : undefined);
   return (
     <Sheet title={t("pickTitle")} onClose={onClose}>
       <label class="field">
@@ -1081,6 +1093,7 @@ function OrderCard({
   busy,
   onConfirm,
   onPaid,
+  onReceived,
   onPicked,
   onWeigh,
   onCancel,
@@ -1114,6 +1127,7 @@ function OrderCard({
   busy: boolean;
   onConfirm: () => void;
   onPaid: () => void;
+  onReceived: () => void;
   onPicked: () => void;
   onWeigh: () => void;
   onCancel?: () => void;
@@ -1255,10 +1269,16 @@ function OrderCard({
                 {order.paidAt !== null && <IconCheck size={18} />}
                 {t("statPaid")}
               </button>
-              <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.pickedAt !== null} disabled={busy} onClick={onPicked}>
+              <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.pickedAt !== null} disabled={busy || !!order.receivedAt} onClick={onPicked}>
                 {order.pickedAt !== null && <IconCheck size={18} />}
                 {t(post ? "statSent" : "statPicked")}
               </button>
+              {post && order.pickedAt !== null && (
+                <button type="button" class="btn btn-quiet btn-sm" aria-pressed={!!order.receivedAt} disabled={busy || !!order.receivedAt} onClick={onReceived}>
+                  {order.receivedAt && <IconCheck size={18} />}
+                  {t("statReceived")}
+                </button>
+              )}
               {order.how === "delivery" && (
                 <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
                   {t(order.track ? "trackButton" : "trackAdd")}
@@ -1332,6 +1352,7 @@ function stepWords(step: Step, post: boolean): string {
 
 /** 订单动态: an order's timeline, read when it's opened: each step with when, the oldest first; the shop's own steps marked from its buyer's. */
 function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onClose: () => void }) {
+  useSeenHere(order);
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {

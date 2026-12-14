@@ -7,7 +7,7 @@ import { track as trackEvent, watchLink } from "../track";
 // every 20 seconds it's in sight, and as it comes back in sight): what changed is said, and its step
 // fills in.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { OrderPage } from "../../api";
+import { TAIL_HEADER, type OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
@@ -20,7 +20,7 @@ import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
-import { HerePanel, mayHere } from "./Here";
+import { HerePanel, hereState, mayHere } from "./Here";
 import { ReviewPanel } from "./Reviews";
 import { Copyable, CopyButton, Ghosts, IconCheck, IconClock, IconShare, Lines, money, PayHow, qtyText, Reach, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
@@ -211,7 +211,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const shown = useRef(page);
   shown.current = page;
   // (订单有问题: and while a problem raised about it waits for its shop)
-  const live = !!page && !!tail && ((page.order.status !== "cancelled" && !page.order.picked) || (!!page.issue && !page.issue.closed));
+  const live = !!page && !!tail && ((page.order.status !== "cancelled" && (!page.order.picked || (page.rule?.kind === "post" && !page.order.receivedAt))) || (!!page.issue && !page.issue.closed));
   useEffect(() => {
     if (!live) return;
     let stopped = false;
@@ -284,6 +284,20 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const { order, offer, shop, point, rule } = page;
   const gone = order.status === "cancelled";
   const stage = stageOf(page);
+  async function gotParcel() {
+    setBusy(true);
+    try {
+      const response = await fetch(`${BASE}/api/orders/${code}/received`, {
+        method: "POST", headers: { "content-type": "application/json", [TAIL_HEADER]: tail }, body: "{}",
+      });
+      if (!response.ok) throw new Error();
+      setPage(await response.json() as OrderPage);
+    } catch {
+      setToast(t("failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
   const steps = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered");
   const waits = order.final === null;
   // (less what its deals took off: src/engine/deals.ts)
@@ -314,8 +328,11 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           {!gone && ` · ${t("seq", { n: order.seq })}`}
         </p>
         {/* where it is and what's next, in a line (said aloud as it changes), then its steps at a glance */}
-        <div class="stage" data-state={gone ? "gone" : order.picked ? "done" : undefined} aria-live="polite">
+        <div class="stage" data-state={gone ? "gone" : order.picked && (rule?.kind !== "post" || order.receivedAt) ? "done" : undefined} aria-live="polite">
           <p class="stage-title">{t(stage.title)}</p>
+          {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
+            <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
+          )}
           {stage.line && <Lines class="stage-line" text={stage.line} />}
         </div>
         {!gone && (
@@ -588,7 +605,9 @@ const LIVE_MS = 20_000;
 function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: string } {
   if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
   const post = order.how === "delivery" && rule?.kind === "post";
-  if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : post ? "stageSent" : "stageDelivered", line: t("stageThanks") };
+  if (order.picked && order.here && order.how === "pickup") return { title: hereState(order), line: t("stageThanks") };
+  if (order.picked && post) return order.receivedAt ? { title: "parcelDelivered", line: t("stageThanks") } : { title: "stageSent", line: "" };
+  if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : "stageDelivered", line: t("stageThanks") };
   if (offer.arrived) {
     const said = offer.arrived.note.trim();
     // (预约时间: the time booked, before the merchant's words; it says more than the hours)
@@ -604,7 +623,8 @@ function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: 
 /** What changed between two looks at an order, the most to know first; null when nothing did. */
 function changeOf(was: OrderPage, now: OrderPage): Key | null {
   if (now.order.status === "cancelled" && was.order.status !== "cancelled") return "liveCancelled";
-  if (now.order.picked && !was.order.picked) return "liveDone";
+  if (now.order.receivedAt && !was.order.receivedAt) return "parcelDelivered";
+  if (now.order.picked && !was.order.picked) return now.rule?.kind === "post" ? "stageSent" : "liveDone";
   if (now.offer.arrived && !was.offer.arrived) return "liveArrived";
   if (now.order.paid && !was.order.paid) return "livePaid";
   if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";

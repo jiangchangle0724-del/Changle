@@ -176,6 +176,7 @@ export const MY_STRINGS = {
   statFresh: { zh: "待确认", en: "To confirm" },
   statPaid: { zh: "已收款", en: "Paid" },
   statPicked: { zh: "已取货", en: "Handed over" },
+  statReceived: { zh: "已签收", en: "Delivered" },
   statSent: { zh: "已寄出", en: "Sent" },
   trackAdd: { zh: "填快递单号", en: "Add tracking" },
   trackButton: { zh: "改快递单号", en: "Change tracking" },
