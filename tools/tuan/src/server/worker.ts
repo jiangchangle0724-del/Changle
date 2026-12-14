@@ -73,6 +73,8 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
+// Merchant posts:
+//   POST /tuan/api/my/shops/<slug>/ai/xhs     write a Xiaohongshu post from the sheet and its template
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
 import { readAnnouncement } from "../engine/announce";
@@ -110,7 +112,10 @@ import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
-import { describeItem, searchTerms } from "./claude";
+import { describeItem, searchTerms, writeXhs } from "./claude";
+import { SHOP_KINDS } from "../engine/types";
+import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
+import type { AiXhs } from "../api";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
@@ -2188,6 +2193,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "orders" && d === "steps" && get) return myOrderSteps(db, who, c);
     if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "orders" && post) return moveOrders(req, env, ctx, who, c, now);
     if (n === 2 && b === "push" && post) return pushSwitch(req, env, "merchant", who.email, now);
+    if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "ai" && parts[4] === "xhs" && post) return xhsOf(req, env, who, c, now);
   }
   if (n === 2 && a === "search" && b === "also" && get) return seeAlso(req, env, url, now);
   return refuse("notfound");
@@ -2265,6 +2271,36 @@ export default {
     await run;
   },
 } satisfies ExportedHandler<Env>;
+
+function isXhsRequest(data: Record<string, unknown>): data is { input: XhsInput; draft: AiXhs } {
+  const record = (v: unknown, size: number): v is Record<string, unknown> =>
+    !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === size;
+  const short = (v: unknown, max = 200) => typeof v === "string" && [...v].length <= max;
+  const places = (v: unknown) => Array.isArray(v) && v.length <= 6 && v.every(place => short(place));
+  const { input, draft } = data;
+  return record(data, 2) && record(draft, 2) && short(draft.title, XHS_TITLE_MAX) && short(draft.body, XHS_BODY_MAX) &&
+    record(input, 10) && short(input.shop) && short(input.address) && short(input.line) &&
+    SHOP_KINDS.some(kind => kind === input.kind) && (input.title === null || short(input.title)) &&
+    (input.when === null || short(input.when)) && typeof input.posts === "boolean" &&
+    places(input.pickup) && places(input.delivery) && Array.isArray(input.goods) && input.goods.length <= XHS_GOODS &&
+    input.goods.every(good => record(good, 2) && short(good.name) && short(good.price));
+}
+
+async function xhsOf(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  if (!env.ANTHROPIC_API_KEY) return refuse("off");
+  const data = await body(req, 96_000);
+  if (!data || !isXhsRequest(data) || data.input.address !== `changle.ca/tuan/s/${slug}`) return refuse("bad");
+  if (!(await takeAiUse(db, vancouverDay(now), shop.id))) return json({ error: "busy" }, 429);
+  try {
+    return json(await writeXhs(env.ANTHROPIC_API_KEY, data.input, data.draft));
+  } catch {
+    return refuse("ai");
+  }
+}
 
 async function seeAlso(req: Request, env: Env, url: URL, now: number): Promise<Response> {
   const q = searchQuery(url);

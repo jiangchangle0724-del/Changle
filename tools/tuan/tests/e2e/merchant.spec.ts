@@ -2263,3 +2263,66 @@ test("a tapped fold rises while the initially open shop section holds still", as
   expect(await section.locator(":scope > .stack").evaluate((el) => el.getAnimations().some((a) => a instanceof CSSAnimation && a.animationName === "rise"))).toBe(true);
   await expect(section).toHaveAttribute("data-opened", "");
 });
+
+test("AI 写小红书: write, edit, restore the template and keep edits when busy", async ({ browser, request }, info) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await catchCopies(page);
+  await page.route("**/tuan/api/my", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), ai: true } });
+  });
+  const post = {
+    title: "周五一起取米吧",
+    body: `邻居们，这周的大米团开啦！🍚\n每周一团，周五到货。\n\n浏览器打开 changle.ca/tuan/s/${slug} 就能下单\n\n#温哥华 #大米 #温村好物`,
+  };
+  const calls: unknown[] = [];
+  await page.route(`**/tuan/api/my/shops/${slug}/ai/xhs`, async route => {
+    calls.push(route.request().postDataJSON());
+    await route.fulfill(calls.length === 1 ? { json: post } : { status: 429, json: { error: "busy" } });
+  });
+  await page.goto("/tuan/my");
+  const shop = page.locator(".panel", { has: page.locator(`a[href$="/s/${slug}"]`) });
+  await shop.getByRole("button", { name: "发小红书" }).click();
+  const sheet = page.getByRole("dialog", { name: "发小红书" });
+  const title = sheet.getByRole("textbox", { name: /标题/ });
+  const body = sheet.getByRole("textbox", { name: /正文/ });
+  const write = sheet.getByRole("button", { name: "AI 写一篇" });
+  const draft = { title: await title.inputValue(), body: await body.inputValue() };
+  await write.click();
+  await expect(title).toHaveValue(post.title);
+  await expect(body).toHaveValue(post.body);
+  expect(calls[0]).toMatchObject({ draft, input: { address: `changle.ca/tuan/s/${slug}` } });
+  await expect(sheet.getByText(/AI 写的，发之前看一眼/)).toBeVisible();
+  const again = sheet.getByRole("button", { name: "再写一篇" });
+  await again.evaluate(button => {
+    button.scrollIntoView({ block: "start" });
+    button.closest(".sheet-body")!.scrollBy(0, -12);
+  });
+  await still(page);
+  await info.attach("AI 写小红书", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
+  await body.fill("编辑后的正文");
+  await sheet.getByRole("button", { name: "复制正文" }).click();
+  expect(await copied(page)).toBe("编辑后的正文");
+  await again.click();
+  await expect(sheet.getByText("今天用得太多了，明天再来")).toBeVisible();
+  await expect(title).toHaveValue(post.title);
+  await expect(body).toHaveValue("编辑后的正文");
+  expect(calls[1]).toEqual(calls[0]);
+  await sheet.getByRole("button", { name: "用回模板" }).click();
+  await expect(title).toHaveValue(draft.title);
+  await expect(body).toHaveValue(draft.body);
+  await expect(write).toBeVisible();
+  await expect(sheet.getByText(/AI 写的，发之前看一眼/)).toHaveCount(0);
+});
+
+test("AI 写小红书: no button when the merchant home has AI off", async ({ browser, request }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto("/tuan/my");
+  const shop = page.locator(".panel", { has: page.locator(`a[href$="/s/${slug}"]`) });
+  await shop.getByRole("button", { name: "发小红书" }).click();
+  const sheet = page.getByRole("dialog", { name: "发小红书" });
+  await expect(sheet.getByRole("textbox", { name: /标题/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "AI 写一篇" })).toHaveCount(0);
+});
