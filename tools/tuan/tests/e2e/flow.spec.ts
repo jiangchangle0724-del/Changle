@@ -803,15 +803,15 @@ test("a shop with no cover of its own wears its goods' pictures across the top, 
   });
   expect(changed.status(), await changed.text()).toBe(200);
   await page.reload();
-  await expect(page.locator(".cover-shots img")).toHaveCount(1);
-  await expect(page.locator(".cover-shots img")).toHaveAttribute("src", new RegExp(photo));
+  await expect(page.locator(".cover-shots img:not(.picture-small)")).toHaveCount(1);
+  await expect(page.locator(".cover-shots img:not(.picture-small)")).toHaveAttribute("src", new RegExp(photo));
   await expect(page.locator(".cover .store-blank")).toHaveCount(0);
   await fits(page, "a shop wearing its goods' pictures");
   // and its card on home, the same
   await page.goto("/tuan/");
   const card = page.locator(`a.store[href$="/s/${slug}"]`);
-  await expect(card.locator(".store-cover .cover-shots img")).toHaveCount(1);
-  await expect(card.locator(".store-cover .cover-shots img")).toHaveAttribute("src", new RegExp(photo));
+  await expect(card.locator(".store-cover .cover-shots img:not(.picture-small)")).toHaveCount(1);
+  await expect(card.locator(".store-cover .cover-shots img:not(.picture-small)")).toHaveAttribute("src", new RegExp(photo));
   await expect(card.locator(".store-blank")).toHaveCount(0);
 });
 
