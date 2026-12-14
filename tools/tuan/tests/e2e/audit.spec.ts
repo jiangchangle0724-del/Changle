@@ -363,7 +363,7 @@ async function merchant(browser: Browser, request: APIRequestContext) {
       await page.getByRole("link", { name: "看店铺主页" }).click();
       await expect(page.locator(".shop-page")).toHaveClass(/theme-warm/);
       await expect(page.locator(".shop-tagline")).toHaveText(line);
-      await expect(page.locator(".cover img")).toBeVisible();
+      await expect(page.locator(".cover .cover-img")).toBeVisible();
       await expect(page.locator(".shop-head .shop-logo img")).toBeVisible();
       await expect(page.getByText("取货时付现金")).toBeVisible();
     });

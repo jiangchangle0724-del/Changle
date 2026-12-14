@@ -1067,7 +1067,7 @@ test("dressing a shop: a style, a color, a type, a cover and logo, a line, the p
   await buyer.goto(`/tuan/s/${slug}`);
   await expect(buyer.locator(".shop-page")).toHaveClass(/theme-warm/);
   await expect(buyer.locator(".shop-page")).toHaveClass(/font-serif/);
-  await expect(buyer.locator(".cover img")).toBeVisible();
+  await expect(buyer.locator(".cover .cover-img")).toBeVisible();
   await expect(buyer.locator(".shop-head .shop-logo img")).toBeVisible();
   await expect(buyer.locator(".shop-tagline")).toHaveText(line);
   await expect(buyer.locator(".shop-kind-chip")).toHaveText("手工皂·护肤");
