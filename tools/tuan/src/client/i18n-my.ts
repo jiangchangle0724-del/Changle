@@ -534,6 +534,7 @@ export const MY_STRINGS = {
   reconTogether: { zh: "一笔付了 {n} 单", en: "one payment for {n} orders" },
   reconAlready: { zh: "这单已经标过收款", en: "Already marked paid" },
   reconCancelled: { zh: "这单已取消，钱可能要退回", en: "This order was cancelled: the money may need to go back" },
+  reconSuperseded: { zh: "这条未确认到账，同一订单另有到账通知", en: "Unconfirmed. A separate deposit matches this order." },
   reconTwice: { zh: "这单又收到一笔，可能付了两次", en: "Another payment for this order: it may be paid twice" },
   reconNoneSame: { zh: "有 {n} 单金额一样，分不出是哪单", en: "{n} orders come to this amount: can't tell which" },
   reconNoneZero: { zh: "没有金额对得上的订单", en: "No order comes to this amount" },

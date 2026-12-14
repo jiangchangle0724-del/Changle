@@ -402,4 +402,24 @@ describe("T31 – only settled incoming payments", () => {
     const rows = readNotices("Funds deposited! $45 P3N8WD", known);
     expect(matchNotices(rows, [unpaid, unpaid])).toMatchObject([{ kind: "look" }]);
   });
+
+  it("only selects the later deposit with the same transfer reference", () => {
+    const pending = "INTERAC e-Transfer: Your funds await! $45 P3N8WD\nReference: FIXTURE123";
+    const paid = "INTERAC e-Transfer: Funds deposited! $45 P3N8WD\nReference: FIXTURE123";
+    expect(matches(pending + "\n" + paid).filter(m => m.kind === "sure").map(m => m.notice)).toEqual([1]);
+  });
+
+  it("separates outgoing and incoming rows within a paste", () => {
+    const rows = readNotices("E-TRANSFER SENT $45 P3N8WD\nINTERAC e-Transfer: Funds deposited! $45 9X3E5R", known);
+    expect(matchNotices(rows, [unpaid, second]).filter(m => m.kind === "sure").map(m => m.code)).toEqual(["9X3E5R"]);
+  });
+
+  it.each(["Message: Transfer cancelled", "Message:\nVirement remboursé", "备注：待收款"])("checks contradicting memo %s", memo => {
+    expect(matches("INTERAC e-Transfer: Funds deposited! $45 P3N8WD\n" + memo)).toMatchObject([{ kind: "look" }]);
+  });
+
+  it("does not tick the remainder of a combined payment after a duplicate", () => {
+    const rows = readNotices("Funds deposited! $45 P3N8WD\nFunds deposited! $90 P3N8WD 9X3E5R", known);
+    expect(matchNotices(rows, [unpaid, second]).map(m => m.kind)).toEqual(["sure", "twice", "look"]);
+  });
 });

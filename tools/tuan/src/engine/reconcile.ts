@@ -32,7 +32,7 @@ export interface OpenOrder {
   state: "unpaid" | "paid" | "cancelled";
 }
 
-export type MatchKind = "sure" | "look" | "already" | "cancelled" | "twice" | "none";
+export type MatchKind = "sure" | "look" | "already" | "cancelled" | "twice" | "superseded" | "none";
 export type LookWhy = "unconfirmed" | "amount" | "noamount" | "name" | "only" | "mixed";
 
 export interface Match {
@@ -152,7 +152,8 @@ export function readNotices(text: string, known: ReadonlySet<string>): Notice[] 
     const isMessage = pending || label !== undefined;
     pending = label === "";
     let amount = isMessage ? null : moneyOn(line);
-    let blocked = amount === "out" || (!isMessage && unsettled(line));
+    // A memo can contradict the bank but can never prove a deposit.
+    let blocked = amount === "out" || unsettled(line);
     let deposited = !isMessage && settled.test(line.split(/\b(?:message|memo|note)\s*:|备注:|留言:/i, 1)[0]);
     if (!isMessage && /[,\t;|]/.test(line)) {
       const separator = line.match(/[\t;|]/)?.[0] ?? ",";
@@ -191,8 +192,10 @@ export function readNotices(text: string, known: ReadonlySet<string>): Notice[] 
     const differentAmount = group && typeof amount === "number" &&
       group.amounts.size > 0 && !group.amounts.has(amount);
     const differentName = name && group?.name && !nameAlike(group.name, name);
+    const bankRow = amount !== null && (row.deposited || row.blocked) && !start;
     const split = email
-      ? !group || (start && (seen.has(start) || pastSentence || differentAmount || differentName))
+      ? !group || (group.amounts.size > 0 && (bankRow || start === "subject")) ||
+        (start && (seen.has(start) || pastSentence || differentAmount || differentName))
       : amount !== null;
     if (split) {
       group = { rows: [], amounts: new Set(), name: "" };
@@ -234,8 +237,12 @@ export function readNotices(text: string, known: ReadonlySet<string>): Notice[] 
       }
     }
     if (!notice.amount && !notice.name && !codes.size) continue;
-    if (notice.ref && refs.has(notice.ref)) continue;
-    if (notice.ref) refs.add(notice.ref);
+    // A pending email and its later settlement share the bank reference.
+    if (notice.ref) {
+      const key = String(deposited) + ":" + notice.ref;
+      if (refs.has(key)) continue;
+      refs.add(key);
+    }
     notice.codes = [...codes];
     notices.push(notice);
     if (notices.length === NOTICES_MAX) break;
@@ -262,11 +269,19 @@ export function matchNotices(notices: readonly Notice[], orders: readonly OpenOr
   const unclaimed = new Set([...byCode.values()].filter(o => o.state === "unpaid"));
   const results: Match[][] = notices.map(() => []);
 
-  // Reserve explicit codes before considering any amount-only candidates.
-  notices.forEach(({ codes, amount, deposited }, notice) => {
+  // Reserve exact deposits first, without changing display order. An earlier pending
+  // email cannot claim the order or present a second checkbox for the same code.
+  const coded = notices.map(({ codes, amount, deposited }, notice) => {
     const named = codes.flatMap(code => byCode.get(code) ?? []);
+    const confirmed = !!deposited && named.length > 0 && named.length === codes.length &&
+      named.every(o => o.state === "unpaid" && !ambiguous.has(o.code)) &&
+      amount === named.reduce((sum, o) => sum + o.due, 0);
+    return { named, amount, notice, confirmed, deposited };
+  });
+  const settledCodes = new Set<string>();
+  coded.sort((a, b) => Number(b.confirmed) - Number(a.confirmed));
+  for (const { named, amount, notice, confirmed, deposited } of coded) {
     const paying = named.filter(o => unclaimed.has(o));
-    const confirmed = deposited && !codes.some(c => ambiguous.has(c));
     const total = paying.reduce((sum, o) => sum + o.due, 0);
     const together = paying.length;
     results[notice] = named.map((order): Match => {
@@ -274,15 +289,19 @@ export function matchNotices(notices: readonly Notice[], orders: readonly OpenOr
       const base = { notice, code };
       if (state === "paid") return { ...base, kind: "already" };
       if (state === "cancelled") return { ...base, kind: "cancelled" };
+      if (!deposited && settledCodes.has(code)) return { ...base, kind: "superseded" };
       if (!unclaimed.delete(order)) return { ...base, kind: "twice" };
       if (amount === total && named.length > together) return { ...base, kind: "look", together, why: "mixed" };
       if (amount === total && !confirmed) {
         return { ...base, kind: "look", together, why: "unconfirmed" };
       }
-      if (amount === total) return { ...base, kind: "sure", together };
+      if (confirmed && named.length === together) {
+        settledCodes.add(code);
+        return { ...base, kind: "sure", together };
+      }
       return { ...base, kind: "look", together, why: amount === null ? "noamount" : "amount" };
     });
-  });
+  }
 
   notices.forEach(({ amount, name }, notice) => {
     if (results[notice].length) return;

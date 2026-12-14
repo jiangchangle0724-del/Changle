@@ -38,6 +38,11 @@ interface Found {
   matches: Match[];
 }
 
+/** The sole automatic selection rule for the tick, green feedback and sound. */
+function isSure(match: Match): match is Match & { kind: "sure"; code: string } {
+  return match.kind === "sure" && !!match.code;
+}
+
 export function Payments({ slug }: { slug: string }) {
   useLang();
   useTitle(t("reconTitle"));
@@ -73,6 +78,7 @@ export function Payments({ slug }: { slug: string }) {
       if (order?.state !== "unpaid" || order.due !== due) stale.add(code);
     }
     if (stale.size) {
+      clearTimeout(ring.current);
       setChanged((had) => new Set([...had, ...stale]));
       setChosen((had) => new Set([...had].filter((code) => !stale.has(code))));
     }
@@ -112,7 +118,7 @@ export function Payments({ slug }: { slug: string }) {
     matched.current = new Map(orders.filter((o) => pickable.has(o.code)).map((o) => [o.code, o.due]));
     setChanged(new Set());
     setFound(list);
-    const sure = matches.filter((one) => one.kind === "sure" && one.code).map((one) => one.code!);
+    const sure = matches.filter(isSure).map(one => one.code);
     setChosen(new Set(sure));
     setMarked(new Set());
     setRound((n) => n + 1);
@@ -191,7 +197,7 @@ export function Payments({ slug }: { slug: string }) {
   }
 
   const counts = found && {
-    sure: found.filter((one) => one.matches.some((m) => m.kind === "sure")).length,
+    sure: found.filter((one) => one.matches.some(m => isSure(m) && chosen.has(m.code))).length,
     look: found.filter((one) => one.matches.some((m) => m.kind === "look")).length,
     none: found.filter((one) => one.matches.every((m) => m.kind === "none")).length,
   };
@@ -276,7 +282,10 @@ export function Payments({ slug }: { slug: string }) {
                       <NoticeRow key={`${round}-${at}`} found={one} byCode={byCode} chosen={chosen} changed={changed} marked={marked} popped={popped} busy={busy} onPick={(code, on) => setChosen((had) => {
                         const next = new Set(had);
                         if (on) next.add(code);
-                        else next.delete(code);
+                        else {
+                          next.delete(code);
+                          if (popped.has(code)) clearTimeout(ring.current);
+                        }
                         return next;
                       })} />
                     ))}
@@ -302,7 +311,7 @@ export function Payments({ slug }: { slug: string }) {
 /** One payment: who paid what and their message, then each order it matched with a tick, or why it needs a look. */
 function NoticeRow({ found, byCode, chosen, changed, marked, popped, busy, onPick }: { found: Found; byCode: ReadonlyMap<string, PayOrder>; chosen: ReadonlySet<string>; changed: ReadonlySet<string>; marked: ReadonlySet<string>; popped: ReadonlyMap<string, number>; busy: boolean; onPick: (code: string, on: boolean) => void }) {
   const { notice, matches } = found;
-  const sure = matches.some((one) => one.kind === "sure");
+  const sure = matches.some(one => isSure(one) && chosen.has(one.code));
   const look = matches.some((one) => one.kind === "look");
   return (
     <li class={`pay-row${sure ? " pay-row-sure" : look ? " pay-row-look" : ""}`}>
@@ -327,7 +336,7 @@ function NoticeRow({ found, byCode, chosen, changed, marked, popped, busy, onPic
               </span>
               <span class="pay-match-words">
                 <span>{line}</span>
-                <span class={one.kind === "sure" ? "pay-why pay-why-ok" : "pay-why"}>{whyOf(one, notice, order)}</span>
+                <span class={isSure(one) && chosen.has(one.code) ? "pay-why pay-why-ok" : "pay-why"}>{whyOf(one, notice, order)}</span>
               </span>
             </label>
           );
@@ -373,6 +382,8 @@ function whyOf(match: Match, notice: Notice, order: PayOrder | undefined): strin
       return t("reconAlready");
     case "cancelled":
       return t("reconCancelled");
+    case "superseded":
+      return t("reconSuperseded");
     case "twice":
       return t("reconTwice");
     case "none":

@@ -2369,4 +2369,35 @@ test.describe("T31 – payment and shop guards", () => {
     expect(prompts).toHaveLength(2);
     expect(sent).toEqual([{ action: "update", slug, name: "样例新店" }]);
   });
+
+  test("the green hint, automatic tick and sound agree for a pending transfer, its deposit and conflicting memo", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    const { order: sample } = await order(request, id, { name: "样例账号", phone: "604-555-0124" }, [["五常大米", 1000]]);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.clock.install();
+    await page.goto(`/tuan/my/s/${slug}/pay`);
+    const paste = page.locator('[name="paste"]');
+    await paste.click();
+    await page.evaluate(() => {
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (when) {
+        document.body.dataset.notes = String(Number(document.body.dataset.notes ?? 0) + 1);
+        start.call(this, when);
+      };
+    });
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const pending = `Your funds await! $38.00 ${sample.code}`;
+    const deposit = `Funds deposited! $38.00 ${sample.code}`;
+    for (const [text, count] of [[pending, 0], [deposit + "\nMessage: refunded", 0], [pending + "\n" + deposit, 1]] as const) {
+      await paste.fill(text);
+      await page.getByRole("button", { name: "对一对" }).click();
+      await page.clock.runFor(800);
+      await expect(page.locator(".pay-row-sure")).toHaveCount(count);
+      await expect(page.locator(".pay-why-ok")).toHaveCount(count);
+      await expect(page.locator(".pay-counts .chip-good")).toHaveCount(count);
+      await expect(page.locator(".pay-row input:checked")).toHaveCount(count);
+      expect(Number(await page.locator("body").getAttribute("data-notes"))).toBe(count * 3);
+    }
+    await expect(page.locator(".pay-row").last().locator("input")).toBeChecked();
+  });
 });

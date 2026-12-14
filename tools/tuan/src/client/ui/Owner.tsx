@@ -194,7 +194,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
       >
         <h3 class="field-label">{t("ownerShopTitle")}</h3>
         <p class="hint">{t("ownerNote")}</p>
-        <label>
+        <label class="choice">
           <input type="checkbox" name="editShop" checked={editing} onChange={event => {
             setEditing(event.currentTarget.checked);
             setFields(new Set());
@@ -205,7 +205,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         {editing && <fieldset class="stack">
           <legend>{t("ownerFields")}</legend>
           {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
-            <label key={key}>
+            <label class="choice" key={key}>
               <input type="checkbox" name={`change-${key}`} checked={fields.has(key)} onChange={event => {
                 const next = new Set(fields);
                 if (event.currentTarget.checked) next.add(key);
