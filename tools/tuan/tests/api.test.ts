@@ -4621,4 +4621,18 @@ describe("T31 – owner shop changes", () => {
     const slug = await paused();
     expect((await save({ slug, name: "冲突", members: ["fixture-c@example.com"] })).status).toBe(409);
   });
+
+  it("only changes access on explicit instructions and never creates on update", async () => {
+    const slug = await paused();
+    const action = "update";
+    expect((await save({ action, slug: "absent-" + makeCode(rand, 8, true), name: "样例" })).status).toBe(404);
+    expect((await save({ action, slug, status: null })).status).toBe(400);
+    expect((await save({ action, slug, demo: "false" })).status).toBe(400);
+    expect((await save({ action, slug, members: [] })).status).toBe(400);
+    expect((await save({ action, slug, status: "live", demo: false })).status).toBe(200);
+    expect((await save({ action, slug, members: ["fixture-c@example.com"] })).status).toBe(200);
+    const shop = await env.DB.prepare("SELECT id, status, demo FROM shops WHERE slug = ?").bind(slug).first<{ id: string }>();
+    expect(shop).toMatchObject({ status: "live", demo: 0 });
+    expect(await membersOf(env.DB, shop!.id, 10)).toEqual(["fixture-c@example.com"]);
+  });
 });

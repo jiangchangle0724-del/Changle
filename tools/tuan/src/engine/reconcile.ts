@@ -119,8 +119,14 @@ function sender(line: string): string {
 }
 
 // A negative status anywhere in a notice overrides a positive subject or column.
-const unsettled = /\b(?:sent(?! (?:you|from)\b)|debits?|withdrawals?|outgoing|pending|await\w*|waiting|cancel\w*|declin\w*|reject\w*|revers\w*|refund\w*|returned|expired|failed|not|never|will|accept|request\w*|d[ée]bits?|retraits?|attente|annul\w*|refus\w*|rejet\w*|contrepass\w*|rembours\w*|retourn\w*|expir\w*|pas|sera|accepter|envoy[ée](?!\s+(?:\d|\$)))|转出|汇出|支出|扣款|借记|待|未|取消|拒绝|退回|退款|退还|冲正|撤销|撤回|失败|过期|将于|已发送/iu;
+const outgoing = /\b(?:sent(?!\s+(?:you\b|from\s*:))|withdrawal|outgoing|d[ée]bit|retrait|envoi|envoy[ée])|转出|汇出|支出|扣款|借记|已发送|付款给/iu;
+const pendingOrReturned = /\b(?:pending|await|waiting|cancel|declin|reject|revers|refund|return|expir|fail|not\b|never|will\b|accept|request|attente|annul|refus|rejet|contrepass|rembours|retourn|pas\b|sera\b|accepter)|待|未|取消|拒绝|退回|退款|退还|冲正|撤销|撤回|失败|过期|将于/iu;
 const settled = /\b(?:deposited|credited|e-?transfer\s+(?:received|rcvd|recd)|virement interac\s+(?:re[cç]u|d[ée]pos[ée])|fonds (?:ont [ée]t[ée] )?(?:d[ée]pos[ée]s|cr[ée]dit[ée]s))(?=$|[^\p{L}])|已(?:经)?(?:到账|入账|存入)|到账成功|入账成功/iu;
+
+function unsettled(line: string): boolean {
+  const wording = line.replace(/vous a envoy[ée]|please do not reply/gi, "");
+  return outgoing.test(wording) || pendingOrReturned.test(wording);
+}
 
 const debit = /^(?:withdrawals?|debits?|débits?|retraits?|支出|借方|转出)$/i;
 const credit = /^(?:deposits?|credits?|crédits?|dépôts?|收入|贷方|入账)$/i;
@@ -146,8 +152,8 @@ export function readNotices(text: string, known: ReadonlySet<string>): Notice[] 
     const isMessage = pending || label !== undefined;
     pending = label === "";
     let amount = isMessage ? null : moneyOn(line);
-    let blocked = amount === "out" || (!isMessage && unsettled.test(line));
-    let deposited = !isMessage && settled.test(line);
+    let blocked = amount === "out" || (!isMessage && unsettled(line));
+    let deposited = !isMessage && settled.test(line.split(/\b(?:message|memo|note)\s*:|备注:|留言:/i, 1)[0]);
     if (!isMessage && /[,\t;|]/.test(line)) {
       const separator = line.match(/[\t;|]/)?.[0] ?? ",";
       const cells = columns(line, separator);
@@ -258,6 +264,7 @@ export function matchNotices(notices: readonly Notice[], orders: readonly OpenOr
   notices.forEach(({ codes, amount, deposited }, notice) => {
     const named = codes.flatMap(code => byCode.get(code) ?? []);
     const paying = named.filter(o => unclaimed.has(o));
+    const confirmed = deposited && !codes.some(c => ambiguous.has(c));
     const total = paying.reduce((sum, o) => sum + o.due, 0);
     const together = paying.length;
     results[notice] = named.map((order): Match => {
@@ -267,7 +274,7 @@ export function matchNotices(notices: readonly Notice[], orders: readonly OpenOr
       if (state === "cancelled") return { ...base, kind: "cancelled" };
       if (!unclaimed.delete(order)) return { ...base, kind: "twice" };
       if (amount === total && named.length > together) return { ...base, kind: "look", together, why: "mixed" };
-      if (amount === total && (!deposited || codes.some(c => ambiguous.has(c)))) {
+      if (amount === total && !confirmed) {
         return { ...base, kind: "look", together, why: "unconfirmed" };
       }
       if (amount === total) return { ...base, kind: "sure", together };

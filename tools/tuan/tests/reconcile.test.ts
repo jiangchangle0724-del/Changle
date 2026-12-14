@@ -376,4 +376,21 @@ describe("T31 – only settled incoming payments", () => {
     expect(matches("Date,Description," + columns + "\n2026-01-01,Deposit P3N8WD,45.00,")).toMatchObject([{ kind: "look" }]);
     expect(matches("Date,Description," + columns + "\n2026-01-01,Interac P3N8WD,,45.00")).toMatchObject([{ kind: "sure" }]);
   });
+
+  it.each(["Funds deposited!", "Fonds déposés", "转账已到账"])("keeps duplicate and combined payments for %s", wording => {
+    const both = readNotices(wording + " $90.00 P3N8WD 9X3E5R", known);
+    expect(matchNotices(both, [unpaid, second]).map(m => m.kind)).toEqual(["sure", "sure"]);
+    expect(matches(wording + " $45 P3N8WD\n" + wording + " $45 P3N8WD").map(m => m.kind)).toEqual(["sure", "twice"]);
+  });
+
+  it.each(["Funds deposited! Transfer pending", "Fonds déposés puis remboursés", "已到账，后撤回",
+    "Your funds await!\nFunds deposited!", "Interac $45\nMessage: Funds deposited!", "Transaction Memo: credited",
+  ])("does not trust contradictory text or a memo (%s)", wording => {
+    expect(matches(wording + " $45 P3N8WD")).toMatchObject([{ kind: "look" }]);
+  });
+
+  it("does not choose between orders with the same code", () => {
+    const rows = readNotices("Funds deposited! $45 P3N8WD", known);
+    expect(matchNotices(rows, [unpaid, unpaid])).toMatchObject([{ kind: "look" }]);
+  });
 });
