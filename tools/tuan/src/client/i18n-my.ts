@@ -1100,12 +1100,20 @@ export const MY_STRINGS = {
   weeklyOpen: { zh: "浏览器打开，搜店名就能下单", en: "Open it in a browser and search a shop's name" },
   weeklyTags: { zh: "温哥华美食 温哥华团购 大温 温村好物", en: "VancouverFood VancouverGroupBuy Vancouver VanFinds" },
   shopPoster: { zh: "店铺海报", en: "Shop poster" },
+  firstFree: { zh: "开店和接单免费，不抽成。收费前会先征得你同意，不会自动扣款。", en: "Opening a shop and taking orders are free. We take no cut. We’ll ask before charging you and never charge you automatically." },
+  firstShelf: { zh: "平时都卖", en: "Sell any day" },
+  firstGroup: { zh: "这次开团", en: "Start a group buy" },
+  firstListed: { zh: "商品已上架", en: "Your goods are live" },
+  firstView: { zh: "用顾客的眼睛看看", en: "See it as a buyer" },
+  firstCopy: { zh: "复制店铺链接", en: "Copy the shop's link" },
+  firstManage: { zh: "管理订单", en: "Manage orders" },
+  firstPreview: { zh: "顾客视角预览", en: "Buyer preview" },
   firstTitle: { zh: "开店准备", en: "Get your shop ready" },
   firstCount: { zh: "做好 {n}/3", en: "{n} of 3 done" },
   firstDress: { zh: "装修门面", en: "Dress your shop front" },
   firstDressLine: { zh: "放上封面或 logo，买家一眼认出你", en: "A cover or a logo, so buyers know you at a glance" },
   firstSell: { zh: "上架商品", en: "Put your goods up" },
-  firstSellLine: { zh: "开团，或者把商品放进店里", en: "Open a group buy, or put goods in your shop" },
+  firstSellLine: { zh: "常卖商品不用填截单时间", en: "Everyday goods need no closing date" },
   firstOrder: { zh: "接到第一单", en: "Take a first order" },
   firstOrderLine: { zh: "把海报或链接发到群里", en: "Send its QR card or link to your groups" },
   boostTag: { zh: "新店", en: "New" },
@@ -1118,6 +1126,9 @@ export const MY_STRINGS = {
 } as const;
 
 addStrings(MY_STRINGS);
+
+/** Loaded only for a merchant previewing their own shop. */
+export const previewLabel = () => MY_STRINGS["firstPreview"][getLang()];
 
 type CountUnit = Exclude<Unit, WeightUnit>;
 const SOLD_BY: Record<CountUnit, { zh: string; en: string }> = {

@@ -1,7 +1,7 @@
 // The words of the 开店 page (/tuan/sell, src/client/ui/Sell.tsx), in Chinese and in English. They come
 // with that page, in a script of its own, so a buyer's phone on any other page never downloads them;
 // t() in src/client/i18n.ts reads them once this has run. Every fact here is one the tool keeps:
-// no cut, the money straight to the merchant, free to open now (Steve, 2026-12-13).
+// no cut, the money straight to the merchant, free to open and take orders (Steve, 2026-12-13).
 import { addStrings } from "./i18n";
 
 export const SELL_STRINGS = {
@@ -12,7 +12,7 @@ export const SELL_STRINGS = {
   sellApply: { zh: "免费开店", en: "Open a shop, free" },
   sellFactCut: { zh: "不抽成", en: "No cut" },
   sellFactMoney: { zh: "钱直接到你手里", en: "Paid straight to you" },
-  sellFactFree: { zh: "现在开店免费", en: "Free to open now" },
+  sellFactFree: { zh: "开店接单免费", en: "Free to open and take orders" },
 
   sellSee: { zh: "看看是怎么用的", en: "See it at work" },
   sellFilmOpen: { zh: "开团三步", en: "Opening" },
@@ -43,11 +43,11 @@ export const SELL_STRINGS = {
   sellGetLangs: { zh: "中文、英文都有，顾客自己切换", en: "Chinese and English, buyers pick" },
 
   sellMoneyTitle: { zh: "不抽成", en: "No cut" },
-  sellMoneyLine: { zh: "顾客照你写的方式付钱给你，e-Transfer、现金都行。温村好物不经手，也不抽成。现在开店免费。", en: "Buyers pay you the way you say, e-Transfer or cash. Van Finds never touches the money and takes no cut. Opening a shop is free now." },
+  sellMoneyLine: { zh: "开店和接单免费，不抽成。顾客用 e-Transfer 或现金直接付给你。将来若推出收费的省时工具，会先征得你同意，不会自动扣款。", en: "Opening a shop and taking orders are free. We take no cut. Buyers pay you directly by e-Transfer or cash. If we offer paid time-saving tools later, we’ll ask first and never charge you automatically." },
 
   sellFaqTitle: { zh: "常见问题", en: "Questions" },
   sellQCost: { zh: "开店要交钱吗？", en: "Does it cost anything?" },
-  sellACost: { zh: "现在开店免费，订单也不抽成。", en: "Opening a shop is free now, and no cut is taken from your orders." },
+  sellACost: { zh: "现在开店免费，订单也不抽成。以后也一样。", en: "Opening a shop and taking orders are free. We take no cut and won’t charge you for any extras without your consent." },
   sellQApp: { zh: "顾客要下载 App 吗？", en: "Do buyers need an app?" },
   sellAApp: { zh: "不用。把链接或海报发出去，顾客在微信、小红书或手机浏览器里点开就能下单。", en: "No. Send the link or the poster; buyers open it in WeChat, Xiaohongshu or their phone's browser, and order." },
   sellQPaid: { zh: "钱怎么收？", en: "How do I get paid?" },
