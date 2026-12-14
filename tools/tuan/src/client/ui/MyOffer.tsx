@@ -794,7 +794,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
 
-      {cancel && answeringOrder && answeringIssue && <IssueAnswerSheet order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
+      {cancel && answeringOrder && answeringIssue && <IssueAnswerSheet handle={handle} order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
 
       {cancel && cancellingOrder && (
         <Sheet
@@ -1186,7 +1186,7 @@ function OrderCard({
               </button>
             )}
           </div>
-          <IssueSaid issue={issue} lines={order.lines} name={orderLabel(order)} />
+          <IssueSaid code={handle ? order.code : undefined} issue={issue} lines={order.lines} name={orderLabel(order)} />
           <IssueAnswered issue={issue} mine />
         </div>
       )}
@@ -1377,7 +1377,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
  * both sides: no more than the order came to; the money goes however the shop pays it), and whether
  * the problem is settled.
  */
-function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Order; issue: Issue; busy: boolean; onSave: (answer: IssueAnswer) => void; onClose: () => void }) {
+function IssueAnswerSheet({ handle, order, issue, busy, onSave, onClose }: { handle: boolean; order: Order; issue: Issue; busy: boolean; onSave: (answer: IssueAnswer) => void; onClose: () => void }) {
   const [reply, setReply] = useState(issue.reply);
   const [back, setBack] = useState(issue.refund === null ? "" : centsText(issue.refund));
   const [closed, setClosed] = useState(issue.closed);
@@ -1401,7 +1401,7 @@ function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Orde
       }
     >
       <div class="issue">
-        <IssueSaid issue={issue} lines={order.lines} name={orderLabel(order)} />
+        <IssueSaid code={handle ? order.code : undefined} issue={issue} lines={order.lines} name={orderLabel(order)} />
       </div>
       <label class="field">
         <span class="field-label">{t("issueReplyField")}</span>

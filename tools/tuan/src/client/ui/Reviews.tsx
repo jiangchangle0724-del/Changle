@@ -128,7 +128,9 @@ export function ReviewItem({ review, helpful = "vote", children }: { review: Pub
 }
 
 /** A picture in a review, and the review. */
+type IssueImage = (id: string, small: boolean, alt: string) => ComponentChildren;
 interface Shot {
+  image?: IssueImage;
   photo: string;
   review: PublicReview;
 }
@@ -149,8 +151,8 @@ function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: 
       <div class="gallery">
         <div class="gallery-track" ref={track} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
           {shots.map((shot) => (
-            <div key={`${shot.review.at}:${shot.photo}`} class="look-frame gallery-slide" style={{ "--look-bg": `url("${photoUrl(shot.photo, true)}")` }}>
-              <img class="look-photo" src={photoUrl(shot.photo, false)} alt={t("reviewPhotoOf", { name: shot.review.name, n: nth(shot) })} decoding="async" />
+            <div key={`${shot.review.at}:${shot.photo}`} class="look-frame gallery-slide" style={shot.image ? undefined : { "--look-bg": `url("${photoUrl(shot.photo, true)}")` }}>
+              {shot.image ? shot.image(shot.photo, false, t("reviewPhotoOf", { name: shot.review.name, n: nth(shot) })) : <img class="look-photo" src={photoUrl(shot.photo, false)} alt={t("reviewPhotoOf", { name: shot.review.name, n: nth(shot) })} decoding="async" />}
             </div>
           ))}
         </div>
@@ -176,7 +178,7 @@ function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: 
 }
 
 /** Pictures in a row, small, each opening them all large (订单有问题: the pictures of what went wrong; `name`: whose they are). */
-export function PhotoRow({ photos, name }: { photos: readonly string[]; name: string }) {
+export function PhotoRow({ photos, name, image }: { image: IssueImage; photos: readonly string[]; name: string }) {
   const [looking, setLooking] = useState<number | null>(null);
   if (!photos.length) return null;
   // (the large view reads a review: these are shown as one's, with nothing else of it)
@@ -187,12 +189,12 @@ export function PhotoRow({ photos, name }: { photos: readonly string[]; name: st
         {photos.map((id, at) => (
           <li key={id}>
             <button type="button" class="review-photo" aria-label={t("reviewPhotoOf", { name, n: at + 1 })} onClick={() => setLooking(at)}>
-              <img src={photoUrl(id, true)} alt="" width={72} height={72} loading="lazy" decoding="async" />
+              {image(id, true, "")}
             </button>
           </li>
         ))}
       </ul>
-      {looking !== null && <PhotoSheet title={t("reviewPhotosOf", { name })} shots={photos.map((photo) => ({ photo, review }))} first={looking} onClose={() => setLooking(null)} />}
+      {looking !== null && <PhotoSheet title={t("reviewPhotosOf", { name })} shots={photos.map((photo) => ({ photo, review, image }))} first={looking} onClose={() => setLooking(null)} />}
     </>
   );
 }
@@ -307,6 +309,7 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
  * them; one can be taken off again.
  */
 export function PhotoPicks({
+  previews,
   photos,
   max,
   sending,
@@ -315,6 +318,7 @@ export function PhotoPicks({
   onSending,
   onProblem,
 }: {
+  previews?: Record<string, string>;
   photos: readonly string[];
   max: number;
   sending: boolean;
@@ -344,7 +348,7 @@ export function PhotoPicks({
       <ul class="album">
         {photos.map((id, at) => (
           <li key={id} class="album-pic">
-            <img src={photoUrl(id, true)} alt="" />
+            <img src={previews ? previews[id] : photoUrl(id, true)} alt="" />
             <button type="button" class="icon-btn album-out" aria-label={t("reviewPhotoDrop", { n: at + 1 })} onClick={() => onPhotos((had) => had.filter((one) => one !== id))}>
               <IconClose size={18} />
             </button>

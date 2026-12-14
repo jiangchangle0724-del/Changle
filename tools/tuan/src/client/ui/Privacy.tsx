@@ -1,4 +1,4 @@
-import { t, type Key } from "../i18n";
+import { orderPrivacy, t, type Key } from "../i18n";
 import { TopBar, useLang, useTitle } from "./common";
 
 export function Privacy({ title, paragraphs }: { title: Key; paragraphs: Key[] }) {
@@ -9,7 +9,7 @@ export function Privacy({ title, paragraphs }: { title: Key; paragraphs: Key[] }
       <TopBar />
       <section class="panel">
         <h1>{t(title)}</h1>
-        {paragraphs.map(key => <p key={key}>{t(key)}</p>)}
+        {paragraphs.flatMap(key => key === "privacyOrders" ? orderPrivacy : [key]).map(key => <p key={key}>{t(key)}</p>)}
         <a class="link-btn" href="mailto:jiangchangle0724@gmail.com">jiangchangle0724@gmail.com</a>
       </section>
     </div>
