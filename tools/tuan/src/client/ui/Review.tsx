@@ -6,7 +6,7 @@ import { useState } from "preact/hooks";
 import type { Application } from "../../api";
 import { BASE } from "../../base";
 import { ApiFail, answerApplication } from "../api";
-import { getLang, t, whenText } from "../i18n";
+import { t, whenText } from "../i18n";
 import { kindWord, Lines, PayHow, PermitsLine, Reach } from "./common";
 
 
@@ -138,9 +138,7 @@ export function Review({ applications, onChange }: { applications: ReviewCopy[];
       <h2 class="panel-title" id="review-title">
         {t("reviewTitle", { n: applications.length })}
       </h2>
-      {changed && <p class="problem" role="alert">{getLang() === "zh"
-        ? "申请已更新，请重新核对后再通过。"
-        : "The application changed. Review the new details before approving."}</p>}
+      {changed && <p class="problem" role="alert">{t("reviewChanged")}</p>}
       {applications.map((application) => (
         <One key={application.revision ?? application.shop.slug} application={application} onChange={onChange}
           onStale={() => { setChanged(true); onChange(); }} />

@@ -820,6 +820,7 @@ export const MY_STRINGS = {
   ownerEditBoth: { zh: "改店并开团", en: "Update shop and start group buy" },
   ownerRetry: { zh: "建店并开团（店铺已保存，仅重试开团）", en: "Retry group buy only (shop already saved)" },
   ownerSlug: { zh: "店铺地址（小写字母、数字、短横线）", en: "Shop address (lower-case letters, digits, hyphens)" },
+  ownerSlugLong: { zh: "店铺地址最多 40 个字符。", en: "Use at most 40 characters for the shop address." },
   ownerName: { zh: "店名", en: "Shop name" },
   ownerKind: { zh: "类型", en: "Kind" },
   ownerAbout: { zh: "介绍", en: "About" },
@@ -991,7 +992,6 @@ export const MY_STRINGS = {
   // (the declaration is these two lines together, word for word: DECLARATION in src/engine/apply.ts names them)
   applyDeclare: { zh: "我确认：我有所卖食品需要的许可，对所卖的食品负责。", en: "I confirm I hold the permits the food I sell requires, and I'm responsible for that food." },
   applyDeclareMore: { zh: "changle.ca 只展示信息、传递订单，不生产、不销售、不配送食品，也不经手货款。", en: "changle.ca only shows information and passes orders on: it doesn't make, sell or deliver food, and it doesn't handle the money." },
-  applySignIn: { zh: "最后，用 changle.ca 的账号登录，就交上去了。", en: "Last, sign in with your changle.ca account, and it's sent." },
   applySignInFirst: { zh: "先登录", en: "Sign in first" },
   applySignInFirstLine: { zh: "开店用你的 changle.ca 账号。还没有账号的，收到验证码后在这里填几项就注册好了，然后填开店申请。", en: "A shop is run from your changle.ca account. No account yet? After the code, fill in a few things here to make one, then ask for your shop." },
   applySend: { zh: "提交申请", en: "Send the application" },
@@ -1036,6 +1036,8 @@ export const MY_STRINGS = {
   reviewNo: { zh: "先不", en: "Not now" },
   reviewErrReply: { zh: "退回要写一句要改什么。", en: "Sending it back needs a word on what to change." },
   reviewErrDecided: { zh: "这份申请已经处理过了。", en: "This application has been answered already." },
+  reviewChanged: { zh: "申请已更新，请重新核对后再通过。", en: "The application changed. Review the new details before approving." },
+  applyResume: { zh: "请重新核对并填写联系方式和收款方式，最后再确认声明。", en: "Review and re-enter your contact details and payment methods, then confirm the declaration again." },
 
   // ---------- the orders as a spreadsheet ----------
   csvButton: { zh: "导出表格", en: "Export to a spreadsheet" },

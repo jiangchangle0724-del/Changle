@@ -23,20 +23,12 @@ import { SLUG_RE } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { ApiFail, applyForShop, applyKey, clearApplyDrafts, dropApply, getMy, saveApply, savedApply } from "../api";
 import { useMerchant } from "./My";
-import { addStrings, t, type Key } from "../i18n";
+import { t, type Key } from "../i18n";
 import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, Skeleton, Toast, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { IconLink } from "./icons-my";
 import { SignInForm } from "./SignIn";
 import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, type Facts } from "./ShopFacts";
-
-// Re-authentication now returns to the form instead of submitting automatically.
-addStrings({
-  applySignIn: {
-    zh: "请重新核对并填写联系方式和收款方式，最后再确认声明。",
-    en: "Review and re-enter your contact details and payment methods, then confirm the declaration again.",
-  },
-});
 
 interface Typed extends Facts {
   name: string;
@@ -573,7 +565,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
         {step === 2 && (
           <>
             {head("applyNameTitle", "applyNameLine")}
-            {resume && <p class="apply-line" role="status">{t("applySignIn")}</p>}
+            {resume && <p class="apply-line" role="status">{t("applyResume")}</p>}
             {card(false)}
             <div class="apply-fields">
               <label class="field field-big">

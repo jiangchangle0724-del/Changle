@@ -11,7 +11,7 @@ import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
 import { ApiFail, getOwnerTasks, saveShop, startOffer } from "../api";
 import { SHOP_KINDS } from "../../engine/types";
-import { getLang, t } from "../i18n";
+import { t } from "../i18n";
 import { IconNext, kindWord } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
@@ -318,8 +318,7 @@ export function OwnerPanel({ home, loading, onChange }: { home: MyHome; loading:
         <label class="field">
           <span class="field-label">{t("ownerSlug")}</span>
           <input type="text" name="slug" aria-invalid={tooLong} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => { setFields(new Set()); setShop({ ...shop, slug: event.currentTarget.value }); }} />
-          {tooLong && <span class="problem" role="alert">{getLang() === "zh"
-            ? "店铺地址最多 40 个字符。" : "Use at most 40 characters for the shop address."}</span>}
+          {tooLong && <span class="problem" role="alert">{t("ownerSlugLong")}</span>}
         </label>
         <label class="field">
           <span class="field-label">{t("ownerName")}</span>
