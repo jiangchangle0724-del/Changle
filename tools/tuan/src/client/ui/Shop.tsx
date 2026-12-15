@@ -312,6 +312,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       ? () => (
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
+            <PickupLine {...pickup} />
             {/* its own search, once there are a few to look through */}
             {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
@@ -326,7 +327,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
                 {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
                 <ul class="goods">
                   {shelf.tiles.map(({ good, options }) => (
-                    <TimedGood pickup={good.left ? available.offers.get(store.id) : undefined} key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
+                    <TimedGood filtered={pickup.active} pickup={good.left ? available.offers.get(store.id) : undefined} key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
                   ))}
                 </ul>
               </section>
@@ -458,7 +459,6 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
             }}
           />
         </div>
-        <PickupLine {...pickup} />
         {pickup.active && !store && !open.length && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">
@@ -494,6 +494,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         <Reach look={look} heading={null} />
       </section>
 
+      {/* Keep filters reachable for group buys and when the last matching shelf disappears. */}
+      {(!store?.goods.length || !look.parts.includes("goods")) && (pickup.active || open.length > 0) && <PickupLine {...pickup} />}
       {shown.length ? shown : <p class="hint center">{t("shopNoParts")}</p>}
 
       {/* what buyers say: the latest, and the way to the rest */}
