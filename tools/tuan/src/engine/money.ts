@@ -5,6 +5,8 @@ import { weighed, type OrderLine } from "./types";
 export const MILLI = 1000;
 /** The most of one thing in one order: 99 units. */
 export const QTY_MAX = 99 * MILLI;
+/** A scale reading may reach 999 price units (99,900 g for goods priced per 100 g). */
+export const WEIGHT_MAX = 999 * MILLI;
 
 /** What `qty` of something costs, in cents (a half cent rounds up). */
 export const lineAmount = (price: number, qty: number): number => Math.round((price * qty) / MILLI);
