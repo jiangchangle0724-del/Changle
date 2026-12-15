@@ -5755,22 +5755,6 @@ describe("T30 growth searches", () => {
   });
 });
 
-describe("T30 new order lock screen", () => {
-  it.each(["en", "zh"] as const)("leaves order details behind the tap in %s", async lang => {
-    const at = await start();
-    const merchant = await phone("private-order");
-    await post("/my/push", { do: "on", sub: merchant.sub, lang }, { session: SESSION.leader });
-    const { seq } = (await place(at, [["五常大米", 1000]])).data.order;
-    const notice = await merchant.read(to(await pushed(), merchant.endpoint)[0]);
-    const result = await post<PushActed>("/push/act", { do: "confirm", pass: notice.k });
-    expect.soft(result.data).toEqual({ t: lang === "zh" ? "已确认" : "Confirmed", b: `#${seq}` });
-    expect(notice).toMatchObject({ t: lang === "zh" ? "卖出第一单啦" : "Your first sale", b: `#${seq}`, k: expect.any(String) });
-    const next = (await place(at, [["五常大米", 1000]])).data.order;
-    const again = await merchant.read(to(await pushed(), merchant.endpoint)[0]);
-    expect(again).toMatchObject({ t: lang === "zh" ? "新订单" : "New order", b: `#${next.seq}` });
-  });
-});
-
 describe("T53 · merchant retries and concurrent edits", () => {
   const leader = { session: SESSION.leader };
 
@@ -5832,5 +5816,21 @@ describe("T53 · merchant retries and concurrent edits", () => {
     const results = await Promise.all([edit("hours", "周末"), edit("instagram", "pine_test")]);
     expect(results.map(said)).toEqual(["ok", "ok"]);
     expect((await get<MyShopPage>(path, leader)).data.shop.look).toMatchObject({ hours: "周末", instagram: "pine_test" });
+  });
+});
+
+describe("T30 new order lock screen", () => {
+  it.each(["en", "zh"] as const)("leaves order details behind the tap in %s", async lang => {
+    const at = await start();
+    const merchant = await phone("private-order");
+    await post("/my/push", { do: "on", sub: merchant.sub, lang }, { session: SESSION.leader });
+    const { seq } = (await place(at, [["五常大米", 1000]])).data.order;
+    const notice = await merchant.read(to(await pushed(), merchant.endpoint)[0]);
+    const result = await post<PushActed>("/push/act", { do: "confirm", pass: notice.k });
+    expect.soft(result.data).toEqual({ t: lang === "zh" ? "已确认" : "Confirmed", b: `#${seq}` });
+    expect(notice).toMatchObject({ t: lang === "zh" ? "卖出第一单啦" : "Your first sale", b: `#${seq}`, k: expect.any(String) });
+    const next = (await place(at, [["五常大米", 1000]])).data.order;
+    const again = await merchant.read(to(await pushed(), merchant.endpoint)[0]);
+    expect(again).toMatchObject({ t: lang === "zh" ? "新订单" : "New order", b: `#${next.seq}` });
   });
 });
