@@ -6,7 +6,7 @@ import { WalletArt } from "./art";
 import { listing } from "../../../src/app/devices";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
-import { answerMove, mergeAccounts, sameAccounts, twice, type LinePick } from "../../../src/app/transactions";
+import { answerMove, mergeAccounts, nearTwice, sameAccounts, twice, type LinePick } from "../../../src/app/transactions";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
@@ -623,7 +623,7 @@ function SameCards({ store, changed, ledger }: { store: Store; changed: () => vo
   const [state, setState] = useState<"ask" | "done" | "failed" | "later">("ask");
   const groups = sameAccounts(store);
   if (state === "done") {
-    const copies = twice(store).length;
+    const copies = twice(store).length + nearTwice(store).length;
     return (
       <section class="panel same-cards">
         <Note tone="done">{t("sameDone")}</Note>
