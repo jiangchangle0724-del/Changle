@@ -97,6 +97,34 @@ for (const locale of ["zh-CN", "en-CA"]) {
   });
 }
 
+test("a push waits for its page: no placeholder frame, even with a slow answer", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const page = await phone(browser);
+  await page.route("**/tuan/api/shops/**", async route => {
+    await new Promise(done => setTimeout(done, 400));
+    return route.continue();
+  });
+  await visit(page);
+  const link = page.locator(`a.store[href="/tuan/s/${slug}"]`).last();
+  await link.evaluate(el => el.scrollIntoView({ block: "center" }));
+  await page.evaluate(() => {
+    const frames: boolean[] = [];
+    Reflect.set(window, "ghostFrames", frames);
+    const tick = () => {
+      frames.push(!!document.querySelector(".ghosts"));
+      if (frames.length < 90) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await link.click();
+  // (the page underneath stays, its tapped card pressed, until the shop's answer is in)
+  await expect(link).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("h1")).toHaveText(name);
+  await page.waitForTimeout(800);
+  expect((await page.evaluate(() => Reflect.get(window, "ghostFrames") as boolean[])).filter(Boolean)).toHaveLength(0);
+  expect(await sameDocument(page)).toBe(true);
+});
+
 test("reduced motion fades without any sliding or scaling", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { reducedMotion: "reduce" });
@@ -104,8 +132,9 @@ test("reduced motion fades without any sliding or scaling", async ({ browser, re
   await page.locator(`a.store[href="/tuan/s/${slug}"]`).last().click();
   await expect(page.locator("html")).toHaveAttribute("data-flip", "fade");
   const motion = await page.waitForFunction(() => {
+    // (only the outgoing snapshot fades: the page arriving is whole underneath it, so no white shows through)
+    if (document.documentElement.dataset.flip !== "fade") return;
     const all = document.getAnimations();
-    if (!all.some(a => a instanceof CSSAnimation && a.animationName === "fade")) return;
     // The outgoing snapshot must not eat taps on the incoming controls.
     const brand = document.querySelector(".bar-brand")!;
     const box = brand.getBoundingClientRect();

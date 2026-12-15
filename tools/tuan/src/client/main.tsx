@@ -16,7 +16,7 @@ import { preload, remember, seen } from "./pictures";
 import { t } from "./i18n";
 import { track } from "./track";
 import { Privacy } from "./ui/Privacy";
-import { Home, NotFound, warmHome } from "./ui/Home";
+import { Home, homeKept, NotFound, warmHome } from "./ui/Home";
 import { OfferView } from "./ui/Offer";
 import { OrderView } from "./ui/Order";
 import { ShopView, shopWindow } from "./ui/Shop";
@@ -105,13 +105,16 @@ async function warm(url: URL) {
     case "me": return warmMe();
     case "shop": {
       // The card already uses the shop's sizes, even for a cover made of goods.
-      for (const img of document.querySelectorAll<HTMLImageElement>(`a.store[href="${BASE}/s/${id}"] img`)) preload(img.src);
+      for (const img of document.querySelectorAll<HTMLImageElement>(`a.store[href="${BASE}/s/${id}"] img`)) void preload(img.src);
       const page = await getShop.warm(id);
       const { cover, logo } = page.shop.look;
-      if (cover) preload(photoUrl(cover, false));
-      else for (const shot of shopWindow(page).shots) preload(photoUrl(shot, false));
-      if (logo) preload(photoUrl(logo, true));
-      for (const good of page.store?.goods.slice(0, 6) ?? []) if (good.photo) preload(photoUrl(good.photo, true));
+      // (what the first screen shows is waited for when moving there; the goods' pictures only warmed)
+      const first = [
+        ...(cover ? [preload(photoUrl(cover, false))] : shopWindow(page).shots.map((shot) => preload(photoUrl(shot, false)))),
+        ...(logo ? [preload(photoUrl(logo, true))] : []),
+      ];
+      for (const good of page.store?.goods.slice(0, 6) ?? []) if (good.photo) void preload(photoUrl(good.photo, true));
+      await Promise.all(first);
       return page;
     }
     case "order": return order(tidyOrderCode(id));
@@ -119,20 +122,39 @@ async function warm(url: URL) {
       const change = changeOf(url.searchParams);
       const offer = getOffer.warm(id).then(page => {
         const cover = page.items.find(one => one.photo)?.photo ?? page.shop.look.cover;
-        if (!change && cover) preload(photoUrl(cover, false));
-        for (const item of page.items.slice(0, 6)) if (item.photo) preload(photoUrl(item.photo, true));
+        for (const item of page.items.slice(0, 6)) if (item.photo) void preload(photoUrl(item.photo, true));
+        if (!change && cover) return preload(photoUrl(cover, false));
       });
       return Promise.all([offer, change && order(change)]);
     }
     case "good": {
       const tile = document.querySelector<HTMLImageElement>(`a.good[href="${BASE}/t/${id}/${item}"] .good-pic img`);
-      if (tile) preload(tile.src.replace(/\/s$/, ""));
+      // (its frame shows the tile's own picture at once; the large one is only warmed)
+      if (tile) void preload(tile.src.replace(/\/s$/, ""));
       const offer = getOffer.warm(id).then(page => {
         const photo = page.items.find(one => one.id === item)?.photo;
-        if (photo) preload(photoUrl(photo, false));
+        if (photo) void preload(photoUrl(photo, false));
       });
       return Promise.all([offer, getGood.warm(id, item)]);
     }
+  }
+}
+
+/** The page can be drawn whole at once: what it shows first is already on this phone. */
+function drawable(url: URL) {
+  const [, id, item] = partsOf(url.pathname);
+  switch (route(url.pathname)) {
+    case "home": return homeKept(url.searchParams);
+    case "cart": return allCarts().every(({ offerId }) => !!getOffer.kept(offerId));
+    case "shop": return !!getShop.kept(id);
+    case "offer": return !!getOffer.kept(id);
+    case "good": return !!getOffer.kept(id) && !!getGood.kept(id, item);
+    case "order": {
+      const code = tidyOrderCode(id);
+      const tail = tailOf(code);
+      return !tail || !!getOrderHere.kept(code, tail);
+    }
+    default: return true;
   }
 }
 
@@ -159,7 +181,7 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
 
 function BuyerApp() {
   const [path, show] = useState(address);
-  useLayoutEffect(() => navigate(show, path => !!route(path), warm), []);
+  useLayoutEffect(() => navigate(show, path => !!route(path), warm, drawable), []);
   const url = new URL(path, location.origin);
   return <Page key={path} path={url.pathname} query={url.searchParams} />;
 }
