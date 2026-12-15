@@ -2826,10 +2826,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
     animation-name: fade;
   }
   .star-pick,
-  .star-pick:active,
-  .keep,
-  .keep:active,
-  .keep-beat svg {
+  .star-pick:active {
     transition: none;
     transform: none;
     animation: none;
@@ -3763,6 +3760,18 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   background: var(--color-surface);
   box-shadow: inset 0 0 0 1px var(--line-soft);
 }
+.photo-retry {
+  position: relative;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  color: var(--color-text);
+}
+.review-photo .photo-retry {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--space-1);
+}
 .review-photo img {
   width: 100%;
   height: 100%;
@@ -4165,16 +4174,20 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   background: var(--color-sheet);
   box-shadow: var(--shadow-flat);
   color: var(--color-text);
-  transition: transform var(--dur-exit) var(--ease-out);
-}
-.keep:active {
-  transform: scale(0.9);
 }
 .keep-on {
   color: var(--danger-ink);
 }
-.keep-beat svg {
-  animation: beat var(--dur-emphasis) var(--ease-out);
+@media (prefers-reduced-motion: no-preference) {
+  .keep {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .keep:active {
+    transform: scale(0.9);
+  }
+  .keep-beat svg {
+    animation: beat var(--dur-emphasis) var(--ease-out);
+  }
 }
 @keyframes beat {
   40% {

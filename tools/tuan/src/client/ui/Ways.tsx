@@ -100,6 +100,8 @@ export function pickupHere(): PickupFilter {
 
 export function usePickup() {
   const [filter, setFilter] = useState(pickupHere);
+  // Keep the sheet on the page, even when the filter moves the chips to a different section.
+  const [open, setOpen] = useState<keyof PickupFilter | null>(null);
   function change(next: PickupFilter) {
     remembered = next;
     try {
@@ -118,11 +120,18 @@ export function usePickup() {
       window.removeEventListener("storage", refresh);
     };
   }, []);
-  return { filter, change, active: !!(filter.day || filter.area || filter.method) };
+  return { filter, change, open, setOpen, active: !!(filter.day || filter.area || filter.method) };
 }
 
-export function PickupLine({ filter, change, active }: ReturnType<typeof usePickup>) {
-  const [open, setOpen] = useState<keyof PickupFilter | null>(null);
+interface PickupChoices {
+  days?: string[];
+  areas?: string[];
+  methods?: ("pickup" | "delivery")[];
+}
+
+type PickupProps = ReturnType<typeof usePickup> & { choices?: PickupChoices };
+
+function pickupFields(choices?: PickupChoices) {
   const dates = pickupDays(Date.now());
   const fields = {
     day: {
@@ -138,6 +147,42 @@ export function PickupLine({ filter, change, active }: ReturnType<typeof usePick
       options: [{ value: "", label: t("eitherWay") }, { value: "pickup", label: t("pickup") }, { value: "delivery", label: t("delivery") }],
     },
   };
+  const allowed: Record<keyof PickupFilter, string[] | undefined> = {
+    day: choices?.days, area: choices?.areas, method: choices?.methods,
+  };
+  return { fields, allowed };
+}
+
+export function PickupLine({ filter, change, active, choices, open, setOpen }: PickupProps) {
+  // Resolve the pressed label from the full list, even if this shop cannot fulfil it.
+  const { fields, allowed } = pickupFields(choices);
+  const visible = (["day", "area", "method"] as const).filter(field =>
+    filter[field] || !allowed[field] || allowed[field].length >= 2
+  );
+  if (!visible.length) return null;
+
+  return (
+    <div class="tabs home-kinds" style={{ paddingBlock: "var(--space-1)" }}>
+      {visible.map(field => {
+        const { options } = fields[field];
+        const selected = options.find(one => one.value === filter[field]) ?? options[0];
+        return (
+          <button key={field} type="button" class="tab" style={{ paddingInline: "var(--space-3)" }} aria-pressed={!!selected.value}
+            aria-haspopup="dialog" aria-expanded={open === field} onClick={() => setOpen(field)}>
+            {selected.label} <span aria-hidden="true">▾</span>
+          </button>
+        );
+      })}
+      {active && <button type="button" class="link-btn" style={{ flexShrink: 0 }} onClick={() => change({})}>{t("clearFind")}</button>}
+    </div>
+  );
+}
+
+export function PickupSheet({ filter, change, choices, open, setOpen }: PickupProps) {
+  if (!open) return null;
+  const { fields, allowed } = pickupFields(choices);
+  const values = allowed[open];
+  const options = fields[open].options.filter(({ value }) => !value || !values || values.includes(value));
   function pick(field: keyof PickupFilter, value: string) {
     const next = { ...filter, [field]: value || undefined };
     // Delivery has no structured area yet. The latest choice wins.
@@ -146,40 +191,22 @@ export function PickupLine({ filter, change, active }: ReturnType<typeof usePick
     change(next);
     setOpen(null);
   }
-  return (
-    <>
-      <div class="tabs home-kinds" style={{ paddingBlock: "var(--space-1)" }}>
-        {(["day", "area", "method"] as const).map(field => {
-          const { options } = fields[field];
-          const selected = options.find(one => one.value === filter[field]) ?? options[0];
+  return createPortal(
+    <Sheet title={fields[open].title} onClose={() => setOpen(null)}>
+      <ul class="mine">
+        {options.map(({ value, label }) => {
+          const selected = (filter[open] ?? "") === value;
           return (
-            <button key={field} type="button" class="tab" style={{ paddingInline: "var(--space-3)" }} aria-pressed={!!selected.value}
-              aria-haspopup="dialog" aria-expanded={open === field} onClick={() => setOpen(field)}>
-              {selected.label} <span aria-hidden="true">▾</span>
-            </button>
+            <li key={value}>
+              <button type="button" class="row-btn" aria-pressed={selected} onClick={() => pick(open, value)}>
+                <span class="mine-what">{selected ? <strong>{label}</strong> : label}</span>
+                {selected && <IconCheck />}
+              </button>
+            </li>
           );
         })}
-        {active && <button type="button" class="link-btn" style={{ flexShrink: 0 }} onClick={() => change({})}>{t("clearFind")}</button>}
-      </div>
-      {/* Outside the sticky finder and shop header, above the fixed tab and cart bars. */}
-      {open && createPortal(
-        <Sheet title={fields[open].title} onClose={() => setOpen(null)}>
-          <ul class="mine">
-            {fields[open].options.map(({ value, label }) => {
-              const selected = (filter[open] ?? "") === value;
-              return (
-                <li key={value}>
-                  <button type="button" class="row-btn" aria-pressed={selected} onClick={() => pick(open, value)}>
-                    <span class="mine-what">{selected ? <strong>{label}</strong> : label}</span>
-                    {selected && <IconCheck />}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Sheet>, document.body,
-      )}
-    </>
+      </ul>
+    </Sheet>, document.body,
   );
 }
 

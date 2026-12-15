@@ -3,7 +3,7 @@
 // say what went wrong (one of a few kinds, which of its goods, a few words, up to three pictures);
 // after that the page shows what they said and what the shop answered, with what it wrote down as
 // given back. The shop's people see the same on the order's card and answer there (MyOffer.tsx).
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { TAIL_HEADER, type OrderPage } from "../../api";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, ISSUE_WORDS_MAX, type Issue, type IssueKind } from "../../engine/issue";
@@ -14,23 +14,59 @@ import { PhotoPicks, PhotoRow } from "./Reviews";
 
 // Keep authenticated bytes in component state only. The page permits data: pictures.
 function IssueImage({ code, tail, id, small, alt }: { code: string; tail?: string; id: string; small: boolean; alt: string }) {
-  const [src, setSrc] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
     const headers = new Headers();
     if (tail) headers.set(TAIL_HEADER, tail);
     else headers.set("authorization", `Bearer ${session()}`);
-    setSrc(undefined);
-    void fetch(`${BASE}/api/orders/${code}/issue/photos/${id}${small ? "/s" : ""}`, { headers, cache: "no-store", signal: controller.signal })
-      .then(async res => {
-        if (!res.ok) return;
-        const reader = new FileReader();
-        reader.onload = () => { if (!controller.signal.aborted) setSrc(String(reader.result)); };
-        reader.readAsDataURL(await res.blob());
-      }).catch(() => {});
+    setSrc(null);
+    setFailed(false);
+    const fail = () => { if (!signal.aborted) setFailed(true); };
+    async function load() {
+      const response = await fetch(`${BASE}/api/orders/${code}/issue/photos/${id}${small ? "/s" : ""}`, {
+        headers, cache: "no-store", signal,
+      });
+      if (!response.ok) return fail();
+      const reader = new FileReader();
+      reader.onerror = fail;
+      reader.onload = () => { if (!signal.aborted) setSrc(String(reader.result)); };
+      reader.readAsDataURL(await response.blob());
+    }
+    void load().catch(fail);
     return () => controller.abort();
-  }, [code, tail, id, small]);
-  return <img class={small ? undefined : "look-photo"} src={src} alt={alt} width={small ? 72 : undefined} height={small ? 72 : undefined} />;
+  }, [code, tail, id, small, attempt]);
+
+  const retry = () => setAttempt(n => n + 1);
+  // PhotoRow owns the thumbnail button. While failed, the same button retries for touch and keyboard.
+  const fallback = useRef<HTMLSpanElement>(null);
+  const label = t("issuePhotoRetry");
+  useLayoutEffect(() => {
+    if (!failed || !small) return;
+    const button = fallback.current?.closest("button");
+    if (!button) return;
+    const original = button.ariaLabel;
+    const onRetry = (event: MouseEvent) => {
+      event.stopImmediatePropagation();
+      retry();
+    };
+    button.ariaLabel = label;
+    button.addEventListener("click", onRetry, true);
+    return () => {
+      button.ariaLabel = original;
+      button.removeEventListener("click", onRetry, true);
+    };
+  }, [failed, label, small]);
+  if (failed) return small ? (
+    <span ref={fallback} class="photo-retry">{label}</span>
+  ) : (
+    <button type="button" class="btn btn-quiet photo-retry" onClick={retry}>{label}</button>
+  );
+  if (!src) return <span class="hint" role="status">{t("loading")}</span>;
+  return <img class={small ? undefined : "look-photo"} src={src} alt={alt} onError={() => setFailed(true)} />;
 }
 
 const KIND_WORDS: Record<IssueKind, Key> = { missing: "issueMissing", damaged: "issueDamaged", wrong: "issueWrong", other: "issueOther" };

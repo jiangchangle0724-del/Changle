@@ -19,7 +19,7 @@ import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptSh
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { spendText } from "./Deals";
-import { matchesFor, pickupHere, PickupLine, pickupText, TimedGood, usePickup } from "./Ways";
+import { matchesFor, pickupHere, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 import { keptShopToo } from "./push";
@@ -118,10 +118,16 @@ export function Home({ search }: { search: URLSearchParams }) {
     const page = searchGoods.kept(q, ...args);
     return page && { q, key, page };
   });
+  const [searchState, setSearchState] = useState<"pending" | "done" | "failed">("pending");
+  const [retry, setRetry] = useState(0);
   const [also, setAlso] = useState(() => searchAlso.kept(q));
   const [recent, setRecent] = useState(() => recentSearches().filter(word => !looksPersonal(word)));
   const [focused, setFocused] = useState(false);
   const [kind, setKind] = useState<ShopKind | null>(null);
+  const changePickup: typeof pickup.change = next => {
+    setKind(null);
+    pickup.change(next);
+  };
   // finding an order by its code: a link until it's wanted
   const [finding, setFinding] = useState(false);
   // the shops kept on this phone
@@ -155,7 +161,8 @@ export function Home({ search }: { search: URLSearchParams }) {
 
   const publicQuery = looksPersonal(query) ? "" : query.trim();
   // the goods: asked of the server once typing rests (only the latest answer counts)
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setSearchState("pending");
     const kept = searchGoods.kept(q, ...args);
     setFound(was => kept ? { q, key, page: kept } : was?.q === q ? was : null);
     setAlso(searchAlso.kept(q));
@@ -165,6 +172,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       searchGoods(q, ...args).then((page) => {
         if (!active) return;
         setFound({ q, key, page });
+        setSearchState("done");
         if (key || page.goods.length >= 3 || Array.from(q).length < 2) {
           setAlso({ terms: [], goods: [] });
           return;
@@ -172,13 +180,13 @@ export function Home({ search }: { search: URLSearchParams }) {
         timer = setTimeout(() => {
           searchAlso(q).then((extra) => active && setAlso(extra), () => active && setAlso({ terms: [], goods: [] }));
         }, 1000);
-      }, () => undefined);
+      }, () => { if (active) setSearchState("failed"); });
     }, SEARCH_WAIT);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [q, args]);
+  }, [q, args, retry]);
   useLayoutEffect(() => {
     const url = new URL(BASE + "/", location.origin);
     url.search = search.toString();
@@ -271,6 +279,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     return () => clearTimeout(deadline);
   }, [found, !!page, q, key, also]);
   const nothing = page !== null && !shops.length && !offers.length && !goods.length && !extra.length;
+  // Local previews and an earlier filter's response cannot establish an empty result.
+  const searchFailed = q && searchState === "failed";
+  const searching = q && !searchFailed && (searchState === "pending" || found?.q !== q || found.key !== key || (nothing && !also));
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);
   const comingUp = offers.filter((offer) => offer.opensAt !== null);
@@ -312,7 +323,7 @@ export function Home({ search }: { search: URLSearchParams }) {
               }}
             />
           </label>
-          <PickupLine {...pickup} change={next => { setKind(null); pickup.change(next); }} />
+          <PickupLine {...pickup} change={changePickup} />
           {/* the box open and empty: this phone's last searches, to tap again */}
           {focused && !query && recent.length > 0 && (
             <div class="recent">
@@ -377,6 +388,13 @@ export function Home({ search }: { search: URLSearchParams }) {
           )}
         </div>
       )}
+
+      {searchFailed ? (
+        <div class="row center" role="alert">
+          <p class="problem">{t("searchFailed")}</p>
+          <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
+        </div>
+      ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
       <Mine />
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
@@ -499,7 +517,11 @@ export function Home({ search }: { search: URLSearchParams }) {
           </ul>
         </section>
       )}
-      {nothing && <p class="hint home-none">{t(pickup.active ? "noPickupMatch" : q || kind ? "homeNothing" : "homeNone")}</p>}
+      {nothing && !searchFailed && (
+        <p class="hint home-none" role="status">
+          {t(searching ? "searching" : pickup.active ? "noPickupMatch" : q || kind ? "homeNothing" : "homeNone")}
+        </p>
+      )}
 
       <section class="panel home-cta">
         <h2 class="panel-title">{t("homeCta")}</h2>
@@ -524,6 +546,7 @@ export function Home({ search }: { search: URLSearchParams }) {
 
       <p class="foot">{t("footMoney")}</p>
       <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
+      <PickupSheet {...pickup} change={changePickup} />
       <TabBar at="home" />
     </div>
   );

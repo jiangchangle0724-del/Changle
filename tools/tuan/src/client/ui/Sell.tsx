@@ -258,6 +258,7 @@ function Stage() {
   const play = () => {
     const shown = video.current;
     if (!shown) return;
+    if (shown.error) shown.load();
     setPlaying(true);
     shown.play().catch(() => setPlaying(false));
   };

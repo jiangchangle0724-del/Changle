@@ -16,13 +16,15 @@ import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
-import { weighed } from "../../engine/types";
+import { pickupDays } from "../../engine/slots";
+import { vancouverDay } from "../../engine/time";
+import { weighed, type How } from "../../engine/types";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
-import { HowChip, HowSheet, matchesFor, PickupLine, pickupText, TimedGood, usePickup } from "./Ways";
+import { HowChip, HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
@@ -66,6 +68,17 @@ export function DemoBanner() {
 
 /** Goods a shop's page needs before it offers its own search. */
 const SEARCH_FROM = 5;
+
+function shopChoices({ windows, shop, now }: ShopPage) {
+  const offers = Object.values(windows ?? {}).filter(entry => entry.shop === shop.slug);
+  const areas = [...new Set(offers.flatMap(entry => entry.areas))];
+  const methods: How[] = [];
+  if (areas.length) methods.push("pickup");
+  if (offers.some(entry => entry.delivery)) methods.push("delivery");
+  // No time plan accepts any day, but contributes no scheduled dates.
+  const free = new Set(offers.flatMap(entry => entry.times?.filter(slot => !slot.full).map(slot => vancouverDay(slot.at)) ?? []));
+  return { days: pickupDays(now).filter(day => free.has(day)), areas, methods };
+}
 
 /** Its goods as shelves: by the parts of its list, in its order; first its best sellers (src/engine/hot.ts) once there are a few to choose from, two or four so the rows are full. */
 function shelvesOf(tiles: Tile[]): { key: string; name: string; tiles: Tile[] }[] {
@@ -265,6 +278,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
 
   const { shop } = page;
   const available = matchesFor(page.windows, pickup.filter, page.now);
+  const choices = shopChoices(page);
   const offers = pickup.active ? page.offers.filter(one => available.offers.has(one.id)).map(one => ({ ...one, pickup: available.offers.get(one.id) })) : page.offers;
   const { look } = shop;
   // the cover's pictures come from the whole shop, whatever the filter (and are warmed on the way in: shopWindow)
@@ -312,7 +326,6 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       ? () => (
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
-            <PickupLine {...pickup} />
             {/* its own search, once there are a few to look through */}
             {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
@@ -320,6 +333,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
                 <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("shopFind")} placeholder={t("shopFind")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
               </label>
             )}
+            <PickupLine {...pickup} choices={choices} />
             {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
             {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
             {shelves.map((shelf) => (
@@ -459,6 +473,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
             }}
           />
         </div>
+        {/* Group buys and a shelf hidden by the remembered filter still need a way to clear it. */}
+        {(!store?.goods.length || !look.parts.includes("goods")) && <PickupLine {...pickup} choices={choices} />}
         {pickup.active && !store && !open.length && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">
@@ -494,8 +510,6 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         <Reach look={look} heading={null} />
       </section>
 
-      {/* Keep filters reachable for group buys and when the last matching shelf disappears. */}
-      {(!store?.goods.length || !look.parts.includes("goods")) && (pickup.active || open.length > 0) && <PickupLine {...pickup} />}
       {shown.length ? shown : <p class="hint center">{t("shopNoParts")}</p>}
 
       {/* what buyers say: the latest, and the way to the rest */}
@@ -562,6 +576,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         </div>
       )}
 
+      <PickupSheet {...pickup} choices={choices} />
       {howOpen && store && <HowSheet points={store.points} rules={store.rules} onClose={() => setHowOpen(false)} />}
       {reviewing && <ReviewsSheet slug={slug} shop={shop.name} first={page.reviews.latest} count={page.reviews.count} shots={page.reviews.shots ?? 0} onClose={() => setReviewing(false)} />}
 
