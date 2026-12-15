@@ -2,7 +2,7 @@ import { vancouverDay } from "../../src/engine/time.ts";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { as, DAY, offerOf, order, shopOnly, start, word } from "./help.ts";
+import { as, DAY, fits, offerOf, order, shopOnly, start, word } from "./help.ts";
 
 const rolls = [
   { name: "云朵卷", variant: "整盒", unit: "box", price: 1800 },
@@ -109,6 +109,14 @@ test("V06 · a failed issue thumbnail retries in place and still opens the large
   await thumb.click();
   await sheet.getByRole("button", { name: /照片.*重试/ }).click();
   await expect(sheet.locator(".look-photo")).toHaveAttribute("src", /^data:/);
+
+  // A merchant fetching the same private image uses the signed-in session, not the buyer's tail.
+  await page.addInitScript(token => localStorage.setItem("changle.session", token), SESSION.leader);
+  await page.route("**/issue/photos/*/s", route => route.abort(), { times: 1 });
+  await page.goto(`/tuan/my/t/${id}?issue=${code}`);
+  const issue = page.locator(`#order-${code} .issue`);
+  await issue.getByRole("button", { name: /照片.*重试/ }).press("Enter", { timeout: 5000 });
+  await expect(issue.locator(".review-photo img")).toHaveAttribute("src", /^data:/);
 });
 
 test("R03 · reduced motion changes the heart state without a beat", async ({ page, request }) => {
@@ -175,4 +183,39 @@ test("7 · below search, the shop offers only its two areas and scheduled days",
   await line.getByRole("button", { name: "任何一天" }).click();
   await expect(sheet.locator(".row-btn")).toHaveCount(3);
   await expect(sheet.getByRole("button", { name: "明天" })).toBeVisible();
+});
+
+test("7 · an open area sheet survives the goods section disappearing", async ({ page, request }) => {
+  const url = await shop(request, { points: [{ name: "松果巷", area: "burnaby" }, { name: "星光巷", area: "richmond" }] });
+  await page.goto(url);
+  await page.locator(".shop-part").getByRole("button", { name: "任何区域" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  // A filter change in another tab hides this shop's only shelf while the buyer is choosing.
+  await page.evaluate(() => {
+    const newValue = JSON.stringify({ area: "downtown" });
+    localStorage.setItem("tuan.pickup", newValue);
+    window.dispatchEvent(new StorageEvent("storage", { key: "tuan.pickup", newValue }));
+  });
+  await expect(page.locator(".good-cell")).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "列治文" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".good-cell")).toBeVisible();
+  await expect(page.locator(".shop-part .tab[aria-pressed=true]")).toContainText("列治文");
+});
+
+test("the demo stores scroll within their row, not the whole sell page", async ({ page, request }) => {
+  const { slug } = await shopOnly(request);
+  await page.route("**/tuan/api/home", async route => {
+    const home = await (await route.fetch()).json();
+    const sample = home.shops.find((one: { slug: string }) => one.slug === slug);
+    home.shops = ["松果小店", "星光小店"].map((name, i) => ({ ...sample, demo: true, name, slug: slug + i }));
+    await route.fulfill({ json: home });
+  });
+  await page.goto("/tuan/sell");
+  const row = page.locator(".stores-row");
+  await expect(row.locator(".store")).toHaveCount(2);
+  expect(await row.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  await fits(page, "two demo stores");
 });
