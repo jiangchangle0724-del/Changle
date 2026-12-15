@@ -94,7 +94,7 @@ import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOT
 import { merchantRoute } from "../engine/routes";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
-import { dollars, finalGoods, MILLI } from "../engine/money";
+import { dollars, finalGoods, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
@@ -293,8 +293,6 @@ const APPLICATIONS_LISTED = 30;
 const PHOTOS_PER_SHOP = 150;
 const PHOTOS_PER_DAY = 300;
 const PHOTOS_ALL = "photo:all";
-/** The most a weighed line may turn out to be: 999 lb. */
-const WEIGHT_MAX = 999 * MILLI;
 
 declare global {
   interface Env {
@@ -1819,8 +1817,10 @@ async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: Offe
     const weights = readWeights(input.lines, order);
     if (!weights) return "bad";
     const said = new Map(weights.map((w) => [w.itemId, w.actual]));
-    const goods = finalGoods(order.lines.map((line) => (said.has(line.itemId) ? { ...line, actual: said.get(line.itemId) ?? null } : line)));
-    ok = await weighOrder(db, order, weights, goods === null ? null : goods + order.fee, now, by);
+    const lines = order.lines.map((line) => (said.has(line.itemId) ? { ...line, actual: said.get(line.itemId) ?? null } : line));
+    const goods = finalGoods(lines);
+    const final = goods === null ? null : goods + order.fee;
+    ok = await weighOrder(db, order, weights, { lines, final }, now, by);
   } else {
     return "bad";
   }
@@ -1929,6 +1929,8 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
     }
     return json({ done: moved.size, passed: rows.length - moved.size, ...(changed.length ? { changed } : {}) } satisfies BulkMoved);
   }
+  // Clients continuing a selection ask for fresh checks. Older clients expect counts only.
+  const confirmed: CheckedPayment[] | undefined = input.do === "confirm" && Array.isArray(input.rows) ? [] : undefined;
   const move = { do: input.do, on: true };
   /** Already as the move would leave it. */
   const already = (order: Order) => (move.do === "confirm" ? order.status === "confirmed" : order.pickedAt !== null);
@@ -1939,16 +1941,19 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
     // (once more, from what it is now, when it changed while this was on its way)
     for (let tries = 0; tries < 2; tries++) {
       const order = await orderByCode(db, code);
-      if (!order || order.offerId !== offerId || order.status === "cancelled" || already(order)) break;
-      const got = await applyMove(env, ctx, book, order, move, now, nameOf(who));
+      if (!order || order.offerId !== offerId || order.status === "cancelled") break;
+      const skip = already(order);
+      const got = skip ? order : await applyMove(env, ctx, book, order, move, now, nameOf(who));
       if (got === null) continue;
-      moved = typeof got !== "string";
+      if (typeof got === "string") break;
+      if (got.status === "confirmed") confirmed?.push({ code, expectedRev: got.rev, expectedDue: dueOf(got) });
+      moved = !skip;
       break;
     }
     if (moved) done++;
     else passed++;
   }
-  return json({ done, passed } satisfies BulkMoved);
+  return json({ done, passed, confirmed } satisfies BulkMoved & { confirmed?: CheckedPayment[] });
 }
 
 // ---------- asking to open a shop ----------

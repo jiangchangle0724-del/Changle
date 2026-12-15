@@ -827,6 +827,60 @@ describe("the tool's home", () => {
   });
 });
 
+describe("T52 merchant orders", () => {
+  const leader = { session: SESSION.leader };
+
+  it("O01 returns payment checks for both newly and previously confirmed orders", async () => {
+    const at = await start();
+    const codes = [];
+    for (const phone of ["6045550111", "6045550112"]) codes.push((await place(at, [["东北珍珠米", 1000]], { phone })).data.order.code);
+    await move(codes[1], { do: "confirm" });
+    const rows = await Promise.all(codes.map(snapshot));
+    const answer = await post(`/my/offers/${at.id}/orders`, { do: "confirm", codes, rows }, leader);
+    expect(answer.data).toEqual({ done: 1, passed: 1, confirmed: await Promise.all(codes.map(snapshot)) });
+  });
+
+  it("O02 keeps ordered names and variants per item and pickup point", async () => {
+    const at = await start({ items: [{ name: "饭团", variant: "海苔", price: 800, unit: "each" }] });
+    const itemId = at.item("饭团");
+    const buy = async (point: string, phone: string) => {
+      const sent = await place(at, [["饭团", 1000]], { pickupId: at.point(point), phone });
+      expect(sent.status).toBe(201);
+    };
+    const edit = async (name: string, variant: string) => {
+      const path = `/my/offers/${at.id}/doc`;
+      const { offer, items, points, rules } = (await get<MyOfferDoc>(path, leader)).data;
+      expect(said(await post(path, { ...offer, items: [{ ...items[0], name, variant }], points, rules }, leader))).toBe("ok");
+    };
+    await buy("温哥华西区", "6045550111");
+    await edit("饭团", "香菇");
+    await buy("温哥华西区", "6045550112");
+    await buy("大学区", "6045550113");
+    await edit("米饼", "香菇");
+    await buy("大学区", "6045550114");
+    const { summary } = await sheets(at);
+    expect(summary.items).toMatchObject([
+      { itemId, name: "饭团 · 海苔", qty: 1000, orders: 1, amount: 800 },
+      { itemId, name: "饭团 · 香菇", qty: 2000, orders: 2, amount: 1600 },
+      { itemId, name: "米饼 · 香菇", qty: 1000, orders: 1, amount: 800 },
+    ]);
+    expect(summary.places[0].items).toMatchObject([{ name: "饭团 · 海苔", qty: 1000 }, { name: "饭团 · 香菇", qty: 1000 }]);
+    expect(summary.total).toBe(3200);
+  });
+
+  it("O05 checks partial estimates at the same amount as the lines and invalidates a stale paid mark", async () => {
+    const at = await start({ items: [{ name: "柠檬", unit: "g", price: 300 }, { name: "西瓜", unit: "kg", price: 1000 }] });
+    const { code } = (await place(at, [["柠檬", 1000], ["西瓜", 1000]])).data.order;
+    const weigh = (name: string, actual: number) => move(code, { do: "weigh", lines: [{ itemId: at.item(name), actual }] });
+    expect(said(await weigh("柠檬", 2000))).toBe("ok");
+    expect((await sheets(at)).summary).toMatchObject({ goods: 1300, total: 1600, unweighed: 1 });
+    expect((await move(code, { do: "paid", on: true, expectedDue: 1300 })).data.changed).toMatchObject({ due: 1600 });
+    expect((await move(code, { do: "paid", on: true, expectedDue: 1600 })).data.order.paidAt).not.toBeNull();
+    expect((await weigh("柠檬", 2500)).data.order).toMatchObject({ final: null, paidAt: null, amountChanged: true });
+    expect((await weigh("西瓜", 3000)).data.order.final).toBe(3750);
+  });
+});
+
 describe("changing a group buy", () => {
   const docOf = async (at: Started, session: string = SESSION.leader) => get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session });
   const save = (at: Started, doc: unknown, session: string = SESSION.leader) => post<MyOfferDoc & ApiError>(`/my/offers/${at.id}/doc`, doc, { session });

@@ -4,7 +4,7 @@
 // counts as having been told of its new orders (the server stops the mail for them).
 import type { JSX } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { AmountChange, BulkMove, OfferMove, OrderMove } from "../../api";
+import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
@@ -15,7 +15,7 @@ import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issu
 import { can, sheetOrder, type MerchantOrder } from "../../engine/helpers";
 import { hereFirst, waitingHere } from "../../engine/here";
 import type { Step } from "../../engine/timeline";
-import { lineAmount, MILLI } from "../../engine/money";
+import { lineAmount, WEIGHT_MAX } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey } from "../../engine/phone";
@@ -45,6 +45,8 @@ type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
 /** Where an order goes, as "pickup:<point>" or "delivery:<area>": what the place filter chooses by. */
 const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup" ? order.pickupId : order.ruleId}`;
 
+const paymentCheck = (order: Order): CheckedPayment => ({ code: order.code, expectedRev: order.rev, expectedDue: dueOf(order) });
+
 export function MyOfferView({ offerId }: { offerId: string }) {
   useLang();
   const { page: response, setPage, trouble, error, loading, load } = useMerchant(`/my/offers/${offerId}`, () => getMyOffer(offerId));
@@ -56,6 +58,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [tab, setTab] = useState<Tab>("orders");
   const [filter, setFilter] = useState<Filter>(page?.offer.kind === "store" ? "unpicked" : "all");
   const [place, setPlace] = useState("");
+  useEffect(() => {
+    if (place && page && !page.summary.places.some((one) => `${one.how}:${one.id}` === place)) setPlace("");
+  }, [page, place]);
   // 预约时间: the orders under the times they booked (the first time there are some), or in the order they came
   const [byTime, setByTime] = useState<boolean | null>(null);
   // what's typed in the search: a name, a phone's digits, an order's code
@@ -95,10 +100,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
   // 订单批量操作: picking orders to move together, and those picked
   const [choosing, setChoosing] = useState(false);
-  const [continued, setContinued] = useState<ReadonlyMap<string, Order> | null>(null);
+  const [continued, setContinued] = useState<ReadonlyMap<string, CheckedPayment> | null>(null);
   const [retry, setRetry] = useState<BulkMove | null>(null);
   // Freeze each checked order through background refreshes and retries.
-  const [chosen, setChosen] = useState<ReadonlyMap<string, Order>>(() => new Map());
+  const [chosen, setChosen] = useState<ReadonlyMap<string, CheckedPayment>>(() => new Map());
   const [conflicts, setConflicts] = useState(new Map<string, string>());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
@@ -242,16 +247,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     for (let at = 0; at < codes.length; at += limit) {
       const batch = codes.slice(at, at + limit);
       try {
-        const rows = move === "paid" ? batch.map(code => {
-          const order = chosen.get(code)!;
-          return { code, expectedRev: order.rev, expectedDue: dueOf(order) };
-        }) : undefined;
-        const got = await moveOrders(offerId, move, batch, rows);
-        if (move === "confirm" && got.done === batch.length) {
-          // Continue with our own confirmation only. Any other edit still fails the payment check.
-          for (const code of batch) {
-            const before = chosen.get(code)!;
-            if (before.status === "new") next.set(code, { ...before, status: "confirmed", rev: before.rev + 1 });
+        const rows = move === "picked" ? undefined : batch.map(code => chosen.get(code)!);
+        const got: BulkMoved & { confirmed?: CheckedPayment[] } = await moveOrders(offerId, move, batch, rows);
+        if (move === "confirm") {
+          // Keep the original check on a changed amount so payment still requires review.
+          for (const row of got.confirmed ?? []) {
+            if (chosen.get(row.code)?.expectedDue === row.expectedDue) next.set(row.code, row);
           }
         }
         if (move === "paid") {
@@ -360,7 +361,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onIssue={cancel ? () => setAnswering(order.code) : undefined}
       onSteps={() => setTimeline(order.code)}
       brought={brought.get(order.code) ?? 0}
-      notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
+      notice={order.how === "delivery" && order.pickedAt !== null && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       handle={handle}
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
@@ -381,7 +382,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               set: (on) =>
                 setChosen((had) => {
                   const next = new Map(had);
-                  if (on) next.set(order.code, order);
+                  if (on) next.set(order.code, paymentCheck(order));
                   else next.delete(order.code);
                   return next;
                 }),
@@ -392,8 +393,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   );
   // items whose last case the orders haven't filled
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
+  const query = find.normalize("NFKC").trim();
   const passes = (order: Order): boolean =>
-    (orderFound(find, order) || find.trim() === `#${order.seq}` || find.trim() === String(order.seq)) &&
+    (query.startsWith("#") ? query === `#${order.seq}` : query === String(order.seq) || orderFound(query, order)) &&
     (filter === "issue"
       ? page.issues[order.code]?.closed === false
       : filter === "cancelled"
@@ -552,7 +554,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </ArrivedNote>
       )}
 
-      <dl class="stats">
+      <dl class="stats" data-many={summary.orders >= 10 ? "" : undefined}>
         <div>
           <dt>{t("statOrders")}</dt>
           <dd>{summary.orders}</dd>
@@ -622,7 +624,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 <>
                   <button type="button" class="link-btn" disabled={busy !== null} onClick={() => {
                     setRetry(null);
-                    setChosen(chosen.size ? new Map() : new Map(listed.filter((one) => one.status !== "cancelled").map((one) => [one.code, one])));
+                    setChosen(chosen.size ? new Map() : new Map(listed.filter((one) => one.status !== "cancelled").map((one) => [one.code, paymentCheck(one)])));
                   }}>
                     {t(chosen.size ? "bulkNone" : "bulkAll")}
                   </button>
@@ -723,7 +725,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               </thead>
               <tbody>
                 {sheet.summary.items.map((item) => (
-                  <tr key={item.itemId}>
+                  <tr key={`${item.itemId}:${item.name}`}>
                     <th scope="row">{item.name}</th>
                     <td>
                       {amountOf(item.unit, item.qty)}
@@ -781,7 +783,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 </div>
                 <ul class="sum-lines">
                   {one.items.map((item) => (
-                    <li key={item.itemId}>
+                    <li key={`${item.itemId}:${item.name}`}>
                       <span>{item.name}</span>
                       <span>{amountOf(item.unit, item.qty)}</span>
                     </li>
@@ -810,6 +812,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       <p class="foot">{t("footMoney")}</p>
 
+      {/* Render pickup below the sheets opened by its order cards. */}
+      {handle && picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
       {handle && weighingOrder && (
         <Weigh
           order={weighingOrder}
@@ -911,7 +915,6 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
       {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: offerParts(page, link) }} onClose={() => setXhs(false)} />}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
-      {handle && picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
       {/* 订单批量操作: how many picked, and what to do with them together */}
       {tab === "orders" && bulk && chosen.size > 0 && (
         <div class="dock bulk-dock">
@@ -955,9 +958,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           const opened = page.orders.find((order) => order.code === code);
           if (opened?.hereAt && !opened.hereSeen) void moveOrder(opened.code, { do: "seen", here: opened.hereAt }).catch(() => {});
           setToast(null);
+          setTab("orders");
           // (the list as it is may not show it: then all of it)
           if (code && !listed.some((order) => order.code === code)) {
-            setTab("orders");
             setFilter("all");
             setFind("");
             setPlace("");
@@ -1546,6 +1549,8 @@ function Track({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
 }
 
 function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; onSave: (lines: { itemId: string; actual: number | null }[]) => void; onClose: () => void }) {
+  useLang();
+  const gramsError = t("weighBadGrams", { max: quantity("g", WEIGHT_MAX) });
   const lines = order.lines.filter((line) => weighed(line.unit));
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((line) => [line.itemId, line.actual === null ? "" : quantity(line.unit, line.actual)])));
   /** thousandths of the price unit, null for empty, NaN for something that isn't a weight */
@@ -1555,7 +1560,7 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
     const valid = unit === "g" ? /^\d{1,5}(\.\d?)?$/ : /^\d{1,3}(\.\d{0,3})?$/;
     if (!weighed(unit) || !valid.test(tidy)) return NaN;
     const qty = weightOf(unit, Number(tidy));
-    return qty > 999 * MILLI ? NaN : qty;
+    return qty > WEIGHT_MAX ? NaN : qty;
   };
   const weights = lines.map((line) => ({ itemId: line.itemId, actual: read(line.unit, typed[line.itemId] ?? "") }));
   const bad = weights.some((weight) => Number.isNaN(weight.actual));
@@ -1578,8 +1583,8 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
               {line.name} · {t("weighOrdered", { w: amountOf(line.unit, line.qty) })}
             </span>
             <span class="hint">{t("weighHint", { unit: line.unit })}</span>
-            <input type="text" name={`w-${line.itemId}`} inputMode="decimal" maxLength={7} autocomplete="off" placeholder={line.unit} value={typed[line.itemId] ?? ""} aria-invalid={wrong ? "true" : undefined} onInput={(event) => setTyped({ ...typed, [line.itemId]: event.currentTarget.value })} />
-            {wrong ? <span class="problem">{t("weighBad")}</span> : actual !== null && <span class="hint">{money(lineAmount(line.price, actual))}</span>}
+            <input type="text" name={`w-${line.itemId}`} inputMode="decimal" maxLength={line.unit === "g" ? undefined : 7} autocomplete="off" placeholder={line.unit} value={typed[line.itemId] ?? ""} aria-invalid={wrong ? "true" : undefined} onInput={(event) => setTyped({ ...typed, [line.itemId]: event.currentTarget.value })} />
+            {wrong ? <span class="problem">{line.unit === "g" ? gramsError : t("weighBad")}</span> : actual !== null && <span class="hint">{money(lineAmount(line.price, actual))}</span>}
           </label>
         );
       })}

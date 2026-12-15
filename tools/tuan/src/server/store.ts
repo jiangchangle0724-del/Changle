@@ -1041,7 +1041,10 @@ export async function markPayments(db: D1Database, shopId: string, offerId: stri
     ), checked AS MATERIALIZED (
       SELECT w.code, w.payment, o.code IS NOT NULL AS ok FROM wanted w
       LEFT JOIN orders o ON o.code = w.code AND o.status != 'cancelled' AND o.rev = w.rev
-        AND MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) = w.due
+        AND MAX(0, COALESCE(o.final, o.fee + (
+          SELECT SUM((l.price * COALESCE(l.actual, l.qty) + 500) / 1000)
+          FROM order_items l WHERE l.order_code = o.code
+        )) - o.off - o.refunded) = w.due
         AND (o.paid_at IS NULL) = ?2
         AND ((?3 IS NULL AND o.final IS NOT NULL) OR o.offer_id = ?3)
         AND o.offer_id IN (SELECT id FROM offers WHERE shop_id = ?4)
@@ -1079,8 +1082,8 @@ export async function markHere(db: D1Database, code: string, note: string, now: 
 }
 
 /** What the scale said for some of an order's lines, and what the order comes to now (null while something still waits). False when the order changed in the meantime. */
-export async function weighOrder(db: D1Database, order: Order, weights: { itemId: string; actual: number | null }[], final: number | null, now: number, by: string): Promise<boolean> {
-  const changed = order.paidAt !== null && dueOf(order) !== dueOf({ ...order, final });
+export async function weighOrder(db: D1Database, order: Order, weights: { itemId: string; actual: number | null }[], next: Pick<Order, "lines" | "final">, now: number, by: string): Promise<boolean> {
+  const changed = order.paidAt !== null && dueOf(order) !== dueOf({ ...order, ...next });
   const done = await db.batch([
     db.prepare(`INSERT INTO order_steps (order_code, at, kind, who, name, note)
       SELECT ?1, ?3, 'unpaid', 'shop', ?4, 'weighed' WHERE ?5 AND ${AS_READ}`)
@@ -1091,7 +1094,7 @@ export async function weighOrder(db: D1Database, order: Order, weights: { itemId
          WHERE order_code = ?1 AND item_id IN (SELECT json_extract(j.value, '$.itemId') FROM json_each(?3) AS j) AND ${AS_READ}`,
       )
       .bind(order.code, order.rev, JSON.stringify(weights)),
-    db.prepare("UPDATE orders SET final = ?3, paid_at = CASE WHEN ?5 THEN NULL ELSE paid_at END, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, final, now, changed ? 1 : 0),
+    db.prepare("UPDATE orders SET final = ?3, paid_at = CASE WHEN ?5 THEN NULL ELSE paid_at END, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, next.final, now, changed ? 1 : 0),
   ]);
   return done[2].meta.changes === 1;
 }
