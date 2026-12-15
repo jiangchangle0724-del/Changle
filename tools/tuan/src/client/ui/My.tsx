@@ -812,7 +812,7 @@ export function My() {
 
       {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <Skeleton />}
 
-      {home?.applications && home.applications.length > 0 && <Review applications={home.applications} onChange={() => void load()} />}
+      {home?.applications && home.applications.length > 0 && <Review applications={home.applications} loading={loading} onChange={() => void load()} />}
       {home?.me.owner && !shops.length && <p class="hint">{t("noShops", { email: home.me.email })}</p>}
       {home && mayApply(home) && <ApplyIntro />}
       {/* several shops: one at a time, each with what waits to be confirmed in it (and ringed when new orders came to it) */}
