@@ -5448,12 +5448,27 @@ html[data-arriving]::view-transition {
 ::view-transition-old(root) {
   animation: fade-out var(--dur-exit) var(--ease-out) both;
 }
+/* From one page load to the next (into or out of the merchant's pages): the new page fades in over the old,
+   which holds still underneath, so nothing between them ever shows through. */
+html:not([data-flip])::view-transition-old(root) {
+  animation: none;
+}
+html:not([data-flip])::view-transition-old(root),
+html:not([data-flip])::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
 html[data-arriving] {
   view-transition-name: none;
 }
-html[data-arriving] #app,
+/* A crossfade never dips through the paper: the page arriving is already whole and opaque underneath,
+   and only the snapshot of the one leaving fades away over it. */
 ::view-transition-new(root) {
   animation: fade var(--dur-enter) var(--ease-out) both;
+}
+/* A tapped link whose page is still on its way stays pressed, as a row does on iPhone while it loads. */
+a[aria-busy="true"] {
+  opacity: 0.6;
+  transition: opacity var(--dur-exit) var(--ease-out);
 }
 /* Only a tab-to-tab move has a bar on both screens, including a reduced-motion fade. */
 html[data-tabs] .tabbar {

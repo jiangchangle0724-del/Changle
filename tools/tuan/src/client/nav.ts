@@ -2,6 +2,7 @@ import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
 import { getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
+import { kept } from "./kept";
 
 const merchant = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
 export const address = () => location.pathname + location.search;
@@ -9,9 +10,11 @@ export const address = () => location.pathname + location.search;
 // The home, order list and editor consume one-shot query parameters after mounting.
 // Their sheet and wizard steps then share this cleaned address.
 let shown = "";
+// what's on screen: a move waiting for its page leaves the last one drawn
+let drawn = "";
 export function replaceAddress(url: string | URL) {
   history.replaceState(history.state, "", url);
-  shown = address();
+  shown = drawn = address();
 }
 
 export function partsOf(path: string) {
@@ -40,6 +43,28 @@ async function warmMerchant(url: URL) {
   if (sub === "pay") return getMyPayments(id);
   return url.searchParams.get("helpers") === "1" ? getHelpers(id) : getMyShop(id);
 }
+
+/** How long the page on screen waits for the next one's answer before showing its placeholder. */
+const WAIT = 500;
+
+/** The merchant's reads behind an address (as warmMerchant asks for them). */
+function merchantReads(url: URL): string[] {
+  const [, kind, id, sub] = partsOf(url.pathname);
+  if (kind === "new") {
+    const from = url.searchParams.get("from");
+    return from && OFFER_RE.test(from) ? ["/my", `/my/offers/${from}/doc`] : ["/my"];
+  }
+  if (!kind || kind === "apply" || (kind === "owner" && id === "weekly")) return ["/my"];
+  if (kind === "owner" && id === "growth") return ["/owner/growth?by=week"];
+  if (kind === "t" && OFFER_RE.test(id)) return [sub === "edit" ? `/my/offers/${id}/doc` : `/my/offers/${id}`];
+  if (kind !== "s" || !SLUG_RE.test(id)) return [];
+  if (sub === "customers") return [`/my/shops/${id}/customers`];
+  if (sub === "report") return [`/my/shops/${id}/report?by=week`];
+  if (sub === "pay") return [`/my/shops/${id}/payments`];
+  return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
+}
+/** A merchant page draws whole at once from what this phone kept of it. */
+const merchantDrawable = (url: URL) => !session() || merchantReads(url).every((path) => kept(path) !== null);
 
 type Turn = ReturnType<typeof turnOf>;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -96,56 +121,64 @@ function inSight(el: HTMLElement) {
   return rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
 }
 
-export function navigate(show: (path: string) => void, inApp = merchant, warm: (url: URL) => Promise<unknown> = warmMerchant) {
+export function navigate(
+  show: (path: string) => void,
+  inApp = merchant,
+  warm: (url: URL) => Promise<unknown> = warmMerchant,
+  drawable: (url: URL) => boolean = merchantDrawable,
+) {
   const buyer = inApp !== merchant;
-  shown = address();
+  shown = drawn = address();
   let step = 0;
   let stopWaiting: (() => void) | undefined;
+  let busy: HTMLAnchorElement | undefined;
+  const idle = () => {
+    busy?.removeAttribute("aria-busy");
+    busy = undefined;
+  };
   const root = document.documentElement;
   if (!buyer) root.dataset.merchant = "";
   const previous = history.scrollRestoration;
   history.scrollRestoration = "manual";
 
-  function move(back: boolean, y: number, uaDidIt = false, tile?: HTMLElement | null) {
-    const from = shown;
+  function move(back: boolean, y: number, uaDidIt = false, tile?: HTMLElement | null, link?: HTMLAnchorElement) {
     const path = shown = address();
     const hash = location.hash;
     const saved = history.state;
-    const turn = buyer ? turnOf(from, path, { back, uaDidIt, reduced: reduced() })
-      : reduced() ? "none" : back ? "pop" : "push";
     const id = ++step;
     stopWaiting?.();
-    const grow = turn === "push" && tile && inSight(tile);
-    const shrink = turn === "pop" && saved?.tile === from.split("?")[0]
-      ? document.querySelector<HTMLElement>(".page-good .detail-media") : null;
-    const picture = grow ? tile : shrink && inSight(shrink) ? shrink : null;
-    async function draw() {
+    idle();
+    // Back before the page was drawn: the one on screen is the one wanted.
+    if (path === drawn) return;
+    const url = new URL(location.href);
+    // The page underneath stays, live, until the next one's answer is in (it's usually on its way since
+    // pointer down), so what slides in is the page and never its placeholder. A view transition is only
+    // started once there's nothing left to wait for: WebKit paints the page while its update runs.
+    const ready = back || uaDidIt || drawable(url) ? null : Promise.race([warm(url).catch(() => {}), new Promise((done) => setTimeout(done, WAIT))]);
+    if (ready && link) {
+      busy = link;
+      link.setAttribute("aria-busy", "true");
+    }
+    void (ready ?? Promise.resolve()).then(() => {
       if (step !== id) return;
-      if (buyer) root.dataset.buyerMoved = "";
-      show(path + (buyer ? hash : ""));
-      await Promise.resolve();
-      if (step !== id) return;
-      // Hold the old picture until the title or placeholder arrives. If data is
-      // slower, focus the eventual title without disturbing the reader's scroll.
-      await new Promise<void>((done) => {
-        const observer = new MutationObserver(focus);
-        // A buyer push shares one deadline between the read and the first
-        // picture. Keep looking for a late title for focus, as before.
-        let waitForPicture = buyer && turn === "push";
-        const timer = setTimeout(() => {
-          waitForPicture = false;
-          done();
-          if (buyer && turn === "push" && focused) focus();
-        }, 180);
-        const stop = () => {
-          observer.disconnect();
-          stopWaiting = undefined;
-          clearTimeout(timer);
-          done();
-        };
-        stopWaiting = stop;
+      idle();
+      const from = drawn;
+      const turn = buyer ? turnOf(from, path, { back, uaDidIt, reduced: reduced() })
+        : reduced() ? "none" : back ? "pop" : "push";
+      const grow = turn === "push" && tile && inSight(tile);
+      const shrink = turn === "pop" && saved?.tile === from.split("?")[0]
+        ? document.querySelector<HTMLElement>(".page-good .detail-media") : null;
+      const picture = grow ? tile : shrink && inSight(shrink) ? shrink : null;
+      async function draw() {
+        if (step !== id) return;
+        drawn = path;
+        if (buyer) root.dataset.buyerMoved = "";
+        show(path + (buyer ? hash : ""));
+        // Preact draws in a microtask: let it (and what its first layout effects set) finish, in this task.
+        for (let i = 0; i < 4; i++) await Promise.resolve();
+        if (step !== id) return;
         let focused = false;
-        function focus() {
+        const place = () => {
           const title = document.querySelector("h1");
           if (title && !focused) {
             title.tabIndex = -1;
@@ -157,32 +190,34 @@ export function navigate(show: (path: string) => void, inApp = merchant, warm: (
             for (const row of rows()) row.scrollLeft = saved.rows[row.dataset.scrollRow!] ?? 0;
           }
           if (buyer && hash && !y) document.getElementById(hash.slice(1))?.scrollIntoView();
-          // Give a fast in-flight read the same short grace period as the merchant
-          // skeleton. At the deadline the buyer's page already has its shapes.
-          if (title && waitForPicture) {
-            const first = document.querySelector(".cover img, .detail-media img");
-            if (first && !first.hasAttribute("data-in")) return;
-          }
-          if (title) done();
-          if (buyer && !title && document.querySelector(".empty")) stop();
-          if (title && (scrollY >= y - 1 || !document.querySelector("[data-waiting]"))) stop();
+          return title && (scrollY >= y - 1 || !document.querySelector("[data-waiting]"));
+        };
+        if (!place()) {
+          // A page still coming (slow network): give it its title and scroll when they arrive.
+          const observer = new MutationObserver(() => {
+            if (step !== id || place()) stop();
+          });
+          const stop = () => {
+            observer.disconnect();
+            clearTimeout(timer);
+            stopWaiting = undefined;
+          };
+          const timer = setTimeout(stop, 10_000);
+          stopWaiting = stop;
+          observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
         }
-        observer.observe(document.getElementById("app")!, {
-          childList: true, subtree: true, ...(waitForPicture && { attributeFilter: ["data-in"] }),
-        });
-        focus();
-      });
-      if (step !== id || !picture || !running) return;
-      const target = grow ? document.querySelector<HTMLElement>(".detail-slide:first-child .picture-small")
-        ?? document.querySelector<HTMLElement>(".page-good .detail-media, .ghost-cover")
-        : Array.from(document.querySelectorAll<HTMLElement>("a.good .good-pic")).find(el =>
-            el.closest("a")?.pathname === saved.tile && inSight(el));
-      if (!target) return;
-      target.style.viewTransitionName = "good-pic";
-      const clear = () => { target.style.viewTransitionName = ""; };
-      void running.finished.then(clear, clear);
-    }
-    flip(turn, draw, buyer && isTab(from) && isTab(path), picture);
+        if (!picture || !running) return;
+        const target = grow ? document.querySelector<HTMLElement>(".detail-slide:first-child .picture-small")
+          ?? document.querySelector<HTMLElement>(".page-good .detail-media, .ghost-cover")
+          : Array.from(document.querySelectorAll<HTMLElement>("a.good .good-pic")).find(el =>
+              el.closest("a")?.pathname === saved.tile && inSight(el));
+        if (!target) return;
+        target.style.viewTransitionName = "good-pic";
+        const clear = () => { target.style.viewTransitionName = ""; };
+        void running.finished.then(clear, clear);
+      }
+      flip(turn, draw, buyer && isTab(from) && isTab(path), picture);
+    });
   }
 
   function target(e: MouseEvent) {
@@ -210,7 +245,8 @@ export function navigate(show: (path: string) => void, inApp = merchant, warm: (
       return;
     }
     const tile = buyer && link ? link.closest(".good-cell")?.querySelector<HTMLElement>(".good-pic") : null;
-    if (replace) {
+    // (a tap while the last move still waits for its page takes that move's place in history)
+    if (replace || shown !== drawn) {
       history.replaceState({ previous: history.state?.previous }, "", url);
     } else {
       const state = { ...history.state, y: scrollY };
@@ -221,7 +257,7 @@ export function navigate(show: (path: string) => void, inApp = merchant, warm: (
       history.replaceState(state, "");
       history.pushState(buyer ? { previous: address() } : null, "", url);
     }
-    move(back, 0, false, tile);
+    move(back, 0, false, tile, link);
   }
   if (buyer) visit = open;
   function click(e: MouseEvent) {
@@ -243,6 +279,7 @@ export function navigate(show: (path: string) => void, inApp = merchant, warm: (
   return () => {
     step++;
     stopWaiting?.();
+    idle();
     visit = undefined;
     running?.skipTransition();
     delete root.dataset.flip;

@@ -60,6 +60,13 @@ export function warmHome(search: URLSearchParams) {
   return Promise.all([getHome.warm(...args), !args.length && forYou && getForYou.warm(forYou), q && searchGoods.warm(q, ...args)]);
 }
 
+/** Home can be drawn whole at once: its answer (and the search's) is already on this phone. */
+export function homeKept(search: URLSearchParams) {
+  const q = search.get("q")?.normalize("NFKC").trim().toLowerCase();
+  const args = pickupArgs(pickupHere());
+  return !!getHome.kept(...args) && (!q || !!searchGoods.kept(q, ...args));
+}
+
 export function Home({ search }: { search: URLSearchParams }) {
   useLang();
   useTitle(t("homeTitle"));
