@@ -15,6 +15,7 @@ import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPa
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
+import { LINES_MAX } from "../engine/order";
 import { QTY_MAX } from "../engine/money";
 import { OFFER_RE } from "../engine/ids";
 import { SOURCES, type How, type ShopKind, type Source, type Unit } from "../engine/types";
@@ -272,7 +273,19 @@ export function allCarts(): { offerId: string; cart: Cart }[] {
     .map((name) => ({ offerId: name.slice("tuan.cart.".length), cart: readJson<Cart>(name, {}) }))
     .filter(({ offerId, cart }) => OFFER_RE.test(offerId) && Object.values(cart).some((qty) => typeof qty === "number" && qty > 0));
 }
-export const saveCart = (offerId: string, cart: Cart): void => write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+export function saveCart(offerId: string, cart: Cart): void {
+  if (Object.keys(cart).length <= LINES_MAX) write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+}
+
+/** The buyer may have gone back and added more while the order was on its way. */
+export function removeOrdered(offerId: string, lines: OrderPage["order"]["lines"]): void {
+  const cart = savedCart(offerId);
+  for (const { itemId, qty } of lines) {
+    if (cart[itemId] > qty) cart[itemId] -= qty;
+    else delete cart[itemId];
+  }
+  saveCart(offerId, cart);
+}
 
 /** What was last typed at checkout, to save typing it again. */
 export interface Me {

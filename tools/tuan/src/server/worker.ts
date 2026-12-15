@@ -307,7 +307,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
-  bad: 400, payemail: 400, vouch: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
+  bad: 400, payemail: 400, vouch: 400, name: 400, phone: 400, lines: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
   title: 400, closes: 400, opens: 400, email: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
@@ -837,6 +837,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   if (initial?.shop.demo) return refuse("demo");
   // Up to 60 named lines and their discounts. Keep the original limit on the rest.
   const input = await body(req, ORDER_BODY_MAX * 6);
+  if (Array.isArray(input?.lines) && input.lines.length > LINES_MAX) return refuse("lines");
   if (input && JSON.stringify({ ...input, quote: undefined }).length > ORDER_BODY_MAX) return refuse("bad");
   if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
   const net = await networkOf(req);
@@ -1327,6 +1328,7 @@ async function answerOne(req: Request, db: D1Database, who: Who, code: string, n
 async function changeOrder(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
   // Up to 60 named lines and their discounts. Keep the original limit on the rest.
   const input = await body(req, ORDER_BODY_MAX * 6);
+  if (Array.isArray(input?.lines) && input.lines.length > LINES_MAX) return refuse("lines");
   if (input && JSON.stringify({ ...input, quote: undefined }).length > ORDER_BODY_MAX) return refuse("bad");
   if (!input) return refuse("bad");
   const found = await findMine(req, db, code, now);

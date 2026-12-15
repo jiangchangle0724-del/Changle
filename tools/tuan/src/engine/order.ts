@@ -4,13 +4,13 @@ import { vancouverDay, vancouverTime } from "./time";
 import { slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
-import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
+import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal, type SpendDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
 import { cleanLine, cleanLines } from "./text";
-import { fullName, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
+import { fullName, weighed, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
 
 export const NAME_MAX = 30;
 export const WECHAT_MAX = 40;
@@ -40,6 +40,23 @@ export interface PricedLine {
   unit: Unit;
   price: number;
   qty: number;
+}
+
+/** The displayed cart uses current unit prices. Only checkout can add a code and a delivery fee. */
+export function priceCart<T extends Pick<Item, "id" | "name" | "variant" | "unit" | "price" | "multi">>(
+  items: readonly T[], cart: Readonly<Record<string, number>>, deals: readonly SpendDeal[],
+) {
+  const lines = items.filter(item => cart[item.id] > 0).map(item => ({
+    item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]),
+  }));
+  const goods = lines.reduce((sum, line) => sum + line.amount, 0);
+  const multi = multiFor(lines.map(({ item }) => ({ ...item, name: fullName(item) })), id => cart[id]);
+  const left = goods - centsOf(multi);
+  const discounts = (code: CodeDeal | null) => [...multi, ...dealsFor(deals, left, code).applied];
+  const total = goods - centsOf(discounts(null));
+  const pieces = piecesOf(lines.map(({ item, qty }) => ({ unit: item.unit, qty })));
+  const estimate = lines.some(({ item }) => weighed(item.unit));
+  return { lines, goods, left, total, pieces, estimate, discounts };
 }
 
 /** An order ready to keep. */
@@ -100,6 +117,7 @@ export type RefusalCode =
   | "closed" // the group buy isn't taking orders
   | "name"
   | "phone"
+  | "lines" // too many lines in the submitted order
   | "empty" // nothing in it
   | "item" // something that isn't in this group buy
   | "qty" // an amount that can't be ordered
