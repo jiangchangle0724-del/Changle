@@ -1001,10 +1001,12 @@ a.shop-name {
 .search-icon {
   flex-shrink: 0;
 }
+/* (a row that stays where it is: no sticky strip's own backing, so a shop's page shows its tint behind it) */
 .home-kinds {
   position: static;
   padding-top: 0;
   padding-bottom: 0;
+  background: none;
 }
 .home-block {
   display: flex;
