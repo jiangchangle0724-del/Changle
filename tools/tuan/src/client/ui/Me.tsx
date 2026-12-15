@@ -5,12 +5,11 @@
 // stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
-import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, OfferPage, ShopNews, StampView } from "../../api";
+import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, StampView } from "../../api";
 import { BASE } from "../../base";
-import { lineAmount, MILLI } from "../../engine/money";
-import { centsOf, multiFor } from "../../engine/multi";
-import { fullName, weighed } from "../../engine/types";
-import { allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
+import { priceCart } from "../../engine/order";
+import { fullName } from "../../engine/types";
+import { ApiFail, allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
 import { GiftTicket, MyCoupon } from "./Deals";
 import { dayText, slotWords, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
@@ -392,22 +391,33 @@ export function Me() {
 }
 
 /** One cart as its card shows it: from its group buy's page, what it holds and comes to. */
-function CartCard({ offerId, cart, page, onEmpty }: { offerId: string; cart: Cart; page: OfferPage | "gone" | undefined; onEmpty: () => void }) {
-  if (page === undefined) return <li class="deal-ghost" aria-hidden="true" />;
-  if (page === "gone") {
+function CartCard({ offerId, cart, onEmpty }: { offerId: string; cart: Cart; onEmpty: () => void }) {
+  const [page, setPage] = useState(() => getOffer.kept(offerId));
+  const [problem, setProblem] = useState<"cartsGone" | "netDown" | "failed" | null>(null);
+  const load = () => {
+    setProblem(null);
+    getOffer(offerId).then(setPage, error => {
+      const code = error instanceof ApiFail ? error.code : "failed";
+      setProblem(code === "notfound" ? "cartsGone" : code === "network" ? "netDown" : "failed");
+    });
+  };
+  useEffect(load, [offerId]);
+  if (problem) {
     return (
       <li class="me-cart">
-        <strong>{t("cartsGone")}</strong>
-        <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>
-          {t("cartsEmpty")}
-        </button>
+        <strong>{page ? page.shop.name + " · " + page.offer.title : offerId}</strong>
+        <p role="alert">{t(problem)}</p>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" onClick={load}>{t("cartsRetry")}</button>
+          {problem === "cartsGone" && (
+            <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>{t("cartsEmpty")}</button>
+          )}
+        </div>
       </li>
     );
   }
-  const lines = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
-  // (after the goods' 多件优惠, as checkout will have it)
-  const total = lines.reduce((sum, line) => sum + line.amount, 0) - centsOf(multiFor(page.items, (id) => cart[id] ?? 0));
-  const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
+  if (!page) return <li class="deal-ghost" aria-hidden="true" />;
+  const { lines, total, pieces, estimate } = priceCart(page.items, cart, page.deals);
   const open = page.offer.state === "open";
   return (
     <li class="me-cart">
@@ -426,12 +436,14 @@ function CartCard({ offerId, cart, page, onEmpty }: { offerId: string; cart: Car
         </span>
       </a>
       <div class="row-between">
-        <strong>{money(total)}</strong>
+        <strong>{estimate && t("estimate") + " "}{money(total)}</strong>
         <div class="row">
           <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>
             {t("cartsEmpty")}
           </button>
-          {open ? (
+          {page.shop.demo ? (
+            <span class="hint">{t("demoNoOrder")}</span>
+          ) : open ? (
             <a class="btn btn-primary btn-sm" href={`${BASE}/t/${offerId}?go=checkout`}>
               {t("checkout")}
             </a>
@@ -448,22 +460,6 @@ export function Carts() {
   useLang();
   useTitle(t("tabCart"));
   const [carts, setCarts] = useState(allCarts);
-  const [pages, setPages] = useState<Record<string, OfferPage | "gone">>(() => {
-    const pages: Record<string, OfferPage> = {};
-    for (const { offerId } of carts) {
-      const page = getOffer.kept(offerId);
-      if (page) pages[offerId] = page;
-    }
-    return pages;
-  });
-  useEffect(() => {
-    for (const { offerId } of carts) {
-      getOffer(offerId).then(
-        (page) => setPages((all) => ({ ...all, [offerId]: page })),
-        () => setPages((all) => ({ ...all, [offerId]: "gone" })),
-      );
-    }
-  }, []);
   return (
     <div class="page page-home page-tabs page-grouped">
       <TopBar />
@@ -485,7 +481,6 @@ export function Carts() {
               key={offerId}
               offerId={offerId}
               cart={cart}
-              page={pages[offerId]}
               onEmpty={() => {
                 saveCart(offerId, {});
                 setCarts(allCarts());

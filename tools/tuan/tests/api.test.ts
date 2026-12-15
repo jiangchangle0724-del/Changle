@@ -5772,3 +5772,14 @@ describe("T30 new order lock screen", () => {
     expect(again).toMatchObject({ t: lang === "zh" ? "新订单" : "New order", b: `#${next.seq}` });
   });
 });
+
+describe("T55 B01 · order line limit", () => {
+  it("distinguishes too many lines from a malformed order and accepts exactly 60", async () => {
+    const items = Array.from({ length: 61 }, (_, i) => ({ name: `Roll ${i}`, unit: "bag", price: 100 }));
+    const at = await start({ items });
+    const lines = items.map(({ name }): [string, number] => [name, 1000]);
+    expect(said(await place(at, lines))).toBe("400 lines");
+    expect(said(await place(at, [], { lines: "invalid" }))).toBe("400 bad");
+    expect((await place(at, lines.slice(0, 60))).status).toBe(201);
+  });
+});
