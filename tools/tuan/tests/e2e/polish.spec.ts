@@ -71,10 +71,13 @@ test.describe("T50 · prices and pickup filters", () => {
         const tile = page.locator(".good-cell", { hasText: name });
         await expect(tile).toBeVisible();
         await expect.soft(tile.locator(".hint")).toHaveCount(0);
-        await expect(page.locator(".shop-part > .home-kinds + .search")).toBeVisible();
-        await expect(page.locator(".shop-head .home-kinds")).toHaveCount(0);
+        await expect(page.locator(".home-kinds")).toHaveCount(0);
+        await page.goto("/tuan/");
         await page.getByRole("button", { name: zh ? "任何一天" : "Any day" }).click();
         await page.getByRole("dialog").getByRole("button", { name: zh ? "明天" : "Tomorrow" }).click();
+        await page.goto(shop);
+        await expect(page.locator(".shop-part > .search + .home-kinds .tab")).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".shop-head .home-kinds")).toHaveCount(0);
         await expect(tile.locator(".hint")).toHaveText(ask);
         await tile.locator("a.good").click();
         await expect(page.locator(".detail-price + .hint")).toHaveText(ask);
@@ -83,9 +86,11 @@ test.describe("T50 · prices and pickup filters", () => {
 
       test("a shop found without 子 can clear a filter that hides all its goods", async ({ page }) => {
         await page.goto("/tuan/?q=水饺子");
-        await page.locator(`a.store[href="${shop}"]`).click({ timeout: 5000 });
+        await expect(page.locator(`a.store[href="${shop}"]`)).toBeVisible();
         await page.getByRole("button", { name: zh ? "任何区域" : "Any area" }).click();
         await page.getByRole("dialog").getByRole("button", { name: zh ? "列治文" : "Richmond" }).click();
+        await page.goto(shop);
+        await expect(page.getByRole("button", { name: zh ? "列治文" : "Richmond" })).toHaveAttribute("aria-pressed", "true");
         await expect(page.locator(".good-cell")).toHaveCount(0);
         await page.goto(good);
         await expect(page.locator(".detail-price + .hint")).toHaveText(zh ? "没有符合条件的商品，换个条件试试。" : "No goods match. Try changing your filters.");

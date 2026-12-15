@@ -106,7 +106,7 @@ export async function still(page: Page): Promise<void> {
  * Every button, link and field in sight is at least 44 by 44 (a choice's whole row counts for its
  * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
  * its own strip: the section chips, this phone's orders on home, home's finds once there are more
- * than a few, the cart's 凑单, and checkout's days to book).
+ * than a few, demo shops, the cart's 凑单, and checkout's days to book).
  */
 export async function fits(page: Page, where: string): Promise<void> {
   // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
@@ -121,8 +121,9 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];
+    const strips = ".tabs, .again, .goods-row, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days";
     for (const el of document.querySelectorAll("#app *")) {
-      if (el.closest(".tabs, .again, .goods-row, .gallery-track, .coupons, .fill-row, .slot-days") && !el.matches(".tabs, .again, .goods-row, .gallery-track, .coupons, .fill-row, .slot-days")) continue;
+      if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();
       if (box.left < -0.5 || box.right > window.innerWidth + 0.5) wide.push(`${name(el)} ${Math.round(box.left)}…${Math.round(box.right)}`);
     }

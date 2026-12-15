@@ -24,7 +24,7 @@ import { flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
-import { HowChip, HowSheet, matchesFor, PickupLine, pickupText, TimedGood, usePickup } from "./Ways";
+import { HowChip, HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
@@ -576,6 +576,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         </div>
       )}
 
+      <PickupSheet {...pickup} choices={choices} />
       {howOpen && store && <HowSheet points={store.points} rules={store.rules} onClose={() => setHowOpen(false)} />}
       {reviewing && <ReviewsSheet slug={slug} shop={shop.name} first={page.reviews.latest} count={page.reviews.count} shots={page.reviews.shots ?? 0} onClose={() => setReviewing(false)} />}
 

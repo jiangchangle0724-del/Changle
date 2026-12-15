@@ -19,7 +19,7 @@ import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptSh
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { spendText } from "./Deals";
-import { matchesFor, pickupHere, PickupLine, pickupText, TimedGood, usePickup } from "./Ways";
+import { matchesFor, pickupHere, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 import { keptShopToo } from "./push";
@@ -124,6 +124,10 @@ export function Home({ search }: { search: URLSearchParams }) {
   const [recent, setRecent] = useState(() => recentSearches().filter(word => !looksPersonal(word)));
   const [focused, setFocused] = useState(false);
   const [kind, setKind] = useState<ShopKind | null>(null);
+  const changePickup: typeof pickup.change = next => {
+    setKind(null);
+    pickup.change(next);
+  };
   // finding an order by its code: a link until it's wanted
   const [finding, setFinding] = useState(false);
   // the shops kept on this phone
@@ -319,7 +323,7 @@ export function Home({ search }: { search: URLSearchParams }) {
               }}
             />
           </label>
-          <PickupLine {...pickup} change={next => { setKind(null); pickup.change(next); }} />
+          <PickupLine {...pickup} change={changePickup} />
           {/* the box open and empty: this phone's last searches, to tap again */}
           {focused && !query && recent.length > 0 && (
             <div class="recent">
@@ -542,6 +546,7 @@ export function Home({ search }: { search: URLSearchParams }) {
 
       <p class="foot">{t("footMoney")}</p>
       <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
+      <PickupSheet {...pickup} change={changePickup} />
       <TabBar at="home" />
     </div>
   );
