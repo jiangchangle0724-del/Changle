@@ -2966,6 +2966,27 @@ describe("T45 parcels and pickup receipts", () => {
   });
 });
 
+describe("T50 · Chinese noun endings in home search", () => {
+  it("ranks full words before shorter names and only shortens all-Chinese queries", async () => {
+    const names = ["手工猪肉白菜水饺", "韭菜饺子", "鲜肉包", "豆花", "Dumplings", "Dumpling", "A梨"];
+    const at = await start({ items: names.map(name => ({ name, price: 680, unit: "box" })) });
+    const find = async (q: string) => {
+      const result = await get<SearchPage>(`/search?q=${encodeURIComponent(q)}`);
+      return result.data.goods.filter(g => g.offerId === at.id).map(g => g.name);
+    };
+    expect.soft(await find("  饺子  ")).toEqual(["韭菜饺子", "手工猪肉白菜水饺"]);
+    expect.soft(await find("包子")).toEqual(["鲜肉包"]);
+    expect.soft(await find("豆花儿")).toEqual(["豆花"]);
+    expect.soft(await find("子")).toEqual(["韭菜饺子"]);
+    expect.soft(await find("dumplings")).toEqual(["Dumplings"]);
+    expect.soft(await find("A梨子")).toEqual([]);
+    // A shop name alone can also match the shorter form.
+    const saved = await post(`/my/shops/${at.slug}`, { name: "月湾肉粽", pay: "现金" }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    expect(await find("肉粽子")).toEqual(names);
+  });
+});
+
 describe("a shop's own goods (to order any day)", () => {
   it("are one a shop, never close, list no one, show on its page and home, and take orders like a group buy", async () => {
     // (its group buy closes before the other tests' do: home lists the 40 that close soonest)

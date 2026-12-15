@@ -1481,16 +1481,20 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
   // both sides keeps it blind to case, as LIKE was, for the Latin letters)
   // (shopToo false, for 聪明搜索's words: only the good's own words, or a shop called 乐乐包子 brings all its goods)
   const where = `instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '')${shopToo ? " || ' ' || s.name" : ""}), lower(?)) > 0`;
+  // Every full match also contains the stem. Filter once, then put full matches (including
+  // shop names) first before applying the limit. Leave suggested terms and mixed queries alone.
+  const shorten = shopToo && /^\p{Script=Han}+[子儿]$/u.test(whole);
+  const terms = shorten ? [whole.slice(0, -1)] : words;
   const { results } = await db
     .prepare(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
-       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${words.map(() => where).join(" AND ")}
+       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${terms.map(() => where).join(" AND ")}
          ${allow.sql} ${available?.filtered ? "AND (i.stock IS NULL OR i.stock - i.sold >= i.least)" : ""}
-       ORDER BY CASE instr(lower(i.name), lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
+       ORDER BY ${shorten ? `(${where}) DESC,` : ""} CASE instr(lower(i.name), lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
        LIMIT ?`,
     )
-    .bind(now, now, ...words, ...allow.args, whole, limit)
+    .bind(now, now, ...terms, ...allow.args, ...(shorten ? [whole] : []), whole, limit)
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name), kind: row.kind as ShopKind }, ...shopGoodOf(row, now) }));
 }

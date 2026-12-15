@@ -21,7 +21,7 @@ import { DemoBanner, SmallPicture } from "./Shop";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
-import { HowChip, PickupLine, pickupText, usePickup } from "./Ways";
+import { HowChip, pickupText, usePickup } from "./Ways";
 import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, Lines, money, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, svg, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
@@ -66,13 +66,13 @@ export interface GoodPageProps {
 export function GoodPage(props: GoodPageProps) {
   const { page, item, talk, open, gone, qty } = props;
   const pickup = usePickup();
-  const match = pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots: page.slots, inStock: !gone }, pickup.filter, page.now);
+  const match = pickup.active ? pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots: page.slots, inStock: !gone }, pickup.filter, page.now) : null;
   // Checkout supplies the time. Only the directory carries remaining capacity.
   // A direct link can show the good straight away while that count arrives.
   const { slug } = page.shop;
   const offerId = page.offer.id;
   const [directory, setDirectory] = useState(() => getShop.kept(slug) ?? getHome.kept());
-  const scheduled = !!page.slots;
+  const scheduled = !!match?.slot;
   useEffect(() => {
     if (!scheduled) return;
     let current = true;
@@ -143,8 +143,18 @@ export function GoodPage(props: GoodPageProps) {
       </div>
 
       <section class="detail-info">
-        <PickupLine {...pickup} />
-        {match ? <p class="hint">{pickupText(match)}</p> : pickup.active && <p class="hint">{t("noPickupMatch")}</p>}
+        <h1 class="detail-name">{item.name}</h1>
+        <p class="item-price detail-price">
+          <strong>
+            <Price cents={item.price} />
+          </strong>
+          <span>{priceSuffix(item.unit)}</span>
+          <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
+          {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
+          {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
+        </p>
+        {pickup.active && <p class="hint">{match ? pickupText(match) : t("noPickupMatch")}</p>}
+        <SaleBand sale={item.sale} />
         <div class="row-between">
           <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={shopHref} data-back>
             {page.shop.look.logo && <img class="shop-name-pic" src={photoUrl(page.shop.look.logo, true)} alt="" width={28} height={28} decoding="async" />}
@@ -173,17 +183,6 @@ export function GoodPage(props: GoodPageProps) {
             )}
           </div>
         </div>
-        <h1 class="detail-name">{item.name}</h1>
-        <SaleBand sale={item.sale} />
-        <p class="item-price detail-price">
-          <strong>
-            <Price cents={item.price} />
-          </strong>
-          <span>{priceSuffix(item.unit)}</span>
-          <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
-          {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
-          {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
-        </p>
         <SpendTags deals={page.deals} />
         <Coupons offerId={page.offer.id} coupons={page.coupons} />
         {cheaper > 0 && <p class="save-nudge">{t("goodCheaper", { m: money(cheaper) })}</p>}

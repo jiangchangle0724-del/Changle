@@ -33,8 +33,18 @@ const NEW_SHOP_DAYS = 30;
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
 
-/** Whether what's typed is in any of these words (case and width set aside, as a buyer types). */
-const has = (query: string, ...words: string[]) => words.some((word) => word.normalize("NFKC").toLowerCase().includes(query));
+/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿. */
+function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
+  if (!query) return rows;
+  const stem = /^\p{Script=Han}+[子儿]$/u.test(query) ? query.slice(0, -1) : "";
+  const exact: T[] = [], shorter: T[] = [];
+  for (const row of rows) {
+    const words = fields(row).map(word => word.normalize("NFKC").toLowerCase());
+    if (words.some(word => word.includes(query))) exact.push(row);
+    else if (stem && words.some(word => word.includes(stem))) shorter.push(row);
+  }
+  return exact.concat(shorter);
+}
 
 /** 为你推荐's why, as its tile says it beside the shop. */
 const WHY: Record<ForYouWhy, "whyAgain" | "whyKept" | "whySale" | "whyNew" | "whyKeptShop" | "whyBoughtShop"> = {
@@ -178,8 +188,12 @@ export function Home({ search }: { search: URLSearchParams }) {
     replaceAddress(url);
   }, [publicQuery]);
   const remember = () => publicQuery && setRecent(rememberSearch(publicQuery).filter(word => !looksPersonal(word)));
-  const offers = useMemo(() => (page?.offers ?? []).filter((offer) => (!kind || offer.shop.kind === kind) && (!q || has(q, offer.title, offer.shop.name, ...offer.goods))), [page, kind, q]);
-  const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
+  const offers = useMemo(() => matchingQuery(
+    (page?.offers ?? []).filter(offer => !kind || offer.shop.kind === kind), q, offer => [offer.title, offer.shop.name, ...offer.goods],
+  ), [page, kind, q]);
+  const shops = useMemo(() => matchingQuery(
+    (page?.shops ?? []).filter(shop => !kind || shop.kind === kind), q, shop => [shop.name, shop.tagline, shop.about],
+  ), [page, kind, q]);
   // Only real shops get a turn in the new shops row. Keep the server order when filtering.
   const isNew = (shop: HomeShop) => !shop.demo && page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
   const newShops = shops.filter(isNew);
@@ -199,9 +213,8 @@ export function Home({ search }: { search: URLSearchParams }) {
   const goods = useMemo(() => {
     if (searchResults) return searchResults.filter(good => !kind || good.shop.kind === kind);
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
-    return (page?.goods ?? [])
-      .filter(good => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || has(q, good.name, good.shop.name)))
-      .map(good => ({ ...good, store: true }));
+    const preview = (page?.goods ?? []).filter(good => !kind || kindOf.get(good.shop.slug) === kind);
+    return matchingQuery(preview, q, good => [good.name, good.shop.name]).map(good => ({ ...good, store: true }));
   }, [page, kind, q, searchResults]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)
@@ -379,7 +392,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           </div>
           <ul data-scroll-row="sales" class={deals.length > 2 ? "goods goods-row" : "goods"}>
             {deals.map(({ good, options }) => (
-              <TimedGood pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
             ))}
           </ul>
         </section>
@@ -393,7 +406,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           </h2>
           <ul data-scroll-row="picks" class={liked.length > 2 ? "goods goods-row" : "goods"}>
             {liked.map(({ good, options }) => (
-              <TimedGood pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={`${good.shop.name} · ${t(WHY[good.why])}`} />
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={`${good.shop.name} · ${t(WHY[good.why])}`} />
             ))}
           </ul>
         </section>
@@ -419,7 +432,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           {/* (searching: what's found, as a grid to look through, each with its shop, a group buy's said so, and what was typed marked) */}
           <ul data-scroll-row="goods" class={!q && finds.length > 4 ? "goods goods-row" : "goods"}>
             {finds.map(({ good, options }) => (
-              <TimedGood pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} />
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} />
             ))}
           </ul>
           {q && found?.q === q && found.key === key && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
@@ -481,7 +494,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           <p class="hint" id="home-also">{t("searchAlso", { terms: also.terms.join(" · ") })}</p>
           <ul class="goods goods-also">
             {extra.map(({ good, options }) => (
-              <TimedGood pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
             ))}
           </ul>
         </section>

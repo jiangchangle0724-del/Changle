@@ -5038,6 +5038,11 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   scroll-snap-align: center;
   scroll-snap-stop: always;
 }
+/* The example banner and bar take up their own rows. Leave room for the name and price above the dock. */
+.page-good .demo-banner + .detail-media .detail-slide {
+  grid-template-rows: minmax(0, 1fr);
+  max-height: max(28svh, 100svh - var(--space-12) * 8 - var(--safe-top) - var(--safe-bottom));
+}
 .detail-slide::before {
   transform: none;
 }

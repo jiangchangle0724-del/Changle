@@ -211,7 +211,7 @@ export function matchesFor(windows: Record<string, PickupWindow> | undefined, fi
 }
 
 /** Keep the original good-cell, including its price, offer badges and cart controls. */
-export function TimedGood({ pickup, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch }) {
+export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch; filtered: boolean }) {
   const cell = Good(props);
   if (!pickup) return cell;
   const { slot, closesAt } = pickup;
@@ -219,7 +219,7 @@ export function TimedGood({ pickup, ...props }: Parameters<typeof Good>[0] & { p
   const soon = closesAt > now && closesAt - now <= 86_400_000;
   const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
   return cloneElement(cell, {}, cell.props.children,
-    <p class="hint">
+    (slot || filtered) && <p class="hint">
       {slot ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.at)}` : t("askTimes")}
       {slot?.left != null && ` · ${t("tileLeft", { n: slot.left })}`}
     </p>,
