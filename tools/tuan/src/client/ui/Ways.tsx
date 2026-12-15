@@ -121,7 +121,13 @@ export function usePickup() {
   return { filter, change, active: !!(filter.day || filter.area || filter.method) };
 }
 
-export function PickupLine({ filter, change, active }: ReturnType<typeof usePickup>) {
+interface PickupChoices {
+  days?: string[];
+  areas?: string[];
+  methods?: ("pickup" | "delivery")[];
+}
+
+export function PickupLine({ filter, change, active, choices }: ReturnType<typeof usePickup> & { choices?: PickupChoices }) {
   const [open, setOpen] = useState<keyof PickupFilter | null>(null);
   const dates = pickupDays(Date.now());
   const fields = {
@@ -138,6 +144,15 @@ export function PickupLine({ filter, change, active }: ReturnType<typeof usePick
       options: [{ value: "", label: t("eitherWay") }, { value: "pickup", label: t("pickup") }, { value: "delivery", label: t("delivery") }],
     },
   };
+  // Resolve the pressed label from the full list, even if this shop cannot fulfil it.
+  const allowed: Record<keyof PickupFilter, string[] | undefined> = {
+    day: choices?.days, area: choices?.areas, method: choices?.methods,
+  };
+  const visible = (["day", "area", "method"] as const).filter(field =>
+    filter[field] || !allowed[field] || allowed[field].length >= 2
+  );
+  if (!visible.length) return null;
+
   function pick(field: keyof PickupFilter, value: string) {
     const next = { ...filter, [field]: value || undefined };
     // Delivery has no structured area yet. The latest choice wins.
@@ -149,7 +164,7 @@ export function PickupLine({ filter, change, active }: ReturnType<typeof usePick
   return (
     <>
       <div class="tabs home-kinds" style={{ paddingBlock: "var(--space-1)" }}>
-        {(["day", "area", "method"] as const).map(field => {
+        {visible.map(field => {
           const { options } = fields[field];
           const selected = options.find(one => one.value === filter[field]) ?? options[0];
           return (
@@ -165,7 +180,7 @@ export function PickupLine({ filter, change, active }: ReturnType<typeof usePick
       {open && createPortal(
         <Sheet title={fields[open].title} onClose={() => setOpen(null)}>
           <ul class="mine">
-            {fields[open].options.map(({ value, label }) => {
+            {fields[open].options.filter(({ value }) => !value || !allowed[open] || allowed[open].includes(value)).map(({ value, label }) => {
               const selected = (filter[open] ?? "") === value;
               return (
                 <li key={value}>

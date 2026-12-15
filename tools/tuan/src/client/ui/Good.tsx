@@ -54,16 +54,19 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
   const details = `${BASE}/t/${offerId}/${good.id}`;
   const canMore = Math.max(good.least, qty + good.step) <= good.most;
   const all = options ?? [good];
-  const low = Math.min(...all.map((one) => one.price));
+  const available = all.filter(one => one.left);
+  const left = available.length > 0;
+  // Sold-out tiles keep their own price. A starting price and its unit come from one available option.
+  const lowest = left ? available.reduce((a, b) => b.price < a.price ? b : a) : good;
+  const varies = available.some(one => one.price !== lowest.price);
   const photo = all.find((one) => one.photo)?.photo ?? null;
-  const left = all.some((one) => one.left);
   return (
     <li class="good-cell">
       <a class={left ? "good" : "good good-out"} href={details}>
         <span class="good-pic">
           {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
           {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
-          {left && <SaleTag sale={all.find((one) => one.price === low)?.sale ?? null} tile />}
+          {left && <SaleTag sale={lowest.sale} tile />}
         </span>
         <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
         <span class="good-price">
@@ -72,13 +75,13 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
             <>
               {before}
               <strong class="good-amount">
-                <Price cents={low} />
+                <Price cents={lowest.price} />
               </strong>
               <span class="good-unit">{after}</span>
             </>
-          ))(all.some((one) => one.price !== low) ? t("priceFrom", { m: "\u0000", unit: weighed(good.unit) ? priceUnit(good.unit) : unitName(good.unit) }).split("\u0000") : ["", priceSuffix(good.unit)])}
+          ))(varies ? t("priceFrom", { m: "\u0000", unit: weighed(lowest.unit) ? priceUnit(lowest.unit) : unitName(lowest.unit) }).split("\u0000") : ["", priceSuffix(lowest.unit)])}
           {/* (its price before, where its options cost the same) */}
-          {all.every((one) => one.price === low) && <Was price={low} compareAt={good.compareAt} />}
+          {!varies && <Was price={lowest.price} compareAt={lowest.compareAt} />}
         </span>
         {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
         {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}

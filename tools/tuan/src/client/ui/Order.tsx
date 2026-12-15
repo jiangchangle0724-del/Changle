@@ -22,7 +22,7 @@ import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, hereState, mayHere } from "./Here";
-import { ReviewPanel } from "./Reviews";
+import { PhotoRow, ReviewPanel } from "./Reviews";
 import { Copyable, CopyButton, Ghosts, IconCheck, IconClock, IconShare, Lines, money, PayHow, qtyText, Reach, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
 /**
@@ -150,6 +150,62 @@ function SlotLine({ slot }: { slot: { at: number; end: number } }) {
       {t("orderSlot", { when: slotWords(slot) })}
     </p>
   );
+}
+
+/** Authenticated order photos stay in memory. Retry just the failed size of this photo. */
+function OrderPhoto({ code, tail, id, small, alt }: { code: string; tail: string; id: string; small: boolean; alt: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const fail = () => { if (!signal.aborted) setFailed(true); };
+    async function load() {
+      const response = await fetch(`${BASE}/api/orders/${code}/issue/photos/${id}${small ? "/s" : ""}`, {
+        headers: { [TAIL_HEADER]: tail }, cache: "no-store", signal,
+      });
+      if (!response.ok) return fail();
+      const reader = new FileReader();
+      reader.onerror = fail;
+      reader.onload = () => { if (!signal.aborted) setSrc(String(reader.result)); };
+      reader.readAsDataURL(await response.blob());
+    }
+    void load().catch(fail);
+    return () => controller.abort();
+  }, [code, tail, id, small, attempt]);
+
+  const retry = () => {
+    setSrc(null);
+    setFailed(false);
+    setAttempt(n => n + 1);
+  };
+  // PhotoRow owns the thumbnail button. While failed, the same button retries for touch and keyboard.
+  const fallback = useRef<HTMLSpanElement>(null);
+  const label = t("issuePhotoRetry");
+  useLayoutEffect(() => {
+    if (!failed || !small) return;
+    const button = fallback.current?.closest("button");
+    if (!button) return;
+    const original = button.getAttribute("aria-label")!;
+    const onRetry = (event: MouseEvent) => {
+      event.stopImmediatePropagation();
+      retry();
+    };
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", onRetry, true);
+    return () => {
+      button.setAttribute("aria-label", original);
+      button.removeEventListener("click", onRetry, true);
+    };
+  }, [failed, label, small]);
+  if (failed) return small ? (
+    <span ref={fallback} class="photo-retry">{label}</span>
+  ) : (
+    <button type="button" class="btn btn-quiet photo-retry" onClick={retry}>{label}</button>
+  );
+  if (!src) return <span class="hint" role="status">{t("loading")}</span>;
+  return <img class={small ? undefined : "look-photo"} src={src} alt={alt} onError={() => setFailed(true)} />;
 }
 
 export function OrderView({ code, fresh, asked = false }: { code: string; fresh: boolean; asked?: boolean }) {
@@ -499,7 +555,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 
       {/* 订单有问题: what went wrong with it, said to its shop (src/engine/issue.ts) */}
       <IssuePanel
-        page={page}
+        page={page.issue?.photos.length ? { ...page, issue: { ...page.issue, photos: [] } } : page}
         code={code}
         tail={tail}
         onPage={(got) => {
@@ -507,6 +563,14 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           setToast(t("issueSent"));
         }}
       />
+
+      {page.issue && page.issue.photos.length > 0 && (
+        <section class="panel">
+          <h2 class="panel-title">{t("issuePhotos")}</h2>
+          <PhotoRow photos={page.issue.photos} name={order.name}
+            image={(id, small, alt) => <OrderPhoto key={id} code={code} tail={tail} id={id} small={small} alt={alt} />} />
+        </section>
+      )}
 
       {!gone &&
         (page.mayChange ? (

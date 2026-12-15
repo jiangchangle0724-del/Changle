@@ -90,8 +90,8 @@ export function GoodPage(props: GoodPageProps) {
   useEffect(() => {
     track({ kind: "view", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
   }, [item.id]);
-  const keptAs = () => keptGoods().find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
-  const [kept, setKept] = useState(keptAs);
+  const [saved, setSaved] = useState(keptGoods);
+  const kept = saved.find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
   const cheaper = kept && item.price < kept.price ? kept.price - item.price : 0;
   const pictures = item.photo ? [item.photo, ...item.photos] : [];
   const store = page.offer.kind === "store";
@@ -163,12 +163,12 @@ export function GoodPage(props: GoodPageProps) {
           </a>
           <div class="detail-acts" onClickCapture={e => { if (e.target instanceof Element && e.target.closest(".copy button")) watchLink(e.currentTarget, "good"); }}>
             <Keep
+              key={item.id}
               name={name}
               kept={kept !== null}
               label={t("keepGood", { name })}
               onKeep={(keep) => {
-                keepGood({ offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit }, keep);
-                setKept(keptAs());
+                setSaved(keepGood({ offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit }, keep));
                 // (收藏提醒 on: this one joins it, or leaves)
                 void keptToo({ offerId: page.offer.id, itemId: item.id }, keep);
               }}
