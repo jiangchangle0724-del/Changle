@@ -100,8 +100,9 @@ for (const locale of ["zh-CN", "en-CA"]) {
 test("a push waits for its page: no placeholder frame, even with a slow answer", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const page = await phone(browser);
+  // (slow, and still well inside the 500 ms the page underneath waits for it, a loaded CI machine included)
   await page.route("**/tuan/api/shops/**", async route => {
-    await new Promise(done => setTimeout(done, 400));
+    await new Promise(done => setTimeout(done, 250));
     return route.continue();
   });
   await visit(page);
