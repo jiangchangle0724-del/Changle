@@ -190,21 +190,32 @@ export function navigate(
             for (const row of rows()) row.scrollLeft = saved.rows[row.dataset.scrollRow!] ?? 0;
           }
           if (buyer && hash && !y) document.getElementById(hash.slice(1))?.scrollIntoView();
-          return title && (scrollY >= y - 1 || !document.querySelector("[data-waiting]"));
+          return title && scrollY >= y - 1;
         };
         if (!place()) {
-          // A page still coming (slow network): give it its title and scroll when they arrive.
+          // A page still coming (slow network), or drawn from what was kept and still a part short of
+          // where it was left (a part that comes a moment later): its title and scroll once they're
+          // there. Never against the reader: a touch, a wheel or a key and it's theirs.
+          const late = !!document.querySelector("h1") && !document.querySelector("[data-waiting]");
           const observer = new MutationObserver(() => {
             if (step !== id || place()) stop();
           });
+          const grew = new ResizeObserver(() => {
+            if (step !== id || place()) stop();
+          });
+          const theirs = ["touchstart", "wheel", "keydown", "pointerdown"] as const;
           const stop = () => {
             observer.disconnect();
+            grew.disconnect();
             clearTimeout(timer);
+            for (const kind of theirs) removeEventListener(kind, stop);
             stopWaiting = undefined;
           };
-          const timer = setTimeout(stop, 10_000);
+          const timer = setTimeout(stop, late ? 1_500 : 10_000);
           stopWaiting = stop;
+          for (const kind of theirs) addEventListener(kind, stop, { passive: true });
           observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
+          grew.observe(document.body);
         }
         if (!picture || !running) return;
         const target = grow ? document.querySelector<HTMLElement>(".detail-slide:first-child .picture-small")
