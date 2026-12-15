@@ -7360,8 +7360,14 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .rep-total {
   font-family: var(--font-display);
   font-size: var(--text-4xl);
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
+}
+@media (max-width: 389px) {
+  .rep-total {
+    font-size: var(--text-3xl);
+  }
 }
 .rep-change {
   font-weight: 800;
@@ -7375,13 +7381,16 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .rep-nums {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Reserve the middle column for the amount before dividing the rest. */
+  grid-template-columns: 1fr auto 1fr;
+  overflow-wrap: anywhere;
   gap: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-line-soft);
 }
 .rep-nums p {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
   margin: 0;
 }

@@ -2,6 +2,7 @@ import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import { dueOf } from "../engine/summary";
 import type { CheckedPayment, GrowthPage, OwnerTask, OwnerTasks } from "../api";
+import { sha256 } from "./gate";
 import { BASE } from "../base";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
 //
@@ -1303,10 +1304,10 @@ function matching(available?: Availability, column = "f.id", shops = false) {
  * what its card says; and those shops, newest first (60 at most). Only what the group buys' and
  * shops' own pages show already.
  */
-export async function homeBook(db: D1Database, now: number, available?: Availability): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
+export async function homeBook(db: D1Database, now: number, available?: Availability, weekly = false): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
   const offersIn = matching(available);
   const shopsIn = matching(available, "id", true);
-  const listed = `SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.demo, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ?1 AND s.status = 'live' AND s.listed = 1 ${offersIn.sql}`;
+  const listed = `SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.demo, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ?1 AND s.status = 'live' AND s.listed = 1 ${weekly ? "AND s.demo = 0" : ""} ${offersIn.sql}`;
   const [taking, coming] = await db.batch<Row>([
     db.prepare(`${listed} AND (f.opens_at IS NULL OR f.opens_at <= ?1) ORDER BY f.closes_at LIMIT 40`).bind(now, ...offersIn.args),
     db.prepare(`${listed} AND f.opens_at > ?1 ORDER BY f.opens_at LIMIT ${HOME_SOON_MAX}`).bind(now, ...offersIn.args),
@@ -1316,7 +1317,7 @@ export async function homeBook(db: D1Database, now: number, available?: Availabi
   const rows = [...taking.results, ...coming.results].sort(examplesLast);
   const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at,
     (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open') AS store_id
-    FROM shops WHERE status = 'live' AND listed = 1 ${shopsIn.sql} ORDER BY created_at DESC LIMIT 60`).bind(...shopsIn.args).all<Row>()).results.sort(examplesLast);
+    FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT 60`).bind(...shopsIn.args).all<Row>()).results.sort(examplesLast);
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
   const open = new Map<string, number>();
@@ -1645,9 +1646,18 @@ export async function changeHelper(db: D1Database, shopId: string, email: string
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
-const SHOP_APPLIED = `SELECT s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo,
+const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo,
     a.email AS a_email, a.note AS a_note, a.state AS a_state, a.reply AS a_reply, a.sent_at AS a_sent_at
   FROM shops s LEFT JOIN applications a ON a.shop_id = s.id`;
+
+const SHOP_APPLIED = shopApplied();
+
+// The shop can also change through its settings without a new sent_at. Use the
+// same snapshot for the review token and the conditional write inside the batch.
+const REVIEW_SNAPSHOT = `json_array(s.id, s.slug, s.name, s.kind, s.category, s.about, s.contact, s.pay,
+  s.permit, s.pays, s.permits, s.tagline, s.look, s.demo, s.status,
+  a.email, a.note, a.state, a.reply, a.declared, a.sent_at)`;
+const REVIEW_LIST = shopApplied(`${REVIEW_SNAPSHOT} AS snapshot,`);
 
 const applicationOf = (r: Row): Application => ({
   shop: { ...shopFacts(r), demo: num(r.demo) === 1, slug: text(r.slug), name: text(r.name), kind: r.kind as Application["shop"]["kind"], about: text(r.about), contact: text(r.contact), pay: text(r.pay), permit: text(r.permit), tagline: text(r.tagline), look: lookOf(text(r.look)) },
@@ -1804,25 +1814,29 @@ export async function resendApplication(db: D1Database, shopId: string, app: New
 
 /** The applications for the site's owner to answer: those waiting, the oldest first, then those sent back. */
 export async function openApplications(db: D1Database, limit: number): Promise<Application[]> {
-  const rows = await db.prepare(`${SHOP_APPLIED} WHERE a.state IN ('waiting', 'returned') ORDER BY a.state = 'returned', a.sent_at LIMIT ?`).bind(limit).all<Row>();
-  return rows.results.map(applicationOf);
+  const rows = await db.prepare(`${REVIEW_LIST} WHERE a.state IN ('waiting', 'returned') ORDER BY a.state = 'returned', a.sent_at LIMIT ?`).bind(limit).all<Row>();
+  return Promise.all(rows.results.map(async row => ({ ...applicationOf(row), revision: await sha256(text(row.snapshot)) })));
 }
 
 /** The application a shop came from, with who asked: null when it didn't come from one. */
-export async function applicationAt(db: D1Database, slug: string): Promise<{ shopId: string; name: string; email: string; state: ApplicationState } | null> {
-  const row = await db.prepare("SELECT s.id, s.name, a.email, a.state FROM shops s JOIN applications a ON a.shop_id = s.id WHERE s.slug = ?").bind(slug).first<Row>();
-  return row ? { shopId: text(row.id), name: text(row.name), email: text(row.email), state: row.state as ApplicationState } : null;
+export async function applicationAt(db: D1Database, slug: string) {
+  return db.prepare(`SELECT s.id AS shopId, s.name, a.email, a.state, ${REVIEW_SNAPSHOT} AS snapshot
+    FROM shops s JOIN applications a ON a.shop_id = s.id WHERE s.slug = ?`).bind(slug)
+    .first<{ shopId: string; name: string; email: string; state: ApplicationState; snapshot: string }>();
 }
 
 /**
  * The owner's answer to an application that is still open. Letting it in opens the shop: it gets its
  * page, and its group buys take orders. False when it was answered already.
  */
-export async function decideApplication(db: D1Database, shopId: string, decision: Decision, now: number): Promise<boolean> {
+export async function decideApplication(db: D1Database, shopId: string, decision: Decision, now: number, snapshot: string): Promise<boolean> {
   const state = decision.do === "accept" ? "accepted" : decision.do === "return" ? "returned" : "declined";
   const reply = decision.do === "accept" ? "" : decision.reply;
   const [answered] = await db.batch([
-    db.prepare("UPDATE applications SET state = ?2, reply = ?3, decided_at = ?4 WHERE shop_id = ?1 AND state IN ('waiting', 'returned')").bind(shopId, state, reply, now),
+    db.prepare(`UPDATE applications SET state = ?2, reply = ?3, decided_at = ?4
+      WHERE shop_id = ?1 AND state IN ('waiting', 'returned')
+        AND EXISTS (SELECT 1 FROM shops s JOIN applications a ON a.shop_id = s.id
+          WHERE s.id = ?1 AND ${REVIEW_SNAPSHOT} = ?5)`).bind(shopId, state, reply, now, snapshot),
     // (only when that was this answer, just now)
     db.prepare("UPDATE shops SET status = 'live' WHERE id = ?1 AND status = 'pending' AND EXISTS (SELECT 1 FROM applications WHERE shop_id = ?1 AND state = 'accepted' AND decided_at = ?2)").bind(shopId, now),
   ]);

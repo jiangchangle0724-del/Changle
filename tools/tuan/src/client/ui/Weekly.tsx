@@ -151,7 +151,7 @@ function Roundup() {
     if (loading || error || !page?.me.owner) return;
     let gone = false;
     async function build() {
-      const made = await roundup(await getHome(), setMessage, () => gone);
+      const made = await roundup(await getHome("weekly=1"), setMessage, () => gone);
       if (gone) return;
       if (!made) return setMessage(t("weeklyNone"));
       setResult(made);

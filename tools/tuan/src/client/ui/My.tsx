@@ -849,7 +849,7 @@ export function My() {
           )
         ))}
 
-      {home?.me.owner && <OwnerPanel home={home} onChange={() => void load()} />}
+      {home?.me.owner && <OwnerPanel home={home} loading={loading} onChange={() => void load()} />}
       <p class="foot">{t("footMoney")}</p>
       <Toast
         text={toast}

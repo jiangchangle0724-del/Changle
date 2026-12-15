@@ -11,7 +11,7 @@ import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
 import { ApiFail, getOwnerTasks, saveShop, startOffer } from "../api";
 import { SHOP_KINDS } from "../../engine/types";
-import { t } from "../i18n";
+import { getLang, t } from "../i18n";
 import { IconNext, kindWord } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
@@ -71,11 +71,13 @@ function age(ms: number) {
   return t("tasksMinutes", { n: Math.floor(ms / 60_000) });
 }
 
-function FirstThings({ home }: { home: MyHome }) {
+function FirstThings({ home, loading }: { home: MyHome; loading: boolean }) {
   const [tasks, setTasks] = useState<OwnerTasks | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    // The first render on reload can be a cached home. Wait for its refresh.
+    if (loading) return;
     let active = true;
     getOwnerTasks().then((data) => {
       if (active) {
@@ -84,7 +86,7 @@ function FirstThings({ home }: { home: MyHome }) {
       }
     }, () => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [home.now, retry]);
+  }, [home.now, loading, retry]);
 
   // Review renders one article per application in home order. Give each a stable
   // fragment so following a link never presses a decision button.
@@ -146,8 +148,9 @@ function FirstThings({ home }: { home: MyHome }) {
     </section>, hero);
 }
 
-export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => void }) {
+export function OwnerPanel({ home, loading, onChange }: { home: MyHome; loading: boolean; onChange: () => void }) {
   const [shop, setShop] = useState({ slug: "", name: "", kind: "leader", about: "", contact: "", pay: "", members: home.me.email });
+  const [imported, setImported] = useState<{ demo?: unknown; status?: unknown }>({});
   const [editing, setEditing] = useState(false);
   const [fields, setFields] = useState<Set<string>>(new Set());
   const [retrySlug, setRetrySlug] = useState("");
@@ -157,7 +160,8 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     contact: t("ownerContact"), pay: t("ownerPay"), members: t("ownerReplaceMembers"),
   };
   const changes = (Object.keys(labels) as (keyof typeof labels)[]).filter(key => fields.has(key));
-  const canSave = !!shop.slug.trim() && (editing ? changes.length > 0 : !!shop.name.trim());
+  const tooLong = shop.slug.trim().length > 40;
+  const canSave = !!shop.slug.trim() && !tooLong && (editing ? changes.length > 0 : !!shop.name.trim());
   const [shopSaid, setShopSaid] = useState<Said | null>(null);
   const [slug, setSlug] = useState(home.shops[0]?.slug ?? "");
   const [closes, setCloses] = useState(() => `${toField(Date.now() + 7 * 86_400_000).slice(0, 11)}20:00`);
@@ -169,6 +173,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
 
   /** Save the shop as the form has it. */
   async function keepShop(): Promise<Said | null> {
+    if (!canSave) return null;
     const data = { ...shop, slug: shop.slug.trim(), members: shop.members.split(/[\s,;]+/).filter(Boolean) };
     const patch = Object.fromEntries(changes.map(key => [key, data[key]]));
     if (editing) {
@@ -180,7 +185,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     }
     setBusy(true);
     try {
-      const made = await saveShop(editing ? { action: "update", slug: data.slug, ...patch } : data);
+      const made = await saveShop(editing ? { action: "update", slug: data.slug, ...patch } : { ...data, ...imported });
       setFields(new Set());
       setSlug(made.id);
       onChange();
@@ -246,7 +251,12 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     const from = record(whole.shop);
     setEditing(false);
     setFields(new Set());
-    if (from) setShop({ slug: text(from.slug), name: text(from.name), kind: text(from.kind) || "leader", about: text(from.about), contact: text(from.contact), pay: text(from.pay), members: Array.isArray(from.members) ? from.members.map(text).join("\n") : home.me.email });
+    if (from) {
+      // Pass through even invalid flags: the API rejects them instead of defaulting to live.
+      if (from.demo !== imported.demo || from.status !== imported.status) setRetrySlug("");
+      setImported({ demo: from.demo, status: from.status });
+      setShop({ slug: text(from.slug), name: text(from.name), kind: text(from.kind) || "leader", about: text(from.about), contact: text(from.contact), pay: text(from.pay), members: Array.isArray(from.members) ? from.members.map(text).join("\n") : home.me.email });
+    }
     setDoc(JSON.stringify(offer));
     // when the file says when it closes, the field says so too: the field is what's sent
     if (moment(offer.closesAt)) setCloses(toField(offer.closesAt));
@@ -255,7 +265,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
 
   return (
     <section class="panel">
-      <FirstThings home={home} />
+      <FirstThings home={home} loading={loading} />
       <h2 class="panel-title">{t("ownerTitle")}</h2>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>
@@ -307,7 +317,9 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         </fieldset>}
         <label class="field">
           <span class="field-label">{t("ownerSlug")}</span>
-          <input type="text" name="slug" maxLength={32} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => { setFields(new Set()); setShop({ ...shop, slug: event.currentTarget.value }); }} />
+          <input type="text" name="slug" aria-invalid={tooLong} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => { setFields(new Set()); setShop({ ...shop, slug: event.currentTarget.value }); }} />
+          {tooLong && <span class="problem" role="alert">{getLang() === "zh"
+            ? "店铺地址最多 40 个字符。" : "Use at most 40 characters for the shop address."}</span>}
         </label>
         <label class="field">
           <span class="field-label">{t("ownerName")}</span>
