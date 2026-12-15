@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { SESSION } from "../accounts.ts";
-import { as, fits, offerOf, ORDER_URL, start, typeWho } from "./help.ts";
+import { fits, offerOf, ORDER_URL, start, typeWho } from "./help.ts";
 
 const deals = [{ kind: "spend", min: 1200, off: 500 }];
 const rice = "五常大米 10kg";
@@ -115,11 +114,12 @@ test("B04 · a failed read can be retried independently, only notfound means gon
 });
 
 test("B05 · example carts explain why there is no checkout", async ({ page, request }) => {
-  const { slug, url } = await start(request);
-  const shop = await request.post(`/tuan/api/my/shops/${slug}`, { headers: as(SESSION.owner), data: { name: "试吃小铺", demo: true } });
-  expect(shop.ok()).toBe(true);
+  const { id, url } = await start(request);
   await page.goto(url);
   await add(page, rice);
+  // Keep the example local to this cart. The sell page lists every demo in the shared test DB.
+  const offer = await offerOf(request, id);
+  await page.route(`**/offers/${id}`, route => route.fulfill({ json: { ...offer, shop: { ...offer.shop, demo: true } } }));
   await page.goto("/tuan/cart");
   const card = page.locator(".me-cart");
   await expect(card).toContainText("示例店不能下单");
