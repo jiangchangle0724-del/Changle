@@ -5809,6 +5809,70 @@ describe("T30 growth searches", () => {
   });
 });
 
+describe("T53 · merchant retries and concurrent edits", () => {
+  const leader = { session: SESSION.leader };
+
+  it("M01 · concurrent retries send one coupon and replay the first answer even at the daily limit", async () => {
+    const at = await start();
+    const placed = await place(at, [["五常大米", 1000]], { phone: "604-555-0153" });
+    expect(placed.status).toBe(201);
+    const path = `/my/shops/${at.slug}/gifts`;
+    const terms = { key: key(), who: "picked", phones: ["6045550153"], off: 500, min: 0, days: 14, note: "松塔券" };
+    const send = (body = terms) => post<GiftsPage>(path, body, leader);
+    const [first, retry] = await Promise.all([send(), send()]);
+    expect(first.status).toBe(200);
+    expect(retry.data).toEqual(first.data);
+    expect((await get<GiftsPage>(path, leader)).data).toMatchObject({ left: 2, batches: [{ sent: 1 }] });
+    const mine = await post<MinePage>("/orders/mine", { orders: [{ code: placed.data.order.code, tail: "0153" }] });
+    expect(mine.data.gifts).toHaveLength(1);
+    for (const left of [1, 0]) expect((await send({ ...terms, key: key() })).data.left).toBe(left);
+    expect((await send()).data).toEqual(first.data);
+    expect(said(await send({ ...terms, key: key() }))).toBe("429 giftlimit");
+    expect(said(await post(path, terms, { session: SESSION.visitor }))).toBe("403 forbidden");
+  });
+
+  for (const role of ["leader", "owner"] as const) {
+    it(`M05 · ${role} gets the same group buy on concurrent and later retries, within this shop only`, async () => {
+      const at = await start();
+      const form = { ...offerDoc(Date.now() + DAY), title: "松塔周三团", key: key() };
+      const send = (slug = at.slug, body = form) => post<Made>(`/my/shops/${slug}/offers`, body, { session: SESSION[role] });
+      const [first, retry] = await Promise.all([send(), send()]);
+      expect(first.status).toBe(201);
+      expect(retry.data).toEqual(first.data);
+      expect((await send()).data).toEqual(first.data);
+      const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM offers WHERE shop_id = (SELECT shop_id FROM offers WHERE id = ?) AND title = ?").bind(at.id, form.title).first();
+      expect(count).toEqual({ n: 1 });
+      expect((await send(at.slug, { ...form, key: key() })).data.id).not.toBe(first.data.id);
+      expect((await send((await start()).slug)).data.id).not.toBe(first.data.id);
+    });
+  }
+
+  it("M06 · a stale page changing only its tagline leaves another page's notice and words alone", async () => {
+    const path = `/my/shops/${(await start()).slug}`;
+    const old = (await get<MyShopPage>(path, leader)).data.shop;
+    const notice = { text: "松塔店周三休息", until: null };
+    const posted = await post<MyShopPage>(path, { ...old, about: "每周六出炉", notice, listed: false }, leader);
+    expect(posted.data.notice).toEqual(notice);
+    const saved = await post<MyShopPage>(path, { ...old, notice: null, listed: true, tagline: "新鲜松塔", changed: ["tagline"] }, leader);
+    expect(saved.status).toBe(200);
+    expect((await get<MyShopPage>(path, leader)).data).toMatchObject({
+      shop: { tagline: "新鲜松塔", about: "每周六出炉" }, listed: false, notice,
+    });
+    expect((await post<MyShopPage>(path, { ...old, changed: ["notice"], notice: null }, leader)).data.notice).toBeNull();
+  });
+
+  it("M06 · two simultaneous edits to separate parts of the shop layout both stick", async () => {
+    const path = `/my/shops/${(await start()).slug}`;
+    const old = (await get<MyShopPage>(path, leader)).data.shop;
+    const edit = (field: string, value: string) => post(path, {
+      ...old, look: { ...old.look, [field]: value }, changed: [`look.${field}`],
+    }, leader);
+    const results = await Promise.all([edit("hours", "周末"), edit("instagram", "pine_test")]);
+    expect(results.map(said)).toEqual(["ok", "ok"]);
+    expect((await get<MyShopPage>(path, leader)).data.shop.look).toMatchObject({ hours: "周末", instagram: "pine_test" });
+  });
+});
+
 describe("T30 new order lock screen", () => {
   it.each(["en", "zh"] as const)("leaves order details behind the tap in %s", async lang => {
     const at = await start();

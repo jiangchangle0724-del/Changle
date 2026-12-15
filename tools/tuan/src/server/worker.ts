@@ -57,7 +57,7 @@
 //   POST /tuan/api/my/shops/<slug>/customers 顾客备注和标签: a customer's { phone, note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
 //   POST /tuan/api/my/questions/<id>          answer one ({ answer }, "" takes it away), or hide it ({ hidden }); /my/answers/<id> hides an answer
-//   GET  /tuan/api/my/shops/<slug>/gifts      商家发券: who each choice reaches, the sendings; POST sends one ({ who, phones?, off, min, days, note })
+//   GET  /tuan/api/my/shops/<slug>/gifts      商家发券: who each choice reaches, the sendings; POST sends one ({ key?, who, phones?, off, min, days, note })
 //   POST /tuan/api/my/reviews/<code>          answer a review ({ reply }); the site's owner also takes one down ({ hidden })
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
 //   POST /tuan/api/my/shops/<slug>            change it: name, kind, a line under its name, about, contact, how to pay, permit, how its page is dressed, whether home shows it (not its address, who runs it, or whether it's live)
@@ -134,6 +134,7 @@ import {
   homeBook, pickupAvailability,
   insertApplication,
   insertOffer,
+  offerByKey,
   insertOrder,
   isMember,
   keepPhoto,
@@ -242,6 +243,7 @@ import {
   voteHelpful,
   giftBuyers,
   sendGifts,
+  giftReply,
   sendsSince,
   giftBatches,
   shopSummary,
@@ -611,12 +613,16 @@ const proofOf = (input: Record<string, unknown>): string | null => {
 };
 
 /** 商家发券: the shop's buyers each choice of who reaches, its latest sendings, and how many more it may make today. */
-async function myGifts(db: D1Database, who: Who, slug: string, now: number, shop?: Shop): Promise<Response> {
-  const found = shop ?? (await shopBySlug(db, slug));
+async function myGifts(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const found = await shopBySlug(db, slug);
   if (!found) return refuse("notfound");
   if (!(await may(db, who, found.id, "customers"))) return refuse("forbidden");
+  return json(await giftsPage(db, found, now));
+}
+
+async function giftsPage(db: D1Database, found: Shop, now: number): Promise<GiftsPage> {
   const [buyers, batches, sends, invites] = await Promise.all([giftBuyers(db, found.id, now), giftBatches(db, found.id, GIFT_BATCHES_SHOWN), sendsSince(db, found.id, vancouverTime(vancouverDay(now), 0, 0)), inviteGiftsOf(db, found.id)]);
-  return json({ buyers, batches, left: Math.max(0, GIFT_SENDS_A_DAY - sends), invites } satisfies GiftsPage);
+  return { buyers, batches, left: Math.max(0, GIFT_SENDS_A_DAY - sends), invites };
 }
 
 /** 商家发券: a coupon to each of the buyers chosen (a live shop's people only, a few times a day). */
@@ -625,11 +631,19 @@ async function sendMyGifts(req: Request, db: D1Database, who: Who, slug: string,
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
   if (shop.status !== "live") return refuse("forbidden");
-  const terms = readGift(await body(req, REVIEW_BODY_MAX));
+  const input = await body(req, REVIEW_BODY_MAX);
+  const key = input?.key;
+  if (key !== undefined && (typeof key !== "string" || !KEY_RE.test(key))) return refuse("bad");
+  const batch = key ? `key:${key}` : makeCode(rand, 12, true);
+  const previous = key && await giftReply(db, shop.id, batch);
+  if (previous) return json(previous);
+  const terms = readGift(input);
   if (terms === "bad") return refuse("gift");
-  if ((await sendsSince(db, shop.id, vancouverTime(vancouverDay(now), 0, 0))) >= GIFT_SENDS_A_DAY) return refuse("giftlimit");
-  if (!(await sendGifts(db, shop.id, makeCode(rand, 12, true), terms, giftUntil(now, terms.days), now))) return refuse("giftnone");
-  return myGifts(db, who, slug, now, shop);
+  const sent = await sendGifts(db, shop.id, batch, terms, giftUntil(now, terms.days), now);
+  if (sent === "limit") return refuse("giftlimit");
+  if (sent === "none") return refuse("giftnone");
+  const page = await giftsPage(db, shop, now);
+  return json(key ? await giftReply(db, shop.id, batch, page) : page);
 }
 
 /** 顾客名单: the most customers a shop's list shows (the latest first). */
@@ -1609,12 +1623,19 @@ async function startOffer(req: Request, db: D1Database, who: Who, slug: string, 
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
   const input = await body(req, OFFER_BODY_MAX);
+  const key = input?.key;
+  if (key !== undefined && (typeof key !== "string" || !KEY_RE.test(key))) return refuse("bad");
+  // Replay before checking the clock: the original group may already have closed.
+  const previous = key && await offerByKey(db, shop.id, key);
+  if (previous) return json({ id: previous } satisfies Made, 201);
   const read = readOffer(input, now);
   if (!read.ok) return refuse(read.error, read.at === undefined ? {} : { at: read.at });
   if (!readAreas(input, read.offer.points)) return refuse("place");
   for (let tries = 0; tries < 3; tries++) {
     const id = makeCode(rand, OFFER_LENGTH, true);
-    if (await insertOffer(db, shop.id, read.offer, id, () => makeCode(rand, 10, true), now)) return json({ id } satisfies Made, 201);
+    if (await insertOffer(db, shop.id, read.offer, id, () => makeCode(rand, 10, true), now, key ?? null)) return json({ id } satisfies Made, 201);
+    const winner = key && await offerByKey(db, shop.id, key);
+    if (winner) return json({ id: winner } satisfies Made, 201);
   }
   return refuse("failed");
 }
@@ -1715,8 +1736,18 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
-  const raw = await body(req, ORDER_BODY_MAX);
-  const read = readShopWords(raw, shop, Date.now());
+  const input = await body(req, ORDER_BODY_MAX);
+  if (!input) return refuse("bad");
+  // Older forms post the whole page. A current one names the fields it changed
+  // since it was filled, including explicit clears (notice: null, listed: false).
+  if (input.changed !== undefined && (!Array.isArray(input.changed) || input.changed.some((key) => typeof key !== "string"))) return refuse("bad");
+  const changed = input.changed ? new Set<string>(input.changed) : null;
+  const raw = changed ? Object.fromEntries(Object.entries(input).filter(([key]) => changed.has(key))) : input;
+  if (changed && input.look && typeof input.look === "object") {
+    const edits = Object.entries(input.look).filter(([key]) => changed.has(`look.${key}`));
+    if (edits.length) raw.look = { ...shop.look, ...Object.fromEntries(edits) };
+  }
+  const read = readShopWords(changed ? { ...shop, ...raw, vouch: input.vouch } : raw, shop, Date.now());
   if (!read.ok) return refuse(read.error);
   // how its page is dressed, when it's sent: every choice one of the list, every picture one sent here
   const look = raw?.look === undefined ? null : readLook(raw.look);
@@ -1731,8 +1762,8 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   // (店铺公告 the same way: what it says and its last day, or null to take it down)
   const notice = raw && "notice" in raw ? readAnnouncement(raw.notice, Date.now()) : undefined;
   if (notice === "bad") return refuse("notice");
-  await saveShopWords(db, shop.id, read.words, who.owner && typeof raw?.demo === "boolean" ? raw.demo : undefined);
-  if (look?.ok) await saveShopLook(db, shop.id, look.look);
+  await saveShopWords(db, shop.id, read.words, who.owner && typeof raw.demo === "boolean" ? raw.demo : undefined, changed);
+  if (look?.ok) await saveShopLook(db, shop.id, look.look, changed);
   // (shown on the tool's home or not: only when it's said, as a yes or a no)
   if (typeof raw?.listed === "boolean") await setShopListed(db, shop.id, raw.listed);
   // (the 每日小结 by mail each morning, the same way)

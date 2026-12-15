@@ -1,7 +1,7 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import { dueOf } from "../engine/summary";
-import type { CheckedPayment, GrowthPage, OwnerTask, OwnerTasks } from "../api";
+import type { CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
 import { BASE } from "../base";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
 //
@@ -30,7 +30,7 @@ import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { pickupMatch, type PickupFilter, type PickupMatch, type PickupWindow } from "../engine/areas";
 import { slotDays, REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn, slotWords } from "../engine/slots";
 import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms } from "../engine/stamps";
-import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
+import { GIFT_CODE, GIFT_SENDS_A_DAY, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
 import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
 import { ANSWERS_SHOWN } from "../engine/questions";
 import { announcementIn, type Announcement } from "../engine/announce";
@@ -689,18 +689,34 @@ export async function giftBuyers(db: D1Database, shopId: string, now: number): P
   return { all: cap(row?.everyone), again: cap(row?.again), recent: cap(row?.recent) };
 }
 
-/** A sending: a coupon for each number it reaches (the latest buyers first, GIFT_TO_MAX at most), one `batch`. How many it reached. */
-export async function sendGifts(db: D1Database, shopId: string, batch: string, terms: GiftTerms, until: number, now: number): Promise<number> {
+/** Only the first successful reply wins, even when two requests finish together. */
+export async function giftReply(db: D1Database, shopId: string, batch: string, page?: GiftsPage): Promise<GiftsPage | null> {
+  if (page) {
+    await db.prepare("INSERT OR IGNORE INTO gift_replies (shop_id, batch, reply) VALUES (?, ?, ?)").bind(shopId, batch, JSON.stringify(page)).run();
+  }
+  const reply = await db.prepare("SELECT reply FROM gift_replies WHERE shop_id = ? AND batch = ?").bind(shopId, batch).first<string>("reply");
+  return reply ? JSON.parse(reply) : null;
+}
+
+/** A sending: a coupon for each number it reaches (the latest buyers first, GIFT_TO_MAX at most), one `batch`. */
+export async function sendGifts(db: D1Database, shopId: string, batch: string, terms: GiftTerms, until: number, now: number): Promise<"sent" | "limit" | "none"> {
+  // Both guards belong in the INSERT: two phones can race for the last sending.
+  const since = vancouverTime(vancouverDay(now), 0, 0);
   const done = await db
     .prepare(
       `INSERT INTO gifts (id, batch, shop_id, phone_key, off, min, until, note, created_at)
        SELECT lower(hex(randomblob(8))), ?2, ?1, k.phone_key, ?3, ?4, ?5, ?6, ?7 FROM (${BUYERS_OF}) AS k
-       WHERE ?8 = 'all' OR (?8 = 'again' AND k.n >= 2) OR (?8 = 'recent' AND k.last >= ?9) OR (?8 = 'picked' AND k.phone_key IN (SELECT value FROM json_each(?11)))
+       WHERE NOT EXISTS (SELECT 1 FROM gifts WHERE shop_id = ?1 AND batch = ?2)
+         AND (SELECT COUNT(DISTINCT batch) FROM gifts WHERE shop_id = ?1 AND created_at >= ?12 AND ${NOT_INVITE}) < ?13
+         AND (?8 = 'all' OR (?8 = 'again' AND k.n >= 2) OR (?8 = 'recent' AND k.last >= ?9) OR (?8 = 'picked' AND k.phone_key IN (SELECT value FROM json_each(?11))))
        ORDER BY k.last DESC LIMIT ?10`,
     )
-    .bind(shopId, batch, terms.off, terms.min, until, terms.note, now, terms.who, now - GIFT_RECENT_DAYS * 86_400_000, GIFT_TO_MAX, JSON.stringify(terms.phones))
+    .bind(shopId, batch, terms.off, terms.min, until, terms.note, now, terms.who, now - GIFT_RECENT_DAYS * 86_400_000, GIFT_TO_MAX, JSON.stringify(terms.phones), since, GIFT_SENDS_A_DAY)
     .run();
-  return done.meta.changes ?? 0;
+  if (done.meta.changes) return "sent";
+  // A retry can arrive after the insert but before the reply was kept.
+  if (await db.prepare("SELECT 1 FROM gifts WHERE shop_id = ? AND batch = ?").bind(shopId, batch).first()) return "sent";
+  return (await sendsSince(db, shopId, since)) >= GIFT_SENDS_A_DAY ? "limit" : "none";
 }
 
 /** 邀请有礼's coupons are sendings of their own, one for each friend's order (src/engine/invite.ts). */
@@ -1202,16 +1218,37 @@ const factsOf = (words: ShopWords) => [JSON.stringify(words.pays ?? NO_PAY), JSO
 const storedLook = (look: ShopLook) => JSON.stringify({ ...look, v: LOOK_VERSION });
 
 /** Change what a shop says about itself (src/engine/shop.ts, readShopWords). */
-export async function saveShopWords(db: D1Database, shopId: string, words: ShopWords, demo?: boolean): Promise<void> {
-  await db
-    .prepare("UPDATE shops SET name = ?2, kind = ?3, category = ?4, about = ?5, contact = ?6, pay = ?7, permit = ?8, tagline = ?9, pays = ?10, permits = ?11, demo = COALESCE(?12, demo) WHERE id = ?1")
-    .bind(shopId, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, ...factsOf(words), demo === undefined ? null : Number(demo))
-    .run();
+export async function saveShopWords(db: D1Database, shopId: string, words: ShopWords, demo: boolean | undefined, changed: Set<string> | null): Promise<void> {
+  // Only names from this list enter SQL. Keep both representations of a kind
+  // and the attestation timestamp for a changed permit in sync.
+  const [pays, permits] = factsOf(words);
+  const fields: Record<string, string | number> = {};
+  for (const key of ["name", "about", "contact", "pay", "permit", "tagline"] as const) {
+    if (!changed || changed.has(key)) fields[key] = words[key];
+  }
+  if (!changed || changed.has("kind")) {
+    fields.kind = legacyKind(words.kind);
+    fields.category = words.kind;
+  }
+  if (!changed || changed.has("pays")) fields.pays = pays;
+  if (!changed || changed.has("permit") || changed.has("permits")) fields.permits = permits;
+  if (demo !== undefined) fields.demo = Number(demo);
+  const assignments = Object.keys(fields).map((key) => `${key} = ?`);
+  if (assignments.length) await db.prepare(`UPDATE shops SET ${assignments.join(", ")} WHERE id = ?`).bind(...Object.values(fields), shopId).run();
 }
 
 /** Change how a shop's page is dressed (src/engine/look.ts, readLook). */
-export async function saveShopLook(db: D1Database, shopId: string, look: ShopLook): Promise<void> {
-  await db.prepare("UPDATE shops SET look = ? WHERE id = ?").bind(storedLook(look), shopId).run();
+export async function saveShopLook(db: D1Database, shopId: string, look: ShopLook, changed: Set<string> | null): Promise<void> {
+  if (!changed || changed.has("look")) {
+    await db.prepare("UPDATE shops SET look = ? WHERE id = ?").bind(storedLook(look), shopId).run();
+    return;
+  }
+  // Merge into the row at write time too. For an old layout, start from the
+  // upgraded copy read by lookOf (which adds the shop's goods to its parts).
+  const patch = Object.fromEntries(Object.entries(look).filter(([key]) => changed.has(`look.${key}`)));
+  await db.prepare(`UPDATE shops SET look = json_patch(
+    CASE WHEN json_valid(look) AND json_extract(look, '$.v') = ? THEN look ELSE ? END, ?
+  ) WHERE id = ?`).bind(LOOK_VERSION, storedLook(look), JSON.stringify(patch), shopId).run();
 }
 
 /**
@@ -1977,14 +2014,18 @@ function storedItem<T extends { unit: Unit }>(item: T) {
   return { ...item, unit: weightUnit ? "lb" : item.unit, weightUnit };
 }
 
+export async function offerByKey(db: D1Database, shopId: string, key: string): Promise<string | null> {
+  return db.prepare("SELECT id FROM offers WHERE shop_id = ? AND client_key = ?").bind(shopId, key).first<string>("id");
+}
+
 /** Keep a new group buy. `ids`: an id for the group buy, then one for each item, pickup point and delivery area. False when the group buy's id was taken. */
-export async function insertOffer(db: D1Database, shopId: string, offer: NewOffer, id: string, newId: () => string, now: number): Promise<boolean> {
+export async function insertOffer(db: D1Database, shopId: string, offer: NewOffer, id: string, newId: () => string, now: number, key: string | null): Promise<boolean> {
   const withIds = <T>(list: T[]) => JSON.stringify(list.map((one) => ({ ...one, id: newId() })));
   try {
     await db.batch([
       db
-        .prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, opens_at, roster, deals, slots, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, opensForNew(offer.opensAt, now), offer.roster, JSON.stringify(offer.deals), offer.slots ? JSON.stringify(offer.slots) : "", now),
+        .prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, opens_at, roster, deals, slots, created_at, client_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, opensForNew(offer.opensAt, now), offer.roster, JSON.stringify(offer.deals), offer.slots ? JSON.stringify(offer.slots) : "", now, key),
       db
         .prepare(
           `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, created_at)

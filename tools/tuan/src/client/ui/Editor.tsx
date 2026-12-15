@@ -15,21 +15,38 @@ import type { MyOfferDoc } from "../../api";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
-import { amountText, MILLI, QTY_MAX } from "../../engine/money";
+import { MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
-import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer, writeItem } from "../api";
+import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
-import { CopyButton, IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
+import { CopyButton, IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
 import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+
+// Like checkout, remember only a digest and a random key across remounts.
+// No customer numbers or imported documents go into the retry record.
+export async function submitOnce<T extends object, R>(slot: string, data: T, send: (body: T & { key: string }) => Promise<R>): Promise<R> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data)));
+  const fingerprint = btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const pending = savedDraft<{ fingerprint: string; key: string }>(slot);
+  const key = pending?.fingerprint === fingerprint && /^[A-Za-z0-9_-]{24}$/.test(pending.key) ? pending.key : newKey();
+  saveDraft(slot, { fingerprint, key });
+  const answer = await send({ ...data, key });
+  if (savedDraft<{ key: string }>(slot)?.key === key) dropDraft(slot);
+  return answer;
+}
+
+export function startOnce(slug: string, doc: object) {
+  return submitOnce(slug + ".offer", doc, (body) => startOffer(slug, body));
+}
 
 interface ItemDraft {
   id?: string;
@@ -318,7 +335,12 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
   const set = (at: number, more: Partial<(typeof typed)[number]>) => setTyped(typed.map((one, n) => (n === at ? { ...one, ...more } : one)));
   function done() {
     if (rows.some((row) => row.problem)) return setTried(true);
-    onSave(items.map((item, at) => ((price) => ({ ...item, price, compareAt: item.compareAt != null && item.compareAt > price ? item.compareAt : null, stock: rows[at].stock }))(rows[at].price ?? item.price)));
+    onSave(items.map((item, at) => {
+      const price = rows[at].price ?? item.price;
+      const compareAt = item.compareAt != null && item.compareAt > price ? item.compareAt : null;
+      const sale = item.sale && item.sale.price < price ? item.sale : null;
+      return { ...item, price, compareAt, sale, stock: rows[at].stock };
+    }));
   }
   return (
     <Sheet title={t("bulkTitle")} onClose={onClose} footer={<SheetFoot canRemove={false} onRemove={onClose} onDone={done} />}>
@@ -1230,7 +1252,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   // a new one is kept on the phone as it's typed: by the time a change shows, it is kept (a layout
   // effect), so closing the page the moment after loses nothing
   useLayoutEffect(() => {
-    if (fresh && draft && shop && written(draft)) saveDraft(shop.slug, draft);
+    if (!fresh || !draft || !shop) return;
+    if (written(draft)) saveDraft(shop.slug, draft);
+    else dropDraft(shop.slug);
   }, [draft]);
 
   async function likeLast() {
@@ -1340,7 +1364,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         window.scrollTo(0, 0);
         return;
       }
-      const id = saved ? saved.offer.id : (await startOffer(shop.slug, checked.doc)).id;
+      const id = saved ? saved.offer.id : (await startOnce(shop.slug, checked.doc)).id;
       if (!offerId) {
         if (other) {
           saveDraft(shop.slug, other);
@@ -1512,7 +1536,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               <Rows
                 list={draft.items}
                 what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
+                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: qtyText(item.unit, item.stock) }), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
                 photo={(item) => item.photo}
                 empty={t("editNoItems")}
                 add={t("editAddItem")}
