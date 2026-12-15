@@ -86,17 +86,25 @@ test("A04 the weekly text and posters include real shops only", async ({ browser
   const shop = { slug: "bakery-" + word(), name: "Sample Cake", members: ["demo@example.test"], demo: true };
   const create = await request.post("/tuan/api/admin/shops", { headers, data: shop });
   expect(create.ok()).toBe(true);
-  const made = await request.post("/tuan/api/my/shops/" + shop.slug + "/offers", {
-    headers, data: { ...offerDoc(Date.now() + 1800000), title: "Demo Pie" },
-  });
-  expect(made.status()).toBe(201);
-  await start(request, { title: "Proper Pie", closesAt: Date.now() + 2000000 });
-  const page = await phone(browser, owner);
-  await page.goto("/tuan/my/owner/weekly");
-  const body = page.locator(".xhs-body");
-  await expect(body).toHaveValue(/Proper Pie/, { timeout: 30000 });
-  expect(await body.inputValue()).not.toMatch(/Demo Pie|Sample Cake/);
-  await expect(page.locator(".poster-img[alt='Sample Cake']")).toHaveCount(0);
+  try {
+    const made = await request.post("/tuan/api/my/shops/" + shop.slug + "/offers", {
+      headers, data: { ...offerDoc(Date.now() + 1800000), title: "Demo Pie" },
+    });
+    expect(made.status()).toBe(201);
+    await start(request, { title: "Proper Pie", closesAt: Date.now() + 2000000 });
+    const page = await phone(browser, owner);
+    await page.goto("/tuan/my/owner/weekly");
+    const body = page.locator(".xhs-body");
+    await expect(body).toHaveValue(/Proper Pie/, { timeout: 30000 });
+    expect(await body.inputValue()).not.toMatch(/Demo Pie|Sample Cake/);
+    await expect(page.locator(".poster-img[alt='Sample Cake']")).toHaveCount(0);
+  } finally {
+    // The sell page uses the same local database and lists every open example.
+    const paused = await request.post("/tuan/api/admin/shops", {
+      headers, data: { action: "update", slug: shop.slug, status: "paused" },
+    });
+    expect(paused.ok()).toBe(true);
+  }
 });
 
 test("V03 the weekly and monthly sales total fits 320px", async ({ browser, request }) => {
