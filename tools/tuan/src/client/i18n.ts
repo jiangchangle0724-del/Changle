@@ -512,7 +512,6 @@ const STRINGS = {
   issueSent: { zh: "收到了，已经告诉商家。", en: "Got it. The shop has been told." },
   issueDone: { zh: "这一单已经反馈过了。", en: "A problem was already reported for this order." },
   issueLate: { zh: "这一单拿到已经超过两周了，请直接联系商家。", en: "It's been more than two weeks since you got this order. Please contact the shop directly." },
-  issuePhotos: { zh: "反馈时的照片", en: "Photos you submitted" },
   issuePhotoRetry: { zh: "照片加载失败，重试", en: "Photo failed. Retry" },
   issueMine: { zh: "你反馈的问题", en: "The problem you reported" },
   issueWaiting: { zh: "等商家回复", en: "Waiting for the shop" },
