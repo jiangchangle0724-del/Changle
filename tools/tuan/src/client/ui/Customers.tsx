@@ -5,7 +5,7 @@
 // the latest, the most orders or the most spent, or by one of the shop's tags; some picked, then a
 // coupon for just them (商家发券, Gifts.tsx). A tap on one opens their note and tags (顾客备注和标签).
 // Only the merchant's pages download it.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Customer } from "../../api";
 import { BASE } from "../../base";
 import { CUSTOMER_NOTE_MAX, TAG_MAX, TAGS_MAX, tagsInUse, type CustomerNote } from "../../engine/customers";
@@ -42,6 +42,11 @@ export function Customers({ slug }: { slug: string }) {
   const [editing, setEditing] = useState<string | null>(null);
 
   useEffect(() => onReturn(load), [load]);
+
+  // The last customer with the selected tag may have lost it here or on another phone.
+  useLayoutEffect(() => {
+    if (tag && page && !page.tags.some((one) => one.tag === tag)) setTag(null);
+  }, [page, tag]);
 
   const shown = useMemo(() => {
     const wanted = plain(typed);
@@ -208,24 +213,32 @@ function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: stri
     const timer = setTimeout(() => setSaid(null), 3500);
     return () => clearTimeout(timer);
   }, [said]);
+  const editedSinceSave = useRef(false);
+  function edited() {
+    editedSinceSave.current = true;
+    setSaid(null);
+  }
   const full = tags.length >= TAGS_MAX;
   const add = (tag: string) => {
     const one = Array.from(tag.trim().replace(/\s+/g, " ")).slice(0, TAG_MAX).join("");
     if (!one || full || tags.some((had) => had.toLowerCase() === one.toLowerCase())) return;
     setTags([...tags, one]);
     setTyped("");
-    setSaid(null);
+    edited();
   };
   async function save() {
     if (busy) return;
+    editedSinceSave.current = false;
     setBusy(true);
     setSaid(null);
     try {
       const saved = await noteCustomer(slug, customer.key, { note, tags });
       onSaved(saved);
-      setTags(saved.tags);
-      setNote(saved.note);
-      setSaid(t("custSaved"));
+      if (!editedSinceSave.current) {
+        setTags(saved.tags);
+        setNote(saved.note);
+        setSaid(t("custSaved"));
+      }
     } catch (e) {
       setSaid(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "editErrFailed"));
     }
@@ -250,7 +263,10 @@ function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: stri
           {tags.length > 0 && (
             <div class="cust-tag-row">
               {tags.map((tag) => (
-                <button key={tag} type="button" class="tab" aria-pressed="true" aria-label={t("custTagDrop", { tag })} onClick={() => setTags(tags.filter((one) => one !== tag))}>
+                <button key={tag} type="button" class="tab" aria-pressed="true" aria-label={t("custTagDrop", { tag })} onClick={() => {
+                  setTags(tags.filter((one) => one !== tag));
+                  edited();
+                }}>
                   {tag} ×
                 </button>
               ))}
@@ -285,7 +301,7 @@ function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: stri
           <span class="field-label">{t("custNote")}</span>
           <textarea name="note" rows={3} maxLength={CUSTOMER_NOTE_MAX} placeholder={t("custNotePlaceholder")} value={note} onInput={(event) => {
             setNote(event.currentTarget.value);
-            setSaid(null);
+            edited();
           }} />
           <span class="hint">{t("custNoteHint")}</span>
         </label>

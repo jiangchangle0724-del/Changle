@@ -9,7 +9,8 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { MyHome, OwnerTask, OwnerTasks } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
-import { ApiFail, getOwnerTasks, saveShop, startOffer } from "../api";
+import { ApiFail, getOwnerTasks, saveShop } from "../api";
+import { startOnce } from "./Editor";
 import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
 import { IconNext, kindWord } from "./common";
@@ -203,7 +204,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     const closesAt = fromField(closes);
     setBusy(true);
     try {
-      const made = await startOffer(into, { ...(offer as object), ...(closesAt === null ? {} : { closesAt }) });
+      const made = await startOnce(into, { ...(offer as object), ...(closesAt === null ? {} : { closesAt }) });
       onChange();
       return { ok: true, text: t("ownerStarted"), offerId: made.id };
     } catch (e) {

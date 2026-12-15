@@ -28,6 +28,9 @@ import { GiftTicket } from "./Deals";
 import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, type Facts } from "./ShopFacts";
 
+// The look is stored together, but editing the hours should not replace a newer logo.
+const lookFields = (look: ShopLook) => Object.fromEntries(Object.entries(look).map(([key, value]) => [`look.${key}`, value]));
+
 type Words = Pick<ShopCard, "name" | "kind" | "about" | "contact" | "tagline"> & Facts;
 const wordsOf = (shop: ShopCard): Words => {
   const { name, kind, about, contact, tagline } = shop;
@@ -151,6 +154,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [said, setSaid] = useState<string | null>(null);
   const dirty = useRef(false);
   const revision = useRef(0);
+  const baseline = useRef<Record<string, unknown>>({});
   const [unsaved, setUnsaved] = useState(false);
   const retry = () => {
     setTrouble(null);
@@ -170,6 +174,11 @@ export function ShopEdit({ slug }: { slug: string }) {
   }, [said]);
 
   function fill(mine: MyShopPage) {
+    baseline.current = {
+      ...wordsOf(mine.shop), demo: mine.shop.demo, listed: mine.listed, summary: mine.summary,
+      stamps: stampsTyped(mine.stamps), invite: inviteTyped(mine.invite ?? null), notice: noticeTyped(mine.notice ?? null),
+      ...lookFields(mine.shop.look),
+    };
     setDemo(mine.shop.demo);
     setOriginal(mine.shop);
     setTyped(wordsOf(mine.shop));
@@ -214,8 +223,14 @@ export function ShopEdit({ slug }: { slug: string }) {
     setBusy(true);
     setSaid(null);
     try {
-      const words = { ...typed, demo, pays, permits: { kinds: typed.permits, at: 0 } };
+      const form = { ...typed, demo, listed, summary, stamps, invite, notice, ...lookFields(look) };
+      const changed = Object.entries(form)
+        .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline.current[key]))
+        .map(([key]) => key);
+      const words = { ...typed, changed, demo, pays, permits: { kinds: typed.permits, at: 0 } };
       const saved = await saveMyShop(slug, words, look, listed, summary, terms, reward, hung);
+      // Further edits are relative to what we sent, even if this page wasn't refilled.
+      baseline.current = form;
       // Don't replace edits made while this save was in flight.
       if (saving === revision.current) {
         fill(saved);
