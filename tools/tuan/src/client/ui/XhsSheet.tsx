@@ -151,6 +151,16 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
   );
 }
 
+const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter() : null;
+function titleCharacters(text: string) {
+  const chars: string[] = [];
+  for (const part of graphemes?.segment(text) ?? text) {
+    chars.push(typeof part === "string" ? part : part.segment);
+    if (chars.length === XHS_TITLE_MAX) break;
+  }
+  return chars;
+}
+
 export function XhsFields({ initial, write }: { initial: AiXhs; write?: () => Promise<AiXhs> }) {
   const [post, setPost] = useState(initial);
   const [writing, setWriting] = useState(false);
@@ -185,9 +195,15 @@ export function XhsFields({ initial, write }: { initial: AiXhs; write?: () => Pr
       {generated && <div><button type="button" class="btn btn-quiet btn-sm" disabled={writing} onClick={restore}>{t("xhsTemplate")}</button></div>}
       {problem && <p class="problem" role="alert">{t(problem)}</p>}
       <label class="field">
-        <span class="field-label xhs-label">{t("xhsTitleLabel")}<span aria-hidden="true">{[...post.title].length}/{XHS_TITLE_MAX}</span></span>
+        <span class="field-label xhs-label">{t("xhsTitleLabel")}<span aria-hidden="true">{titleCharacters(post.title).length}/{XHS_TITLE_MAX}</span></span>
         <span class={writing ? "ghost" : undefined}>
-          <input disabled={writing} type="text" maxLength={XHS_TITLE_MAX} value={post.title} onInput={(e) => setPost({ ...post, title: e.currentTarget.value })} />
+          {/* Native maxlength counts UTF-16 units. Limit the same characters the counter shows. */}
+          <input disabled={writing} type="text" value={post.title} onInput={(e) => {
+            const field = e.currentTarget;
+            const title = titleCharacters(field.value).join("");
+            if (field.value !== title) field.value = title;
+            setPost({ ...post, title });
+          }} />
         </span>
       </label>
       <CopyButton label={t("xhsCopyTitle")} text={post.title} />

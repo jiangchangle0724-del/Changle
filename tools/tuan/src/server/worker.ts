@@ -559,7 +559,7 @@ const NEWS_MS = 7 * 86_400_000;
 /** The tool's home: what's open now, at the shops that are shown there. */
 async function seeHome(db: D1Database, now: number, url: URL): Promise<Response> {
   const filter = pickupFilter(url);
-  return filter === "bad" ? refuse("bad") : json(await homeData(db, now, filter));
+  return filter === "bad" ? refuse("bad") : json(await homeData(db, now, filter, url.searchParams.get("weekly") === "1"));
 }
 
 /** 已售: goods (each with its group buy) with how many orders at their shop have had them. */
@@ -569,7 +569,7 @@ async function withSold<T extends { offerId: string; name: string }>(db: D1Datab
 }
 
 /** Home: what's open now (also sent inside the page itself). */
-async function homeData(db: D1Database, now: number, filter?: PickupFilter): Promise<HomePage> {
+async function homeData(db: D1Database, now: number, filter?: PickupFilter, weekly = false): Promise<HomePage> {
   const available = await pickupAvailability(db, now, filter);
   // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
   const stores = await homeStores(db, HOME_STORES_MAX, available);
@@ -585,7 +585,7 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter): Pro
     .map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
   // (已售: how many orders have had each, counted once for both rows)
   const [sold, onSale] = await Promise.all([withSold(db, goods), withSold(db, sales)]);
-  return { windows: available.windows, ...(await homeBook(db, now, available)), goods: sold, sales: onSale, now } satisfies HomePage;
+  return { windows: available.windows, ...(await homeBook(db, now, available, weekly)), goods: sold, sales: onSale, now } satisfies HomePage;
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -2114,11 +2114,14 @@ async function makeShop(req: Request, db: D1Database, now: number): Promise<Resp
 
 /** The owner answers an application still open; the merchant who asked hears of it by mail. */
 async function answerApplication(req: Request, env: Env, ctx: ExecutionContext | undefined, slug: string, now: number): Promise<Response> {
-  const read = readDecision(await body(req, ORDER_BODY_MAX));
+  const input = await body(req, ORDER_BODY_MAX);
+  const read = readDecision(input);
   if (!read.ok) return refuse(read.error);
   const asked = await applicationAt(env.DB, slug);
   if (!asked) return refuse("notfound");
-  if (!(await decideApplication(env.DB, asked.shopId, read.decision, now))) return refuse("decided");
+  if (asked.state === "accepted" || asked.state === "declined") return refuse("decided");
+  if (read.decision.do === "accept" && input?.revision !== await sha256(asked.snapshot)) return refuse("busy");
+  if (!(await decideApplication(env.DB, asked.shopId, read.decision, now, asked.snapshot))) return refuse("busy");
   await afterwards(ctx, mailEach(env, [asked.email], decidedNotice(read.decision, asked.name)));
   return json({ id: slug } satisfies Made);
 }

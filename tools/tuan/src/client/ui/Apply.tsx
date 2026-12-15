@@ -197,7 +197,10 @@ type Who = { state: "loading" } | { state: "out"; stale: boolean } | { state: "i
 export function ApplyPage() {
   useLang();
   useTitle(t("applyTitle"));
-  const { page, trouble, load } = useMerchant("/my", getMy);
+  const { page, trouble, load, setPage } = useMerchant("/my", getMy);
+  // Only carry the non-sensitive draft across an in-page sign-in, and only
+  // after the server has confirmed the same account on the new session.
+  const [resume, setResume] = useState<{ email: string; draft: Draft }>();
   const who: Who = trouble === "signin" || trouble === "stale" ? { state: "out", stale: trouble === "stale" }
     : trouble ? { state: "trouble" } : page ? { state: "in", home: page } : { state: "loading" };
 
@@ -206,6 +209,7 @@ export function ApplyPage() {
   useEffect(() => {
     if (who.state === "out") clearApplyDrafts();
     if (!email) return;
+    if (resume && resume.email !== email) setResume(undefined);
     let active = true;
     void applyKey(email).then(key => active && setDraft({ email, key }));
     return () => { active = false; };
@@ -243,21 +247,31 @@ export function ApplyPage() {
           </div>
         </Frame>
       );
-    if (asked) return <Flow key="change" start={asked} again={asked.state === "returned"} email={home.me.email} signedIn stale={false} onIn={load} />;
+    const flow = {
+      email: home.me.email,
+      resume: resume?.email === home.me.email ? resume.draft : undefined,
+      onIn: (draft: Draft) => {
+        clearApplyDrafts();
+        setResume({ email: home.me.email, draft });
+        setDraft(undefined);
+        setPage(null);
+        void load();
+      },
+    };
+    if (asked) return <Flow key={home.me.email} start={asked} again={asked.state === "returned"} {...flow} />;
     if (!mayApply(home)) return <Elsewhere words="applyHave" />;
+    return <Flow key={home.me.email} draftKey={draft?.key ?? ""} {...flow} />;
   }
-  if (who.state === "out")
-    return (
-      <Frame>
-        <div class="apply-step">
-          <h1 class="apply-title">{t("applySignInFirst")}</h1>
-          <p class="apply-line">{t("applySignInFirstLine")}</p>
-          {who.stale && <p class="problem">{t("signInStale")}</p>}
-          <SignInForm onIn={() => void load()} />
-        </div>
-      </Frame>
-    );
-  return <Flow key={who.home.me.email} draftKey={draft?.key ?? ""} email={who.home.me.email} signedIn stale={false} onIn={load} />;
+  return (
+    <Frame>
+      <div class="apply-step">
+        <h1 class="apply-title">{t("applySignInFirst")}</h1>
+        <p class="apply-line">{t("applySignInFirstLine")}</p>
+        {who.stale && <p class="problem">{t("signInStale")}</p>}
+        <SignInForm onIn={() => void load()} />
+      </div>
+    </Frame>
+  );
 }
 
 /** The page around a step: back, how far along, the language. */
@@ -304,20 +318,23 @@ type Problem = { field: "name" | "slug" | "declare" | "send"; text: string };
  * The steps. `start`: the asking as it was sent, to change it (`again`: it was sent back), opened at
  * the last step; without one, a new asking, kept on this phone as it's typed, opened where it was left.
  */
-function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onIn }: { draftKey?: string; start?: Application; again?: boolean; email: string | null; signedIn: boolean; stale: boolean; onIn: () => void }) {
-  const [draft] = useState<Draft>(() => start ? {} : savedApply<Draft>(draftKey) ?? {});
+function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
+  draftKey?: string; start?: Application; again?: boolean; email: string; resume?: Draft; onIn: (draft: Draft) => void;
+}) {
+  const [draft] = useState<Draft>(() => resume ?? (start ? {} : savedApply<Draft>(draftKey) ?? {}));
   // Older drafts had a separate contact step (3), followed by the declaration (4).
   const { step: was, editedSlug: edited, reachOpen, ...fields } = draft;
   const [editedSlug, setEditedSlug] = useState(!!start || (edited ?? !!fields.slug));
   const [open, setOpen] = useState(reachOpen ?? was === 3);
   const [typed, setTyped] = useState<Typed>(() => {
-    if (start) return typedOf(start);
+    if (start) return { ...typedOf(start), ...fields, vouch: false };
     const typed = { ...EMPTY, ...fields, vouch: false };
     if (!editedSlug) typed.slug = suggestion(typed.name, typed.kind);
     return typed;
   });
   const [oldContact] = useState(Boolean(typed.contact));
   const [step, setStep] = useState<Step>(() => {
+    if (resume) return 2;
     if (start) return 3;
     if (was === 4 || (was === 3 && reachOpen !== undefined)) return gapOf(typed);
     return typed.kind && (was === 2 || was === 3) ? 2 : 1;
@@ -331,18 +348,19 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
     const timer = setTimeout(() => setProblem(null), 3500);
     return () => clearTimeout(timer);
   }, [problem]);
-  // signed out: the sign-in is shown where the asking is sent, and sending waits for it
-  const [asking, setAsking] = useState(false);
-  const waiting = useRef(false);
+  const [expired, setExpired] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
   const moved = useRef(false);
 
+  function draftOf(): Draft {
+    const { kind, name, slug, about, permit, permits, note } = typed;
+    return { kind, name, slug, about, permit, permits, note, step, editedSlug, reachOpen: open };
+  }
   useEffect(() => {
     if (start || sent) return;
-    const { kind, name, slug, about, permit, permits, note } = typed;
-    saveApply(draftKey, { kind, name, slug, about, permit, permits, note, step, editedSlug, reachOpen: open });
+    saveApply(draftKey, draftOf());
   }, [draftKey, typed, step, editedSlug, open, sent]);
   // a new step: from its top, its title said (and read out)
   useLayoutEffect(() => {
@@ -353,14 +371,6 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
   useEffect(() => {
     if (sent && !start) confetti(mark.current);
   }, [sent]);
-  // signed in where it's sent: on it goes
-  useEffect(() => {
-    if (signedIn && waiting.current) {
-      waiting.current = false;
-      void send();
-    }
-  }, [signedIn]);
-
   const set = (more: Partial<Typed>) => {
     setTyped((was) => ({ ...was, ...more }));
     setProblem(null);
@@ -426,11 +436,6 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
     if (typeof pays === "string") return reachError(payProblem(pays));
     if (mustVouch && !typed.vouch) return setProblem({ field: "send", text: t("shopErrVouch") });
     if (!declared) return setProblem({ field: "declare", text: t("applyErrDeclare") });
-    if (!signedIn) {
-      waiting.current = true;
-      setAsking(true);
-      return;
-    }
     setBusy(true);
     setProblem(null);
     try {
@@ -445,13 +450,10 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
       if (code === "vouch") return setProblem({ field: "send", text: t("shopErrVouch") });
       if (code === "name") return turn(2, { field: "name", text: t("editErrName") });
       if (code === "slug" || code === "taken") return turn(2, { field: "slug", text: t(code === "taken" ? "applyErrTaken" : "applyErrSlug") });
-      if (code === "signin") {
-        waiting.current = true;
-        setAsking(true);
-      }
+      if (code === "signin") return setExpired(true);
       setProblem({
         field: code === "declare" ? "declare" : "send",
-        text: t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "network" ? "netDown" : code === "signin" || code === "down" ? "signInStale" : "editErrFailed"),
+        text: t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "network" ? "netDown" : code === "down" ? "signInStale" : "editErrFailed"),
       });
     }
   }
@@ -463,6 +465,16 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
       </p>
     );
   const slug = slugOf(typed.slug);
+
+  if (expired) return (
+    <Frame>
+      <div class="apply-step apply-signin">
+        <h1 class="apply-title">{t("applySignInFirst")}</h1>
+        <p class="problem" role="alert">{t("signInStale")}</p>
+        <SignInForm onIn={() => onIn({ ...draftOf(), step: 2, reachOpen: true })} />
+      </div>
+    </Frame>
+  );
 
   if (sent !== null)
     return (
@@ -553,6 +565,7 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
         {step === 2 && (
           <>
             {head("applyNameTitle", "applyNameLine")}
+            {resume && <p class="apply-line" role="status">{t("applyResume")}</p>}
             {card(false)}
             <div class="apply-fields">
               <label class="field field-big">
@@ -672,7 +685,7 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
           </>
         )}
 
-        {(step !== 1 || typed.kind) && !(asking && !signedIn) && (
+        {(step !== 1 || typed.kind) && (
           <div class="apply-foot">
             <Toast text={problem?.field === "send" ? problem.text : null} />
             <button type="submit" class="btn btn-primary btn-block btn-lg" aria-busy={busy} disabled={busy}>
@@ -681,14 +694,6 @@ function Flow({ start, draftKey = "", again = false, email, signedIn, stale, onI
           </div>
         )}
       </form>
-      {/* (signing in is a form of its own: after this one, not in it) */}
-      {step === 3 && asking && !signedIn && (
-        <div class="apply-signin">
-          <p class="apply-line">{t("applySignIn")}</p>
-          {stale && <p class="problem">{t("signInStale")}</p>}
-          <SignInForm onIn={onIn} />
-        </div>
-      )}
       </div>
     </Frame>
   );

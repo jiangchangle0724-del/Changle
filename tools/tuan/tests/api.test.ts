@@ -4030,7 +4030,8 @@ describe("asking to open a shop", () => {
     expect([asked?.state, asked?.shop.permit]).toEqual(["waiting", "Vancouver Coastal Health FP-1234"]);
 
     // let in: the shop opens, with its page, and the group buy it got ready takes orders
-    expect(said(await answer(slug, { do: "accept" }))).toBe("ok");
+    const reviewed = await listed(slug) as Application & { revision: string };
+    expect(said(await answer(slug, { do: "accept", revision: reviewed.revision }))).toBe("ok");
     told = await mails();
     expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["asker4@example.com", "温村好物 「小厨房」开通了 · Your shop is open"]]);
     const mine = (await home(SESSION.asker4)).shops[0];
@@ -5401,7 +5402,8 @@ describe("站长 · 增长", () => {
     expect(said(await post("/my/apply", asking, merchant))).toBe("ok");
     expect(await thisWeek()).toMatchObject({ applied: applied + 1, waiting: waiting + 1, opened, sold });
 
-    expect(said(await post(`/admin/applications/${slug}`, { do: "accept" }, owner))).toBe("ok");
+    const reviewed = (await get<MyHome>("/my", owner)).data.applications?.find(a => a.shop.slug === slug) as Application & { revision: string };
+    expect(said(await post(`/admin/applications/${slug}`, { do: "accept", revision: reviewed.revision }, owner))).toBe("ok");
     expect(await thisWeek()).toMatchObject({ applied: applied + 1, waiting, opened: opened + 1, sold });
 
     const made = await post<Made>(`/my/shops/${slug}/offers`, offerDoc(Date.now() + DAY), merchant);

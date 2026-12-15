@@ -20,7 +20,10 @@ function Fact({ label, text }: { label: string; text: string }) {
   );
 }
 
-function One({ application, onChange }: { application: Application; onChange: () => void }) {
+type ReviewCopy = Application & { revision?: string };
+
+/** `loading`: the page may still be showing what it kept from before; decide only on what the server says now. */
+function One({ application, loading, onChange, onStale }: { application: ReviewCopy; loading: boolean; onChange: () => void; onStale: () => void }) {
   const { shop } = application;
   const [step, setStep] = useState<"accept" | "return" | "decline" | null>(null);
   const [reply, setReply] = useState("");
@@ -33,11 +36,17 @@ function One({ application, onChange }: { application: Application; onChange: ()
     setBusy(true);
     setProblem(null);
     try {
-      await answerApplication(shop.slug, step === "accept" ? { do: "accept" } : { do: step, reply });
+      const decision = step === "accept" ? { do: step, revision: application.revision } : { do: step, reply };
+      await answerApplication(shop.slug, decision);
       setStep(null);
       onChange();
     } catch (e) {
       const code = e instanceof ApiFail ? e.code : "failed";
+      if (code === "busy" || code === "notfound") {
+        setStep(null);
+        setBusy(false);
+        return onStale();
+      }
       setProblem(t(code === "reply" ? "reviewErrReply" : code === "decided" ? "reviewErrDecided" : code === "network" ? "netDown" : "editErrFailed"));
       if (code === "decided") onChange();
     }
@@ -68,13 +77,13 @@ function One({ application, onChange }: { application: Application; onChange: ()
 
       {step === null ? (
         <div class="row">
-          <button type="button" class="btn btn-primary btn-sm" onClick={() => choose("accept")}>
+          <button type="button" class="btn btn-primary btn-sm" disabled={loading} onClick={() => choose("accept")}>
             {t("reviewAccept")}
           </button>
-          <button type="button" class="btn btn-quiet btn-sm" onClick={() => choose("return")}>
+          <button type="button" class="btn btn-quiet btn-sm" disabled={loading} onClick={() => choose("return")}>
             {t("reviewReturn")}
           </button>
-          <button type="button" class="btn btn-quiet btn-sm" onClick={() => choose("decline")}>
+          <button type="button" class="btn btn-quiet btn-sm" disabled={loading} onClick={() => choose("decline")}>
             {t("reviewDecline")}
           </button>
         </div>
@@ -123,14 +132,17 @@ function One({ application, onChange }: { application: Application; onChange: ()
 }
 
 /** The applications waiting for the owner, then those sent back and not yet sent again. */
-export function Review({ applications, onChange }: { applications: Application[]; onChange: () => void }) {
+export function Review({ applications, loading = false, onChange }: { applications: ReviewCopy[]; loading?: boolean; onChange: () => void }) {
+  const [changed, setChanged] = useState(false);
   return (
     <section class="panel" aria-labelledby="review-title">
       <h2 class="panel-title" id="review-title">
         {t("reviewTitle", { n: applications.length })}
       </h2>
+      {changed && <p class="problem" role="alert">{t("reviewChanged")}</p>}
       {applications.map((application) => (
-        <One key={application.shop.slug} application={application} onChange={onChange} />
+        <One key={application.revision ?? application.shop.slug} application={application} loading={loading} onChange={onChange}
+          onStale={() => { setChanged(true); onChange(); }} />
       ))}
     </section>
   );

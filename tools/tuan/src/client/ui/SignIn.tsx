@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { accountServer } from "../api";
-import { getLang, t } from "../i18n";
+import { getLang, t, type Key } from "../i18n";
 import { IconCheck, useLang } from "./common";
 
 /** What the site's sign-in answers when it says no, as words. */
@@ -45,7 +45,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Key | null>(null);
   /** the code was right and the address has no account yet: the ticket to make one with */
   const [ticket, setTicket] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
@@ -57,7 +57,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
     return () => clearTimeout(timer);
   }, [wait]);
 
-  const say = (e: unknown) => setProblem(t(WORDS[e instanceof Error ? e.message : ""] ?? "failed"));
+  const say = (e: unknown) => setProblem(WORDS[e instanceof Error ? e.message : ""] ?? "failed");
 
   async function send(to: string) {
     if (!to || busy) return;
@@ -77,7 +77,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
   }
 
   async function check() {
-    if (!sentTo || busy || !/^\d{4,8}$/.test(code.trim())) return void setProblem(t("signInErrWrong"));
+    if (!sentTo || busy || !/^\d{4,8}$/.test(code.trim())) return void setProblem("signInErrWrong");
     setBusy(true);
     setProblem(null);
     try {
@@ -87,7 +87,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
           localStorage.setItem("changle.session", got.token);
         } catch {
           setBusy(false);
-          return void setProblem(t("signInErrStore"));
+          return void setProblem("signInErrStore");
         }
         setBusy(false);
         return onIn();
@@ -110,7 +110,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
           setTicket(null);
           setSentTo(null);
           setCode("");
-          setProblem(t("signUpErrTicket"));
+          setProblem("signUpErrTicket");
         }}
       />
     );
@@ -140,7 +140,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
       )}
       {problem && (
         <p class="problem" role="alert">
-          {problem}
+          {t(problem)}
         </p>
       )}
       <button type="submit" class="btn btn-primary" disabled={busy || (!sentTo && !email.trim())}>
@@ -197,13 +197,13 @@ function SignUp({ email, ticket, onIn, onStale }: { email: string; ticket: strin
   const [gender, setGender] = useState("");
   const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Key | null>(null);
 
   async function sign() {
     if (busy) return;
-    if (!name.trim()) return setProblem(t("signUpErrName"));
-    if (!gender) return setProblem(t("signUpErrGender"));
-    if (!adult) return setProblem(t("signUpErrAdult"));
+    if (!name.trim()) return setProblem("signUpErrName");
+    if (!gender) return setProblem("signUpErrGender");
+    if (!adult) return setProblem("signUpErrAdult");
     setBusy(true);
     setProblem(null);
     try {
@@ -214,7 +214,7 @@ function SignUp({ email, ticket, onIn, onStale }: { email: string; ticket: strin
         localStorage.setItem("changle.session", got.token);
       } catch {
         setBusy(false);
-        return void setProblem(t("signInErrStore"));
+        return void setProblem("signInErrStore");
       }
       setBusy(false);
       return onIn();
@@ -222,7 +222,7 @@ function SignUp({ email, ticket, onIn, onStale }: { email: string; ticket: strin
       const said = e instanceof Error ? e.message : "";
       setBusy(false);
       if (said === "ticket") return onStale();
-      setProblem(t(SIGN_UP_WORDS[said] ?? "failed"));
+      setProblem(SIGN_UP_WORDS[said] ?? "failed");
     }
   }
 
@@ -269,7 +269,7 @@ function SignUp({ email, ticket, onIn, onStale }: { email: string; ticket: strin
       </label>
       {problem && (
         <p class="problem" role="alert">
-          {problem}
+          {t(problem)}
         </p>
       )}
       <button type="submit" class="btn btn-primary" disabled={busy}>
