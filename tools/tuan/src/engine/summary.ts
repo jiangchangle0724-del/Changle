@@ -57,18 +57,26 @@ export interface Summary {
   places: PlaceTotal[];
 }
 
-/** What an order came to before anything was given back: the weighed amount once there is one, else as ordered; less what its deals took off (src/engine/deals.ts). */
-export const grossOf = (order: Pick<Order, "goods" | "fee" | "final" | "off">): number => Math.max(0, (order.final ?? order.goods + order.fee) - order.off);
+type OrderAmount = Pick<Order, "goods" | "fee" | "final" | "off"> & { lines?: readonly OrderLine[] };
+
+/** Keep goods as ordered and final unset until every weight is known. */
+export function grossOf(order: OrderAmount): number {
+  if (order.final !== null) return Math.max(0, order.final - order.off);
+  const estimate = order.lines?.reduce((sum, line) => sum + lineAmount(line.price, line.actual ?? line.qty), 0) ?? order.goods;
+  return Math.max(0, estimate + order.fee - order.off);
+}
 
 /** What an order comes to: that, less what its shop gave back for a problem with it (退款入账, src/engine/issue.ts). */
-export const dueOf = (order: Pick<Order, "goods" | "fee" | "final" | "off"> & { refunded?: number }): number => Math.max(0, grossOf(order) - (order.refunded ?? 0));
+export const dueOf = (order: OrderAmount & { refunded?: number }): number => Math.max(0, grossOf(order) - (order.refunded ?? 0));
 
 /** Lines added up item by item, listed in the group buy's own order (anything no longer listed comes last, as ordered). */
 function totals(lines: readonly { line: OrderLine }[], book: OfferBook): ItemTotal[] {
   const byItem = new Map<string, ItemTotal & { waiting: boolean }>();
   for (const { line } of lines) {
-    let sum = byItem.get(line.itemId);
-    if (!sum) byItem.set(line.itemId, (sum = { itemId: line.itemId, name: line.name, unit: line.unit, qty: 0, actual: weighed(line.unit) ? 0 : null, orders: 0, amount: 0, case: null, waiting: false }));
+    // The id survives edits. The line keeps the name and variant sold at the time.
+    const key = `${line.itemId}:${line.name}`;
+    let sum = byItem.get(key);
+    if (!sum) byItem.set(key, (sum = { itemId: line.itemId, name: line.name, unit: line.unit, qty: 0, actual: weighed(line.unit) ? 0 : null, orders: 0, amount: 0, case: null, waiting: false }));
     sum.qty += line.qty;
     sum.orders += 1;
     sum.amount += lineAmount(line.price, line.qty);

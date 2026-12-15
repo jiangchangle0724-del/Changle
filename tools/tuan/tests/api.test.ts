@@ -827,6 +827,60 @@ describe("the tool's home", () => {
   });
 });
 
+describe("T52 merchant orders", () => {
+  const leader = { session: SESSION.leader };
+
+  it("O01 returns payment checks for both newly and previously confirmed orders", async () => {
+    const at = await start();
+    const codes = [];
+    for (const phone of ["6045550111", "6045550112"]) codes.push((await place(at, [["东北珍珠米", 1000]], { phone })).data.order.code);
+    await move(codes[1], { do: "confirm" });
+    const rows = await Promise.all(codes.map(snapshot));
+    const answer = await post(`/my/offers/${at.id}/orders`, { do: "confirm", codes, rows }, leader);
+    expect(answer.data).toEqual({ done: 1, passed: 1, confirmed: await Promise.all(codes.map(snapshot)) });
+  });
+
+  it("O02 keeps ordered names and variants per item and pickup point", async () => {
+    const at = await start({ items: [{ name: "饭团", variant: "海苔", price: 800, unit: "each" }] });
+    const itemId = at.item("饭团");
+    const buy = async (point: string, phone: string) => {
+      const sent = await place(at, [["饭团", 1000]], { pickupId: at.point(point), phone });
+      expect(sent.status).toBe(201);
+    };
+    const edit = async (name: string, variant: string) => {
+      const path = `/my/offers/${at.id}/doc`;
+      const { offer, items, points, rules } = (await get<MyOfferDoc>(path, leader)).data;
+      expect(said(await post(path, { ...offer, items: [{ ...items[0], name, variant }], points, rules }, leader))).toBe("ok");
+    };
+    await buy("温哥华西区", "6045550111");
+    await edit("饭团", "香菇");
+    await buy("温哥华西区", "6045550112");
+    await buy("大学区", "6045550113");
+    await edit("米饼", "香菇");
+    await buy("大学区", "6045550114");
+    const { summary } = await sheets(at);
+    expect(summary.items).toMatchObject([
+      { itemId, name: "饭团 · 海苔", qty: 1000, orders: 1, amount: 800 },
+      { itemId, name: "饭团 · 香菇", qty: 2000, orders: 2, amount: 1600 },
+      { itemId, name: "米饼 · 香菇", qty: 1000, orders: 1, amount: 800 },
+    ]);
+    expect(summary.places[0].items).toMatchObject([{ name: "饭团 · 海苔", qty: 1000 }, { name: "饭团 · 香菇", qty: 1000 }]);
+    expect(summary.total).toBe(3200);
+  });
+
+  it("O05 checks partial estimates at the same amount as the lines and invalidates a stale paid mark", async () => {
+    const at = await start({ items: [{ name: "柠檬", unit: "g", price: 300 }, { name: "西瓜", unit: "kg", price: 1000 }] });
+    const { code } = (await place(at, [["柠檬", 1000], ["西瓜", 1000]])).data.order;
+    const weigh = (name: string, actual: number) => move(code, { do: "weigh", lines: [{ itemId: at.item(name), actual }] });
+    expect(said(await weigh("柠檬", 2000))).toBe("ok");
+    expect((await sheets(at)).summary).toMatchObject({ goods: 1300, total: 1600, unweighed: 1 });
+    expect((await move(code, { do: "paid", on: true, expectedDue: 1300 })).data.changed).toMatchObject({ due: 1600 });
+    expect((await move(code, { do: "paid", on: true, expectedDue: 1600 })).data.order.paidAt).not.toBeNull();
+    expect((await weigh("柠檬", 2500)).data.order).toMatchObject({ final: null, paidAt: null, amountChanged: true });
+    expect((await weigh("西瓜", 3000)).data.order.final).toBe(3750);
+  });
+});
+
 describe("changing a group buy", () => {
   const docOf = async (at: Started, session: string = SESSION.leader) => get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session });
   const save = (at: Started, doc: unknown, session: string = SESSION.leader) => post<MyOfferDoc & ApiError>(`/my/offers/${at.id}/doc`, doc, { session });
@@ -5754,6 +5808,70 @@ describe("T30 growth searches", () => {
     }
     expect.soft(await searches()).toEqual([{ q: "butter", devices: 5 }]);
     expect(await env.DB.prepare("SELECT count(*) AS n FROM events WHERE kind='search' AND device GLOB 'd_abcdefghijklmno[a-e]' AND q IS NULL").first("n")).toBe(12);
+  });
+});
+
+describe("T53 · merchant retries and concurrent edits", () => {
+  const leader = { session: SESSION.leader };
+
+  it("M01 · concurrent retries send one coupon and replay the first answer even at the daily limit", async () => {
+    const at = await start();
+    const placed = await place(at, [["五常大米", 1000]], { phone: "604-555-0153" });
+    expect(placed.status).toBe(201);
+    const path = `/my/shops/${at.slug}/gifts`;
+    const terms = { key: key(), who: "picked", phones: ["6045550153"], off: 500, min: 0, days: 14, note: "松塔券" };
+    const send = (body = terms) => post<GiftsPage>(path, body, leader);
+    const [first, retry] = await Promise.all([send(), send()]);
+    expect(first.status).toBe(200);
+    expect(retry.data).toEqual(first.data);
+    expect((await get<GiftsPage>(path, leader)).data).toMatchObject({ left: 2, batches: [{ sent: 1 }] });
+    const mine = await post<MinePage>("/orders/mine", { orders: [{ code: placed.data.order.code, tail: "0153" }] });
+    expect(mine.data.gifts).toHaveLength(1);
+    for (const left of [1, 0]) expect((await send({ ...terms, key: key() })).data.left).toBe(left);
+    expect((await send()).data).toEqual(first.data);
+    expect(said(await send({ ...terms, key: key() }))).toBe("429 giftlimit");
+    expect(said(await post(path, terms, { session: SESSION.visitor }))).toBe("403 forbidden");
+  });
+
+  for (const role of ["leader", "owner"] as const) {
+    it(`M05 · ${role} gets the same group buy on concurrent and later retries, within this shop only`, async () => {
+      const at = await start();
+      const form = { ...offerDoc(Date.now() + DAY), title: "松塔周三团", key: key() };
+      const send = (slug = at.slug, body = form) => post<Made>(`/my/shops/${slug}/offers`, body, { session: SESSION[role] });
+      const [first, retry] = await Promise.all([send(), send()]);
+      expect(first.status).toBe(201);
+      expect(retry.data).toEqual(first.data);
+      expect((await send()).data).toEqual(first.data);
+      const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM offers WHERE shop_id = (SELECT shop_id FROM offers WHERE id = ?) AND title = ?").bind(at.id, form.title).first();
+      expect(count).toEqual({ n: 1 });
+      expect((await send(at.slug, { ...form, key: key() })).data.id).not.toBe(first.data.id);
+      expect((await send((await start()).slug)).data.id).not.toBe(first.data.id);
+    });
+  }
+
+  it("M06 · a stale page changing only its tagline leaves another page's notice and words alone", async () => {
+    const path = `/my/shops/${(await start()).slug}`;
+    const old = (await get<MyShopPage>(path, leader)).data.shop;
+    const notice = { text: "松塔店周三休息", until: null };
+    const posted = await post<MyShopPage>(path, { ...old, about: "每周六出炉", notice, listed: false }, leader);
+    expect(posted.data.notice).toEqual(notice);
+    const saved = await post<MyShopPage>(path, { ...old, notice: null, listed: true, tagline: "新鲜松塔", changed: ["tagline"] }, leader);
+    expect(saved.status).toBe(200);
+    expect((await get<MyShopPage>(path, leader)).data).toMatchObject({
+      shop: { tagline: "新鲜松塔", about: "每周六出炉" }, listed: false, notice,
+    });
+    expect((await post<MyShopPage>(path, { ...old, changed: ["notice"], notice: null }, leader)).data.notice).toBeNull();
+  });
+
+  it("M06 · two simultaneous edits to separate parts of the shop layout both stick", async () => {
+    const path = `/my/shops/${(await start()).slug}`;
+    const old = (await get<MyShopPage>(path, leader)).data.shop;
+    const edit = (field: string, value: string) => post(path, {
+      ...old, look: { ...old.look, [field]: value }, changed: [`look.${field}`],
+    }, leader);
+    const results = await Promise.all([edit("hours", "周末"), edit("instagram", "pine_test")]);
+    expect(results.map(said)).toEqual(["ok", "ok"]);
+    expect((await get<MyShopPage>(path, leader)).data.shop.look).toMatchObject({ hours: "周末", instagram: "pine_test" });
   });
 });
 
