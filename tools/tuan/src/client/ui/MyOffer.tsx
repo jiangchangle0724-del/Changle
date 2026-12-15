@@ -1549,9 +1549,8 @@ function Track({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
 }
 
 function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; onSave: (lines: { itemId: string; actual: number | null }[]) => void; onClose: () => void }) {
-  const lang = useLang();
-  const maxGrams = quantity("g", WEIGHT_MAX);
-  const gramsError = lang === "zh" ? `请填 0 到 ${maxGrams} 克，最多一位小数。` : `Enter 0 to ${maxGrams} g, with at most one decimal place.`;
+  useLang();
+  const gramsError = t("weighBadGrams", { max: quantity("g", WEIGHT_MAX) });
   const lines = order.lines.filter((line) => weighed(line.unit));
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((line) => [line.itemId, line.actual === null ? "" : quantity(line.unit, line.actual)])));
   /** thousandths of the price unit, null for empty, NaN for something that isn't a weight */

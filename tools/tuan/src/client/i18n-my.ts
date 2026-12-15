@@ -237,6 +237,7 @@ export const MY_STRINGS = {
   weighOrdered: { zh: "订了 {w}", en: "ordered {w}" },
   weighSave: { zh: "保存", en: "Save" },
   weighBad: { zh: "请填 0 到 999 之间的数字，最多三位小数。", en: "Enter a number from 0 to 999, with at most three decimals." },
+  weighBadGrams: { zh: "请填 0 到 {max} 克，最多一位小数。", en: "Enter 0 to {max} g, with at most one decimal place." },
   cancelOrderAsk: { zh: "取消 {name} 的订单？", en: "Cancel {name}'s order?" },
   cancelOrderBody: { zh: "取消后东西会放回去，买家的订单页会显示已取消。", en: "What it holds goes back on the shelf, and the buyer's page will say cancelled." },
   orderNote: { zh: "备注：{note}", en: "Note: {note}" },
