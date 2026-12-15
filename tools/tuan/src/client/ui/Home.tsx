@@ -276,7 +276,8 @@ export function Home({ search }: { search: URLSearchParams }) {
   }, [found, !!page, q, key, also]);
   const nothing = page !== null && !shops.length && !offers.length && !goods.length && !extra.length;
   // Local previews and an earlier filter's response cannot establish an empty result.
-  const searching = q && (searchState === "pending" || found?.q !== q || found.key !== key || (nothing && !also));
+  const searchFailed = q && searchState === "failed";
+  const searching = q && !searchFailed && (searchState === "pending" || found?.q !== q || found.key !== key || (nothing && !also));
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);
   const comingUp = offers.filter((offer) => offer.opensAt !== null);
@@ -384,12 +385,12 @@ export function Home({ search }: { search: URLSearchParams }) {
         </div>
       )}
 
-      {q && searchState === "failed" ? (
+      {searchFailed ? (
         <div class="row center" role="alert">
           <p class="problem">{t("searchFailed")}</p>
           <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
         </div>
-      ) : searching && <p class="hint center" role="status">{t("searching")}</p>}
+      ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
 
       <Mine />
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
@@ -512,7 +513,11 @@ export function Home({ search }: { search: URLSearchParams }) {
           </ul>
         </section>
       )}
-      {nothing && (!q || (searchState === "done" && !searching)) && <p class="hint home-none">{t(pickup.active ? "noPickupMatch" : q || kind ? "homeNothing" : "homeNone")}</p>}
+      {nothing && !searchFailed && (
+        <p class="hint home-none" role="status">
+          {t(searching ? "searching" : pickup.active ? "noPickupMatch" : q || kind ? "homeNothing" : "homeNone")}
+        </p>
+      )}
 
       <section class="panel home-cta">
         <h2 class="panel-title">{t("homeCta")}</h2>
