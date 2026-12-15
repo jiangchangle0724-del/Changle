@@ -101,10 +101,13 @@ test("V06 · a failed issue thumbnail retries in place and still opens the large
   await expect(thumb).toHaveAttribute("src", /^data:/);
   await page.route("**/issue/photos/*/s", route => route.abort(), { times: 1 });
   await page.reload();
-  await page.getByText(/照片.*重试/).click({ timeout: 5000 });
+  const retry = page.getByRole("button", { name: /照片.*重试/ });
+  await retry.click({ timeout: 5000 });
   await expect(sheet).toBeHidden();
   await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await page.route("**/issue/photos/*", route => route.fulfill({ status: 503 }), { times: 1 });
   await thumb.click();
+  await sheet.getByRole("button", { name: /照片.*重试/ }).click();
   await expect(sheet.locator(".look-photo")).toHaveAttribute("src", /^data:/);
 });
 
