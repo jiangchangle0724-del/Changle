@@ -6,11 +6,11 @@ import { track } from "../track";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
-import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
+import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI } from "../../engine/money";
-import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
+import { multiCents, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
-import { quoteOf, type Quote, deliveryFee, ORDERS_PER_PHONE } from "../../engine/order";
+import { quoteOf, type Quote, deliveryFee, LINES_MAX, ORDERS_PER_PHONE, priceCart } from "../../engine/order";
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import { STAMP_CODE } from "../../engine/stamps";
 import { GIFT_CODE } from "../../engine/gifts";
@@ -21,7 +21,7 @@ import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { flip, go, replaceAddress } from "../nav";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
@@ -32,13 +32,12 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, Lines, money, PayHow, PermitsLine, Price, priceText, priceSuffix, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Announce, ArrivedNote, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, money, PayHow, PermitsLine, Price, priceText, priceSuffix, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
-interface Line {
-  item: PublicItem;
-  qty: number;
-  amount: number;
-}
+// One round trip to Privacy in this document. Only the random marker enters browser history.
+let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
+
+const lineLimit = () => t("errLines", { n: LINES_MAX });
 
 /** A section's goods as rows: an item alone, or every item of one name that is one of its options, where the first of them stands. */
 function rowsOf(items: PublicItem[]): PublicItem[][] {
@@ -98,7 +97,15 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     return order?.offer.id === offerId && order.mayChange ? order : null;
   });
   const quantities = (order: OrderPage) => Object.fromEntries(order.order.lines.map(line => [line.itemId, line.qty]));
-  const [cart, setCartState] = useState<Cart>(() => changing ? quantities(changing) : changeCode ? {} : savedCart(offerId));
+  const [resume] = useState(() => {
+    const draft = privacyDraft;
+    privacyDraft = null;
+    return draft && history.state?.draft === draft.key ? draft : null;
+  });
+  const [cart, setCartState] = useState<Cart>(() => {
+    if (!changeCode) return savedCart(offerId);
+    return resume?.cart ?? (changing ? quantities(changing) : {});
+  });
   const [again, setAgain] = useState(() => !changeCode && query.get("go") === "again" ? takePreview(offerId) : null);
   const previewClosed = useRef(false);
   const [checking, setChecking] = useState(false);
@@ -114,7 +121,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
-  const [checkout, setCheckoutNow] = useState(false);
+  const [checkout, setCheckoutNow] = useState(!!resume);
   /**
    * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
    * screen does (a view transition, where the browser has them; a fade with reduced motion, none when
@@ -148,7 +155,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
-  const typed = useRef<Typed | null>(null);
+  const typed = useRef<Typed | null>(resume?.form ?? null);
 
   const held = useMemo(() => new Map((changing?.order.status === "cancelled" ? [] : (changing?.order.lines ?? [])).map((line) => [line.itemId, line.qty])), [changing]);
   const setCart = (next: Cart) => {
@@ -186,7 +193,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         if (order.offer.id !== offerId || !order.mayChange) throw new ApiFail("paid");
         setChanging(order);
         // A refresh must not undo edits made since this page opened.
-        setCartState(current => current === cart ? quantities(order) : current);
+        setCartState(current => !resume && current === cart ? quantities(order) : current);
       } catch {
         if (active) go(`${BASE}/o/${changeCode}`, { replace: true });
       }
@@ -336,24 +343,23 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const requested = again ? Object.fromEntries(again.map((line) => [line.itemId, line.qty])) : {};
   const available = again && open ? mergeCart({}, requested, page.items) : {};
   const proposed = again ? mergeCart(cart, available, page.items) : cart;
-  const lines: Line[] = page.items.filter((item) => proposed[item.id] > 0).map((item) => ({
-    item, qty: proposed[item.id], amount: lineAmount(item.price, proposed[item.id]),
-  }));
-  const goods = lines.reduce((sum, line) => sum + line.amount, 0);
-  // (what the cart comes to after its goods' 多件优惠, then the 满减 what's left reaches: a code is checkout's)
-  const left = goods - centsOf(multiFor(lines.map(({ item }) => ({ id: item.id, name: fullName(item), price: item.price, multi: item.multi })), (id) => cart[id] ?? 0));
-  const pay = left - Math.min(left, bestSpend(page?.deals ?? [], left)?.off ?? 0);
-  const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
-  const estimate = lines.some((line) => weighed(line.item.unit));
+  const basket = priceCart(page.items, proposed, page.deals);
+  const { lines, left, total: pay, pieces, estimate } = basket;
   const heldOf = (item: PublicItem) => held.get(item.id) ?? 0;
 
+  const atLimit = (item: PublicItem) => !cart[item.id] && lines.length >= LINES_MAX;
   const setQty = (item: PublicItem, qty: number) => {
-    const next = { ...cart };
     const fit = settle(item, qty, heldOf(item));
+    if (fit > 0 && atLimit(item)) {
+      setToast({ text: lineLimit() });
+      return false;
+    }
+    const next = { ...cart };
     if (page && fit > (cart[item.id] ?? 0)) track({ kind: "add", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId, item: item.id });
     if (fit > 0) next[item.id] = fit;
     else delete next[item.id];
     setCart(next);
+    return true;
   };
   const less = (item: PublicItem) => setQty(item, (cart[item.id] ?? 0) - item.step);
   const more = (item: PublicItem) => setQty(item, Math.max(item.least, (cart[item.id] ?? 0) + item.step));
@@ -395,9 +401,12 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     const summary = (
       <Checkout
         page={page}
-        lines={lines}
-        goods={goods}
-        estimate={estimate}
+        basket={basket}
+        onPrivacy={(form) => {
+          const key = newKey();
+          history.replaceState({ ...history.state, draft: key }, "");
+          privacyDraft = { key, form, cart };
+        }}
         changing={changing}
         typed={typed.current}
         onTyped={(now) => (typed.current = now)}
@@ -412,7 +421,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           rememberOrder({ code: order.order.code, tail: order.order.tail, offerId, title: order.offer.title, shop: order.shop.name, at: order.order.createdAt });
           // (拼单: the friend's link has done its part)
           if (!changeCode) {
-            saveCart(offerId, {});
+            removeOrdered(offerId, order.order.lines);
             keepFrom(offerId, null);
           }
           handOver(order);
@@ -448,12 +457,14 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       closePreview();
       setToast({ text: t(replace ? "againReplaced" : "againAdded"), undo: before });
     };
-    const canAdd = Object.keys(available).some((id) => proposed[id] > (cart[id] ?? 0));
+    const tooMany = lines.length > LINES_MAX;
+    const canAdd = !tooMany && Object.keys(available).some((id) => proposed[id] > (cart[id] ?? 0));
     return (
       <>
         <div inert>{summary}</div>
         <Sheet title={t("orderAgain")} onClose={closePreview} footer={
           <div class="stack">
+            {tooMany && <p role="alert">{lineLimit()}</p>}
             {notice && <p role="alert">{t(notice)}</p>}
             <button type="button" class="btn btn-primary btn-block" disabled={checking || !canAdd} onClick={() => void confirm(false)}>
               {t("againAdd")}
@@ -647,7 +658,12 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         onLess={() => less(item)}
         onPick={() => setPicking(item.id)}
         onCart={() => setCartOpen(true)}
-        onCheckout={() => page.shop.demo ? setCartOpen(true) : setCheckout(true)}
+        onCheckout={() => {
+          // Buy now calls onAdd and onCheckout in the same tap. Don't submit a different basket.
+          if (!gone && atLimit(item)) return;
+          if (page.shop.demo) setCartOpen(true);
+          else setCheckout(true);
+        }}
         onHow={() => setHowOpen(true)}
       >
         {sheets}
@@ -892,14 +908,13 @@ function Options({ item, options, qtyOf, onChoose }: { item: PublicItem; options
   );
 }
 
-function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; store: boolean; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
+function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; store: boolean; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => boolean; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
   const gone = room < item.least;
   // the first one in flies to the cart
   const add = (event: MouseEvent) => {
-    onMore();
-    flyToCart(event.currentTarget as Element, item.photo ? photoUrl(item.photo, true) : null);
+    if (onMore()) flyToCart(event.currentTarget as Element, item.photo ? photoUrl(item.photo, true) : null);
   };
   const [pictured, setPictured] = useState(Boolean(item.photo));
   return (
@@ -1248,9 +1263,8 @@ function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
 /** One screen: how to get it, who you are, a note, what it comes to, and the button. */
 function Checkout({
   page,
-  lines,
-  goods,
-  estimate,
+  basket,
+  onPrivacy,
   changing,
   typed,
   onTyped,
@@ -1260,9 +1274,8 @@ function Checkout({
   onDone,
 }: {
   page: OfferPage;
-  lines: Line[];
-  goods: number;
-  estimate: boolean;
+  basket: ReturnType<typeof priceCart<PublicItem>>;
+  onPrivacy: (form: Typed) => void;
   changing: OrderPage | null;
   typed: Typed | null;
   onTyped: (typed: Typed) => void;
@@ -1271,6 +1284,7 @@ function Checkout({
   onClosed: () => Promise<void>;
   onDone: (order: OrderPage) => void;
 }) {
+  const { lines, goods, left, estimate } = basket;
   const me = useMemo(savedMe, []);
   const was = changing?.order;
   const [review, setReview] = useState<{ before: Quote; after: Quote } | null>(null);
@@ -1315,13 +1329,6 @@ function Checkout({
   const [whoOpen, setWhoOpen] = useState(() => was !== undefined || !me.name.trim() || !digitsKnown || (typed !== null && (typed.name !== me.name || typed.phone !== me.phone)));
   const [extras, setExtras] = useState(() => !!(form.wechat.trim() || form.note.trim()));
   const [noteOpen, setNoteOpen] = useState(() => !!form.note.trim());
-  // no code chosen: the best coupon this phone claimed that the goods reach, as they change
-  // (each good's 多件优惠 comes off first: a coupon, the 满减 and a code then go by what's left)
-  const multi = multiFor(
-    lines.map(({ item }) => ({ id: item.id, name: fullName(item), price: item.price, multi: item.multi })),
-    (id) => lines.find((line) => line.item.id === id)?.qty ?? 0,
-  );
-  const left = goods - centsOf(multi);
   // 集点卡: this phone's cards at the shop (one for each number it ordered with), and the one for the number now, with a coupon to use
   // (and 店铺券: the coupons the shop sent those numbers)
   const [stampCards, setStampCards] = useState<StampView[]>([]);
@@ -1406,12 +1413,12 @@ function Checkout({
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   // what comes off, as the server will reckon it: each good's 多件优惠 (above), then on what's left the 满减 it reaches and the code (from its minimum)
-  const priced = dealsFor(page.deals, left, code && left >= code.min ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
+  const discounts = basket.discounts(code ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
   const selected = page.slots?.flatMap((day) => day.slots).find((slot) => slot.at === form.slot);
   const slot = keeping ? kept : booking && selected ? { at: selected.at, end: selected.end } : null;
   const quote = review?.after ?? quoteOf({
     lines: lines.map(({ item, qty }) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: item.price, qty })),
-    deals: [...multi, ...priced.applied], goods, fee, point, rule, slot,
+    deals: discounts, goods, fee, point, rule, slot,
   });
   const { total } = quote;
   // what the goods' prices before come to over their prices (an estimate for what's weighed)
@@ -1469,6 +1476,7 @@ function Checkout({
       if (!was && why === "inuse") return turnBack({ pending: t("orderPending") });
       if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : page.offer.kind === "store" ? "errPerbuyerDay" : "errPerbuyer"));
       if (why === "closed") return void onClosed();
+      if (why === "lines") return turnBack({ form: lineLimit() });
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
       // (a price that moved since the page was read: a sale started or over, or the merchant's change; read again, and said)
       if (why === "price") return void onAdjust([], t("errPrice"));
@@ -1507,6 +1515,7 @@ function Checkout({
           {t("back")}
         </button>
         <span class="bar-brand">{was ? t("changeTitle", { code: was.code }) : t("checkoutTitle")}</span>
+        <LangSwitch />
       </header>
 
       {!review && <section class="panel">
@@ -1686,7 +1695,7 @@ function Checkout({
               <dd>−{money(saved)}</dd>
             </div>
           )}
-          <DealLines deals={[...multi, ...priced.applied]} />
+          <DealLines deals={discounts} />
           {how !== "pickup" && rule && (
             <div>
               <dt>{t(how === "post" ? "postFee" : "fee")}</dt>
@@ -1714,7 +1723,7 @@ function Checkout({
         </p>
       )}
 
-      <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
+      <a class="link-btn foot-link" href={`${BASE}/privacy`} onClick={() => onPrivacy(form)}>{t("privacyLink")}</a>
       <div class="dock">
         <button type="submit" class="btn btn-primary btn-block" disabled={busy || lines.length === 0}>
           {busy ? t("placing") : t(review ? (was ? "quoteSave" : "quotePlace") : was ? "saveChange" : "place", { m: `${quote.lines.some((line) => weighed(line.unit)) ? `${t("estimate")} ` : ""}${money(total)}` })}

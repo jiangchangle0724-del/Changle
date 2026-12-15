@@ -5124,6 +5124,23 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   gap: var(--space-3);
 }
 /* alone in the bar (nothing in the cart yet), adding fills it */
+/* Keep an unbroken total above the two actions when a good can also be bought now. */
+.page-good .dock:has(.dock-cart):has(.btn-quiet) {
+  display: grid;
+  grid-template-columns: auto auto;
+  row-gap: var(--space-1);
+}
+.page-good .dock:has(.btn-quiet) .dock-cart {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  padding-right: var(--space-2);
+}
+.page-good:has(.dock-cart):has(.dock .btn-quiet) {
+  padding-bottom: calc(var(--safe-bottom) + var(--dock-h) + var(--space-8) + var(--tap) + var(--space-1));
+}
 .page-good .dock .btn {
   padding-inline: var(--space-3);
 }
