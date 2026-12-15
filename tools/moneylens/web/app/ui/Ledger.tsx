@@ -4,7 +4,7 @@
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
-import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
+import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -74,6 +74,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const [failed, setFailed] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
   const [seeTwice, setSeeTwice] = useState(false);
+  const [seeNear, setSeeNear] = useState(false);
   const alive = useRef(true);
   const round = useRef(0);
   const ends = useRef({ locked, gone, signedOut });
@@ -132,6 +133,8 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
 
   // Hook stays before loading/error returns; a search changes neither the account nor the vault.
   const duplicates = useMemo(() => room && typeof room === "object" ? twice(room.store, filter || undefined) : [], [room, filter, version]);
+  // (the same charge from two kinds of statement, worded a little differently: C61)
+  const nearly = useMemo(() => room && typeof room === "object" ? nearTwice(room.store, filter || undefined) : [], [room, filter, version]);
   const unfiled = useMemo(() => (room && typeof room === "object" && sort ? unsorted(room.store).length : 0), [room, version, sort]);
 
   // (opened from its card in the wallet: that card at the head, from the first moment, while the lines are read)
@@ -161,6 +164,11 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const first = listed(store, { ...asked, most });
   const shown = first.total > most && first.total - most <= SPILL ? listed(store, { ...asked, most: first.total }) : first;
   const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search, r.account.currency)) : duplicates;
+  const near = nearly.length ? nearly.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search, r.account.currency)) : nearly;
+  const dropNear = (ids: string[]) => {
+    const result = removeNearTwice(store, ids);
+    if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
+  };
   const enteredRow = entered && !shown.rows.some((r) => r.txn.id === entered) ? shownOf(store, entered) : null;
   const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search, enteredRow.account.currency) ? enteredRow : null;
   const categoryText = (id: string | null): string => {
@@ -298,6 +306,22 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           }}>{t("ledgerRemoveTwice")}</button>
         </div>
         {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
+      </div>}
+      {!only && near.length > 0 && <div class="panel near-copies">
+        <Note tone="warn">{t("ledgerNear", { n: near.length })}</Note>
+        <div class="row">
+          <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeNear} onClick={() => setSeeNear(!seeNear)}>{t("ledgerSeeNear")}</button>
+          <button type="button" class="btn btn-quiet btn-small" onClick={() => dropNear(near.map((r) => r.txn.id))}>{t("ledgerRemoveNear")}</button>
+        </div>
+        {seeNear && <ul class="list">{near.map(({ txn, account, keeps }) => <li class="list-sub near-pair" key={txn.id}>
+          <p>{txn.posted} · {moneyText(txn.amount, account.currency)}</p>
+          <p>{t("ledgerNearKeeps")}: {keeps.description}</p>
+          <p>{t("ledgerNearCopy")}: {txn.description}</p>
+          <div class="row">
+            <button type="button" class="btn btn-quiet btn-small" onClick={() => dropNear([txn.id])}>{t("ledgerNearRemoveOne")}</button>
+            <button type="button" class="btn btn-quiet btn-small" onClick={() => did(notACopy(store, txn.id, keeps.id))}>{t("ledgerNearNot")}</button>
+          </div>
+        </li>)}</ul>}
       </div>}
       {extra && <ul class="list lines"><Line row={extra} merchantLines={merchantLines(extra)} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={made} /></ul>}
       {months.map(({ month, days, count }) => (

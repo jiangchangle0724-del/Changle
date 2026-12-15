@@ -3654,3 +3654,7 @@ html.moving-sort::view-transition-new(sort-card) {
 .research-owner .btn, .research-owner select { min-height: var(--tap-crowded); }
 
 .research-owner td:last-child { white-space: nowrap; }
+
+/* C61: a near-copy pair, its two wordings and its two answers. */
+.near-pair { display: grid; gap: var(--space-1); }
+.near-pair p { margin: 0; }

@@ -513,6 +513,88 @@ export function removeTwice(store: Store, ids: readonly string[]): { ok: true; r
   return result.ok ? { ok: true, removed, records } : result;
 }
 
+/** Province, territory and state codes: the tail one export adds after a merchant's city and another leaves out (C61). */
+const REGIONS = new Set("AB BC MB NB NL NS NT NU ON PE QC SK YT AL AK AZ AR CA CO CT DC DE FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(" "));
+
+/**
+ * Is `long` the words of `short` and then a city with its province or state: 1 to 4 more words, the code a word of its
+ * own ("VANCOUVER BC") or glued to a city word of 6 letters or more ("TORONTOON")? Both are folded (`fold`).
+ */
+function cityTail(short: string, long: string): boolean {
+  if (!short || !long.startsWith(`${short} `)) return false;
+  const words = long.slice(short.length + 1).split(" ");
+  const last = words[words.length - 1]!;
+  const code = last.slice(-2);
+  if (words.length > 4 || !/^[A-Z]{2}$/.test(code) || !REGIONS.has(code)) return false;
+  return last.length === 2 || last.length >= 6;
+}
+
+/** Do two lines name the same charge (C61): the same folded wording, one the other plus a city, or the same known merchant? */
+function sameCharge(a: Txn, b: Txn, book: ReturnType<typeof bookOf>): boolean {
+  const x = fold(a.description), y = fold(b.description);
+  if (x === y || cityTail(x, y) || cityTail(y, x)) return true;
+  const merchant = classify(a, book).merchant;
+  return merchant !== undefined && merchant === classify(b, book).merchant;
+}
+
+/**
+ * Near copies (C61): the same charge in two imports, worded differently because one export adds the merchant's city and
+ * province or state. Same account, day and amount; different imports (two lines of one import are two charges);
+ * matched one for one; not already a `twice` copy; not a pair the person said is two charges. That answer is kept in
+ * `notWith`, which for moves means "not this line's other half": a copy is in the same account with the same sign, so
+ * the two uses never meet. The line that stays is the one the person touched (category, note, split or move), else the
+ * one from the earlier import.
+ */
+export function nearTwice(store: Store, account?: string): { txn: Txn; account: Account; keeps: Txn }[] {
+  const held = new Map(accounts(store).map((a) => [a.id, a]));
+  const history = new Map(imports(store).map((r) => [r.id, r]));
+  const exact = new Set(twice(store, account).map((r) => r.txn.id));
+  const book = bookOf(store);
+  const groups = new Map<string, Txn[]>();
+  for (const t of storedTxns(store, account)) {
+    if (!t.importId || !held.has(t.account) || exact.has(t.id)) continue;
+    const key = `${t.account}|${t.posted}|${t.amount}`;
+    const list = groups.get(key);
+    if (list) list.push(t);
+    else groups.set(key, [t]);
+  }
+  const time = (t: Txn): number => { const at = Date.parse(history.get(t.importId!)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
+  const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined ? 1 : 0);
+  const apart = (a: Txn, b: Txn): boolean => (a.notWith ?? []).includes(b.id) || (b.notWith ?? []).includes(a.id);
+  const out: ReturnType<typeof nearTwice> = [];
+  for (const lines of groups.values()) {
+    if (lines.length < 2 || new Set(lines.map((t) => t.importId)).size < 2) continue;
+    const order = [...lines].sort((a, b) => touched(b) - touched(a) || time(a) - time(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const used = new Set<string>();
+    for (const keeps of order) {
+      if (used.has(keeps.id)) continue;
+      const copy = order.find((t) => !used.has(t.id) && t.id !== keeps.id && t.importId !== keeps.importId && !apart(t, keeps) && sameCharge(keeps, t, book));
+      if (!copy) continue;
+      used.add(keeps.id);
+      used.add(copy.id);
+      out.push({ txn: copy, account: held.get(copy.account)!, keeps });
+    }
+  }
+  return out.sort((a, b) => newestFirst(a.txn, b.txn));
+}
+
+/** Remove near copies (C61) the way `removeTwice` removes copies: their imports count them as duplicates, and undo puts them back. */
+export function removeNearTwice(store: Store, ids: readonly string[]): { ok: true; removed: Txn[]; records: ImportRecord[] } | { ok: false; why: "invalid" | "full" } {
+  const copies = new Map(nearTwice(store).map((r) => [r.txn.id, r.txn]));
+  if (!ids.length || new Set(ids).size !== ids.length || ids.some((id) => !copies.has(id))) return { ok: false, why: "invalid" };
+  const removed = ids.map((id) => copies.get(id)!);
+  const importIds = new Set(removed.map((t) => t.importId!));
+  const records = imports(store).filter((r) => importIds.has(r.id));
+  const result = removal(store, removed, records);
+  return result.ok ? { ok: true, removed, records } : result;
+}
+
+/** "Not a copy" (C61): each line names the other in `notWith`, so the pair is never offered again, on any device. */
+export function notACopy(store: Store, copy: string, keeps: string): Whole {
+  if (!nearTwice(store).some((r) => r.txn.id === copy && r.keeps.id === keeps)) return { ok: false, why: "invalid" };
+  return whole([changeStep(store, copy, { notWith: notWith(store.get(copy), keeps, true) }), changeStep(store, keeps, { notWith: notWith(store.get(keeps), copy, true) })]);
+}
+
 /** Restore the removed lines and their import counts, or change nothing. */
 export function putBack(store: Store, removed: readonly Txn[], records: readonly ImportRecord[]): Changed {
   if (new Set(removed.map((t) => t.id)).size !== removed.length || removed.some((t) => store.get(t.id)) || records.some((r) => store.kind(r.id) !== "import")) return { ok: false, why: "invalid" };
