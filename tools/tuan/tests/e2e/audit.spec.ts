@@ -302,7 +302,7 @@ async function merchant(browser: Browser, request: APIRequestContext) {
     const dock = page.locator(".bulk-dock");
     for (const [name, toast] of [["确认", "确认了 2 单"], ["已收款", "2 单标为已收款"], ["已取货", "2 单标为已取货"]]) {
       await step("批量选择", "全选小林、小李两单", async () => {
-        await button("全选").click();
+        await button("选中符合条件的 2 单").click();
         await expect(dock).toContainText("已选 2 单");
       });
       await step("批量提交", `点${name}`, async () => {

@@ -2720,6 +2720,23 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* WebKit can move the "more" button between pointer down and click as
+   estimated heights settle. Let it lay out the entire visible batch. */
+@supports not (-webkit-nbsp-mode: space) {
+  .orders > .order:nth-child(n + 4) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(8 * var(--tap));
+  }
+}
+.page-with-dock:has(.bulk-dock) {
+  padding-bottom: calc(var(--safe-bottom) + 2 * var(--dock-h));
+}
+.orders + .orders {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.order-range {
+  font-variant-numeric: tabular-nums;
+}
 .orders {
   display: flex;
   flex-direction: column;
@@ -2811,6 +2828,59 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .sheet-table tbody tr {
   border-top: 1px solid var(--color-line-soft);
 }
+.pack-stops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.pack-stops button {
+  flex: 1 1 auto;
+  min-width: var(--tap-crowded);
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.pack-select {
+  display: none;
+}
+@media (max-width: 360px) {
+  .pack-select {
+    display: flex;
+  }
+  .pack-stops {
+    display: none;
+  }
+}
+.pack-total,
+.pack-foot {
+  position: sticky;
+  z-index: 1;
+  padding: var(--space-2) 0;
+  background: var(--color-sheet);
+  font-variant-numeric: tabular-nums;
+}
+.pack-total {
+  top: 0;
+  font-size: var(--text-xl);
+}
+.pack-foot {
+  bottom: 0;
+  padding-bottom: calc(var(--space-2) + var(--safe-bottom));
+}
+.pack-foot strong,
+.who button span {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.who li[data-packed] {
+  color: var(--color-text-2);
+}
+.who li[data-packed] button {
+  background: var(--press);
+  color: var(--on-press);
+}
+.who button {
+  scroll-margin-block: var(--dock-h);
+}
 .who {
   display: flex;
   flex-direction: column;
@@ -2818,7 +2888,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 .who li {
   display: grid;
-  grid-template-columns: 2.4em minmax(0, 1fr);
+  font-size: var(--text-lg);
   gap: var(--space-2);
   padding: var(--space-3) 0;
 }

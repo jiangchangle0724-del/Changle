@@ -24,7 +24,7 @@ test("O01 confirming a mixed selection keeps both orders payable", async ({ page
   expect((await request.post(`/tuan/api/my/orders/${second.code}`, { headers, data: { do: "confirm" } })).ok()).toBe(true);
   await page.goto(`/tuan/my/t/${id}`);
   await button(page, "批量处理").click();
-  await button(page, "全选").click();
+  await button(page, "选中符合条件的 2 单").click();
   const dock = page.locator(".bulk-dock");
   await dock.getByRole("button", { name: "确认" }).click();
   await expect(dock).toContainText("还是这 2 单");
@@ -39,7 +39,7 @@ test("O01 a new amount before confirmation still requires review", async ({ page
   const { order: weighted } = await order(request, id, { name: "测试称重", phone: "6045550112" }, [["手切羊肉片", 1000]]);
   await page.goto(`/tuan/my/t/${id}`);
   await button(page, "批量处理").click();
-  await button(page, "全选").click();
+  await button(page, "选中符合条件的 2 单").click();
   const result = await request.post(`/tuan/api/my/orders/${weighted.code}`, {
     headers, data: { do: "weigh", lines: [{ itemId: weighted.lines[0].itemId, actual: 2000 }] },
   });
