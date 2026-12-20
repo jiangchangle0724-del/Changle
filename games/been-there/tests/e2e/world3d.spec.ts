@@ -102,6 +102,12 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   expect(pic).toMatch(/\/3d\/portrait-[a-z]+(-hero)?\.webp$/);
   expect(await p.page.evaluate(async (u) => (await fetch(u)).status, pic)).toBe(200);
 
+  // With the travelers up, a phone looks at the table from lower down than at the 2D board (38 degrees
+  // back, not 26): people stand on it, and the room shows beyond its far edge.
+  const leanNow = () =>
+    p.page.evaluate(() => Number(/rotateX\((-?[\d.]+)deg\)/.exec(document.querySelector<HTMLElement>(".board-view")!.style.transform)?.[1] ?? 0));
+  await expect.poll(leanNow, { timeout: 15_000 }).toBeCloseTo(38, 0);
+
   // Off in the settings: the 2D tokens are back, and the drawn faces.
   await p.page.getByRole("button", { name: "设置" }).click();
   await p.page.getByText("立体棋盘和真人旅行者").click();
@@ -114,6 +120,8 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
     p.page.locator(".roundboard [data-seat] .token").first(),
   ).toBeVisible();
   await expect(p.page.locator(".face.portrait")).toHaveCount(0);
+  // (and the board is seen as the 2D board is)
+  await expect.poll(leanNow, { timeout: 10_000 }).toBeCloseTo(26, 0);
   await expect(p.page.locator("svg.face:visible").first()).toBeVisible();
   expect(p.errors).toEqual([]);
 });
@@ -952,7 +960,9 @@ test("桌上的两叠牌是真的：抽牌时最上面一张离开牌堆（背�
     expect(lift.deck).toBe(deck);
     expect(lift.facing).toBeLessThan(-0.3);
     expect(lift.y).toBeLessThan(60);
-    expect(lift.wide).toBeLessThan(box.width * 0.25);
+    // (a quarter of the frame's width seen from 26 degrees; from 38, the piles being on the table's near
+    // side, a hair more: 90 px of 358)
+    expect(lift.wide).toBeLessThan(box.width * 0.3);
     // Held up: its face square to the viewer, most of the board's width, far above the board.
     const held = (await at(deck, 1000, true, "held"))!;
     expect(held.facing).toBeGreaterThan(0.9);
