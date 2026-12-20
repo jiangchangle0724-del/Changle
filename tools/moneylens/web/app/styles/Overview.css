@@ -58,7 +58,7 @@
 .flow-head { font-weight: 700; }
 .flow-picture {
   display: grid;
-  grid-template-columns: minmax(0, min(28%, 10rem)) minmax(0, 1fr) minmax(0, min(28%, 10rem));
+  grid-template-columns: minmax(0, min(22%, 9rem)) minmax(0, 1fr) minmax(0, min(22%, 9rem)); /* C74: ribbons get half the width at 390px */
   gap: var(--space-2);
   height: var(--chart-max-h);
 }

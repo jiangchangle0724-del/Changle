@@ -8,23 +8,29 @@ import { smoothPath } from "./pace";
 
 export const arrow = <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>;
 
-/** Twelve month ends and today's point. Each hole ends a path, even between equal values. */
+/** Twelve month ends and today's point. Each hole ends a path, even between equal values. Missing months leave a
+ * gap over a thin dotted baseline (C74), and only today's point and a lone known month get a dot. With two or fewer
+ * known points there is no line: the figure and its change say it all. */
 function Trend({ net }: { net: Net }) {
   const values = [...net.months.map((m) => m.amount), net.today];
   const known = values.filter((v) => v !== null);
-  if (!known.length) return null;
+  if (known.length <= 2) return null;
   const low = Math.min(...known), high = Math.max(...known);
   const runs: [number, number][][] = [];
   const points = values.map((value, i) => {
+    if (value === null) return null;
     const x = 6 + i * 24;
-    if (value === null) return <circle key={i} class="worth-gap" cx={x} cy={54} r={2.5} />;
     const y = high === low ? 30 : 54 - (value - low) * 48 / (high - low);
     if (!i || values[i - 1] === null) runs.push([]);
     runs.at(-1)!.push([x, y]);
-    return <circle key={i} cx={x} cy={y} r={i === values.length - 1 ? 4.5 : 3} />;
+    const last = i === values.length - 1;
+    const lone = (!i || values[i - 1] === null) && (last || values[i + 1] === null);
+    return last || lone ? <circle key={i} cx={x} cy={y} r={last ? 4.5 : 3} /> : null;
   });
+  const gaps = values.some((v) => v === null);
   return <span class="worth-trend" aria-hidden="true">
     <svg viewBox="0 0 300 60" focusable="false">
+      {gaps && <path class="worth-base" d={`M6 54H${6 + (values.length - 1) * 24}`} />}
       {runs.map((run, i) => <path key={i} d={smoothPath(run)} />)}
       {points}
     </svg>

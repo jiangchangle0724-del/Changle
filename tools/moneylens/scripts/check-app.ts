@@ -3282,7 +3282,9 @@ try {
       const card = demo.getByRole("button", { name: new RegExp("^" + heading) });
       await card.getByText("$31,959.22", { exact: true }).waitFor();
       await card.getByText(english ? "+$2,680.52 since last month’s end" : "比上月底 +$2,680.52", { exact: true }).waitFor();
-      assert.equal(await card.locator(".worth-gap").count(), 7);
+      // C74: the seven months without a closing balance are a gap over a dotted baseline, not seven hollow dots.
+      assert.equal(await card.locator(".worth-base").count(), 1);
+      assert.equal(await card.locator(".worth-trend circle").count(), 1);
       await card.click();
       await title(demo, heading).waitFor();
       await banner(english);
