@@ -12,6 +12,9 @@
 //                               code is in it alone, loaded when a file is first read; src/web/readerload.ts)
 //   assets/fonts/               the site's two fonts
 //   assets/icon.svg             the tab's icon
+//   manifest.webmanifest        the installed app's name, start page and icons
+//   version.txt                 the same build id the app carries, served at /version
+//   assets/*.png                the Home Screen icons, all drawn from icon.svg
 //   licences.txt                the licences of the fonts, of Preact and of PDF.js
 // A file under assets/ never changes under one name (its name carries a hash of what is in it, and
 // the fonts and the icon do not change), so browsers keep them for a year; the page itself is
@@ -21,6 +24,7 @@
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
 import { checkBudget, firstScripts } from "./budget.mjs";
 import * as esbuild from "esbuild";
+import sharp from "sharp"; // already pinned in the build toolchain by Miniflare
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -32,6 +36,19 @@ await mkdir(`${out}/assets/fonts`, { recursive: true });
 
 for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`web/app/fonts/${font}`, `${out}/assets/fonts/${font}`);
 await copyFile("web/app/icon.svg", `${out}/assets/icon.svg`);
+await copyFile("web/app/manifest.webmanifest", `${out}/manifest.webmanifest`);
+
+// Render the 64-unit SVG at 512px before sizing down. Apple and maskable icons need an opaque
+// background all the way to the corners. Give the lens a 10% border for Android's circular safe zone.
+const svg = await readFile("web/app/icon.svg");
+const background = svg.toString().match(/<rect\b[^>]*\sfill="([^"]+)"/)[1];
+const icon = (size) => sharp(svg, { density: 72 * 8 }).resize(size).png();
+for (const size of [192, 512]) await icon(size).toFile(`${out}/assets/icon-${size}.png`);
+await icon(180).flatten({ background }).toFile(`${out}/assets/apple-touch-icon.png`);
+const pad = Math.ceil(512 * 0.1);
+await icon(512 - 2 * pad).flatten({ background })
+  .extend({ top: pad, bottom: pad, left: pad, right: pad, background })
+  .toFile(`${out}/assets/icon-maskable-512.png`);
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
@@ -83,6 +100,7 @@ const commit = () => {
   }
 };
 const appVersion = (process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || commit() || "dev").replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "dev";
+await writeFile(`${out}/version.txt`, appVersion);
 
 const options = {
   entryPoints: { app: "web/app/main.tsx" },
