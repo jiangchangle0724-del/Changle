@@ -14,6 +14,7 @@ import { priceUnit, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
 import { packPrice, soldWords, t, unitName } from "../i18n";
 import { IconPlus, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { mealText } from "../../engine/meal";
 import { multiText } from "./Deals";
 import { SaleTag } from "./Sale";
 
@@ -75,6 +76,13 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
           {left && <SaleTag sale={lowest.sale} tile />}
         </span>
         <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
+        {/* 套餐: what's in it, on one line (src/engine/meal.ts) */}
+        {good.meal?.length ? (
+          <span class="good-meal">
+            <span class="meal-tag">{t("mealTag")}</span>
+            {mealText(good.meal)}
+          </span>
+        ) : null}
         <span class="good-price">
           {/* (where its options cost differently, its lowest: "$12.00 起 / 个", "From $12.00 / each", the price set out in its place) */}
           {before}

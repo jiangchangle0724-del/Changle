@@ -1,5 +1,6 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
+import type { MealLine } from "./engine/meal";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
 import type { InviteTerms } from "./engine/invite";
@@ -137,6 +138,8 @@ export interface PublicItem {
   case: number | null;
   held: number | null;
   allergens: string;
+  /** 套餐: what's in it (src/engine/meal.ts) */
+  meal?: MealLine[];
   /** 已售: the orders that stand at its shop that have had it, from any of its group buys (not how much of it went: that's the merchant's) */
   ordered?: number;
 }
@@ -245,6 +248,8 @@ export interface ShopGood {
   /** one of the good's options, or "": a shop's page and home show a good's options as one tile */
   variant: string;
   pack?: string;
+  /** 套餐: what's in it (src/engine/meal.ts) */
+  meal?: MealLine[];
   /** the part of the list it's in ("" for none): a shop's page shows its goods by part */
   section: string;
   /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */

@@ -34,7 +34,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, money, PayHow, PermitsLine, Price, priceText, priceSuffix, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -563,7 +563,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
               return (
                 <li key={line.itemId}>
                   <div class="row-between">
-                    <strong>{line.name}</strong>
+                    <strong>
+                      {line.name}
+                      <MealNote meal={line.meal} />
+                    </strong>
                     <span>× {qtyText(line.unit, qty ?? line.qty)}</span>
                   </div>
                   <div class="row-between hint">
@@ -642,6 +645,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
                 <li key={item.id} class="cart-line">
                   <div class="cart-what">
                     <span class="cart-name">{fullName(item)}</span>
+                    <MealNote meal={item.meal} />
                     <span class="hint">{priceText(item.price, item.unit)}</span>
                     {item.multi && <MultiNote multi={item.multi} price={item.price} qty={qty} />}
                   </div>
@@ -993,6 +997,7 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
     <li class={`item${gone ? " item-gone" : ""}${pictured ? " item-pic" : ""}`}>
       <div class="item-what">
         <h3 class="item-name">{item.name}</h3>
+        <MealNote meal={item.meal} />
         {/* (the whole of the words is the way to the item's details: the full text, the large picture) */}
         <button type="button" class="item-open" aria-label={t("details", { name: item.name })} onClick={() => onLook(null)} />
         <p class="item-price">
@@ -1315,7 +1320,10 @@ function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
             <dl class="sums">
               {q.lines.map((line) => (
                 <div key={line.itemId}>
-                  <dt>{line.name} · {priceText(line.price, line.unit)} × {qtyText(line.unit, line.qty)}</dt>
+                  <dt>
+                    {line.name} · {priceText(line.price, line.unit)} × {qtyText(line.unit, line.qty)}
+                    <MealNote meal={line.meal} />
+                  </dt>
                   <dd>{money(lineAmount(line.price, line.qty))}</dd>
                 </div>
               ))}
@@ -1789,6 +1797,7 @@ function Checkout({
                 )}
                 <span>
                   {fullName(item)} <span class="hint">× {qtyText(item.unit, qty)}</span>
+                  <MealNote meal={item.meal} />
                 </span>
               </span>
               <span>{money(amount)}</span>

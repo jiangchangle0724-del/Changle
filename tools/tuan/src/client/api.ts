@@ -244,7 +244,7 @@ export function mergeCart(cart: Cart, added: Cart, items: CartItem[], held = new
 }
 
 // A one-time handoff to the goods page in this tab. Never put an unconfirmed order in the saved cart.
-export type AgainLines = Pick<OrderPage["order"]["lines"][number], "itemId" | "name" | "price" | "qty" | "unit">[];
+export type AgainLines = Pick<OrderPage["order"]["lines"][number], "itemId" | "name" | "price" | "qty" | "unit" | "meal">[];
 export function previewCart(offerId: string, lines: AgainLines): void {
   sessionStorage.setItem("tuan.again", JSON.stringify({ offerId, lines }));
 }

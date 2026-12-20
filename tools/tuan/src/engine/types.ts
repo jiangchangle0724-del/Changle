@@ -1,6 +1,7 @@
 // What a group buy is made of. Plain data: no browser and no Cloudflare in src/engine.
 // Money is whole cents (CAD). Amounts are whole thousandths of the item's price unit
 // (1500 = 1.5 lb, 2500 = 250 g, 2000 = 2 bags). Times are milliseconds since 1970.
+import type { MealLine } from "./meal";
 import type { Announcement } from "./announce";
 import type { InviteTerms } from "./invite";
 import type { StampTerms } from "./stamps";
@@ -126,6 +127,8 @@ export interface Item {
   /** how much is in orders that stand */
   sold: number;
   allergens: string;
+  /** 套餐: what's in it, each a name and how many (src/engine/meal.ts); absent for a plain good */
+  meal?: MealLine[];
 }
 
 export interface PickupPoint {
@@ -183,6 +186,8 @@ export interface OrderLine {
   qty: number;
   /** how much it turned out to be once weighed, or null */
   actual: number | null;
+  /** 套餐: its lines as they were when it was ordered */
+  meal?: MealLine[];
 }
 
 export interface Order {

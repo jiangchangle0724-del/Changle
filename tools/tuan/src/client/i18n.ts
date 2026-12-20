@@ -431,6 +431,8 @@ const STRINGS = {
   shopAbout: { zh: "关于我们", en: "About us" },
   shopGallery: { zh: "相册", en: "Photos" },
   shopHours: { zh: "营业时间", en: "Hours" },
+  mealTag: { zh: "套餐", en: "Set" },
+  mealTitle: { zh: "套餐内容", en: "What's in it" },
   shopReach: { zh: "联系和付款", en: "Contact and paying" },
   shopWechat: { zh: "微信", en: "WeChat" },
   shopInstagram: { zh: "Instagram", en: "Instagram" },

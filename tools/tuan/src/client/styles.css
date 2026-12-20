@@ -8394,3 +8394,88 @@ article[data-decided] {
 [data-read] > .page:not(:has(> [data-waiting])) {
   animation: fade var(--dur-enter) var(--ease-out);
 }
+
+/* ---------- 套餐 (T69; src/engine/meal.ts) ---------- */
+/* what's in one, small under its name: on the cart, checkout, the order, the merchant's lists */
+.meal-note {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+}
+/* on its tile: a 套餐 tag, then what's in it, on one line */
+.good-meal {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.meal-tag {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+}
+/* 套餐内容 and 套餐拆开: a line each, its amount at the end */
+.meal-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.meal-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.meal-qty {
+  flex: none;
+  color: var(--color-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.meal-totals {
+  margin-top: var(--space-4);
+}
+/* the editor: its lines, each a name, how many and a way to take it out */
+.meal-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.meal-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.meal-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.meal-line input:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.meal-line .meal-qty-field {
+  flex: none;
+  width: calc(var(--tap) + var(--space-4));
+  text-align: center;
+}
+.meal-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.meal-add select {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
