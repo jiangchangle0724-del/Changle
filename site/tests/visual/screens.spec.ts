@@ -19,7 +19,7 @@ const screens: Screen[] = [
     { name: `home-desktop-${lang}`, path: '/', ready: '.board', lang, desktop: true },
     { name: `home-empty-${lang}`, path: '/', ready: '.tonight', lang, empty: true },
     { name: `tools-${lang}`, path: '/tools', ready: '#tool-eat .ui-tile', lang },
-    { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.game-card-how', lang },
+    { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
   ]),
   { name: 'wishlist', path: '/wish', ready: '.wish' },
   { name: 'players', path: '/', ready: '.sheet', action: 'players' },

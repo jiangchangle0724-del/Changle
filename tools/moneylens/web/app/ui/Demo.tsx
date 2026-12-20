@@ -22,7 +22,7 @@ import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
-import type { LedgerPick } from "./ledger-shared";
+import { lineSheetStep, type LedgerPick } from "./ledger-shared";
 
 const LAID = ["import", "worth", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
@@ -50,6 +50,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const [reportPosition, setReportPosition] = useState<ReportPosition>();
   useEffect(() => {
     const changed = (): void => {
+      if (lineSheetStep()) return; // (the line action sheet's own step: nothing on the screen changes)
       setLaid(laidOf());
       if (laidOf() === "ledger") { setShare(history.state?.share ?? null); setLedgerPosition(ledgerPositionIn(history.state)); setAccount(null); setCard(null); }
     };

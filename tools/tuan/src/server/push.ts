@@ -12,6 +12,7 @@ import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, 
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
 import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts } from "./store";
+import { demoGoods } from "./demo";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -479,11 +480,13 @@ export async function tellKeepers(env: Env, now: number): Promise<void> {
   if (!results.length) return;
   await db.prepare(`UPDATE push_subs SET looked_at = ? WHERE rowid IN (${results.map(() => "?").join(", ")})`).bind(now, ...results.map((row) => row.at)).run();
   const wanted = [...new Set(results.map((row) => row.ref))].map((ref) => ({ offerId: ref.split(":")[0], itemId: ref.split(":")[1] ?? "" }));
-  const looked = await lookGoods(db, wanted, now);
+  const [looked, demo] = await Promise.all([lookGoods(db, wanted, now), demoGoods(db, wanted.map((good) => good.itemId))]);
   const sends: { sub: KeptSub; message: PushMessage }[] = [];
   const marks: D1PreparedStatement[] = [];
   for (const row of results) {
     const good = looked.get(row.ref);
+    // (a 示例店's goods have no news; the phone keeps them)
+    if (good && demo.has(good.itemId)) continue;
     if (!good) {
       marks.push(db.prepare("DELETE FROM push_subs WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
       continue;
@@ -532,14 +535,14 @@ export async function tellShopKeepers(env: Env, now: number): Promise<void> {
     db
       .prepare(
         `SELECT s.slug, f.id, f.title, f.created_at, f.opens_at FROM offers f JOIN shops s ON s.id = f.shop_id
-         WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'group' AND f.status = 'open' AND f.closes_at > ? AND f.created_at >= ?
+         WHERE s.slug IN (${marks}) AND s.status = 'live' AND s.demo = 0 AND f.kind = 'group' AND f.status = 'open' AND f.closes_at > ? AND f.created_at >= ?
          ORDER BY f.created_at DESC LIMIT 100`,
       )
       .bind(...slugs, now, since),
     db
       .prepare(
         `SELECT s.slug, i.offer_id, i.id, i.name, i.created_at FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
-         WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'store' AND f.status = 'open' AND i.created_at >= ? AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
+         WHERE s.slug IN (${marks}) AND s.status = 'live' AND s.demo = 0 AND f.kind = 'store' AND f.status = 'open' AND i.created_at >= ? AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
          ORDER BY i.created_at DESC, i.pos LIMIT 300`,
       )
       .bind(...slugs, since),

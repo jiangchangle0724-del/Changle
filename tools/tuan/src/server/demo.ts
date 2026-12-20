@@ -1,0 +1,68 @@
+// 示例店不过期 (T71; Steve, 2026-12-20). Once a day, for the shops marked 示例店 (`demo = 1`) only: a group buy about
+// to close, a 定时开团 about to open and a 限时特价 about to end move forward, so the demo shops always show them.
+// Nothing else about them changes, and nobody is told (push.ts leaves demo shops out of every reminder).
+
+const DAY = 86_400_000;
+const WEEK = 7 * DAY;
+/** A group buy taking orders that closes within CLOSE_SOON (or has closed) moves, by whole weeks, to close at least CLOSE_LATER ahead. */
+export const CLOSE_SOON = 21 * DAY;
+export const CLOSE_LATER = 35 * DAY;
+/** A 定时开团 that opens within OPEN_SOON moves, by whole weeks, to open at least OPEN_LATER ahead: it never opens. */
+export const OPEN_SOON = 2 * DAY;
+export const OPEN_LATER = 7 * DAY;
+/** A 限时特价 that ends within SALE_SOON (or has ended) runs again, at its price, from now for SALE_AGAIN. */
+export const SALE_SOON = 7 * DAY;
+export const SALE_AGAIN = 28 * DAY;
+
+const DEMO = "SELECT id FROM shops WHERE demo = 1";
+/** Whole weeks, rounded up, that take `at` to `target` (a positive difference; D1 binds numbers as reals, so it's cast). */
+const weeksTo = (at: string, target: string) => `CAST((${target} - ${at} + ${WEEK - 1}) / ${WEEK} AS INTEGER)`;
+/** A change the merchant's open editor must hear of (as a save would record it: src/engine/edit.ts changedFields). */
+const revised = (...fields: string[]) => `doc_rev = doc_rev + 1, doc_fields = json_patch(doc_fields, json_object(${fields.map((field) => `'${field}', doc_rev + 1`).join(", ")}))`;
+
+/** The day's move for every demo shop: a few statements for all of them, and a second run the same day finds nothing to move. */
+export async function freshenDemos(db: D1Database, now: number): Promise<void> {
+  const close = weeksTo("closes_at", `?1 + ${CLOSE_LATER}`);
+  const open = weeksTo("opens_at", `?1 + ${OPEN_LATER}`);
+  await db.batch([
+    // taking orders, or closed by its time: its closing moves; its opening, already past, stays (or it would be 即将开团 again)
+    db
+      .prepare(
+        `UPDATE offers SET closes_at = closes_at + ${close} * ${WEEK}, ${revised("closesAt")}
+         WHERE kind = 'group' AND status = 'open' AND arrived_at IS NULL AND (opens_at IS NULL OR opens_at <= ?1) AND closes_at < ?1 + ${CLOSE_SOON}
+           AND shop_id IN (${DEMO})`,
+      )
+      .bind(now),
+    // put up ahead: its opening and closing move together, so it keeps its length, weekdays and hours
+    db
+      .prepare(
+        `UPDATE offers SET opens_at = opens_at + ${open} * ${WEEK}, closes_at = closes_at + ${open} * ${WEEK}, ${revised("opensAt", "closesAt")}
+         WHERE kind = 'group' AND status = 'open' AND opens_at > ?1 AND opens_at < ?1 + ${OPEN_SOON}
+           AND shop_id IN (${DEMO})`,
+      )
+      .bind(now),
+    // (the group buys whose sales run again, told first: the next statement changes what finds them)
+    db
+      .prepare(
+        `UPDATE offers SET ${revised("items.sale")}
+         WHERE shop_id IN (${DEMO}) AND id IN (SELECT offer_id FROM items WHERE sale_price IS NOT NULL AND sale_until < ?1 + ${SALE_SOON})`,
+      )
+      .bind(now),
+    db
+      .prepare(
+        `UPDATE items SET sale_from = ?1, sale_until = ?1 + ${SALE_AGAIN}
+         WHERE sale_price IS NOT NULL AND sale_until < ?1 + ${SALE_SOON} AND offer_id IN (SELECT id FROM offers WHERE shop_id IN (${DEMO}))`,
+      )
+      .bind(now),
+  ]);
+}
+
+/** Of these goods, the ones a demo shop sells (a phone that kept one hears nothing of it). */
+export async function demoGoods(db: D1Database, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const { results } = await db
+    .prepare(`SELECT i.id FROM items i JOIN offers f ON f.id = i.offer_id WHERE f.shop_id IN (${DEMO}) AND i.id IN (${ids.map(() => "?").join(", ")})`)
+    .bind(...ids)
+    .all<{ id: string }>();
+  return new Set(results.map((row) => row.id));
+}

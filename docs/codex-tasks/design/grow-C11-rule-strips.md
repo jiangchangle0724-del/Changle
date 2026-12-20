@@ -1,5 +1,13 @@
 # grow-C11: 看图就会: every game's rules as three pictures
 
+> **Done by Claude (2026-12-20)**: Codex was out of usage until 12-26 and WorkBuddy's model key failed.
+> As built: the strip is its own chunk, loaded from GameModes (`React.lazy`), so the home page's list of
+> later files doesn't grow; the mascot is `PoseMascot` in `kit.tsx` (its own class names, so the home
+> turntable's styles can't reach it) and `home/Mascot.tsx` is unchanged; the props are lucide icons no
+> other part of the site uses (a shared icon becomes its own file, which the home page would list) plus
+> five drawn ones (`ask`, `bottle`, `card`, `slip`, `bar`); poses add `lean`; mascots can `wear` a crown or a
+> note and `flip`. 真心话大冒险's third frame says 认罚 like its `how`, so it has no drinking version.
+
 **Why:** the upgrade plan's standard (approved 2026-12-12): a primary-school kid starts a game in 10
 seconds without reading. Kids skip paragraphs, and sound gets blocked, so every rule needs a picture.
 Today the game card shows `how`: two or three long lines. Replace that paragraph on the card with three
@@ -56,7 +64,7 @@ Final words for three games, to set the tone:
 
 | game | frame 1 | frame 2 | frame 3 |
 |---|---|---|---|
-| truth | 转瓶子，停在谁面前就是谁 · Spin the bottle. It picks someone. | 选真心话，或者大冒险 · Pick truth or dare. | 都不想做？喝一口 · Won't do either? Drink. (custom: 都不想做？认罚 · Won't do either? Take the penalty.) |
+| truth | 转瓶子，停在谁面前就是谁 · Spin the bottle. It picks someone. | 选真心话，或者大冒险 · Pick truth or dare. | 都不想做？就认罚 · Won't do either? Take the penalty. |
 | undercover | 每人一个词，卧底的不一样 · Everyone gets a word. The spy's is different. | 轮流说一句，别直接说出来 · Take turns describing it. Don't say it. | 投票，把卧底找出来 · Vote out the spy. |
 | postit | 额头贴一个词，只有自己看不到 · A word on your forehead. Only you can't see it. | 轮流问是非题，猜自己是什么 · Ask yes-or-no questions to guess it. | 最后猜出来的喝一杯 · Last one to guess drinks. (custom: 最后猜出来的受罚 · Last one to guess takes the penalty.) |
 

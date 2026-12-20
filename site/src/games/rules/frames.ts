@@ -1,0 +1,363 @@
+import type { T } from "../../i18n";
+import type { GameId } from "../registry";
+import type { Scene } from "./kit";
+
+/**
+ * 看图就会 (grow-C11): every game on the board explains itself in three pictures. Frame 1 is the goal
+ * or the setup, frame 2 a turn, frame 3 how it ends. Captions: at most 20 Chinese characters, 48 in
+ * English. A frame that drinks, in words or picture, has `custom`: the strip shows it when the table
+ * has its own penalty, 全家模式 included.
+ */
+export type RuleFrame = { say: T; scene: Scene; custom?: { say: T; scene?: Scene } };
+type Three = [RuleFrame, RuleFrame, RuleFrame];
+
+const t = (zh: string, en: string): T => ({ zh, en });
+const f = (zh: string, en: string, scene: Scene, custom?: { say: T; scene?: Scene }): RuleFrame => ({ say: t(zh, en), scene, custom });
+
+export const FRAMES: Partial<Record<GameId, Three>> = {
+  truth: [
+    f("转瓶子，停在谁面前就是谁", "Spin the bottle. It picks someone.", { players: 4, center: { prop: "bottle", motion: "spin" } }),
+    f("选真心话，或者大冒险", "Pick truth or dare.", { left: { prop: "ask" }, center: { mascot: "think", mark: "?" }, right: { prop: "dare" } }),
+    f("都不想做？就认罚", "Won't do either? Take the penalty.", {
+      left: { prop: "ask", mark: "cross" },
+      center: { mascot: "shy", mark: "!" },
+      right: { prop: "dare", mark: "cross" },
+    }),
+  ],
+  rogue: [
+    f("轮流抽一张牌", "Take turns drawing a card.", { players: 4, center: { prop: "card", label: "?", motion: "flip" } }),
+    f("A 到 K，每张一条规矩", "Ace to King: every card has a rule.", {
+      left: { prop: "card", label: "A" },
+      center: { prop: "card", label: "7" },
+      right: { prop: "card", label: "K" },
+    }),
+    f("抽到什么，照着做", "Do what your card says.", { left: { prop: "card", label: "K" }, center: { mascot: "point", mark: "!" } }),
+  ],
+  trip: [
+    f("掷骰子，绕地球一圈", "Roll the dice and travel the world.", {
+      left: { prop: "dice", motion: "shake" },
+      center: { prop: "globe", motion: "spin" },
+      right: { mascot: "cheer" },
+    }),
+    f("买下城市，盖民宿收租", "Buy cities, build, collect rent.", {
+      left: { prop: "city" },
+      center: { mascot: "cheer" },
+      right: { prop: "coins", motion: "bounce" },
+    }),
+    f("每座城都有一条真规则", "Every city has a rule from a real fact.", {
+      left: { prop: "flood", motion: "sway" },
+      center: { mascot: "dizzy", mark: "!" },
+      right: { prop: "city" },
+    }),
+  ],
+  superlatives: [
+    f("每轮一个称号", "One title each round.", { players: 4, center: { prop: "trophy", motion: "pop" } }),
+    f("大家投票，选最像的人", "Everyone votes for who fits it best.", {
+      left: { prop: "hand" },
+      center: { mascot: "shy", mark: 3 },
+      right: { prop: "hand" },
+    }),
+    f(
+      "票最多的拿奖，也要喝",
+      "Most votes wins the award, and a drink.",
+      { left: { prop: "trophy" }, center: { mascot: "drink", mark: "star" } },
+      { say: t("票最多的拿奖，也受罚", "Most votes wins the award and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
+    ),
+  ],
+  king: [
+    f("每人抽一支签", "Everyone draws a stick.", { players: 4, center: { prop: "slip", label: "?", motion: "shake" } }),
+    f("抽到王冠的是国王", "Whoever draws the crown is king.", {
+      left: { prop: "slip", label: "2" },
+      center: { mascot: "cheer", wear: "crown" },
+      right: { prop: "slip", label: "3" },
+    }),
+    f("国王点号码，被点的照做", "The king calls numbers. They must obey.", {
+      left: { mascot: "point", wear: "crown" },
+      right: { prop: "slip", label: "3", mark: "!" },
+    }),
+  ],
+  drama: [
+    f("几个人上台演狗血剧", "A few players act out a soap opera.", {
+      left: { mascot: "dance", tint: 0 },
+      center: { prop: "masks", motion: "pop" },
+      right: { mascot: "shy", tint: 1 },
+    }),
+    f("其中一个偷偷是凶手", "One of them is secretly the culprit.", {
+      left: { mascot: "idle", tint: 0 },
+      center: { mascot: "hide", tint: 1, mark: "?" },
+      right: { mascot: "idle", tint: 2, flip: true },
+    }),
+    f("观众猜，被猜中的受罚", "The audience guesses. Caught? You pay.", {
+      left: { mascot: "point" },
+      center: { mascot: "dizzy", tint: 1, mark: "!" },
+      right: { prop: "masks" },
+    }),
+  ],
+  postit: [
+    f("额头贴个词，只有自己看不到", "A word on your forehead. Only you can't see it.", {
+      left: { mascot: "point", tint: 0 },
+      center: { mascot: "think", wear: "note" },
+      right: { mascot: "point", tint: 2, flip: true },
+    }),
+    f("轮流问是非题来猜", "Ask yes-or-no questions to guess it.", {
+      left: { prop: "ask" },
+      center: { mascot: "think", wear: "note", mark: "?" },
+      right: { prop: "speech" },
+    }),
+    f(
+      "最后一个没猜出的喝一杯",
+      "Last one still guessing drinks a glass.",
+      { center: { mascot: "drink", wear: "note" }, right: { prop: "glass" } },
+      { say: t("最后一个没猜出的受罚", "Last one still guessing takes the penalty."), scene: { center: { mascot: "shy", wear: "note", mark: "!" } } },
+    ),
+  ],
+  limbo: [
+    f("手机贴胸口，屏幕朝外", "Phone on your chest, screen facing out.", {
+      left: { prop: "phone" },
+      center: { mascot: "idle" },
+      right: { prop: "bar" },
+    }),
+    f("往后仰，过了横杆再降", "Lean back under the bar. Then it drops.", { center: { mascot: "lean", motion: "sway" }, right: { prop: "bar" } }),
+    f(
+      "没过的出局，喝一口",
+      "Miss it and you're out: drink.",
+      { center: { mascot: "dizzy" }, right: { prop: "glass" } },
+      { say: t("没过的出局，受罚", "Miss it and you're out: penalty."), scene: { center: { mascot: "dizzy", mark: "cross" }, right: { prop: "bar" } } },
+    ),
+  ],
+  prompts: [
+    f("念一句：我曾经……", "Read one out: Never have I ever…", { players: 4, center: { prop: "quote", motion: "pop" } }),
+    f(
+      "做过的人就喝",
+      "Anyone who has, drinks.",
+      {
+        left: { mascot: "drink", tint: 0 },
+        center: { mascot: "idle", tint: 1 },
+        right: { mascot: "drink", tint: 2, flip: true },
+      },
+      {
+        say: t("做过的人受罚", "Anyone who has takes the penalty."),
+        scene: {
+          left: { mascot: "shy", tint: 0, mark: "!" },
+          center: { mascot: "idle", tint: 1 },
+          right: { mascot: "shy", tint: 2, mark: "!" },
+        },
+      },
+    ),
+    f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
+      left: { mascot: "point", tint: 0 },
+      center: { mascot: "shy", tint: 1, mark: "?" },
+      right: { mascot: "point", tint: 2, flip: true },
+    }),
+  ],
+  euchre: [
+    f("24 张牌，两人一队，缺人电脑补", "24 cards, teams of two. Bots fill in.", {
+      left: { mascot: "idle", tint: 0 },
+      center: { prop: "card", label: "J" },
+      right: { mascot: "idle", tint: 1, flip: true },
+    }),
+    f("叫主、跟牌、抢墩", "Call trump, follow suit, take tricks.", {
+      left: { prop: "card", label: "A" },
+      center: { prop: "card", label: "J", mark: "star", motion: "flip" },
+      right: { prop: "card", label: "K" },
+    }),
+    f("先到 10 分的队赢", "First team to 10 points wins.", {
+      left: { mascot: "cheer", tint: 0 },
+      center: { prop: "trophy", motion: "pop" },
+      right: { mascot: "cheer", tint: 1 },
+    }),
+  ],
+  dice: [
+    f("轮流掷两颗骰子", "Take turns rolling two dice.", { players: 4, center: { prop: "dice", motion: "shake" } }),
+    f(
+      "七倒酒，八喝一半，九全喝",
+      "7 tops up the glass, 8 drinks half, 9 all.",
+      { left: { prop: "dice", mark: 7 }, center: { prop: "dice", mark: 8 }, right: { prop: "dice", mark: 9 } },
+      { say: t("七加码，八罚一半，九全罚", "7 adds to the pot, 8 takes half, 9 takes all.") },
+    ),
+    f(
+      "双一：指定别人喝完",
+      "Snake eyes: pick someone to finish it.",
+      { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { prop: "glass" } },
+      {
+        say: t("双一：指定别人全罚", "Snake eyes: pick someone to take it all."),
+        scene: { left: { prop: "dice", mark: 1 }, center: { mascot: "point" }, right: { mascot: "shy", mark: "!", flip: true } },
+      },
+    ),
+  ],
+  freeze: [
+    f("音乐一响就跳舞", "Dance while the music plays.", {
+      left: { prop: "music", motion: "bounce" },
+      center: { mascot: "dance", motion: "sway" },
+      right: { mascot: "dance", tint: 1, flip: true, motion: "sway" },
+    }),
+    f("音乐一停，全都定住", "When it stops, everyone freezes.", {
+      left: { prop: "music", mark: "cross" },
+      center: { mascot: "cheer" },
+      right: { mascot: "dance", tint: 1, flip: true },
+    }),
+    f(
+      "谁动了谁喝",
+      "Whoever moves, drinks.",
+      { center: { mascot: "dizzy", mark: "!" }, right: { prop: "glass" } },
+      { say: t("谁动了谁受罚", "Whoever moves takes the penalty."), scene: { center: { mascot: "dizzy", mark: "!" } } },
+    ),
+  ],
+  wheel: [
+    f("转盘上写满惩罚", "The wheel is full of penalties.", { players: 4, center: { prop: "wheel" } }),
+    f("惩罚可以自己改", "Change them to suit your table.", { left: { prop: "wheel" }, center: { prop: "pen", motion: "sway" } }),
+    f("转到什么，就做什么", "Spin it. Do what it lands on.", {
+      left: { prop: "wheel", motion: "spin" },
+      center: { mascot: "point", flip: true, mark: "!" },
+    }),
+  ],
+  undercover: [
+    f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
+      left: { prop: "speech" },
+      center: { mascot: "hide", tint: 1, mark: "?" },
+      right: { prop: "speech" },
+    }),
+    f("轮流描述，别直接说出来", "Describe yours in turn, without saying it.", {
+      left: { mascot: "point", tint: 0 },
+      center: { prop: "speech", motion: "pop" },
+      right: { mascot: "think", tint: 2, flip: true },
+    }),
+    f("投票，找出卧底", "Vote out the undercover.", {
+      left: { prop: "hand" },
+      center: { mascot: "dizzy", tint: 1, mark: "!" },
+      right: { prop: "hand" },
+    }),
+  ],
+  straightface: [
+    f("只有老实人看过真释义", "Only the honest one knows the real meaning.", {
+      left: { prop: "book" },
+      center: { mascot: "think", mark: "check" },
+      right: { mascot: "think", tint: 1, mark: "?", flip: true },
+    }),
+    f("大家一本正经地解释", "Everyone explains it with a straight face.", {
+      left: { mascot: "point", tint: 0 },
+      center: { mascot: "point", tint: 1 },
+      right: { mascot: "point", tint: 2, flip: true },
+    }),
+    f("裁判指认老实人，被指的得分", "The judge names the honest one, who scores.", {
+      left: { mascot: "point", mark: "check" },
+      right: { mascot: "cheer", tint: 1, mark: "star" },
+    }),
+  ],
+  tune: [
+    f("放一段 30 秒的真歌", "A real song plays for 30 seconds.", {
+      players: 4,
+      left: { prop: "disc", motion: "spin" },
+      center: { prop: "music", motion: "bounce" },
+    }),
+    f("抢答，说出歌名", "Buzz in and name it.", {
+      left: { mascot: "cheer", tint: 0, mark: "!" },
+      center: { prop: "hand", motion: "pop" },
+      right: { mascot: "think", tint: 1, flip: true },
+    }),
+    f("答对就得分", "Name it right to score.", { left: { mascot: "cheer", mark: "star" }, center: { prop: "trophy", motion: "pop" } }),
+  ],
+  punchline: [
+    f("每题两个人各写一个答案", "Two players each answer the prompt.", {
+      left: { mascot: "think", tint: 0 },
+      center: { prop: "pen", motion: "sway" },
+      right: { mascot: "think", tint: 1, flip: true },
+    }),
+    f("其他人投票", "Everyone else votes.", { left: { prop: "hand" }, center: { mascot: "idle", mark: "check" }, right: { prop: "hand" } }),
+    f(
+      "票少的喝，全票有加分",
+      "Fewer votes drinks. A sweep scores a bonus.",
+      { left: { mascot: "drink", tint: 0 }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+      {
+        say: t("票少的受罚，全票有加分", "Fewer votes takes the penalty. Sweep: bonus."),
+        scene: { left: { mascot: "shy", tint: 0, mark: "!" }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+      },
+    ),
+  ],
+  draw: [
+    f("轮到的人看词作画", "The drawer sees a word and draws it.", {
+      left: { mascot: "think" },
+      center: { prop: "palette" },
+      right: { prop: "pen", motion: "sway" },
+    }),
+    f("其他人抢着猜", "Everyone else guesses.", {
+      left: { mascot: "point", tint: 1, mark: "?" },
+      center: { prop: "palette" },
+      right: { mascot: "point", tint: 2, flip: true, mark: "?" },
+    }),
+    f(
+      "一分钟没人猜中，画的人喝",
+      "Nobody gets it in a minute? The drawer drinks.",
+      { left: { prop: "timer", motion: "pulse" }, center: { mascot: "drink" }, right: { prop: "glass" } },
+      {
+        say: t("一分钟没人猜中，画的人受罚", "Nobody in a minute? The drawer's penalty."),
+        scene: { left: { prop: "timer", motion: "pulse" }, center: { mascot: "shy", mark: "!" } },
+      },
+    ),
+  ],
+  dj: [
+    f("电视当音箱，大家扫码进来", "The TV is the speaker. Everyone scans in.", {
+      left: { prop: "tv" },
+      center: { prop: "qr" },
+      right: { prop: "phone" },
+    }),
+    f("每台手机都能点歌", "Every phone can ask for songs.", {
+      players: 3,
+      left: { prop: "phone" },
+      center: { prop: "music", motion: "bounce" },
+      right: { prop: "phone" },
+    }),
+    f("一首接一首，谁都能切歌", "Songs play in turn. Anyone can skip.", {
+      left: { prop: "disc", motion: "spin" },
+      center: { prop: "skip" },
+      right: { mascot: "dance", motion: "sway" },
+    }),
+  ],
+  hide: [
+    f("用手机控制人群里的一个人", "Steer one person in a crowd from your phone.", {
+      players: 5,
+      left: { prop: "phone" },
+      center: { mascot: "hide", tint: 1 },
+    }),
+    f("走得像路人，别被认出来", "Walk like the crowd so nobody spots you.", {
+      players: 5,
+      center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
+    }),
+    f("认出对手就出拳，先到 3 分赢", "Spot a rival and punch. First to 3 wins.", {
+      left: { mascot: "point", tint: 1, mark: "!" },
+      center: { prop: "dare", motion: "pop" },
+      right: { mascot: "dizzy", tint: 2, flip: true },
+    }),
+  ],
+  dance: [
+    f("电视当舞台，大家扫码进来", "The TV is the stage. Everyone scans in.", {
+      left: { prop: "tv" },
+      center: { prop: "qr" },
+      right: { prop: "phone" },
+    }),
+    f("老师一段一段教动作", "A coach on the TV teaches the moves.", {
+      left: { prop: "tv" },
+      center: { mascot: "dance", motion: "sway" },
+      right: { mascot: "dance", tint: 1, flip: true },
+    }),
+    f("跟着音乐跳，手机知道你踩没踩拍", "Dance to the music. Your phone feels the beat.", {
+      left: { prop: "music", motion: "bounce" },
+      center: { mascot: "dance", motion: "sway" },
+      right: { prop: "phone", mark: "check" },
+    }),
+  ],
+  hangon: [
+    f("电视当大屏，手机当手柄", "The TV is the screen, phones are controllers.", {
+      left: { prop: "tv" },
+      center: { prop: "gamepad" },
+      right: { prop: "phone" },
+    }),
+    f("按住就抓，松开就放", "Hold to grab, let go to drop.", { left: { prop: "grab", motion: "pulse" }, center: { mascot: "cheer", motion: "sway" } }),
+    f("全队都爬到顶才过关", "The whole team must reach the top.", {
+      players: 3,
+      left: { prop: "mountain" },
+      center: { mascot: "cheer" },
+      right: { prop: "flag", motion: "sway" },
+    }),
+  ],
+};

@@ -13,7 +13,7 @@ import { amountText, IconOpen, Note, Shell, SyncLine, SyncRecovery, Title, today
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Wallet";
-import { ledgerPositionIn, type LedgerPosition, type LedgerPick } from "./ledger-shared";
+import { ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
@@ -288,6 +288,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   useEffect(() => {
     // (back from that step closes it, and forward to it again opens it again)
     const moved = (event: PopStateEvent): void => {
+      if (lineSheetStep()) return; // (the line action sheet's own step: nothing on the screen changes)
       const laid = laidOf(event.state);
       motion.travel(laid, depthOf(event.state), () => {
         setLaid(laid);

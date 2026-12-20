@@ -125,6 +125,7 @@ import { copiesOf, photoId, photoKey, issuePhotoKey, serveIssuePhoto, servePhoto
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
+import { freshenDemos } from "./demo";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -2612,6 +2613,8 @@ export default {
       if (!_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000) {
         await expireEvents(env.DB, Date.now()).catch(() => console.error("tuan event cleanup failed"));
         await expireTerms(env.DB, Date.now()).catch(() => console.error("tuan search cleanup failed"));
+        // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
+        await freshenDemos(env.DB, Date.now()).catch(() => console.error("tuan demo refresh failed"));
       }
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
