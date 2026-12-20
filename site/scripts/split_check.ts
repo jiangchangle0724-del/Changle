@@ -4933,6 +4933,18 @@ async function hubbing() {
   await pa.locator(".split-hub-line").waitFor();
   const through = await rows();
   ok(through.length === 3 && through.every((x) => x.includes("阿甲")) && (await way.getByRole("radio", { name: t("wayHub") }).getAttribute("aria-checked")) === "true", `都转给阿甲: every transfer is 阿甲's (${through.join(" | ")})`);
+  // 转入、转出 (Steve, 2026-12-20): each amount's way (to you, from you, neither) and the colour it is drawn in
+  const tones = async () =>
+    await pa.locator(".split-rows").first().locator(".split-row").evaluateAll((list) =>
+      list.map((r) => {
+        const amount = r.querySelector(".split-row-amount");
+        return { line: (r.querySelector("strong")?.textContent ?? "").trim(), way: amount?.classList.contains("is-owed") ? "in" : amount?.classList.contains("is-owing") ? "out" : "-", color: amount ? getComputedStyle(amount).color : "" };
+      }),
+    );
+  const toned = await tones();
+  const comes = toned.find((x) => x.way === "in")?.color;
+  const plain = toned.find((x) => x.way === "-")?.color;
+  ok(toned.length === 3 && toned.every((x) => (x.line === say("zh", "paysYou", { from: "阿甲" }) ? x.way === "in" : x.way === "-")) && !!comes && !!plain && comes !== plain, `转入: what comes to you in the colour of what you are owed, the others' as they were (${toned.map((x) => `${x.line} ${x.way} ${x.color}`).join(" | ")})`);
   const line = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
   ok(line.includes(say("zh", "hubOn", { who: "阿甲" })) && line.includes(t("hubChange")), `the line says who everyone pays, and 换人 (${line})`);
   const graph = pa.locator("svg.split-graph");
@@ -4978,6 +4990,8 @@ async function hubbing() {
   const viewLine = (await pb.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
   const choices = (await pb.getByRole("radiogroup").count()) + (await pb.locator(".split-hub-change").count());
   ok(viewLine.includes(say("zh", "hubOn", { who: "阿甲" })) && !choices && seen.length === 3 && seen.every((x) => x.includes("阿甲")), `on a view link: everyone pays 阿甲, the same three transfers, and nothing there to change it (${viewLine}; ${seen.length} rows; ${choices} to change)`);
+  const coloured = await pb.locator("#split-settle .split-rows").first().locator(".split-row-amount.is-owed, .split-row-amount.is-owing").count();
+  ok(coloured === 0, `on a view link no one is 你, so no amount takes the colour of coming or going (${coloured})`);
   await pb.screenshot({ path: join(out, "hub-view-zh-390x664.png") });
   await b.close();
   // 换人: you collect
@@ -4989,6 +5003,9 @@ async function hubbing() {
   await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给你")`);
   const mine = await rows();
   ok(mine.length === 3 && mine.every((x) => x.includes("你")), `都转给你: every transfer is yours (${mine.join(" | ")})`);
+  const yours = await tones();
+  ok(yours.length === 3 && yours.every((x) => (x.line === say("zh", "youPay", { to: "阿甲" }) ? x.way === "out" && x.color !== comes && x.color !== plain : x.way === "in" && x.color === comes)) && yours.some((x) => x.way === "out"), `转出: what you pay in the colour of what you owe, what comes to you in the colour of what you are owed (${yours.map((x) => `${x.line} ${x.way} ${x.color}`).join(" | ")})`);
+  await pa.screenshot({ path: join(out, "hub-you-zh-390x664.png") });
   // a reload keeps it
   await pa.reload();
   await pa.getByRole("tab", { name: t("settle") }).click();

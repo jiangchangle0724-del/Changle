@@ -176,6 +176,9 @@ export function SettleView({
     setTicks([...active, { id, index, heights }]);
     toast(say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
   };
+  // 转入、转出 (Steve, 2026-12-20): what still comes to you in the colour of what you are owed, what you
+  // still pay in the colour of what you owe; others' transfers, and paid ones, as they were
+  const way = (r: Line): string => (r.paid || !me ? "" : r.to === me ? " is-owed" : r.from === me ? " is-owing" : "");
   const row = (r: Line, key: string) => (
     <li key={key} className={mayChange ? "split-due" : undefined}>
       {mayChange &&
@@ -207,7 +210,7 @@ export function SettleView({
             {!r.paid && !viewing && r.to === me && remindedWhen(ledger.id, r.from, lang)}
           </span>
         </span>
-        <span className="split-row-amount">{money(r.amount, ledger.currency, lang)}</span>
+        <span className={`split-row-amount${way(r)}`}>{money(r.amount, ledger.currency, lang)}</span>
       </button>
     </li>
   );
@@ -302,7 +305,7 @@ export function SettleView({
       >
         {line && (
           <div className="split-step" onFocus={(e) => e.target instanceof HTMLInputElement && keepInSight(e.target)}>
-            <p className={`split-figure ${sizeClass(money(line.amount, ledger.currency, lang))}`}>{money(line.amount, ledger.currency, lang)}</p>
+            <p className={`split-figure ${sizeClass(money(line.amount, ledger.currency, lang))}${way(line)}`}>{money(line.amount, ledger.currency, lang)}</p>
             <Button
               tone="quiet"
               size="sm"
