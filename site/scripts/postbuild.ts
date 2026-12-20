@@ -100,14 +100,23 @@ write(
     image: picture("nye") ?? picture("default"),
   }),
 );
+write(
+  "cny.html",
+  page({
+    title: `年夜饭游戏包 · Lunar New Year games · ${NAME}`,
+    description: "年夜饭玩这几个，在电视上倒数，迎接羊年。Games for the family dinner. Count down to the Year of the Goat on the TV.",
+    path: "/cny",
+    image: picture("default"),
+  }),
+);
 const collectionPaths = COLLECTIONS.map(({ id, seo }) => {
   const path = pathOf({ kind: "collection", id });
   write(`games/${id}.html`, page({ ...seo, path, image: picture("default") }));
   return path;
 });
-console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 两清, 心里有数 and 跨年夜 in dist/`);
+console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 两清, 心里有数, 跨年夜 and 年夜饭游戏包 in dist/`);
 
-const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/split"];
+const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
 // Include content revisions as well as names: changing only the HTML must also update the worker.

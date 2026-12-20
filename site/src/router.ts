@@ -14,6 +14,7 @@
  *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
  *   /nye              New Year's Eve on a phone               /nye/tv            midnight on the big screen
+ *   /cny              Lunar New Year games                   /cny/tv            the dinner countdown
  *   /split, /split/<id>   两清: the ledgers on this phone, and one of them (its card is on the Tools tab)
  *   /member           membership: what members get, the prices, your free uses left (docs/membership.md)
  *   /settings, /login open that sheet over home (the address then goes back to /)
@@ -60,7 +61,7 @@ export type Route =
   | { kind: "chat"; id: string }
   | { kind: "tv"; code?: string; game?: GameId }
   | { kind: "djtest" }
-  | { kind: "nye"; tv?: boolean }
+  | { kind: "nye" | "cny"; tv?: boolean }
   | { kind: "split"; id?: string }
   | { kind: "dev"; search: string };
 
@@ -81,13 +82,20 @@ export function gameFrom(s: string): GameId | undefined {
 }
 
 // development only: /dev/show (the Punchline show with made-up data). Undefined under tests.
-const DEV = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+const DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV;
 // Take the local preview time before current() canonicalises the URL. Keep ticking from there.
 export const nyeNow = DEV ? previewClock() : () => new Date();
 function previewClock() {
   const start = Date.parse(new URLSearchParams(location.search).get("now") ?? "");
   const offset = Number.isFinite(start) ? start - Date.now() : 0;
   return () => new Date(Date.now() + offset);
+}
+
+// The Lunar New Year invitation stays up through Lantern Festival. Keep the game list off home.
+export function homeSeason(now: Date) {
+  const date = (now.getMonth() + 1) * 100 + now.getDate();
+  if (date >= 1220 || date === 101) return "nye";
+  if (now.getFullYear() === 2027 && date >= 120 && date <= 220) return "cny";
 }
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
@@ -96,7 +104,7 @@ export function parse(pathname: string, search = ""): Route {
   const p = pathname.replace(/\/+$/, "") || "/";
   let m: RegExpExecArray | null;
   if (p === "/") return { kind: "home", tab: "party" };
-  if (p === "/nye" || p === "/nye/tv") return { kind: "nye", tv: p.endsWith("/tv") };
+  if ((m = /^\/(nye|cny)(\/tv)?$/.exec(p))) return { kind: m[1] as "nye" | "cny", tv: !!m[2] };
   if (p === "/tools" || p === "/wish") return { kind: "home", tab: p.slice(1) as HomeTab };
   if (p === "/tools/finance") {
     const h = new URLSearchParams(search).get("handoff");
@@ -186,7 +194,8 @@ export function pathOf(r: Route): string {
     case "djtest":
       return "/dj/test";
     case "nye":
-      return r.tv ? "/nye/tv" : "/nye";
+    case "cny":
+      return "/" + r.kind + (r.tv ? "/tv" : "");
     case "split":
       return r.id ? `/split/${r.id}` : "/split";
     case "dev":
@@ -247,6 +256,8 @@ export function titleOf(r: Route, lang: Lang): string {
       return r.game === "dj" ? named("打碟", "DJ Booth") : named("大屏幕", "Big screen");
     case "djtest":
       return named("打碟试音", "DJ Booth sound check");
+    case "cny":
+      return named("年夜饭游戏包", "Lunar New Year games");
     case "nye":
       return named("跨年夜", "New Year's Eve");
     case "split":

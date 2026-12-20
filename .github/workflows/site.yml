@@ -55,6 +55,7 @@ jobs:
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/routes.test.ts
+      - run: npx tsx tests/cny-dates.test.ts
       - run: npx tsx tests/collections.test.ts
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx tests/truth.test.ts
@@ -111,6 +112,8 @@ jobs:
       - run: npx playwright test
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai.test.ts --screenshots
       - run: npx tsx tests/recap.test.ts --screenshots
+      - run: npx tsx tests/cny.test.ts --screenshots
+        if: github.event_name == 'pull_request'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -57,9 +57,10 @@ const ToolPage = lazy(() => loadTools().then((m) => ({ default: m.ToolPage })));
 const CollectionPage = lazy(() => import("./collections/CollectionPage"));
 // 心里有数 · MoneyLens's page here (/tools/finance): the way in to money.changle.ca. Loads when it opens
 const Finance = lazy(() => import("./tools/Finance").then((m) => ({ default: m.Finance })));
-// Keep the front door light: the two seasonal pages load on their own routes.
+// Keep the front door light: the seasonal pages load on their own routes.
 const Nye = lazy(() => import("./season/Nye"));
 const NyeTv = lazy(() => import("./season/NyeTv"));
+const Cny = lazy(() => import("./season/Cny"));
 // Only signed-in accounts receive wish rewards. Guests don't need that sheet on the first download.
 const PerkNews = lazy(() => import("./account/PerkNews").then((m) => ({ default: m.PerkNews })));
 
@@ -97,10 +98,11 @@ function useSoloHistory(route: Route) {
 
 function Shell() {
   const route = useRoute();
+  const seasonal = route.kind === "nye" || route.kind === "cny";
   const { sound, music, players, lang, setLang } = useStore();
   // First visit in WeChat: check before StoreProvider saves the phone's default language.
   useEffect(() => {
-    if (route.kind !== "nye" || !/MicroMessenger/i.test(navigator.userAgent)) return;
+    if (!seasonal || !/MicroMessenger/i.test(navigator.userAgent)) return;
     try {
       if (localStorage.getItem("lazysusan.settings.v1")) return;
     } catch { /* no saved preference */ }
@@ -200,6 +202,7 @@ function Shell() {
   else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
   else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
+  else if (route.kind === "cny") screen = <Cny tv={route.tv} />;
   else if (route.kind === "nye") screen = route.tv ? <NyeTv /> : <Nye />;
   else if (route.kind === "game") {
     switch (route.id) {
@@ -286,11 +289,11 @@ function Shell() {
         </Suspense>
       </SiteGate>
     );
-  if (route.kind === "djtest" || (route.kind === "nye" && route.tv))
+  if (route.kind === "djtest" || (seasonal && route.tv))
     return (
       <SiteGate signIn={null}>
         <Suspense fallback={null}>
-          {route.kind === "nye" ? <><CopyEditing />{screen}</> : <DjTestPage />}
+          {route.kind === "djtest" ? <DjTestPage /> : <><CopyEditing />{screen}</>}
         </Suspense>
       </SiteGate>
     );

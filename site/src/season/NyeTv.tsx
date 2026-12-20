@@ -1,37 +1,13 @@
-import { Maximize } from "lucide-react";
-import { memo, useEffect, useState, type CSSProperties } from "react";
+import { memo, useEffect } from "react";
 import { fill } from "../i18n";
-import { reduced } from "../lib/motion";
 import { useWakeLock } from "../party/sensors";
-import { nyeNow } from "../router";
 import { useStore } from "../store";
 import { Fit } from "../tv/Frame";
 import { useQr, Wordmark } from "../tv/parts";
-import { Button } from "../ui/Button";
+import { Confetti, FullScreen, Units, useClock, useGameIndex } from "./shared";
 import "../ui/base.css";
 import { nye, tonight } from "./nyeText";
 import "./nye.css";
-
-// Read the wall clock at each whole second, including after the browser suspends a background tab.
-function useClock() {
-  const [now, setNow] = useState(nyeNow);
-  useEffect(() => {
-    let timer: number;
-    const tick = () => {
-      window.clearTimeout(timer);
-      const date = nyeNow();
-      setNow(date);
-      timer = window.setTimeout(tick, 1000 - date.getMilliseconds());
-    };
-    tick();
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      document.removeEventListener("visibilitychange", tick);
-      window.clearTimeout(timer);
-    };
-  }, []);
-  return now;
-}
 
 function Dial() {
   return (
@@ -50,30 +26,11 @@ function Dial() {
   );
 }
 
-const Confetti = memo(function Confetti() {
-  if (reduced()) return null;
-  return (
-    <div className="nye-confetti" aria-hidden="true">
-      {Array.from({ length: 72 }, (_, i) => (
-        <i key={i} style={{
-          left: (i * 37) % 100 + "%",
-          "--delay": (i % 16) - 5,
-          "--drift": ((i * 17) % 31 - 15) * 100 + "%",
-        } as CSSProperties} />
-      ))}
-    </div>
-  );
-});
-
 const Scan = memo(function Scan() {
   const { tr } = useStore();
-  const [index, setIndex] = useState(0);
+  const index = useGameIndex(tonight.length);
   const qr = useQr("https://changle.ca/nye?from=tv");
   const game = tonight[index];
-  useEffect(() => {
-    const timer = window.setInterval(() => setIndex((i) => (i + 1) % tonight.length), 20_000);
-    return () => window.clearInterval(timer);
-  }, []);
   return (
     <div className="nye-scan">
       {qr ? <div className="nye-qr" role="img" aria-label={tr(nye.scan)} dangerouslySetInnerHTML={{ __html: qr }} /> : <strong>changle.ca/nye</strong>}
@@ -84,25 +41,6 @@ const Scan = memo(function Scan() {
     </div>
   );
 });
-
-function Units({ left }: { left: number }) {
-  const { tr } = useStore();
-  const values = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
-  return (
-    <div className="nye-units" role="timer">
-      {(["days", "hours", "minutes", "seconds"] as const).map((unit, i) => (
-        <div key={unit} className={values[i] >= 100 ? "nye-unit nye-triple" : "nye-unit"}>
-          <div className="nye-value">
-            {String(values[i]).padStart(2, "0").split("").map((digit, j) => (
-              <span className="nye-digit" key={j + digit}>{digit}</span>
-            ))}
-          </div>
-          <small>{tr(nye[unit])}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function Countdown({ tv = false }: { tv?: boolean }) {
   const now = useClock();
@@ -131,24 +69,6 @@ export function Countdown({ tv = false }: { tv?: boolean }) {
         </>
       )}
       {happy && (!tv || solo) && <Confetti />}
-    </div>
-  );
-}
-
-function FullScreen() {
-  const { tr } = useStore();
-  const [full, setFull] = useState(Boolean(document.fullscreenElement));
-  useEffect(() => {
-    const sync = () => setFull(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, []);
-  if (full || !document.fullscreenEnabled) return null;
-  return (
-    <div className="nye-fullscreen">
-      <Button tone="quiet" icon={Maximize} onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}>
-        {tr(nye.fullscreen)}
-      </Button>
     </div>
   );
 }
