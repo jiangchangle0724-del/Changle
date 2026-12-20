@@ -54,7 +54,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { stride, type Walk } from "../stride";
-import { bank, dip, patch, pitch, settle, swell } from "./gait";
+import { PLANT_MS, bank, dip, patch, pitch, settle, swell, turn } from "./gait";
 import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
 import { shareSkeletons } from "./skeletons";
 import { landmarkTown } from "./landmarks";
@@ -381,6 +381,8 @@ class Traveler {
   walk: WalkNow | null = null;
   landedRide?: number;
   landedAt = -Infinity;
+  /** How fast it is turning (radians a second): standing, it turns as a person does (gait.ts `turn`). */
+  spin = 0;
   arrivals = 0;
   mood = "idle";
   now = false;
@@ -1177,7 +1179,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       tr.speed += (moved - tr.speed) * (1 - Math.exp(-dt / 0.12));
       const mps = tr.speed / scale;
       let goal: number;
-      if (mps > 0.25 && dist > 0.5) {
+      const going = mps > 0.25 && dist > 0.5;
+      if (going) {
         goal = Math.atan2(dx, dz);
         if (mps > 2.2) tr.setBase("run", clamp(mps / RUN_MPS, 0.7, 1.7));
         else tr.setBase("walk", clamp(mps / WALK_MPS, 0.7, 1.6));
@@ -1188,7 +1191,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
         goal = other
           ? Math.atan2(other.pos.x - tr.pos.x, other.pos.z - tr.pos.z)
           : Math.atan2(eye.x - tr.pos.x, eye.z - tr.pos.z);
-        if (tr.speed < 6) tr.setBase(t.dance ? "samba" : "idle", 1);
+        // (its speed is a slow readout, for the blend between a walk and a run: left to that, a traveler
+        // ran on the spot for 0.4 s after its last step. Come to the end of its walk, it stands at once.)
+        if (tr.speed < 6 || now - tr.landedAt < 500 || arrived) tr.setBase(t.dance ? "samba" : "idle", 1);
       }
       // (a talk ends when its time is up, or either of them moves on or has its turn)
       if (tr.chat) {
@@ -1201,9 +1206,23 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
       // (paying: it turns to whoever it pays till its last coin has left)
       if (tr.pays && clock < tr.pays.until && tr.speed < 6) goal = Math.atan2(tr.pays.x - tr.pos.x, tr.pays.z - tr.pos.z);
-      tr.heading +=
-        angDiff(tr.heading, goal) *
-        (1 - Math.exp(-dt / (tr.baseNow === "idle" ? 0.35 : 0.08)));
+      if (going) {
+        // (on its way: its heading keeps to its path)
+        const by = angDiff(tr.heading, goal) * (1 - Math.exp(-dt / 0.08));
+        tr.heading += by;
+        tr.spin = dt > 0 ? by / dt : 0;
+      } else {
+        // (standing: it turns as a person does, off slowly and slowing into it; half a turn, as when it
+        // comes to its space with its back to the table, takes half a second, where it used to spin
+        // round in a tenth. Not yet: while it is still coming to a stop (the last frame of its walk, a
+        // pause on a card's space in the middle of a move), and while it plants its weight on landing
+        // (gait.ts PLANT_MS: the stamp comes down in that time). It only lets go of the turn it was in.)
+        const settled = tr.baseNow === "idle" || tr.baseNow === "samba";
+        const planting = !settled || arrived || now - tr.landedAt < PLANT_MS;
+        const round = turn(planting ? 0 : angDiff(tr.heading, goal), tr.spin, dt);
+        tr.heading += round.by;
+        tr.spin = round.spin;
+      }
       // reactions: a new mood plays its gesture; a turn that comes waves
       if (t.mood !== tr.mood) {
         tr.mood = t.mood;

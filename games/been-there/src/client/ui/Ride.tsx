@@ -695,9 +695,11 @@ export function Ride({
           el.classList.add("landed");
           landEl.classList.add("on");
           board?.classList.add("gone");
-          sfx.stamp();
-          if (phone) buzz(BUZZ.land);
+          // (heard as the stamp touches the page, not as it starts down: the sound is booked for then)
+          sfx.stamp(reduced ? 0 : Math.max(0, T.land + BEAT.touch - t) / 1000);
         });
+        // (and felt then: with the camera's knock at its deepest, ui/rideCam.ts)
+        if (phone && (reduced || t >= T.land + BEAT.touch)) once("touch", () => buzz(BUZZ.land));
         squash = reduced ? 0 : Math.max(0, 1 - (t - T.land) / 120);
       }
       if (plan.jail && t >= T.land + 350)
@@ -807,7 +809,11 @@ export function Ride({
           k = lerp(1, 0.6, diceGo);
         }
         diceBox.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${k.toFixed(3)})`;
-        diceBox.style.opacity = t < T.land ? "1" : String(Math.max(0, 1 - (t - T.land) / 200));
+        // (the real dice's sum floats over the board, and the stamp may come down right where it is: it
+        // has said its piece by the walk's last steps, and is gone as the token lands. The drawn pair
+        // waits in its corner, clear of the stamp, and goes after the landing.)
+        const goes = real ? Math.max(T.dice + 250, T.land - 200) : T.land;
+        diceBox.style.opacity = t < goes ? "1" : String(Math.max(0, 1 - (t - goes) / 200));
         if (pair) pair.style.opacity = real ? "0" : t >= T.dice ? "1" : "";
       }
       const at = `translate(${(pt.x - 60).toFixed(1)}px, ${(pt.y - 70).toFixed(1)}px) scale(${sc.toFixed(4)})`;
@@ -835,11 +841,11 @@ export function Ride({
             stamp.animate?.(
               [
                 { transform: `${at} translate(0px, -46px) scale(${(is * 1.35).toFixed(4)})`, opacity: 1, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
-                { transform: `${at} scale(${is.toFixed(4)})`, opacity: 1, offset: 80 / 350 },
-                { transform: `${at} scale(${is.toFixed(4)})`, opacity: 1, offset: 200 / 350 },
+                { transform: `${at} scale(${is.toFixed(4)})`, opacity: 1, offset: BEAT.touch / BEAT.stamp },
+                { transform: `${at} scale(${is.toFixed(4)})`, opacity: 1, offset: (BEAT.touch + 120) / BEAT.stamp },
                 { transform: `${at} translate(0px, -50px) scale(${(is * 1.2).toFixed(4)})`, opacity: 0 },
               ],
-              { duration: 350, delay: Math.min(0, T.land - t), fill: "forwards" },
+              { duration: BEAT.stamp, delay: Math.min(0, T.land - t), fill: "forwards" },
             );
         });
 
