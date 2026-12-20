@@ -2720,10 +2720,16 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-/* Let the browser skip offscreen layout, retaining each measured height on scroll. */
-.orders > .order:nth-child(n + 4) {
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto calc(8 * var(--tap));
+/* WebKit can move the "more" button between pointer down and click as
+   estimated heights settle. Let it lay out the entire visible batch. */
+@supports not (-webkit-nbsp-mode: space) {
+  .orders > .order:nth-child(n + 4) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(8 * var(--tap));
+  }
+}
+.page-with-dock:has(.bulk-dock) {
+  padding-bottom: calc(var(--safe-bottom) + 2 * var(--dock-h));
 }
 .orders + .orders {
   animation: fade var(--dur-enter) var(--ease-out);
