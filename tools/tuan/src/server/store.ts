@@ -812,7 +812,7 @@ export async function giftsOf(db: D1Database, held: readonly { slug: string; pho
 /** Coupons sent since a moment that no phone was told of yet, the oldest first; with their shop. */
 export async function untoldGifts(db: D1Database, since: number, limit: number): Promise<(Gift & { invite: boolean; shopId: string; phoneKey: string; slug: string; name: string })[]> {
   const { results } = await db
-    .prepare(`SELECT g.id, g.off, g.min, g.until, g.note, g.batch, g.shop_id, g.phone_key, s.slug, s.name FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE g.told IS NULL AND g.created_at >= ? ORDER BY g.created_at LIMIT ?`)
+    .prepare(`SELECT g.id, g.off, g.min, g.until, g.note, g.batch, g.shop_id, g.phone_key, s.slug, s.name FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE g.told IS NULL AND g.created_at >= ? AND s.demo = 0 ORDER BY g.created_at LIMIT ?`)
     .bind(since, limit)
     .all<Row>();
   return results.map((r) => ({ id: text(r.id), off: num(r.off), min: num(r.min), until: num(r.until), note: text(r.note), invite: isInviteBatch(text(r.batch)), shopId: text(r.shop_id), phoneKey: text(r.phone_key), slug: text(r.slug), name: text(r.name) }));
@@ -2250,7 +2250,7 @@ export async function opensDue(db: D1Database, now: number, early: number, limit
   const { results } = await db
     .prepare(
       `SELECT f.id, f.title, f.opens_at, f.closes_at, s.name FROM offers f JOIN shops s ON s.id = f.shop_id
-       WHERE f.opens_told = 0 AND f.opens_at IS NOT NULL AND f.opens_at <= ? AND f.status = 'open' AND f.closes_at > ? AND s.status = 'live'
+       WHERE f.opens_told = 0 AND f.opens_at IS NOT NULL AND f.opens_at <= ? AND f.status = 'open' AND f.closes_at > ? AND s.status = 'live' AND s.demo = 0
        ORDER BY f.opens_at LIMIT ?`,
     )
     .bind(now + early, now, limit)
