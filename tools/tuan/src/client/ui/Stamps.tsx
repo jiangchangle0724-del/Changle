@@ -4,7 +4,7 @@
 // card as a preview (ShopEdit.tsx).
 import type { InviteTerms } from "../../engine/invite";
 import type { StampTerms } from "../../engine/stamps";
-import { t } from "../i18n";
+import { inviteRewardText, t } from "../i18n";
 import { IconCheck, money, svg } from "./common";
 
 /** A shop's card in a line: 每满 5 单送 $5.00 券, and from how much where it says (an order counting from so much, the coupon usable from so much). */
@@ -24,9 +24,6 @@ const IconStamp = ({ size = 14 }: { size?: number }) =>
     </>,
   );
 
-/** 邀请有礼 in a line: 邀来新朋友送 $5.00 券, and from how much where it says. */
-export const inviteTermsText = (terms: InviteTerms): string => (terms.min ? t("inviteEveryMin", { off: money(terms.off), min: money(terms.min) }) : t("inviteEvery", { off: money(terms.off) }));
-
 /** A present, for 邀请有礼. */
 export const IconPresent = ({ size = 14 }: { size?: number }) =>
   svg(
@@ -43,9 +40,9 @@ export function InviteTag({ terms }: { terms: InviteTerms | null | undefined }) 
   if (!terms) return null;
   return (
     <p class="save-tags">
-      <span class="item-tag item-tag-stamp">
+      <span class="item-tag item-tag-stamp invite-tag">
         <IconPresent />
-        {t("inviteTag")} · {inviteTermsText(terms)}
+        <span>{t("inviteTag")} · {inviteRewardText(terms)}</span>
       </span>
     </p>
   );

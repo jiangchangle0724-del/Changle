@@ -33,7 +33,10 @@ test("出错自动报告：游戏自己的文件出错、没人接住的 promise
   );
   await p.page.goto("/trip/demo");
   await expect(p.page.getByRole("button", { name: "开始", exact: true })).toBeVisible({ timeout: 15_000 });
-  const before = (await problems(request)).find((x) => x.kind === "freeze" && x.screens.demo)?.count ?? 0;
+  // (a freeze is one entry for each screen and phase: all the demo's, summed, so one left in the box by
+  // an earlier run in another phase doesn't hide this one)
+  const frozen = async () => (await problems(request)).filter((x) => x.kind === "freeze" && x.screens.demo).reduce((n, x) => n + x.count, 0);
+  const before = await frozen();
 
   await p.page.addScriptTag({ url: `/trip/boom-${tag}.js` }).catch(() => {});
   await expect
@@ -57,9 +60,7 @@ test("出错自动报告：游戏自己的文件出错、没人接住的 promise
       // frozen
     }
   });
-  await expect
-    .poll(async () => (await problems(request)).find((x) => x.kind === "freeze" && x.screens.demo)?.count ?? 0, { timeout: 10_000 })
-    .toBe(before + 1);
+  await expect.poll(frozen, { timeout: 10_000 }).toBe(before + 1);
   const freeze = (await problems(request)).find((x) => x.kind === "freeze" && x.screens.demo)!;
   expect(freeze.longest).toBeGreaterThanOrEqual(6_000);
 });

@@ -14,6 +14,7 @@ import {
   planMove,
   planRide,
   rideUrgent,
+  stride,
   timesFor,
   walkOf,
   withTimes,
@@ -268,3 +269,37 @@ test("from the tap to the decision: at most 4 s more than the 1.7 s before, the 
   ];
   for (const t of worst) assert.ok(t.ready <= OLD_MOMENT + MAX_EXTRA, `${t.ready}`);
 });
+
+test("on foot (the 3D board's traveler) a walk is one stride: off and there with the hops, never stopping at a space on the way", () => {
+  for (const n of [1, 2, 3, 6, 12, 23]) {
+    assert.equal(stride(0, n), 0);
+    assert.ok(Math.abs(stride(n, n) - n) < 1e-9, `${n} spaces: there at the end`);
+    // (before it starts and after it's there: held)
+    assert.equal(stride(-1, n), 0);
+    assert.ok(Math.abs(stride(n + 3, n) - n) < 1e-9);
+    // (half way in half the time)
+    assert.ok(Math.abs(stride(n / 2, n) - n / 2) < 1e-9);
+    let last = 0;
+    let fastest = 0;
+    let slowestMid = Infinity;
+    const dk = 0.01;
+    for (let k = dk; k <= n + 1e-9; k += dk) {
+      const at = stride(k, n);
+      const v = (at - last) / dk;
+      assert.ok(v >= -1e-9, `${n} spaces: never back`);
+      fastest = Math.max(fastest, v);
+      // (past its first space's time and before its last: the even pace)
+      if (k > 1 + dk && k < n - 1) slowestMid = Math.min(slowestMid, v);
+      last = at;
+    }
+    // (never more than twice the hops' pace, and that only on a walk of one or two spaces)
+    assert.ok(fastest <= 2 + 1e-6, `${n} spaces: ${fastest}`);
+    if (n >= 6) assert.ok(fastest < 1.21, `${n} spaces: ${fastest}`);
+    // (the hop's own easing all but stops at every space: this keeps going)
+    if (n >= 3) assert.ok(slowestMid >= 1, `${n} spaces: slowest on the way ${slowestMid}`);
+  }
+  // (never more than half a space from where the camera, at an even pace, looks)
+  for (let k = 0; k <= 12; k += 0.05) assert.ok(Math.abs(stride(k, 12) - k) <= 0.5);
+  assert.equal(stride(1, 0), 0);
+});
+

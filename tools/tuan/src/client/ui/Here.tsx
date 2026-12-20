@@ -64,23 +64,23 @@ export function HerePanel({ page, code, tail, onPage, say }: { page: OrderPage; 
 
   if (here === null) {
     return (
-      <section class="panel">
+      <section class="stack">
+        <button type="button" class="btn btn-primary here-btn" disabled={busy} onClick={() => void send()}>
+          <IconPin />
+          <span>{t("hereButton")}</span>
+        </button>
         <h2 class="panel-title">{t("hereTitle")}</h2>
         <p class="hint">{t("hereLine")}</p>
         <label class="field">
           <span class="field-label">{t("hereNoteLabel")}</span>
           <input type="text" name="here-note" maxLength={HERE_NOTE_MAX} autocomplete="off" enterKeyHint="send" placeholder={t("hereNoteHint")} value={note} onInput={(event) => setNote(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && !busy && void send()} />
         </label>
-        <button type="button" class="btn btn-primary here-btn" disabled={busy} onClick={() => void send()}>
-          <IconPin />
-          <span>{t("hereButton")}</span>
-        </button>
       </section>
     );
   }
   const ago = Math.max(0, Math.floor((clock - here) / 60_000));
   return (
-    <section class="panel here-done" data-pinged={pinged ? "" : undefined} aria-live="polite">
+    <section class="here-done" data-pinged={pinged ? "" : undefined} aria-live="polite">
       <span class="here-dot" aria-hidden="true" />
       <div class="here-said">
         <strong>{t(hereState(page.order))}</strong>
