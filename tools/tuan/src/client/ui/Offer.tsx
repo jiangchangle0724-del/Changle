@@ -3,6 +3,7 @@ import { track } from "../track";
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
@@ -109,7 +110,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const [again, setAgain] = useState(() => !changeCode && query.get("go") === "again" ? takePreview(offerId) : null);
   const previewClosed = useRef(false);
   const [checking, setChecking] = useState(false);
-  const [notice, setNotice] = useState<"failed" | "againReview" | null>(null);
+  const [notice, setNotice] = useState<"failed" | "againReview" | "againPriceReview" | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [looking, setLooking] = useState<string | null>(null);
   // a good with options: the one on show (its item's id), by good
@@ -121,7 +122,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
-  const [checkout, setCheckoutNow] = useState(!!resume);
+  const [screen, setCheckoutNow] = useState<boolean | "repeat">(!!resume);
+  const checkout = !!screen;
   /**
    * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
    * screen does (a view transition, where the browser has them; a fade with reduced motion, none when
@@ -251,7 +253,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     if (!checkout) return;
     // (from the cart, the cart's own step in the history has already become this one)
     if (!history.state?.checkout) history.pushState({ ...history.state, checkout: true }, "");
-    window.scrollTo(0, 0);
+    if (screen !== "repeat") window.scrollTo(0, 0);
     let byBack = false;
     const back = (event: PopStateEvent) => {
       byBack = true;
@@ -397,11 +399,26 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     await load();
   };
 
+  const notification = (
+    <Toast
+      text={toast?.text ?? null}
+      action={toast?.undo ? t("undo") : undefined}
+      onAction={() => {
+        if (!toast?.undo) return;
+        setCart(toast.undo);
+        if (checkout) setCheckout(false);
+        setToast(null);
+      }}
+    />
+  );
+
   if (again || checkout) {
     const summary = (
       <Checkout
         page={page}
         basket={basket}
+        repeat={screen === "repeat"}
+        onSubmitOrder={() => setToast(null)}
         onPrivacy={(form) => {
           const key = newKey();
           history.replaceState({ ...history.state, draft: key }, "");
@@ -427,7 +444,9 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           handOver(order);
           go(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
         }}
-      />
+      >
+        {screen === "repeat" && notification}
+      </Checkout>
     );
     if (!again) return summary;
     // The checkout summary behind the sheet is a draft. Only a confirmed, current cart is saved.
@@ -435,10 +454,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       previewClosed.current = true;
       setAgain(null);
     };
-    const confirm = async (replace: boolean) => {
+    const confirm = async (replace: boolean, button: HTMLButtonElement) => {
       setChecking(true);
       const fresh = await getOffer(offerId).catch(() => null);
-      if (previewClosed.current) return;
+      if (previewClosed.current || !button.isConnected) return;
       setChecking(false);
       if (!fresh) return setNotice("failed");
       skew.current = fresh.now - Date.now();
@@ -447,15 +466,27 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       const before = savedCart(offerId);
       const next = mergeCart(replace ? {} : before, requested, fresh.items);
       const expected = replace ? available : proposed;
-      const changed = fresh.items.some((item) => next[item.id] && page.items.find((old) => old.id === item.id)?.price !== item.price);
-      if (fresh.offer.state !== "open" || fresh.now >= fresh.offer.closesAt || changed || JSON.stringify(next) !== JSON.stringify(expected)) {
+      const changed = priceCart(fresh.items, next, fresh.deals).total !== priceCart(page.items, next, page.deals).total ||
+        fresh.items.some((item) => next[item.id] && page.items.find((old) => old.id === item.id)?.price !== item.price);
+      if (fresh.shop.demo || fresh.offer.state !== "open" || fresh.now >= fresh.offer.closesAt || changed ||
+          JSON.stringify(before) !== JSON.stringify(cart) || JSON.stringify(next) !== JSON.stringify(expected)) {
         setCartState(before);
-        setNotice("againReview");
+        setNotice(changed ? "againPriceReview" : "againReview");
         return;
       }
+      // Reuse the sheet's history entry and its usual dismissal animation. No intervening goods page.
+      history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
       setCart(next);
-      closePreview();
+      setCheckoutNow("repeat");
+      track({ kind: "checkout", page: "buy", shop: fresh.shop.slug, offer: offerId });
+      button.closest<HTMLElement>(".scrim")!.click();
       setToast({ text: t(replace ? "againReplaced" : "againAdded"), undo: before });
+    };
+    const hasCart = Object.keys(cart).length > 0;
+    const complete = again.every(line => available[line.itemId] === line.qty);
+    const subtotal = (contents: Cart) => {
+      const sum = priceCart(page.items, contents, page.deals);
+      return (sum.estimate ? t("estimate") + " " : "") + money(sum.total);
     };
     const tooMany = lines.length > LINES_MAX;
     const canAdd = !tooMany && Object.keys(available).some((id) => proposed[id] > (cart[id] ?? 0));
@@ -466,16 +497,22 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           <div class="stack">
             {tooMany && <p role="alert">{lineLimit()}</p>}
             {notice && <p role="alert">{t(notice)}</p>}
-            <button type="button" class="btn btn-primary btn-block" disabled={checking || !canAdd} onClick={() => void confirm(false)}>
-              {t("againAdd")}
+            <button type="button" class="btn btn-primary btn-block" disabled={checking || !canAdd || page.shop.demo} onClick={event => void confirm(false, event.currentTarget)}>
+              {hasCart ? t("againCombine") : complete ? t("againCheckout", { m: subtotal(available) }) : t("againAdd")}
             </button>
-            {Object.keys(cart).length > 0 && (
-              <button type="button" class="btn btn-quiet btn-block" disabled={checking || !Object.keys(available).length} onClick={() => void confirm(true)}>
+            {hasCart && (
+              <button type="button" class="btn btn-quiet btn-block" disabled={checking || page.shop.demo || !Object.keys(available).length || Object.keys(available).length > LINES_MAX} onClick={event => void confirm(true, event.currentTarget)}>
                 {t("againReplace")}
               </button>
             )}
           </div>
         }>
+          {hasCart && (
+            <dl class="sums">
+              <div><dt>{t("againCart")}</dt><dd>{subtotal(cart)}</dd></div>
+              <div><dt>{t("againSubtotal")}</dt><dd>{subtotal(available)}</dd></div>
+            </dl>
+          )}
           <ul class="stack">
             {again.map((line) => {
               const item = page.items.find((one) => one.id === line.itemId);
@@ -596,14 +633,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
     {howOpen && <HowSheet points={page.points} rules={page.rules} onClose={() => setHowOpen(false)} />}
 
-    <Toast
-      text={toast?.text ?? null}
-      action={toast?.undo ? t("undo") : undefined}
-      onAction={() => {
-        if (toast?.undo) setCart(toast.undo);
-        setToast(null);
-      }}
-    />
+    {notification}
     </>
   );
 
@@ -1262,7 +1292,6 @@ function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
   );
 }
 
-/** One screen: how to get it, who you are, a note, what it comes to, and the button. */
 // Focus without letting the browser scroll the heading away or hide the choice behind the dock.
 function focusNext(form: HTMLFormElement, selector: string) {
   const next = form.querySelector<HTMLElement>(selector) ?? form.querySelector<HTMLElement>('.slot-day[aria-pressed="true"]');
@@ -1278,7 +1307,11 @@ function focusNext(form: HTMLFormElement, selector: string) {
   }
 }
 
+/** One screen: how to get it, who you are, a note, what it comes to, and the button. */
 function Checkout({
+  children,
+  repeat,
+  onSubmitOrder,
   page,
   basket,
   onPrivacy,
@@ -1291,6 +1324,9 @@ function Checkout({
   onDone,
 }: {
   page: OfferPage;
+  children: ComponentChildren;
+  repeat: boolean;
+  onSubmitOrder: () => void;
   basket: ReturnType<typeof priceCart<PublicItem>>;
   onPrivacy: (form: Typed) => void;
   changing: OrderPage | null;
@@ -1418,6 +1454,12 @@ function Checkout({
   const rule = how === "pickup" ? null : (areas.find((r) => r.id === ruleId) ?? null);
   const point = how === "pickup" ? points.find((p) => p.id === pickupId) ?? null : null;
   const chosen = point?.name ?? rule?.label;
+  useLayoutEffect(() => {
+    if (!repeat || !sheet.current) return;
+    const target = !chosen ? 'input[type="radio"]' : how !== "pickup" && !address.trim() ? "textarea" :
+      booking ? ".slot:enabled" : whoOpen ? ".checkout-name" : ".who-card";
+    focusNext(sheet.current, target);
+  }, [repeat]);
   const singlePickup = page.points.length === 1 && !page.rules.length;
   const summary = folded && chosen && (
     <button type="button" class="btn btn-quiet btn-block row-between" onClick={() => setFolded(false)}>
@@ -1471,6 +1513,7 @@ function Checkout({
       ...(from ? { from } : {}),
       ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }),
     };
+    onSubmitOrder();
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1748,6 +1791,7 @@ function Checkout({
           {busy ? t("placing") : t(review ? (was ? "quoteSave" : "quotePlace") : was ? "saveChange" : "place", { m: `${quote.lines.some((line) => weighed(line.unit)) ? `${t("estimate")} ` : ""}${money(total)}` })}
         </button>
       </div>
+      {children}
     </form>
   );
 }
