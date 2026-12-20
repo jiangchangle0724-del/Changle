@@ -635,7 +635,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     viewing = copied.split("\n").pop() ?? "";
-    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
+    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}\?from=friend#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
   } else {
     await page.getByRole("dialog").getByText(t("viewLinkNotYet")).waitFor();
     await shot("11h-view-link-not-yet");
@@ -692,7 +692,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
     await shot("13d-invite-copied");
     invitation = (await page.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
-    ok(/\/split\/[A-Za-z0-9_-]{22}#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address with its key after the #`);
+    ok(/\/split\/[A-Za-z0-9_-]{22}\?from=friend#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address, ?from=friend, then its key after the #`);
   }
   await page.keyboard.press("Escape");
   await closed(page);
@@ -1120,9 +1120,11 @@ async function walk(lang: Lang, width: number, height: number) {
       await shot("34c-view-gone", looker);
       await v.close();
     }
+    // the link differs in its query too (?from=friend), so this is a whole new page, not a new hash
     await theirs.goto(invitation);
+    const back = await theirs.locator(".split-standing").waitFor({ timeout: 15_000 }).then(() => true, () => false);
     await theirs.locator(".split-page > .split-sync").waitFor({ state: "detached", timeout: 8000 });
-    ok((await theirs.locator(".split-standing").count()) === 1, `${lang} ${width}x${height}: a friend shut out by a new key opens the new invitation and is in again`);
+    ok(back && (await theirs.locator(".split-standing").count()) === 1, `${lang} ${width}x${height}: a friend shut out by a new key opens the new invitation and is in again`);
     await button("back").click();
     await button("start").waitFor();
     // invitations that don't get in: a key that doesn't open the ledger, a ledger that isn't there, no signal
