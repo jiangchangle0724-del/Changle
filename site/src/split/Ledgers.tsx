@@ -4,7 +4,7 @@
  * account); signed out, the ones kept on this phone only. Starting one needs a sign-in.
  */
 import { CircleAlert, CloudOff, LogIn, Lock, Plus, ReceiptText, WifiOff } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
@@ -21,6 +21,7 @@ import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
 import { balances, expensesOf, MAX_MEMBERS, spent, transfersOf, type Ledger } from "./core";
+import { change, timings } from "./reveal";
 import { money, signedMoney } from "./format";
 import { balanceLabel, lastChange, ledgerHue } from "./glance";
 import { mine } from "./lines";
@@ -47,6 +48,9 @@ let news: Word | null = null;
 export const tellList = (word: Word) => {
   news = word;
 };
+
+// The list remounts on every trip back from a ledger. Only the first visit gets an entrance.
+let arrived = false;
 
 export function Ledgers({ onBack }: { onBack: () => void }) {
   const { lang } = useStore();
@@ -105,6 +109,16 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
   const mine = useMine();
   const finding = !shown.length && (status === "loading" || (!!account && (mine.account !== account || mine.state === "looking" || mine.state === "idle")));
   const unfound = !!account && !shown.length && mine.account === account && mine.state === "failed";
+  const cards = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    if (arrived || finding || unfound) return;
+    arrived = true;
+    if (!cards.current || document.documentElement.dataset.splitTurn === "back") return;
+    const { enter, out } = timings();
+    cards.current.querySelectorAll("li:nth-child(-n+6) .split-ledger-card").forEach((card, i) => {
+      change(card, [{ opacity: 0, transform: "translateY(var(--space-3))" }, { opacity: 1, transform: "none" }], enter, out, i * enter / 4, true);
+    });
+  }, [finding, unfound]);
   return (
     <div className="split-page">
       <Bar
@@ -130,7 +144,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
       ) : unfound ? (
         <EmptyState tone="error" icon={WifiOff} title={say(lang, "ledgersUnfound")} body={say(lang, "ledgersUnfoundBody")} action={{ label: say(lang, "ledgersRetry"), onClick: () => void syncMine() }} />
       ) : shown.length ? (
-        <ul className="split-ledgers">
+        <ul className="split-ledgers" ref={cards}>
           {shown.map(({ ledger: l, held }) => (
             <li key={l.id}>
               <LedgerCard ledger={l} held={held} me={saved.me[l.id]} lang={lang} now={now} />
@@ -190,27 +204,29 @@ function LedgerCard({ ledger, held, me, lang, now }: { ledger: Ledger; held: Hel
         turn("next", () => navigate(`/split/${ledger.id}`), true);
       }}
     >
-      <span className="split-ledger-text">
-        <strong>{ledger.name}</strong>
-        <span className="split-ledger-meta">
-          {say(lang, "people", { n: ledger.members.length })} · {say(lang, "spent", { amount: total })}
-          {when && <span className="split-ledger-time"> · {when}</span>}
+      <span className="split-ledger-card">
+        <span className="split-ledger-text">
+          <strong>{ledger.name}</strong>
+          <span className="split-ledger-meta">
+            {say(lang, "people", { n: ledger.members.length })} · {say(lang, "spent", { amount: total })}
+            {when && <span className="split-ledger-time"> · {when}</span>}
+          </span>
+          {status && <span className={`split-ledger-standing ${tone}`}>{status}</span>}
+          {flag && (
+            <span className={`split-ledger-flag${flag === "cardLost" ? " is-loud" : ""}`}>
+              {flag === "cardLost" ? <CircleAlert aria-hidden="true" /> : flag === "cardLocked" ? <Lock aria-hidden="true" /> : <CloudOff aria-hidden="true" />}
+              {say(lang, flag)}
+            </span>
+          )}
         </span>
-        {status && <span className={`split-ledger-standing ${tone}`}>{status}</span>}
-        {flag && (
-          <span className={`split-ledger-flag${flag === "cardLost" ? " is-loud" : ""}`}>
-            {flag === "cardLost" ? <CircleAlert aria-hidden="true" /> : flag === "cardLocked" ? <Lock aria-hidden="true" /> : <CloudOff aria-hidden="true" />}
-            {say(lang, flag)}
+        {/* who is in it, as their faces (named by the line above) */}
+        <FacePile ledger={ledger} most={3} />
+        {square && (
+          <span className="split-ledger-seal" aria-hidden="true">
+            {W.name.zh}
           </span>
         )}
       </span>
-      {/* who is in it, as their faces (named by the line above) */}
-      <FacePile ledger={ledger} most={3} />
-      {square && (
-        <span className="split-ledger-seal" aria-hidden="true">
-          {W.name.zh}
-        </span>
-      )}
     </a>
   );
 }

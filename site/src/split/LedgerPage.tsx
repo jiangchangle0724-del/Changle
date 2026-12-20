@@ -12,7 +12,7 @@
  * the page asks which of the people in the ledger this phone's owner is.
  */
 import { ArrowRightLeft, CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, LogIn, Paperclip, Plus, ReceiptText, Search, Send, Stamp, UserPlus, WifiOff, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
@@ -44,6 +44,7 @@ import { reviewOf } from "./review";
 import { ReviewPage } from "./ReviewPage";
 import { Receipts, RECEIPTS_MAX } from "./Receipts";
 import { paidInOf } from "./rates";
+import { change, timings } from "./reveal";
 import { SettleView } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
@@ -95,6 +96,7 @@ export function LedgerPage({ id }: { id: string }) {
   /** "which one are you?" is asked when the page opens, and not again until it is opened again */
   const [asking, setAsking] = useState(true);
   const [view, setView] = useState<View>("list");
+  const graphPage = useRef({});
   // which side the view on show came in from (the tab's side), for its way in; none at first
   const was = useRef(view);
   const cameFrom = useRef<"start" | "end" | null>(null);
@@ -363,7 +365,7 @@ export function LedgerPage({ id }: { id: string }) {
         </section>
       ) : (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
+          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
         </section>
       )}
       {/* with nothing recorded there is no plan to send: both views lead to the first expense (and a locked ledger takes none: the page has no button then) */}
@@ -546,7 +548,9 @@ function Balance({ net, from, currency, lang }: { net: number; from: number | nu
   const widest = current.length > amount.length ? current : amount;
   return (
     <>
-      <p aria-hidden="true" className={shown ? "split-standing-words" : "split-standing-lead"}>{words}</p>
+      <p aria-hidden="true" className={shown ? "split-standing-words" : "split-standing-lead"}>
+        <Shift value={tone}>{words}</Shift>
+      </p>
       {/* square, there's no number to show: 你两清了 says it all (a count down to zero ends there) */}
       {shown !== 0 && (
         <p aria-hidden="true" className={`split-figure ${widest.length > 15 ? "is-wide" : sizeClass(widest)} ${tone}`}>
@@ -555,6 +559,37 @@ function Balance({ net, from, currency, lang }: { net: number; from: number | nu
       )}
       <span className="ui-visually-hidden" role="status" aria-atomic="true">{net ? `${balanceLabel(net, lang).words} ${amount}` : balanceLabel(net, lang).words}</span>
     </>
+  );
+}
+
+/** Only the current words take space or are read out. Keep each outgoing layer keyed until it
+ * fades: if its turn comes round again in the meantime, the same element can turn back in place. */
+function Shift({ value, children }: { value: string; children: ReactNode }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const last = useRef({ value, children });
+  const [leaving, setLeaving] = useState<(typeof last.current)[]>([]);
+  const changed = last.current.value !== value && !reduced();
+  const past = changed ? [...leaving.filter((item) => item.value !== value), last.current] : leaving;
+  useLayoutEffect(() => {
+    const old = last.current;
+    last.current = { value, children };
+    if (!changed || !box.current) return;
+    const incoming = box.current.lastElementChild!;
+    const outgoing = incoming.previousElementSibling!;
+    const { enter, out } = timings();
+    const still = { opacity: 1, transform: "none" };
+    const away = change(outgoing, [still, { opacity: 0, transform: "translateY(calc(var(--space-3) / -2))" }], enter, out);
+    change(incoming, [{ opacity: 0, transform: "translateY(calc(var(--space-3) / 2))" }, still], enter, out);
+    if (!away) return setLeaving([]);
+    setLeaving(past);
+    away.finished.then(() => setLeaving((items) => items.filter((item) => item !== old)), () => {});
+  });
+  return (
+    <span className="split-shift" ref={box}>
+      {[...past, { value, children }].map((item) => (
+        <span key={item.value} aria-hidden={item.value === value ? undefined : true}>{item.children}</span>
+      ))}
+    </span>
   );
 }
 
@@ -605,13 +640,13 @@ export function NextPayer({ ledger, me, lang, onAdd }: { ledger: Ledger; me: str
   const who = next.id === mine(ledger, me) ? say(lang, "youInList") : nameFor(ledger, next.id, me, lang);
   const owes = money(next.owes, ledger.currency, lang);
   const said = (
-    <>
+    <Shift value={next.id}>
       <Face name={ledger.members.find((m) => m.id === next.id)?.name ?? ""} ledger={ledger} id={next.id} />
       <span className="split-next-text">
         <strong>{say(lang, "nextWho", { who })}</strong>
         <small>{say(lang, "nextWhy", { amount: owes })}</small>
       </span>
-    </>
+    </Shift>
   );
   return onAdd ? (
     <button type="button" className="split-next" onClick={() => onAdd(next.id)}>
