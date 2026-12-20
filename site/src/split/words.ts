@@ -135,7 +135,7 @@ export const W = {
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
   readHint: { zh: "拍张小票", en: "Snap the receipt" },
   // 记一笔 closed unsaved and opened again soon: what was typed is back, said under the amount
-  draftBack: { zh: "接着刚才没记完的", en: "Picking up where you left off" },
+  draftBack: { zh: "已恢复草稿", en: "Draft restored" },
   draftFresh: { zh: "重新来", en: "Start over" },
   sentenceOpen: { zh: "一句话记一笔", en: "Say it in a line" },
   sentenceHow: { zh: "打字，或者按键盘上的麦克风说一句：多少钱，谁付的，分给谁。", en: "Type it, or tap the mic on your keyboard and say it: how much, who paid, who it's for." },
@@ -581,7 +581,7 @@ export const W = {
   lastTwo: { zh: "至少要留两个人", en: "A ledger needs at least two people" },
 
   // 记一笔
-  editExpense: { zh: "改这一笔", en: "Edit" },
+  editExpense: { zh: "编辑", en: "Edit" },
   payer: { zh: "谁付的", en: "Paid by" },
   turnOf: { zh: "该{name}了", en: "{name}'s turn" },
   sharedBy: { zh: "分给谁", en: "Shared by" },
