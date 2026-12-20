@@ -682,8 +682,12 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   its coins rise from it or sink into it. The payer turns to whoever it pays till its last coin has
   left; as the last one lands there is a glint of gold and the receiver cheers once (the mood's own
   clip), unless it is walking. One instanced draw for every coin in the air (a pool of 48 that never
-  grows: more wanted are not thrown), no shadow, and with none flying nothing is drawn or sent. The
-  page's own banknotes, labels and counting cash are as they were.
+  grows: more wanted are not thrown), no shadow, and with none flying nothing is drawn or sent. On
+  the big screen the page's banknotes flew the same way, token to token, over the coins: with the 3D
+  board up they stay away (`realCoins` in `ui/stage3d.ts`), the amounts still float off at each end
+  and the till rings as the first coins land. A big screen with the drawn board flies its banknotes
+  as ever. A phone's own money still flies between its wallet and the board, and its cash counts as
+  it did.
 * **The board at night.** The room goes from afternoon to night to morning over a game
   (`world3d/room.ts`: `lamp` is 0 by day and 1 under the lamp at night), and the board answers it with
   its own lights. Forty street lamps stand round the ring (`world3d/night.ts`), one on each line
