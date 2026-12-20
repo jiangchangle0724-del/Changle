@@ -603,7 +603,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
   const rice = buyer.locator(".good-cell", { hasText: "五常大米 10kg" });
-  await rice.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await rice.getByRole("button", { name: "加一袋 五常大米 10kg" }).click();
   await expect(rice.locator(".step-n")).toHaveText("1");
   await rice.getByRole("button", { name: "增加 五常大米 10kg" }).click();
   await expect(rice.locator(".step-n")).toHaveText("2");
@@ -625,7 +625,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   // taken out again, the cart bar goes
   await rice.getByRole("button", { name: "减少 五常大米 10kg" }).click();
   await rice.getByRole("button", { name: "减少 五常大米 10kg" }).click();
-  await expect(rice.getByRole("button", { name: "加一份 五常大米 10kg" })).toBeVisible();
+  await expect(rice.getByRole("button", { name: "加一袋 五常大米 10kg" })).toBeVisible();
   await expect(buyer.locator(".dock")).toHaveCount(0);
 
   // the merchant: two orders, one handed over; the orders open on the one still to hand over, and the sheets count only it
@@ -667,7 +667,7 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
   // how they get to the buyer, before the goods; all of it in a sheet
-  await expect(buyer.locator(".shop-head .how-chip")).toHaveText("自提 3 处 · 送货 3 个区");
+  await expect(buyer.locator(".shop-head .how-chip")).toHaveText("3 处自提 · 3 区送货");
   await buyer.locator(".shop-head .how-chip").click();
   await expect(buyer.locator(".sheet h2")).toHaveText("怎么拿");
   await expect(buyer.locator(".sheet .places li")).toHaveCount(6);
@@ -690,7 +690,7 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   expect(title!.y, "the part's title shows under the row, not behind it").toBeGreaterThanOrEqual(row!.y + row!.height - 2);
   await fits(buyer, "a shop's page by its parts");
   // the same good in two places is the same good: added from its best sellers, its own part counts it too
-  await buyer.locator(".shelf").first().getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
+  await buyer.locator(".shelf").first().getByRole("button", { name: "加一盒 土鸡蛋 30 枚" }).click();
   await expect(buyer.locator(".shelf").nth(2).locator(".good-cell", { hasText: "土鸡蛋 30 枚" }).locator(".step-n")).toHaveText("1");
   await expect(buyer.locator(".dock-count")).toHaveText("1 件");
   // its own search: by a name or a part of its list, on one shelf; nothing found says so
@@ -763,7 +763,7 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await expect(buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).locator(".was")).toHaveText("原价 $45.00");
   await fits(buyer, "a shop's page with a price before");
   // checkout says what the prices before save
-  await buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).getByRole("button", { name: "加一袋 五常大米 10kg" }).click();
   await buyer.locator(".dock").getByRole("link", { name: "去结算" }).click();
   await expect(buyer.locator(".sums-saved")).toHaveText(/比原价省了\s*−\$7\.00/);
 
@@ -1346,7 +1346,7 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   const buyer = await phone(browser);
   // something in the cart, the shop kept
   await buyer.goto(`/tuan/s/${slug}`);
-  await buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).first().getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).first().getByRole("button", { name: "加一袋 五常大米 10kg" }).click();
   await buyer.locator(".shop-title").getByRole("button", { name: `收藏 ${name}` }).click();
   // (a shop's page has its cart bar at the bottom, not the tabs)
   await expect(buyer.locator(".tabbar")).toHaveCount(0);
@@ -1473,7 +1473,7 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
 
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/t/${id}`);
-  await expect(buyer.locator(".how-chip")).toHaveText("自提 1 处 · 可邮寄");
+  await expect(buyer.locator(".how-chip")).toHaveText("1 处自提 · 可邮寄");
   await buyer.getByRole("button", { name: "加一份 淡水珍珠项链" }).click();
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
   await buyer.getByRole("button", { name: "邮寄" }).click();
