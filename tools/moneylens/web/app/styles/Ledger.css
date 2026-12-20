@@ -90,6 +90,39 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* C73: a day's lines read like a good statement. One panel per day, rows of 56px, the name on one line and the
+   category, where it came from and the account on a second; the bank's own words wait for the open line. A hairline
+   between rows starts after the category's sign. */
+.day > .lines {
+  gap: 0;
+  padding-inline: var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.day > .lines > .line { padding-block: 0; }
+.day > .lines > .line + .line {
+  border-top: 0;
+  background: linear-gradient(var(--color-line-soft), var(--color-line-soft)) no-repeat var(--space-12) 0 / 100% 1px;
+}
+.day > .lines .line-head {
+  min-height: calc(var(--space-12) + var(--space-2));
+  padding-block: var(--space-2);
+}
+.day > .lines .line-head > .list-sub { margin-top: 0; font-size: var(--text-sm); line-height: var(--leading-tight); }
+.day > .lines .line-head[aria-expanded="false"] > .list-main { flex-wrap: nowrap; }
+.day > .lines .line-head[aria-expanded="false"] > .list-main > span,
+.day > .lines .line-head[aria-expanded="false"] > .list-sub:not(.facts) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day > .lines .line-head[aria-expanded="false"] > .facts { flex-wrap: nowrap; overflow: hidden; }
+.day > .lines .line-head[aria-expanded="false"] > .facts > span { flex: none; white-space: nowrap; }
+.day > .lines .line-head[aria-expanded="false"] > .facts > span:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.day > .lines .line-head[aria-expanded="false"] .line-words { display: none; }
+
 /* a month's lines: its name, and how many */
 .month-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .month-count { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
