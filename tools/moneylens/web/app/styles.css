@@ -1086,6 +1086,15 @@ label.btn {
   color: inherit;
   text-align: left;
 }
+.line-track { position: relative; overflow: hidden; }
+.line-head { position: relative; background: var(--color-sheet); touch-action: pan-y pinch-zoom; }
+.line-head:focus-visible { outline-offset: -2px; }
+.line-rail { position: absolute; inset: 0 0 0 auto; }
+.line-rail.right { inset: 0 auto 0 0; }
+.line-rail[aria-hidden="true"] { visibility: hidden; }
+.line-balance { text-align: end; }
+.line-menu { width: var(--page-max); margin: auto auto var(--space-4); border: 0; }
+
 /* the import's preview: its lines read as the transactions do */
 .preview-line {
   display: grid;
@@ -1207,6 +1216,8 @@ label.btn {
   flex: 1 1 12rem;
   min-width: 0;
 }
+.ledger-recent { flex-wrap: nowrap; overflow-x: auto; }
+.ledger-recent .btn { flex: none; }
 .ledger-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
