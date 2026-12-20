@@ -116,10 +116,10 @@ import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince } from "../engine/report";
 import { bump, networkOf, sha256, used } from "./gate";
 import { doorOf } from "./mail";
-import { describeItem, searchTerms, writeXhs } from "./claude";
+import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
-import type { AiXhs } from "../api";
+import { contactHint, type AiItem, type AiXhs } from "../api";
 import { copiesOf, photoId, photoKey, issuePhotoKey, serveIssuePhoto, servePhoto } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
@@ -2049,6 +2049,11 @@ async function applyForShop(req: Request, env: Env, ctx: ExecutionContext | unde
 
 // ---------- pictures of the goods ----------
 
+// Share only plain results within this isolate, never a response stream or the picture.
+// The photo id is content-based. Rights, ownership and KV presence are checked even on hits.
+type DraftResult = AiItem | null | "busy";
+const drafts = new Map<string, { until: number; result: Promise<DraftResult> }>();
+
 async function writeItem(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
   const shop = await shopBySlug(db, slug);
@@ -2058,17 +2063,36 @@ async function writeItem(req: Request, env: Env, who: Who, slug: string, now: nu
 
   const { photo, lang, note = "" } = (await body(req, 2_000)) ?? {};
   if (typeof photo !== "string" || !PHOTO_RE.test(photo) || (lang !== "zh" && lang !== "en") ||
-      typeof note !== "string" || note.length > 60) return refuse("bad");
+      typeof note !== "string" || note.length > 60 || contactHint(note)) return refuse("bad");
   if (!(await ownsPhoto(db, shop.id, photo))) return refuse("bad");
   const { value, metadata } = await env.PHOTOS.getWithMetadata<{ type?: string }>(photoKey(photo, false), "arrayBuffer");
   if (!value) return refuse("bad");
   const type = metadata?.type === "image/webp" ? "image/webp" : "image/jpeg";
-  const sections = await itemSections(db, shop.id);
-  if (!(await takeAiUse(db, vancouverDay(now), shop.id))) return json({ error: "busy" }, 429);
+  const sections = (await itemSections(db, shop.id)).filter(section => !contactHint(section)).sort();
+  const day = vancouverDay(now);
+  const key = await sha256(JSON.stringify([day, shop.id, photo, note.trim(), shop.kind, sections, lang, LISTING_MODEL]));
+  for (const [id, entry] of drafts) if (entry.until <= now) drafts.delete(id);
+  let pending = drafts.get(key)?.result;
+  if (!pending) {
+    const generate = async (): Promise<DraftResult> => {
+      const minute = Math.floor(now / 60_000);
+      const account = await sha256(who.id);
+      const network = await networkOf(req);
+      if (await bump(db, `ai-item:user:${account}:${minute}`, now) > 10 ||
+          await bump(db, `ai-item:net:${network}:${minute}`, now) > 30 ||
+          !(await takeAiUse(db, day, shop.id))) return "busy";
+      return describeItem(env.ANTHROPIC_API_KEY!, value, type, shop.kind, sections, lang, note.trim());
+    };
+    pending = generate();
+    drafts.set(key, { until: now + 5 * 60_000, result: pending });
+  }
   try {
-    const item = await describeItem(env.ANTHROPIC_API_KEY, value, type, shop.kind, sections, lang, note.trim());
-    return item ? json(item) : json({ error: "photo" }, 422);
+    const item = await pending;
+    if (item && item !== "busy") return json(item);
+    drafts.delete(key);
+    return item === "busy" ? json({ error: "busy" }, 429) : json({ error: "photo" }, 422);
   } catch {
+    drafts.delete(key);
     return refuse("ai");
   }
 }

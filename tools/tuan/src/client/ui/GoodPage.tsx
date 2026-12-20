@@ -14,7 +14,7 @@ import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
-import { soldWords, t } from "../i18n";
+import { packPrice, soldWords, t } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./Shop";
@@ -148,7 +148,7 @@ export function GoodPage(props: GoodPageProps) {
           <strong>
             <Price cents={item.price} />
           </strong>
-          <span>{priceSuffix(item.unit)}</span>
+          <span key={item.id} class={item.pack ? "pack-line" : undefined}>{item.pack ? packPrice(item.unit, item.pack) : priceSuffix(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}

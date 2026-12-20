@@ -111,7 +111,8 @@ function photosIn(v: unknown): string[] {
 }
 /** An item's 限时特价 as kept: all three of its columns, or none. */
 const saleOf = (r: Row): Sale | null => (r.sale_price === null || r.sale_price === undefined || r.sale_from === null || r.sale_from === undefined || r.sale_until === null || r.sale_until === undefined ? null : { price: num(r.sale_price), from: num(r.sale_from), until: num(r.sale_until) });
-const itemOf = (r: Row): Item => ({
+const itemOf = (r: Row): Item & { pack?: string } => ({
+  ...(r.pack ? { pack: text(r.pack) } : {}),
   id: text(r.id),
   section: text(r.section),
   name: text(r.name),
@@ -146,7 +147,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
         `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
-    db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
+    db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
     db.prepare(POINTS_SQL).bind(offerId),
     db.prepare(RULES_SQL).bind(offerId),
   ]);
@@ -1484,7 +1485,7 @@ function shopGoodOf(row: Row, now: number): ShopGood {
     variant: text(row.variant),
     section: text(row.section),
     // (on sale, its sale's price, its price struck through: src/engine/sale.ts)
-    ...pricedAt({ price: num(row.price), compareAt: numOrNull(row.compare_at), sale: saleOf(row) }, now),
+    ...pricedAt({ price: num(row.price), compareAt: numOrNull(row.compare_at), sale: saleOf(row), pack: text(row.pack) }, now),
     multi: multiFrom(row.multi_n, row.multi_pct),
     unit: row.unit as Unit,
     photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
@@ -1500,7 +1501,7 @@ function shopGoodOf(row: Row, now: number): ShopGood {
 export async function goodsOf(db: D1Database, offerIds: string[], limit: number, now: number, after = "", ids?: string[], inStock = false): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
   const { results } = await db
-    .prepare(`SELECT offer_id, id, name, variant, section, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")})
+    .prepare(`SELECT offer_id, id, name, variant, pack, section, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")})
       ${inStock ? "AND (stock IS NULL OR stock - sold >= least)" : ""}
       ${after ? "AND (pos, id) > (SELECT pos, id FROM items WHERE offer_id = ? AND id = ?)" : ""}
       ${ids ? "AND id IN (SELECT value FROM json_each(?))" : ""}
@@ -1528,7 +1529,7 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
   const terms = shorten ? [whole.slice(0, -1)] : words;
   const { results } = await db
     .prepare(
-      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${terms.map(() => where).join(" AND ")}
          ${allow.sql} ${available?.filtered ? "AND (i.stock IS NULL OR i.stock - i.sold >= i.least)" : ""}
@@ -1568,7 +1569,7 @@ export async function forYouGoods(
   if (!shopIds.length) return [];
   const { results } = await db
     .prepare(
-      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, i.created_at AS added_at,
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, i.created_at AS added_at,
          (i.sale_price IS NOT NULL AND i.sale_price < i.price AND i.sale_from <= ?1 AND i.sale_until > ?1) AS on_sale, f.kind AS offer_kind, s.id AS shop_id, s.slug, s.name AS shop_name
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE s.id IN (${shopIds.map((_, n) => `?${n + 2}`).join(", ")}) AND s.status = 'live' AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND (f.opens_at IS NULL OR f.opens_at <= ?1)
@@ -1598,7 +1599,7 @@ export async function saleGoods(db: D1Database, now: number, limit: number, avai
   const allow = matching(available);
   const { results } = await db
     .prepare(
-      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, f.closes_at, s.slug, s.name AS shop_name
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, f.closes_at, s.slug, s.name AS shop_name
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED}
          AND i.sale_price IS NOT NULL AND i.sale_price < i.price AND i.sale_from <= ? AND i.sale_until > ?
@@ -1751,10 +1752,13 @@ export async function markSummary(db: D1Database, shopId: string, today: string)
 const myOfferOf = (r: Row): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), opensAt: numOrNull(r.opens_at), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total) });
 
 export async function shopsOf(db: D1Database, email: string, all: boolean, now: number): Promise<MyShop[]> {
+  const withCover = shopApplied(`(SELECT p.id FROM photos p WHERE p.shop_id = s.id
+    AND p.id = json_extract(CASE WHEN json_valid(s.look) THEN s.look END, '$.cover')
+    AND NOT EXISTS (SELECT 1 FROM review_uploads WHERE photo_id = p.id)) AS own_cover,`);
   const shops = (
     await (all
-      ? db.prepare(`${SHOP_APPLIED} ORDER BY s.created_at DESC LIMIT 50`)
-      : db.prepare(`SELECT s.*, m.role, m.rights FROM (${SHOP_APPLIED}) s JOIN shop_members m ON m.shop_id = s.id WHERE m.email = ? ORDER BY s.created_at DESC LIMIT 50`).bind(email)
+      ? db.prepare(`${withCover} ORDER BY s.created_at DESC LIMIT 50`)
+      : db.prepare(`SELECT s.*, m.role, m.rights FROM (${withCover}) s JOIN shop_members m ON m.shop_id = s.id WHERE m.email = ? ORDER BY s.created_at DESC LIMIT 50`).bind(email)
     ).all<Row>()
   ).results;
   if (!shops.length) return [];
@@ -1791,6 +1795,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
       listed: num(shop.listed) === 1,
       role,
       rights,
+      ...(can(rights, "goods") && shop.own_cover ? { cover: text(shop.own_cover) } : {}),
       dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
       firstAt: can(rights, "page") ? numOrNull(shop.first_order_at) : null,
       offers: offers[at].results.map(myOfferOf).filter((offer) => offer.status !== "draft" || can(rights, "goods")),
@@ -2022,6 +2027,23 @@ export async function ownersSince(db: D1Database, since: number, limit: number):
 
 // ---------- starting a group buy ----------
 
+/** Match the validated items by position, as for pickup areas. A legacy save
+ * without pack preserves the existing value by id. An explicit blank clears it. */
+export function readPacks(input: Record<string, unknown> | null, items: (NewOffer["items"][number] & { id?: string | null; pack?: string })[],
+  existing: (Item & { pack?: string })[] = []): boolean {
+  const raw = input?.items;
+  if (!Array.isArray(raw)) return false;
+  const previous = new Map(existing.map(item => [item.id, item.pack]));
+  return items.every((item, index) => {
+    const value: unknown = raw[index]?.pack;
+    const pack = value === undefined && item.id ? previous.get(item.id) : value;
+    if (pack == null) return true;
+    if (typeof pack !== "string" || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(pack) || [...pack.trim()].length > 20) return false;
+    item.pack = pack.trim();
+    return true;
+  });
+}
+
 /** The original unit CHECK accepts only lb for weights. Order lines keep their real unit. */
 function storedItem<T extends { unit: Unit }>(item: T) {
   const weightUnit = weighed(item.unit) && item.unit !== "lb" ? item.unit : null;
@@ -2042,9 +2064,9 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
         .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, opensForNew(offer.opensAt, now), offer.roster, JSON.stringify(offer.deals), offer.slots ? JSON.stringify(offer.slots) : "", now, key),
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, created_at)
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, pack, created_at)
            SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'), json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'),
-             json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), ?3
+             json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), COALESCE(json_extract(j.value, '$.pack'), ''), ?3
            FROM json_each(?2) AS j`,
         )
         .bind(id, withIds(offer.items.map(storedItem)), now),
@@ -2109,12 +2131,12 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
       // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's. A picture stays as it is: the document has none.)
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, created_at)
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, pack, created_at)
            SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'),
-             json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), ?3
+             json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), COALESCE(json_extract(j.value, '$.pack'), ''), ?3
            FROM json_each(?2) AS j WHERE true
            ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, variant = excluded.variant, detail = excluded.detail, photo = excluded.photo, more_photos = excluded.more_photos, price = excluded.price, compare_at = excluded.compare_at, sale_price = excluded.sale_price, sale_from = excluded.sale_from, sale_until = excluded.sale_until, multi_n = excluded.multi_n, multi_pct = excluded.multi_pct, unit = excluded.unit, weight_unit = excluded.weight_unit,
-             step = excluded.step, least = excluded.least, stock = excluded.stock, per_buyer = excluded.per_buyer, case_qty = excluded.case_qty, allergens = excluded.allergens
+             step = excluded.step, least = excluded.least, stock = excluded.stock, per_buyer = excluded.per_buyer, case_qty = excluded.case_qty, allergens = excluded.allergens, pack = excluded.pack
            WHERE items.offer_id = ?1`,
         )
         .bind(offerId, withIds(edit.items.map(storedItem)), now),
@@ -2493,7 +2515,7 @@ export async function shopNews(db: D1Database, slugs: string[], since: number, n
   const [goods, offers, shops] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, s.slug
+        `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, s.slug
          FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
          WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'store' AND f.status = 'open' AND i.created_at >= ?
          ORDER BY i.created_at DESC, i.pos LIMIT 120`,

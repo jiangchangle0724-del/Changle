@@ -472,11 +472,12 @@ function merchant<T>(path: string, fresh = false): Promise<T> {
   return request;
 }
 
-async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; kept?: () => void } = {}): Promise<T> {
+async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; signal?: AbortSignal; kept?: () => void } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${BASE}/api${path}`, {
       method: init.method ?? "GET",
+      signal: init.signal,
       headers: {
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
         ...(init.tail ? { [TAIL_HEADER]: init.tail } : {}),
@@ -725,7 +726,7 @@ export const getMy = (): Promise<MyHome> =>
     return home;
   });
 export const writeItem = (slug: string, body: { photo: string; note?: string; lang: "zh" | "en" }): Promise<AiItem> =>
-  ask(`/my/shops/${slug}/ai/item`, { method: "POST", body, signedIn: true });
+  ask(`/my/shops/${slug}/ai/item`, { method: "POST", body, signedIn: true, signal: AbortSignal.timeout(20_000) });
 export const writeXhs = (slug: string, input: XhsInput, draft: AiXhs): Promise<AiXhs> =>
   ask(`/my/shops/${slug}/ai/xhs`, { method: "POST", body: { input, draft }, signedIn: true });
 
