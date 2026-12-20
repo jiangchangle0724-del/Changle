@@ -930,7 +930,7 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await choose(page, "温哥华西区");
   await typeWho(page, "小林", "604 555 0188");
   const picker = page.locator('section[aria-labelledby="slot-title"]');
-  await expect(picker.getByRole("heading")).toHaveText("取货时间");
+  await expect(picker.getByRole("heading")).toHaveText("选取货时间");
   await expect(picker.locator(".slot-day").first()).toHaveAttribute("aria-pressed", "true");
   // none picked: said, and the order doesn't go
   await send(page);

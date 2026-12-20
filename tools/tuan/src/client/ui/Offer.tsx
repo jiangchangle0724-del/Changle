@@ -1172,6 +1172,7 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
   const keptShown = kept && !days.some((day) => day.slots.some((slot) => slot.at === kept.at)) ? kept : null;
   const [day, setDay] = useState(() => days.find((one) => one.slots.some((slot) => slot.at === picked))?.day ?? days[0]?.day ?? "");
   const shown = days.find((one) => one.day === day) ?? days[0];
+  const isFull = (slot: SlotDay["slots"][number]) => (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
   return (
     <section class="panel" aria-labelledby="slot-title">
       <h2 class="panel-title" id="slot-title">
@@ -1198,11 +1199,12 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
                 );
               })}
             </div>
+            {shown?.slots.every(isFull) && <p role="status" class="hint">{t("slotDayFull")}</p>}
             <div class="slot-times" role="group" aria-label={title}>
               {shown?.slots.map((time) => {
                 // (an order being changed holds its own time: that one's never full for it)
                 const slot = time.at === kept?.at ? { ...time, end: kept.end } : time;
-                const full = (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
+                const full = isFull(slot);
                 return (
                   <button type="button" key={slot.at} class="slot" aria-pressed={picked === slot.at} disabled={full && picked !== slot.at} aria-label={`${slotWords(slot)}${full ? ` · ${t("slotFull")}` : ""}`} onClick={() => onPick(slot.at)}>
                     <span class="slot-time">
@@ -1261,6 +1263,21 @@ function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
 }
 
 /** One screen: how to get it, who you are, a note, what it comes to, and the button. */
+// Focus without letting the browser scroll the heading away or hide the choice behind the dock.
+function focusNext(form: HTMLFormElement, selector: string) {
+  const next = form.querySelector<HTMLElement>(selector) ?? form.querySelector<HTMLElement>('.slot-day[aria-pressed="true"]');
+  if (!next) return;
+  next.focus({ preventScroll: true });
+  const heading = next.closest('[aria-labelledby="slot-title"]')?.querySelector("h2");
+  const box = next.getBoundingClientRect();
+  const top = heading?.getBoundingClientRect().top ?? box.top;
+  const bottom = innerHeight - (form.querySelector<HTMLElement>(".dock")?.offsetHeight ?? 0);
+  if (top < 0 || box.bottom > bottom) {
+    const start = box.bottom - top <= bottom ? top : box.top;
+    window.scrollBy({ top: (start + box.bottom - bottom) / 2, behavior: "instant" });
+  }
+}
+
 function Checkout({
   page,
   basket,
@@ -1366,7 +1383,7 @@ function Checkout({
     // what was wrong with something stops being said once it's touched
     const still = { ...problems };
     if ("how" in change || "pickupId" in change || "ruleId" in change) delete still.where;
-    for (const field of ["name", "phone", "address", "code"] as const) if (field in change) delete still[field];
+    for (const field of ["name", "phone", "address", "code", "slot"] as const) if (field in change) delete still[field];
     delete still.form;
     delete still.pending;
     if (Object.keys(still).length !== Object.keys(problems).length) setProblems(still);
@@ -1377,10 +1394,9 @@ function Checkout({
     setFolded(true);
   };
   useLayoutEffect(() => {
-    if (!folded) return;
-    const next = sheet.current?.querySelector<HTMLElement>(whoOpen ? ".checkout-name" : 'button[type="submit"]');
-    next?.focus({ preventScroll: true });
-    next?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (!folded || !sheet.current) return;
+    const times = how === "pickup" && booking && sheet.current.querySelector(".slot");
+    focusNext(sheet.current, times ? ".slot:enabled" : whoOpen ? ".checkout-name" : 'button[type="submit"]');
   }, [folded]);
 
   const turnBack = (found: Problems) => {
@@ -1589,7 +1605,10 @@ function Checkout({
           kept={kept}
           takenUp={takenUp}
           problem={problems.slot ?? null}
-          onPick={(at) => set({ slot: at })}
+          onPick={(at) => {
+            set({ slot: at });
+            if (how === "pickup" && sheet.current) focusNext(sheet.current, ".checkout-name, .who-card");
+          }}
         />
       )}
 
@@ -1609,7 +1628,7 @@ function Checkout({
             </label>
           </>
         ) : (
-          <div class="who-card">
+          <div class="who-card" tabIndex={-1}>
             <span class="who-mark" aria-hidden="true">
               {Array.from(name.trim())[0]}
             </span>
