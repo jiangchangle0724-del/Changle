@@ -445,14 +445,15 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         {look.cover ? (
           <>
             <SmallPicture id={look.cover} />
-            <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" />
+            {/* (the medium copy, T61: the first thing on the page, asked for first; the worker's page asks for it too, src/server/worker.ts) */}
+            <img class="cover-img" src={photoUrl(look.cover, "m")} alt="" decoding="async" fetchpriority="high" />
           </>
         ) : shots.length ? (
           <div class={shots.length === 3 ? "cover-shots cover-shots-3" : shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
             {shots.map((photo) => (
               <span key={photo} class="cover-shot">
                 <SmallPicture id={photo} />
-                <img src={photoUrl(photo, false)} alt="" decoding="async" />
+                <img src={photoUrl(photo, "m")} alt="" decoding="async" />
               </span>
             ))}
           </div>

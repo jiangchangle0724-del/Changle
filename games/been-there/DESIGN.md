@@ -519,6 +519,7 @@ server's moment of the throw (`ui/ridePlan.ts`, the beat sheet's clock):
 | 600 | they settle, the number jumps out; the camera pushes in for 300 ms, without turning |
 | 900 | the walk: 200 ms a space, a long move runs (1.8 s at most), never under 150 ms a space |
 | land | the stamp comes down (80 ms), holds (120 ms), lifts and leaves its ink; Immigration's gate +400 ms |
+| land + 80 | the stamp touches the page (`BEAT.touch`): its thump is booked for this moment, the phone buzzes, the camera's knock is at its deepest, the traveler's dip is at its lowest; from here the traveler turns to the table |
 | land + 350 | the question is back, while the camera pulls out (500 ms, without turning) |
 
 A card that sends the token on pauses 300 ms on its space, then walks 150 ms a space, or fades
@@ -580,6 +581,15 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   rises in 220 ms with a small rebound. Its base spreads 12% and returns in 300 ms, kicking up
   a dozen specks of paper that fade within half a second. A soft patch under each base shrinks
   and fades with lift, drawn for all teams together even with shadows off (`world3d/gait.ts`).
+  Come to the end of its walk it stands at once (its speed is a slow readout, for the blend
+  between a walk and a run: left to that, it ran on the spot for 0.4 s after its last step). It
+  walked in with its back to the table: it plants its weight for 90 ms (`PLANT_MS`: the stamp
+  comes down in that time), then turns round to face the viewer as a person does (`turn`: a
+  critically damped spring, off slowly, 465 degrees a second at its quickest, nine-tenths round in
+  0.56 s, never past from rest, the same on a slow screen). It used to spin round in a tenth of a
+  second, still in its running pose, while the stamp came down. Every standing turn is that turn
+  (to the viewer as the table turns, to a traveler it talks with, to whoever it pays); one still
+  coming to a stop (the last frame of its walk, a pause on a card's space) doesn't turn yet.
 * **Each space answers a token**, as a tile does in the phone games (`pressSpace` in
   `art/RoundBoard.tsx`). On a move's walk (`ui/Ride.tsx`) each space the token comes down on lights
   up for 0.4 s and ticks (`sfx.step`; the departures board's flap is for its rows); where the move
@@ -859,7 +869,10 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   `tests/dice3d.test.ts`). The ride tells the layer the throw (`stage.dice`), and the layer says
   where the dice lie (`stage.diceAt`): the sum pops just over them and stays with them, kept inside
   the frame once the camera has left them behind, and the drawn pair doesn't show (nor the pair that
-  tumbles while the server answers). Doubles: the two hop toward each other and glow. They stay
+  tumbles while the server answers). The sum fades over the walk's last 200 ms and is gone as the
+  token lands: the stamp comes down beside the token, often right where the sum floats, and the two
+  lay over each other for a fifth of a second (the drawn pair, in its corner, still goes after the
+  landing). Doubles: the two hop toward each other and glow. They stay
   where they lie while the token walks, the camera coming down beside them, and shrink away when the
   move is over.
 * **Every throw is thrown with them.** A throw no ride on this screen plays is told to the layer by

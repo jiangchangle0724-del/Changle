@@ -4165,7 +4165,8 @@ describe("pictures of the goods", () => {
       expect([path, res.status, res.headers.get("content-type"), res.headers.get("cache-control"), res.headers.get("x-content-type-options")]).toEqual([path, 200, "image/jpeg", "public, max-age=31536000, immutable", "nosniff"]);
       expect(new Uint8Array(await res.arrayBuffer())).toEqual(jpeg);
     }
-    for (const path of ["0123456789abcdef0123456789abcdef", "not-a-name", `${sent.data.id}/m`, `${sent.data.id}/s/x`]) expect([path, (await img(path)).status]).toEqual([path, 404]);
+    // (its medium copy, `/m`, stands in with the large one: see "pictures' medium copy")
+    for (const path of ["0123456789abcdef0123456789abcdef", "not-a-name", `${sent.data.id}/x`, `${sent.data.id}/s/x`]) expect([path, (await img(path)).status]).toEqual([path, 404]);
     expect((await img(sent.data.id, "POST")).status).toBe(404);
   });
 
@@ -5966,5 +5967,91 @@ describe("T63 02 sharing from the merchant home", () => {
     await env.DB.prepare("UPDATE items SET price=100 WHERE offer_id=?").bind(at.id).run();
     await env.DB.prepare("DELETE FROM pickup_points WHERE offer_id=?").bind(at.id).run();
     expect(await listing()).toMatchObject({ orderable: false });
+  });
+});
+
+// T61: a third copy of each picture for cards and tiles, the large one standing in until it's there, and the owner's 补上.
+describe("pictures' medium copy", () => {
+  const jpegOf = (...tail: number[]) => Uint8Array.from([...Uint8Array.from(atob(JPEG_BASE64), (char) => char.charCodeAt(0)), ...tail]);
+  const upload = async (slug: string, copies: Record<string, Uint8Array>) => {
+    const form = new FormData();
+    for (const [name, bytes] of Object.entries(copies)) form.append(name, new File([bytes], name, { type: "image/jpeg" }));
+    return worker.fetch(new Request(`https://changle.ca/tuan/api/my/shops/${slug}/photos`, { method: "POST", headers: { origin: "https://changle.ca", "cf-connecting-ip": network, authorization: `Bearer ${SESSION.leader}` }, body: form }), env);
+  };
+  const picture = (path: string) => worker.fetch(new Request(`https://changle.ca/tuan/img/${path}`), env);
+  const only = (...slugs: string[]) => env.DB.prepare(`UPDATE shops SET listed = 0 WHERE slug NOT IN (${slugs.map(() => "?").join(", ")})`).bind(...slugs).run();
+
+  it("keeps three copies from a page that sends them, still takes two from an older one, and serves each", async () => {
+    const at = await start();
+    const large = jpegOf(61, 1, 1, 1, 1, 1);
+    const medium = jpegOf(61, 2);
+    const sent = await upload(at.slug, { large, small: jpegOf(61, 3), medium });
+    expect(sent.status).toBe(201);
+    const { id } = (await sent.json()) as Made;
+    const got = await picture(`${id}/m`);
+    expect(got.status).toBe(200);
+    expect(new Uint8Array(await got.arrayBuffer())).toEqual(medium);
+    expect(got.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(await env.DB.prepare("SELECT medium FROM photos WHERE id = ?").bind(id).first("medium")).toBe(1);
+
+    // an older page: two copies, kept; its medium copy is the large one for now, not kept anywhere for long
+    const old = await upload(at.slug, { large: jpegOf(61, 4, 4, 4), small: jpegOf(61, 5) });
+    expect(old.status).toBe(201);
+    const { id: older } = (await old.json()) as Made;
+    expect(await env.DB.prepare("SELECT medium FROM photos WHERE id = ?").bind(older).first("medium")).toBe(0);
+    const stand = await picture(`${older}/m`);
+    expect(stand.status).toBe(200);
+    expect(new Uint8Array(await stand.arrayBuffer())).toEqual(jpegOf(61, 4, 4, 4));
+    expect(stand.headers.get("cache-control")).toBe("public, max-age=300");
+    expect(await caches.default.match(new Request(`https://changle.ca/tuan/img/${older}/m`))).toBeUndefined();
+    // sent again from a newer page: the medium copy comes now
+    const again = await upload(at.slug, { large: jpegOf(61, 4, 4, 4), small: jpegOf(61, 5), medium: jpegOf(61, 6) });
+    expect(again.status).toBe(200);
+    expect(new Uint8Array(await (await picture(`${older}/m`)).arrayBuffer())).toEqual(jpegOf(61, 6));
+
+    // what isn't a picture, or a medium copy too big: refused
+    expect((await upload(at.slug, { large: jpegOf(61, 7), small: jpegOf(61, 8), medium: new TextEncoder().encode("not a picture") })).status).toBe(400);
+    const big = new Uint8Array(140_001);
+    big.set(jpegOf(61, 11));
+    expect((await upload(at.slug, { large: jpegOf(61, 9), small: jpegOf(61, 10), medium: big })).status).toBe(400);
+    expect((await picture(`${id}/x`)).status).toBe(404);
+  });
+
+  it("lets the owner fill in the pictures from before it, and no one else", async () => {
+    const at = await start();
+    const large = jpegOf(62, 1, 1, 1, 1, 1, 1, 1, 1);
+    const sent = await upload(at.slug, { large, small: jpegOf(62, 2) });
+    const { id } = (await sent.json()) as Made;
+    const owner = { session: SESSION.owner };
+    const list = await get<{ ids: string[]; left: number }>("/owner/photos/medium", owner);
+    expect(list.data.ids).toContain(id);
+    expect(list.data.left).toBeGreaterThanOrEqual(1);
+    expect(said(await get("/owner/photos/medium", { session: SESSION.leader }))).toBe("403 forbidden");
+    const send = (bytes: Uint8Array, session: string = SESSION.owner, to = id) =>
+      worker.fetch(new Request(`https://changle.ca/tuan/api/owner/photos/${to}/medium`, { method: "POST", headers: { origin: "https://changle.ca", "cf-connecting-ip": network, authorization: `Bearer ${session}`, "content-type": "image/jpeg" }, body: bytes }), env);
+    expect((await send(jpegOf(62, 3), SESSION.leader)).status).toBe(403);
+    // not a picture, not smaller than the large copy, or no such picture: refused
+    expect((await send(new TextEncoder().encode("nope"))).status).toBe(400);
+    expect((await send(jpegOf(62, 1, 1, 1, 1, 1, 1, 1, 1, 9))).status).toBe(400);
+    expect((await send(jpegOf(62, 3), SESSION.owner, "0".repeat(32))).status).toBe(404);
+    expect((await send(jpegOf(62, 3))).status).toBe(201);
+    expect(new Uint8Array(await (await picture(`${id}/m`)).arrayBuffer())).toEqual(jpegOf(62, 3));
+    expect((await get<{ ids: string[] }>("/owner/photos/medium", owner)).data.ids).not.toContain(id);
+    // (sent twice: kept once)
+    expect((await send(jpegOf(62, 4))).status).toBe(200);
+    expect(new Uint8Array(await (await picture(`${id}/m`)).arrayBuffer())).toEqual(jpegOf(62, 3));
+  });
+
+  it("has home's page ask for its first picture as it arrives: the first on sale now, else the first good, small", async () => {
+    const at = await start();
+    await only(at.slug);
+    const jpeg = jpegOf(63, 1);
+    const { id } = (await (await upload(at.slug, { large: jpeg, small: jpegOf(63, 2), medium: jpegOf(63, 3) })).json()) as Made;
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const doc = offerDoc(Date.now() + DAY);
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, { session: SESSION.leader })).data.offer.title;
+    expect(said(await post(`/my/offers/${store}/doc`, { ...doc, title, open: true, items: doc.items.map((item, n) => (n === 1 ? { ...item, photo: id } : item)) }, { session: SESSION.leader }))).toBe("ok");
+    const html = await (await worker.fetch(new Request("https://changle.ca/tuan/"), env)).text();
+    expect(html).toContain(`<link rel="preload" as="image" href="/tuan/img/${id}/s" fetchpriority="high" />`);
   });
 });

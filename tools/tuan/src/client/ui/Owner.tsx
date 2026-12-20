@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyHome, OwnerTask, OwnerTasks } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
-import { ApiFail, getOwnerTasks, saveShop } from "../api";
+import { ApiFail, getMissingMedium, getOwnerTasks, photoUrl, saveShop, sendMedium } from "../api";
 import { startOnce } from "./Editor";
 import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
@@ -153,6 +153,73 @@ export function FirstThings({ home, loading, focusNext }: { home: MyHome; loadin
   );
 }
 
+/** 中等尺寸图片 (T61): the pictures kept before cards had a medium copy. This phone draws each from its large copy, as an
+ * upload would, and sends it, saying how far it's got. Leaving the page stops it; it can run again, and goes on where it was. */
+function MediumFill() {
+  const [left, setLeft] = useState<number | null>(null);
+  const [run, setRun] = useState<{ done: number; of: number } | null>(null);
+  const [missed, setMissed] = useState(0);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    getMissingMedium().then((got) => !gone.current && setLeft(got.left), () => undefined);
+    return () => {
+      gone.current = true;
+    };
+  }, []);
+  async function fill() {
+    const { mediumOf } = await import("./photos");
+    // (a picture that won't go is tried once a run: the list asks for it again, and it's skipped)
+    const failed = new Set<string>();
+    let batch = await getMissingMedium().catch(() => null);
+    if (!batch) return;
+    const of = batch.left;
+    let done = 0;
+    setMissed(0);
+    setRun({ done, of });
+    for (;;) {
+      const todo = batch.ids.filter((id) => !failed.has(id));
+      if (!todo.length || gone.current) break;
+      for (const id of todo) {
+        if (gone.current) return;
+        try {
+          const large = await fetch(photoUrl(id, false));
+          if (!large.ok) throw new Error("large");
+          await sendMedium(id, await mediumOf(await large.blob()));
+        } catch {
+          failed.add(id);
+          setMissed(failed.size);
+        }
+        done++;
+        setRun({ done: Math.min(done, of), of });
+      }
+      const next = await getMissingMedium().catch(() => null);
+      if (!next) break;
+      batch = next;
+      setLeft(next.left);
+    }
+    if (!gone.current) setRun(null);
+  }
+  if (left === null) return null;
+  return (
+    <div class="medium-fill">
+      <span>{left ? t("ownerMedium", { n: left }) : t("ownerMediumDone")}</span>
+      {run ? (
+        <span class="hint" role="status">
+          {run.done}/{run.of}
+        </span>
+      ) : (
+        left > 0 && (
+          <button type="button" class="btn btn-quiet" onClick={() => void fill()}>
+            {t("ownerMediumFill")}
+          </button>
+        )
+      )}
+      {missed > 0 && !run && <span class="hint">{t("ownerMediumMissed", { n: missed })}</span>}
+    </div>
+  );
+}
+
 export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => void }) {
   const [shop, setShop] = useState({ slug: "", name: "", kind: "leader", about: "", contact: "", pay: "", members: home.me.email });
   const [imported, setImported] = useState<{ demo?: unknown; status?: unknown }>({});
@@ -273,6 +340,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
       <h2 class="panel-title">{t("ownerTitle")}</h2>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>
+      <MediumFill />
 
       <div class="stack">
         <label class="btn btn-quiet file-pick">

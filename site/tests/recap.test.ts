@@ -56,11 +56,18 @@ if (process.argv.includes("--screenshots")) {
         locale: zh ? "zh-CN" : "en-CA", timezoneId: "Asia/Shanghai", serviceWorkers: "block",
       });
       await page.routeWebSocket("**/*", ws => ws.close());
+      // zh: the AI is on and writes a line with slots (grow-C12); en: no AI, so no button.
+      const asked: string[] = [];
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
         if (url.pathname.startsWith("/api/")) {
           const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true" };
-          return route.fulfill({ headers, json: url.pathname === "/api/status" ? { paused: false } : {} });
+          if (url.pathname === "/api/ai/line") asked.push(route.request().postData() ?? "");
+          const json = url.pathname === "/api/status" ? { paused: false }
+            : zh && url.pathname === "/api/ai/status" ? { on: true, left: 3 }
+            : zh && url.pathname === "/api/ai/line" ? { line: { zh: "{A} 今晚喝了 7 次，{H} 滴酒不沾", en: "{A} drank 7 times; {H} stayed dry." }, left: 2 }
+            : {};
+          return route.fulfill({ headers, json });
         }
         const file = resolve(dist, url.pathname === play ? "index.html" : "." + decodeURIComponent(url.pathname));
         return url.origin === origin && file.startsWith(dist + sep) ? route.fulfill({ path: file }) : route.abort();
@@ -82,6 +89,18 @@ if (process.argv.includes("--screenshots")) {
       const tap = (name: string) => page.getByRole("button", { name, exact: true }).tap();
       await tap(zh ? "继续这局" : "Pick it up");
       await tap(zh ? "返回" : "Back");
+      if (zh) {
+        await tap("让 AI 点评一句");
+        await page.getByText("小夏 今晚喝了 7 次，阿柚 滴酒不沾").waitFor();
+        await page.getByText("今天还剩 2 次").waitFor();
+        const sent = JSON.parse(asked[0]);
+        assert.deepEqual(sent, { game: { zh: "真心话大冒险", en: "Truth or Dare" }, drinks: true, family: false, counts: [7, 5, 4, 3, 3, 2, 1, 0] });
+        assert.doesNotMatch(asked[0], /Milo|桃子|Kai|小夏|Jo|蓝莓|Coco|阿柚/);
+        console.log("ok   AI line: only the game, the counts and the table's settings leave the phone; names filled in here");
+      } else {
+        assert.equal(await page.getByRole("button", { name: "Ask AI for a line" }).count(), 0);
+        assert.equal(asked.length, 0);
+      }
       const [download] = await Promise.all([page.waitForEvent("download"), tap(zh ? "分享战报" : "Share the recap")]);
       assert.equal(download.suggestedFilename(), "changle-truth-or-dare-2026-12-19.png");
       const path = `test-results/recap-${lang}.png`;

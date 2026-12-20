@@ -39,3 +39,36 @@ async function next() {
     void next();
   }
 }
+
+// (T61, 09) A card's picture below the first screen is asked for only once it comes near the screen (within NEAR of
+// it, any side: rows scroll sideways too), not when the browser's own lazy loading would (up to 2,500 px away on a
+// slow phone). One watcher for them all; a browser without one asks at once.
+const NEAR = "100px";
+let watcher: IntersectionObserver | null = null;
+const near = new Map<Element, () => void>();
+
+/** Call `come` once `el` is near the screen; returns a way to stop waiting. */
+export function whenNear(el: Element, come: () => void): () => void {
+  if (typeof IntersectionObserver === "undefined") {
+    come();
+    return () => undefined;
+  }
+  watcher ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const go = near.get(entry.target);
+        near.delete(entry.target);
+        watcher?.unobserve(entry.target);
+        go?.();
+      }
+    },
+    { rootMargin: NEAR },
+  );
+  near.set(el, come);
+  watcher.observe(el);
+  return () => {
+    near.delete(el);
+    watcher?.unobserve(el);
+  };
+}

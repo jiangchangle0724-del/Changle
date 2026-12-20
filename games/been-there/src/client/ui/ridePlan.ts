@@ -103,6 +103,9 @@ export const BEAT = {
   hop: 300,
   /** The stamp: down 80, held 120, lifted 150. */
   stamp: 350,
+  /** It touches the page this long after the landing: the thump, the buzz and the camera's knock are
+   * for this moment, not for the one it starts down at. */
+  touch: 80,
   gate: 400,
   pull: 500,
   /** A throw older than this is history, not a ride (a phone coming back to the page). */

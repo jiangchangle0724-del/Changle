@@ -4,6 +4,7 @@ import { drinking, heading, others, performance, scan } from "./recapWords";
 import { GAME_BY_ID, type GameId } from "./registry";
 
 type Score = { name: string; count: number };
+type Quote = { zh: string; en: string };
 
 export function rankRecap(scores: readonly Score[], custom: boolean) {
   const titles = custom ? performance : drinking;
@@ -70,7 +71,8 @@ function cards(ctx: CanvasRenderingContext2D, x: number, y: number, scale: numbe
   ctx.restore();
 }
 
-async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean) {
+/** quote: the AI's line with the names filled in, printed above the scoreboard (grow-C12) */
+async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean, quote?: Quote) {
   const { name, slug, gel } = GAME_BY_ID[id];
   const rows = rankRecap(scores, custom);
   const date = recapDate(Date.now());
@@ -114,19 +116,31 @@ async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom: boolea
   ctx.textAlign = "left";
 
   // A short table leaves room for a larger illustration. With no tally the game is the whole cover.
-  const step = Math.min(144, 704 / Math.max(1, rows.length));
+  const said = quote ? 150 : 0;
+  const step = Math.min(144, (704 - said) / Math.max(1, rows.length));
   const start = 1036 - step * rows.length;
+  // the game's name and cards fill what is left above the quote and the scoreboard
+  const top = start - said;
   if (rows.length <= 2) {
     ctx.textAlign = "center";
-    cards(ctx, 540, start * 0.43, start / 480, gel, night);
-    text(name[lang], 540, start * 0.76, 115, moon, 952, display);
-    text(name[other], 540, start * 0.89, 48, gel, 952, display);
+    cards(ctx, 540, top * 0.43, top / 480, gel, night);
+    text(name[lang], 540, top * 0.76, 115, moon, 952, display);
+    text(name[other], 540, top * 0.89, 48, gel, 952, display);
     ctx.textAlign = "left";
   } else {
-    const y = (start + 100) / 2;
-    cards(ctx, 886, y, Math.min(1.16, (start - 130) / 208), gel, night);
+    const y = (top + 100) / 2;
+    cards(ctx, 886, y, Math.min(1.16, (top - 130) / 208), gel, night);
     text(name[lang], 64, y - 12, 98, moon, 680, display);
     text(name[other], 66, y + 62, 40, gel, 680, display);
+  }
+  if (quote) {
+    const y = top + said / 2 - 6;
+    ctx.fillStyle = gel;
+    ctx.beginPath();
+    ctx.roundRect(64, y - 48, 10, 96, 5);
+    ctx.fill();
+    text(quote[lang], 100, y - 18, 42, moon, 916, display);
+    text(quote[other], 101, y + 30, 27, muted, 916);
   }
 
   rows.forEach(({ place, name, count, title }, i) => {
@@ -164,8 +178,8 @@ async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom: boolea
   return new File([blob], `changle-${slug}-${date}.png`, { type: "image/png" });
 }
 
-export async function shareRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean) {
-  const file = await drawRecap(id, lang, scores, custom);
+export async function shareRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean, quote?: Quote) {
+  const file = await drawRecap(id, lang, scores, custom, quote);
   const files = [file];
   try {
     if (navigator.share && navigator.canShare?.({ files })) {
