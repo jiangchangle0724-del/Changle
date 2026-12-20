@@ -15,7 +15,7 @@ import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
-import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
+import { ledgerPositionIn, type LedgerPosition } from "./ledger-shared";
 import { openRoom } from "./room";
 import { contributeResearch } from "../../../src/app/research";
 import { beginUsage, countUsage, rememberSource } from "./usage";
@@ -28,6 +28,9 @@ import type { ReportPosition } from "./Report";
 import { ErasingNotice, SurveyInvite } from "./HomeNotices";
 import { screen, warmTabs } from "./screen";
 
+// Transactions loads with its own script too (2026-12-20): search, swipes and running balances (C71)
+// outgrew the first download. It is warmed first among the tabs, so the tab opens at once.
+const Ledger = screen(() => import("./Ledger"), "Ledger", (m) => m.Ledger, "ledgerTitle");
 const Import = screen(() => import("./Import"), "Import", (m) => m.Import, "importTitle");
 const Budgets = screen(() => import("./Budgets"), "Budgets", (m) => m.Budgets, "budgetsTitle");
 const More = screen(() => import("./More"), "More", (m) => m.More, "navMore");
@@ -48,7 +51,7 @@ const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.Closi
 const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
 const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
 
-const TABS = [Import, Budgets, More];
+const TABS = [Ledger, Import, Budgets, More];
 
 type View =
   | { at: "starting" }

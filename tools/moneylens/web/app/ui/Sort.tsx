@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { ownNames, shownName } from "../../../src/app/names";
 import { tidyName } from "../../../src/core/tidyname";
-import { filedBy, offeredFor, queued } from "../../../src/app/sorting";
+import type { Guess } from "../../../src/app/suggest";
+import { filedBy, offeredFor, queued, sortSure, undoSure, type SortBatch, type Waiting } from "../../../src/app/sorting";
 import { choose, chooseAndLearn, makeRule, shownOf, takeBack, type Offer, type Shown } from "../../../src/app/transactions";
 import type { CategoryKind, Rule } from "../../../src/core/classify";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -25,13 +26,65 @@ import { isDemo, openRoom, roomRemote, type Room } from "./room";
 type Step = { at: "pick"; first?: string } | { at: "rule"; id: string; category: string; offer: Offer };
 /** A step that can be undone: a line filed by hand (given back to the rules), or a rule made (taken back). */
 type Done = { kind: "choice"; id: string } | { kind: "rule"; rule: Rule } | { kind: "learned"; id: string; rule: Rule };
-/** (`batch`: every line with a guess filed at one press, taken back together) */
-type Undo = Done | { kind: "batch"; steps: Done[] };
+type Undo = Done | { kind: "batch"; batch: SortBatch };
 type Said = { key: Key; values?: Record<string, string | number> };
 
 const KIND: Record<CategoryKind, Key> = { expense: "sortKindExpense", income: "sortKindIncome", transfer: "sortKindTransfer" };
 /** At most this many of the earlier lines a rule would change are listed; the rest are counted. */
 const LISTED = 4;
+const CONFIDENCE = { sure: "sortSure", likely: "sortLikely", maybe: "sortMaybe" } as const;
+const RHYTHM = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" } as const;
+
+function explanation({ by, reason }: Guess, category: string): string {
+  if (reason.kind === "hint") return t("sortGuess", { words: by, category });
+  if (reason.kind === "recurring") return t("sortByBill", { words: by, rhythm: t(RHYTHM[reason.rhythm]) });
+  const places = reason.places > 1;
+  return t(places ? "sortByPlace" : "sortByLine", { n: places ? reason.places : reason.lines, words: by, category });
+}
+
+function Preview({ reviewed, nameOf }: { reviewed: Waiting[]; nameOf: (category: string) => string }) {
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const groups = new Map<string, Shown[]>();
+  for (const { row, guesses } of reviewed) {
+    const id = guesses[0]!.category;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id)!.push(row);
+  }
+  const example = ({ txn, account }: Shown) => (
+    <p class="row list-sub sort-example" key={txn.id}>
+      <span>{tidyName(txn.description)}</span>
+      <span class="amount">{moneyText(txn.amount, account.currency)}</span>
+    </p>
+  );
+  return (
+    <ul class="list">
+      {[...groups].map(([id, rows]) => (
+        <li class="list-item" key={id}>
+          <p class="list-main">
+            <span class={`chip-sign ${categoryClass(id)}`} aria-hidden="true"><Glyph category={id} /></span>
+            <span>{nameOf(id)}</span>
+            <span class="hint amount">{t("sortCount", { n: rows.length })}</span>
+          </p>
+          {rows.slice(0, 2).map(example)}
+          {rows.length > 2 && (
+            <details onToggle={(event) => {
+              const open = event.currentTarget.open;
+              setExpanded((previous) => {
+                const next = new Set(previous);
+                if (open) next.add(id);
+                else next.delete(id);
+                return next;
+              });
+            }}>
+              <summary class="list-sub">{t("sortRuleMore", { n: rows.length - 2 })}</summary>
+              {expanded.has(id) && rows.slice(2).map(example)}
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** The pass's waiting lines and its still-unfiled skips, in the current language. */
 export function sortCounter(n: number, skipped: number): string {
@@ -45,6 +98,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   const [sync, setSync] = useState<Sync>("working");
   const [step, setStep] = useState<Step>({ at: "pick" });
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [review, setReview] = useState<Waiting[] | null>(null);
   const [undos, setUndos] = useState<Undo[]>([]);
   const [said, setSaid] = useState<Said | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -52,9 +106,10 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   const most = useRef(0);
   const completed = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
   const ask = useRef<HTMLHeadingElement>(null);
   // where the focus goes once the screen has changed: the next line's name, or the question of the rule
-  const focusOn = useRef<"line" | "ask" | null>(null);
+  const focusOn = useRef<"line" | "ask" | "review" | null>(null);
   const alive = useRef(true);
   const round = useRef(0);
   const ends = useRef({ locked, gone, signedOut });
@@ -113,7 +168,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
     const on = focusOn.current;
     if (!on) return;
     focusOn.current = null;
-    (on === "ask" ? ask : heading).current?.focus();
+    (on === "ask" ? ask.current : on === "review" ? reviewButton.current ?? heading.current : heading.current)?.focus();
   });
   // (read afresh only when the vault changed: every line is looked at to find them)
   // (the merchant with the most unfiled lines first: one choice files them all)
@@ -154,13 +209,12 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   const pinned = step.at === "pick" && step.first ? queue.find((row) => row.txn.id === step.first) : undefined;
   const current: Shown | null = step.at === "rule" ? shownOf(store, step.id) : (pinned ?? queue[0] ?? null);
   const filed = total - left.length;
-  const rules = undos.flatMap((u) => (u.kind === "batch" ? u.steps : [u])).filter((u) => u.kind !== "choice").length;
+  const rules = undos.filter((u) => u.kind === "rule" || u.kind === "learned").length;
   const now = current && step.at === "pick" ? waiting.find((w) => w.row.txn.id === current.txn.id) : undefined;
   const alike = now?.alike ?? 0;
-  // what a word in the line hints at: offered over the categories, and taken with one press
-  const guess = now?.guess ?? null;
-  // (the lines in the queue that have a guess: all of them can be filed that way at once)
-  const guessable = step.at === "pick" ? waiting.filter((w) => w.guess && !skipped.has(w.row.txn.id)) : [];
+  const guesses = now?.guesses ?? [];
+  const guess = guesses[0];
+  const sure = step.at === "pick" ? waiting.filter((w) => w.guesses[0]?.confidence === "sure" && !skipped.has(w.row.txn.id)) : [];
 
   /** On to the next line (or the end), moved where the browser can: this card leaves, the next one comes in. */
   const onward = (next: Step, words: Said | null, also?: () => void): void => {
@@ -205,38 +259,56 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
     onward({ at: "pick" }, n > 0 ? { key: "sortRuleFiled", values: { n } } : { key: "sortRuleMade" }, () => keep(store));
   };
   const skip = (row: Shown): void => onward({ at: "pick" }, null, () => setSkipped((was) => new Set([...was, row.txn.id])));
-  /** Every waiting line that has a guess, filed by it at one press: each as one taken by hand is (learned for its merchant), in the queue's order. */
-  const takeGuesses = (): void => {
-    const before = left.length;
-    const steps: Done[] = [];
-    for (const w of guessable) {
-      // (a line an earlier one's rule has just filed needs nothing more)
-      if (shownOf(store, w.row.txn.id)?.classified.category !== null) continue;
-      const result = chooseAndLearn(store, w.row.txn.id, w.guess!.category);
-      if (!result.ok) { setFailed(result.why); break; }
-      steps.push(result.learned ? { kind: "learned", id: w.row.txn.id, rule: result.learned.rule } : { kind: "choice", id: w.row.txn.id });
+  const confirm = (): void => {
+    if (!review) return;
+    const result = sortSure(store, review);
+    if (!took(result) || !result.ok) {
+      focusOn.current = "line";
+      setReview(null);
+      setVersion((v) => v + 1);
+      return;
     }
-    if (!steps.length) return;
-    setUndos((was) => [...was, { kind: "batch", steps }]);
-    onward({ at: "pick" }, { key: "sortGuessedAll", values: { n: before - queued(store).length } }, () => keep(store));
+    setUndos((was) => [...was, { kind: "batch", batch: result.batch }]);
+    onward({ at: "pick" }, { key: "sortGuessedAll", values: { n: result.batch.length } }, () => {
+      setReview(null);
+      keep(store);
+    });
   };
   /** One step taken back: what was learned from a choice goes back with it. */
   const back1 = (last: Done): boolean => (last.kind === "choice" || took(takeBack(store, last.rule.id))) && (last.kind === "rule" || took(choose(store, last.id, null)));
   const undo = (): void => {
     const last = undos.at(-1);
     if (!last) return;
-    if (last.kind === "batch" ? ![...last.steps].reverse().every(back1) : !back1(last)) return keep(store);
+    if (last.kind === "batch" ? !took(undoSure(store, last.batch)) : !back1(last)) return keep(store);
     setUndos((was) => was.slice(0, -1));
-    const given = last.kind === "batch" ? last.steps.flatMap((step) => (step.kind === "rule" ? [] : [step.id])) : last.kind === "rule" ? [] : [last.id];
+    const given = last.kind === "choice" || last.kind === "learned" ? [last.id] : [];
     // (a line given back comes back first, and out of what was skipped)
-    onward(last.kind !== "batch" && given.length ? { at: "pick", first: given[0]! } : { at: "pick" }, { key: "sortUndone" }, () => {
+    onward(given.length ? { at: "pick", first: given[0]! } : { at: "pick" }, { key: "sortUndone" }, () => {
       keep(store);
       if (given.length) setSkipped((was) => new Set([...was].filter((id) => !given.includes(id))));
     });
   };
 
+  if (review) {
+    const cancel = () => {
+      focusOn.current = "review";
+      setReview(null);
+    };
+    return (
+      <Shell back={cancel} heading="sortTitle">
+        <section class="panel sort-preview" aria-labelledby="sort-check">
+          <h2 class="sub" id="sort-check" ref={heading} tabIndex={-1}>{t("sortCheck", { n: review.length })}</h2>
+          <p class="hint">{t("sortCheckHint")}</p>
+          <Preview reviewed={review} nameOf={nameOf} />
+          <button type="button" class="btn btn-primary sort-confirm" onClick={confirm}>{t("sortConfirm", { n: review.length })}</button>
+          <button type="button" class="btn btn-quiet btn-small sort-cancel" onClick={cancel}>{t("sortCancel")}</button>
+        </section>
+      </Shell>
+    );
+  }
+
   const undoButton = undos.length > 0 && (
-    <button type="button" class="btn btn-quiet btn-small" onClick={undo}>
+    <button type="button" class="btn btn-quiet btn-small sort-undo" onClick={undo}>
       {t("sortUndo")}
     </button>
   );
@@ -258,8 +330,9 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
             {status}
             <progress class="sort-bar" value={filed} max={Math.max(1, total)} aria-hidden="true" />
           </div>
-          <SortCard row={current} chosen={step.at === "rule" ? step.category : null} own={own} heading={heading} chosenName={step.at === "rule" ? nameOf(step.category) : ""} alike={alike} />
+          <SortCard row={current} chosen={step.at === "rule" ? step.category : null} own={own} heading={heading} suggested={guess?.category} chosenName={step.at === "rule" ? nameOf(step.category) : ""} alike={alike} />
           <div class="sort-ways">
+            {guess && <span class="sort-confidence">{t(CONFIDENCE[guess.confidence])}</span>}
             {step.at === "pick" && (
               <button type="button" class="btn btn-quiet btn-small" onClick={() => skip(current)}>
                 {t("sortSkip")}
@@ -267,22 +340,28 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
             )}
             {undoButton}
           </div>
-          {/* (a guess from the line's own words: one press takes it, and the categories under it are for any other) */}
-          {step.at === "pick" && guess && (
+          {guess && (
             <div class="sort-guess">
-              <p class="hint">{t("sortGuess", { words: guess.by })}</p>
-              <button type="button" class="btn btn-primary sort-guess-take" onClick={() => pick(current, guess.category)}>
-                <span class={`chip-sign ${categoryClass(guess.category)}`} aria-hidden="true">
-                  <Glyph category={guess.category} />
-                </span>
-                <span>{t("sortGuessTake", { category: nameOf(guess.category) })}</span>
-              </button>
-              {guessable.length > 1 && (
-                <button type="button" class="btn btn-quiet btn-small" onClick={takeGuesses}>
-                  {t("sortGuessAll", { n: guessable.length })}
-                </button>
-              )}
+              <div class="chips">
+                {guesses.map((g, index) => (
+                  <button type="button" key={g.category} class={`btn btn-small chip-category ${index === 0 ? "btn-primary sort-guess-take" : "chip"}`}
+                    aria-label={t("sortGuessTake", { category: nameOf(g.category) })}
+                    aria-describedby={index === 0 ? "sort-reason" : undefined} onClick={() => pick(current, g.category)}>
+                    <span class={`chip-sign ${categoryClass(g.category)}`} aria-hidden="true"><Glyph category={g.category} /></span>
+                    <span>{nameOf(g.category)}</span>
+                  </button>
+                ))}
+              </div>
+              <p id="sort-reason" class="list-sub sort-reason">{explanation(guess, nameOf(guess.category))}</p>
             </div>
+          )}
+          {sure.length > 0 && (
+            <button type="button" class="btn btn-small chip sort-review" ref={reviewButton} onClick={() => {
+              focusOn.current = "line";
+              setReview(sure);
+            }}>
+              {sure.length === 1 ? t("sortGuessOne") : t("sortGuessAll", { n: sure.length })}
+            </button>
           )}
           {step.at === "rule" ? (
             <section class="panel sort-rule" aria-labelledby="sort-rule-ask">
@@ -370,10 +449,11 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
 }
 
 /** The line being filed, on a card of its own: its day and account, what it is, its amount; once filed, its category's light. */
-function SortCard({ row, chosen, chosenName, own, heading, alike = 0 }: { row: Shown; chosen: string | null; chosenName: string; own: ReadonlySet<string>; heading: { current: HTMLHeadingElement | null }; alike?: number }) {
+function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested }: { row: Shown; suggested?: string; chosen: string | null; chosenName: string; own: ReadonlySet<string>; heading: { current: HTMLHeadingElement | null }; alike?: number }) {
   const { txn, account, classified } = row;
   const name = classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : tidyName(txn.description);
-  const glow = chosen ? categoryClass(chosen) : "is-plain";
+  const colour = chosen ?? suggested;
+  const glow = colour ? categoryClass(colour) : "is-plain";
   return (
     <article class="sort-card" aria-labelledby="sort-what">
       <svg class="sort-light" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">

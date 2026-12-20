@@ -8,7 +8,7 @@ import { setLight } from "../lib/motion";
 import { useStore } from "../store";
 import { useAccount, type PublicUser } from "./AccountContext";
 import { AdminCopy } from "./AdminCopy";
-import { AdminEvents } from "./AdminEvents";
+import { AdminEventsWithAi as AdminEvents } from "./AdminAi";
 import { AdminMembers } from "./AdminMembers";
 import { AdminScenes } from "./AdminScenes";
 import { AdminCards } from "../party/straightface/AdminCards";

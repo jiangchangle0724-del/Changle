@@ -41,7 +41,9 @@ import { gzipSync } from "node:zlib";
 // 125 → 114.5 (2026-12-19, grow-C4): 123.3 → 114.3. The game card's play options and their words,
 // game-only sounds and instruments, and room helpers now load with the screens that need them.
 // The five home cues stay available immediately. Audio still unlocks inside the tap.
-const BUDGET = { js: 114.5, css: 22 };
+// 114.5 → 115 (2026-12-19): main stood just over 114.5 once grow-C5 merged beside grow-C4: its four
+// collection pages' addresses and tab titles in the router add 0.2 KB. Still 10 KB under the old 125.
+const BUDGET = { js: 115, css: 22 };
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");
