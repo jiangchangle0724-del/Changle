@@ -522,11 +522,16 @@ A card that sends the token on pauses 300 ms on its space, then walks 150 ms a s
 on the board skips to the stamp, a second past it. Worst case, from the press to the question: 4.2 s
 (`tests/ride-oracle.test.ts`, 10,000 throws), against 1.7 s before the ride existed.
 
-* **One camera move at a time** (motion sickness). Push in without turning, follow by turning only
-  (60 degrees a second at most, easing in and out), pull out without turning. On a phone the table
-  rests with the team's own token at 9 o'clock, where the camera pushes in, so a turn starts without
-  the table moving. Any other turn of the table is capped the same way, and one of more than 60
-  degrees is a 0.5 s fade instead (`art/RoundBoard.tsx`). Both turns come to rest on their goal
+* **One camera move at a time** (motion sickness). On a phone the table rests with the team's own
+  token at 9 o'clock. Push in and pull out without turning. In between, the 3D camera follows a
+  point 0.6 of a space ahead, easing in over the first space and out over the last (no lead on a
+  single step). The table turns at most 60 degrees a second. At 150 ms a space the walk uses all
+  of that, so the camera pans to carry whatever lead the turn can't. Over the last space and a
+  half it comes 6% closer and 3 degrees lower, holding there for the stamp and pulling out from
+  there. With the stamp the picture dips 3 CSS px and comes back in 160 ms. The big screen gets
+  half the lead, approach and dip. All three follow the walk's clock (`ui/rideCam.ts`).
+  The drawn board follows by turning only. Other turns of the table have the same speed limit,
+  with a 0.5 s fade past 60 degrees (`art/RoundBoard.tsx`). Those turns come to rest on their goal
   however slowly the screen draws (`art/turn.ts`, `turnStep`: the turn is worked out in steps of a
   240th of a second, by the clock, not a frame at a time). Taken a frame at a time, the speed that
   just stops in time overshot on a long frame: on a screen drawing fewer than thirty frames a second
