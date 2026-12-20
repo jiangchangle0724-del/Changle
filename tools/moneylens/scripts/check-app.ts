@@ -189,7 +189,7 @@ try {
   /** What a page asks the server to find out that this session no longer holds the vault open. */
   let shots = 0;
   /** A screen as it stands: the checks the main site runs on its own screens (WCAG 2.1 A and AA), and a picture if pictures were asked for. */
-  const screen = async (page: Page, name: string): Promise<void> => {
+  const screen = async (page: Page, name: string, phoneHeight = false): Promise<void> => {
     assert.equal(await page.locator('input[type="password"]').count(), 0, `${name}: a secret field remains`);
     // (once what was moving has come to rest: a colour read halfway through a fade is no colour the screen shows)
     await page.evaluate("Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))");
@@ -210,7 +210,8 @@ try {
         assert.ok(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), `${name}: the page scrolls sideways at ${width}px`);
         // Chromium's fullPage capture can reset the table to January and put the tabs across the picture.
         // Measure at phone height first, then extend only for the picture and restore the scroll position.
-        await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+        // A bottom sheet belongs to the phone's viewport, even over a long ledger.
+        if (!phoneHeight) await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
         await page.screenshot({ path: `${SHOTS}/${width === 360 ? "360/" : ""}${file}` });
       }
       await page.setViewportSize(size);
@@ -2515,13 +2516,18 @@ try {
   await page.getByText("Thank you. Your feedback has been received.", { exact: true }).waitFor();
   await screen(page, "feedback-thanks-en");
   // Exercise the page-hidden flush without waiting a minute or leaving the open vault.
-  const countFlushed = page.waitForResponse(r => r.url() === ORIGIN + "/api/usage" && r.request().method() === "POST");
-  await page.evaluate(() => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
-    document.dispatchEvent(new Event("visibilitychange"));
-    delete (document as unknown as Record<string, unknown>).visibilityState;
-  });
-  assert.equal((await countFlushed).status(), 200);
+  const flushCounts = async (phone: Page) => {
+    const sent = phone.waitForResponse(r => r.url() === ORIGIN + "/api/usage" && r.request().method() === "POST");
+    await phone.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete (document as unknown as Record<string, unknown>).visibilityState;
+    });
+    const response = await sent;
+    assert.equal(response.status(), 200);
+    return response.request().postDataJSON();
+  };
+  await flushCounts(page);
   type OwnerCounts = { usage: { day: string; event: string; source: string; n: number }[]; feedback: { text: string; contact: string }[] };
   const ownerCounts = await page.evaluate('fetch("/api/owner", { method:"POST", headers:{"Content-Type":"application/json"}, body:"{}" }).then(r => r.json())') as OwnerCounts;
   assert.ok(ownerCounts.usage.some(row => row.event === "vault-opened" && row.n > 0), "memory counts reached the registry");
@@ -2582,7 +2588,7 @@ try {
     const figures = cold.locator(".dashboard-amount + .figure-chars");
     await figures.first().waitFor();
     assert.deepEqual(await figures.allTextContents(), await page.locator(".dashboard-amount").allTextContents());
-    assert.ok(!loaded.some((path) => /\/(More|Ledger|edge|gestures)-/.test(path)), "no idle warming before the first tap");
+    assert.ok(!loaded.some((path) => /\/(More|Ledger|edge|gestures|Ask)-/.test(path)), "no idle warming before the first tap");
     await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     const budgetTop = () => cold.locator(".dashboard-budgets").evaluate((el) => el.getBoundingClientRect().top);
     const beforeInsights = await budgetTop();
@@ -2800,6 +2806,23 @@ try {
       assert.equal(response.status(), 200);
       assert.match(response.headers()["cache-control"] ?? "", /immutable/);
     }
+    await title(warm, "Your vault is open").waitFor();
+    // C76: an idle Transactions preload must not bring the sheet (or its stylesheet) with it.
+    assert.ok(!asked.some((line) => line.includes("/assets/Ask-")), "Ask loaded before its first tap");
+    await Promise.all([
+      warm.waitForResponse("**/assets/Ask-*.js"), warm.waitForResponse("**/assets/Ask-*.css"),
+      warm.getByRole("button", { name: "Ask", exact: true }).tap(),
+    ]);
+    const warmSheet = warm.getByRole("dialog");
+    const warmQuestion = warmSheet.locator('form input[type="text"]');
+    await warmQuestion.fill("How much did I spend in October 2026?");
+    await warmQuestion.press("Enter");
+    await warmSheet.locator(".ask-answer").first().waitFor();
+    // This phone has only opened the vault and asked once. Only counts can leave it.
+    const counts = await flushCounts(warm);
+    assert.deepEqual(counts, { "vault-opened": 1, ask: 1 });
+    await warm.goBack();
+    await warmSheet.waitFor({ state: "detached" });
     await title(warm, "Your vault is open").waitFor();
     console.log(`按需加载与重试通过 / ${screens.length} cold screens, retry, new build and idle tabs passed`);
   } finally {
@@ -3595,6 +3618,79 @@ try {
     await demo.goBack();
     await place(demo, "隐私和数据");
     await demoCount("交易").getByText(String(beforeSample), { exact: true }).waitFor(); // the original duplicate is back, and the added C53 dinner is gone
+
+    // C76: the invented ledger is fresh again. Preserve the earlier pictures' numbering.
+    await place(demo, "首页");
+    await title(demo, "保险库打开了").waitFor();
+    assert.ok(!demoRequests.some((url) => url.includes("/assets/Ask-")), "the demo must also defer Ask");
+    const questionZh = "上个月外食花了多少";
+    const questionEn = "How much did I spend on groceries this month?";
+    const nonsense = "Indigo planets sing backwards";
+    const questions = [questionZh, questionEn, nonsense];
+    const revealsQuestion = (text: string) => questions.some((q) => text.includes(q) || text.includes(encodeURIComponent(q)));
+    let leaked = false;
+    demo.on("request", (r) => { if (revealsQuestion(r.url()) || revealsQuestion(r.postData() ?? "")) leaked = true; });
+    demo.on("console", (m) => { if (revealsQuestion(m.text())) leaked = true; });
+    const privateStep = async () => {
+      assert.equal(demo.url(), ORIGIN + "/demo");
+      assert.ok(!revealsQuestion(await demo.evaluate("JSON.stringify(history.state)")), "question in history");
+    };
+    const askSheet = demo.getByRole("dialog");
+    const question = askSheet.locator('form input[type="text"]');
+    const suggestions = askSheet.locator(".ask-suggestions button");
+    const answer = askSheet.locator(".ask-answer");
+    const chips = askSheet.locator(".ask-chips button");
+    await demo.getByRole("button", { name: "问一问", exact: true }).click();
+    await question.waitFor();
+    for (const ext of [".js", ".css"]) {
+      assert.ok(demoRequests.some((url) => url.includes("/assets/Ask-") && url.endsWith(ext)), "Ask loaded its own " + ext);
+    }
+    await askSheet.getByText("只在你的手机上算", { exact: true }).waitFor();
+    assert.equal(await suggestions.count(), 5);
+    await question.fill(questionZh);
+    await askSheet.getByRole("button", { name: "问一问", exact: true }).click();
+    // October's $35.33 meal and $18.00 refund both belong in the net figure.
+    await answer.filter({ hasText: "$17.33" }).waitFor();
+    assert.equal(await chips.filter({ hasText: "上个月" }).count(), 1);
+    assert.equal(await chips.filter({ hasText: "外食" }).count(), 1);
+    for (const chip of await chips.all()) assert.ok((await chip.boundingBox())!.height >= 48);
+    await privateStep();
+    await screen(demo, "demo-ask-zh", true);
+    await askSheet.getByRole("button", { name: "看这些流水", exact: true }).click();
+    await title(demo, "流水").waitFor();
+    await demo.locator(".line-head").first().waitFor();
+    assert.deepEqual(await demo.locator(".line-head .line-amount").allTextContents(), ["+$18.00", "-$35.33"]);
+    await privateStep();
+
+    // Ask again directly from Transactions. The mixed basket contributes only its groceries split.
+    await demo.getByRole("button", { name: "English", exact: true }).click();
+    await title(demo, "Transactions").waitFor();
+    await demo.getByRole("button", { name: "Ask", exact: true }).click();
+    await askSheet.getByText("Worked out on your phone", { exact: true }).waitFor();
+    await askSheet.getByRole("button", { name: questionZh, exact: true }).waitFor();
+    await question.fill(questionEn);
+    await question.press("Enter");
+    await answer.filter({ hasText: "$182.60" }).waitFor();
+    assert.equal(await chips.filter({ hasText: /groceries/i }).count(), 1);
+    await privateStep();
+    await screen(demo, "demo-ask-en", true);
+    await chips.filter({ hasText: /groceries/i }).click();
+    await answer.filter({ hasText: "$2,221.83" }).waitFor();
+    assert.equal(await chips.filter({ hasText: /groceries/i }).count(), 0);
+    await question.fill(nonsense);
+    await askSheet.getByRole("button", { name: "Ask", exact: true }).click();
+    await suggestions.nth(2).waitFor();
+    assert.equal(await suggestions.count(), 3);
+    assert.equal(await answer.count(), 0, "no stale figure for an unknown question");
+    await privateStep();
+    await demo.keyboard.press("Escape");
+    await askSheet.waitFor({ state: "detached" });
+    await title(demo, "Transactions").waitFor();
+    assert.equal(leaked, false, "question in a request or console message");
+    await demo.getByRole("button", { name: "中文", exact: true }).click();
+    await title(demo, "流水").waitFor();
+    console.log("C76: Ask loads on demand, answers in both languages, opens the exact lines and declines nonsense");
+
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");
     assert.deepEqual(await demo.evaluate("demoIdb"), { opens: 0, writes: 0 });

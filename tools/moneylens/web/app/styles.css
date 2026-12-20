@@ -1703,6 +1703,27 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   gap: var(--gap-section);
   min-width: 0;
 }
+/* The entry belongs to the home. Ask brings its own sheet when opened. */
+.ask-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  min-height: var(--tap-crowded);
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  font-weight: 700;
+  color: var(--color-accent);
+}
+.ask-entry .glyph { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
+.ask-entry span {
+  flex: 1;
+  text-align: start;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-2);
+}
 .dashboard-empty {
   display: grid;
   justify-items: start;

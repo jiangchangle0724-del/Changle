@@ -273,6 +273,8 @@ export const FIRST = {
 
   // the transactions screen (Ledger.tsx)
   ledgerLink: { zh: "流水", en: "Transactions" },
+  askTitle: { zh: "问一问", en: "Ask" },
+  askPrompt: { zh: "上个月花了多少？", en: "How much did I spend last month?" },
   ledgerTitle: { zh: "流水", en: "Transactions" },
   ledgerAll: { zh: "全部账户", en: "All accounts" },
   recurringOpenHint: { zh: "看这家商家每个月的扣款，也能重新分类。", en: "See this merchant's charges across all months, and change their categories." },
