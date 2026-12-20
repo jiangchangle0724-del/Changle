@@ -1218,23 +1218,74 @@ try {
   assert.ok((await homeSpend.boundingBox())!.height >= 44);
   assert.equal(await homeSpend.locator(".share-go").evaluate((el) => getComputedStyle(el).opacity), "1");
   assert.ok(await homeSpend.getAttribute("aria-describedby"));
+  // C67: record even a transition that starts and finishes between two Playwright polls.
+  // Check the source before it disappears, and the live heading once the lazy screen has drawn.
+  await until(page, '!document.documentElement.className.includes("moving-")', "home at rest");
+  const spendTop = await homeSpend.evaluate((el) => {
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "center" });
+    return scrollY;
+  });
+  assert.ok(spendTop > 0, "start partway down the home screen");
+  await page.evaluate(`(() => {
+    const root = document.documentElement;
+    const seen = window.__motion = { classes: [], morph: false };
+    const observer = new MutationObserver(() => {
+      seen.classes.push(...root.classList);
+      const label = document.querySelector("button.spend-pick .spend-name");
+      if (label && getComputedStyle(label).viewTransitionName === "category") seen.morph = true;
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(document.querySelector("button.spend-pick .spend-name"), { attributes: true });
+    seen.stop = () => observer.disconnect();
+  })()`);
+  const moved = async (kind: "push" | "pop") => {
+    await until(page, `__motion.classes.includes("moving-${kind}") && !document.documentElement.classList.contains("moving-${kind}")`, `${kind} applied and cleared`);
+    await until(page, 'document.activeElement?.matches("main h1")', `${kind} focused the heading`);
+    assert.equal(await page.locator("[data-morph]").count(), 0, "transition names cleared");
+  };
   await homeSpend.press("Enter");
   await title(page, "流水").waitFor();
   await page.locator(".ledger-only-amount").getByText("$139.10", { exact: true }).waitFor();
+  await moved("push");
+  assert.ok(await page.evaluate("!document.startViewTransition || __motion.morph"), "the category title joins the push");
   assert.equal(await page.locator("#ledger-count").innerText(), "5 笔");
   await screen(page, "home-category-lines");
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
+  await moved("pop");
+  await until(page, `Math.abs(scrollY - ${spendTop}) < 1`, `Back restored the category row's position to ${spendTop}`);
+  await page.evaluate("__motion.stop(); delete window.__motion");
   // The English name and description expose the same action and the same total/count.
   await page.getByRole("button", { name: "English", exact: true }).click();
   assert.equal(await homeSpend.getAttribute("aria-pressed"), null);
   assert.equal(await homeSpend.getAttribute("aria-describedby").then((id) => page.locator('[id="' + id + '"]').innerText()), "See this category's transactions for this month, and change their categories.");
+  // Reduced motion must stay still throughout the change, not just on its last frame.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(`(() => {
+    const seen = window.__motion = { shifted: false, faded: false };
+    const sample = () => {
+      for (const { effect } of document.getAnimations()) {
+        if (!effect) continue;
+        const frames = effect.getKeyframes();
+        const changes = key => new Set(frames.map(f => f[key])).size > 1;
+        if (["translate", "transform", "scale"].some(changes)) seen.shifted = true;
+        if (changes("opacity")) seen.faded = true;
+      }
+      seen.frame = requestAnimationFrame(sample);
+    };
+    sample();
+  })()`);
   await homeSpend.click();
   await title(page, "Transactions").waitFor();
   assert.equal(await page.locator(".ledger-only-amount").innerText(), "$139.10");
   assert.equal(await page.locator("#ledger-count").innerText(), "5 transactions");
+  await until(page, '__motion.faded && !document.documentElement.className.includes("moving-")', "reduced-motion fade");
+  assert.equal(await page.evaluate("cancelAnimationFrame(__motion.frame); __motion.shifted"), false, "reduced motion: no translation or scaling");
+  await page.evaluate("delete window.__motion");
   await page.goBack();
   await title(page, "Your vault is open").waitFor();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
   // ---- C24: budgets. None yet: the dashboard says so and offers to set them.
@@ -2433,6 +2484,64 @@ try {
     await cold.goto(ORIGIN);
     await cold.getByText("Synced", { exact: true }).waitFor();
     const initial = new Set(loaded);
+
+    // Use the already synced phone before the cold screen reloads and retry probes.
+    // The initial request set above stays frozen. Each cold reload below starts a new log.
+    await cold.emulateMedia({ reducedMotion: "no-preference" });
+    // C67: real touch input, so Chromium can take a vertical drag for scrolling.
+    const cdp = await fresh.newCDPSession(cold);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const lift = async () => {
+      // Release from rest so the distance determines dismissal, and scrolling leaves no momentum.
+      await new Promise((done) => setTimeout(done, 160));
+      await touch("touchEnd");
+    };
+    const settle = async () => {
+      await until(cold, '!document.documentElement.className.includes("moving-")', "screen settled");
+      await cold.evaluate("Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined)))");
+    };
+    await cold.locator(".nav-more").click();
+    const sheet = cold.locator(".sheet");
+    const headerBox = sheet.locator(".hero-head");
+    await headerBox.waitFor();
+    await settle();
+    const box = (await sheet.boundingBox())!;
+    const handle = (await headerBox.boundingBox())!;
+    const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;
+    await touch("touchStart", x, y);
+    await touch("touchMove", x, y + 20);
+    await until(cold, `Math.abs(document.querySelector(".sheet").getBoundingClientRect().y - ${box.y + 20}) < 2`, "the sheet follows the finger");
+    await lift();
+    await settle();
+    assert.ok(Math.abs((await sheet.boundingBox())!.y - box.y) < 1, "a small pull springs back");
+    await touch("touchStart", x, y);
+    await touch("touchMove", x, y + box.height * 0.4);
+    await lift();
+    await sheet.waitFor({ state: "detached" });
+    await title(cold, "Your vault is open").waitFor();
+    await cold.locator(".nav-ledger").click();
+    await cold.locator(".line-head").first().waitFor();
+    await settle();
+    await touch("touchStart", 18, 500);
+    await touch("touchMove", 20, 460);
+    await touch("touchMove", 23, 350);
+    await lift();
+    await until(cold, "scrollY > 0", "a vertical edge gesture scrolls");
+    assert.equal(await cold.evaluate("history.state?.moneylens"), "ledger");
+    const left = (await cold.locator("main").boundingBox())!.x;
+    await touch("touchStart", 18, 500);
+    await touch("touchMove", 70, 500);
+    await touch("touchMove", 190, 500);
+    await until(cold, `Math.abs(document.querySelector("main").getBoundingClientRect().x - ${left + 172}) < 2`, "the screen follows the finger");
+    await lift();
+    await title(cold, "Your vault is open").waitFor();
+    await settle();
+    assert.equal(await cold.evaluate("history.state?.moneylens ?? null"), null, "one edge swipe went back one step");
+    console.log("C67: category push/pop, heading focus, scroll restoration, reduced motion, sheet pulls and standalone edge gestures passed");
+    await cdp.detach();
+    await cold.emulateMedia({ reducedMotion: "reduce" });
+
     const tabs = new Map<string, string>();
     const screens = [
       ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"],

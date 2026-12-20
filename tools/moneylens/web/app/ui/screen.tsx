@@ -5,6 +5,40 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { t, type Key } from "../i18n";
 import { Head, Title } from "./common";
 
+type Navigation = ReturnType<typeof import("./motion").navigation>;
+
+// Start loading motion alongside the vault. The ledger and home stay in the first
+// bundle, and no tap or history change has to wait for this optional enhancement.
+export function useNavigation(vault: string | null, depth: number, overview: () => void) {
+  const [motion] = useState(() => ({
+    current: undefined as Navigation | undefined,
+    depth,
+    travel(...args: Parameters<Navigation["travel"]>) {
+      this.depth = args[1];
+      if (this.current) this.current.travel(...args);
+      else args[2]();
+    },
+    home() { this.current?.home(); },
+  }));
+  useLayoutEffect(() => { void import("./motion").catch(() => {}); }, []);
+  useLayoutEffect(() => {
+    if (!vault) return;
+    let live = true;
+    let stop: (() => void) | undefined;
+    motion.depth = depth;
+    void import("./motion").then(({ navigation, observeAmounts }) => {
+      if (!live) return;
+      const current = navigation();
+      const remove = current.listen(motion.depth, overview);
+      const amounts = observeAmounts(document.getElementById("app")!);
+      motion.current = current;
+      stop = () => { remove(); amounts(); };
+    }, () => { /* The app still navigates if the module is unavailable. */ });
+    return () => { live = false; motion.current = undefined; stop?.(); };
+  }, [vault]);
+  return motion;
+}
+
 // A failed module URL can stay failed in the browser's module map. Retry the
 // same build's file under a fresh URL, never a script from another build.
 async function checkBuild(): Promise<"changed" | "same" | "unknown"> {

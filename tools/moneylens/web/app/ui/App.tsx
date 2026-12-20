@@ -13,7 +13,6 @@ import { t, type Key } from "../i18n";
 import { amountText, IconOpen, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
-import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
 import { openRoom } from "./room";
@@ -26,7 +25,7 @@ import { Worth } from "./Worth";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
 import { ErasingNotice, SurveyInvite } from "./HomeNotices";
-import { screen, warmTabs } from "./screen";
+import { screen, useNavigation, warmTabs } from "./screen";
 
 const Import = screen(() => import("./Import"), "Import", (m) => m.Import, "importTitle");
 const Budgets = screen(() => import("./Budgets"), "Budgets", (m) => m.Budgets, "budgetsTitle");
@@ -238,20 +237,22 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
       if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), ledger: position }, "");
     } catch { /* (the step keeps its last place) */ }
   };
-  const spent = (share: LinePick): void => moveTo(() => {
+  const overview = () => { setOverviewMonth(undefined); lay("overview"); };
+  const motion = useNavigation(view.at === "open" ? view.vault.id : null, depthOf(history.state), overview);
+  const spent = (share: LinePick): void => {
     countUsage("lines-opened");
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
-  });
+  };
   const lay = useCallback((what: Laid, kept?: { share?: LinePick; month?: string }) => {
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
-    setLaid(what);
-  }, []);
+    motion.travel(what, depthOf(history.state), () => setLaid(what));
+  }, [motion]);
   /** A laid screen in place of the one laid now, on the same step: "back" from it goes where that one went back to. */
   const relay = useCallback(
     (what: Laid) => {
       if (!laidOf(history.state)) return lay(what);
       history.replaceState({ moneylens: what, depth: depthOf(history.state) }, "");
-      setLaid(what);
+      motion.travel(what, depthOf(history.state), () => setLaid(what));
     },
     [lay],
   );
@@ -264,10 +265,10 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
    * A place chosen in the navigation: the home is every laid step gone back over at once; another place takes the
    * place of the screen laid now, so that "back" from any of them is the home, whichever were visited on the way.
    */
-  const go = useCallback((place: Place | "erase") => {
+  const go = useCallback((place: Place | "erase", tab = false) => {
     const depth = depthOf(history.state);
     if (place === "home") {
-      if (depth > 0) history.go(-depth);
+      if (depth > 0) { motion.home(); history.go(-depth); }
       else setLaid(null);
       return;
     }
@@ -277,17 +278,19 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     if (place === "budgets") setBudgetPosition(undefined);
     if (laidOf(history.state)) history.replaceState({ moneylens: place, depth }, "");
     else history.pushState({ moneylens: place, depth: 1 }, "");
-    setLaid(place);
-  }, []);
+    motion.travel(place, depthOf(history.state), () => setLaid(place), tab);
+  }, [motion]);
   useEffect(() => {
     // (back from that step closes it, and forward to it again opens it again)
     const moved = (event: PopStateEvent): void => {
       const laid = laidOf(event.state);
-      setLaid(laid);
-      if (laid === "report") setReportPosition(reportIn(event.state));
-      if (laid === "ledger") { setLedgerShare(shareIn(event.state)); setLedgerPosition(ledgerPositionIn(event.state)); setLedgerAccount(null); setLedgerCard(null); }
-      const month = laid === "overview" ? monthIn(event.state) : undefined;
-      if (month !== undefined) setOverviewMonth(month);
+      motion.travel(laid, depthOf(event.state), () => {
+        setLaid(laid);
+        if (laid === "report") setReportPosition(reportIn(event.state));
+        if (laid === "ledger") { setLedgerShare(shareIn(event.state)); setLedgerPosition(ledgerPositionIn(event.state)); setLedgerAccount(null); setLedgerCard(null); }
+        const month = laid === "overview" ? monthIn(event.state) : undefined;
+        if (month !== undefined) setOverviewMonth(month);
+      }, false, true);
     };
     window.addEventListener("popstate", moved);
     return () => window.removeEventListener("popstate", moved);
@@ -322,7 +325,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   return (
     <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar />
-      {at && <Nav at={at} go={(place) => moveTo(() => go(place))} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
+      {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
@@ -341,7 +344,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => (setReportPosition(undefined), lay("report"))} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} picked={setReviewMonth} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} survey={() => lay("survey")} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
+        {over === "more" && view.at === "open" && <More back={unlay} go={go} signOut={leaving} erase={() => go("erase")} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
         {over === "feedback" && view.at === "open" && <Feedback ask={ask} back={unlay} signedOut={signedOut} />}
         {over === "survey" && view.at === "open" && <Survey ask={ask} back={unlay} signedOut={signedOut} research={() => lay("privacy")} />}
         {over === "owner" && view.at === "open" && owner && <Owner ask={ask} back={unlay} signedOut={signedOut} />}
@@ -356,7 +359,11 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
         {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => setView({ at: "open", vault })} again={start} signedOut={signedOut} signOut={signOut} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {(!over || over === "worth") && view.at === "open" && <Home ask={ask} worth={() => lay("worth")} balanceBack={over === "worth" ? unlay : undefined} survey={() => lay("survey")} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => over === "worth" ? lay("import") : go("import")} ledger={(account, card) => moveTo(() => { if (account !== null || card) countUsage("lines-opened"); if (over === "worth") { setLedgerPosition(undefined); setLedgerShare(null); lay("ledger"); } else go("ledger"); setLedgerAccount(account); setLedgerCard(card ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
+        {(!over || over === "worth") && view.at === "open" && <Home ask={ask} worth={() => lay("worth")} balanceBack={over === "worth" ? unlay : undefined} survey={() => lay("survey")} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => over === "worth" ? lay("import") : go("import")} ledger={(account, card) => {
+          if (account !== null || card) countUsage("lines-opened");
+          if (over === "worth") { setLedgerPosition(undefined); setLedgerShare(null); lay("ledger"); } else go("ledger");
+          setLedgerAccount(account); setLedgerCard(card ?? null);
+        }} overview={overview} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a>

@@ -51,8 +51,6 @@
   /* a corner that is not one: the rows of a sheet; and the least of one, for the calendar's key */
   --r-none: 0px;
   --r-tiny: 3px;
-  /* how long a card takes to move, and things that step back */
-  --dur-card: calc(var(--dur-emphasis) * 0.85);
 }
 
 /* ---------- the page ---------- */
@@ -122,6 +120,13 @@ button {
   cursor: pointer;
   touch-action: manipulation;
 }
+/* Scale separately so a press never cancels a card lift or drag. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, summary, label.btn, .wallet-front) {
+    transition: scale var(--dur-press) var(--ease-out);
+  }
+  :where(button:enabled, summary, label.btn, .wallet-front):active { scale: var(--press-scale); }
+}
 input,
 textarea {
   -webkit-user-select: text;
@@ -169,7 +174,7 @@ html[data-standalone] {
     padding-right: var(--space-3);
   }
 }
-.main {
+.page:not(.page-nav) .main {
   animation: arrive var(--dur-enter) var(--ease-out);
 }
 @keyframes arrive {
@@ -338,7 +343,6 @@ html[data-standalone] :is(.bar, .hero-head, .hero > .sync-state, .foot) {
   margin: 0;
   padding: 0;
   list-style: none;
-  view-transition-name: first-steps;
 }
 .step {
   display: flex;
@@ -542,10 +546,6 @@ html[data-standalone] :is(.bar, .hero-head, .hero > .sync-state, .foot) {
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
-  transition: transform var(--dur-exit) var(--ease-out);
-}
-.btn:active:not(:disabled) {
-  transform: scale(0.965);
 }
 .btn:disabled {
   cursor: not-allowed;
@@ -1819,7 +1819,7 @@ label.btn {
 .ring { display: block; flex: none; overflow: visible; }
 .ring-track, .ring-fill { fill: none; stroke-width: 4.6; }
 .ring-track { stroke: var(--color-raised); }
-.ring-fill { stroke: var(--cobalt); stroke-linecap: round; animation: ring-fill var(--dur-card) var(--ease-out) both; }
+.ring-fill { stroke: var(--cobalt); stroke-linecap: round; animation: ring-fill var(--dur-push) var(--ease-out) both; }
 .ring-done .ring-fill { stroke: var(--success-ink); }
 .ring-warn .ring-fill { stroke: var(--color-warning); }
 .ring-over .ring-fill { stroke: var(--danger-ink); }
@@ -2025,6 +2025,11 @@ label.btn {
   white-space: nowrap;
 }
 /* the rest, on a phone: a sheet of rows */
+@media (max-width: 899px) {
+  .sheet-handle,
+  .sheet .hero-head { touch-action: pinch-zoom; cursor: grab; }
+  .sheet-handle { position: absolute; top: 0; color: var(--color-text-3); }
+}
 .more-list {
   display: grid;
   padding: var(--space-1) var(--space-3);
@@ -2434,7 +2439,7 @@ label.btn {
   visibility: hidden;
 }
 .wallet[data-open] .wallet-card-face {
-  transition: transform var(--dur-enter) var(--ease-out), box-shadow var(--dur-enter) var(--ease-out);
+  transition: transform var(--dur-enter) var(--ease-settle), scale var(--dur-press) var(--ease-out);
 }
 /* a card pointed at or reached with the keyboard comes a little way out of its slot (not with reduced motion) */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -2487,52 +2492,30 @@ label.btn {
 .wc-6 { view-transition-name: wc-6; }
 .wc-7 { view-transition-name: wc-7; }
 .nav { view-transition-name: nav; }
-/* the wallet as a picture is the same wallet: opening the vault, its locked card becomes the month's card and the cards
-   behind it the accounts' (App.tsx); an empty vault's home keeps the picture, unlocked. Never two of a name on a screen:
-   the picture is not drawn where the wallet is. */
-.door-front { view-transition-name: wallet-front; }
-.door-card-1 { view-transition-name: wc-0; }
-.door-card-2 { view-transition-name: wc-1; }
-.door-card-3 { view-transition-name: wc-2; }
-/* (opening takes a little longer than a card's move: it is the moment the app is for) */
-html.moving-opening::view-transition-group(*) {
-  animation-duration: calc(var(--dur-emphasis) * 1.4);
-}
 ::view-transition-group(*) {
-  animation-duration: var(--dur-card);
-  animation-timing-function: var(--ease-out);
+  animation-duration: var(--duration, var(--dur-push));
+  animation-timing-function: var(--ease-settle);
 }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--dur-enter);
-}
-/* from one step of making a vault to the next: the screen moves on to the left; the bar at the top stays, and so do the
-   steps, which show the next one filling in (the old picture of them is not kept) */
+/* Same keyframes for the browser's snapshots and the inert CSS fallback.
+   Only the tapped title travels separately. Keep the tabs above both pages. */
+::view-transition { pointer-events: none; }
+::view-transition-group(nav) { z-index: 10; }
+.moving main :is(.wallet-front, .wallet-card, .sort-card) { view-transition-name: none !important; }
+.moving-tab { --duration: var(--dur-tab); }
+@keyframes push { from { transform: translateX(100vw); } }
+@keyframes pop { to { transform: translateX(100vw); } }
+@keyframes recess { to { transform: translateX(var(--page-depth)); opacity: var(--page-dim); } }
+@keyframes reveal { from { transform: translateX(var(--page-depth)); opacity: var(--page-dim); } }
+@keyframes vanish { to { opacity: 0; } }
+@keyframes lower { to { transform: translateY(100vh); } }
+html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
+.moving-css .page, .page:has(.swiping) { overflow-x: clip; }
+.moving-css.moving-push .main { position: relative; z-index: 3; background: var(--color-bg); }
+.moving-css .previous-screen { animation: var(--old); }
+.moving-css .main { animation: var(--new); }
+.moving::view-transition-old(root) { animation: var(--old); }
+.moving::view-transition-new(root) { animation: var(--new); }
 .bar { view-transition-name: top-bar; }
-html.moving-step::view-transition-old(root) {
-  animation: step-leave var(--dur-enter) var(--ease-out) both;
-}
-html.moving-step::view-transition-new(root) {
-  animation: step-enter var(--dur-enter) var(--ease-out) both;
-}
-html.moving-step::view-transition-old(first-steps) {
-  display: none;
-}
-html.moving-step::view-transition-new(first-steps) {
-  animation: none;
-}
-@keyframes step-leave {
-  to {
-    opacity: 0;
-    transform: translateX(calc(-1 * var(--space-8)));
-  }
-}
-@keyframes step-enter {
-  from {
-    opacity: 0;
-    transform: translateX(var(--space-8));
-  }
-}
 
 /* ---------- the home: the wallet and where the money went; on a wide screen, the rest beside them ---------- */
 .dash-main,
@@ -2795,6 +2778,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   align-items: baseline;
 }
 /* the part after the decimal point, smaller: the whole amount is read first */
+.count-frame::after,
 .figure-minor {
   font-size: var(--text-xl);
   letter-spacing: -0.02em;
@@ -2804,18 +2788,15 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
 }
 /* (drawn the first time, a figure is simply there: only a character that comes in place of another moves, and on
    arriving, everything does) */
-.figure-chars > .is-new {
-  animation: figure-rise var(--dur-emphasis) var(--ease-out) both;
+.review-cover .figure-chars > .is-new {
+  animation: arrive var(--dur-emphasis) var(--ease-out) both;
 }
-.figure-down .figure-chars > .is-new {
-  animation-name: figure-drop;
-}
-@keyframes figure-rise {
-  from { opacity: 0; transform: translateY(0.42em); filter: blur(2px); }
-}
-@keyframes figure-drop {
-  from { opacity: 0; transform: translateY(-0.42em); filter: blur(2px); }
-}
+.figure-down { --motion-shift: -0.42em; }
+
+/* Keep the final value in flow and in the accessibility tree. Only the
+   temporary, aria-hidden copy paints during the count. */
+.count-frame::before { content: attr(data-whole); }
+.count-frame::after { content: attr(data-minor); }
 
 /* ---------- a line of a list with a sign beside it (the devices and the records): the sign beside its first lines ---------- */
 .list-item.has-sign {
@@ -3103,10 +3084,10 @@ html.moving-sort::view-transition-new(sort-card) {
   border-radius: var(--r-tile);
   background: var(--color-paper);
   box-shadow: var(--shadow-card);
-  animation: arrive-rise var(--dur-card) var(--ease-out) both;
+  animation: arrive-rise var(--dur-push) var(--ease-out) both;
 }
 .review-cover .wallet-light {
-  animation: arrive-light calc(var(--dur-emphasis) * 3) var(--ease-out) both;
+  animation: arrive-fade calc(var(--dur-emphasis) * 3) var(--ease-out) both;
 }
 .review-month {
   margin-bottom: var(--space-3);
@@ -3497,58 +3478,28 @@ html.moving-sort::view-transition-new(sort-card) {
 }
 
 /* ---------- the home arriving, the first time it is drawn (Dashboard.tsx): the wallet comes together ---------- */
-.dash-arrive .wallet-front {
-  animation: arrive-rise var(--dur-card) var(--ease-out) both;
-}
+.dash-arrive .wallet-front,
 .dash-arrive .wallet-card {
-  animation: arrive-card var(--dur-card) var(--ease-out) both;
+  animation: arrive-rise var(--dur-push) var(--ease-settle) both;
 }
-.dash-arrive .wallet-card:nth-child(1) { animation-delay: calc(var(--dur-exit) * 0.6); }
-.dash-arrive .wallet-card:nth-child(2) { animation-delay: calc(var(--dur-exit) * 0.9); }
-.dash-arrive .wallet-card:nth-child(n + 3) { animation-delay: calc(var(--dur-exit) * 1.2); }
-.dash-arrive .wallet-light {
-  animation: arrive-light calc(var(--dur-emphasis) * 3) var(--ease-out) both;
-}
-.dash-arrive .wallet-amount .figure-chars > span {
-  animation: figure-rise var(--dur-emphasis) var(--ease-out) both;
-}
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(2) { animation-delay: calc(var(--dur-exit) * 0.15); }
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(3) { animation-delay: calc(var(--dur-exit) * 0.3); }
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(4) { animation-delay: calc(var(--dur-exit) * 0.45); }
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(5) { animation-delay: calc(var(--dur-exit) * 0.6); }
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(6) { animation-delay: calc(var(--dur-exit) * 0.75); }
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(7) { animation-delay: calc(var(--dur-exit) * 0.9); }
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(8) { animation-delay: calc(var(--dur-exit) * 1.05); }
-.dash-arrive .wallet-amount .figure-chars > span:nth-child(n + 9) { animation-delay: calc(var(--dur-exit) * 1.2); }
+.dash-arrive .wallet-card { animation-delay: var(--dur-press); }
 .dash-arrive .month-line-now {
   stroke-dasharray: 1;
-  animation: arrive-draw calc(var(--dur-emphasis) * 2.2) var(--ease-out) var(--dur-enter) both;
+  animation: arrive-draw var(--dur-emphasis) var(--ease-out) both;
 }
 .dash-arrive .month-line-area,
-.dash-arrive .month-line-then {
-  animation: arrive-fade var(--dur-emphasis) var(--ease-out) calc(var(--dur-emphasis) * 1.2) both;
-}
+.dash-arrive .month-line-then,
 .dash-arrive .month-line-halo,
 .dash-arrive .month-line-dot {
-  animation: arrive-dot var(--dur-emphasis) var(--ease-out) calc(var(--dur-emphasis) * 2) both;
+  animation: arrive-fade var(--dur-push) var(--ease-out) var(--dur-press) both;
 }
 .dash-arrive .spend-fill {
   transform-box: fill-box;
   transform-origin: left center;
-  animation: arrive-grow var(--dur-card) var(--ease-out) calc(var(--dur-emphasis) * 0.8) both;
+  animation: arrive-grow var(--dur-push) var(--ease-out) both;
 }
-.dash-arrive .spend-row:nth-child(2) .spend-fill { animation-delay: calc(var(--dur-emphasis) * 0.9); }
-.dash-arrive .spend-row:nth-child(3) .spend-fill { animation-delay: calc(var(--dur-emphasis) * 1); }
-.dash-arrive .spend-row:nth-child(4) .spend-fill { animation-delay: calc(var(--dur-emphasis) * 1.1); }
-.dash-arrive .spend-row:nth-child(n + 5) .spend-fill { animation-delay: calc(var(--dur-emphasis) * 1.2); }
 @keyframes arrive-rise {
   from { opacity: 0; transform: translateY(var(--space-4)) scale(0.985); }
-}
-@keyframes arrive-card {
-  from { opacity: 0; transform: translateY(calc(var(--space-8) * -1)) scale(0.94); }
-}
-@keyframes arrive-light {
-  from { opacity: 0; }
 }
 @keyframes arrive-draw {
   from { stroke-dashoffset: 1; }
@@ -3556,9 +3507,6 @@ html.moving-sort::view-transition-new(sort-card) {
 }
 @keyframes arrive-fade {
   from { opacity: 0; }
-}
-@keyframes arrive-dot {
-  from { opacity: 0; transform: scale(0.2); }
 }
 @keyframes arrive-grow {
   from { transform: scaleX(0); }
@@ -3587,7 +3535,7 @@ html.moving-sort::view-transition-new(sort-card) {
   background: linear-gradient(135deg, color-mix(in oklab, var(--card) 84%, var(--color-paper)) 0%, var(--card) 48%, color-mix(in oklab, var(--card) 78%, var(--night)) 100%);
   box-shadow: var(--shadow-card);
   transform-origin: 50% 100%;
-  animation: door-fan var(--dur-card) var(--ease-out) both;
+  animation: door-fan var(--dur-push) var(--ease-out) both;
 }
 .door-card-3 {
   transform: translate(-3%, 8%) rotate(-8deg);
@@ -3614,7 +3562,7 @@ html.moving-sort::view-transition-new(sort-card) {
   border-radius: var(--r-tile);
   background: var(--color-paper);
   box-shadow: var(--shadow-lift);
-  animation: arrive-rise var(--dur-card) var(--ease-out) both;
+  animation: arrive-rise var(--dur-push) var(--ease-out) both;
 }
 .door-light {
   position: absolute;
@@ -3624,7 +3572,7 @@ html.moving-sort::view-transition-new(sort-card) {
   height: 100%;
   opacity: 0.45;
   filter: blur(var(--space-6));
-  animation: arrive-light calc(var(--dur-emphasis) * 3) var(--ease-out) both;
+  animation: arrive-fade calc(var(--dur-emphasis) * 3) var(--ease-out) both;
 }
 .door-light circle {
   fill: currentColor;
@@ -3652,7 +3600,7 @@ html.moving-sort::view-transition-new(sort-card) {
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   stroke-dasharray: 1;
-  animation: arrive-draw calc(var(--dur-emphasis) * 2.2) var(--ease-out) var(--dur-emphasis) both;
+  animation: arrive-draw var(--dur-emphasis) var(--ease-out) both;
 }
 .door-line-dot {
   fill: var(--cobalt);
@@ -3718,12 +3666,12 @@ html.moving-sort::view-transition-new(sort-card) {
 .saved-ring {
   stroke-width: 2.5;
   stroke-dasharray: 1;
-  animation: arrive-draw var(--dur-card) var(--ease-out) both;
+  animation: arrive-draw var(--dur-push) var(--ease-out) both;
 }
 .saved-tick {
   stroke-width: 3.5;
   stroke-dasharray: 1;
-  animation: arrive-draw var(--dur-emphasis) var(--ease-out) calc(var(--dur-card) * 0.7) both;
+  animation: arrive-draw var(--dur-emphasis) var(--ease-out) calc(var(--dur-push) * 0.7) both;
 }
 .saved-parts {
   display: grid;
@@ -3776,19 +3724,16 @@ html.moving-sort::view-transition-new(sort-card) {
 .survey-total-question { margin-block: var(--space-6); }
 
 @media (prefers-reduced-motion: reduce) {
-  .main {
+  .page:not(.page-nav) .main {
     animation: none;
   }
   .flow-svg,
   .ring-fill {
     animation: none;
   }
-  .figure-chars > .is-new,
-  .figure-down .figure-chars > .is-new,
+  .review-cover .figure-chars > .is-new,
   .dash-arrive .wallet-front,
   .dash-arrive .wallet-card,
-  .dash-arrive .wallet-light,
-  .dash-arrive .wallet-amount .figure-chars > span,
   .dash-arrive .month-line-now,
   .dash-arrive .month-line-area,
   .dash-arrive .month-line-then,
@@ -3840,17 +3785,17 @@ html.moving-sort::view-transition-new(sort-card) {
   .review-cover,
   .review-cover .wallet-light,
   .review-part,
-  html.moving-step::view-transition-old(root),
-  html.moving-step::view-transition-new(root),
-  html.moving-step::view-transition-new(first-steps),
   .step.is-now::before {
     animation: none;
   }
-  .btn {
+  :where(button, summary, label.btn, .wallet-front) {
     transition: none;
   }
-  .btn:active:not(:disabled) {
-    transform: none;
+  .moving-css .previous-screen,
+  .moving-css .main,
+  .moving::view-transition-old(root),
+  .moving::view-transition-new(root) {
+    animation-duration: var(--dur-tab);
   }
 }
 
