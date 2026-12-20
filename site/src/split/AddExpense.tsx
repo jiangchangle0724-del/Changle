@@ -10,7 +10,7 @@
  * already recorded says so in place of the line under the amount (twins.ts).
  */
 import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, CopyPlus, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
@@ -39,6 +39,7 @@ import { newId } from "./store";
 import { ClaimList, ClaimNotes, ClaimTotal, WhoPicker } from "./Claim";
 import { linesOf, progressOf, withPortion } from "./items";
 import { nextPayer } from "./next";
+import { expenseHistory, looksOff, preview, suggestNames } from "./smart";
 import { SentenceSheet } from "./Sentence";
 import { dropPhoto, readingOn, readItems, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, sameBill, saidOf, twinIn } from "./twins";
@@ -110,7 +111,26 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
   const who = sharers(draft, ledger, decimals);
   const away = abroad(draft, ledger);
   // the turn for the odd cents this expense has (or will get), so the parts shown are the parts recorded
-  const rot = editing ? editing.rot : nextRot(ledger);
+  const rot = useMemo(() => editing?.rot ?? nextRot(ledger), [ledger, editing]);
+  // Only an editable ledger opens AddExpense. Freeze the suggestions as it opens, even across a meal boundary.
+  const [suggestions] = useState(() => (editing ? [] : suggestNames(ledger, Date.now(), lang)));
+  const showNames = suggestions.length > 0 && !draft.note.trim() && !draft.merchant.trim();
+  const next = useMemo(() => nextPayer(ledger)?.id, [ledger]);
+  const [pickedPayer, setPickedPayer] = useState(false);
+  const defaultPayer = !editing && !like && !payer && !pickedPayer && !draft.refund && !draft.payers && draft.payer === start.draft.payer;
+  const turn = defaultPayer && next && next !== draft.payer ? ledger.members.find((m) => m.id === next) : undefined;
+  const part = preview(draft.how === "items" && editing?.items ? { ...draft, items: editing.items } : draft, ledger, me, rot, wrong ? null : amount);
+  const partLine = part && say(lang, part.word, { amount: money(part.amount, ledger.currency, lang) });
+  const history = useMemo(() => expenseHistory(ledger, editing?.id), [ledger, editing?.id]);
+  const warning = looksOff(draft, ledger, Date.now(), editing?.id, history);
+  // A duplicate can age out while the phone sits open. Wake only on its next minute boundary.
+  const tick = warning?.what === "sameAgo" ? warning.at + (warning.minutes + 1) * 60_000 : null;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (tick === null) return;
+    const timer = window.setTimeout(() => refresh((n) => n + 1), tick - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [tick]);
 
   // Receipt photos: the ids this expense will keep. Each photo goes to the server as it is chosen.
   // One sent from this screen and never saved with the expense was never in the ledger, so it goes
@@ -393,7 +413,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
     : null;
   // amounts being added up (the keypad's +): each as typed, in the line's place, while they come to the amount
   const sumLine =
-    !comes && draft.terms?.includes("+") && totalOf(draft.terms, decimalsOf(draft.currency)) === draft.text
+    draft.terms?.includes("+") && totalOf(draft.terms, decimalsOf(draft.currency)) === draft.text
       ? draft.terms
           .split("+")
           .map((t) => (t ? typed(t, draft.currency, lang) : ""))
@@ -477,7 +497,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
         }
       />
       <div className="split-add-main">
-        <div className={`split-add-amount${comes ? " is-abroad" : sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`} {...swipe}>
+        <div className={`split-add-amount${comes ? " is-abroad" : partLine || sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`} {...swipe}>
           <output
             className={`split-figure ${sizeClass(shown)}${draft.text ? "" : " is-empty"}${justRead && fresh ? " is-just-read" : ""}`}
             aria-label={say(lang, "amount")}
@@ -498,7 +518,13 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
               </span>
             </button>
           )}
-          {sumLine && <p className="split-add-read split-add-sum">{sumLine}</p>}
+          {(sumLine || partLine) && (
+            <p className={`split-add-read split-add-sum${comes || readLine || twinLine || extrasLine ? " is-above" : ""}`}>
+              {sumLine && <span>{sumLine}</span>}
+              {sumLine && partLine && " · "}
+              {partLine && <span>{partLine}</span>}
+            </p>
+          )}
           {readLine && <p className="split-add-read">{readLine}</p>}
           {twinLine && (
             <p className="split-add-read is-twin">
@@ -543,16 +569,43 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
             </Button>
           </div>
         )}
+        {showNames && (
+          <div className="split-suggestions">
+            {suggestions.map(({ name, category }) => {
+              const Icon = KIND_ICONS[category];
+              return (
+                <button key={name} type="button" className={`split-kind-choice ${CATEGORY_GEL[category]}`} onClick={() => setDraft((d) => ({ ...d, note: name, category }))}>
+                  <Icon aria-hidden="true" />
+                  <span>{name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="split-fields">
-          <button type="button" className="split-field" onClick={() => setSheet("payer")}>
-            <span>{say(lang, draft.refund ? "payerRefund" : "payer")}</span>
-            {/* several who paid: their names, or what is wrong with what they paid (as the line under it says what is wrong with the shares) */}
-            <strong>
-              {paidOff && <CircleAlert aria-hidden="true" />}
-              {paidOff || (paidSeveral ? namesOf(ledger, paidSeveral, me, lang).replace(/^./, (c) => c.toUpperCase()) || say(lang, "nobody") : nameFor(ledger, draft.payer, me, lang))}
-            </strong>
-            <ChevronRight aria-hidden="true" />
-          </button>
+          <div className="split-payer-row">
+            <button type="button" className="split-field" onClick={() => setSheet("payer")}>
+              <span>{say(lang, draft.refund ? "payerRefund" : "payer")}</span>
+              {/* several who paid: their names, or what is wrong with what they paid (as the line under it says what is wrong with the shares) */}
+              <strong>
+                {paidOff && <CircleAlert aria-hidden="true" />}
+                {paidOff || (paidSeveral ? namesOf(ledger, paidSeveral, me, lang).replace(/^./, (c) => c.toUpperCase()) || say(lang, "nobody") : nameFor(ledger, draft.payer, me, lang))}
+              </strong>
+              <ChevronRight aria-hidden="true" />
+            </button>
+            {turn && (
+              <button
+                type="button"
+                className="split-turn"
+                onClick={() => {
+                  setPickedPayer(true);
+                  setDraft((d) => ({ ...d, payer: turn.id }));
+                }}
+              >
+                <span>{say(lang, "turnOf", { name: turn.name })}</span>
+              </button>
+            )}
+          </div>
           <button type="button" className="split-field" onClick={() => setSheet("share")}>
             <span>{say(lang, "sharedBy")}</span>
             <strong>
@@ -583,11 +636,32 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
       </div>
       <div className="split-dock">
         <Keypad onKey={type} decimals={decimalsOf(draft.currency)} lang={lang} />
+        <div className="split-check-line" role="status">
+          {warning && (
+            <p className="split-caution">
+              <CircleAlert aria-hidden="true" />
+              {warning.what === "extraDigit" ? say(lang, "extraDigit") : warning.minutes === 0 ? say(lang, "sameNow") : say(lang, "sameAgo", { n: warning.minutes })}
+            </p>
+          )}
+        </div>
         <Button size="lg" block disabled={!!wrong || sending > 0} onClick={save}>
           {say(lang, editing ? "saveChanges" : "done")}
         </Button>
       </div>
-      <PayerSheet open={sheet === "payer"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} title={say(lang, draft.refund ? "payerRefund" : "payer")} draft={draft} onChange={setDraft} />
+      <PayerSheet
+        open={sheet === "payer"}
+        onClose={() => setSheet(null)}
+        ledger={ledger}
+        me={me}
+        next={next}
+        lang={lang}
+        title={say(lang, draft.refund ? "payerRefund" : "payer")}
+        draft={draft}
+        onChange={(d) => {
+          setPickedPayer(true);
+          setDraft(d);
+        }}
+      />
       <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} live={editing?.items ? editing : undefined} />
       <SentenceSheet
         open={sheet === "sentence"}
@@ -600,6 +674,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
         onFill={(d) => {
           // (a day said is a day picked: a receipt read afterwards doesn't change it)
           if (d.date !== draft.date) dayPicked.current = true;
+          if (d.payer !== draft.payer) setPickedPayer(true);
           setDraft(d);
           setSheet(null);
         }}
@@ -950,7 +1025,7 @@ const LINE_WORDS: Record<Detail, [Word, Word]> = { merchant: ["merchant", "merch
  * Who paid (or got it back): one, picked with a tap that closes the sheet; or 几个人, each with
  * what they paid typed (in the ledger's currency), and a line saying whether that comes to it.
  */
-function PayerSheet({ open, onClose, ledger, me, lang, title, draft, onChange }: { open: boolean; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang; title: string; draft: Draft; onChange: (d: Draft) => void }) {
+function PayerSheet({ open, onClose, ledger, me, next, lang, title, draft, onChange }: { open: boolean; onClose: () => void; ledger: Ledger; me: string | undefined; next?: string; lang: Lang; title: string; draft: Draft; onChange: (d: Draft) => void }) {
   const several = !!draft.payers;
   const decimals = decimalsOf(ledger.currency);
   const amount = amountOf(draft, ledger);
@@ -967,7 +1042,6 @@ function PayerSheet({ open, onClose, ledger, me, lang, title, draft, onChange }:
             ? say(lang, wrong.off > 0 ? "paidLeft" : "over", { amount: money(Math.abs(wrong.off), ledger.currency, lang) })
             : say(lang, "addsUp");
   // (谁该付下一笔: whoever owes the most is tagged, the same on every phone)
-  const next = nextPayer(ledger)?.id;
   const label = (m: Member) => (
     <span className="split-person-name">
       {m.name}
