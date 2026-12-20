@@ -3,6 +3,7 @@
 // under a test robot unless a test turns it on; frame times aren't watched here, a page drawn in
 // software being slow anyway.)
 import { devices, expect, test } from "@playwright/test";
+import { stride } from "../../src/client/stride";
 import { closeAll, createRoom, joinWithTeam, newPhone, tap, track, watch, type Phone } from "./phones";
 
 test.afterEach(closeAll);
@@ -191,6 +192,80 @@ test("走棋的人是走过去的：掷骰那一刻不会先朝终点窜一下�
     const even = m0.at + ((m1.at - m0.at) * (s.t - m0.t)) / Math.max(1, m1.t - m0.t);
     expect(Math.abs(s.at - even), `an even pace: ${JSON.stringify(mid)}`).toBeLessThan(1);
   }
+});
+
+test("自己走完，电脑队也一口气走过六格：每帧都在圈上，按步幅向前，两队各落地一次", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "步幅", { ...iphone, locale: "zh-CN" });
+  await p.page.clock.install();
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [1, 3, 2, 4] }; window.__w3dDebug = true;
+    localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT}`);
+  await p.page.goto("/trip/demo");
+  test.skip(!(await p.page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))), "this browser has no WebGL2");
+  // Leave one computer team, so the next throw can't cut its walk short.
+  const remove = p.page.getByRole("button", { name: "去掉" }).last();
+  await remove.click();
+  await remove.click();
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible();
+
+  // A single frame per tick, even on a software renderer. Read the walk and the feet together,
+  // and independently locate the token on the 2D board (linear round the ring while it hops).
+  await p.page.clock.pauseAt(await p.page.evaluate(() => Date.now() + 2000));
+  type Traveler = {
+    seat: number;
+    pos: [number, number];
+    arrivals: number;
+    walk: { k: number; steps: number; from: number; dir: number } | null;
+  };
+  const frame = async (seat: number, ms: number) => {
+    await p.page.clock.fastForward(ms);
+    return p.page.evaluate((seat) => {
+      const ts = (window as unknown as { __w3d: Traveler[] }).__w3d;
+      const { pos, walk, arrivals } = ts.find((t) => t.seat === seat)!;
+      const el = document.querySelector<SVGGElement>(`.roundboard [data-seat="${seat}"]`)!;
+      const x = Number(el.dataset.x), z = Number(el.dataset.y);
+      return { pos, walk, arrivals, x, z, ring: Number(el.dataset.ring), off: Math.hypot(pos[0] - x, pos[1] - z) };
+    }, seat);
+  };
+  // The phone's own ride to the tax space, then the computer's throw from Departure.
+  expect(await tap(p)).toBe("roll");
+  let rode = false;
+  for (let i = 0; i < 16; i++) {
+    if ((await frame(0, 200)).walk) rode = true;
+  }
+  expect(rode).toBe(true);
+  expect(await frame(0, 100)).toMatchObject({ walk: null, arrivals: 1 });
+  expect(await tap(p)).toBe("end");
+
+  // Departure is at the bottom. The computer team stands alone, nine degrees per space.
+  const along = (x: number, z: number) => (Math.atan2(-x, z) * 20) / Math.PI;
+  const crossed = new Set<number>();
+  let previous = 0;
+  for (let i = 0; i < 40; i++) {
+    const { pos, walk, arrivals, x, z, ring } = await frame(1, 100);
+    const token = along(x, z), at = along(...pos);
+    if (token > 0.01 && token < 5.99) expect(walk, `token at ${token}`).not.toBeNull();
+    if (!walk) continue;
+    expect(walk).toMatchObject({ from: 0, dir: 1, steps: 6 });
+    expect(arrivals).toBe(0);
+    expect(walk.k).toBeCloseTo(token, 1);
+    expect(Math.abs(at - stride(walk.k, walk.steps))).toBeLessThan(1 / 3);
+    expect(Math.abs(Math.hypot(...pos) - ring)).toBeLessThan(6);
+    expect(at).toBeGreaterThanOrEqual(previous - 0.001);
+    previous = at;
+    crossed.add(Math.floor(walk.k));
+  }
+  expect([...crossed]).toEqual([0, 1, 2, 3, 4, 5]);
+  for (const seat of [0, 1]) {
+    const end = await frame(seat, 100);
+    expect(end).toMatchObject({ walk: null, arrivals: 1 });
+    expect(end.off).toBeLessThan(1);
+    expect(along(...end.pos)).toBeCloseTo(seat ? 6 : 4, 1);
+  }
+  expect(p.errors).toEqual([]);
 });
 
 test("立体棋盘出来以后，看不见的 2D 棋子不再蹦：等掷骰的时候棋盘上没有一个动画在跑（以前轮到的那个一直蹦，浏览器每一帧都把整张棋盘重排重画）；不开 3D，它照样蹦", async ({

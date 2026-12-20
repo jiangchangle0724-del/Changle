@@ -9,6 +9,7 @@ import type { RefObject } from "preact";
 import type {
   BuildingIn,
   FrameIn,
+  RideIn,
   TokenIn,
   WorldApi,
   mountWorld,
@@ -24,13 +25,14 @@ import { FLY_MS, GROUP_DOT, type Flight } from "../art/RouteMap";
 import { BASE } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
+import { planMove, withTimes, type RidePlan } from "./ridePlan";
 import { stage } from "./stage3d";
 import { OWNER_PATH } from "../art/boardType";
 import { TEAM_COLORS, TEAM_LETTERS } from "./common";
 import { getLang } from "../i18n";
 import { FrameLog, TELL } from "./frames";
 import { reportFrames } from "../report";
-import { serverNow } from "../store";
+import { getState, serverNow } from "../store";
 import type { DanceView } from "../../room/protocol";
 
 type WorldModule = { mountWorld: typeof mountWorld };
@@ -268,6 +270,35 @@ export function World3D({
       if (document.visibilityState === "hidden" && told < TELL.most && log.frames - toldAt >= (told ? TELL.more : TELL.frames)) tell();
     };
     document.addEventListener("visibilitychange", leaving);
+    // Ride already supplies the exact position. Read its beat sheet once for the lean and
+    // landing, using the dice clock from the same frame (including a tap to skip ahead).
+    let plan: RidePlan | null = null;
+    let permit: Element | null = null;
+    const riding = (now: number): RideIn | null => {
+      const r = stage.ride;
+      if (!r) {
+        plan = permit = null;
+        return null;
+      }
+      const dice = stage.dice;
+      if (plan?.seat !== r.seat || (dice && plan.key !== dice.key)) {
+        const view = getState().view;
+        const move = view && planMove(view, [r.seat], now);
+        plan = move ? withTimes(move) : null;
+        // A car permit starts after the dice. Its stamp tells us about a skip.
+        permit = plan && !plan.rolled ? box.querySelector(".ride") : null;
+      }
+      if (!plan) return r;
+      const t = dice?.t ?? (permit?.classList.contains("landed") ? plan.t.land : now - plan.start);
+      for (let i = 0; i < plan.legs.length; i++) {
+        const { from, dir, steps } = plan.legs[i];
+        const { at, per, cut } = plan.t.legs[i];
+        if (t < at) break;
+        if (!cut && t < at + steps * per) return { ...r, walk: { from, dir, steps, k: (t - at) / per } };
+      }
+      if (t >= plan.t.land && plan.legs.some((l) => l.steps)) return { ...r, landed: plan.key };
+      return r;
+    };
     const read = (drew: boolean, ms = 0): FrameIn | null => {
       const cam = stage.cam;
       const p = pan.current;
@@ -457,7 +488,9 @@ export function World3D({
         w: size.w,
         h: size.h,
         tokens,
-        ride: stage.ride,
+        ride: riding(sNow),
+        walks: stage.walks,
+        angleOf,
         buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
