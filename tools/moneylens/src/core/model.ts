@@ -159,6 +159,10 @@ export type Account = {
   layouts?: CsvLayout[];
   /** Left out of every total (an account the user stopped tracking). */
   closed?: boolean;
+  /** A balance the person entered, in signed minor units. Amount and day change together. */
+  balance?: { amount: number; on: Day };
+  /** Left out of net worth only. Its lines still count towards income and spending. */
+  excluded?: boolean;
 };
 
 /**

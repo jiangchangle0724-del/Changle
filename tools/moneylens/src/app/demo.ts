@@ -30,7 +30,8 @@ export function fillDemo(store: Store, today: Day): void {
   type Line = Txn & { pairKind?: "transfer" | "card-payment" };
   const line = (account: string, posted: Day, amount: number, description: string, extra: Partial<Line> = {}): Line =>
     ({ id: id(), account, posted, amount, description, ...extra });
-  const balances = new Map([[chequing, 650000], [credit, -45000], [savings, 1200000]]);
+  // Even after six months of payments, the sample card still has money owing.
+  const balances = new Map([[chequing, 650000], [credit, -345000], [savings, 1200000]]);
   const statement = (account: string, from: Day, to: Day, lines: Line[], duplicate = false): void => {
     const importId = id();
     const opening = balances.get(account)!;

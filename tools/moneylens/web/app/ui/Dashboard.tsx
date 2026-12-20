@@ -21,6 +21,7 @@ import { Bars, Spend, monthName } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
 import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent } from "./meters";
 import { Rhythm } from "./pace";
+import { WorthCard } from "./Worth";
 import { WalletArt } from "./art";
 import { MARK, Sign, SIGN, Swatch } from "./glyphs";
 
@@ -140,8 +141,8 @@ function InsightLook({ i, card }: { i: Insight; card: MonthCard | undefined }) {
   }
 }
 
-export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: {
-  store: Store | null; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
+export function Dashboard({ store, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: {
+  store: Store | null; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LinePick) => void;
 }) {
   useLang();
@@ -246,6 +247,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     </div>}
     <div class="dash-main">
       {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} />}
+      {store && <WorthCard store={store} today={today} open={worth} inert={fanned} />}
       {coming.length > 0 && <section class="panel dashboard-coming" aria-labelledby="dash-coming" inert={fanned}>
         <h2 class="sub" id="dash-coming">{t("dashComing")}</h2>
         <ul class="list">{coming.map((r) => {

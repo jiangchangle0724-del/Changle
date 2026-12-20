@@ -3,7 +3,7 @@ import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
-import { IconOpen, Title, TopBar, useLang } from "./common";
+import { IconOpen, Shell, Title, TopBar, useLang } from "./common";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
 import { Sort } from "./Sort";
@@ -15,13 +15,14 @@ import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
 import { Report, type ReportPosition } from "./Report";
 import { Dashboard } from "./Dashboard";
+import { Worth } from "./Worth";
 import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 import type { LinePick } from "../../../src/app/transactions";
 
-const LAID = ["import", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
+const LAID = ["import", "worth", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
 const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "rules", "overview", "report", "privacy"];
 type Laid = typeof LAID[number];
@@ -35,6 +36,7 @@ const stay = (): void => {};
 export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   useLang();
   const [laid, setLaid] = useState<Laid | null>(laidOf);
+  const [, redraw] = useState(0);
   const [account, setAccount] = useState<string | null>(null);
   const [card, setCard] = useState<Lifted | null>(null);
   const [month, setMonth] = useState<string | undefined>(undefined);
@@ -83,7 +85,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const spent = (pick: LinePick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   return <div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar />
-    <Nav at={laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
+    <Nav at={laid === "worth" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
       <aside class="demo-notice" aria-label={t("demoTag")}>
         <span class="demo-tag" aria-hidden="true">{t("demoTag")}</span>
@@ -95,6 +97,10 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} at={budgetPosition} remember={setBudgetPosition} spent={spent} />
         : laid === "goals" ? <Goals {...props} />
+        : laid === "worth" ? <Shell back={back} heading="worthTitle">
+          <Worth store={store} importing={() => lay("import")} changed={() => { redraw((n) => n + 1); void store.flush(); }}
+            ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />
+        </Shell>
         : laid === "rules" ? <RulesNames {...props} />
         : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} />
         : laid === "review" ? <Review {...props} month={month} picked={setMonth} spent={spent} />
@@ -103,7 +109,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "more" ? <More back={back} go={moving} places={PLACES} />
         : <section class="hero">
           <Title quiet><IconOpen />{t("homeTitle")}</Title>
-          <Dashboard store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} />
+          <Dashboard worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt">{t("licences")}</a></footer>
