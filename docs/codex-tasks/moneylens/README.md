@@ -95,6 +95,9 @@ Always:
 | [C69](C69-insights.md) | Smarter insights on the phone: rise and fall at the same point of the month, price changes, new and stopped subscriptions, a bill before the money is there, month-end forecast, unusual charges, copies, a Monday recap; dismiss for the month or for good, synced | `src/app/insights.ts`, new `Insights.tsx`, `Dashboard.tsx` |
 | [C70](C70-smart-sorting.md) | Smarter sorting: up to three guesses with a reason, from a small model of the person's own filed lines, word hints and amounts; "sort the sure ones" with one undo | new `src/app/suggest.ts`, `sorting.ts`, `Sort.tsx` |
 | [C71](C71-ledger-gestures-search.md) | Transactions you can talk to and swipe: zh/en search phrases become filter chips with a total, swipe and long-press actions, sticky day totals, a running balance | `Ledger.tsx`, new `src/app/query.ts` |
+| [C72](C72-visual-system.md) | Round 5, after round 4: a calmer look: no Tools link when installed, language in More, large titles that settle into the bar, a colour per category with red kept for warnings (Pay and Housing no longer share red), explanations behind ⓘ | `common.tsx`, `category.ts`, `styles.css`, `More.tsx`, screens' hints |
+| [C73](C73-dense-ledger.md) | Transactions that read like a good statement: rows grouped by day, about ten lines a screen, an account chip row with ⋯ | `Ledger.tsx` |
+| [C74](C74-home-charts-polish.md) | The home and charts polished: month and greeting instead of "vault open", net worth without hollow dots, donut and flow chart in the new colours with wider ribbons, a subtler wallet gradient, empty states | `Dashboard.tsx`, `Worth.tsx`, `charts.tsx`, `Wallet.tsx` |
 
 **Since 2026-11-25 the app is different.** After its update, a task in the app's Work tab cannot
 write to the old checkout of the repository, and its shell cannot reach the network (no
