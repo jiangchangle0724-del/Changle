@@ -1,7 +1,7 @@
 // Plays a move on the board (ridePlan.ts works out what to play and when). Three ways:
 //  - "fp", the throwing team's phone: the camera pushes in behind the token (without turning),
-//    follows it round the ring by turning only (60 degrees a second at most) and pulls back out
-//    (without turning). One camera move at a time, never a shake.
+//    follows it round the ring (60 degrees a second at most) and pulls back out without turning.
+//    The 3D camera looks ahead and closes in as the traveler arrives (rideCam.ts).
 //  - "flat", the same beats on the board as it rests (leaning back as on a table, and no further):
 //    reduced motion, the menu's setting off, a throw that stays put, or a tap that skipped the ride.
 //  - "tv", the big screen: a small push in (1.4×) and a pan after the token, flat; with the 3D board
@@ -25,6 +25,7 @@ import { serverNow } from "../store";
 import { reducedMotion } from "../motion";
 import { keepIn, mapCam, type MapHand } from "./mapView";
 import { BEAT, noteStamp, stride, type RidePlan } from "./ridePlan";
+import { shotAt, type Shot } from "./rideCam";
 import { stage } from "./stage3d";
 import { DoublesCall, doublesKind } from "./Doubles";
 
@@ -135,7 +136,14 @@ export const rest = (rot: number, lean = 0): Cam => {
 };
 // (with the 3D board in its room the camera comes down lower, `low`: there's a room to look across
 // the table into, where the drawn board had a sky)
-const ridePose = (rot: number): Cam => ({ z: CAM.z, tx: CAM.ax + CAM.z * TOKEN_R, ty: CAM.ay, rot, tilt: stage.room?.walls ? CAM.low : CAM.tilt, g: CAM.grow, fade: 1 });
+function ridePose(rot: number, shot?: Shot): Cam {
+  const z = CAM.z * (shot?.zoom ?? 1);
+  // Keep the point ahead at the same spot on screen, even when the turn
+  // speed limit leaves it a little past 9 o'clock. Zoom about that point.
+  const [x, y] = shot ? xy(angleOf(shot.look) + rot, TOKEN_R) : [-TOKEN_R, 0];
+  const tilt = (stage.room?.walls ? CAM.low : CAM.tilt) + (shot?.lower ?? 0);
+  return { z, tx: CAM.ax - z * x, ty: CAM.ay - z * y, rot, tilt, g: CAM.grow, fade: 1 };
+}
 export const mix = (a: Cam, b: Cam, p: number): Cam => ({
   z: lerp(a.z, b.z, p),
   tx: lerp(a.tx, b.tx, p),
@@ -169,15 +177,16 @@ const onScreen = (pos: number, rot: number, lean = 0): [number, number] => {
 };
 /** The big screen's push in, after the token: on the board as it rests (leaning back, `lean`), or from
  * lower down where the 3D board is in its room. */
-function tvPose(pos: number, rot: number, lean = 0): Cam {
+function tvPose(pos: number, rot: number, lean = 0, shot?: Shot): Cam {
   const [bx, by] = xy(angleOf(pos), TOKEN_R);
   const a = (rot * Math.PI) / 180;
   const rx = bx * Math.cos(a) - by * Math.sin(a);
   const ry = bx * Math.sin(a) + by * Math.cos(a);
   const room = !!stage.room?.walls && lean >= 0.05;
-  const z = room ? TV.zLow : TV.z;
+  const z = (room ? TV.zLow : TV.z) * (shot?.zoom ?? 1);
+  // Fit only the fixed base pose. The arrival's changing tilt needs no new fit.
   const base = rest(rot, lean + (room ? TV.low : 0));
-  return { ...base, z, tx: -rx * z * TV.pan, ty: base.ty - ry * z * TV.pan };
+  return { ...base, z, tilt: base.tilt + (shot?.lower ?? 0), tx: -rx * z * TV.pan, ty: base.ty - ry * z * TV.pan };
 }
 
 /** Where a point of the board (board units, before the table turns) shows on screen, in px from the
@@ -450,6 +459,9 @@ export function Ride({
     noteStamp(plan.seat, plan.start + T.land, landsAt);
     el.dataset.land = String(Math.round(landsAt));
     const reduced = reducedMotion();
+    // Choose once so the camera doesn't switch paths as models finish loading.
+    const ride3d = !reduced && plan.legs[0].steps > 0 && wrapEl?.classList.contains("w3d");
+    const turnMs = (360 / N) * 1000 / TURN.max;
     // Sizes are read once (and again if the screen turns), never inside a frame: a read after the
     // frame's writes would make the browser lay the page out again on the spot.
     // (the board's width as it shows: its frame's, the drawing inside it may be drawn bigger)
@@ -697,8 +709,12 @@ export function Ride({
       if (t >= T.ready + 150) landEl.classList.add("off");
 
       // The camera.
+      const shot = ride3d && cam !== "flat" && t >= T.walk
+        ? shotAt(plan, t, lin, turnMs, cam === "tv")
+        : undefined;
       let c: Cam;
       if (cam === "fp") {
+        if (shot) yaw = near(yaw, anchorRot(shot.turn));
         if (t < T.dice) {
           turnToward(near(yaw, anchorRot(plan.legs[0].from)), dt);
           c = home(yaw, z0, c0[0], c0[1], lean);
@@ -710,8 +726,8 @@ export function Ride({
           });
           c = mix(home(yaw, z0, c0[0], c0[1], lean), ridePose(yaw), ease((t - T.dice) / Math.max(1, T.walk - T.dice)));
         } else if (t < T.ready) {
-          turnToward(near(yaw, anchorRot(lin)), dt);
-          c = ridePose(yaw);
+          if (!shot) turnToward(near(yaw, anchorRot(lin)), dt);
+          c = ridePose(yaw, shot);
         } else {
           // (pulling out never turns: the table stays where the token landed; it's drawn at that angle
           // now, everything on it upright, while the camera is still close)
@@ -721,13 +737,15 @@ export function Ride({
             drawn = yaw!;
           });
           const [ex, ey] = onScreen(pos, yaw, lean);
-          c = mix(ridePose(yaw), home(yaw, Z, ex, ey, lean), ease(clamp((t - T.ready) / (T.end - T.ready), 0, 1)));
+          c = mix(ridePose(yaw, shot), home(yaw, Z, ex, ey, lean), ease(clamp((t - T.ready) / (T.end - T.ready), 0, 1)));
         }
       } else if (cam === "tv" && plan.legs[0].steps && !reduced) {
         if (t < T.dice) c = rest(yaw, lean);
         else if (t < T.walk) c = mix(rest(yaw, lean), tvPose(plan.legs[0].from, yaw, lean), ease((t - T.dice) / Math.max(1, T.walk - T.dice)));
-        else if (t < T.ready) c = tvPose(lin, yaw, lean);
-        else c = mix(tvPose(lin, yaw, lean), rest(yaw, lean), ease(clamp((t - T.ready) / (T.end - T.ready), 0, 1)));
+        else {
+          const close = tvPose(shot?.look ?? lin, yaw, lean, shot);
+          c = t < T.ready ? close : mix(close, rest(yaw, lean), ease(clamp((t - T.ready) / (T.end - T.ready), 0, 1)));
+        }
       } else if (Z > 1.0005 || z0 > 1.0005) {
         // Flat, on a phone's bigger map: the view goes along with the token as it walks (with reduced
         // motion it holds still, and is over where the token landed once it's there).
@@ -742,6 +760,8 @@ export function Ride({
         c = home(yaw, flat[2], flat[0], flat[1], lean);
       } else c = rest(yaw, lean);
       const size = box.board;
+      // Post-projection: three CSS pixels at every zoom, tilt and pixel ratio.
+      if (shot?.down) c.my = shot.down * 1000 / size;
       viewBoard(view ?? r.svg, c, drawn, size);
       if (camLayers.length) placeCamLayers(camLayers, c, size);
       // Close behind the token the camera sees a few spaces either side: the names there stand up as
