@@ -53,6 +53,8 @@ import {
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
+import { shareSkeletons } from "./skeletons";
 import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
 import { Dice3D, type DiceIn } from "./dice";
@@ -157,7 +159,8 @@ export interface WorldOptions {
   assets: string;
   /** `drew`: the frame before this one was drawn (a calm scene draws every other frame, and a probe
    * holds a few back: `WorldApi.probe`). */
-  read(drew: boolean): FrameIn | null;
+  /** `drew`: whether the frame before this one was drawn; `ms`: the script time it took, all told. */
+  read(drew: boolean, ms: number): FrameIn | null;
   onReady(): void;
   /** The dice of a throw have been thrown onto the board: where they'll lie (board units), for the
    * page's sum to pop over them. */
@@ -204,6 +207,8 @@ export interface WorldApi {
  * send keep it waiting once the programs are there (`grace`: the rest go with the first frame). How
  * much of a frame it spends asking, sending pictures and looking into programs: warm.ts `sliceFor`. */
 const WARM = { env: 4000, set: Infinity, asked: 8000, drawn: 2000, grace: 300 };
+/** A traveler taken by a ride steps over to the ride's line in this long (s), then is where the ride says. */
+const RIDE_ONTO = 0.45;
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
  * (frames, not seconds: ui/World3D.tsx counts the same way how long it waits for them). */
 const PROBE = 6;
@@ -352,6 +357,8 @@ class Traveler {
   pos = new Vector3();
   heading = 0;
   speed = 0;
+  /** Seconds it has been on the ride that has it now (0: on none). */
+  rode = 0;
   mood = "idle";
   now = false;
   seen = false;
@@ -383,6 +390,8 @@ class Traveler {
     canonHipsY: number,
   ) {
     this.body = kit.scene;
+    // (its six parts list the same 52 joints six times over: one skeleton between them)
+    shareSkeletons(this.body);
     this.body.traverse((o) => {
       const m = o as SkinnedMesh;
       if (m.isMesh) {
@@ -907,6 +916,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  // (drawn again when the frame loop says so, not by itself every frame: `pace.ts`)
+  renderer.shadowMap.autoUpdate = false;
   const scene = new Scene();
   scene.environmentIntensity = 0.6;
   // Coming up without holding the page (warm.ts), where the browser builds drawing programs off to one
@@ -1181,9 +1192,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let shownH = 0;
   let maskShown = "";
   let dpr = Math.min(window.devicePixelRatio || 1, QUALITY[level].dpr);
+  /** Drawn frames since the shadow map was last drawn (starting, and after a change of quality: due). */
+  let shadowAge = SHADOW_REST;
   /** Draw at a step of `QUALITY`: its pixels (the size set again next frame), its shadows. */
   const quality = (n: number) => {
     level = n;
+    shadowAge = SHADOW_REST;
     const q = QUALITY[n];
     dpr = Math.min(window.devicePixelRatio || 1, q.dpr);
     shownW = -1;
@@ -1200,15 +1214,21 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // (when nothing but breathing moves, 30 frames a second is plenty, and kinder to a phone's battery)
   let calm = 0;
   let camWas = "";
-  let skip = false;
   // (a probe asked for: how many frames it has waited for the camera to rest, -1: none asked; the
   // frames of it still to hold back; whether the last frame was drawn)
   let probeWait = -1;
   let hold = 0;
   let drew = false;
+  // (what the last frame took of the script's time, the reading included: told to the page with the next)
+  let spent = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const f = o.read(drew);
+    const began = performance.now();
+    step(now);
+    spent = performance.now() - began;
+  };
+  const step = (now: number) => {
+    const f = o.read(drew, spent);
     drew = false;
     if (f) {
       const camNow = `${f.cam.rot.toFixed(2)},${f.cam.z.toFixed(3)},${f.cam.tx.toFixed(1)},${f.cam.ty.toFixed(1)},${f.cam.tilt.toFixed(2)},${f.cam.mz ?? 1},${f.cam.mx ?? 0},${f.cam.my ?? 0},${f.m.toFixed(3)},${f.ox.toFixed(1)},${f.oy.toFixed(1)}`;
@@ -1242,10 +1262,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
         hold--;
         return;
       }
-      skip = calm > 30 && !skip;
-      if (skip) return;
+      // (at rest: about 30 frames a second, by the clock, `pace.ts`)
+      if (calm > CALM && last && !drawDue(calm, now - last)) return;
     }
     const dt = last ? Math.min(0.06, (now - last) / 1000) : 0;
+    // (by the wall's clock, for what has to keep up with a ride: a ride runs by it however slow the frames)
+    const wall = last ? Math.min(0.5, (now - last) / 1000) : 0;
     last = now;
     clock += dt * 1000;
     if (!f || f.cam.tilt < 0.05 || f.w < 2 || f.h < 2) {
@@ -1343,12 +1365,16 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const ride = f.ride && f.ride.seat === t.seat ? f.ride : null;
       const gx = ride ? ride.x : t.x;
       const gz = ride ? ride.y : t.y;
-      // (where it should be: eased there, so a hand-over from the ride to the board never jumps)
+      // (where it should be: eased there, so a hand-over from the ride to the board never jumps; nor
+      // the one onto the ride, from where it stood on its space to the ride's line: it steps over in
+      // the ride's first moments, the dice still in the air, and is the ride's to the hair after that)
       const dx = gx - tr.pos.x;
       const dz = gz - tr.pos.z;
       const dist = Math.hypot(dx, dz);
       const prev = tr.pos.clone();
-      const follow = ride ? 1 : 1 - Math.exp(-dt / 0.06);
+      tr.rode = ride ? tr.rode + wall : 0;
+      const onto = ride ? Math.min(1, tr.rode / RIDE_ONTO) : 0;
+      const follow = onto >= 1 ? 1 : ride ? 1 - Math.exp(-wall / Math.max(1e-4, 0.07 * (1 - onto))) : 1 - Math.exp(-dt / 0.06);
       if (dist > 400) tr.pos.set(gx, 0, gz);
       else tr.pos.set(tr.pos.x + dx * follow, 0, tr.pos.z + dz * follow);
       const moved = dt > 0 ? prev.distanceTo(tr.pos) / dt : 0;
@@ -1537,6 +1563,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
     }
     const drawing = took.first ? 0 : performance.now();
+    // (the shadow map: again while something moves, now and then while only breathing does)
+    if (shadowDue(calm, shadowAge)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowAge = 0;
+    } else shadowAge++;
     renderer.render(scene, camera);
     if (drawing) {
       took.first = Math.max(1, Math.round(performance.now() - drawing));
@@ -1601,6 +1632,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
         mood: tr.mood,
         speed: +tr.speed.toFixed(1),
         head: +tr.heading.toFixed(2),
+        // (where it stands on the board, the table unturned)
+        pos: [+tr.pos.x.toFixed(2), +tr.pos.z.toFixed(2)],
         at: [
           Math.round(tr.root.position.x),
           Math.round(tr.root.position.y),

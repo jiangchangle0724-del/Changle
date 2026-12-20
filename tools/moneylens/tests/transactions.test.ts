@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { readFile } from "../src/app/importing";
 import { accounts, BOOK, bookOf, preview, save, txns } from "../src/app/ledger";
 import { newId } from "../src/core/ids";
+import { repeatsName } from "../src/core/tidyname";
 import { choose, listed, makeRule, noteOn, NOTE_MAX, offerRule, ruleWords, shownOf, takeBack } from "../src/app/transactions";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
@@ -57,6 +58,23 @@ test("listed newest first, each with its account and its category and where it c
   assert.ok(store.change(account, { closed: true }).ok);
   assert.equal(listed(store).total, 0);
   assert.equal(listed(store, { account }).total, 5);
+});
+
+test("only a repetition of the displayed name can wait until a line opens, and the bank's store number stays searchable", async () => {
+  const { store } = await filled();
+  const found = listed(store, { search: "#1234" });
+  assert.equal(found.total, 1);
+  const { txn, classified } = found.rows[0]!;
+  assert.equal(txn.description, "TIM HORTONS #1234");
+  assert.equal(classified.merchant, "Tim Hortons");
+  assert.ok(repeatsName(txn.description, classified.merchant));
+  assert.equal(repeatsName(txn.description, "提姆咖啡"), false);
+  for (const tail of ["", " # 45", " Burnaby", " BC", " #123 NORTH VANCOUVER, BC", " TORONTOON", " EDMONTON", " ＃１２３４"]) {
+    assert.ok(repeatsName("MOON-SHOP" + tail, "Moon Shop"), tail);
+  }
+  for (const wording of ["MOON SHOPPING", "MOON SHOP REFUND BC", "POS MOON SHOP", "MOON SHOP 1234", "MOON SHOP #1234A", "MOON SHOP #1234 DELIVERY VANCOUVER BC"]) {
+    assert.equal(repeatsName(wording, "Moon Shop"), false, wording);
+  }
 });
 
 test("a category chosen for one transaction wins over everything (CLS-1), only a category the book knows, and null gives it back to the rules", async () => {

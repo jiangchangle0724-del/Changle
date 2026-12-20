@@ -191,6 +191,10 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
       </div>
       {view.currencies.map((c) => {
         const id = `report-${c.currency}`;
+        // Size the whole column for the longest figure, including sign and currency. Keep the cents.
+        const rows = [c.income, c.spending, c.net, c.unsortedIn, c.unsortedOut, ...c.incomeRows, ...c.spendingRows];
+        const largest = rows.reduce((max, row) => Math.max(max, Math.abs(row.total), ...row.months.map(Math.abs)), 0);
+        const wide = moneyText(largest, c.currency).length > 10;
         const line = (label: string, row: Row, signed = false, kind = "", pick?: { category: string | null; kind?: "income" }) => <tr class={kind}>
           <th scope="row">{label}</th>
           {/* (a month with nothing is drawn as a dash, so the months with something stand out: styles.css) */}
@@ -203,13 +207,13 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
         const group = (heading: Key, rows: { label: string; row: Row; category: string | null; kind?: "income" }[]) => <tbody>
           {/* (the group's name stays in sight as the months scroll by, as the categories do) */}
           <tr class="report-group"><th scope="rowgroup" colSpan={14}><span>{t(heading)}</span></th></tr>
-          {rows.length === 0 ? <tr><td class="report-none" colSpan={14}>{t("reportNone")}</td></tr> : rows.map((r) => line(r.label, r.row, false, "", { category: r.category, ...(r.kind ? { kind: r.kind } : {}) }))}
+          {rows.length === 0 ? <tr><td class="report-none" colSpan={14}><span>{t("reportNone")}</span></td></tr> : rows.map((r) => line(r.label, r.row, false, "", { category: r.category, ...(r.kind ? { kind: r.kind } : {}) }))}
         </tbody>;
         const spending = c.spendingRows.map((r) => ({ label: categoryText(r.category), row: r as Row, category: r.category as string | null }));
         const earned = c.incomeRows.map((r) => ({ label: categoryText(r.category), row: r as Row, category: r.category as string | null, kind: "income" as const }));
         if (c.unsortedIn.months.some((n) => n !== 0)) earned.push({ label: t("overviewUnsorted"), row: c.unsortedIn, category: null, kind: "income" });
         if (c.unsortedOut.months.some((n) => n !== 0)) spending.push({ label: t("overviewUnsorted"), row: c.unsortedOut, category: null });
-        return <section class="panel report-currency" key={`${view.year}-${c.currency}`}>
+        return <section class={wide ? "panel report-currency report-wide" : "panel report-currency"} key={`${view.year}-${c.currency}`}>
           <Glance c={c} categoryText={categoryText} />
           {/* (the widest table scrolls inside its panel, and the keyboard can scroll it too) */}
           <div class="report-wrap" tabIndex={0} role="region" aria-labelledby={id} ref={(el) => {
