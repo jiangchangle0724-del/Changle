@@ -2169,6 +2169,9 @@ try {
   await page.reload();
   await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
   await page.goBack();
+  // Both screens have the same heading and can show the same expanded row.
+  // The outgoing merchant view stays live until the transition's update callback.
+  await only.waitFor({ state: "detached" });
   await title(page, "Transactions").waitFor();
   await page.locator(".line-head[aria-expanded=true]").waitFor();
   assert.equal(await page.locator(".line-head[aria-expanded=true]").getAttribute("aria-controls"), sourcePanel);
