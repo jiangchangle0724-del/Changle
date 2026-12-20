@@ -68,7 +68,7 @@
 .day :is(button, input, select, textarea) { scroll-margin-block-start: var(--tap-crowded); }
 .day-head {
   position: sticky;
-  top: var(--safe-top);
+  top: calc(var(--safe-top) + var(--bar-h));
   z-index: 2;
   display: flex;
   flex-wrap: wrap;

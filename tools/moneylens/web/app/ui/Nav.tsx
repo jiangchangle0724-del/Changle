@@ -2,7 +2,7 @@
 // computer, a rail down the side with all of them, and locking and signing out at its foot. One list, laid out by the
 // width (styles.css: `.nav`). Each place is the home or a screen laid over it (App.tsx, `LAID`; the demo's own list).
 import type { ComponentChildren } from "preact";
-import { t, type Key } from "../first-words";
+import { setLang, t, type Key } from "../first-words";
 import { useLang } from "./common";
 
 export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "rules" | "overview" | "report" | "privacy" | "devices" | "more";
@@ -47,6 +47,20 @@ const ABOUT: Partial<Record<Place, Key>> = {
   privacy: "morePrivacy",
   devices: "moreDevices",
 };
+/** A phone has this row in More. The desktop rail already shows everything in More. */
+export function Language() {
+  const lang = useLang();
+  return (
+    <div class="language" role="group" aria-label={t("language")}>
+      <span>{t("language")}</span>
+      <div>
+        <button type="button" lang="zh-CN" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>{t("chinese")}</button>
+        <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>{t("english")}</button>
+      </div>
+    </div>
+  );
+}
+
 /** On a phone, these are in the bar; the rest are behind "more", which a computer's rail does without. */
 export const TABS = new Set<Place>(["home", "ledger", "import", "budgets", "more"]);
 /** Every place an open vault has, in the rail's order. */
@@ -96,6 +110,7 @@ export function Nav({ at, go, places = PLACES, signOut, feedback, owner, survey 
           </li>
         ))}
       </ul>
+      <div class="nav-foot nav-only-rail"><Language /></div>
       {(feedback || owner) && <div class="nav-foot nav-only-rail">
         {survey && <button type="button" class="link-btn" onClick={survey}>{t("surveyLink")}</button>}
         {feedback && <button type="button" class="link-btn" onClick={feedback}>{t("feedbackTitle")}</button>}

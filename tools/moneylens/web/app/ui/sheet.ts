@@ -1,5 +1,5 @@
 /** Use the same grip, release and interruption behaviour for both types of phone sheet. */
-export function attachSheet(sheet: HTMLElement, back: () => void) {
+export function attachSheet(sheet: HTMLElement, back: () => void, enter = true) {
   const off = "translateY(100vh)";
   function settle(sheet: HTMLElement, from: string, close = false) {
     const fade = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -21,7 +21,7 @@ export function attachSheet(sheet: HTMLElement, back: () => void) {
   function grab(start: PointerEvent) {
     const target = start.target;
     if (start.defaultPrevented || !start.isPrimary || start.button || !matchMedia("(max-width: 899px)").matches || !(target instanceof Element) ||
-        !target.closest(".sheet-handle, .hero-head, .line-menu strong") || target.closest("button")) return;
+        !target.closest(".sheet-handle, .hero-head, .line-menu strong, .info-sheet strong") || target.closest("button")) return;
 
     // Catch the presentation position even while arriving or springing back.
     target.setPointerCapture(start.pointerId);
@@ -55,7 +55,7 @@ export function attachSheet(sheet: HTMLElement, back: () => void) {
     sheet.onpointermove = sheet.onpointercancel = sheet.onpointerup = sheet.onlostpointercapture = follow;
   }
 
-  if (matchMedia("(max-width: 899px)").matches) settle(sheet, off);
+  if (enter && matchMedia("(max-width: 899px)").matches) settle(sheet, off);
   sheet.addEventListener("pointerdown", grab);
   return () => sheet.removeEventListener("pointerdown", grab);
 }

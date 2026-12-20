@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../i18n";
 import { attachSheet } from "./sheet";
 import { Head, useLang } from "./common";
-import { PlaceButton, PLACES, TABS, type Place } from "./Nav";
+import { Language, PlaceButton, PLACES, TABS, type Place } from "./Nav";
 
 const phone = () => matchMedia("(max-width: 899px)").matches;
 
@@ -37,6 +37,7 @@ export function More({ back, go, places = PLACES, signOut, erase, feedback, owne
   useLang();
   return (
     <Sheet back={back}>
+      <Language />
       <ul class="more-list">
         {places
           .filter((place) => !TABS.has(place))

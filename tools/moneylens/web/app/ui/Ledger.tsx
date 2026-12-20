@@ -23,6 +23,7 @@ import { categoryClass } from "./category";
 import { dayText } from "./meters";
 import { CardHead, type Lifted } from "./Wallet";
 import { attachSheet } from "./sheet";
+import { Info } from "./Info";
 import { monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { AskEntry, SortPrompt } from "./Dashboard";
@@ -251,9 +252,12 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         <button type="button" class="btn btn-quiet" onClick={() => all?.({ filter, search, most: PAGE, open: null, entered, moved: [] })}>{t("ledgerShareAll")}</button>
       </section>}
       {only && <section class="panel ledger-only" aria-labelledby="ledger-only">
-        <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? <><span>{shownName(only.merchant, getLang(), own)}</span>{only.month && <span class="ledger-only-month">{monthText(only.month)}</span>}</> : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
+        <div class="info-head">
+          <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? <><span>{shownName(only.merchant, getLang(), own)}</span>{only.month && <span class="ledger-only-month">{monthText(only.month)}</span>}</> : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
+          <Info topic="transactions" title={t("ledgerTitle")}>{t("ledgerShareHint")}</Info>
+        </div>
         <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
-        <p class="hint">{"merchant" in only && <>{t("ledgerCharges", { n: shown.total })} · </>}{t("ledgerShareHint")}</p>
+        {"merchant" in only && <p class="hint">{t("ledgerCharges", { n: shown.total })}</p>}
         <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.({ filter, search, most: PAGE, open: null, entered, moved: [] }))}>{t("ledgerShareAll")}</button>
       </section>}
       <div class="ledger-filters">

@@ -17,6 +17,8 @@ import { ledgerPositionIn, type LedgerPosition, type LedgerPick } from "./ledger
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
+import { netWorth } from "../../../src/app/balances";
+import { WorthInfo } from "./Worth";
 import { onIPhone, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import type { BudgetPosition } from "./Budgets";
@@ -327,7 +329,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
     <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
-      <TopBar />
+      <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
@@ -573,10 +575,11 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
       </section>
     );
   const sync = room?.sync;
-  if (balanceBack) return <Shell back={balanceBack} heading="worthTitle">
+  const balances = balanceBack && store ? netWorth(store, todayHere()) : null;
+  if (balanceBack) return <Shell back={balanceBack} heading="worthTitle" aside={balances && <WorthInfo data={balances} />}>
     <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />
     {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    {store && <Worth store={store} changed={() => void changed()} ledger={ledger} importing={importing} />}
+    {store && balances && <Worth data={balances} store={store} changed={() => void changed()} ledger={ledger} importing={importing} />}
   </Shell>;
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
