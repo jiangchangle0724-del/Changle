@@ -128,8 +128,9 @@ export function flowLayout(sides: Record<Direction, FlowBand[]>) {
       used += band.amount;
       const thick = band.amount / volume * space;
       const y = top + start * space + gap * i;
-      const middle = height * (0.15 + start * 0.7);
-      const end = middle + height * 0.7 * band.amount / volume;
+      // (the pool in the middle takes 84% of the height, so the ribbons narrow less on the way in: C74)
+      const middle = height * (0.08 + start * 0.84);
+      const end = middle + height * 0.84 * band.amount / volume;
       const slot = thick >= height / 5 ? Math.floor((y + thick / 2) / (height / 5)) : null;
       const path = `M0 ${y} H6 C48 ${y} 52 ${middle} 100 ${middle} V${end} C52 ${end} 48 ${y + thick} 6 ${y + thick} H0 Z`;
       return { ...band, y, thick, slot, path };

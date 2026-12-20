@@ -97,10 +97,11 @@ test("C64: fixed SVG geometry, reserved label slots and a tiny band below the pi
   // Ignore floating-point noise below a thousandth of an SVG unit, without rounding money or the drawing.
   const snapshot = (path: string) => path.replace(/\d+\.\d+/g, (v) => String(Number(Number(v).toFixed(3))));
   assert.deepEqual([...drawing.in, ...drawing.out].map(({ path, slot }) => [snapshot(path), slot]), [
-    ["M0 4 H6 C48 4 52 42 100 42 V238 C52 238 48 276 6 276 H0 Z", 2],
-    ["M0 0 H6 C48 0 52 42 100 42 V189 C52 189 48 204 6 204 H0 Z", 1],
-    ["M0 208 H6 C48 208 52 189 100 189 V198.8 C52 198.8 48 221.6 6 221.6 H0 Z", null],
-    ["M0 225.6 H6 C48 225.6 52 198.8 100 198.8 V238 C52 238 48 280 6 280 H0 Z", null],
+    // (C74: the middle pool takes 84% of the height, from 8% to 92%)
+    ["M0 4 H6 C48 4 52 22.4 100 22.4 V257.6 C52 257.6 48 276 6 276 H0 Z", 2],
+    ["M0 0 H6 C48 0 52 22.4 100 22.4 V198.8 C52 198.8 48 204 6 204 H0 Z", 1],
+    ["M0 208 H6 C48 208 52 198.8 100 198.8 V210.56 C52 210.56 48 221.6 6 221.6 H0 Z", null],
+    ["M0 225.6 H6 C48 225.6 52 210.56 100 210.56 V257.6 C52 257.6 48 280 6 280 H0 Z", null],
   ]);
   for (let n = 1; n <= 12; n++) {
     const rows = Array.from({ length: n }, (_, i) => ({ category: `example${i}`, amount: 100 }));
