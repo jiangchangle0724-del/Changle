@@ -1708,10 +1708,17 @@ const applicationOf = (r: Row): Application => ({
   sentAt: num(r.a_sent_at),
 });
 
+// Same per-line rounding as lineAmount. A final already includes the fee. Leave
+// the checkout goods untouched in storage, including when a scale reads zero.
+const HOME_AMOUNT = `COALESCE(o.final, o.fee + (
+  SELECT SUM((l.price * COALESCE(l.actual, l.qty) + 500) / 1000)
+  FROM order_items l WHERE l.order_code = o.code
+))`;
+
 /** A shop's pulse, read (src/engine/pulse.ts): the window's orders that stand, its goods by orders, and goods with a limit on lists taking orders that are running low. */
 function pulseReads(db: D1Database, shopId: string, since: number, now: number): D1PreparedStatement[] {
   return [
-    db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.off, o.refunded, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(shopId, since),
+    db.prepare(`SELECT o.status, o.goods, o.fee, ${HOME_AMOUNT} AS amount, o.off, o.refunded, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000`).bind(shopId, since),
     db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(shopId, since),
     // (lowOf picks the ones running low)
     db.prepare(`SELECT i.name, i.variant, COALESCE(i.weight_unit, i.unit) AS unit, i.stock, i.sold, i.least, i.step FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.status = 'open' AND f.closes_at > ? AND ${OPENED} AND i.stock IS NOT NULL AND i.stock - i.sold <= ${LOW_STEPS} * i.step ORDER BY i.stock - i.sold LIMIT 50`).bind(shopId, now, now),
@@ -1720,7 +1727,7 @@ function pulseReads(db: D1Database, shopId: string, since: number, now: number):
 /** …and worked out. */
 function pulseFrom([orders, best, low]: D1Result<Row>[], now: number): Pulse {
   return pulseOf(
-    orders.results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), refunded: num(r.refunded), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
+    orders.results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.amount), off: num(r.off), refunded: num(r.refunded), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
     best.results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
     now,
     low.results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
@@ -1748,7 +1755,7 @@ export async function markSummary(db: D1Database, shopId: string, today: string)
   await db.prepare("UPDATE shops SET summary_day = ? WHERE id = ?").bind(today, shopId).run();
 }
 
-const myOfferOf = (r: Row): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), opensAt: numOrNull(r.opens_at), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total) });
+const myOfferOf = (r: Row): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), opensAt: numOrNull(r.opens_at), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total), unweighed: num(r.unweighed), orderable: num(r.orderable) === 1 });
 
 export async function shopsOf(db: D1Database, email: string, all: boolean, now: number): Promise<MyShop[]> {
   const shops = (
@@ -1768,7 +1775,12 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS orders,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status = 'new') AS fresh,
              (SELECT COUNT(*) FROM issues i WHERE i.offer_id = f.id AND i.closed_at IS NULL) AS issues,
-             (SELECT COALESCE(SUM(MAX(0, o.goods + o.fee - o.off - o.refunded)), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total
+             (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled' AND o.final IS NULL) AS unweighed,
+             (SELECT COALESCE(SUM(MAX(0, ${HOME_AMOUNT} - o.off - o.refunded)), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total,
+             (EXISTS (SELECT 1 FROM pickup_points p WHERE p.offer_id = f.id)
+               OR EXISTS (SELECT 1 FROM delivery_rules d WHERE d.offer_id = f.id))
+               AND EXISTS (SELECT 1 FROM items i WHERE i.offer_id = f.id AND i.price > 0
+                 AND (i.stock IS NULL OR i.stock - i.sold >= i.least)) AS orderable
            FROM offers f WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),

@@ -3150,7 +3150,7 @@ describe("who may do what", () => {
     expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live", listed: true });
     expect(shop.since).toBeGreaterThanOrEqual(before);
     expect(shop.since).toBeLessThanOrEqual(after);
-    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), opensAt: null, orders: 2, fresh: 2, issues: 0, total: 7600 + 1350 }]);
+    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), opensAt: null, orders: 2, fresh: 2, issues: 0, total: 7600 + 1350, unweighed: 0, orderable: true }]);
     const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
     expect(said(await post(`/my/shops/${at.slug}`, { ...mine.shop, listed: false }, { session: SESSION.leader }))).toBe("ok");
     expect((await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((s) => s.slug === at.slug)?.listed).toBe(false);
@@ -5899,5 +5899,72 @@ describe("T55 B01 · order line limit", () => {
     expect(said(await place(at, lines))).toBe("400 lines");
     expect(said(await place(at, [], { lines: "invalid" }))).toBe("400 bad");
     expect((await place(at, lines.slice(0, 60))).status).toBe(201);
+  });
+});
+
+describe("T63 01 merchant home dues", () => {
+  const session = SESSION.leader;
+  const home = async (at: Started) => (await get<MyHome>("/my", { session })).data.shops.find(shop => shop.slug === at.slug)!;
+
+  it("tracks the same order at checkout, on the scale and after a refund", async () => {
+    const at = await start({ items: [{ name: "云朵梨", unit: "lb", price: 1600 }] });
+    const { code } = (await place(at, [["云朵梨", 1500]])).data.order;
+    async function check(total: number, unweighed: number) {
+      const shop = await home(at);
+      expect(shop.pulse.days.at(-1)).toMatchObject({ sales: total, orders: 1 });
+      expect(shop.offers[0]).toMatchObject({ orders: 1, total, unweighed });
+      expect((await sheets(at)).summary).toMatchObject({ total, unweighed });
+    }
+    await check(2400, 1);
+    expect(said(await move(code, { do: "weigh", lines: [{ itemId: at.item("云朵梨"), actual: 1625 }] }))).toBe("ok");
+    await check(2600, 0);
+    expect(said(await move(code, { do: "paid", on: true }))).toBe("ok");
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    expect(said(await post(`/orders/${code}/issue`, { kind: "missing" }, { tail: "0134" }))).toBe("ok");
+    expect(said(await post(`/my/orders/${code}/issue`, { reply: "补差", refund: 200 }, { session }))).toBe("ok");
+    await check(2400, 0);
+  });
+
+  it("rounds partial weights per line, separates days and offers, ignores cancellations and floors each due", async () => {
+    const at = await start({ items: ["蓝梨", "粉梨"].map(name => ({ name, unit: "lb", price: 501 })) });
+    const { code } = (await place(at, [["蓝梨", 1000], ["粉梨", 1500]])).data.order;
+    expect(said(await move(code, { do: "weigh", lines: [{ itemId: at.item("蓝梨"), actual: 1500 }] }))).toBe("ok");
+    await env.DB.prepare("UPDATE orders SET fee=200, off=100, created_at=? WHERE code=?").bind(Date.now() - 2 * DAY, code).run();
+    const cancelled = (await place(at, [["粉梨", 1000]], { phone: "604-555-0155" })).data.order;
+    expect(said(await move(cancelled.code, { do: "cancel" }))).toBe("ok");
+    const second = await post<Made>(`/my/shops/${at.slug}/offers`, offerDoc(Date.now() + DAY), { session });
+    const id = second.data.id;
+    const other = await sheets({ ...at, id });
+    const buy = async (phone: string) => (await place({ ...at, id }, [], { phone, pickupId: other.points[0].id, lines: [{ itemId: other.items[0].id, qty: 1000 }] })).data.order;
+    const zero = await buy("604-555-0156");
+    await env.DB.prepare("UPDATE orders SET refunded=3900 WHERE code=?").bind(zero.code).run();
+    await buy("604-555-0157");
+    const shop = await home(at);
+    expect(shop.pulse.days.at(-3)).toMatchObject({ sales: 1604, orders: 1 });
+    expect(shop.pulse.days.at(-1)).toMatchObject({ sales: 3800, orders: 2 });
+    expect(shop.pulse.week.sales).toBe(5404);
+    expect(shop.offers.find(o => o.id === at.id)).toMatchObject({ total: 1604, orders: 1, unweighed: 1 });
+    expect(shop.offers.find(o => o.id === id)).toMatchObject({ total: 3800, orders: 2, unweighed: 0 });
+  });
+});
+
+describe("T63 02 sharing from the merchant home", () => {
+  it("includes availability without one request per offer", async () => {
+    const at = await start({ items: [{ name: "白梨", unit: "lb", price: 1600, stock: 1000 }] });
+    const ready = async () => (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find(s => s.slug === at.slug)!.offers[0];
+    expect(await ready()).toMatchObject({ orderable: true });
+    expect((await place(at, [["白梨", 1000]])).status).toBe(201);
+    expect(await ready()).toMatchObject({ orderable: false });
+  });
+
+  it("requires both a price and a fulfillment option before promoting a listing", async () => {
+    const at = await start({ rules: [] });
+    const listing = async () => (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find(s => s.slug === at.slug)!.offers[0];
+    expect(await listing()).toMatchObject({ orderable: true });
+    await env.DB.prepare("UPDATE items SET price=0 WHERE offer_id=?").bind(at.id).run();
+    expect(await listing()).toMatchObject({ orderable: false });
+    await env.DB.prepare("UPDATE items SET price=100 WHERE offer_id=?").bind(at.id).run();
+    await env.DB.prepare("DELETE FROM pickup_points WHERE offer_id=?").bind(at.id).run();
+    expect(await listing()).toMatchObject({ orderable: false });
   });
 });
