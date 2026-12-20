@@ -5,8 +5,8 @@
  * The free rule (Steve, 2026-12-12): every game and tool is free without limit; only AI features,
  * which cost money each time they run, are counted. Every account gets FREE_AI_A_DAY uses of them
  * a day (all AI features together; a new day starts at midnight in Vancouver), and a member or the
- * owner uses them without limit. 跟一单 shops are free as well (Steve, 2026-12-13). No AI feature
- * is out yet: until one is (AI_LIVE), nothing calls `use` and no page shows a count.
+ * owner uses them without limit. 跟一单 shops are free as well (Steve, 2026-12-13). The first AI
+ * feature, AI 出题 in 真心话大冒险, went live on 2026-12-20 when Steve put the key in Cloudflare.
  */
 export const COUNTED = ["ai"] as const;
 export type Counted = (typeof COUNTED)[number];
@@ -14,8 +14,8 @@ export const isCounted = (t: unknown): t is Counted => typeof t === "string" && 
 
 /** free AI uses a day for an account that isn't a member */
 export const FREE_AI_A_DAY = 3;
-/** true once an AI feature that counts is out; until then the member page and your page show no count */
-export const AI_LIVE = false;
+/** an AI feature that counts is out: the member page and your page show the free uses left today */
+export const AI_LIVE = true;
 /** lifetime memberships ever sold */
 export const LIFE_SLOTS = 5;
 /** Canadian dollars */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { arrival, knock, lead, shotAt } from "../src/client/ui/rideCam";
-import { timesFor, type Leg } from "../src/client/ui/ridePlan";
+import { BEAT, timesFor, type Leg } from "../src/client/ui/ridePlan";
 
 const leg = (from: number, to: number, by: Leg["by"] = "dice", cut = false): Leg => ({
   from, to, steps: Math.abs(to - from), dir: to < from ? -1 : 1, salary: 0, by, cut,
@@ -58,6 +58,9 @@ test("the stamp knocks the picture down once and back in 160 ms", () => {
   }
   assert.equal(shotAt(p, p.t.land + 80, 6, turnMs, false).down, 3);
   assert.equal(shotAt(p, p.t.land + 80, 6, turnMs, true).down, 1.5);
+  // (its deepest is the moment the stamp touches the page: the thump and the buzz are booked for it too)
+  assert.equal(BEAT.touch, 80);
+  assert.ok(BEAT.touch + 120 < BEAT.stamp, "down, held 120 ms, and time left to lift");
 });
 
 test("the table stays within 60 degrees a second even when the camera needs to pan ahead", () => {

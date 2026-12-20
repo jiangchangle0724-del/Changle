@@ -322,7 +322,7 @@ export function PhotoPicks({
   photos: readonly string[];
   max: number;
   sending: boolean;
-  send: (large: Blob, small: Blob) => Promise<{ id: string }>;
+  send: (large: Blob, small: Blob, medium: Blob) => Promise<{ id: string }>;
   onPhotos: (change: (had: string[]) => string[]) => void;
   onSending: (on: boolean) => void;
   onProblem: (text: string | null) => void;
@@ -333,8 +333,8 @@ export function PhotoPicks({
     onProblem(null);
     try {
       const { readyPhoto } = await import("./photos");
-      const { large, small } = await readyPhoto(file);
-      const { id } = await send(large, small);
+      const { large, medium, small } = await readyPhoto(file);
+      const { id } = await send(large, small, medium);
       onPhotos((had) => [...had.filter((one) => one !== id), id].slice(0, max));
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
@@ -443,7 +443,7 @@ export function ReviewPanel({ page, code, tail, asked = false, onPage }: { page:
         <textarea name="words" rows={3} maxLength={REVIEW_WORDS_MAX} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
       </label>
       {/* up to three pictures, sent as each is picked */}
-      <PhotoPicks photos={photos} max={REVIEW_PHOTOS_MAX} sending={sending} send={(large, small) => uploadReviewPhoto(code, tail, large, small)} onPhotos={setPhotos} onSending={setSending} onProblem={setProblem} />
+      <PhotoPicks photos={photos} max={REVIEW_PHOTOS_MAX} sending={sending} send={(large, small, medium) => uploadReviewPhoto(code, tail, large, small, medium)} onPhotos={setPhotos} onSending={setSending} onProblem={setProblem} />
       {problem && (
         <p class="problem" role="alert">
           {problem}

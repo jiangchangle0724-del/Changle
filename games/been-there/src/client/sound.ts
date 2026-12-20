@@ -523,10 +523,10 @@ export const sfx = {
     burst(0.05, { type: "lowpass", freq: 900, vol: 0.25 });
     tone(150, 0.08, { vol: 0.16 });
   },
-  /** A rubber stamp on a passport page. */
-  stamp: () => {
-    tone(110, 0.12, { vol: 0.22, slide: 70 });
-    burst(0.07, { freq: 900, q: 0.7, vol: 0.18, at: 0.01 });
+  /** A rubber stamp on a passport page, `at` seconds from now (the moment it touches the page). */
+  stamp: (at = 0) => {
+    tone(110, 0.12, { vol: 0.22, slide: 70, at });
+    burst(0.07, { freq: 900, q: 0.7, vol: 0.18, at: at + 0.01 });
   },
   /** A ship's horn: time's up, or a party forfeit. */
   alert: () => {

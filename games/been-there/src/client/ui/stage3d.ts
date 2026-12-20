@@ -129,6 +129,11 @@ export function notePays(list: Omit<PayNow, "at">[], at: number): void {
  * as a card is drawn, not watched. */
 export const realCards = (): boolean => !!stage.room?.walls;
 
+/** Whether money crosses the board as coins on this screen now (the 3D layer is up: world3d/coins.ts
+ * plays every payment noted in `stage.pays`): the big screen's banknotes, which fly the same way from
+ * token to token, then stay away (ui/Moments.tsx). Read as a payment comes in, not watched. */
+export const realCoins = (): boolean => stage.room !== null;
+
 /** Whether throws are thrown with real dice on this screen now (the 3D layer is drawing its room):
  * the drawn pairs then stay away (ui/Moments.tsx). Read as a throw comes in, not watched. */
 export const realDice = (): boolean => stage.room !== null;

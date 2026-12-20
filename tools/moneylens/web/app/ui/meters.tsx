@@ -181,3 +181,20 @@ export function Ring({ share, tone, label }: { share: number; tone: string; labe
     </svg>
   );
 }
+
+/** C74: a small picture for an empty budgets or goals card, drawn with the meters' own bars and ring. */
+export function EmptyArt({ kind }: { kind: "budgets" | "goals" }) {
+  return kind === "budgets"
+    ? <svg class="empty-art" viewBox="0 0 120 44" aria-hidden="true" focusable="false">
+      {[[0, 74], [16, 46], [32, 92]].map(([y, w]) => <g key={y}>
+        <rect class="empty-track" x={0} y={y! + 2} width={120} height={8} rx={4} />
+        <rect class="empty-fill" x={0} y={y! + 2} width={w} height={8} rx={4} />
+      </g>)}
+    </svg>
+    : <svg class="empty-art" viewBox="0 0 120 44" aria-hidden="true" focusable="false">
+      <circle class="empty-ring" cx={22} cy={22} r={17} />
+      <circle class="empty-ring is-done" cx={22} cy={22} r={17} pathLength={100} stroke-dasharray="64 36" transform="rotate(-90 22 22)" />
+      <rect class="empty-track" x={52} y={12} width={68} height={7} rx={3.5} />
+      <rect class="empty-track" x={52} y={26} width={44} height={7} rx={3.5} />
+    </svg>;
+}

@@ -1,9 +1,10 @@
+import type { ComponentChildren } from "preact";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../first-words";
 
 /** Just one history step, with no numbers or names from the book. Going back
  * closes the sheet in place, without re-entering the screen or losing a draft. */
-export function Info({ topic, title, children }: { topic: string; title: string; children: string }) {
+export function Info({ topic, title, children }: { topic: string; title: string; children: ComponentChildren }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -69,7 +70,8 @@ export function Info({ topic, title, children }: { topic: string; title: string;
       onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div class="panel">
         <strong id={id + "-title"} class="sub">{title}</strong>
-        <p id={id + "-words"}>{children}</p>
+        {/* (words, or a few lines of figures: C77's breakdown) */}
+        {typeof children === "string" ? <p id={id + "-words"}>{children}</p> : <div id={id + "-words"} class="info-body">{children}</div>}
         <button type="button" class="btn btn-block btn-quiet" onClick={close}>{t("infoClose")}</button>
       </div>
     </dialog>}

@@ -1,4 +1,5 @@
 // One deck per currency: the total, then each account. The stack below still fans out to open an account's ledger.
+import type { ComponentChildren } from "preact";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { overviewData, paceOf, type Share } from "../../../src/app/overview";
 import { summarize } from "../../../src/core/analytics";
@@ -6,7 +7,7 @@ import { addDays, addMonths, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../first-words";
 import { categoryClass, monthText } from "./charts";
-import { amountText, kindText, dateText, moneyText, IconBack, SyncLine, type Sync } from "./common";
+import { amountText, kindText, dateText, moneyText, IconBack, SyncLine, todayHere, type Sync } from "./common";
 import { standalone } from "./install";
 import { isDemo, roomRemote } from "./room";
 import { moveTo } from "./move";
@@ -14,6 +15,9 @@ import { gestures, loadGestures } from "./motion";
 import { Figure } from "./figure";
 import { dayText, milliseconds } from "./meters";
 import { byThen, differenceText, MonthLine } from "./pace";
+import { Info } from "./Info";
+import { MerchantName } from "./MerchantName";
+import type { Left } from "../../../src/app/left";
 import type { AccountKind, Txn } from "../../../src/core/model";
 
 /**
@@ -49,30 +53,23 @@ const CARD_COLOURS = 6;
 /** The cards that move one by one when the stack fans out (styles.css names that many). */
 const NAMED = 8;
 
-/** Where the month's categories shine on the front card, the largest first: round its right side, clear of the figure. */
-const SPOTS: readonly (readonly [number, number])[] = [[94, 12], [68, -2], [104, 58], [82, 36]];
-
 /**
- * The front card's light: the month's largest categories, each a soft glow in its own ink, as large as its share, so
- * that the card takes the colour of where the money went. With nothing sorted yet, a plain cool light.
+ * The card's own light (C74): its periwinkle glow, and the month's largest category, faint, beside it. One soft hue
+ * and a hint of another, where there used to be a spot for each of the four largest.
  */
 export function Light({ shares }: { shares: Share[] }) {
   const id = useId();
-  const lit = shares.filter((s) => s.amount > 0 && s.category !== null).slice(0, SPOTS.length);
-  const whole = lit.reduce((sum, s) => sum + s.amount, 0);
+  const top = shares.filter((s) => s.amount > 0 && s.category !== null).sort((a, b) => b.amount - a.amount)[0];
   return (
     <svg class="wallet-light" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
         <filter id={id} x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="11" />
+          <feGaussianBlur stdDeviation="14" />
         </filter>
       </defs>
       <g filter={`url(#${id})`}>
-        {lit.length === 0 ? (
-          <circle class="wallet-light-plain" cx={88} cy={86} r={40} />
-        ) : (
-          lit.map((s, i) => <circle key={s.category} class={categoryClass(s.category)} cx={SPOTS[i]![0]} cy={SPOTS[i]![1]} r={10 + 38 * Math.sqrt(s.amount / whole)} />)
-        )}
+        <circle class="wallet-light-plain" cx={92} cy={6} r={42} />
+        {top && <circle class={`wallet-light-top ${categoryClass(top.category)}`} cx={108} cy={70} r={26} />}
       </g>
     </svg>
   );
@@ -90,7 +87,39 @@ function Way({ ahead }: { ahead: number }) {
 
 type Labels = { month: string; many: boolean; categoryText: (id: string | null) => string };
 
-function Front({ card, month, many, accounts, categoryText, active, name }: Labels & { card: MonthCard; accounts: number; active: boolean; name?: string }) {
+/**
+ * C77: how much is left to spend this month, on the first face, and behind its ⓘ every part of it, to check. With the
+ * lines stopping before today, the day it is worked out to instead of an amount a day.
+ */
+function LeftLine({ left, today }: { left: Left; today: Day }) {
+  const money = (n: number): string => amountText(n, left.currency);
+  const over = left.left < 0;
+  const row = (key: string, term: ComponentChildren, amount: number, total = false) =>
+    <div key={key} class={total ? "is-total" : undefined}><dt>{term}</dt><dd>{amount > 0 && !total ? "+" : ""}{amount < 0 ? "−" : ""}{money(Math.abs(amount))}</dd></div>;
+  return (
+    <div class={`wallet-left${over ? " is-over" : ""}`}>
+      <p class="wallet-left-words">
+        <span>{t(over ? "leftOver" : "leftLabel")}</span>
+        <strong>{money(Math.abs(left.left))}</strong>
+        <small>{left.perDay !== null ? (over ? "" : t("leftPerDay", { amount: money(left.perDay) })) : t("leftThrough", { day: dayText(left.through, today) })}</small>
+      </p>
+      <Info topic={`left-${left.currency}`} title={t("leftHow")}>
+        <dl class="overview-totals left-sum">
+          {row("earned", t("leftEarned"), left.earned)}
+          {left.expected.map((d, i) => row(`in-${i}`, <>{t("leftIn")} · {dayText(d.day, today)} · <MerchantName name={d.name} /></>, d.amount))}
+          {row("spent", t("leftSpent"), -left.spent)}
+          {left.bills.map((d, i) => row(`bill-${i}`, <>{t("leftBill")} · {dayText(d.day, today)} · <MerchantName name={d.name} /></>, -d.amount))}
+          {left.goals.map((g) => row(`goal-${g.id}`, <>{t("leftGoal")} · {g.name}</>, -g.amount))}
+          {row("left", t(over ? "leftOver" : "leftLabel"), left.left, true)}
+        </dl>
+        <p>{left.perDay !== null && !over ? t("leftDays", { amount: money(left.perDay), n: left.daysLeft }) : t("leftHowThrough", { day: dayText(left.through, today) })}</p>
+        <p class="hint">{t("leftHowFound")}</p>
+      </Info>
+    </div>
+  );
+}
+
+function Front({ card, month, many, accounts, categoryText, active, name, left: spendable }: Labels & { card: MonthCard; accounts: number; active: boolean; name?: string; left?: Left }) {
   // the day the line has been run to (an index into `current`), or none: today
   const [at, setAt] = useState<number | null>(null);
   const drawn = card.shares.filter((s) => s.amount > 0);
@@ -124,6 +153,7 @@ function Front({ card, month, many, accounts, categoryText, active, name }: Labe
           <span>{differenceText(ahead, card.currency)}</span>
         </p>
       )}
+      {spendable && <LeftLine left={spendable} today={todayHere()} />}
       {last >= 0 && <MonthLine current={card.current} previous={card.previous} month={month} currency={card.currency} at={at} onAt={setAt} />}
       {last >= 0 && card.previous.length > 0 && (
         <p class="month-line-key">
@@ -157,7 +187,7 @@ function Front({ card, month, many, accounts, categoryText, active, name }: Labe
 
 type Drag = { down: PointerEvent; last?: PointerEvent; swipe?: ReturnType<typeof import("./gestures").swipe> };
 
-function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accounts: AccountCard[] }) {
+function Deck({ total, accounts, left, ...labels }: Labels & { total: MonthCard; accounts: AccountCard[]; left?: Left }) {
   const rail = useRef<HTMLDivElement>(null);
   const dots = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
@@ -225,7 +255,7 @@ function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accou
   return <>
     <div class="wallet-rail" ref={rail}
       onPointerDown={(event) => {
-        if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest(".month-line")) return;
+        if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest(".month-line, .wallet-left")) return;
         const node = event.currentTarget;
         cancelAnimationFrame(frame.current);
         frame.current = 0;
@@ -242,7 +272,7 @@ function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accou
       }}
       onPointerMove={follow} onPointerUp={follow} onPointerCancel={follow} onLostPointerCapture={follow}
     >
-      {cards.map((card, i) => <Front key={accounts[i - 1]?.id ?? "total"} {...labels} card={card} name={accounts[i - 1]?.name} active={i === index} accounts={accounts.length} />)}
+      {cards.map((card, i) => <Front key={accounts[i - 1]?.id ?? "total"} {...labels} card={card} name={accounts[i - 1]?.name} active={i === index} accounts={accounts.length} left={i === 0 ? left : undefined} />)}
     </div>
     {accounts.length > 0 && <div class="wallet-controls" role="group" aria-label={t("chartPace", { currency: total.currency })}>
       <button type="button" aria-label={t("walletPrev")} disabled={!index} onClick={() => go(index - 1)}><IconBack /></button>
@@ -259,7 +289,7 @@ function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accou
  * `fanned` and `fan`: whether the stack is fanned out, held by the home, which sets the rest of itself aside meanwhile
  * (Dashboard.tsx). Fanned out, it folds again on Escape or a press anywhere outside it.
  */
-export function Wallet({ month, cards, accounts, ledger, categoryText, fanned, fan }: { month: string; cards: MonthCard[]; accounts: AccountCard[]; ledger: (account: string, card: Lifted) => void; categoryText: (id: string | null) => string; fanned: boolean; fan: (open: boolean) => void }) {
+export function Wallet({ month, cards, accounts, ledger, categoryText, fanned, fan, lefts = [] }: { month: string; cards: MonthCard[]; accounts: AccountCard[]; ledger: (account: string, card: Lifted) => void; categoryText: (id: string | null) => string; fanned: boolean; fan: (open: boolean) => void; lefts?: Left[] }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!fanned) return;
@@ -283,7 +313,7 @@ export function Wallet({ month, cards, accounts, ledger, categoryText, fanned, f
   return (
     <section class="wallet" ref={ref} data-open={open ? "" : undefined} aria-label={t("dashMonth")}>
       {cards.map((card) => (
-        <Deck key={card.currency} total={card} month={month} many={many} accounts={accounts.filter((a) => a.currency === card.currency)} categoryText={categoryText} />
+        <Deck key={card.currency} total={card} month={month} many={many} accounts={accounts.filter((a) => a.currency === card.currency)} categoryText={categoryText} left={lefts.find((l) => l.currency === card.currency)} />
       ))}
       {accounts.length > 0 && (
         <>

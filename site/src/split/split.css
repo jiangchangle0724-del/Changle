@@ -736,16 +736,19 @@
 .split-standing .split-figure.is-wide {
   font-size: var(--text-md);
 }
+/* (and in 结清, a transfer still to come to you, or still yours to pay: Steve, 2026-12-20) */
 .split-standing .split-figure.is-owed,
 .split-ledger-text .split-ledger-standing.is-owed,
 .split-row-part.is-owed,
-.split-row-amount.is-owed {
+.split-row-amount.is-owed,
+.split-step .split-figure.is-owed {
   color: var(--color-success);
 }
 .split-standing .split-figure.is-owing,
 .split-ledger-text .split-ledger-standing.is-owing,
 .split-row-part.is-owing,
-.split-row-amount.is-owing {
+.split-row-amount.is-owing,
+.split-step .split-figure.is-owing {
   color: var(--gel-coral);
 }
 /* (where one stands is the colour; the word over it stays quiet) */

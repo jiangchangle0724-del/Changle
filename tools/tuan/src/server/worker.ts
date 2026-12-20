@@ -121,7 +121,7 @@ import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
 import { contactHint, type AiItem, type AiXhs } from "../api";
-import { copiesOf, photoId, photoKey, issuePhotoKey, serveIssuePhoto, servePhoto } from "./photos";
+import { copiesOf, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
@@ -132,7 +132,7 @@ import {
   before,
   cancelOrder,
   decideApplication,
-  hasPhoto, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
+  hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, pickupAvailability,
   insertApplication,
   insertOffer, readMeals, readPacks,
@@ -296,6 +296,8 @@ const APPLICATIONS_LISTED = 30;
 /** New pictures one shop may send in a day, and the whole tool (two KV writes each: the free plan has 1,000 a day for the account). */
 const PHOTOS_PER_SHOP = 150;
 const PHOTOS_PER_DAY = 300;
+/** 补上: pictures the owner's phone is given at a time to make a medium copy of. */
+const MEDIUM_BATCH = 50;
 const PHOTOS_ALL = "photo:all";
 
 declare global {
@@ -1159,9 +1161,10 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number, fo
   if (!(await hasPhoto(db, id))) {
     await env.PHOTOS.put(photoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
     await env.PHOTOS.put(photoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
-    await keepPhoto(db, id, found.book.shop.id, copies.large.length + copies.small.length, now);
+    if (copies.medium) await env.PHOTOS.put(photoKey(id, "m"), copies.medium.bytes, { metadata: { type: copies.medium.type } });
+    await keepPhoto(db, id, found.book.shop.id, copies.large.length + copies.small.length + (copies.medium?.bytes.length ?? 0), now, !!copies.medium);
     await bump(db, PHOTOS_ALL, now);
-  }
+  } else if (copies.medium) await keepMedium(env, id, copies.medium);
   await noteReviewPhoto(db, found.order.code, id, now);
   return json({ id } satisfies Made, 201);
 }
@@ -2118,7 +2121,14 @@ async function writeItem(req: Request, env: Env, who: Who, slug: string, now: nu
   }
 }
 
-/** A merchant sends a picture of their goods: the two copies their phone made, kept once by the large one's name. */
+/** A medium copy (T61) for a picture kept without one: the bytes in KV, then the picture marked. */
+async function keepMedium(env: Env, id: string, medium: { bytes: Uint8Array; type: PhotoType }): Promise<void> {
+  if ((await photoMedium(env.DB, id)) !== false) return;
+  await env.PHOTOS.put(photoKey(id, "m"), medium.bytes, { metadata: { type: medium.type } });
+  await noteMedium(env.DB, id, medium.bytes.length);
+}
+
+/** A merchant sends a picture of their goods: the copies their phone made, kept once by the large one's name. */
 async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
   const shop = await shopBySlug(db, slug);
@@ -2128,12 +2138,17 @@ async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: nu
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
   const id = await photoId(copies.large);
-  if (await hasPhoto(db, id)) return json({ id } satisfies Made);
+  if (await hasPhoto(db, id)) {
+    // (sent before without a medium copy: this one brings it)
+    if (copies.medium) await keepMedium(env, id, copies.medium);
+    return json({ id } satisfies Made);
+  }
   const gate = `photo:${shop.id}`;
   if ((await used(db, gate, now)) >= PHOTOS_PER_SHOP || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
   await env.PHOTOS.put(photoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
   await env.PHOTOS.put(photoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
-  await keepPhoto(db, id, shop.id, copies.large.length + copies.small.length, now);
+  if (copies.medium) await env.PHOTOS.put(photoKey(id, "m"), copies.medium.bytes, { metadata: { type: copies.medium.type } });
+  await keepPhoto(db, id, shop.id, copies.large.length + copies.small.length + (copies.medium?.bytes.length ?? 0), now, !!copies.medium);
   await bump(db, gate, now);
   await bump(db, PHOTOS_ALL, now);
   return json({ id } satisfies Made, 201);
@@ -2195,7 +2210,7 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
  */
-async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string; image?: string }, found?: { canonical: string; data: Record<string, unknown> }, boot?: { path: string; data: unknown }): Promise<Response> {
+async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string; image?: string }, found?: { canonical: string; data: Record<string, unknown> }, boot?: { path: string; data: unknown }, first?: string | null): Promise<Response> {
   const merchant = url.pathname === `${BASE}/my` || url.pathname.startsWith(`${BASE}/my/`);
   const file = await env.ASSETS.fetch(new URL(merchant ? `${BASE}/merchant` : `${BASE}/`, url));
   if (!file.ok) return plain("not found", 404);
@@ -2204,7 +2219,10 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   if (listed) headers.delete("x-robots-tag");
   const res = new Response(file.body, { status, headers });
   // what the page shows, as data it reads before it draws (written as text: "<" can't end the script it's in)
-  const booted = boot ? `<script id="boot" type="application/json">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>` : "";
+  // (T61: the first picture the page shows, asked for as the page arrives rather than once its script has run; an
+  // address of our own, made here from a picture's name)
+  const early = first ? `<link rel="preload" as="image" href="${first}" fetchpriority="high" />` : "";
+  const booted = (boot ? `<script id="boot" type="application/json">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>` : "") + early;
   if (!title) return booted ? new HTMLRewriter().on("head", { element: (el) => void el.append(booted, { html: true }) }).transform(res) : res;
   const named = `${title} · 温村好物 Van Finds`;
   // A merchant wrote it: it goes in as text, never as markup. (Inside an attribute the rewriter
@@ -2230,6 +2248,15 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
     .on('meta[name="description"]', { element: (el) => void (found && card?.line && el.setAttribute("content", attribute(card.line))) })
     .on("head", { element: (el) => void (head && el.append(head, { html: true })) })
     .transform(res);
+}
+
+/** The first picture home shows (T61), as its page asks for it: the first of 限时特价 on now with a picture, else (with
+ * none on) the first of its goods with one; their small squares. (A phone that remembers what it likes may put 为你推荐
+ * first: then this one is a small square asked for early, no more.) */
+function homeFirst(data: HomePage, now: number): string | null {
+  const on = data.sales.filter((good) => good.sale && good.sale.from <= now && now < good.sale.until);
+  const good = on.length ? on.find((one) => one.photo) : data.goods.find((one) => one.photo);
+  return good?.photo && PHOTO_RE.test(good.photo) ? `${BASE}/img/${good.photo}/s` : null;
 }
 
 /** A shop as search engines read it (schema.org): what kind of place, its name, line, address, picture, and how to reach it where it says. */
@@ -2302,11 +2329,13 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   // home is at /tuan/; /tuan, and the preview it was until it went on the site's Tools tab, lead there
   if ((n === 0 && url.pathname === BASE) || (n === 1 && a === "preview")) return Response.redirect(new URL(`${BASE}/`, url).toString(), 301);
   if (n === 0) {
+    let home: HomePage | null = null;
     const boot = await bootOf(async () => {
       await ensureSchema(env.DB);
-      return { path: "/home", data: await homeData(env.DB, Date.now()) };
+      home = await homeData(env.DB, Date.now());
+      return { path: "/home", data: home };
     }, "/");
-    return shell(env, url, null, 200, true, undefined, undefined, boot);
+    return shell(env, url, null, 200, true, undefined, undefined, boot, home ? homeFirst(home, Date.now()) : null);
   }
   if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
   // 开店: for whoever might open a shop, so search engines may list it, and a link to it shows its picture
@@ -2349,7 +2378,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       const data = await shopData(env.DB, shop.slug, Date.now());
       return data && { path: `/shops/${shop.slug}`, data };
     }, "/s/:slug");
-    return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found, boot);
+    // (its cover, the first thing its page shows, is asked for as the page arrives: the medium copy its page asks for)
+    return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found, boot, shop.look.cover && PHOTO_RE.test(shop.look.cover) ? `${BASE}/img/${shop.look.cover}/m` : null);
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
     let head: Awaited<ReturnType<typeof offerHead>>;
@@ -2464,6 +2494,30 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (get && c === "issue" && d === "photos" && (n === 5 || (n === 6 && parts[5] === "s"))) return issuePicture(req, env, ctx, b, parts[4], n === 6, now);
     if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
+  }
+  // 中等尺寸图片 (T61): the pictures from before it still without a medium copy, and the owner's phone sending each one
+  if (n === 3 && a === "owner" && b === "photos" && parts[2] === "medium" && get) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    return json(await photosWithoutMedium(db, MEDIUM_BATCH));
+  }
+  if (n === 4 && a === "owner" && b === "photos" && parts[3] === "medium" && post) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    const id = parts[2];
+    if (!PHOTO_RE.test(id)) return refuse("notfound");
+    const has = await photoMedium(db, id);
+    if (has === null) return refuse("notfound");
+    if (has) return json({ id } satisfies Made);
+    const large = await env.PHOTOS.get(photoKey(id, false), "arrayBuffer");
+    if (!large) return refuse("notfound");
+    const bytes = await readCapped(req, MEDIUM_MAX);
+    const type = mediumFits(bytes, large.byteLength);
+    if (!bytes || !type) return refuse("photo");
+    await keepMedium(env, id, { bytes, type });
+    return json({ id } satisfies Made, 201);
   }
   if (n === 2 && a === "owner" && b === "tasks" && get) {
     const who = await signedIn(req, env, ctx, now);
@@ -2586,11 +2640,11 @@ export default {
     const url = new URL(req.url);
     if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return plain("not found", 404);
     const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
-    // a picture of the goods: /tuan/img/<id>, or /tuan/img/<id>/s for the small one
+    // a picture of the goods: /tuan/img/<id>, /tuan/img/<id>/m for the medium one (cards and tiles), /tuan/img/<id>/s for the small one
     if (parts[0] === "img") {
-      const [, id, small] = parts;
-      if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && small !== "s")) return plain("not found", 404);
-      return servePhoto(req, env, ctx, id, small === "s");
+      const [, id, size] = parts;
+      if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && size !== "s" && size !== "m")) return plain("not found", 404);
+      return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
     }
     if (url.pathname === `${BASE}/api/e` && req.method === "POST") {
       await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));

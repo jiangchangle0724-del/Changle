@@ -20,9 +20,10 @@ import { reminderOf } from "../../../src/app/exports";
 import { unsorted } from "../../../src/app/unsorted";
 import { reviewDue } from "../../../src/app/reviewDue";
 import { statementsDue } from "../../../src/app/statements";
+import { isLeft, leftToSpend } from "../../../src/app/left";
 import { Bars, Spend, monthName } from "./charts";
 import { accountMonth, PullSync, Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
-import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent, useSpendBars } from "./meters";
+import { BudgetMeter, budgetBrief, EmptyArt, GoalMeter, goalWords, dayText, percent, useSpendBars } from "./meters";
 import { Rhythm } from "./pace";
 import { WorthCard } from "./Worth";
 import { Info } from "./Info";
@@ -135,9 +136,11 @@ export function AskEntry({ store, vault, spent, inert }: {
   </>;
 }
 
-export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: {
+export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar }: {
   store: Store | null; vault: OpenVault; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
+  /** C77: the month's calendar of pay and bills */
+  calendar?: () => void;
 }) {
   useLang();
   // the first time the home is drawn since the page was opened, the wallet comes together; then that is taken away
@@ -201,6 +204,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   // (C55: what the recurring charges point to in the next 7 days, today included: describing, never advising)
   const coming = data ? findRecurring(data.charges, today).filter((r) => r.active && r.next >= today && r.next <= addDays(today, 7))
     .sort((a, b) => (a.next < b.next ? -1 : a.next > b.next ? 1 : b.typical - a.typical)) : [];
+  // (C77) how much is left to spend this month, in each currency where it can be worked out
+  const lefts = store && data ? leftToSpend(store, today, data).filter(isLeft) : [];
   const own = new Set(store ? bookOf(store).aliases.map((a) => a.name) : []);
   // the lines nothing has filed yet: a way into the quick sort (Sort.tsx)
   const unfiled = store && sort ? unsorted(store).length : 0;
@@ -261,13 +266,14 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
       {!isDemo() && <a class="link-btn dashboard-demo" href="/demo">{t("dashSeeDemo")}</a>}
     </div>}
     <div class="dash-main">
-      {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} />}
+      {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} lefts={lefts} />}
       {statementsReady && statementCard}
       {store && spent && <AskEntry store={store} vault={vault} spent={spent} inert={fanned} />}
       {store && <WorthCard store={store} today={today} open={worth} inert={fanned} />}
-      {coming.length > 0 && <section class="panel dashboard-coming" aria-labelledby="dash-coming" inert={fanned}>
+      {(coming.length > 0 || (calendar && lefts.length > 0)) && <section class="panel dashboard-coming" aria-labelledby="dash-coming" inert={fanned}>
         <h2 class="sub" id="dash-coming">{t("dashComing")}</h2>
-        <ul class="list">{coming.map((r) => {
+        {coming.length === 0 && <p class="hint">{t("dashComingNone")}</p>}
+        {coming.length > 0 && <ul class="list">{coming.map((r) => {
           const words = <span class="overview-share-words merchant-words"><span><MerchantName name={r.merchant} own={own} /></span><span>{r.varies ? t("overviewAbout", { amount: amountText(r.typical, r.currency) }) : amountText(r.typical, r.currency)} · {dayText(r.next, today)}</span></span>;
           return <li class="overview-share" key={`${r.currency}-${r.merchant}-${r.next}`}>
             {spent ? <button type="button" class="share-pick income-pick" aria-describedby="dash-coming-open" onClick={() => spent({ merchant: r.merchant, currency: r.currency })}>
@@ -275,8 +281,9 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
               <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
             </button> : words}
           </li>;
-        })}</ul>
-        {spent && <span class="sr-only" id="dash-coming-open">{t("recurringOpenHint")}</span>}
+        })}</ul>}
+        {spent && coming.length > 0 && <span class="sr-only" id="dash-coming-open">{t("recurringOpenHint")}</span>}
+        {calendar && <button type="button" class="btn btn-quiet" onClick={calendar}>{t("dashCalendar")}</button>}
       </section>}
       {!statementsReady && statementCard}
       {due && review && <WayIn sign={MARK.month} said={t("reviewPrompt", { month: monthName(due) })} why={t("reviewPromptWhy")} go={() => review(due)} inert={fanned} />}
@@ -305,7 +312,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
           {progress.length > 0 && <Info topic="budget-bars" title={t("budgetsTitle")}>{t("budgetsTick")}</Info>}
         </div>
-        {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
+        {/* (C74: none yet, a small picture, what they are for, and the one next step) */}
+        {progress.length === 0 ? <div class="empty-small"><EmptyArt kind="budgets" /><p class="hint">{t("budgetsEmptyWhy")}</p></div> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
           const amount = (n: number): string => amountText(n, p.currency);
           return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
             <Swatch category={p.category} />
@@ -316,11 +324,11 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           </li>;
         })}</ul>}
         {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
-        <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
+        <button type="button" class={progress.length ? "btn btn-quiet" : "btn btn-primary"} onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
       </section>}
       {lines.length > 0 && goalHeld.length > 0 && <section class="panel dashboard-goals" aria-labelledby="dashboard-goals">
         <h2 class="sub" id="dashboard-goals">{t("goalsTitle")}</h2>
-        {goalRows.length === 0 ? <p class="hint">{t("goalsEmpty")}</p> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
+        {goalRows.length === 0 ? <div class="empty-small"><EmptyArt kind="goals" /><p class="hint">{t("goalsEmptyWhy")}</p></div> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
           const amount = (n: number): string => amountText(n, p.currency);
           return <li class={"goal-progress-row goal-" + p.state} key={goal.id}>
             <p class="goal-progress-name">{goal.name}</p>
@@ -331,7 +339,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
             <p class="hint">{goalWords(p, today)}</p>
           </li>;
         })}</ul>}
-        <button type="button" class="btn btn-quiet" onClick={goals}>{t(goalRows.length ? "goalsChange" : "goalsSet")}</button>
+        <button type="button" class={goalRows.length ? "btn btn-quiet" : "btn btn-primary"} onClick={goals}>{t(goalRows.length ? "goalsChange" : "goalsSet")}</button>
       </section>}
       {currencies.map((currency) => {
         const rows: Flow[] = Object.entries(history).map(([month, values]) => ({ month, income: values[currency]?.income ?? 0, spending: values[currency]?.spending ?? 0, net: values[currency]?.net ?? 0 }));

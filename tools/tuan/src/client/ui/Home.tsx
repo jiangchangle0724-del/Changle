@@ -24,6 +24,7 @@ import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 import { keptShopToo } from "./push";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
+import { seen, whenNear } from "../pictures";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -139,6 +140,8 @@ export function Home({ search }: { search: URLSearchParams }) {
     void keptShopToo(shop.slug, on);
   };
   const hero = useRef<HTMLElement>(null);
+  // (03, T61: something typed, the title and its words step aside for what's found; not while a Chinese word is still being put together)
+  const [composing, setComposing] = useState(false);
   /** Searching from further down: back up to where what's found begins, under the search. */
   const toFound = () => {
     const top = (hero.current?.getBoundingClientRect().bottom ?? 0) + scrollY;
@@ -259,6 +262,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     (good) => `${good.offerId}\n${good.name}`,
   );
   const matches = shops.length + offers.length + finds.length;
+  // (T61: the first row of pictures home shows is asked for at once and first; the rest as the browser gets near them)
+  const lead = !q && deals.length ? "sales" : !q && liked.length ? "picks" : "goods";
+  const first = (row: typeof lead, at: number) => row === lead && at < 3;
   const extra = useMemo(() => {
     if (key || !also?.terms.length || found?.q !== q) return [];
     const shown = new Set(goods.map(good => `${good.offerId}:${good.id}`));
@@ -292,9 +298,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     // (a tap on what was found keeps the search on this phone)
     <div class="page page-home page-tabs" onClick={(event) => q && event.target instanceof Element && event.target.closest(".goods a, .stores a, .deck a") && remember()}>
       <TopBar />
-      <section class="hero home-hero" ref={hero}>
-        <h1>{t("homeTitle")}</h1>
-        <p>{t("homeLine")}</p>
+      <section class={q && !composing ? "hero home-hero home-hero-away" : "hero home-hero"} ref={hero}>
+        <h1 class={q && !composing ? "hidden-words" : undefined}>{t("homeTitle")}</h1>
+        {!(q && !composing) && <p>{t("homeLine")}</p>}
       </section>
 
       {!bare && (
@@ -315,6 +321,8 @@ export function Home({ search }: { search: URLSearchParams }) {
               }}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
               // (the keyboard's search key puts the keyboard away: what's found is already there, and the phone keeps the search)
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
@@ -409,8 +417,8 @@ export function Home({ search }: { search: URLSearchParams }) {
             <SaleClock until={nextEnd} onEnd={() => setEnded((n) => n + 1)} />
           </div>
           <ul data-scroll-row="sales" class={deals.length > 2 ? "goods goods-row" : "goods"}>
-            {deals.map(({ good, options }) => (
-              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+            {deals.map(({ good, options }, at) => (
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} first={first("sales", at)} />
             ))}
           </ul>
         </section>
@@ -423,8 +431,8 @@ export function Home({ search }: { search: URLSearchParams }) {
             {t("homeForYou")}
           </h2>
           <ul data-scroll-row="picks" class={liked.length > 2 ? "goods goods-row" : "goods"}>
-            {liked.map(({ good, options }) => (
-              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={`${good.shop.name} · ${t(WHY[good.why])}`} />
+            {liked.map(({ good, options }, at) => (
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={`${good.shop.name} · ${t(WHY[good.why])}`} first={first("picks", at)} />
             ))}
           </ul>
         </section>
@@ -449,8 +457,8 @@ export function Home({ search }: { search: URLSearchParams }) {
           </h2>
           {/* (searching: what's found, as a grid to look through, each with its shop, a group buy's said so, and what was typed marked) */}
           <ul data-scroll-row="goods" class={!q && finds.length > 4 ? "goods goods-row" : "goods"}>
-            {finds.map(({ good, options }) => (
-              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} />
+            {finds.map(({ good, options }, at) => (
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} first={first("goods", at)} />
             ))}
           </ul>
           {q && found?.q === q && found.key === key && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
@@ -552,6 +560,20 @@ export function Home({ search }: { search: URLSearchParams }) {
   );
 }
 
+/** A card's picture (T61, 09): the medium copy, asked for once the card comes near the screen (its box keeps its size and
+ * color meanwhile, so nothing moves) and faded in as it comes (main.tsx); one this page has shown already, at once. */
+function CardPicture({ id }: { id: string }) {
+  const src = photoUrl(id, "m");
+  const img = useRef<HTMLImageElement>(null);
+  const [come, setCome] = useState(() => seen(src));
+  useEffect(() => {
+    const el = img.current;
+    if (come || !el) return;
+    return whenNear(el, () => setCome(true));
+  }, [come]);
+  return <img ref={img} src={come ? src : undefined} alt="" decoding="async" />;
+}
+
 /** A group buy open now (or put up ahead: when it opens instead): its first picture across the top, what it is, whose, when it closes, how it gets to you. `at`: its place in the list (the first few come up one after another). */
 function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number }) {
   const left = offer.closesAt - now;
@@ -561,7 +583,7 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
       <a class="deal-link" href={`${BASE}/t/${offer.id}`}>
         <span class={offer.photo ? "deal-cover" : "deal-cover deal-cover-plain"}>
           {offer.photo ? (
-            <img src={photoUrl(offer.photo, false)} alt="" loading="lazy" decoding="async" />
+            <CardPicture id={offer.photo} />
           ) : (
             <span class="deal-initial" aria-hidden="true">
               {[...offer.shop.name.trim()][0] ?? ""}
@@ -617,12 +639,12 @@ function Store({ shop, at, isNew, kept, onKeep }: { shop: HomeShop; at: number; 
         <span class="store-cover">
           {isNew && <span class="store-new">{t("homeNewTag")}</span>}
           {shop.cover ? (
-            <img src={photoUrl(shop.cover, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" />
+            <CardPicture id={shop.cover} />
           ) : shop.shots.length ? (
             // no cover of its own: its goods' pictures, as its page wears them
             <span class={shop.shots.length === 3 ? "cover-shots cover-shots-3" : shop.shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
               {shop.shots.map((photo) => (
-                <img key={photo} src={photoUrl(photo, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" />
+                <CardPicture key={photo} id={photo} />
               ))}
             </span>
           ) : (

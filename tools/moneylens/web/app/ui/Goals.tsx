@@ -9,7 +9,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import type { Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { dayText, goalShare, goalWords, percent, Ring } from "./meters";
+import { dayText, EmptyArt, goalShare, goalWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 /** A day in the page's language: "2027 年 6 月 30 日", "June 30, 2027"; without the year when it is `today`'s. */
@@ -180,7 +180,7 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
     {!isDemo() && typeof room === "object" && room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
     <p>{t("goalsIntro")}</p>
     {held.length === 0 ? <p class="hint">{t("goalsNoAccount")}</p> : <>
-      {goals.length === 0 && <p class="hint">{t("goalsEmpty")}</p>}
+      {goals.length === 0 && <div class="empty-small"><EmptyArt kind="goals" /><p class="hint">{t("goalsEmpty")}</p></div>}
       <ul class="list goal-rows">{goals.map((g) => {
         const open = editing === g.id;
         // (how far it has come, from the account's latest statement: a ring, and the same in words)

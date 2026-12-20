@@ -17,7 +17,7 @@ import { Swatch } from "./glyphs";
  * `open`: pressing a line of the list that is already forward opens that category's lines (the transactions screen,
  * only them), where each can be filed again; a chevron shows on the line then, and a screen reader is told.
  */
-export function Ring({ rows, total, currency, categoryText, open }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
+export function Ring({ rows, total, currency, categoryText, open, month }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void; month?: string }) {
   // the category brought forward ("" for what is not sorted), or none
   const [at, setAt] = useState<string | null>(null);
   const goHint = useId();
@@ -45,7 +45,7 @@ export function Ring({ rows, total, currency, categoryText, open }: { rows: Shar
         })}
       </svg>
       {forward ? <div class="chart-ring-total"><span class="hint">{categoryText(forward.category)}</span><strong>{amountText(forward.amount, currency)}</strong><span class="hint">{percentOf(forward.amount)}</span></div>
-        : <div class="chart-ring-total"><span class="hint">{t("overviewOut")}</span><strong>{amountText(total, currency)}</strong></div>}
+        : <div class="chart-ring-total">{month && <span class="hint">{monthText(month)}</span>}<strong>{amountText(total, currency)}</strong><span class="hint">{t("overviewOut")}</span></div>}
     </div> : <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>}
     {rows.length > 0 && <ul class="list chart-list">{rows.map((r) => {
       const key = r.category ?? "";

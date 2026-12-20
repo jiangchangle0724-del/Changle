@@ -1999,9 +1999,29 @@ export async function hasPhoto(db: D1Database, id: string): Promise<boolean> {
   return (await db.prepare("SELECT 1 AS yes FROM photos WHERE id = ?").bind(id).first()) !== null;
 }
 
-/** A picture now in KV: whose it is, and how big its two copies are. */
-export async function keepPhoto(db: D1Database, id: string, shopId: string, bytes: number, now: number): Promise<void> {
-  await db.prepare("INSERT OR IGNORE INTO photos (id, shop_id, bytes, created_at) VALUES (?, ?, ?, ?)").bind(id, shopId, bytes, now).run();
+/** A picture now in KV: whose it is, how big its copies are, and whether a medium one came with it (T61). */
+export async function keepPhoto(db: D1Database, id: string, shopId: string, bytes: number, now: number, medium = false): Promise<void> {
+  await db.prepare("INSERT OR IGNORE INTO photos (id, shop_id, bytes, created_at, medium) VALUES (?, ?, ?, ?, ?)").bind(id, shopId, bytes, now, medium ? 1 : 0).run();
+}
+
+/** Whether a picture has its medium copy yet: null when there's no such picture. */
+export async function photoMedium(db: D1Database, id: string): Promise<boolean | null> {
+  const row = await db.prepare("SELECT medium FROM photos WHERE id = ?").bind(id).first<{ medium: number }>();
+  return row ? num(row.medium) === 1 : null;
+}
+
+/** A picture's medium copy is kept now (its bytes counted with the rest). */
+export async function noteMedium(db: D1Database, id: string, bytes: number): Promise<void> {
+  await db.prepare("UPDATE photos SET medium = 1, bytes = bytes + ? WHERE id = ? AND medium = 0").bind(bytes, id).run();
+}
+
+/** The owner's 补上: up to `limit` pictures still without a medium copy, the newest first, and how many there are. */
+export async function photosWithoutMedium(db: D1Database, limit: number): Promise<{ ids: string[]; left: number }> {
+  const [rows, count] = await db.batch([
+    db.prepare("SELECT id FROM photos WHERE medium = 0 ORDER BY created_at DESC, id LIMIT ?").bind(limit),
+    db.prepare("SELECT COUNT(*) AS n FROM photos WHERE medium = 0"),
+  ]);
+  return { ids: (rows.results as { id: string }[]).map((row) => row.id), left: num((count.results[0] as { n: number } | undefined)?.n) };
 }
 
 // ---------- the site's owner ----------

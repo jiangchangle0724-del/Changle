@@ -229,6 +229,21 @@ on in a pull request.
 - Rate limits are the Worker's own (`TRADES`, `ASKS` in `wrangler.jsonc`): the zone's one free rate-limiting rule is
   Cloudflare's leaked-credentials rule.
 
+## The inbox's email (20 December 2026)
+
+Statements emailed to MoneyLens (IMP-10, security assessment 1.33) go to `money+<secret>@changle.ca`. changle.ca
+already routes email (above), so no DNS record changes. In the Cloudflare dashboard, changle.ca, Email, Email Routing:
+
+1. Settings: turn on **Subaddressing**, so that `money+<anything>@changle.ca` follows the rule for `money@changle.ca`.
+2. Routing rules, Custom addresses, **Create address**: `money@changle.ca`, action **Send to a Worker**, destination
+   `moneylens`. The catch-all stays as it is (drop).
+3. Check: in MoneyLens, turn the inbox on (Import), mail an invented PDF to the address shown, and see it listed.
+
+To stop all email to the inbox at once: disable or delete that rule (the Shortcut way keeps working). One person's
+address is stopped by that person making a new one, or turning the inbox off. A message turned away is rejected with a
+plain reason, which the sender's mail server reports to the sender. Email Routing's activity log (Cloudflare) lists
+messages with sender, recipient and subject: it is Cloudflare's record, said in the privacy notice; do not export it.
+
 ## Not decided in the repository
 
 Steve, or the chat that owns MoneyLens, should settle these. Until then the steps above say what

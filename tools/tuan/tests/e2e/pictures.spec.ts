@@ -42,7 +42,8 @@ async function slow(page: Page, id: string, inspected?: Promise<void>) {
 }
 
 test("the home cover and logo are visible on insertion in the shop, without another fade", async ({ page }) => {
-  await slow(page, cover);
+  // (cards and the shop's cover show the medium copy, T61)
+  await slow(page, cover + "/m");
   await page.goto("/tuan/");
   const card = page.locator(`a.store[href="/tuan/s/${slug}"]`).last();
   await card.scrollIntoViewIfNeeded();
@@ -114,7 +115,7 @@ test("pointer-down asks for the tile's large picture before the click or the off
 });
 
 test("the first visit still fades in a new cover", async ({ page }) => {
-  await slow(page, cover);
+  await slow(page, cover + "/m");
   await page.addInitScript(() => {
     document.addEventListener("transitionstart", event => {
       if (event.target instanceof Element && event.target.matches(".cover-img") && event.propertyName === "opacity")

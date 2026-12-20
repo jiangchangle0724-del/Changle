@@ -42,6 +42,13 @@
  * visitor statistics, on for changle.ca, would add their script to the page; OBS-2), framed by anyone, or read as
  * anything but what it says it is (SEC-1). No `Access-Control-*` header is ever sent.
  *
+ * The inbox (assessment 1.33) is the third way in, for statements the person sends: `POST /inbox`, from a phone's
+ * share sheet (an iPhone Shortcut), with the inbox's secret as `Authorization: Bearer`, and email to
+ * `money+<secret>@changle.ca`, which Cloudflare's Email Routing hands to `email` below (subaddressing, and a rule
+ * sending `money@changle.ca` to this Worker). Neither has a session or an
+ * Origin: the secret is what lets a PDF in, the registry finds whose it is by its hash, and that person's object seals
+ * it at once and decides whether it is taken (inbox.ts). The gate and the address limiter count as for everything.
+ *
  * `Internal` is the other way in, for the accounts service alone, over a service binding: an
  * account deleted there is emptied here, and an account whose email changed is signed out
  * (flows.ts again).
@@ -49,13 +56,16 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { newId } from "../core/ids";
 import { LIMITS } from "../vault/protocol";
-import { ACTIONS, accountOf, act, prepareAccountKey, sessionFor, signEveryoneOut, signIn, type Answer, type SignIn } from "./account";
+import { ACTIONS, accountOf, act, admitted, finishInboxStart, prepareAccountKey, sessionFor, signEveryoneOut, signIn, type Answer, type SignIn } from "./account";
 import { mailSent, mailToSend, mailWaiting, type Facts, type What } from "./mail";
-import type { Db } from "./chunks";
+import { vaultHeld, type Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
 import { configOf, listed, NOTICE, type Config, type Settings } from "./gate";
 import { disclosure } from "./disclosure";
-import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, missingSince, noteAccount, noteMissing, registryTables, serverKey, setStamp, stampOf } from "./registry";
+import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, inboxFind, inboxForget, inboxSet, missingSince, noteAccount, noteMissing, registryTables, serverKey, setStamp, stampOf } from "./registry";
+import { canTake, expireDrops, forgetInbox, inboxKey, INBOX, nextExpiry, putDrop } from "./inbox";
+import { FROM_CHARS, inboxHash, isPdf, NAME_CHARS, sealDrop, type Via } from "../core/inbox-seal";
+import { pdfsIn } from "./mailin";
 import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
@@ -102,6 +112,16 @@ async function within(limiter: Limiter, request: Request): Promise<boolean> {
   } catch (e) {
     console.error("moneylens: the limiter failed", e instanceof Error ? e.name : typeof e);
     return true;
+  }
+}
+
+/** One more under `key`, for what comes with no address to count by (mail to the inbox). Fails closed, unlike `within`. */
+async function withinKey(limiter: Limiter, key: string): Promise<boolean> {
+  try {
+    return (await limiter.limit({ key })).success !== false;
+  } catch (e) {
+    console.error("moneylens: the limiter failed", e instanceof Error ? e.name : typeof e);
+    return false;
   }
 }
 
@@ -184,6 +204,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (!config) return refuse(503, "not-set-up");
   const path = new URL(request.url).pathname;
   if (path === "/enter") return enter(request, config);
+  if (path === "/inbox") return inboxPost(request, env, config);
   if (!path.startsWith("/api/")) return page(request, env, config, path);
   if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
   if (!fromOurOrigin(request.headers, config.origin)) return refuse(403, "origin");
@@ -292,7 +313,117 @@ export default {
       return refuse(500, "unavailable");
     }
   },
+  async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
+    try {
+      const said = await mailIn(message, env);
+      if (said !== null) message.setReject(said);
+    } catch (e) {
+      console.error("moneylens: mail failed", e instanceof Error ? e.name : typeof e);
+      message.setReject("MoneyLens could not take this message now. Please try again later.");
+    }
+  },
 } satisfies ExportedHandler<Env>;
+
+/** What a sender is told when a message is turned away (in English: it goes back to whatever mail server sent it). */
+const MAIL_SAYS: Readonly<Record<string, string>> = {
+  closed: "MoneyLens is not taking statements now.",
+  "no-inbox": "There is no MoneyLens inbox at this address.",
+  "too-big": "Each PDF can be at most 4 MB.",
+  full: "This MoneyLens inbox is full. Import or delete what is waiting first.",
+  "too-many": "This MoneyLens inbox has taken enough statements for today. Please try again tomorrow.",
+  "not-pdf": "MoneyLens takes PDF statements only. Attach the statement as a PDF.",
+  later: "MoneyLens is taking too many messages just now. Please try again in a few minutes.",
+};
+/** The largest message read: five statements of 4 MB, as base64, with room for the rest of the message. */
+const MAIL_MAX = 30 * 1024 * 1024;
+/** At most so many PDFs are taken from one message. */
+const MAIL_FILES = 5;
+
+/**
+ * A message to `money+<secret>@changle.ca` (Email Routing's subaddressing, to the rule for `money@`): each PDF
+ * attached goes to its owner's inbox. Null when one was taken, or what the
+ * sender is told. Nothing of the message is logged: not who sent it, its subject, or its files' names (OBS-1).
+ */
+async function mailIn(message: ForwardableEmailMessage, env: Env): Promise<string | null> {
+  const config = configOf(env);
+  if (!config || config.gate.mode === "closed") return MAIL_SAYS.closed!;
+  const secret = /^money\+([a-z2-7]{32})@/.exec(message.to.toLowerCase())?.[1];
+  const hash = await inboxHash(secret);
+  if (!hash) return MAIL_SAYS["no-inbox"]!;
+  if (message.rawSize > MAIL_MAX) return MAIL_SAYS["too-big"]!;
+  // (mail has no address to count by: all of it shares one count, before the registry is asked; the review of #1794,
+  // finding 2. A limiter that is not there, or says no, turns the message away for now)
+  if (!isLimiter(env.ASKS) || !(await withinKey(env.ASKS, "inbox-mail"))) return MAIL_SAYS.later!;
+  const account = await registryOf(env).inboxFind(hash);
+  if (!account || !listed(config.gate, account)) return MAIL_SAYS["no-inbox"]!;
+  // (whether a file would come in, asked before the message is read and its PDFs taken out)
+  const room = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxRoom(hash);
+  if (room !== "ok") return MAIL_SAYS[room] ?? MAIL_SAYS["no-inbox"]!;
+  const { from: said, pdfs } = await pdfsIn(await new Response(message.raw).arrayBuffer(), MAIL_FILES);
+  const from = (said || message.from).slice(0, FROM_CHARS);
+  if (pdfs.length === 0) return MAIL_SAYS["not-pdf"]!;
+  const vault = env.VAULTS.get(env.VAULTS.idFromName(account));
+  let taken = 0, why = "";
+  for (const pdf of pdfs) {
+    const took = await vault.inboxDrop({ hash, via: "email", from, name: pdf.name, bytes: pdf.bytes });
+    if (took === "taken") taken++;
+    else why ||= took;
+  }
+  return taken > 0 ? null : MAIL_SAYS[why] ?? MAIL_SAYS["no-inbox"]!;
+}
+
+const registryOf = (env: Env) => env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
+
+/**
+ * `POST /inbox`: a statement from a phone's share sheet. The body is the PDF itself; the secret comes as
+ * `Authorization: Bearer <secret>`, and the file's name, if sent, as `X-Name` (percent-encoded). No cookie, no Origin.
+ */
+async function inboxPost(request: Request, env: Env, config: Config): Promise<Response> {
+  if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
+  if (config.gate.mode === "closed") return refuse(403, "closed");
+  if (!isLimiter(env.ASKS)) return refuse(503, "not-set-up");
+  const secret = /^Bearer ([a-z2-7]{32})$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  const hash = await inboxHash(secret);
+  if (!hash) return refuse(401, "no-inbox");
+  const type = (request.headers.get("Content-Type") ?? "").split(";")[0]!.trim().toLowerCase();
+  if (type !== "application/pdf" && type !== BYTES_TYPE) return refuse(415, "content-type");
+  const length = lengthOf(request);
+  if (length !== null && length > INBOX.fileBytes) return refuse(413, "too-big");
+  // (from here the request asks the registry: counted first, by the address it came from)
+  if (!(await within(env.ASKS, request))) return refuse(429, "slow-down");
+  const account = await registryOf(env).inboxFind(hash);
+  if (!account || !listed(config.gate, account)) return refuse(401, "no-inbox");
+  const bytes = await bodyAtMost(request, INBOX.fileBytes);
+  if (bytes === null) return refuse(413, "too-big");
+  if (!isPdf(bytes)) return refuse(415, "not-pdf");
+  let name = "";
+  try { name = decodeURIComponent(request.headers.get("X-Name") ?? ""); } catch { name = ""; }
+  const took = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxDrop({ hash, via: "shortcut", name, bytes });
+  if (took === "taken") return json(201, { ok: true });
+  return refuse(took === "no-inbox" ? 401 : took === "too-big" ? 413 : took === "not-pdf" ? 415 : took === "closed" ? 403 : 429, took);
+}
+
+/** The body, read up to `most` bytes; null past that (a body may say no length, or a wrong one). */
+async function bodyAtMost(request: Request, most: number): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array(0);
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > most) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) out.set(part, (at += part.length) - part.length);
+  return out;
+}
 
 const dbOf = (storage: DurableObjectStorage): Db => ({ sql: storage.sql as unknown as Db["sql"], atomically: (work) => storage.transactionSync(work) });
 
@@ -314,6 +445,53 @@ export class VaultDO extends DurableObject<Env> {
       this.accountServerKey = undefined;
       throw error;
     });
+  }
+
+  /**
+   * From the Worker: a statement sent to this person's inbox (`/inbox` or email), with the hash of the secret it came
+   * with. Sealed here before anything is kept; what was checked before sealing is checked again after (inbox.ts).
+   */
+  async inboxDrop(drop: { hash: string; via: Via; from?: string; name?: string; bytes: Uint8Array }): Promise<"taken" | "closed" | "no-inbox" | "too-big" | "full" | "too-many" | "not-pdf"> {
+    const config = configOf(this.env);
+    if (!config || config.gate.mode === "closed") return "closed";
+    const db = dbOf(this.ctx.storage);
+    const now = Date.now();
+    // (the account let in as for a session, and not being emptied: the review of #1794, finding 3)
+    const open = (): boolean => !this.erasingSurvey && admitted(db, config.gate) && vaultHeld(db) !== null;
+    const key = open() ? inboxKey(db) : null;
+    if (!key) return "no-inbox";
+    const first = canTake(db, drop.hash, drop.bytes.length, now);
+    if (first) return first;
+    if (!isPdf(drop.bytes)) return "not-pdf";
+    const id = newId();
+    const name = drop.name?.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, NAME_CHARS) || undefined;
+    const from = drop.from?.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, FROM_CHARS) || undefined;
+    const sealed = await sealDrop(key.public, id, { v: 1, via: drop.via, at: now, ...(name ? { name } : {}), ...(from ? { from } : {}) }, drop.bytes);
+    // (the inbox may have been turned off or given another key while the file was sealed, or the account emptied)
+    const again = open() ? inboxKey(db) : null;
+    if (!again || again.hash !== drop.hash || !again.public.every((x, i) => x === key.public[i])) return "no-inbox";
+    const still = canTake(db, drop.hash, drop.bytes.length, now);
+    if (still) return still;
+    putDrop(db, id, sealed, drop.bytes.length, now);
+    await this.alarmBy(nextExpiry(db));
+    return "taken";
+  }
+
+  /** From the Worker, before it reads a mailed message: would a file come in now? (the review of #1794, finding 2) */
+  inboxRoom(hash: string): "ok" | "closed" | "no-inbox" | "full" | "too-many" {
+    const config = configOf(this.env);
+    if (!config || config.gate.mode === "closed") return "closed";
+    const db = dbOf(this.ctx.storage);
+    if (this.erasingSurvey || !admitted(db, config.gate) || vaultHeld(db) === null || !inboxKey(db)) return "no-inbox";
+    const why = canTake(db, hash, 1, Date.now());
+    return why === "too-big" ? "no-inbox" : why ?? "ok";
+  }
+
+  /** The alarm rings by `at` at the latest (an earlier one stays). */
+  private async alarmBy(at: number | null): Promise<void> {
+    if (at === null) return;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > at) await this.ctx.storage.setAlarm(at);
   }
 
   /**
@@ -362,6 +540,10 @@ export class VaultDO extends DurableObject<Env> {
       } catch (e) {
         console.error("moneylens: survey totals not updated before deletion", e instanceof Error ? e.name : typeof e);
       }
+      // (the inbox's secret finds nothing any more: assessment 1.33. Never held back for the registry: an entry it kept
+      // finds an object with no inbox, which takes nothing, and the sweep's `forgetAccount` takes it out)
+      const account = accountOf(db);
+      if (forgetInbox(db) !== null && account !== null) await registryOf(this.env).inboxForget(account).catch(() => undefined);
       await this.ctx.storage.deleteAll();
     } finally {
       this.erasingSurvey = false;
@@ -399,6 +581,9 @@ export class VaultDO extends DurableObject<Env> {
   /** Retry undelivered erasure letters. Set the next alarm before calling the service. */
   async alarm(): Promise<void> {
     const db = dbOf(this.ctx.storage);
+    // (statements waiting longer than the inbox keeps them go: assessment 1.33; the alarm for the next is set at the
+    // end, after the letters' retry, so that the earlier of the two stays: the review of #1794, finding 7)
+    expireDrops(db, Date.now());
     // The survey's totals are tried first, but they never hold back the letters (C57 review).
     let surveyLeft = false;
     try { await this.deliverSurvey(db); } catch { surveyLeft = true; }
@@ -419,6 +604,7 @@ export class VaultDO extends DurableObject<Env> {
         if(deleted === "late") await this.surveyAgain();else researchDeleted(db,link.id);
       } catch { await this.surveyAgain(); }
     }
+    await this.alarmBy(nextExpiry(db));
   }
 
   /** The survey's count left for the registry is tried again within the hour, unless an alarm comes sooner. */
@@ -513,6 +699,15 @@ export class VaultDO extends DurableObject<Env> {
               const work = answer.registry;
               if (work.kind === "usage") await registry.usage(work.rows);
               else if (work.kind === "feedback") await registry.feedback(work.row);
+              else if (work.kind === "inbox-set") {
+                // (the registry first: only a hash it takes as this account's is kept here; the review of #1794, finding 1)
+                const took = await registry.inboxSet(work.hash, work.account);
+                // (an erase that began while the registry answered keeps nothing new: the second review of #1794)
+                answer = !took ? { status: 409, json: { ok: false, why: "address-taken" } }
+                  : this.erasingSurvey ? { status: 503, json: { ok: false, why: "try-again" } }
+                  : finishInboxStart(db, { account, hash }, Date.now(), configOf(this.env) ?? told, work.key, work.hash);
+              }
+              else if (work.kind === "inbox-forget") await registry.inboxForget(work.account);
               else if(work.kind === "research-delete") {
                 await this.surveyAgain();
                 const done=await withinMailWait(registry.researchDelete(work.id));
@@ -622,6 +817,16 @@ export class Registry extends DurableObject<Env> {
   /** RPC for vault objects only; never routed by the public Worker or Internal entrypoint. */
   serverKey(): Uint8Array<ArrayBuffer> {
     return serverKey(this.open());
+  }
+  /** The inbox (assessment 1.33): whose a secret's hash is, set by that account's object and read by the Worker. */
+  inboxSet(hash: string, account: string): boolean {
+    return inboxSet(this.open(), hash, account);
+  }
+  inboxFind(hash: string): string | null {
+    return inboxFind(this.open(), hash);
+  }
+  inboxForget(account: string): void {
+    inboxForget(this.open(), account);
   }
   private open(): Db {
     const db = dbOf(this.ctx.storage);

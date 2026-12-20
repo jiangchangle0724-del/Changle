@@ -1,10 +1,10 @@
 # MoneyLens Privacy Notice
 
-Draft for counsel's review, not reviewed by a lawyer. Version 4. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
+Draft for counsel's review, not reviewed by a lawyer. Version 5. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
 
 ## How your records are kept
 
-Your statements are read in your own browser, and the files are never uploaded. Your records (transactions, accounts, categories, notes, budgets and goals) are encrypted on your device before they are stored on our servers. The key that opens them is kept by our servers too: it is itself encrypted, with a key of ours that is stored apart from your records, and it is given to your device only after you sign in to changle.ca. So there is nothing for you to remember, and forgetting something does not lose your records.
+The statement files you choose are read in your own browser and are never uploaded. If you turn on receiving statements, the PDFs you send by email or from your phone's Share menu do reach our servers, sealed as described in that section below. Your records (transactions, accounts, categories, notes, budgets and goals) are encrypted on your device before they are stored on our servers. The key that opens them is kept by our servers too: it is itself encrypted, with a key of ours that is stored apart from your records, and it is given to your device only after you sign in to changle.ca. So there is nothing for you to remember, and forgetting something does not lose your records.
 
 This also means that we are able to open your vault. We do not look at your records, and we have built no tool for anyone to open someone else's vault; the code of MoneyLens is public. If the law requires it, we may have to hand over what is stored. Nobody we work with receives the key. Accounts are kept by their last four digits; the name and address printed on a statement are left out.
 
@@ -14,18 +14,18 @@ The app is code we serve to your browser each time you open it. If someone who t
 
 ## What we keep, and why
 
-- Your changle.ca account's identifier: to know whose vault is whose, and whether your account is among those invited. MoneyLens does not receive your email address.
+- Your changle.ca account's identifier: to know whose vault is whose, and whether your account is among those invited. MoneyLens does not receive your account's email address. (If you email statements to your inbox, the sender's address comes with them, and is sealed with them: see the last sections.)
 - Sessions: which devices are signed in, a short name for each made from the browser's description of itself (for example "Safari on iPhone"), and when each signed in and was last used. A session ends after 30 minutes unused, or after 12 hours.
 - Your vault, encrypted: the records, and the vault key, encrypted with our key, which is stored apart from it.
-- Technical records of the vault that are not encrypted: the size of each stored piece, its version and when it changed, and how much was written each day; and, when someone asks to erase the vault, when, from which session and when it is due.
-- A security record: sign-ins, sign-outs and sessions ended; your account's email address changed, as the changle.ca account service tells us; the vault made, opened, erased, asked to be erased, or kept from being erased; exports; and consents given; each with the time and the device's short name. Never the contents of your records. You can see it under Devices and activity.
+- Technical records of the vault that are not encrypted: the size of each stored piece, its version and when it changed, and how much was written each day.
+- A security record: sign-ins, sign-outs and sessions ended; your account's email address changed, as the changle.ca account service tells us; the vault made, opened or erased (and, from versions before December 2026, asked to be erased or kept from being erased); receiving statements turned on, given a new address, or turned off; exports; and consents given; each with the time and the device's short name. Never the contents of your records. You can see it under Devices and activity.
 - Your consents: which document, which version, when, in which language and from which version of the app.
 
 On your own device, your browser keeps an encrypted copy of your records, so that the app opens faster, and your choice of language; neither is sent to us.
 
 We do not show advertising or use your financial information to train AI models. Optional group statistics may be sold as described below. No AI provider receives it: MoneyLens does not use AI.
 
-MoneyLens sends no email of its own. When someone asks for your vault to be erased, and again when it is erased, MoneyLens asks the changle.ca account service to email your account's address, and an address it changed from in the last 30 days. MoneyLens tells that service only the times and the short name of the device that asked; the letter has no link in it.
+MoneyLens sends no email of its own. When your vault is erased, MoneyLens asks the changle.ca account service to email your account's address, and an address it changed from in the last 30 days. MoneyLens tells that service only the time and the short name of the device that erased it; the letter has no link in it.
 
 ## Where it is kept
 
@@ -33,7 +33,8 @@ With Cloudflare, which runs the service. Its servers may be outside Canada, in p
 
 ## How long
 
-- Your vault: until you erase it, or your changle.ca account is deleted. With the vault open, erasing takes effect at once; without it, erasing waits 7 days, shown on every signed-in device, and opening the vault calls it off.
+- Your vault: until you erase it, with the vault open, which takes effect at once, or your changle.ca account is deleted.
+- Statements received by email or Share: until you import or delete them, or for 30 days at most; turning receiving off, or erasing the vault, deletes them at once.
 - The security record: 12 months.
 - Your consents: while your account exists. [Counsel to advise how long to keep them after the account is deleted; today they are deleted with it.]
 - If your changle.ca account is deleted, everything MoneyLens holds for it is deleted too. A weekly check with the account service catches a deletion MoneyLens was not told of.
@@ -78,3 +79,11 @@ While stored, contributions can be traced back by the operator through the rando
 You can leave any time in Privacy and data. Sending stops immediately and your contributions and Registry consent version are deleted; account deletion does the same, including when the weekly check finds a deletion. Failed deletion stays pending and retries; the screen confirms deletion only when it succeeds. Already exported group averages cannot be recalled. Joining is optional, starts off, and does not affect ordinary use. Version 1 participants stop sending and stay out of releases until they agree to version 2; the text change itself does not delete contributions. You may instead choose to leave and delete them. Consent and withdrawal records (version, text hash, time, choice, language and app version) stay until account deletion.
 
 For access, corrections, complaints or questions, contact privacy officer Steve Jiang at jiangchangle0724@gmail.com. You can also complain to the Office of the Information and Privacy Commissioner for British Columbia (oipc.bc.ca).
+
+## Optional: receiving statements by email or Share
+
+This is off until you turn it on, on the Import screen. Turning it on makes a key pair on your device: its private half is kept inside your encrypted records, and our servers get only its public half and a fingerprint (a SHA-256 hash) of your private address. You get a private email address, and steps to add "Send to MoneyLens" to your iPhone's Share menu.
+
+A PDF you send that way travels to our servers: by email, through your own email provider and Cloudflare's email service, which handle the message as email (who sent it, the subject and the attachment) and may keep records of it for their own operation; from the Share menu, straight to our servers over an encrypted connection. As soon as it arrives, our server seals the PDF with the public key, together with its file name, how it came and, for email, the sender's address. What is stored can then be opened only with the private key, which is inside your vault: your device opens it after you sign in. The inbox itself keeps only the sealed file, its size and when it came. As explained in "How your records are kept", we are able to open your vault, and so could open what waits there too; we do not, and have built no tool for it. We do not keep the rest of an email.
+
+What waits is kept until you import or delete it, and for 30 days at most. At most 30 can wait, 20 can arrive in a day, and each PDF can be at most 4 MB; anything else is turned away. Anyone who knows the address or the Shortcut's value can send PDFs to it, so keep them to yourself: you can make a new address at any time, and the old one stops working at once. Turning it off, erasing your vault or deleting your account deletes what waits and stops the address.

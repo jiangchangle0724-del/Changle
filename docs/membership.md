@@ -5,7 +5,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 定了的事
 
-- **2026-12-12 Steve 改了免费规则**（「changle.ca 升级方案」，全站设计的对话）：不花钱的游戏和工具全部免费、不限次；只有花 AI 钱的功能按次数算：每个账号每天送 3 次（所有 AI 功能合起来，温哥华的半夜换一天），会员和站长不限次（正常使用）。原来的「随便、两清、MoneyLens 每样送 3 次」作废。AI 功能还没上线（等 Claude API 钥匙），所以现在什么都不计次，页面上也不显示次数（`AI_LIVE` 为 false）。
+- **2026-12-12 Steve 改了免费规则**（「changle.ca 升级方案」，全站设计的对话）：不花钱的游戏和工具全部免费、不限次；只有花 AI 钱的功能按次数算：每个账号每天送 3 次（所有 AI 功能合起来，温哥华的半夜换一天），会员和站长不限次（正常使用）。原来的「随便、两清、MoneyLens 每样送 3 次」作废。2026-12-20 Steve 把 Claude API 钥匙放进了 Cloudflare `changle-rooms` 的 `ANTHROPIC_API_KEY`（加密的 Secret，他自己粘的），第一个 AI 功能真心话大冒险的「AI 出题」上线，`AI_LIVE` 改成 true：会员页和我的主页显示「今天免费还剩」。网站自己每月最多花 `AI_MONTHLY_CAP_USD`（默认 20 美元），到了就停。
 - ~~随便、两清、MoneyLens：每个账号每样送 3 次，用完不再送（不是每月送）；会员不限次。~~（12-12 作废）
 - ~~算一次的是：随便开一桌，两清开一个账本，MoneyLens 导入一份账单。~~（12-12 作废）被拉进桌子、账本的人永远不算，也不用登录。
 - 玩什么不收费、不计次。
@@ -28,7 +28,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 已经有的（第 1 步，平台）
 
-- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。第一个计次的 AI 功能上线时，把 `AI_LIVE` 改成 true：会员页和我的主页就显示「今天免费还剩」。
+- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。`AI_LIVE` 2026-12-20 起是 true（AI 出题上线）：会员页和我的主页显示「今天免费还剩」。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。算次数的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置），每天合起来 3 次。
 - 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，一天不会多出第 4 次。
 - 给别的 Worker 的门：`site/worker/member.ts`，具名入口 `Member`，只能用 service binding 进来：
   `"services": [{ "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }]`

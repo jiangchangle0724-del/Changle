@@ -62,6 +62,7 @@ import m0059 from "../../migrations/0059_offer_revision.sql";
 import m0060 from "../../migrations/0060_order_agreement.sql";
 import m0061 from "../../migrations/0061_pickup_area.sql";
 import m0062 from "../../migrations/0062_merchant_retries.sql";
+import m0063 from "../../migrations/0063_photo_medium.sql";
 import m0064 from "../../migrations/0064_item_pack.sql";
 import m0065 from "../../migrations/0065_ai_bulk_interest.sql";
 import m0066 from "../../migrations/0066_set_meals.sql";
@@ -130,6 +131,7 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0060_order_agreement", m0060],
   ["0061_pickup_area", m0061],
   ["0062_merchant_retries", m0062],
+  ["0063_photo_medium", m0063],
   ["0064_item_pack", m0064],
   ["0065_ai_bulk_interest", m0065],
   ["0066_set_meals", m0066],

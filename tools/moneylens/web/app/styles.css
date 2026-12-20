@@ -332,6 +332,8 @@ html[data-standalone] .foot,
   background: var(--color-success);
 }
 .sync-state.is-syncing .sync-dot { background: var(--color-text-3); }
+.sync-lock { display: inline-flex; color: var(--color-success); }
+.sync-lock svg { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .update-ready {
   min-height: var(--tap-crowded);
   padding: var(--space-2) var(--space-3);
@@ -1515,14 +1517,14 @@ ul {
   background: var(--color-paper);
   box-shadow: var(--shadow-sheet);
 }
-/* the light on the card: the month's largest categories, each a soft glow in its own ink as large as its share */
+/* the light on the card (C74): its own periwinkle glow, and a faint one in the month's largest category's ink */
 .wallet-light {
   position: absolute;
   inset: 0;
   z-index: -1;
   width: 100%;
   height: 100%;
-  opacity: 0.42;
+  opacity: 0.34;
   pointer-events: none;
 }
 .wallet-light circle {
@@ -1531,6 +1533,7 @@ ul {
 .wallet-light-plain {
   color: var(--gel-periwinkle);
 }
+.wallet-light-top { opacity: 0.55; }
 .wallet-light, .door-light { --category-base: var(--color-paper); }
 .wallet-head {
   display: flex;
@@ -1590,6 +1593,24 @@ ul {
   padding-left: var(--space-3);
 }
 .wallet-ahead[aria-hidden="true"] { visibility: hidden; }
+/* C77: what is left to spend, a quiet strip with its ⓘ; over, in danger ink */
+.wallet-left { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-2); padding-left: var(--space-3); border-radius: var(--r-field); background: color-mix(in oklab, var(--success-ink) 9%, var(--color-paper)); }
+.wallet-left.is-over { background: color-mix(in oklab, var(--danger-ink) 9%, var(--color-paper)); color: var(--danger-ink); }
+.wallet-left-words { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-width: 0; margin: 0; font-variant-numeric: tabular-nums; }
+.wallet-left-words small { color: var(--color-text-2); font-size: var(--text-sm); }
+.info-body { display: grid; gap: var(--space-2); }
+.info-body p { margin: 0; }
+.left-sum { display: grid; gap: var(--space-1); }
+.left-sum .is-total { padding-top: var(--space-2); border-top: 1px solid var(--color-line); font-weight: 700; }
+.left-sum dd { margin-inline-start: auto; }
+/* C74: an empty budgets or goals card: a small picture in the meters' own lines, a line, one step */
+.empty-small { display: flex; align-items: center; gap: var(--space-3); }
+.empty-small .hint { margin: 0; }
+.empty-art { flex: none; width: calc(var(--space-12) * 2); height: auto; }
+.empty-track { fill: var(--color-line); }
+.empty-fill { fill: color-mix(in oklab, var(--color-accent) 55%, var(--color-paper)); }
+.empty-ring { fill: none; stroke: var(--color-line); stroke-width: 6; }
+.empty-ring.is-done { stroke: var(--color-success); stroke-linecap: round; }
 .wallet-ahead-sign {
   flex: none;
   width: var(--space-4);
