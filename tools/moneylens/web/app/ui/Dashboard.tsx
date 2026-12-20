@@ -5,7 +5,8 @@ import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress 
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { hasActivity } from "../../../src/app/insightBasics";
 import { overviewData, paceOf, type Flow, type Share } from "../../../src/app/overview";
-import type { LinePick } from "../../../src/app/transactions";
+import type { OpenVault } from "../../../src/vault/crypto";
+import type { LedgerPick } from "./ledger-shared";
 import { findRecurring } from "../../../src/core/recurring";
 import { shownName } from "../../../src/app/names";
 import { summarize } from "../../../src/core/analytics";
@@ -114,9 +115,28 @@ export function InsightSkeleton() {
 
 const Noticed = screen(() => import("./Insights"), "Insights", (m) => m.Noticed, null, InsightSkeleton);
 
-export function Dashboard({ store, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: {
-  store: Store | null; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
-  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LinePick) => void;
+const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
+
+/** Shared by the wallet and Transactions. Don't warm the sheet with the tabs. */
+export function AskEntry({ store, vault, spent, inert }: {
+  store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; inert?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" class="ask-entry" aria-haspopup="dialog" inert={inert} onClick={() => setOpen(true)}>
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 19 3.5 21l1-5A9 9 0 1 1 8 19ZM9.5 8.5a2.6 2.6 0 1 1 4 2.2Q12 11.6 12 13M12 16h.01" />
+      </svg>
+      {t("askTitle")}
+      <span aria-hidden="true">{t("askPrompt")}</span>
+    </button>
+    {open && <Ask store={store} vault={vault} spent={spent} back={() => setOpen(false)} />}
+  </>;
+}
+
+export function Dashboard({ store, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: {
+  store: Store | null; vault: OpenVault; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
+  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
 }) {
   useLang();
   // the first time the home is drawn since the page was opened, the wallet comes together; then that is taken away
@@ -216,6 +236,7 @@ export function Dashboard({ store, worth, importing, ledger, overview, privacy, 
     </div>}
     <div class="dash-main">
       {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} />}
+      {store && spent && <AskEntry store={store} vault={vault} spent={spent} inert={fanned} />}
       {store && <WorthCard store={store} today={today} open={worth} inert={fanned} />}
       {coming.length > 0 && <section class="panel dashboard-coming" aria-labelledby="dash-coming" inert={fanned}>
         <h2 class="sub" id="dash-coming">{t("dashComing")}</h2>

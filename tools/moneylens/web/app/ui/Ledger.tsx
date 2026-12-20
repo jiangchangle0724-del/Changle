@@ -26,8 +26,8 @@ import { attachSheet } from "./sheet";
 import { Info } from "./Info";
 import { monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { SortPrompt } from "./Dashboard";
-import { dayName, ledgerPositionIn, PAGE, type LedgerPosition } from "./ledger-shared";
+import { AskEntry, SortPrompt } from "./Dashboard";
+import { answerLines, dayName, ledgerPositionIn, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 
 // Sort and the demo still take these from here.
 export { dayName, ledgerPositionIn, type LedgerPosition };
@@ -53,13 +53,14 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
  * income or spending lists (Overview.tsx): only the lines behind that figure at first, under its name, month and amount.
  */
-export function Ledger({ vault, account, card = null, share = null, at, remember, spent, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: LinePick | null; at?: LedgerPosition; remember?: (position: LedgerPosition) => void; spent?: (pick: LinePick) => void; all?: (position: LedgerPosition) => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
+export function Ledger({ vault, account, card = null, share = null, at, remember, spent, all, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; share?: LedgerPick | null; at?: LedgerPosition; remember?: (position: LedgerPosition) => void; spent?: (pick: LedgerPick) => void; all?: (position: LedgerPosition) => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
   const [filter, setFilter] = useState<string>(at?.filter ?? account ?? "");
   /** A category-month or a merchant, until the person asks for all transactions. */
-  const [only, setOnly] = useState<LinePick | null>(share);
+  const [only, setOnly] = useState<LinePick | null>(share && !("ask" in share) ? share : null);
+  const answer = share && "ask" in share ? answerLines.get(vault)?.get(share.ask) : undefined;
   /** the lines filed elsewhere while only those were shown: they stay in the list (`listed`, `keep`) */
   const [moved, setMoved] = useState<ReadonlySet<string>>(() => new Set(at?.moved));
   /** the name of the account the last one was put into (`AccountTools`), said until the person does something else */
@@ -154,12 +155,17 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const unfiled = useMemo(() => sort && index ? index.rows.filter((r) => !r.account.closed && isUnsorted(r)).length : 0, [sort, index]);
   const result = useMemo(() => {
     if (!ready || !index) return null;
-    const found = queryLines(ready, { index, today, search, account: filter || undefined,
+    const scope = answer ? { ...index, rows: index.rows.filter((r) => answer.ids.has(r.txn.id)) } : index;
+    const found = queryLines(ready, { index: scope, today, search, account: filter || undefined,
       share: only ?? undefined, keep: moved, copies: duplicates, near: nearly });
     const count = found.rows.length;
-    return { ...found, total: count, sums: ledgerTotals(found.rows),
+    // A split opens the real editable line. Sum just the part behind the answer.
+    const parts = answer?.parts;
+    const counted = parts ? found.rows.map(row => parts.has(row.txn.id)
+      ? { ...row, txn: { ...row.txn, amount: parts.get(row.txn.id)! } } : row) : found.rows;
+    return { ...found, total: count, sums: ledgerTotals(counted),
       rows: count - most <= SPILL ? found.rows : found.rows.slice(0, most) };
-  }, [ready, index, today, search, filter, only, moved, duplicates, nearly, most]);
+  }, [ready, index, answer, today, search, filter, only, moved, duplicates, nearly, most]);
   const balances = useMemo(() => {
     if (!ready || !running || !result?.account) return null;
     const account = accounts(ready).find((a) => a.id === result.account);
@@ -240,6 +246,11 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       {head}
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+      {answer && <section class="panel ledger-only" aria-labelledby="ask-lines">
+        <h2 class="sub" id="ask-lines">{t("askTitle")}</h2>
+        <p class="list-main">{answer.question}</p>
+        <button type="button" class="btn btn-quiet" onClick={() => all?.({ filter, search, most: PAGE, open: null, entered, moved: [] })}>{t("ledgerShareAll")}</button>
+      </section>}
       {only && <section class="panel ledger-only" aria-labelledby="ledger-only">
         <div class="info-head">
           <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? <><span>{shownName(only.merchant, getLang(), own)}</span>{only.month && <span class="ledger-only-month">{monthText(only.month)}</span>}</> : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
@@ -279,6 +290,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
             onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) e.currentTarget.blur(); }}
             onBlur={() => { if (shown.total && search.trim()) saveSearch(search); }} aria-describedby="ledger-count" />
         </span>
+        {spent && <AskEntry store={store} vault={vault} spent={spent} />}
       </div>
       <button type="button" class="btn btn-quiet btn-with-sign ledger-add" aria-expanded={entering} onClick={() => setEntering(!entering)}>
         <svg class="btn-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
@@ -312,7 +324,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         {shown.account && shown.total > 0 && <button type="button" id="ledger-running" class="btn btn-small chip"
           aria-pressed={running} onClick={() => setRunning(!running)}>{t("ledgerRunning")}</button>}
       </div>
-      {!only && !search.trim() && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
+      {!answer && !only && !search.trim() && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {undo && (
         <div class="row">
@@ -342,7 +354,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           )}
         </div>
       )}
-      {!only && copies.length > 0 && <div class="panel">
+      {!answer && !only && copies.length > 0 && <div class="panel">
         <Note tone="warn">{t("ledgerTwice", { n: copies.length })}</Note>
         <div class="row">
           <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeTwice} onClick={() => setSeeTwice(!seeTwice)}>{t("ledgerSeeTwice")}</button>
@@ -353,7 +365,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         </div>
         {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
       </div>}
-      {!only && near.length > 0 && <div class="panel near-copies">
+      {!answer && !only && near.length > 0 && <div class="panel near-copies">
         <Note tone="warn">{t("ledgerNear", { n: near.length })}</Note>
         <div class="row">
           <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeNear} onClick={() => setSeeNear(!seeNear)}>{t("ledgerSeeNear")}</button>
@@ -390,6 +402,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
                     <Line
                       key={row.txn.id}
                       row={row}
+                      part={answer?.parts?.get(row.txn.id)}
                       balance={balances ? balances.get(row.txn.id) ?? null : undefined}
                       merchantLines={merchantLines(row)}
                       all={!filter}
@@ -576,8 +589,9 @@ function LineMenu({ name, actions, done }: { name: string; actions: Action[]; do
 }
 
 /** One transaction: a line that opens to what can be done with it. */
-function Line({ row, balance, merchantLines, all, open, toggle, categoryText, categories, store, own, did, made }: {
+function Line({ row, part, balance, merchantLines, all, open, toggle, categoryText, categories, store, own, did, made }: {
   row: Shown;
+  part?: number;
   balance?: number | null;
   merchantLines?: () => void;
   all: boolean;
@@ -681,6 +695,7 @@ function Line({ row, balance, merchantLines, all, open, toggle, categoryText, ca
           {txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
           {all && <span>{account.name}</span>}
         </span>
+        {part !== undefined && <span class="list-sub">{t("askPart", { amount: moneyText(part, account.currency) })}</span>}
         {txn.note && <span class="list-sub">{txn.note}</span>}
         {balance !== undefined && <span class="list-sub line-balance">{balance === null ? t("worthUnknown") : t("ledgerBalance", { amount: amountText(balance, account.currency) })}</span>}
         <span class={txn.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(txn.amount, account.currency)}</span>

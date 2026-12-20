@@ -141,6 +141,14 @@
 .ledger-filters > .ledger-find {
   grid-column: 1 / -1;
   grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.ledger-find .ask-entry { padding-inline: var(--space-3); }
+.ledger-find .ask-entry span { display: none; }
+@media (max-width: 719px) {
+  .ledger-find .ask-entry .glyph { display: none; }
 }
 @media (min-width: 640px) {
   .ledger-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: var(--space-3); }

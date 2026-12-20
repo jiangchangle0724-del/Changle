@@ -22,7 +22,7 @@ import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
-import type { LinePick } from "../../../src/app/transactions";
+import type { LedgerPick } from "./ledger-shared";
 
 const LAID = ["import", "worth", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
@@ -44,7 +44,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const [month, setMonth] = useState<string | undefined>(undefined);
   // (a figure's lines, opened as in the app: a category's month, or a merchant's charges; and where the screens they
   // were opened from stood, so that Back finds them as they were. Not kept past a reload: the demo starts afresh then)
-  const [share, setShare] = useState<LinePick | null>(null);
+  const [share, setShare] = useState<LedgerPick | null>(null);
   const [overviewMonth, setOverviewMonth] = useState<string | undefined>(undefined);
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
   const [reportPosition, setReportPosition] = useState<ReportPosition>();
@@ -56,7 +56,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     addEventListener("popstate", changed);
     return () => removeEventListener("popstate", changed);
   }, []);
-  const lay = (what: Laid, kept?: { share: LinePick }): void => {
+  const lay = (what: Laid, kept?: { share: LedgerPick }): void => {
     history.pushState({ moneylensDemo: what, depth: depthOf() + 1, ...kept }, "");
     setLaid(what);
   };
@@ -84,7 +84,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
       if (laidOf() === "ledger") history.replaceState({ ...history.state, ledger: position }, "");
     } catch { /* (the step keeps its last place) */ }
   };
-  const spent = (pick: LinePick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
+  const spent = (pick: LedgerPick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
   return <div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
@@ -112,7 +112,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "more" ? <More back={back} go={moving} places={PLACES} />
         : <section class="hero">
           <Title quiet><IconOpen />{t("homeTitle")}</Title>
-          <Dashboard worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} />
+          <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a></footer>
