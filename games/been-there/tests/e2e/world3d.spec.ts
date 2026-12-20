@@ -270,6 +270,101 @@ test("自己走完，电脑队也一口气走过六格：每帧都在圈上，�
   expect(p.errors).toEqual([]);
 });
 
+test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝桌子（半秒，不是一下子拧过来），不在原地接着跑；骰子的点数在章落下之前收起；震动落在章碰到纸的那一刻", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "落地", { ...iphone, locale: "zh-CN" });
+  await p.page.clock.install();
+  // (2 + 4: six spaces round from the Departure space. The phone's buzzes are noted with the page's clock.)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [2, 4] }; window.__w3dDebug = true; window.__buzz = [];
+    Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, value(pattern) { window.__buzz.push([Date.now(), JSON.stringify(pattern)]); return true; } });
+    localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT}`);
+  await p.page.goto("/trip/demo");
+  test.skip(!(await p.page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))), "this browser has no WebGL2");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible();
+  // One frame a tick, whatever the machine (as in the walk's test above).
+  await p.page.clock.pauseAt(await p.page.evaluate(() => Date.now() + 2000));
+  type Row = { rel: number | null; head: number; base: string; arrivals: number; dice: string | null; buzz: [number, string][]; land: number };
+  const frame = async (ms: number): Promise<Row> => {
+    await p.page.clock.fastForward(ms);
+    return p.page.evaluate(() => {
+      const w = window as unknown as { __w3d?: { seat: number; head: number; base: string; arrivals: number }[]; __buzz: [number, string][] };
+      const me = (w.__w3d ?? []).find((t) => t.seat === 0);
+      const ride = document.querySelector<HTMLElement>(".ride");
+      const land = Number(ride?.dataset.land ?? 0);
+      return {
+        // (ms since this screen's landing: the moment the stamp starts down)
+        rel: land ? Date.now() - land : null,
+        land,
+        head: me?.head ?? 0,
+        base: me?.base ?? "",
+        arrivals: me?.arrivals ?? 0,
+        dice: document.querySelector<HTMLElement>(".ride-dice")?.style.opacity ?? null,
+        buzz: w.__buzz,
+      };
+    });
+  };
+  expect(await tap(p)).toBe("roll");
+  const rows: Row[] = [];
+  for (let i = 0; i < 400; i++) {
+    const last = rows[rows.length - 1];
+    if (last && last.rel! > 900) break;
+    // (in strides while the dice fly and the walk begins, frame by frame from its last steps on)
+    const row = await frame(last ? 16 : 48);
+    if (row.rel !== null && row.rel >= -320) rows.push(row);
+  }
+  expect(rows.length).toBeGreaterThan(60);
+  const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+  // The dice's sum, floating over the board where the stamp may come down: up for the walk, gone as it lands.
+  expect(rows[0].dice).toBe("1");
+  const landing = rows.findIndex((r) => r.rel! >= 0);
+  expect(Number(rows[landing - 1].dice)).toBeLessThan(0.2);
+  for (const r of rows.slice(landing)) expect(r.dice).toBe("0");
+
+  // The traveler comes to its space (once), and stands at once: it used to run on the spot for 0.4 s.
+  const at = rows.findIndex((r) => r.arrivals === 1);
+  expect(at).toBeGreaterThanOrEqual(landing);
+  expect(rows[at].rel!).toBeLessThan(60);
+  expect(rows[at - 1].base).not.toBe("idle");
+  for (const r of rows.slice(at)) expect(r.base, `at ${r.rel} ms`).toBe("idle");
+  expect(rows[rows.length - 1].arrivals).toBe(1);
+
+  // It plants its weight while the stamp comes down (it touches the page 80 ms after the landing):
+  // not turning yet. It used to be half way round by then.
+  const since = (r: Row) => r.rel! - rows[at].rel!;
+  for (const r of rows.slice(landing, at + 1)) expect(Math.abs(turn(rows[landing].head, r.head))).toBeLessThan(0.08);
+  for (const r of rows.slice(at).filter((r) => since(r) <= 80)) expect(Math.abs(turn(rows[at].head, r.head)), `planted at ${since(r)} ms`).toBeLessThan(0.08);
+  // Then it turns round to the table as a person does: never more than 0.16 of a radian in a frame
+  // (ten radians a second; it spun at over thirty), always the same way, most of the way in 0.7 s.
+  let total = 0;
+  let way = 0;
+  for (let i = at + 1; i < rows.length; i++) {
+    const by = turn(rows[i - 1].head, rows[i].head);
+    expect(Math.abs(by), `at ${rows[i].rel} ms`).toBeLessThan(0.16);
+    if (Math.abs(by) > 0.03) {
+      way ||= Math.sign(by);
+      expect(Math.sign(by), `at ${rows[i].rel} ms`).toBe(way);
+    }
+    total += by;
+    if (since(rows[i]) <= 200) expect(Math.abs(total), `at ${since(rows[i])} ms`).toBeLessThan(0.9);
+  }
+  const by700 = rows.findIndex((r, i) => i > at && since(r) >= 700);
+  let done = 0;
+  for (let i = at + 1; i <= by700; i++) done += turn(rows[i - 1].head, rows[i].head);
+  expect(Math.abs(done), "it had its back to the table: round to face it").toBeGreaterThan(2.2);
+  expect(Math.abs(total)).toBeLessThan(Math.PI + 0.3);
+
+  // The buzz for the landing: once, as the stamp touches the page, not as it starts down.
+  const buzzes = rows[rows.length - 1].buzz.filter(([, pattern]) => pattern === "30").map(([when]) => when - rows[rows.length - 1].land);
+  expect(buzzes.length).toBe(1);
+  expect(buzzes[0]).toBeGreaterThanOrEqual(80);
+  expect(buzzes[0]).toBeLessThan(80 + 40);
+  expect(p.errors).toEqual([]);
+});
+
 test("立体棋盘出来以后，看不见的 2D 棋子不再蹦：等掷骰的时候棋盘上没有一个动画在跑（以前轮到的那个一直蹦，浏览器每一帧都把整张棋盘重排重画）；不开 3D，它照样蹦", async ({
   browser,
 }) => {
