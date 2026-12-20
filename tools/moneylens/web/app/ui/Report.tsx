@@ -15,6 +15,7 @@ import { amountText, downloadText, moneyText, Note, PeriodPick, Shell, SyncLine,
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
 import { bar, monthText } from "./charts";
+import { Info } from "./Info";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1)));
@@ -179,12 +180,12 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
     setProblem(null);
     keep(store); // (the record of this export goes to the server with the rest)
   };
-  return <Shell back={back} heading="reportTitle">
+  return <Shell back={back} heading="reportTitle" aside={view.year !== null && <Info topic="year" title={t("reportHow")}>{t("reportAbout")}</Info>}>
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {problem && <Note tone="error">{t(problem)}</Note>}
     {view.year === null ? <p class="lead">{t("reportEmpty")}</p> : <>
-      {/* (the year and what to do with it on one line; how the table is counted waits under the tables) */}
+      {/* The year and what to do with it on one line. */}
       <div class="overview-head">
         <PeriodPick id="report-year" label="reportYear" value={view.year} periods={view.years} text={(y) => y} choose={setYear} before="reportYearBefore" after="reportYearAfter" />
         <div class="row overview-ways"><button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(view.year!)}>{t("reportExport")}</button></div>
@@ -242,7 +243,6 @@ export function Report({ vault, at, remember, spent, back, review, locked, gone,
           {(c.movedOut !== 0 || c.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.movedOut, c.currency), in: amountText(c.movedIn, c.currency) })}</p>}
         </section>;
       })}
-      <details class="chart-details report-about"><summary>{t("reportHow")}</summary><p class="hint">{t("reportAbout")}</p></details>
     </>}
   </Shell>;
 }

@@ -4,6 +4,12 @@
   .sheet .hero-head { touch-action: pinch-zoom; cursor: grab; }
   .sheet-handle { position: absolute; top: 0; color: var(--color-text-3); }
 }
+.sheet .language {
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-sheet);
+}
 .more-list {
   display: grid;
   padding: var(--space-1) var(--space-3);

@@ -3,7 +3,7 @@ import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
-import { IconOpen, Shell, Title, TopBar, useLang } from "./common";
+import { IconOpen, Shell, Title, TopBar, todayHere, useLang } from "./common";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
 import { Sort } from "./Sort";
@@ -16,6 +16,8 @@ import { RulesNames } from "./RulesNames";
 import { Report, type ReportPosition } from "./Report";
 import { Dashboard } from "./Dashboard";
 import { Worth } from "./WorthDetails";
+import { netWorth } from "../../../src/app/balances";
+import { WorthInfo } from "./Worth";
 import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
@@ -83,6 +85,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     } catch { /* (the step keeps its last place) */ }
   };
   const spent = (pick: LinePick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
+  const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
   return <div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
     <Nav at={laid === "worth" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
@@ -97,8 +100,8 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} at={budgetPosition} remember={setBudgetPosition} spent={spent} />
         : laid === "goals" ? <Goals {...props} />
-        : laid === "worth" ? <Shell back={back} heading="worthTitle">
-          <Worth store={store} importing={() => lay("import")} changed={() => { redraw((n) => n + 1); void store.flush(); }}
+        : laid === "worth" && balances ? <Shell back={back} heading="worthTitle" aside={<WorthInfo data={balances} />}>
+          <Worth data={balances} store={store} importing={() => lay("import")} changed={() => { redraw((n) => n + 1); void store.flush(); }}
             ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />
         </Shell>
         : laid === "rules" ? <RulesNames {...props} />

@@ -15,7 +15,7 @@ colors:
   card-blue: "#35518c"
   card-jade: "#225857"
   card-violet: "#583b88"
-  card-coral: "#773a43"
+  card-honey: "#5d4f44"
   card-graphite: "#313045"
   card-pine: "#27514a"
 typography:
@@ -177,7 +177,7 @@ MoneyLens is the bright exception to changle.ca's night palette (`docs/DESIGN.md
 
 ## Colors
 
-A cool, near-neutral bright ground with one cobalt accent, deep jewel-toned account cards, and clear category inks reserved for data. Every value is a `var()` of a token in `tokens.css` or a `color-mix(in oklab, …)` of two of them; the hex values in the frontmatter are those mixes resolved, and the recipes (in `.impeccable/design.json`) are canonical.
+A cool, near-neutral bright ground with one cobalt accent, deep jewel-toned account cards, and clear category inks reserved for data. The palette in `web/app/styles.css` uses tokens from `tokens.css` and mixes pairs of tokens in Oklab. The hex values in the frontmatter show the resulting colours.
 
 ### Primary
 - **Cobalt** (`--cobalt`: gel-blue 70% into night): the one accent. The focus outline (2px, offset 2px), the field's focus ring, link buttons, the spending bars of the six-month chart, this month's pace line and its key, the demo notice's tint. 5.2:1 on white.
@@ -191,16 +191,19 @@ A cool, near-neutral bright ground with one cobalt accent, deep jewel-toned acco
 - **Ink 2** (`--color-text-2`: night 66% into paper): secondary lines, hints, labels, the second language; 7.4:1 on white. `--color-text-3` is the same value: placeholders and disabled text stay readable.
 
 ### Signal inks
-- **Success Ink** (mint 45% into night): the open-vault tick, income bars, budget and goal fill, the done note's sign.
+- **Success Ink** (mint 45% into night) marks the open vault, income bars, the remaining budget, goal progress and the tick on a done note.
 - **Amber Ink** (`--gel-ink`: the tools' amber 50% into night, as `--color-warning`): the warning note's sign, a budget running ahead, the checkbox accent.
-- **Danger Ink** (stop 65% into night): error notes (with a 2px ring), an over-budget fill, "spent more than last month" on the front card, the danger button with white text.
+- **Danger Ink** (stop 65% into night) flags errors, budget overruns, spending above income, bills that exceed available funds and increases against last month or the usual amount. The danger button uses white text.
 - Notes tint their sheet lightly with their signal (success 9%, amber 14%, danger 8% into paper) and always carry a sign and words, never colour alone.
 
 ### Account cards (`.acct-0` to `.acct-5`, in turn)
-Deep enough for white words (all above 7.7:1): **Card Blue** (gel-blue 52% into night), **Card Jade** (jade 42%), **Card Violet** (violet 50%), **Card Coral** (coral 48%), **Card Graphite** (night 82% into paper), **Card Pine** (mint 36%). An account keeps its colour while the accounts before it stay. Each face is a 135° gradient of its `--card` colour (lighter top-left, deeper bottom-right); the facts line is paper 86% into the card colour.
+The six cards all give white text at least 7.7:1 contrast. Their colours are **Card Blue** (gel-blue 52% into night), **Card Jade** (jade 42%), **Card Violet** (violet 50%), **Card Honey** (honey 38%), **Card Graphite** (night 82% into paper) and **Card Pine** (mint 36%). An account keeps its colour while the accounts before it stay. Each face is a 135° gradient of its `--card` colour (lighter top-left, deeper bottom-right). The facts line is paper 86% into the card colour.
 
-### Category inks (`.category-0` to `.category-16`)
-Seventeen clear inks, each a site gel 70% into night (coral, violet, lime, aqua, amber, mint, pink, tangerine, lemon, jade, cyan, blue, periwinkle, orchid, rose, vermilion, honey); unsorted spending is Ink 2. They are set as `color` and drawn with `currentColor` in rings, bars, the strip and the round chart keys.
+### Category inks
+
+Each of the 24 built-in categories has a named colour in `styles.css`, keyed by its permanent id. Pay uses the strongest green, other income uses greens and teals, and transfers use slate. Housing is a calm blue. Red and coral are reserved for warnings. A custom id hashes into the same palette. Unsorted spending stays Ink 2.
+
+The ring, flow ribbons, spending bars, budget meters, wallet strip and chart keys use `currentColor`. Each ink clears 4.5:1 on paper and each mark clears 3:1 against its panel. For the soft light inside the wallet, the same colours mix towards paper.
 
 ### Named Rules
 **The Colour-Is-Data Rule.** Category inks appear only inside charts, swatches (the round key beside a category's name: its sign in the ink on the ink at 13% into paper), the front card's strip and the front card's light (each of the month's four largest categories as a blurred circle of its own bright gel, sized by its share, the whole at 42%). Text stays ink; no category colour on a heading, a button or a row's background.
@@ -353,7 +356,7 @@ Pills, plain and firm.
 - The import's last screen: a tick in a ring that draws itself, in success ink on success at 12% into paper; the counts as before; and a sheet of what came in by category, the largest first (five at most), each with its swatch, its name, how many lines, and the amount (money in in success ink). When the save is unsure or did not happen, only the words.
 
 ### The overview's ring
-- Pointing at or pressing a part of the ring, or a line of the list, brings that category forward: its part thicker, the others at 28%, its line on quiet grey, and its name, amount and share in the ring's middle where the month's total otherwise stands.
+- Pointing at or pressing a segment or list row thickens the selected segment. The others narrow and stay at 90% opacity for contrast. The row sits on quiet grey, and the category's name, amount and share replace the total in the middle of the ring.
 
 ### Goals (`Goals.tsx`)
 - A goal's row fills from the bottom to how far it has come, its top a gentle wave, in success ink at 9% into paper, rising into place when drawn; its ring and words over it.
@@ -362,7 +365,8 @@ Pills, plain and firm.
 - Each insight a white sheet of its own, 20px corners: its sign (or the category's swatch), its figure large (`--text-xl`, 800; danger ink up, success ink down), and for the ones that set two amounts against each other, both as named bars; the sentence under them. Side by side and snapping under the finger on a phone, the row scrollable from the keyboard; two to a row beside the wallet on a wide screen.
 
 ### Charts
-- The six-month bars pair income (success ink) and spending (cobalt), their far ends rounded, this month's at full strength and the months before at 72%; pointing at or pressing a month lays a quiet band behind it and says its figures on the line under the chart, which otherwise says this month's; the pace chart draws this month as a 3px cobalt line and last month as a 2px dashed Ink 2 line; the round chart is 20px category segments on a quiet-grey track with the total in its centre; budget and goal meters are 8px pills with an ink tick reaching past them for where the month should be; over budget, the bar runs to what was spent, the budget's length in danger ink and the rest at 42% beyond a paper notch; a goal's bar has a paper notch at each quarter, and its share large beside its name. Every chart is an `role="img"` SVG with a spoken label, and the words beside it say what the colour says.
+- The six-month bars pair income (success ink) and spending (cobalt), their far ends rounded, this month's at full strength and the months before at 72%. Pointing at or pressing a month lays a quiet band behind it and shows its figures below the chart. The pace chart draws this month as a 3px cobalt line and last month as a 2px dashed Ink 2 line. The round chart uses 20px category segments on a quiet-grey track with the total in its centre.
+- Budget and goal meters are 8px pills. A budget uses the category ink until spending runs ahead (amber) or exceeds the limit (danger). An ink tick marks today's expected spending. Over budget, a paper notch separates the budget from the excess in lighter danger ink (78% into paper). A goal has a notch at each quarter and its share beside its name. Figures and labels convey the meaning of each colour.
 
 ### Motion
 - Durations are tokens: enter 200ms, exit 150ms, emphasis 400ms, and a card's move `--dur-card` (0.85 of emphasis, 340ms), all on `--ease-out` (`cubic-bezier(0.16, 1, 0.3, 1)`). A screen arrives with a 200ms fade and a 12px rise (`--motion-shift`).
