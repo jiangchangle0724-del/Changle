@@ -82,6 +82,11 @@ for (let seed = 1; seed <= 256; seed++) {
         assert.equal(part, null);
         continue;
       }
+      // a payment between two others has no line of yours; it moves nothing of yours either
+      if (e.kind === "transfer" && e.from !== id && e.to !== id) {
+        assert.equal(part, null);
+        continue;
+      }
       assert.ok(part, `seed ${seed}: missing row ${e.id} for ${id}`);
       assert.ok(Number.isSafeInteger(part.amount) && part.amount >= 0);
       if (part.word === "rowLent" || part.word === "rowSent") total += part.amount;
