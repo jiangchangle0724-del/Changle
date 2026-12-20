@@ -228,7 +228,7 @@ function Demos() {
             <li key={shop.slug}>
               <a class="store" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
                 <span class="store-cover">
-                  {photo ? <img src={photoUrl(photo, false)} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}
+                  {photo ? <img src={photoUrl(photo, "m")} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}
                 </span>
                 <span class="store-body">
                   <strong class="store-name">{shop.name}</strong>

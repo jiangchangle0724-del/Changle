@@ -262,6 +262,10 @@ h1[tabindex="-1"]:focus {
   color: var(--color-text-2);
   font-size: var(--text-lg);
 }
+/* (03, T61: searching, home's title and words step aside; its title stays for screen readers) */
+.home-hero-away {
+  padding: 0;
+}
 .hint {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -8579,4 +8583,13 @@ article[data-decided] {
 .meal-add select {
   flex: 1 1 10rem;
   min-width: 0;
+}
+
+/* ---------- 中等尺寸图片 (T61; Owner.tsx MediumFill): how many to go, 补上, how far it's got ---------- */
+.medium-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
 }
