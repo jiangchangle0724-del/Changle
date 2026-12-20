@@ -2,6 +2,7 @@ import { Crown, Smartphone, Volume2, VolumeX } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GAME_BY_ID, type GameId } from "../games/registry";
 import { gsap, reduced } from "../lib/anim";
+import { track } from "../lib/track";
 import { holdBackground, startBackground, stopBackground } from "../lib/music";
 import { audioRunning, onAudioState, sfx, soundBlocked, tryAudio, unlockAudio } from "../lib/sfx";
 import { isCode, newCode } from "../online/config";
@@ -86,6 +87,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   // once the table is up, a reload of this page comes back to the same table
   const up = !!room;
   useEffect(() => {
+    if (up && create && room.playing) track("start", room.playing, "tv"); // TV opens already playing (DJ), without a host tap
     if (up) window.history.replaceState(window.history.state, "", `/tv/${code}`);
   }, [up, code]);
 

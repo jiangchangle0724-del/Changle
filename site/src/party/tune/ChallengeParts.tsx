@@ -1,4 +1,5 @@
 import { Share2 } from "lucide-react";
+import { trackShare } from "../../lib/track";
 import { CATS, ERAS, parsePool, SOURCES } from "../../shared/songs";
 import { useStore } from "../../store";
 import { useToast } from "../../ui/Toast";
@@ -113,6 +114,7 @@ export function ShareChallenge({ c, primary, onLink, by }: { c: Challenge; prima
     if (navigator.share) {
       try {
         await navigator.share({ title: zh ? "猜歌名挑战" : "Name That Tune challenge", text, url });
+        trackShare("tune");
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
@@ -120,6 +122,7 @@ export function ShareChallenge({ c, primary, onLink, by }: { c: Challenge; prima
     }
     try {
       await navigator.clipboard.writeText(`${text} ${url}`);
+      trackShare("tune");
       toast(zh ? "挑战链接复制好了，发给朋友吧" : "Challenge link copied. Send it to a friend.", { tone: "success" });
     } catch {
       onLink(url);
