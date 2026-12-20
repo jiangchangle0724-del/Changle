@@ -8,4 +8,15 @@
 export const CATEGORIES = ["food", "groceries", "transport", "lodging", "fun", "shopping", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+/** The same gel follows a kind from the picker to the ledger, statistics and review. */
+export const CATEGORY_GEL: Record<Category, string> = {
+  food: "is-tangerine",
+  groceries: "is-lime",
+  transport: "is-blue",
+  lodging: "is-violet",
+  fun: "is-pink",
+  shopping: "is-cyan",
+  other: "is-neutral",
+};
+
 export const isCategory = (x: unknown): x is Category => typeof x === "string" && (CATEGORIES as readonly string[]).includes(x);

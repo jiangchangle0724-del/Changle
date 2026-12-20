@@ -29,7 +29,7 @@ import { asAmountText, press, totalOf, type Key } from "./input";
 import { doneLeaves, enterGoesTo } from "./keys";
 import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "./lines";
 import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, type Detail } from "./ops";
-import { CATEGORIES, type Category } from "./categories";
+import { CATEGORIES, CATEGORY_GEL, type Category } from "./categories";
 import { guessed } from "./kinds";
 import { Bar, Face, KIND_ICONS, Keypad, useSwipeDelete } from "./parts";
 import { megabytes, TROUBLE_WORD, WARN_AT } from "./photos";
@@ -898,9 +898,11 @@ function DetailsSheet({
           </h3>
           <div className="split-pills">
             {CATEGORIES.map((k) => (
-              <Pill key={k} kind="toggle" tone={draft.category === k ? "tool" : "neutral"} selected={draft.category === k} icon={KIND_ICONS[k]} onToggle={(on) => onKind(on ? k : null)}>
-                {say(lang, CATEGORY_WORD[k])}
-              </Pill>
+              <span key={k} className={`split-kind-choice ${CATEGORY_GEL[k]}`}>
+                <Pill kind="toggle" tone={draft.category === k ? "tool" : "neutral"} selected={draft.category === k} icon={KIND_ICONS[k]} onToggle={(on) => onKind(on ? k : null)}>
+                  {say(lang, CATEGORY_WORD[k])}
+                </Pill>
+              </span>
             ))}
           </div>
           <p className="split-note">{draft.category ? say(lang, "categoryUnpick") : say(lang, guess ? "categoryGuess" : "categoryNone", { kind: say(lang, CATEGORY_WORD[guess ?? "other"]) })}</p>

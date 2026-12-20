@@ -63,6 +63,7 @@ jobs:
       - run: npx tsx tests/scan.test.ts
       - run: npx tsx tests/split.test.ts
       - run: npx tsx tests/split-second.test.ts
+      - run: npx tsx tests/split-glance.test.ts
       - run: npx tsx tests/split-screens.test.ts
       - run: npx tsx tests/split-changes.test.ts
       - run: npx tsx tests/split-sync.test.ts
