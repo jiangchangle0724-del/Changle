@@ -1696,6 +1696,14 @@ a.shop-name {
 }
 
 /* ---------- checkout ---------- */
+.checkout-wait .ghost {
+  animation: none;
+  background: var(--color-surface);
+}
+form[data-direct] > .panel,
+form[data-direct] > .dock {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
 .seg {
   display: grid;
   grid-auto-flow: column;

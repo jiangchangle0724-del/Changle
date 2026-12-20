@@ -1,10 +1,13 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { vancouverDay } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
 import { as, DAY, fits, offerOf, order, ORDER_URL, sheets, start, storeOf } from "./help.ts";
 
-const slots = { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 60, length: 30, cap: 1, lead: 60, ahead: 4 };
+// Use whole future days so neither midnight nor the booking cutoff can split the first row.
+const today = new Date(vancouverDay(Date.now())).getUTCDay();
+const slots = { days: [2, 3, 4].map(n => (today + n) % 7), from: 660, to: 720, length: 30, cap: 1, lead: 0, ahead: 5 };
 const buyer = { name: "Test Fern", phone: "6045550164" };
 const headers = as(SESSION.leader);
 const cart = (page: Page, id: string) => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "{}"), "tuan.cart." + id);
@@ -30,7 +33,7 @@ for (const width of [320, 390]) {
     await page.goto(url + "?go=checkout");
     if (small) await page.locator("form .bar-lang").click();
     // Read the very next frame, before a polling assertion could hide a jump.
-    const frame = await page.locator('[name="pickup"]').last().evaluate(input => new Promise(resolve => {
+    const frame = await page.locator('[name="pickup"]').last().evaluate((input: HTMLInputElement) => new Promise(resolve => {
       input.click();
       requestAnimationFrame(() => {
         const first = document.querySelector(".slot:enabled")!;
@@ -124,7 +127,7 @@ test("10 · four taps from receipt to a different order, with no intermediate li
   await page.locator(".slot:enabled").first().click();
   await expect(page.locator(".who-card")).toBeFocused();
   expect((await sheets(request, id)).orders).toHaveLength(1);
-  await page.locator('form [type="submit"]').dblclick();
+  await page.locator('form [type="submit"]').click();
   await expect(page).toHaveURL(ORDER_URL);
   expect(page.url()).not.toContain(code);
   expect((await sheets(request, id)).orders).toHaveLength(2);
@@ -137,8 +140,7 @@ test("10 · cart changed in a second tab, two subtotals, explicit combine and un
   await other.getByRole("button", { name: "加一份 Sun bun" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.locator(".btn-primary").click();
-  await expect(dialog).toContainText("$5.00");
-  await expect(dialog).toContainText("$12.00");
+  await expect(dialog.locator("dd")).toHaveText(["$5.00", "$12.00"]);
   const before = { [items[1].id]: 1000 };
   expect(await cart(page, id)).toEqual(before);
   await dialog.getByRole("button", { name: "合并" }).click();
@@ -166,7 +168,7 @@ test("10 · sold-out line stays out, price changes before confirmation and a rea
   expect((await response).status()).toBe(409);
   await expect(page.getByRole("alert")).toContainText("$14.00");
   expect((await sheets(request, id)).orders).toHaveLength(1);
-  await page.getByRole("button", { name: "确认下单 · $14.00" }).click();
+  await page.getByRole("button", { name: "确认下单 · $14.00" }).dblclick();
   await expect(page).toHaveURL(ORDER_URL);
   expect((await sheets(request, id)).orders).toHaveLength(2);
 });

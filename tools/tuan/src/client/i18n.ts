@@ -439,6 +439,8 @@ const STRINGS = {
   weighNote: { zh: "按重量卖的商品称重后多退少补。", en: "Anything sold by weight is settled once it's weighed." },
 
   // ---------- checkout ----------
+  checkoutEmpty: { zh: "购物车还是空的", en: "Your cart is empty" },
+  checkoutBrowse: { zh: "挑商品", en: "Browse goods" },
   checkoutTitle: { zh: "确认订单", en: "Check out" },
   changeTitle: { zh: "改订单 {code}", en: "Change order {code}" },
   leaveAsIs: { zh: "不改了，回到订单", en: "Leave it as it is" },
