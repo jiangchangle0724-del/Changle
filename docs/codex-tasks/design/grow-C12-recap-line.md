@@ -15,9 +15,11 @@ puts the names back.
 Shares `gate()` and `ask()` with `/ai/cards`: the key, the monthly cap, one call per player at a time,
 a use from the same three a day only on success, cost recorded either way. Body: `game {zh ≤ 12, en ≤ 32}`,
 `drinks`, `family`, `counts` (2 to 8 integers 0 to 999, never rising). Forced tool `write_line`,
-`claude-haiku-5-5`, 300 tokens. `checkedLine` keeps a line only if zh is 4 to 40 characters and en 8 to
-110, each uses at least one slot and only the table's slots, no other braces, nothing in `BLOCK`, and
-for a table that didn't drink (its own penalty or 全家模式) nothing in `FAMILY_BLOCK` or `DRY`.
+`claude-haiku-5-5`, 300 tokens, asked for zh 12 to 24 characters and en 30 to 60. `checkedLine` reads ｛A｝
+or { a } as {A}, then keeps a line only if zh is 4 to 48 characters and en 8 to 140, each uses at least
+one slot and only the table's slots, no other braces, nothing in `BLOCK`, and for a table that didn't
+drink (its own penalty or 全家模式) nothing in `FAMILY_BLOCK` or `DRY`. A refused line gets one more try
+(the first live calls failed 2 of 3); both costs are recorded, the use is taken once.
 
 **Phone:** `site/src/games/recapAi.ts` (`useRecapLine`, `fillLine`), `GameTally.tsx` (button, quote,
 note), `recapPoster.ts` (`quote`: 150px above the rows; the game's name and cards fill what's left).

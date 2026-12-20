@@ -91,19 +91,25 @@ for (const input of [
   respond = async () => write(input);
   assert.deepEqual(await line(), { off: "error" }, JSON.stringify(input));
 }
-assert.equal(requests.length, before + 6);
+assert.equal(requests.length, before + 12);
 assert.deepEqual(uses(), [1]);
-console.log("ok   Unknown or missing slots, stray braces, too short or blocked: no line and no use.");
+console.log("ok   Unknown or missing slots, stray braces, too short or blocked: one more try, then no line and no use.");
+
+// a refused first line gets a second try; full-width or spaced slots are still slots
+const answers = [write({ zh: "今晚大家都很会玩", en: "Everyone ruled tonight." }), write({ zh: "｛A｝今晚最会玩", en: "{ a } ruled the night." })];
+respond = async () => answers.shift()!;
+assert.deepEqual(await line(), { line: { zh: "{A}今晚最会玩", en: "{A} ruled the night." }, left: 1 });
+assert.deepEqual(uses(), [2]);
+console.log("ok   A refused line gets one more try; ｛A｝ and { a } read as {A}; one use for both calls.");
 
 respond = async () => write(good);
 assert.deepEqual(await line({ ...table, drinks: false }), { off: "error" });
 assert.deepEqual(await line({ ...table, family: true }), { off: "error" });
 const dry = { zh: "{A} 罚了 5 次，今晚的 MVP", en: "{A} took 5 penalties: tonight's MVP." };
 respond = async () => write(dry);
-assert.deepEqual(await line({ ...table, family: true }), { line: dry, left: 1 });
+assert.deepEqual(await line({ ...table, family: true }), { line: dry, left: 0 });
 console.log("ok   A table that didn't drink never reads drinking on its poster.");
 
-assert.deepEqual(await line(), { line: dry, left: 0 });
 assert.deepEqual(await line(), { off: "limit" });
 assert.deepEqual(uses(), [3]);
 console.log("ok   Shares the three free AI uses a day with AI 出题.");
