@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import type { GameId, GameMeta } from "../games/registry";
 import { primeAudio } from "../lib/primeAudio";
-import { usePenaltyText, useStore } from "../store";
+import { useStore } from "../store";
 import { labels } from "../ui/labels";
 
 const GameModes = lazy(() => import("./GameModes"));
@@ -22,9 +22,8 @@ export type ModeProps = {
 
 /** Keep the sheet, heading and close button ready even while the ways to play download. */
 export function GameSheet({ game: g, onClose, ...modes }: ModeProps & { game: GameMeta | null; onClose: () => void }) {
-  const { ui, tr, lang } = useStore();
+  const { ui, lang } = useStore();
   const Icon = g?.icon;
-  const custom = usePenaltyText().isCustom;
   // Sheet retains its children for the closing slide. Reset help even if this card reopens mid-slide.
   const [tvHelp, setTvHelp] = useState(false);
   useEffect(() => setTvHelp(false), [g?.id]);
@@ -42,7 +41,6 @@ export function GameSheet({ game: g, onClose, ...modes }: ModeProps & { game: Ga
               <p className="game-card-sub">{lang === "zh" ? g.name.en : g.name.zh}</p>
             </div>
           </div>
-          <p className="game-card-how">{tr(custom && g.howCustom ? g.howCustom : g.how)}</p>
           <p className="game-card-meta">
             {g.minPlayers === g.maxPlayers ? ui("playersExactly", { n: g.minPlayers }) : ui("playersRange", { min: g.minPlayers, max: g.maxPlayers })}
           </p>
