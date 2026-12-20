@@ -1,6 +1,9 @@
 // SVG geometry uses numbers; every colour and type size comes from the stylesheet's tokens.
 // Tables and lists retain all the figures, including refunds and negative totals.
-import type { Flow, Share } from "../../../src/app/overview";
+import type { CurrencyView, Flow, Share } from "../../../src/app/overview";
+import type { SharePick } from "../../../src/app/transactions";
+import type { Category } from "../../../src/core/classify";
+import { total as sum } from "../../../src/core/money";
 import { getLang, t } from "../i18n";
 import { useId, useState } from "preact/hooks";
 import { amountText, moneyText } from "./common";
@@ -105,6 +108,139 @@ export function Spend({ rows, total, currency, categoryText, most = 6, open }: {
       {open ? <button type="button" class="share-pick spend-row spend-pick" aria-describedby={goHint} onClick={() => open(r.category)}>{words}</button> : <div class="spend-row">{words}</div>}
     </li>;
   })}</ul></div>;
+}
+
+type Direction = "in" | "out";
+export type FlowBand = {
+  type: "category" | "other" | "kept" | "savings";
+  amount: number;
+  picks: SharePick[];
+};
+
+/** One currency of the selected month. Net refunds and returned income run backwards, but still open
+ * their original category. The balance is separate from the six categories, even when it is tiny. */
+export function moneyFlow(view: Pick<CurrencyView, "currency" | "totals" | "income" | "spending">, month: string, categories: readonly Category[]) {
+  const { currency, totals, income, spending } = view;
+  if (totals.income <= 0 || totals.spending <= 0) return null;
+  const sides: Record<Direction, FlowBand[]> = { in: [], out: [] };
+  const pick = (category: string | null, incoming: boolean): SharePick =>
+    incoming ? { month, currency, category, kind: "income" } : { month, currency, category };
+  for (const rows of [income, spending]) {
+    const incoming = rows === income;
+    for (const row of rows) {
+      if (!row.amount) continue;
+      const side = incoming === (row.amount > 0) ? "in" : "out";
+      sides[side].push({ type: "category", amount: Math.abs(row.amount), picks: [pick(row.category, incoming)] });
+    }
+  }
+  for (const bands of [sides.in, sides.out]) {
+    bands.sort((a, b) => b.amount - a.amount);
+    const rest = bands.splice(6);
+    if (rest.length) bands.push({ type: "other", amount: sum(rest.map((b) => b.amount)), picks: rest.flatMap((b) => b.picks) });
+  }
+  if (totals.net) {
+    const kept = totals.net > 0;
+    // A month's lines include categories whose charges and reversals cancelled exactly (no visible share).
+    const picks = (kept ? income : spending).map((r) => pick(r.category, kept));
+    for (const c of categories) {
+      if (c.kind === (kept ? "income" : "expense") && totals.byCategory[c.id] === 0) picks.push(pick(c.id, kept));
+    }
+    sides[kept ? "out" : "in"].push({ type: kept ? "kept" : "savings", amount: Math.abs(totals.net), picks });
+  }
+  return sides;
+}
+
+/** The two stacks meet in a common pool. No one source is assigned to a particular bill.
+ * Leave the same space for gaps on both sides so a cent has the same thickness everywhere.
+ * Five fixed label slots in the 280-unit picture. Centres of bands at least one slot tall
+ * must fall in distinct slots. The other labels go below, in normal document flow. */
+export function flowLayout(sides: Record<Direction, FlowBand[]>) {
+  const height = 280, gap = 4;
+  const volume = sum(sides.in.map((b) => b.amount));
+  const space = height - gap * (Math.max(sides.in.length, sides.out.length) - 1);
+  const column = (bands: FlowBand[]) => {
+    const top = (height - space - gap * (bands.length - 1)) / 2;
+    let used = 0;
+    return bands.map((band, i) => {
+      const start = used / volume;
+      used += band.amount;
+      const thick = band.amount / volume * space;
+      const y = top + start * space + gap * i;
+      const middle = height * (0.15 + start * 0.7);
+      const end = middle + height * 0.7 * band.amount / volume;
+      const slot = thick >= height / 5 ? Math.floor((y + thick / 2) / (height / 5)) : null;
+      const path = `M0 ${y} H6 C48 ${y} 52 ${middle} 100 ${middle} V${end} C52 ${end} 48 ${y + thick} 6 ${y + thick} H0 Z`;
+      return { ...band, y, thick, slot, path };
+    });
+  };
+  return { in: column(sides.in), out: column(sides.out), volume };
+}
+
+type PlacedBand = ReturnType<typeof flowLayout>["in"][number];
+const directions = ["in", "out"] as const;
+const directionText = (side: Direction) => t(side === "in" ? "flowSource" : "flowUse");
+const bandClass = (b: FlowBand) => b.type === "category" ? categoryClass(b.picks[0]!.category) : `flow-${b.type}`;
+
+export function MoneyFlow({ sides, month, currency, categoryText, open }: {
+  sides: Record<Direction, FlowBand[]>; month: string; currency: string;
+  categoryText: (id: string | null) => string; open: (band: FlowBand, side: Direction) => void;
+}) {
+  const layout = flowLayout(sides);
+  const title = t("flowTitle", { month: monthText(month), currency });
+  const name = (b: FlowBand, side: Direction) => {
+    if (b.type !== "category") return t(b.type === "other" ? "flowOther" : b.type === "kept" ? "flowKept" : "flowSavings");
+    const pick = b.picks[0]!;
+    const name = categoryText(pick.category);
+    return (pick.kind === "income") === (side === "in") ? name : t(side === "in" ? "flowRefund" : "flowReversal", { name });
+  };
+  const label = (b: PlacedBand, side: Direction) => {
+    const text = name(b, side);
+    const amount = amountText(b.amount, currency);
+    return <button type="button" class="flow-label" aria-label={`${directionText(side)} · ${text} · ${amount}`} onClick={() => open(b, side)}>
+      {b.slot === null && <span class={`chart-key ${bandClass(b)}`} aria-hidden="true" />}
+      <span>{text}</span><strong>{amount}</strong>
+    </button>;
+  };
+  return <div class="chart-block">
+    <div class="flow-head">{directions.map((side) => <span key={side}>{directionText(side)}</span>)}</div>
+    <div class="flow-picture">
+      {directions.map((side) => <div key={side} class={`flow-labels flow-${side}`}>
+        {Array.from({ length: 5 }, (_, slot) => {
+          const band = layout[side].find((b) => b.slot === slot);
+          return band ? label(band, side) : <span aria-hidden="true" />;
+        })}
+      </div>)}
+      {/* The buttons give every ribbon a keyboard and screen reader equivalent, including hairline amounts. */}
+      <svg class="flow-svg" viewBox="0 0 200 280" preserveAspectRatio="none" role="img" aria-label={title}>
+        <title>{title}</title>
+        {directions.map((side) => <g key={side} class={`flow-${side}`} transform={side === "out" ? "translate(200 0) scale(-1 1)" : undefined}>
+          {layout[side].map((b, i) => <g key={i} class={`flow-band ${bandClass(b)}`} onClick={() => open(b, side)}>
+            <title>{name(b, side)} · {amountText(b.amount, currency)}</title>
+            <path d={b.path} />
+            <rect width={6} height={b.thick} y={b.y} />
+          </g>)}
+        </g>)}
+      </svg>
+    </div>
+    {directions.map((side) => {
+      const small = layout[side].filter((b) => b.slot === null);
+      return small.length > 0 && <div class="flow-small" key={side}>
+        <h3 class="hint">{directionText(side)}</h3>
+        {small.map((b) => label(b, side))}
+      </div>;
+    })}
+    <details class="chart-details flow-details">
+      <summary>{t("flowNumbers")}</summary>
+      <table class="overview-flow">
+        <caption class="sr-only">{title}</caption>
+        {directions.map((side) => <tbody key={side}>
+          <tr><th scope="rowgroup" colSpan={2}>{directionText(side)}</th></tr>
+          {layout[side].map((b) => <tr><th scope="row">{name(b, side)}</th><td>{amountText(b.amount, currency)}</td></tr>)}
+          <tr><th scope="row">{t("flowTotal")}</th><td>{amountText(layout.volume, currency)}</td></tr>
+        </tbody>)}
+      </table>
+    </details>
+  </div>;
 }
 
 /** A bar from `from` (the line of nothing) to `to`, its far end rounded: up for an amount, down for one below zero. */

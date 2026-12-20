@@ -2,15 +2,17 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { shownName } from "../../../src/app/names";
-import { overviewOf, type Share } from "../../../src/app/overview";
-import type { LinePick } from "../../../src/app/transactions";
+import { overviewOf, type CurrencyView, type Share } from "../../../src/app/overview";
+import { listed, type LinePick } from "../../../src/app/transactions";
+import { receivedFrom, spentOn } from "../../../src/core/analytics";
+import { tidyName } from "../../../src/core/tidyname";
 import type { Rhythm } from "../../../src/core/recurring";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { Bars, monthName, monthText, Ring } from "./charts";
+import { Bars, moneyFlow, MoneyFlow, monthName, monthText, Ring, type FlowBand } from "./charts";
 import { dayText } from "./meters";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
@@ -121,6 +123,8 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           <h2 class="sub">{t("overviewSpending")}</h2>
           <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
         </section>
+        <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
+          open={(pick) => { pin(); spent?.(pick); }} />
         {c.merchants.length > 0 && <section class="panel overview-merchants" aria-labelledby={`merchants-${c.currency}`}>
           <h2 class="sub" id={`merchants-${c.currency}`}>{t("overviewMerchants")}</h2>
           <ul class="list">{c.merchants.map((m) => {
@@ -162,6 +166,61 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
       </section>)}
     </>}
   </Shell>;
+}
+
+type FlowProps = {
+  month: string; view: CurrencyView; store: Store;
+  categoryText: (id: string | null) => string; open: (pick: LinePick) => void;
+};
+
+function FlowPanel({ month, view, store, categoryText, open }: FlowProps) {
+  const [group, setGroup] = useState<{ side: "in" | "out"; type: FlowBand["type"] }>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const sides = useMemo(() => moneyFlow(view, month, bookOf(store).categories), [view, month, store]);
+  const selected = group && sides?.[group.side].find((b) => b.type === group.type);
+  return <section class="panel overview-money-flow" aria-labelledby={`money-flow-${view.currency}`}>
+    <h2 class="sub" id={`money-flow-${view.currency}`} ref={heading} tabIndex={-1}>{t("moneyFlow")}</h2>
+    {sides ? <MoneyFlow sides={sides} month={month} currency={view.currency} categoryText={categoryText} open={(band, side) => {
+      if (band.picks.length === 1) open(band.picks[0]!);
+      else setGroup({ type: band.type, side });
+    }} /> : <p class="hint">{t("flowEmpty")}</p>}
+    {selected && <FlowLines band={selected} store={store} categoryText={categoryText} open={open}
+      close={() => { setGroup(undefined); heading.current?.focus(); }} />}
+  </section>;
+}
+
+/** Ledger accepts one LinePick at a time. For a group, open all its picks here, using Ledger's own
+ * filter for each. Show only the part of a split that went into that category. Each heading opens
+ * that same pick in Ledger for editing, with the month pinned just like a press on the ring. */
+function FlowLines({ band, store, categoryText, open, close }: Pick<FlowProps, "store" | "categoryText" | "open"> & { band: FlowBand; close: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [band]);
+  const groups = useMemo(() => {
+    const kinds = new Map(bookOf(store).categories.map((c) => [c.id, c.kind]));
+    return band.picks.map((pick) => {
+      const { rows, spent } = listed(store, { share: pick, most: Infinity });
+      const count = pick.kind === "income" ? receivedFrom : spentOn;
+      return { pick, spent, lines: rows.map(({ txn, classified }) => ({
+        txn, amount: count({ ...txn, currency: pick.currency, category: classified.category }, pick.category, (id) => kinds.get(id))!,
+      })) };
+    });
+  }, [band, store]);
+  return <div class="flow-lines">
+    <div class="flow-head">
+      <h3 ref={heading} tabIndex={-1}>{t(band.type === "kept" ? "flowIncomeLines" : band.type === "savings" ? "flowSpendingLines" : "flowOther")}</h3>
+      <button type="button" class="btn btn-quiet" onClick={close}>{t("accountToolsClose")}</button>
+    </div>
+    {groups.map(({ pick, spent, lines }) => <div key={pick.category ?? ""}>
+      <button type="button" class="share-pick flow-open" onClick={() => open(pick)}>
+        <span>{t("flowLines", { category: categoryText(pick.category) })}</span>
+        <strong>{amountText(spent!, pick.currency)}</strong>
+      </button>
+      <ul class="list">{lines.map(({ txn, amount }) => <li class="flow-line" key={txn.id}>
+        <span>{dayText(txn.posted, todayHere())} · {tidyName(txn.description)}</span>
+        <span>{amountText(amount, pick.currency)}</span>
+      </li>)}</ul>
+    </div>)}
+  </div>;
 }
 
 function Shares({ heading, rows, currency, categoryText, open }: { heading: Key; rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; open?: (category: string | null) => void }) {
