@@ -2482,7 +2482,52 @@ try {
     await banner(true);
     await dashboardDemo(true);
     await screen(demo, "demo-en");
+    // C63. The same signed amounts and coverage in both languages, including the card owed.
+    const checkWorth = async (english: boolean): Promise<void> => {
+      const heading = english ? "What you have" : "你有多少";
+      const card = demo.getByRole("button", { name: new RegExp("^" + heading) });
+      await card.getByText("$31,959.22", { exact: true }).waitFor();
+      await card.getByText(english ? "+$2,680.52 since last month’s end" : "比上月底 +$2,680.52", { exact: true }).waitFor();
+      assert.equal(await card.locator(".worth-gap").count(), 7);
+      await card.click();
+      await title(demo, heading).waitFor();
+      await banner(english);
+      const rows = demo.locator(".worth-account");
+      assert.equal(await rows.count(), 3);
+      assert.deepEqual(await rows.locator(".worth-ledger strong").allInnerTexts(), ["演示支票 · Demo chequing", "演示储蓄 · Demo savings", "演示信用卡 · Demo credit card"]);
+      const credit = rows.last();
+      await credit.getByText("-$1,154.83 · CAD", { exact: true }).waitFor();
+      await credit.getByText(english ? "Statement 2026-11-28" : "账单 2026-11-28", { exact: true }).waitFor();
+      await demo.locator(".worth-history summary").click();
+      assert.equal(await demo.locator(".worth-history dt").count(), 12);
+      assert.equal(await demo.locator(".worth-history dd").last().innerText(), "$29,278.70");
+      await demo.locator(".worth-history summary").click();
+      await screen(demo, english ? "demo-worth-en" : "demo-worth-zh");
+      await credit.locator(".worth-ledger").click();
+      await demo.locator("#ledger-account option:checked").filter({ hasText: "Demo credit card" }).waitFor({ state: "attached" });
+      await demo.goBack();
+      await title(demo, heading).waitFor();
+      if (!english) {
+        const included = credit.getByRole("checkbox");
+        await included.uncheck();
+        await demo.locator(".worth-amount").getByText("$33,114.05", { exact: true }).waitFor();
+        await included.check();
+        await credit.locator(".link-btn").click();
+        const input = credit.locator(".worth-form input[inputmode=decimal]");
+        await input.fill("1.234");
+        await credit.getByRole("button", { name: "保存", exact: true }).click();
+        await credit.getByRole("alert").waitFor();
+        await input.fill("1154.83");
+        await credit.locator(".worth-form").getByRole("checkbox").check();
+        await credit.getByRole("button", { name: "保存", exact: true }).click();
+        await credit.getByText("你填的 2026-11-28", { exact: true }).waitFor();
+      }
+      await demo.goBack();
+      await card.getByText("$31,959.22", { exact: true }).waitFor();
+    };
+    await checkWorth(true);
     await demo.getByRole("button", { name: "中文", exact: true }).click();
+    await checkWorth(false);
     // C28: the demo's goals screen, a layer of its own that the phone's Back closes
     await demo.locator(".dashboard-goals").getByRole("button", { name: "改目标", exact: true }).click();
     await title(demo, "目标").waitFor();
