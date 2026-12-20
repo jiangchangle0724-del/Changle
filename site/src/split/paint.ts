@@ -118,14 +118,30 @@ function stamp(ctx: CanvasRenderingContext2D, look: Look) {
   ctx.restore();
 }
 
-/** Keep both names visible. A short one leaves all its unused room for the other. */
-function pair(ctx: CanvasRenderingContext2D, look: Look, from: PictureFace, to: PictureFace, y: number, width: number) {
-  const radius = 14 * U, gap = 6 * U, arrow = 20 * U, inset = 9 * U;
+const PAIR = { radius: 14 * U, gap: 6 * U, arrow: 20 * U, inset: 9 * U };
+
+/** Who pays and who gets, as two columns measured once for the whole plan (U8 #17): the arrow stands in
+ *  the same place on every line, and a name cut short is cut the same way each time it comes back. Short
+ *  names are never cut; when the two widest don't fit side by side, the payers get at most half. */
+function pairColumns(ctx: CanvasRenderingContext2D, look: Look, rows: { from: PictureFace; to: PictureFace }[], width: number) {
+  const { radius, gap, arrow, inset } = PAIR;
   const room = width - 2 * (2 * radius + gap + inset) - arrow;
+  ctx.font = font(700, 17, look.body);
+  const widest = (names: string[]) => Math.max(0, ...names.map((n) => ctx.measureText(n).width));
+  const from = widest(rows.map((r) => r.from.name));
+  const to = widest(rows.map((r) => r.to.name));
+  if (from + to <= room) return { from, to };
+  const payers = Math.min(from, Math.max(room / 2, room - to));
+  return { from: payers, to: room - payers };
+}
+
+/** Keep both names visible, each in its column. */
+function pair(ctx: CanvasRenderingContext2D, look: Look, from: PictureFace, to: PictureFace, y: number, cols: { from: number; to: number }) {
+  const { radius, gap, arrow, inset } = PAIR;
   const nameFont = font(700, 17, look.body);
   ctx.font = nameFont;
-  const first = fit(ctx, from.name, room - Math.min(room / 2, ctx.measureText(to.name).width));
-  const second = fit(ctx, to.name, room - ctx.measureText(first).width);
+  const first = fit(ctx, from.name, cols.from);
+  const second = fit(ctx, to.name, cols.to);
   const face = (person: PictureFace, name: string, x: number) => {
     ctx.fillStyle = look.faces[person.tone];
     ctx.beginPath();
@@ -141,7 +157,8 @@ function pair(ctx: CanvasRenderingContext2D, look: Look, from: PictureFace, to: 
     ctx.fillText(name, x + 2 * radius + gap, y);
     return x + 2 * radius + gap + ctx.measureText(name).width;
   };
-  const x = face(from, first, PAD) + inset;
+  face(from, first, PAD);
+  const x = PAD + 2 * radius + gap + cols.from + inset;
   ctx.strokeStyle = look.text2;
   ctx.lineWidth = 1.5 * U;
   ctx.lineJoin = ctx.lineCap = "round";
@@ -234,13 +251,14 @@ function layout(ctx: CanvasRenderingContext2D, p: Picture, look: Look, draw: boo
     ctx.fillStyle = look.line;
     ctx.fillRect(PAD, at, INNER, U);
   };
+  const cols = pairColumns(ctx, look, p.rows, INNER);
   for (const row of p.rows) {
     rule(y);
     ctx.save();
     ctx.textBaseline = "middle";
     if (row.paid) ctx.globalAlpha = 0.7;
     // Names and money never compete: the amount has the whole second line after the status.
-    if (draw) pair(ctx, look, row.from, row.to, y + 28 * U, INNER);
+    if (draw) pair(ctx, look, row.from, row.to, y + 28 * U, cols);
     y += 62 * U;
     ctx.font = font(600, 14, look.body);
     const available = INNER - ctx.measureText(row.status).width - 32 * U;
@@ -514,9 +532,21 @@ export async function paintReview(p: ReviewPicture, look: Look): Promise<HTMLCan
     ctx.font = font(600, 12, look.body);
     ctx.fillStyle = look.text3;
     ctx.fillText(fit(ctx, row.label, INNER), PAD, y + 14 * U);
-    ctx.font = font(700, 17, look.body);
     ctx.fillStyle = look.text;
-    ctx.fillText(fit(ctx, row.value, INNER), PAD, y + 32 * U);
+    if (row.parts) {
+      // where it went: each kind and its share whole (U8 #18): smaller rather than cut, and down to 12
+      // (36px, over the poster's 30px floor); still too long, a whole kind is left out, never half of one
+      let shown = row.parts;
+      let size = 17;
+      const line = () => shown.join(" · ");
+      ctx.font = font(700, size, look.body);
+      while (ctx.measureText(line()).width > INNER && size > 12) ctx.font = font(700, --size, look.body);
+      while (ctx.measureText(line()).width > INNER && shown.length > 1) shown = shown.slice(0, -1);
+      ctx.fillText(fit(ctx, line(), INNER), PAD, y + 32 * U);
+    } else {
+      ctx.font = font(700, 17, look.body);
+      ctx.fillText(fit(ctx, row.value, INNER), PAD, y + 32 * U);
+    }
     y += 46 * U;
   }
 

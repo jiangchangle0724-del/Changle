@@ -1406,6 +1406,33 @@ html[data-split-turn="back"] .split-page > .split-bar {
 html[data-split-turn]::view-transition-group(split-bar) {
   animation-duration: calc(var(--dur-enter) * 1.5);
 }
+/* the bar's two titles never sit on top of each other (U8 #10): the old one is gone by 45%, the new one
+   starts at 55%; the way back stays where it is, a picture of its own that doesn't change */
+html[data-split-turn="next"] .split-page > .split-bar > .split-bar-side:first-child,
+html[data-split-turn="back"] .split-page > .split-bar > .split-bar-side:first-child {
+  view-transition-name: split-back;
+}
+html[data-split-turn]::view-transition-old(split-bar) {
+  animation: split-bar-out calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn]::view-transition-new(split-bar) {
+  animation: split-bar-in calc(var(--dur-enter) * 1.5) var(--ease-out) both;
+}
+html[data-split-turn]::view-transition-group(split-back) {
+  animation: none;
+}
+@keyframes split-bar-out {
+  45%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes split-bar-in {
+  0%,
+  55% {
+    opacity: 0;
+  }
+}
 html[data-split-turn="next"]::view-transition-old(root) {
   animation: split-turn-to-start calc(var(--dur-enter) * 1.5) var(--ease-out) both;
 }
@@ -3066,6 +3093,21 @@ label.split-field:focus-within {
   border: 1px solid var(--color-line);
   border-radius: var(--r-panel);
   -webkit-touch-callout: default;
+}
+/* a short picture (两清时刻's, 4:5) is seen whole without scrolling on a short phone: narrower, so it is
+   no taller than what the sheet's bar, the hint and its buttons leave (U8 #16). A long plan still scrolls. */
+.split-picture.is-short img {
+  justify-self: center;
+}
+@media (max-height: 620px) {
+  .split-picture.is-short img {
+    width: 70%;
+  }
+}
+@media (min-height: 621px) and (max-height: 760px) {
+  .split-picture.is-short img {
+    width: 78%;
+  }
 }
 .split-picture-hint {
   margin: 0;

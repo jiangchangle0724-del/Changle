@@ -701,7 +701,7 @@ export const W = {
   momentPeopleOne: { zh: "{n} 个人，1 笔", en: "{n} people, one expense" },
   momentTransfers: { zh: "{n} 次转账就两清了", en: "Squared in {n} transfers" },
   momentOne: { zh: "1 次转账就两清了", en: "Squared in one transfer" },
-  momentNobody: { zh: "谁也不欠谁", en: "Nobody owed anybody" },
+  momentNobody: { zh: "谁也不欠谁", en: "No one owes anything" },
   momentDays: { zh: "{from} 至 {to}", en: "{from} to {to}" },
   momentFailed: { zh: "这部手机画不出两清图。", en: "This phone couldn't draw the picture." },
   // 谁该付下一笔 (next.ts): over the expenses, where a tap starts 记一笔 with them paying, and in 谁付的
