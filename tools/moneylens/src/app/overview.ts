@@ -94,17 +94,22 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day },
   const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
   const kindOf = (id: string) => kinds.get(id);
   const entries: (Entry & { account: string })[] = [];
-  const charges: Charge[] = [];
+  const charges: (Charge & { account: string })[] = [];
+  // money in that the overview counts as income (an income category, or not filed yet): where pay is found (C77)
+  const incomes: (Charge & { account: string })[] = [];
   for (const { txn, currency } of source) {
     // The month list and first month need dates only. Never classify years of history.
     if (txn.posted < o.from || txn.posted > o.to) continue;
     const classified = classify(txn, book);
     entries.push({ account: txn.account, posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
     if (txn.posted <= o.asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer") {
-      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified) });
+      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account });
+    } else if (txn.posted <= o.asOf && txn.amount > 0 && txn.pair === undefined && !txn.splits?.length
+      && (classified.category === null || kindOf(classified.category) === "income")) {
+      incomes.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account });
     }
   }
-  return { entries, charges, kindOf };
+  return { entries, charges, incomes, kindOf };
 }
 
 /**

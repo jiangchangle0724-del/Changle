@@ -3501,6 +3501,32 @@ try {
     await demoOnly.getByRole("heading").getByText(/月窝房租/).waitFor();
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
+    // C77: what is left to spend this month on the wallet's first face; its ⓘ lists every part, to check; the next 7
+    // days open the month's calendar, where a bill's day lists it
+    const demoLeft = demo.locator(".dashboard-month .wallet-left");
+    const leftWords = (await demoLeft.locator(".wallet-left-words").innerText()).replace(/\s+/g, " ");
+    assert.match(leftWords, /^还能花 \$[\d,]+\.\d\d 每天约 \$[\d,]+\.\d\d$/, leftWords);
+    await demoLeft.getByRole("button", { name: /还能花多少，怎么算的/ }).click();
+    const leftSheet = demo.getByRole("dialog");
+    await leftSheet.locator(".left-sum .is-total").waitFor();
+    const leftParts = await leftSheet.locator(".left-sum > div").allInnerTexts();
+    assert.ok(leftParts[0]!.startsWith("这个月已经进账") && leftParts.some((p) => p.startsWith("已经花了")) && leftParts.at(-1)!.startsWith("还能花"), leftParts.join(" | "));
+    await screen(demo, "demo-home-left");
+    await demo.keyboard.press("Escape");
+    await leftSheet.waitFor({ state: "detached" });
+    await demo.locator(".dashboard-coming").getByRole("button", { name: "看这个月的日历" }).click();
+    await title(demo, "进出日历").waitFor();
+    const billDay = demo.locator(".coming-day").filter({ has: demo.locator(".coming-dots .is-bill") }).first();
+    assert.ok((await billDay.boundingBox())!.height >= 44);
+    await billDay.click();
+    assert.equal(await billDay.getAttribute("aria-pressed"), "true");
+    await demo.locator(".coming-picked .coming-item").getByText(/账单 · (已扣款|预计)/).first().waitFor();
+    await screen(demo, "demo-calendar");
+    await demo.getByRole("button", { name: "下个月" }).click();
+    await demo.locator(".coming-head h2").getByText(/年/).waitFor();
+    await demo.goBack();
+    await title(demo, "保险库打开了").waitFor();
+    console.log("C77: left to spend on the demo's home, its breakdown, the calendar from the next 7 days and a bill's day");
     await allInsights(demo);
     const demoChange = demo.locator(".dashboard-insights .insight-rise .insight-pick").filter({ hasText: "订阅" });
     await demoChange.waitFor();

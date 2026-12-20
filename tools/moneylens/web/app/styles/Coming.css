@@ -1,0 +1,189 @@
+/* C77: the month's calendar of pay and bills. Pay is jade, bills amber; what is still expected is a ring, what has
+   landed a dot; today is ringed in the accent; a day the balance would be below zero takes the warning colour. */
+.coming-months {
+  --pay: color-mix(in oklab, var(--gel-jade) 62%, var(--night));
+  --bill: var(--color-warning);
+  display: grid;
+  gap: var(--space-6);
+  touch-action: pan-y pinch-zoom;
+}
+.coming-key {
+  --pay: color-mix(in oklab, var(--gel-jade) 62%, var(--night));
+  --bill: var(--color-warning);
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.coming-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.coming-key i,
+.coming-dots i,
+.coming-item > i {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--r-pill);
+}
+.coming-key .is-pay,
+.coming-dots .is-pay,
+.coming-item > .is-pay {
+  background: var(--pay);
+  color: var(--pay);
+}
+.coming-key .is-bill,
+.coming-dots .is-bill,
+.coming-item > .is-bill {
+  background: var(--bill);
+  color: var(--bill);
+}
+.coming-missing {
+  margin: 0;
+}
+.coming-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.coming-head h2 {
+  text-align: center;
+}
+.coming-step {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+}
+.coming-step:disabled {
+  color: var(--color-text-3);
+  opacity: 0.4;
+}
+.coming-step.is-next svg {
+  transform: scaleX(-1);
+}
+.coming-month {
+  display: grid;
+  gap: var(--space-3);
+}
+/* no gap between the columns: each day gets its whole seventh, 46px and more on a 360px phone */
+.coming-week,
+.coming-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: var(--space-1);
+}
+.coming-week span {
+  text-align: center;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+.coming-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--tap);
+  border-radius: var(--r-field);
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur-exit) var(--ease-out);
+}
+.coming-day[aria-pressed="true"] {
+  background: var(--color-raised);
+  font-weight: 700;
+}
+.coming-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.coming-day.is-low {
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--color-paper));
+  color: var(--color-warning);
+}
+.coming-dots {
+  display: flex;
+  gap: var(--space-1);
+  min-height: var(--space-2);
+}
+/* still to come: a ring rather than a dot */
+.coming-day.is-ahead .coming-dots .is-pay {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--pay);
+}
+.coming-day.is-ahead .coming-dots .is-bill {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--bill);
+}
+.coming-balance {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.coming-balance svg {
+  width: 100%;
+  height: calc(var(--space-12) - var(--space-1));
+  overflow: visible;
+}
+.coming-balance polyline {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.coming-zero {
+  stroke: var(--color-warning);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.coming-balance figcaption,
+.coming-low {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.coming-low {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-warning) 12%, var(--color-paper));
+  color: var(--color-text);
+}
+.coming-picked {
+  display: grid;
+  gap: var(--space-2);
+}
+.coming-short {
+  color: var(--color-warning);
+}
+.coming-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+}
+.coming-item > i {
+  flex: none;
+}
+.coming-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.coming-amount {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coming-day {
+    transition: none;
+  }
+}
