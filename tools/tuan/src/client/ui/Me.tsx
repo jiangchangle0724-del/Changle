@@ -484,9 +484,7 @@ function CartCard({ offerId, cart, onEmpty }: { offerId: string; cart: Cart; onE
           <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>
             {t("cartsEmpty")}
           </button>
-          {page.shop.demo ? (
-            <span class="hint">{t("demoNoOrder")}</span>
-          ) : open ? (
+          {open ? (
             <a class="btn btn-primary btn-sm" href={`${BASE}/t/${offerId}?go=checkout`}>
               {t("checkout")}
             </a>

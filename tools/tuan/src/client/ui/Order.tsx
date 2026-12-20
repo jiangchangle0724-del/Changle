@@ -13,6 +13,7 @@ import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
+import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { go, replaceAddress } from "../nav";
 import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, rememberOrder, previewCart, tailOf } from "../api";
@@ -222,7 +223,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   useEffect(() => {
     if (!fresh || cheered.current || !tick.current) return;
     cheered.current = true;
-    if (page) trackEvent({ kind: "order", page: "order", shop: page.shop.slug, offer: page.offer.id, n: page.order.goods });
+    // (an example shop's order is only a demo: not counted)
+    if (page && !page.shop.demo) trackEvent({ kind: "order", page: "order", shop: page.shop.slug, offer: page.offer.id, n: page.order.goods });
     confetti(tick.current);
   });
 
@@ -406,6 +408,14 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         </p>
       </section>
 
+      {/* 示例店 (T72): only a demo; and the way to see it as the shop does */}
+      {shop.demo && (
+        <p class="demo-note" role="note">
+          {t("demoOrder")}{" "}
+          <a class="link-btn" href={lookHref(shop.slug, `/t/${offer.id}`)}>{t("demoOrderLook")}</a>
+        </p>
+      )}
+
       {pickup && (
         <section class="panel pickup-code">
           {place}
@@ -418,10 +428,10 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       )}
 
       {/* in their hands: what they think of it (src/engine/review.ts) */}
-      <ReviewPanel page={page} code={code} tail={tail} asked={asked} onPage={setPage} />
+      {!shop.demo && <ReviewPanel page={page} code={code} tail={tail} asked={asked} onPage={setPage} />}
 
       {/* 订单有问题: what went wrong with it, said to its shop (src/engine/issue.ts) */}
-      <IssuePanel
+      {!shop.demo && <IssuePanel
         page={page}
         code={code}
         tail={tail}
@@ -429,7 +439,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           setPage(got);
           setToast(t("issueSent"));
         }}
-      />
+      />}
 
       {(!gone || kept) && (
         <div class="receipt-progress">
@@ -450,7 +460,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
                 {t(kept ? "liveKept" : "liveOn")}
               </p>
               {/* (told on the phone, locked or not, as it moves: push.tsx) */}
-              {live && !kept && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
+              {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
             </div>
           )}
         </div>

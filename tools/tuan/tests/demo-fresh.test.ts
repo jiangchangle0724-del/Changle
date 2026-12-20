@@ -2,7 +2,7 @@
 // and nobody hears of a demo shop. Made-up shops and goods only.
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CLOSE_LATER, OPEN_LATER, SALE_AGAIN, demoGoods, freshenDemos } from "../src/server/demo";
+import { CLOSE_LATER, FILL_TO, OPEN_LATER, SALE_AGAIN, demoGoods, freshenDemos } from "../src/server/demo";
 import { ensureSchema } from "../src/server/schema";
 import { opensDue, untoldGifts } from "../src/server/store";
 
@@ -100,6 +100,35 @@ describe("示例店不过期", () => {
     await freshenDemos(db, now);
     await freshenDemos(db, now + 3_600_000);
     expect([await offers("demo"), await items("demo")]).toEqual(once);
+  });
+
+  it("T72: a demo shop's good running out gets more, by its least order; an ordinary shop's never does", async () => {
+    const stockOf = async (id: string) => await db.prepare("SELECT stock, sold FROM items WHERE id = ?").bind(id).first<{ stock: number | null; sold: number }>();
+    for (const shopId of ["demo", "plain"]) {
+      await db.batch([
+        ...[
+          // [id, stock, sold, least]: 3 left of 1; 60 left; no count at all; 1 left of a half-unit step
+          [`${shopId}-low`, 6000, 3000, 1000],
+          [`${shopId}-plenty`, 61_000, 1000, 1000],
+          [`${shopId}-uncounted`, null, 9000, 1000],
+          [`${shopId}-halves`, 4000, 3500, 500],
+        ].map(([id, stock, sold, least], pos) =>
+          db.prepare("INSERT INTO items (id, offer_id, pos, name, price, stock, sold, least, step) VALUES (?, ?, ?, 'Made-up good', 900, ?, ?, ?, ?)").bind(id, `${shopId}-store`, 10 + pos, stock, sold, least, least),
+        ),
+      ]);
+    }
+    await freshenDemos(db, now);
+    expect(await stockOf("demo-low")).toEqual({ stock: 3000 + FILL_TO * 1000, sold: 3000 });
+    expect(await stockOf("demo-plenty")).toEqual({ stock: 61_000, sold: 1000 });
+    expect(await stockOf("demo-uncounted")).toEqual({ stock: null, sold: 9000 });
+    expect(await stockOf("demo-halves")).toEqual({ stock: 3500 + FILL_TO * 500, sold: 3500 });
+    expect(JSON.parse((await offer("demo", "demo-store")).doc_fields)).toHaveProperty("items.stock");
+    for (const id of ["plain-low", "plain-halves"]) expect((await stockOf(id))?.stock).toBe(id === "plain-low" ? 6000 : 4000);
+    // the same day again: nothing more
+    const rev = (await offer("demo", "demo-store")).doc_rev;
+    await freshenDemos(db, now + 3_600_000);
+    expect(await stockOf("demo-low")).toEqual({ stock: 3000 + FILL_TO * 1000, sold: 3000 });
+    expect((await offer("demo", "demo-store")).doc_rev).toBe(rev);
   });
 
   it("tells no one of a demo shop: no 开团提醒, no 发券, no news of its goods", async () => {

@@ -637,7 +637,7 @@ describe("the tool's home", () => {
   const only = (...slugs: string[]) => env.DB.prepare(`UPDATE shops SET listed = 0 WHERE slug NOT IN (${slugs.map(() => "?").join(", ")})`).bind(...slugs).run();
   const home = async () => (await get<HomePage>("/home")).data;
 
-  it("示例店: only the owner marks a shop, home puts it last even when it closes first, and no orders or questions are kept", async () => {
+  it("示例店: only the owner marks a shop, home puts it last even when it closes first; anyone may order there and nobody is told; no questions are kept", async () => {
     const real = await start();
     const demo = await start({ closesAt: Date.now() + 3_600_000 }, true);
     await only(real.slug, demo.slug);
@@ -650,12 +650,63 @@ describe("the tool's home", () => {
     expect(shown.shops.map((shop) => [shop.slug, shop.demo])).toEqual([[real.slug, false], [demo.slug, true]]);
     expect(shown.offers.map((offer) => [offer.id, offer.demo])).toEqual([[real.id, false], [demo.id, true]]);
 
-    expect(said(await place(demo, [["五常大米", 1000]]))).toBe("409 demo");
-    expect(said(await post(`/offers/${demo.id}/orders`, {}))).toBe("409 demo");
-    expect((await sheets(demo)).orders).toHaveLength(0);
-    expect(await leftOf(demo, "五常大米")).toBe(40_000);
+    // (T72) a visitor's order goes in, as any order would, and no mail goes out for it; the shop's own people place samples
+    // (the test door hands over what it sent since last asked)
+    const mailCount = async () => ((await (await env.ROOMS.fetch("https://rooms.test/test/mails")).json()) as unknown[]).length;
+    await mailCount();
+    const visitor = await place(demo, [["五常大米", 1000]]);
+    expect(said(visitor)).toBe("ok");
+    const sample = await place(demo, [["五常大米", 1000]], {}, { session: SESSION.leader });
+    expect(sample.status).toBe(201);
+    const sampleOf = async (code: string) => (await env.DB.prepare("SELECT sample FROM orders WHERE code = ?").bind(code).first<{ sample: number }>())?.sample;
+    expect([await sampleOf(visitor.data.order.code), await sampleOf(sample.data.order.code)]).toEqual([0, 1]);
+    expect(said(await post(`/offers/${demo.id}/orders`, {}))).toBe("400 bad");
+    expect((await sheets(demo)).orders).toHaveLength(2);
+    expect(await leftOf(demo, "五常大米")).toBe(38_000);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(await mailCount()).toBe(0);
+    // (nothing tells its buyer of it either: no pushes, no 售后)
+    const code = visitor.data.order.code;
+    expect(said(await post(`/orders/${code}/push`, { do: "on", sub: { endpoint: "https://push.example.com/x", keys: { p256dh: "x", auth: "y" } } }, { tail: "0134" }))).toBe("409 demo");
     expect(said(await post(`/offers/${demo.id}/goods/${demo.item("五常大米")}/questions`, { words: "怎么煮？", asker: "askerbbbbbbbbbbbbb" }))).toBe("409 demo");
     expect((await get<QuestionsPage>(`/my/shops/${demo.slug}/questions`, { session: SESSION.leader })).data.questions).toHaveLength(0);
+  });
+
+  it("示例店的商家后台 (T72): a visitor reads an example shop's back office, that shop only, its visitors' orders in part; and changes nothing", async () => {
+    const real = await start();
+    const demo = await start({}, true);
+    const look = (slug: string) => ({ session: `tuan-look--${slug}`.padEnd(24, "-") });
+    const visitor = (await place(demo, [["五常大米", 1000]], { name: "李小龙", phone: "604-555-0142", note: "放门口就好" })).data.order;
+    const sample = (await place(demo, [["五常大米", 2000]], { name: "王小明", phone: "604-555-0177", note: "少放点葱" }, { session: SESSION.leader })).data.order;
+
+    const home = await get<MyHome>("/my", look(demo.slug));
+    expect(home.status).toBe(200);
+    expect(home.data.shops.map((shop) => [shop.slug, shop.role])).toEqual([[demo.slug, "helper"]]);
+    expect(home.data.me).toMatchObject({ email: "", owner: false });
+    expect(home.data.ai).toBe(false);
+
+    const orders = (await get<MyOfferPage>(`/my/offers/${demo.id}`, look(demo.slug))).data.orders;
+    const seen = (code: string) => orders.find((one) => one.code === code)!;
+    expect(seen(visitor.code)).toMatchObject({ name: "李**", phone: "••••••0142", wechat: "", note: "" });
+    expect(seen(sample.code)).toMatchObject({ name: "王小明", phone: "6045550177", note: "少放点葱" });
+    // (who in the shop did what isn't said)
+    const steps = (await get<StepsPage>(`/my/orders/${sample.code}/steps`, look(demo.slug))).data.steps;
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.every((step) => step.name === "")).toBe(true);
+
+    // its customers and its people stay with the shop; another shop isn't there at all
+    expect(said(await get(`/my/shops/${demo.slug}/customers`, look(demo.slug)))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/${demo.slug}/helpers`, look(demo.slug)))).toBe("403 forbidden");
+    expect(said(await get(`/my/offers/${real.id}`, look(demo.slug)))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/${real.slug}`, look(demo.slug)))).toBe("403 forbidden");
+    // nothing changes: not the shop, not an order, nothing elsewhere
+    expect(said(await post(`/my/shops/${demo.slug}`, { name: "改名" }, look(demo.slug)))).toBe("409 demo");
+    expect(said(await post(`/my/orders/${visitor.code}`, { do: "confirm" }, look(demo.slug)))).toBe("409 demo");
+    expect(said(await get("/owner/tasks", look(demo.slug)))).toBe("409 demo");
+    expect(said(await get(`/shops/${demo.slug}`, look(demo.slug)))).toBe("ok");
+    // a shop that isn't an example has no back office to look at
+    expect(said(await get("/my", look(real.slug)))).toBe("401 signin");
+    expect(said(await get("/my", look("no-such-shop")))).toBe("401 signin");
   });
 
   it("示例店: the owner can switch it on and off, including for a store and orders already handed over", async () => {
@@ -668,7 +719,7 @@ describe("the tool's home", () => {
     expect(said(await post(`/my/offers/${store}/doc`, { ...offerDoc(Date.now() + DAY), title, open: true }, leader))).toBe("ok");
     const mark = (demo: boolean) => post<MyShopPage>(`/my/shops/${at.slug}`, { name: "米铺", demo }, { session: SESSION.owner });
     expect((await mark(true)).data.shop.demo).toBe(true);
-    expect(said(await post(`/offers/${store}/orders`, {}))).toBe("409 demo");
+    expect(said(await post(`/offers/${store}/orders`, {}))).toBe("400 bad");
     expect(said(await post(`/orders/${code}/review`, { stars: 5 }, { tail: "0134" }))).toBe("409 demo");
     expect((await mark(false)).data.shop.demo).toBe(false);
     expect(said(await place(at, [["五常大米", 1000]]))).toBe("ok");

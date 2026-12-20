@@ -110,7 +110,7 @@ export function GoodPage(props: GoodPageProps) {
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
   const dock = open && (props.pieces > 0 || !gone);
-  const canBuy = open && !gone && !page.shop.demo && qty === 0;
+  const canBuy = open && !gone && qty === 0;
   const buyNow = () => {
     props.onAdd();
     props.onCheckout();
@@ -126,7 +126,7 @@ export function GoodPage(props: GoodPageProps) {
   return (
     <div class={dock ? "page page-cover page-good page-with-dock" : "page page-cover page-good"}>
       <TopBar />
-      {page.shop.demo && <DemoBanner />}
+      {page.shop.demo && <DemoBanner slug={page.shop.slug} short />}
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
         {pictures.length ? (

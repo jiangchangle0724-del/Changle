@@ -16,6 +16,7 @@ import type { BuyerOrder } from "../api";
 import type { InviteTerms } from "../engine/invite";
 import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
+import { lookingAt } from "./look";
 
 export type Lang = "zh" | "en";
 
@@ -414,9 +415,13 @@ const STRINGS = {
   homeGoods: { zh: "好物", en: "Finds" },
   homeSales: { zh: "限时特价", en: "Limited-time deals" },
   demoChip: { zh: "示例店", en: "Example" },
-  demoBanner: { zh: "这是示例店，给想开店的商户看效果，不能真的下单。", en: "This is an example shop for merchants to see how it looks. It takes no real orders." },
+  demoBanner: { zh: "示例店：可以下单试试，只是演示，不收款也不发货。", en: "An example shop: try ordering. It's only a demo, nothing is charged or sent." },
+  demoLook: { zh: "看看商家后台", en: "See its back office" },
+  demoCheckout: { zh: "示例店的订单只是演示，不会收款，也不会发货。名字和电话请不要填真的：电话可以填 604-555-0100 到 0199 之间任意一个。", en: "Orders at an example shop are only a demo: nobody is charged and nothing is sent. Don't use your real name or phone: any number from 604-555-0100 to 0199 will do." },
+  demoOrder: { zh: "示例订单：只是演示，不会收款，也不会发货。", en: "An example order: only a demo. Nobody is charged and nothing is sent." },
+  demoOrderLook: { zh: "看看商家那边怎么显示", en: "See it as the shop does" },
+  lookOnly: { zh: "示例后台只能看，不能改。开一家自己的店，就能用这些功能。", en: "The example back office is only to look at. Open a shop of your own to use this." },
   demoOpenYours: { zh: "开一家自己的店", en: "Open your own shop" },
-  demoNoOrder: { zh: "示例店不能下单", en: "Example shop: no orders" },
   homeNew: { zh: "新开的店", en: "New shops" },
   homeNewTag: { zh: "新店", en: "New" },
   homeForYou: { zh: "为你推荐", en: "For you" },
@@ -765,6 +770,8 @@ export const onLang = (listener: () => void): (() => void) => {
 
 /** A line in the reader's language, with {placeholders} filled in. In English, "(s)" follows {n}: 1 item, 2 items. */
 export function t(key: Key, vars: Record<string, string | number> = {}): string {
+  // (示例店的商家后台: there, what didn't go is a change it doesn't make, src/client/look.ts)
+  if (key === "failed" && lookingAt()) key = "lookOnly";
   // (a merchant's word on a buyer's page would show as its key: tests/design.test.mjs makes sure none is asked for there)
   return (lines[key]?.[lang] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")).replace(/\(s\)/g, vars.n === 1 ? "" : "s");
 }

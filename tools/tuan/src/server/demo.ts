@@ -1,5 +1,6 @@
 // 示例店不过期 (T71; Steve, 2026-12-20). Once a day, for the shops marked 示例店 (`demo = 1`) only: a group buy about
 // to close, a 定时开团 about to open and a 限时特价 about to end move forward, so the demo shops always show them.
+// Since T72 anyone may order there, so a good running out gets more (LOW_LEFT, FILL_TO, in its own least orders).
 // Nothing else about them changes, and nobody is told (push.ts leaves demo shops out of every reminder).
 
 const DAY = 86_400_000;
@@ -13,6 +14,9 @@ export const OPEN_LATER = 7 * DAY;
 /** A 限时特价 that ends within SALE_SOON (or has ended) runs again, at its price, from now for SALE_AGAIN. */
 export const SALE_SOON = 7 * DAY;
 export const SALE_AGAIN = 28 * DAY;
+/** A good with fewer than LOW_LEFT of its least orders left gets enough for FILL_TO of them (T72: visitors order there). */
+export const LOW_LEFT = 5;
+export const FILL_TO = 20;
 
 const DEMO = "SELECT id FROM shops WHERE demo = 1";
 /** Whole weeks, rounded up, that take `at` to `target` (a positive difference; D1 binds numbers as reals, so it's cast). */
@@ -54,8 +58,14 @@ export async function freshenDemos(db: D1Database, now: number): Promise<void> {
          WHERE sale_price IS NOT NULL AND sale_until < ?1 + ${SALE_SOON} AND offer_id IN (SELECT id FROM offers WHERE shop_id IN (${DEMO}))`,
       )
       .bind(now),
+    // (and the goods running out, told first as well)
+    db.prepare(`UPDATE offers SET ${revised("items.stock")} WHERE shop_id IN (${DEMO}) AND id IN (SELECT offer_id FROM items WHERE ${low})`),
+    db.prepare(`UPDATE items SET stock = sold + ${FILL_TO} * least WHERE ${low} AND offer_id IN (SELECT id FROM offers WHERE shop_id IN (${DEMO}))`),
   ]);
 }
+
+/** A good with a count that has little of it left. */
+const low = `stock IS NOT NULL AND stock - sold < ${LOW_LEFT} * least`;
 
 /** Of these goods, the ones a demo shop sells (a phone that kept one hears nothing of it). */
 export async function demoGoods(db: D1Database, ids: readonly string[]): Promise<Set<string>> {

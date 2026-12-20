@@ -108,6 +108,8 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
     shop: {
       slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, invite: shop.invite ?? null,
       pays: shop.pays, permits: shop.permits, permit: shop.permit || undefined,
+      // (示例店, T72: its orders are only a demo)
+      ...(shop.demo ? { demo: true } : {}),
       look: wechat || phone || email || instagram ? { wechat, phone, email, instagram } : undefined,
     },
     point: book.points.find((p) => p.id === order.pickupId) ?? null,

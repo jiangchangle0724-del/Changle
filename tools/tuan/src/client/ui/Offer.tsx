@@ -129,7 +129,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   });
   const direct = screen === "direct";
   const checkout = screen !== "goods" && (!direct || !page ||
-    (!page.shop.demo && page.offer.state === "open" && page.now < page.offer.closesAt));
+    (page.offer.state === "open" && page.now < page.offer.closesAt));
   /**
    * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
    * screen does (a view transition, where the browser has them; a fade with reduced motion, none when
@@ -507,7 +507,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       const expected = replace ? available : proposed;
       const changed = priceCart(fresh.items, next, fresh.deals).total !== priceCart(page.items, next, page.deals).total ||
         fresh.items.some((item) => next[item.id] && page.items.find((old) => old.id === item.id)?.price !== item.price);
-      if (fresh.shop.demo || fresh.offer.state !== "open" || fresh.now >= fresh.offer.closesAt || changed ||
+      if (fresh.offer.state !== "open" || fresh.now >= fresh.offer.closesAt || changed ||
           JSON.stringify(before) !== JSON.stringify(cart) || JSON.stringify(next) !== JSON.stringify(expected)) {
         setCartState(before);
         setNotice(changed ? "againPriceReview" : "againReview");
@@ -538,11 +538,11 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           <div class="stack">
             {tooMany && <p role="alert">{lineLimit()}</p>}
             {notice && <p role="alert">{t(notice)}</p>}
-            <button type="button" class="btn btn-primary btn-block" disabled={checking || !canAdd || page.shop.demo} onClick={event => void confirm(false, event.currentTarget)}>
+            <button type="button" class="btn btn-primary btn-block" disabled={checking || !canAdd} onClick={event => void confirm(false, event.currentTarget)}>
               {hasCart ? t("againCombine") : complete ? t("againCheckout", { m: subtotal(available) }) : t("againAdd")}
             </button>
             {hasCart && (
-              <button type="button" class="btn btn-quiet btn-block" disabled={checking || page.shop.demo || !availableCount || availableCount > LINES_MAX} onClick={event => void confirm(true, event.currentTarget)}>
+              <button type="button" class="btn btn-quiet btn-block" disabled={checking || !availableCount || availableCount > LINES_MAX} onClick={event => void confirm(true, event.currentTarget)}>
                 {t("againReplace")}
               </button>
             )}
@@ -623,7 +623,6 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             <button
               type="button"
               class="btn btn-primary btn-block btn-lg"
-              disabled={page.shop.demo}
               onClick={() => {
                 // the cart's step in the history becomes checkout's: back from checkout shows the goods
                 history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
@@ -631,7 +630,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
                 setCheckout(true);
               }}
             >
-              {page.shop.demo ? t("demoNoOrder") : `${t("checkout")} · ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`}
+              {`${t("checkout")} · ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`}
             </button>
           )
         }
@@ -736,8 +735,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         onCheckout={() => {
           // Buy now calls onAdd and onCheckout in the same tap. Don't submit a different basket.
           if (!gone && atLimit(item)) return;
-          if (page.shop.demo) setCartOpen(true);
-          else setCheckout(true);
+          setCheckout(true);
         }}
         onHow={() => setHowOpen(true)}
       >
@@ -754,7 +752,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   return (
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
       <TopBar />
-      {page.shop.demo && <DemoBanner />}
+      {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
       {cover && (
         <div class="cover" aria-hidden="true">
           <SmallPicture id={cover} />
@@ -867,8 +865,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} />
             </span>
           </button>
-          <button type="button" class="btn btn-primary" disabled={page.shop.demo} onClick={() => setCheckout(true)}>
-            {t(page.shop.demo ? "demoNoOrder" : "checkout")}
+          <button type="button" class="btn btn-primary" onClick={() => setCheckout(true)}>
+            {t("checkout")}
           </button>
         </div>
       )}
@@ -1719,6 +1717,8 @@ function Checkout({
 
       <section class="panel">
         <h2 class="panel-title">{t("contactLabel")}</h2>
+        {/* 示例店 (T72): the order is only a demo, and nobody's real name or number belongs in it */}
+        {page.shop.demo && <p class="demo-note" role="note">{t("demoCheckout")}</p>}
         {whoOpen ? (
           <>
             <label class="field">

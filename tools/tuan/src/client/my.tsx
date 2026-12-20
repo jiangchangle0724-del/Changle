@@ -19,6 +19,11 @@ import { clearPacking, forget } from "./kept";
 import { t } from "./i18n";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
+import { enterLook, lookingAt } from "./look";
+import { LookBar } from "./ui/LookBar";
+
+// 示例店的商家后台 (T72): a page asked for with ?look=<shop> looks from here on, before anything asks who's signed in
+enterLook();
 
 async function openPage(route: MerchantRoute | null, id: string, query: URLSearchParams) {
   switch (route) {
@@ -157,7 +162,14 @@ function MyPage({ path }: { path: string }) {
 function MyApp() {
   const [path, show] = useState(address);
   useLayoutEffect(() => navigate(show), []);
-  return <MyPage key={path} path={path} />;
+  // (示例店的商家后台: said above every page, once the merchant's words have come)
+  const looking = lookingAt();
+  const [words, setWords] = useState(false);
+  useLayoutEffect(() => { if (looking) void dictionary.then(() => setWords(true), () => {}); }, []);
+  return <>
+    {looking && words && <LookBar slug={looking} />}
+    <MyPage key={path} path={path} />
+  </>;
 }
 
 // Until the orders module loads, a direct visit to the home still needs to

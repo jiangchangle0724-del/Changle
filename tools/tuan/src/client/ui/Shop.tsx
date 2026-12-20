@@ -13,6 +13,7 @@ import { Fragment, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
+import { lookHref } from "../look";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
@@ -54,14 +55,25 @@ export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
 
-/** Shared by the shop, its group buys and each good. */
-export function DemoBanner() {
+/**
+ * Shared by the shop, its group buys and each good. 示例店 (T72): anyone may order there to see how it goes,
+ * and look at its back office (only look: src/client/look.ts).
+ */
+export function DemoBanner({ slug, short = false }: { slug: string; short?: boolean }) {
   return (
     <div class="demo-banner">
       <p>{t("demoBanner")}</p>
-      <a class="link-btn" href={`${BASE}/sell`}>
-        {t("demoOpenYours")}
-      </a>
+      <div class="demo-banner-links">
+        <a class="link-btn" href={lookHref(slug)}>
+          {t("demoLook")}
+        </a>
+        {/* (a good's page has the least room: the shop's own page has the way to open one) */}
+        {!short && (
+          <a class="link-btn" href={`${BASE}/sell`}>
+            {t("demoOpenYours")}
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -439,7 +451,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar />
       {preview && <div class="demo-banner" role="status">{preview()}</div>}
-      {shop.demo && <DemoBanner />}
+      {shop.demo && <DemoBanner slug={shop.slug} />}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
         {look.cover ? (
@@ -574,15 +586,9 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
             </span>
           </a>
-          {shop.demo ? (
-            <button type="button" class="btn btn-primary" disabled>
-              {t("demoNoOrder")}
-            </button>
-          ) : (
-            <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
-              {t("checkout")}
-            </a>
-          )}
+          <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
+            {t("checkout")}
+          </a>
         </div>
       )}
 
