@@ -635,8 +635,9 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   const light = (px: number[]) => px[0] + px[1] + px[2];
 
   // The afternoon: the sun through the window, no lamp. The table is drawn round the board (wood:
-  // more red than blue, nothing showing through it); the board's own face is the page's, under the
-  // drawing, which only lays the room's light over it.
+  // more red than blue, nothing showing through it), and the board's own face is the drawing's too
+  // (world3d/print.ts), so the page shows through nowhere on the table. (With the print turned off
+  // the face is the page's, under the drawing: tests/e2e/print.spec.ts.)
   await expect.poll(async () => (await room()).now?.sun ?? 0, { timeout: 20_000 }).toBeGreaterThan(2);
   const day = await room();
   expect(day.now!.lamp).toBe(0);
@@ -645,7 +646,9 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   expect(day.now!.leak).toBe(0);
   const wood = day.seen!.findIndex((px) => px[3] === 255 && px[0] - px[2] > 40);
   expect(wood, "the table shows somewhere round the board").toBeGreaterThanOrEqual(0);
-  expect(day.seen!.some((px) => px[3] < 120), "the board's face shows through the drawing").toBe(true);
+  await expect(p.page.locator(".boardwrap.w3d.printed")).toBeVisible({ timeout: 20_000 });
+  const through = (await room()).seen!.filter((px) => px[3] < 120).length;
+  expect(through, "the board's face is drawn: the page shows through none of the 25 spots").toBe(0);
 
   // Sunset: the sun low and weaker, the wall another colour.
   await at(0.47);

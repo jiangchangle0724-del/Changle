@@ -2,7 +2,6 @@
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { closeAll, newPhone } from "./phones";
 
-test.skip(({ browserName }) => browserName !== "chromium", "Chromium WebGL readback");
 test.afterEach(closeAll);
 
 const ROLL = '.decide[data-kind="roll"]:not(.waiting) .btn.primary:not(.off)';
