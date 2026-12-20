@@ -3174,7 +3174,8 @@ async function gate() {
 
   // two people change one expense at the same moment
   const change = async (page: Page, from: string, to: string) => {
-    await page.locator("button.split-row", { hasText: from }).click();
+    // (by its own amount: a row's 借入 / 借出 line can carry the same figure, U1)
+    await page.locator("button.split-row").filter({ has: page.locator(".split-row-amount", { hasText: new RegExp(`^${from.replace(/[$.]/g, "\\$&")}$`) }) }).click();
     await page.locator(".split-keys").waitFor();
     // (an expense opened again shows its amount with its cents: "11.00")
     while (((await amountShown(page)) ?? "").replace(/[^0-9.]/g, "") !== "0") await page.locator(".split-key.is-back").click();
@@ -5291,7 +5292,8 @@ async function coding() {
   const sheet = pa.getByRole("dialog");
   const status = sheet.locator(".split-code-set .split-note");
   const choose = (file: string) => sheet.locator(".split-code-set input[type=file]").setInputFiles(file);
-  ok(await sheet.getByRole("button", { name: t("codeAddMine"), exact: true }).isVisible(), "a transfer to you, and you have no 收款码: the way to put yours on");
+  // (since T4 the button says 放上收款码 and the line under it why: PaymentCode.tsx)
+  ok((await sheet.getByRole("button", { name: t("codeAdd"), exact: true }).isVisible()) && (await sheet.getByText(t("codeAddMine"), { exact: true }).isVisible()), "a transfer to you, and you have no 收款码: the way to put yours on, and why");
   await choose(otherPicture);
   await status.filter({ hasText: t("codeWrong") }).waitFor();
   ok((await sheet.locator(".split-code img").count()) === 0, "a picture of a code of another kind: it says so, and nothing is put on");
@@ -5504,7 +5506,7 @@ async function reminding() {
   const text = await words.innerText();
   const lines = text.split("\n");
   ok(
-    (await remind.locator("h3").innerText()) === say("zh", "remindTitle", { who: "阿甲" }) && lines[0] === say("zh", "remindText", { who: "阿甲", ledger: "生日", amount: "$30.00" }) && lines[1] === say("zh", "remindTextPay", { pay: "steve@gmail.com" }) && /^账目在这里：http:\/\/127\.0\.0\.1:\d+\/split\/[A-Za-z0-9_-]+#v=[A-Za-z0-9_-]+$/.test(lines[2] ?? ""),
+    (await remind.locator("h3").innerText()) === say("zh", "remindTitle", { who: "阿甲" }) && lines[0] === say("zh", "remindText", { who: "阿甲", ledger: "生日", amount: "$30.00" }) && lines[1] === say("zh", "remindTextPay", { pay: "steve@gmail.com" }) && /^账目在这里：http:\/\/127\.0\.0\.1:\d+\/split\/[A-Za-z0-9_-]+\?from=friend#v=[A-Za-z0-9_-]+$/.test(lines[2] ?? ""),
     `提醒 阿甲: what it says, with your 收款方式 and the 查看链接 (${lines.join(" / ")})`,
   );
   const sms = remind.getByRole("link", { name: t("remindSms") });
@@ -6649,7 +6651,8 @@ async function placing() {
   await nap(600);
   const box = await pa.locator("button.split-row", { hasText: "77" }).boundingBox();
   const tall = (await pa.evaluate("innerHeight")) as number;
-  ok(!!box && box.y >= 0 && box.y + box.height <= tall, `an expense recorded from down there is in sight where it lands (${box ? Math.round(box.y) : "none"} of ${tall}, the page at ${await y()})`);
+  // (to the pixel: scrolled to its top, a row can sit a fraction of a pixel above the screen's edge)
+  ok(!!box && box.y >= -1 && box.y + box.height <= tall, `an expense recorded from down there is in sight where it lands (${box ? Math.round(box.y) : "none"} of ${tall}, the page at ${await y()})`);
   await a.close();
 }
 
