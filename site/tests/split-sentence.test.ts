@@ -6,6 +6,7 @@ import { readSentence, type Said } from "../src/split/sentence";
 import { CURRENCIES } from "../src/tools/money";
 import { SENTENCE_SAYS } from "../src/split/words";
 import { rng } from "./split/ledgers";
+import { chinese, mixed, english } from "./split/sentences";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -240,6 +241,62 @@ reads("Bo(s) 10", { amount: "10", note: "Bo(s)" }, [{ id: "x", name: "Bo(s" }], 
   readSentence(long, people, "s", 3);
   ok(performance.now() - t0 < 20, `a paste of ${long.length} characters is read in ${(performance.now() - t0).toFixed(1)} ms (only its first 400)`);
   ok(sorted(readSentence(null as unknown as string, people, "s", 3)) === "{}", "nothing at all: nothing");
+}
+
+// ---------- 10. Boundaries beyond the fixed roster and corpus ----------
+reads("就我俩 电影 40", { amount: "40", among: ["a", "b"], note: "电影" }, alBo, "a");
+reads("小王小李两个人分 36", { amount: "36", among: ["w", "l"] }, [...people, { id: "l", name: "小李" }]);
+reads("我请客 15", { amount: "15", payer: "b", among: ["b"] }, alBo, "b");
+reads("我请客 15", { amount: "15" }, people, null);
+reads("小王和阿美20块一人", { amount: "40", among: ["w", "m"] });
+reads("Jason paid for me and 阿美 $12.25 each", { amount: "24.5", payer: "j", among: ["s", "m"] });
+reads("周六三个人每人50", { amount: "150", daysAgo: 4 });
+reads("十一人每人三十", { amount: "330" });
+reads("咖啡一点五元", { amount: "1.5", note: "咖啡" });
+reads("水一块五分", { amount: "1.05", note: "水" });
+reads("一万一千块", { amount: "11000" });
+reads("周五晚饭小王买单AA80", { daysAgo: 5, amount: "80", payer: "w", among: all, note: "晚饭" });
+reads("0.29 each", { amount: "1.16", among: all });
+reads("每人 15.5 日元", { currency: "JPY", among: all });
+reads("每人 25000000.00 加币", { currency: "CAD", among: all });
+reads("每人 24999999.99 加币", { amount: "99999999.96", currency: "CAD", among: all });
+reads("合计 40 每人10", { amount: "40", among: all });
+reads("一人三十，共九十", { among: all });
+reads("我和阿美每人11.75 3人", {});
+for (const text of ["我和小李每人50", "lunch $20 each for me and Alice", "Dinner $12 each everyone but Alice"]) {
+  const got = readSentence(text, people, "s", 3);
+  ok(!got.amount && !got.among, `${text}: no guessed group or total when a name is missing`);
+}
+
+// ---------- 11. Spoken and typed expenses, including things that say nothing ----------
+{
+  const cases = [...chinese, ...mixed, ...english];
+  ok(cases.length >= 240 && new Set(cases.map(([t]) => t)).size === cases.length &&
+    chinese.length === 2 * mixed.length && mixed.length === english.length,
+    `${cases.length} distinct sentences (${chinese.length} Chinese, ${mixed.length} mixed, ${english.length} English)`);
+
+  let exact = 0, wrong = 0, missing = 0;
+  for (const [text, want] of cases) {
+    const got = readSentence(text, people, "s", 3);
+    if (sorted(got) === sorted(want)) {
+      exact++;
+      continue;
+    }
+    // Count unexpected fields too, including guesses on an empty example.
+    for (const key of Object.keys({ ...want, ...got }) as (keyof Said)[]) {
+      if (got[key] === undefined) missing++;
+      else if (JSON.stringify(got[key]) !== JSON.stringify(want[key])) wrong++;
+    }
+    console.log(`miss ${JSON.stringify(text)} → ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`);
+  }
+  const score = 1 - (wrong + missing / 2) / cases.length;
+  ok(exact >= 0.95 * cases.length && score >= 0.95,
+    `${exact}/${cases.length} exact, ${wrong} wrong parts, ${missing} missing, weighted score ${(score * 100).toFixed(2)}%`);
+
+  const start = performance.now();
+  for (let i = 0; i < 1000; i++) readSentence(cases[i % cases.length][0], people, "s", 3);
+  const average = (performance.now() - start) / 1000;
+  ok(average < 2, `1,000 corpus reads: ${average.toFixed(3)} ms each on average (under 2)`);
 }
 
 console.log(failed ? `\n${failed} failure(s)` : "\nall passed");

@@ -15,6 +15,8 @@
  * (小王出差 is a business trip; 出的, 出了, 出钱 are); "my treat" and "Steve's treat" are.
  */
 import { SENTENCE_SAYS as S } from "./words";
+import { fromMinor, isAmount, toMinor } from "./core/money";
+import { CURRENCY_BY_CODE } from "../tools/money";
 
 /** What one sentence says about an expense: each part only when the sentence says it. */
 export type Said = {
@@ -36,8 +38,9 @@ export type Said = {
 type Span = { from: number; to: number };
 /** Someone named: their id; null for 我 on a phone that doesn't know which of them it is. */
 type Mention = Span & { id: string | null };
+type Headcount = Span & { size: number };
 /** A number that may be the amount, with whatever beside it the span takes in (a sign, a currency, a unit). */
-type Amount = Span & { text: string; money: boolean; currency?: string; count: boolean };
+type Amount = Span & { text: string; money: boolean; currency?: string; count: boolean; per?: Span };
 
 /** The longest a sentence is read to: past this it is a paste, not a sentence. */
 const LONGEST = 400;
@@ -66,6 +69,11 @@ const ONE_DIGIT = new RegExp(`\\d(?![\\d.])|[${DIGITS}](?![${DIGITS}${PLACES}])`
 
 const ME = new RegExp(`(?<!${any(S.notMeBefore)})(?:${any(S.me)})(?!${any(S.notMeAfter)})`, "gi");
 const DAYS = S.days.map((d) => ({ back: d.back, re: new RegExp(any(d.says), "gi") }));
+const TIME_OF_DAY = startsWith(S.timeOfDay);
+const TIME_IN_NOTE = startsWith(S.timeInNote);
+const PAUSES = new RegExp(any(S.pauses), "gi");
+const PUNCTUATION = new RegExp(any(S.punctuation), "gi");
+const REPEATED = new RegExp(`(${any([...S.me, ...S.days.flatMap((d) => d.says), ...S.paidAfter, ...S.shareAlone])})(?:[\\s,]*\\1)+`, "gi");
 const LAST_CJK = S.lastWeek.filter((w) => !/[A-Za-z]/.test(w)).map(esc).join("|");
 const LAST_LATIN = S.lastWeek.filter((w) => /[A-Za-z]/.test(w)).map(pat).join("|");
 const WEEKDAYS = new RegExp(`(?:(${LAST_CJK})|(${LAST_LATIN})\\s+)?(?:${S.weekdays.map((names) => `(${any(names)})`).join("|")})`, "gi");
@@ -80,6 +88,8 @@ const CURRENCY_AFTER = new RegExp(`(?:${CURRENCY_ALT})`, "iy");
 const codeOf = (m: RegExpExecArray | RegExpMatchArray) => CURRENCY_WORDS[m.slice(1).findIndex((g) => g !== undefined)].code;
 const PLAIN_SIGN = endsWith(S.plainSigns);
 const NOT_NUMBERS = new RegExp(any(S.notNumbers), "g");
+const SPOKEN_DECIMAL = new RegExp(`([\\d${DIGITS}${PLACES}]+)${S.point}([\\d${DIGITS}]{1,2})(?![\\d${DIGITS}${PLACES}])`, "g");
+const TWO_DIGITS = new RegExp(`([\\d${DIGITS}])([\\d${DIGITS}])(?![\\d${DIGITS}${PLACES}])`, "y");
 const WHOLE = startsWith(S.wholeUnits);
 const TENTHS = startsWith(S.tenthUnits);
 const HUNDREDTHS = startsWith(S.hundredthUnits);
@@ -91,13 +101,26 @@ const PLUS = startsWith(S.plus);
 const PAID_AFTER = new RegExp(`(?:(?:${any(S.paidBetween)})\\s*)?(?:${any(S.paidAfter)})`, "iy");
 const PAID_BEFORE = endsWith(S.paidBefore);
 const PAID_ON = endsWith(S.paidOn);
+const SELF_TREAT = startsWith(S.selfTreat);
+const PER_BEFORE = endsWith(S.perBefore);
+const PER_AFTER = startsWith(S.perAfter);
+const NUMBER_START = new RegExp(`[\\d${DIGITS}${TEN}]`, "y");
+const PER_ITEM = startsWith(S.perItem);
+const TOTAL_BEFORE = endsWith(S.totalBefore);
+const PER_WORD = new RegExp(any(S.perBefore), "gi");
+const HEADCOUNT = new RegExp(`([\\d${DIGITS}${PLACES}]+)\\s*(?:${any(S.peopleUnits)})|(?:${any(S.pair)})`, "gi");
+const JUST_US = new RegExp(any(S.justUs), "gi");
 const EVERYONE = new RegExp(`(?:${any(S.everyone)})(?:\\s*(?:${any(S.shareAfter)}))?`, "gi");
 const SHARE_ALONE = new RegExp(any(S.shareAlone), "gi");
+const SHARE_BEFORE = endsWith(S.shareAlone);
 const SHARE_AFTER = startsWith(S.shareAfter);
 const SHARE_WITH = endsWith(S.shareWith);
 const SHARE_AMONG = endsWith(S.shareAmong);
 const EXCEPT_BEFORE = endsWith(S.exceptBefore);
+const EXCLUSION = new RegExp(any(S.exceptBefore), "gi");
 const EXCEPT_AFTER = startsWith(S.exceptAfter);
+const LINK_BEFORE = endsWith(S.nameLinks);
+const LINK_AFTER = startsWith(S.nameLinks);
 const JOINER = new RegExp(`\\s*(?:${any(S.joiners)})\\s*|\\s+`, "iy");
 const FILLER_START = new RegExp(`^(?:${any(S.fillers)})`, "i");
 const FILLER_END = new RegExp(`(?:${any(S.fillers)})$`, "i");
@@ -117,6 +140,45 @@ function next(t: string, i: number, re: RegExp): number {
   return re.exec(t) ? re.lastIndex : -1;
 }
 
+/** Remove spoken punctuation and hesitations before looking for adjacent words.
+ * Never collapse repeated digits: 33 and 三三 are numbers in their own right. */
+function dictation(t: string): string {
+  return t.replace(PUNCTUATION, ", ").replace(PAUSES, " ").replace(/\.{2,}/g, " ")
+    .replace(REPEATED, "$1").replace(/\b([a-z]+)(?:[\s,]+\1\b)+/gi, "$1");
+}
+
+/** Keep the original offsets even when a name or weekday contains digits. */
+function masked(t: string, spans: Span[]): string {
+  const chars = t.split("");
+  for (const s of spans) chars.fill(" ", s.from, s.to);
+  return chars.join("");
+}
+
+function headcounts(t: string): Headcount[] {
+  const counts: Headcount[] = [];
+  for (const m of t.matchAll(HEADCOUNT)) {
+    const from = m.index, to = from + m[0].length;
+    // Neither the start of 人民币 nor a rate like 一人三十 is a headcount.
+    const rate = PER_BEFORE.exec(m[0]);
+    if (rate && /^\d*$/.test(m[0].slice(0, rate.index))) continue;
+    if (m[1] && next(t, from + m[1].length, CURRENCY_AFTER) >= 0) continue;
+    const size = m[1] ? chinese(m[1]) : 2;
+    if (size !== null) counts.push({ from, to, size });
+  }
+  return counts;
+}
+
+/** Multiply in whole minor units. An inconsistent stated total is a reason
+ * to leave the amount blank, just like a fraction of a yen or an overflow. */
+function rateTotal(price: string, heads: number, currency?: string, stated?: Amount[]): string | undefined {
+  const decimals = currency ? CURRENCY_BY_CODE[currency].decimals : 2;
+  const minor = toMinor(price, decimals);
+  if (minor === null || !isAmount(minor * heads)) return;
+  const total = minor * heads;
+  if (stated && (stated.length !== 1 || toMinor(stated[0].text, decimals) !== total)) return;
+  return fromMinor(total, decimals).replace(/\.00$|(\.\d)0$/, "$1");
+}
+
 /**
  * Read one sentence. `people` is the ledger's roster, in its order; `me` the id of whoever is
  * typing (undefined when this phone doesn't know which of them it is); `weekday` today's day of the
@@ -124,7 +186,7 @@ function next(t: string, i: number, re: RegExp): number {
  */
 export function readSentence(text: string, people: { id: string; name: string }[], me: string | undefined, weekday: number): Said {
   try {
-    return read(String(text ?? "").normalize("NFKC").slice(0, LONGEST), people, me, weekday);
+    return read(dictation(String(text ?? "").normalize("NFKC").slice(0, LONGEST)), people, me, weekday);
   } catch {
     return {};
   }
@@ -148,6 +210,14 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   const mentions: Mention[] = [];
   for (const f of found) if (!mentions.some((k) => overlaps(k, f))) mentions.push(f);
   mentions.sort((a, b) => a.from - b.from);
+  // Adjacent repetitions of a name are one mention, including without spaces.
+  for (let i = mentions.length - 1; i > 0; i--) {
+    const a = mentions[i - 1], b = mentions[i];
+    if (a.id === b.id && /^[\s,]*$/.test(t.slice(a.to, b.from))) {
+      a.to = b.to;
+      mentions.splice(i, 1);
+    }
+  }
   const named = (s: Span) => mentions.some((m) => overlaps(m, s));
 
   // the day: today, yesterday, the day before; or a day of the week, the latest (上周五, last
@@ -162,25 +232,34 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   }
   if (day && !named(day)) {
     said.daysAgo = day.back;
-    use(day.from, day.to);
+    const end = next(t, day.to, TIME_OF_DAY);
+    use(day.from, end >= 0 && next(t, day.to, TIME_IN_NOTE) < 0 && !named({ from: day.to, to: end }) ? end : day.to);
   }
+
+  const pair = [...t.matchAll(JUST_US)].find((m) => free({ from: m.index, to: m.index + m[0].length }));
+  if (pair) use(pair.index, pair.index + pair[0].length);
+  const counts = headcounts(masked(t, [...used, ...mentions]));
 
   // the amount: the first number with money beside it (a sign, a currency, 块), or failing that the
   // biggest that isn't a count (3 天 酒店 600: the 600); numbers joined by + or 加 are one sum
   const chains: Amount[][] = [];
-  for (const n of amountsIn(t, used, mentions)) {
+  for (const n of amountsIn(t, [...used, ...counts], mentions)) {
     if (n.count) continue;
     const last = chains.at(-1)?.at(-1);
     const plus = last ? next(t, last.to, PLUS) : -1;
     if (last && plus >= 0 && skip(t, plus) === n.from) chains.at(-1)!.push(n);
     else chains.push([n]);
   }
-  const worth = (c: Amount[]) => c.reduce((a, n) => a + Number(n.text), 0);
-  const chain = chains.find((c) => c.some((n) => n.money)) ?? chains.reduce<Amount[] | undefined>((best, c) => (!best || worth(c) > worth(best) ? c : best), undefined);
+  const worth = (c: Amount[]) => c.reduce((a, n) => a + (toMinor(n.text, 2) ?? 0), 0);
+  const rates = chains.filter((c) => c.some((n) => n.per));
+  const chain = rates[0] ?? chains.find((c) => c.some((n) => n.money)) ??
+    chains.reduce<Amount[] | undefined>((best, c) => (!best || worth(c) > worth(best) ? c : best), undefined);
   const codes = new Set<string>();
+  const per = chain?.find((n) => n.per)?.per;
+  if (per) use(per.from, per.to);
   if (chain) {
     const terms = chain.map((n) => n.text).filter((x) => x !== "0");
-    if (terms.length) said.amount = terms.join("+");
+    if (terms.length && !per) said.amount = terms.join("+");
     for (const n of chain) if (n.currency) codes.add(n.currency);
     use(chain[0].from, chain.at(-1)!.to);
   }
@@ -195,16 +274,23 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   if (codes.size === 1) said.currency = [...codes][0];
 
   // who paid: someone then a paying word (小王付的, Steve paid), paid by someone, on someone
+  let selfTreat = false;
   for (const m of mentions) {
     if (!free(m)) continue;
     const head = t.slice(0, m.from);
-    const paid = next(t, m.to, PAID_AFTER);
+    let paid = next(t, m.to, PAID_AFTER);
+    // The "for" in "paid for Jason" introduces the participant.
+    if (paid >= 0 && mentions.some((p) => p.from === skip(t, paid))) {
+      const forWhom = SHARE_AMONG.exec(t.slice(0, paid));
+      if (forWhom && forWhom.index > m.to) paid = forWhom.index;
+    }
     const by = PAID_BEFORE.exec(head);
     const on = PAID_ON.exec(head);
     const end = skip(t, m.to);
     const [from, to] = paid >= 0 ? [m.from, paid] : by ? [by.index, m.to] : on && (end >= t.length || MARKS.test(t[end])) ? [on.index, m.to] : [-1, -1];
     if (from < 0 || !free({ from, to })) continue;
     if (m.id) said.payer = m.id;
+    selfTreat = !!m.id && m.id === me && next(t, m.from, SELF_TREAT) === to;
     use(from, to);
     break;
   }
@@ -216,12 +302,13 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
     if (!free(m)) continue;
     const last = lists.at(-1)?.at(-1);
     JOINER.lastIndex = last?.to ?? 0;
-    if (last && JOINER.exec(t) && JOINER.lastIndex === m.from) lists.at(-1)!.push(m);
+    if (last && (last.to === m.from || (JOINER.exec(t) && JOINER.lastIndex === m.from))) lists.at(-1)!.push(m);
     else lists.push([m]);
   }
   const ids = (list: Mention[]) => new Set(list.flatMap((m) => (m.id ? [m.id] : [])));
   let but: Set<string> | null = null;
   let some: Set<string> | null = null;
+  let uncertain = rates.length > 1;
   for (const list of lists) {
     const from = list[0].from;
     const to = list.at(-1)!.to;
@@ -230,25 +317,52 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
     const exceptAfter = next(t, to, EXCEPT_AFTER);
     const withMe = SHARE_WITH.exec(head);
     const among = SHARE_AMONG.exec(head);
-    const shared = next(t, to, SHARE_AFTER);
-    if (except && free({ from: except.index, to: from })) {
-      but ??= ids(list);
-      use(except.index, to);
-    } else if (exceptAfter >= 0) {
-      but ??= ids(list);
-      use(from, exceptAfter);
+    const count = counts.find((c) => c.from === skip(t, to));
+    const end = count?.to ?? to;
+    const shared = next(t, end, SHARE_AFTER);
+    const rate = per && (per.from === skip(t, end) || chain?.[0].from === skip(t, end));
+    const alone = list.length === 1 && per && per.from === skip(t, end) && S.alone.includes(t.slice(per.from, per.to).trim());
+    // A connected "me and Jason" can stand alone. Two names merely side by
+    // side (or a number of people without names) don't specify a group.
+    const joined = list.length > 1 && list.some((m) => m.id === me) &&
+      list.slice(1).every((m, i) => t.slice(list[i].to, m.from).trim().length > 0);
+    const shareList = (among && free({ from: among.index, to: from })) ||
+      (list.length > 1 && (shared >= 0 || rate || joined));
+    // A dangling "and" near a sharing instruction can mean that a name
+    // wasn't on the ledger. Never multiply by just the names we recognized.
+    const linked = LINK_BEFORE.test(head) || next(t, to, LINK_AFTER) >= 0;
+    if (linked && (shareList || except || withMe || per || t.slice(to).search(SHARE_ALONE) >= 0)) uncertain = true;
+    const exclude = except && free({ from: except.index, to: from });
+    if (exclude || exceptAfter >= 0) {
+      but ??= new Set();
+      for (const id of ids(list)) but.add(id);
+      if (list.some((m) => !m.id)) uncertain = true;
+      use(exclude ? except.index : from, exceptAfter >= 0 ? exceptAfter : to);
     } else if (withMe && free({ from: withMe.index, to: from })) {
+      if (!me || list.some((m) => !m.id)) uncertain = true;
       some ??= new Set([...(me ? [me] : []), ...ids(list)]);
       use(withMe.index, to);
-    } else if (among && free({ from: among.index, to: from })) {
+    } else if (shareList || alone) {
       some ??= ids(list);
-      use(among.index, shared >= 0 ? shared : to);
-    } else if (shared >= 0 && list.length > 1) {
-      some ??= ids(list);
-      use(from, shared);
+      if (list.some((m) => !m.id) || (count && count.size !== some.size)) uncertain = true;
+      use(among?.index ?? from, shared >= 0 ? shared : end);
+    } else {
+      // A counted list may include a name missing from this ledger. Don't
+      // turn the last person's "平分" into an instruction to split with all.
+      const partial = counts.find((c) => c.from >= to && c.size > list.length &&
+        /^[\s,\p{Script=Han}]{0,4}$/u.test(t.slice(to, c.from)) && next(t, c.to, SHARE_AFTER) >= 0);
+      if (partial) {
+        uncertain = true;
+        use(from, next(t, partial.to, SHARE_AFTER));
+      }
     }
   }
   let all = false;
+  // An unresolved "everyone but …" must not silently include that person.
+  for (const m of t.matchAll(EXCLUSION)) {
+    const s = { from: m.index, to: m.index + m[0].length };
+    if (free(s) && !named(s)) uncertain = true;
+  }
   for (const re of [EVERYONE, SHARE_ALONE])
     for (const m of t.matchAll(re)) {
       const s = { from: m.index, to: m.index + m[0].length };
@@ -257,8 +371,30 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
       use(s.from, s.to);
     }
   const everyone = people.map((p) => p.id);
-  const among = but ? everyone.filter((id) => !but!.has(id)) : some ? everyone.filter((id) => some!.has(id)) : all ? everyone : [];
-  if (among.length) said.among = [...new Set(among)];
+  // A headcount supplies a multiplier, never the identities of a subset.
+  const sizes = new Set<number>();
+  if (pair) sizes.add(2);
+  for (const c of counts) {
+    if (per || (c.size === everyone.length && next(t, c.to, SHARE_AFTER) >= 0)) {
+      sizes.add(c.size);
+      use(c.from, c.to);
+    }
+  }
+  const [size] = sizes;
+  const namedGroup = but ? everyone.filter((id) => !but.has(id)) : some ? everyone.filter((id) => some.has(id)) : undefined;
+  const group = namedGroup ?? (selfTreat && said.payer ? [said.payer] : all || per || pair ? everyone : []);
+  const conflict = sizes.size > 1 || (size !== undefined && !!namedGroup && size !== namedGroup.length);
+  if (!uncertain && !conflict && group.length && (size === undefined || size === group.length)) said.among = [...new Set(group)];
+
+  if (per && chain && !conflict && !uncertain && codes.size <= 1) {
+    const heads = size ?? said.among?.length;
+    if (heads && chain.length === 1) {
+      const stated = chains.find((c) => c !== chain && TOTAL_BEFORE.test(t.slice(0, c[0].from)));
+      const total = rateTotal(chain[0].text, heads, said.currency, stated);
+      if (total) said.amount = total;
+      if (stated) use(stated[0].from, stated.at(-1)!.to);
+    }
+  }
 
   // what it was: what nobody used, with the little words that only joined the parts gone
   const note = noteOf(t, used);
@@ -269,16 +405,34 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
 /** The numbers in the sentence, in order, each with what stands beside it: a sign, a currency, a unit (with tenths: 23块5), or a count (4个人: not money). */
 function amountsIn(t: string, used: Span[], mentions: Mention[]): Amount[] {
   const taken = (s: Span) => used.some((u) => overlaps(u, s)) || mentions.some((m) => overlaps(m, s));
-  const not = [...t.matchAll(NOT_NUMBERS)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+  // Keep the offsets, but break numeric runs at a weekday, name, count or
+  // word containing a numeral (周六88, 65一起分, 八块五一人).
+  const chars = masked(t, [...used, ...mentions]).split("");
+  for (const m of t.matchAll(PER_WORD)) chars.fill(" ", m.index, m.index + m[0].length);
   const runs: (Span & { whole: number; frac: string; one: boolean })[] = [];
-  for (const m of t.matchAll(CJK_NUMBER)) {
+  for (const m of chars.join("").matchAll(SPOKEN_DECIMAL)) {
+    const whole = chinese(m[1]);
+    const to = m.index + m[0].length;
+    // Without a money word, a spoken point might be a time of day.
+    if (whole === null || (next(t, to, WHOLE) < 0 && next(t, to, PLAIN_UNIT) < 0 &&
+      next(t, to, CURRENCY_AFTER) < 0 && !CURRENCY_BEFORE.test(t.slice(0, m.index)))) continue;
+    const frac = [...m[2]].map((d) => DIGIT_OF.get(d) ?? d).join("");
+    runs.push({ from: m.index, to, whole, frac, one: false });
+  }
+  for (const m of t.matchAll(NOT_NUMBERS)) {
+    // 万一 starts a word on its own but is also part of 一万一千.
+    if (S.places[m[0][0]] && (DIGIT_OF.has(t[m.index - 1]) || /\d/.test(t[m.index - 1]))) continue;
+    chars.fill(" ", m.index, m.index + m[0].length);
+  }
+  const numbers = chars.join("");
+  for (const m of numbers.matchAll(CJK_NUMBER)) {
     const s = { from: m.index, to: m.index + m[0].length };
     const value = chinese(m[0]);
-    if (value === null || not.some((w) => overlaps(w, s))) continue;
+    if (value === null || runs.some((w) => overlaps(w, s))) continue;
     // (a single Chinese character, 一 or 十: a number only with money right after it)
     runs.push({ ...s, whole: value, frac: "", one: [...m[0]].length === 1 });
   }
-  for (const m of t.matchAll(ARABIC)) {
+  for (const m of numbers.matchAll(ARABIC)) {
     const s = { from: m.index, to: m.index + m[0].length };
     if (runs.some((r) => overlaps(r, s))) continue;
     const [whole, frac = ""] = m[1].replace(/,/g, "").split(".");
@@ -328,17 +482,23 @@ function amountsIn(t: string, used: Span[], mentions: Mention[]): Amount[] {
         whole = Math.floor(whole / 10);
         i = tenths;
         tenth = true;
-      } else {
-        frac = "";
-        const d1 = digitAt(t, i);
-        if (d1) {
+      } else if (!frac) {
+        TWO_DIGITS.lastIndex = i;
+        const cents = TWO_DIGITS.exec(numbers);
+        const d1 = digitAt(numbers, i);
+        if (cents && next(t, i + 2, HUNDREDTHS) >= 0) {
+          frac = [cents[1], cents[2]].map((d) => DIGIT_OF.get(d) ?? d).join("");
+          i = next(t, i + 2, HUNDREDTHS);
+        } else if (d1) {
           frac = d1.d;
           i = d1.to;
           const t1 = next(t, i, TENTHS);
+          const h = next(t, i, HUNDREDTHS);
           if (t1 >= 0) [i, tenth] = [t1, true];
+          else if (h >= 0) [i, frac] = [h, "0" + frac];
         }
       }
-      const d2 = tenth ? digitAt(t, i) : null;
+      const d2 = tenth ? digitAt(numbers, i) : null;
       if (d2) {
         frac += d2.d;
         i = d2.to;
@@ -353,10 +513,16 @@ function amountsIn(t: string, used: Span[], mentions: Mention[]): Amount[] {
       COUNT_RIGHT_AFTER.lastIndex = r.to;
       count = COUNT_RIGHT_AFTER.test(t) || next(t, r.to, COUNT) >= 0;
     }
+    const before = PER_BEFORE.exec(t.slice(0, from));
+    const after = next(t, to, PER_ITEM) >= 0 ? -1 : next(t, to, PER_AFTER);
+    const per = before && !taken({ from: before.index, to: from }) ? { from: before.index, to: from }
+      : after >= 0 && next(numbers, after, NUMBER_START) < 0 && !taken({ from: to, to: after }) ? { from: skip(t, to), to: after } : undefined;
+    if (per) money = true;
     if (r.one && !money) continue;
     // (glued to letters it is part of a word or a code, AC855, 5k; unless they said what it is, usd20, 3pm)
-    if (!money && !count && (/[A-Za-z]/.test(t[r.from - 1] ?? "") || /[A-Za-z]/.test(t[r.to] ?? ""))) continue;
-    out.push({ from, to, text: asTyped(whole, frac), money, currency, count });
+    if (!money && !count && ((/[A-Za-z]/.test(t[r.from - 1] ?? "") && !SHARE_BEFORE.test(head)) ||
+      (/[A-Za-z]/.test(t[r.to] ?? "") && next(t, r.to, SHARE_AFTER) < 0))) continue;
+    if (Number.isSafeInteger(whole)) out.push({ from, to, text: asTyped(whole, frac), money, currency, count, per });
   }
   return out;
 }
@@ -424,7 +590,7 @@ function noteOf(t: string, used: Span[]): string {
       was = p;
       p = p.replace(FILLER_START, "").replace(FILLER_END, "").trim();
     }
-    if (p) out.push(p);
+    if (p && p !== out.at(-1)) out.push(p);
     piece = "";
   };
   for (let i = 0; i < t.length; i++) {
