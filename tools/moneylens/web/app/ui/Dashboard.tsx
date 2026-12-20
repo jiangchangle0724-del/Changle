@@ -1,5 +1,5 @@
 // The same read-only home for the open vault and the invented demo. Figures stay on this device.
-import { useEffect, useId, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { budgetsOf, progressOf } from "../../../src/app/budgets";
 import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress } from "../../../src/app/goals";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
@@ -15,11 +15,11 @@ import { getLang, t } from "../i18n";
 import { amountText, moneyText, todayHere, useLang } from "./common";
 import { isDemo } from "./room";
 import { reminderOf } from "../../../src/app/exports";
-import { unsorted } from "../../../src/app/sorting";
+import { unsorted } from "../../../src/app/unsorted";
 import { reviewDue } from "../../../src/app/review";
 import { Bars, Spend, monthName } from "./charts";
-import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
-import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent } from "./meters";
+import { accountMonth, PullSync, Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
+import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent, useSpendBars } from "./meters";
 import { Rhythm } from "./pace";
 import { WorthCard } from "./Worth";
 import { WalletArt } from "./art";
@@ -224,19 +224,16 @@ export function Dashboard({ store, worth, importing, ledger, overview, privacy, 
       current: pace(currency, first, today), previous: pace(currency, addMonths(first, -1), addDays(first, -1)), shares: shares(currency), lines: count,
     };
   });
-  // this month's spending on one account, in its currency, counted as the month's card counts it (moves between accounts left out, refunds taken off)
-  const spentOn = (a: (typeof held)[number]): number => {
-    if (!store) return 0;
-    const source = txns(store, a.id).filter((l) => l.posted >= first && l.posted <= today).map((txn) => ({ txn, currency: a.currency }));
-    if (source.length === 0) return 0;
-    const own = overviewData(store, { from: first, to: today, asOf: today }, source);
-    return summarize(own.entries, own.kindOf, { from: first, to: today })[a.currency]?.spending ?? 0;
-  };
-  const cardsOf: AccountCard[] = held.map((a) => {
+  const cardsOf: AccountCard[] = !store ? [] : held.map((a) => {
     const last = done.filter((i) => i.account === a.id).map((i) => i.at).sort().at(-1);
-    return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: store ? txns(store, a.id).length : 0, ...(last ? { last } : {}), spent: spentOn(a) };
+    const own = txns(store, a.id);
+    return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: own.length, last, card: accountMonth(store, own, a.currency, first, today, shares) };
   });
-  return <div class={`dashboard${arriving ? " dash-arrive" : ""}`}>
+  const root = useRef<HTMLDivElement>(null);
+  useSpendBars(root);
+  const [, redraw] = useState(0);
+  return <div ref={root} class={`dashboard${arriving ? " dash-arrive" : ""}`}>
+    {store && <PullSync store={store} refresh={() => redraw((n) => n + 1)} />}
     {store && lines.length === 0 && <div class="dashboard-empty">
       {/* (an empty vault: the wallet as a picture, waiting for its first statement) */}
       <WalletArt />
