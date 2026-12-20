@@ -2,6 +2,7 @@ import { Check, Copy, Share2 } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { Sheet } from "../components/Sheet";
+import { track } from "../lib/track";
 import { useStore } from "../store";
 import { inviteLink } from "./config";
 
@@ -26,6 +27,7 @@ export function InviteCard({ code }: { code: string }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
+      track("share", "invite", "net");
     } catch {
       // older browsers: select a hidden field and copy
       const ta = document.createElement("textarea");
@@ -36,7 +38,7 @@ export function InviteCard({ code }: { code: string }) {
       document.body.appendChild(ta);
       ta.select();
       try {
-        document.execCommand("copy");
+        if (document.execCommand("copy")) track("share", "invite", "net");
       } catch {
         /* the link is on screen to copy by hand */
       }
@@ -53,6 +55,7 @@ export function InviteCard({ code }: { code: string }) {
         text: lang === "zh" ? `来坐 ${code} 这桌` : `Join table ${code}`,
         url: link,
       });
+      track("share", "invite", "net");
     } catch {
       /* closed the share sheet */
     }

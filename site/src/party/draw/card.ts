@@ -1,4 +1,5 @@
 import type { T } from "../../i18n";
+import { trackShare } from "../../lib/track";
 import { drawLine } from "./ink";
 import type { Ink } from "./Replay";
 
@@ -72,6 +73,7 @@ export async function shareCard(blob: Blob, name: string) {
   try {
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file] });
+      trackShare("draw");
       return;
     }
   } catch (e) {
@@ -84,6 +86,7 @@ export async function shareCard(blob: Blob, name: string) {
   a.download = file.name;
   document.body.append(a);
   a.click();
+  trackShare("draw");
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }

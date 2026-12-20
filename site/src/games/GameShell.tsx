@@ -5,7 +5,8 @@ import { useStore } from "../store";
 import { LangTab } from "../components/TopBar";
 import { Sheet } from "../components/Sheet";
 import { PenaltyStamp, type PenaltyCall } from "../components/PenaltyStamp";
-import { useBackCloses, useBackGuard } from "../router";
+import { gameFrom, useBackCloses, useBackGuard } from "../router";
+import { track } from "../lib/track";
 import { GameHeader } from "../ui/GameHeader";
 import { RosterChip } from "../ui/RosterChip";
 import { ScreenHints } from "../ui/ScreenHints";
@@ -82,6 +83,9 @@ export function GameShell({
   const run = useGameRun();
   // a game that keeps its progress (Resume.tsx): the penalty count goes with it, and comes back with it
   const keeping = useKeeping();
+  const game = keeping?.game ?? (run && gameFrom(location.pathname.split("/")[2] ?? ""));
+  const counted = useRef(false);
+  useEffect(() => { if (game && !counted.current) track("start", game, "one"); counted.current = true; }, [game]);
 
   // under way: someone's turn, a round, or a penalty so far; from then on leaving asks first
   const [started, setStarted] = useState(!!keeping?.dots);
@@ -104,6 +108,7 @@ export function GameShell({
   const again = run
     ? () => {
         if (keeping) clearSaved(keeping.game);
+        if (game) track("again", game, "one");
         run.restart();
       }
     : undefined;
