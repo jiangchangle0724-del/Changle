@@ -162,7 +162,9 @@ function titleCharacters(text: string) {
 }
 
 export function XhsFields({ initial, write }: { initial: AiXhs; write?: () => Promise<AiXhs> }) {
-  const [post, setPost] = useState(initial);
+  // Weekly pickup cities can arrive later. The first edit freezes the draft.
+  const [edited, setPost] = useState<AiXhs | null>(null);
+  const post = edited ?? initial;
   const [writing, setWriting] = useState(false);
   const [generated, setGenerated] = useState(false);
   const [problem, setProblem] = useState<"editAiBusy" | "editAiFailed" | null>(null);

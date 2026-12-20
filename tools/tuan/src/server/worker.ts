@@ -2151,7 +2151,8 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
  * the card a shared link becomes). `listed`: search engines may list it (home only).
  */
 async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string; image?: string }, found?: { canonical: string; data: Record<string, unknown> }, boot?: { path: string; data: unknown }): Promise<Response> {
-  const file = await env.ASSETS.fetch(new URL(`${BASE}/`, url));
+  const merchant = url.pathname === `${BASE}/my` || url.pathname.startsWith(`${BASE}/my/`);
+  const file = await env.ASSETS.fetch(new URL(merchant ? `${BASE}/merchant` : `${BASE}/`, url));
   if (!file.ok) return plain("not found", 404);
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);

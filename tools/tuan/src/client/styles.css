@@ -1270,6 +1270,19 @@ a.shop-name {
   resize: vertical;
   line-height: var(--leading);
 }
+.weekly-slot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  background: var(--color-sheet);
+  border-radius: var(--r-panel);
+}
+.weekly-pics .row {
+  min-height: var(--tap);
+}
+.weekly-pics strong {
+  font-variant-numeric: tabular-nums;
+}
 .weekly-pics {
   display: flex;
   flex-direction: column;
@@ -7924,4 +7937,24 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .shop-save .btn {
   min-height: var(--tap-crowded);
+}
+
+/* Keep the same status below the heading while a merchant page reads its data. */
+[data-read] > .loading {
+  display: none;
+}
+[data-read] > .page:has(> [data-waiting]) {
+  padding-bottom: var(--space-4);
+}
+[data-read] > .page:has(> [data-waiting]) > [data-waiting] {
+  display: none;
+}
+[data-read] > .page:has(> [data-waiting]) + .loading {
+  display: block;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+}
+[data-read] > .page:not(:has(> [data-waiting])) {
+  animation: fade var(--dur-enter) var(--ease-out);
 }

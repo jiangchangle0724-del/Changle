@@ -1,12 +1,12 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { HomePage, OfferPage } from "../../api";
 import { BASE } from "../../base";
 import { fullName } from "../../engine/types";
 import { WEEKLY_DAYS, weeklyPicks, weeklyPost, type WeeklyInput, type WeeklyWords } from "../../engine/weekly";
 import { XHS_TITLE_MAX, xhsText } from "../../engine/xhs";
-import { getHome, getMy, getOffer, getShop } from "../api";
+import { getHome, getMy, getOffer, getShop, photoUrl } from "../api";
 import { dayText, inWeChat, t, whenText } from "../i18n";
-import { IconBack, Skeleton, useLang, useTitle } from "./common";
+import { IconBack, LangSwitch, Skeleton, useLang, useTitle } from "./common";
 import { useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { PosterParts } from "./poster";
 import { posterHeading, posterItem, shopParts } from "./ShopPoster";
@@ -16,7 +16,7 @@ function words(): WeeklyWords {
   const { city, and, tags } = xhsWords();
   const short = [...t("weeklyPostShort")];
   return {
-    title: (n) => t("weeklyPostTitle", { n }),
+    title: (shops, buys) => t("weeklyPostTitle", { shops, buys }),
     short: short.length > XHS_TITLE_MAX ? short.slice(0, XHS_TITLE_MAX - 1).join("") + "…" : short.join(""),
     intro: t("weeklyIntro"),
     buyLine: (shop, title, when, places) => t("weeklyBuyLine", { shop, title, when, places: places ? t("weeklyPlaces", { places }) : "" }),
@@ -56,72 +56,79 @@ async function picture(blob: Blob, name: string, n: number): Promise<Picture> {
   return { name, url, file: new File([blob], `${n} ${name}.png`, { type: "image/png" }) };
 }
 
-async function roundup(home: HomePage, progress: (text: string) => void, stopped: () => boolean) {
+function roundup(home: HomePage) {
   const { buys, shops } = weeklyPicks(home, home.now);
   const picks = [...buys, ...shops];
-  if (!picks.length) return null;
-  const { drawPoster, drawCover } = await import("./poster");
-  const from = dayText(home.now);
-  const to = dayText(home.now + (WEEKLY_DAYS - 1) * 86_400_000);
-  const input: WeeklyInput = { from, to, buys: [], shops: [], kinds: [] };
-  const photos: { shop: string; photo: string | null }[] = [];
-  const pictures: Picture[] = [];
-  const seen = new Set<string>();
-  const of = picks.length + 1;
-  for (const [i, pick] of picks.entries()) {
-    if (stopped()) return null;
-    progress(t("weeklyBusy", { n: i + 1, of }));
+  const unique = new Map(picks.map(pick => {
     const shop = "id" in pick ? pick.shop : pick;
-    const name = xhsText(shop.name);
-    if (!seen.has(shop.slug)) {
-      seen.add(shop.slug);
-      input.kinds.push(shop.kind);
-    }
-    const tile = { shop: name, photo: "id" in pick ? pick.photo : pick.cover ?? pick.shots[0] ?? null };
-    photos.push(tile);
-    try {
-      let parts: PosterParts;
-      if ("id" in pick) {
-        const when = pick.opensAt === null ? t("posterCloses", { when: whenText(pick.closesAt) }) : t("posterOpens", { when: whenText(pick.opensAt) });
-        const buy: WeeklyInput["buys"][number] = { shop: shop.name, title: pick.title, when, places: [] };
-        input.buys.push(buy);
-        const page = await getOffer(pick.id);
-        buy.places = [
-          ...page.points.map((p) => p.name + " " + p.address),
-          ...page.rules.filter((r) => r.kind === "area").map((r) => r.label),
-        ];
-        parts = buyParts(page, when);
-      } else {
-        input.shops.push(shop.name);
-        parts = shopParts(await getShop(pick.slug));
-      }
-      tile.photo = parts.cover ?? parts.items.find((item) => item.photo)?.photo ?? null;
-      const blob = await drawPoster({
-        ...parts, code: false, find: t("posterOpen"), address: addressOf(shop.slug),
-        shop: xhsText(parts.shop), title: xhsText(parts.title), closes: xhsText(parts.closes),
-        story: xhsText(parts.story ?? ""),
-        items: parts.items.map((item) => ({ ...item, name: xhsText(item.name) })),
-        more: (n) => t("xhsMore", { n }),
-      });
-      pictures.push(await picture(blob, name, i + 2));
-    } catch (e) {
-      console.error("tuan weekly poster", e);
-    }
+    return [shop.slug, shop.kind];
+  }));
+  const input: WeeklyInput = {
+    from: dayText(home.now),
+    to: dayText(home.now + (WEEKLY_DAYS - 1) * 86_400_000),
+    kinds: [...unique.values()],
+    shops: shops.map(s => s.name),
+    buys: buys.map(buy => ({
+      shop: buy.shop.name, title: buy.title, places: buy.areas,
+      when: buy.opensAt === null ? t("posterCloses", { when: whenText(buy.closesAt) }) : t("posterOpens", { when: whenText(buy.opensAt) }),
+    })),
+  };
+  const count = t("weeklyCoverCount", { shops: unique.size, buys: buys.length });
+  const photos = picks.map(pick => "id" in pick
+    ? { shop: xhsText(pick.shop.name), photo: pick.photo }
+    : { shop: xhsText(pick.name), photo: pick.cover ?? pick.shots[0] ?? null });
+  return { input, picks, count, photos, now: home.now };
+}
+
+type Plan = ReturnType<typeof roundup>;
+type Slot = Picture | "failed" | null;
+
+// The shared poster drawing tolerates missing photos. A weekly slot needs to offer a retry
+// instead. Keep the decoded sources available to the drawing, one slot at a time per worker.
+async function sources(ids: (string | null | undefined)[]) {
+  for (const id of new Set(ids)) {
+    if (!id) continue;
+    const img = new Image();
+    img.src = photoUrl(id, false);
+    await img.decode();
   }
-  if (stopped()) return null;
-  progress(t("weeklyBusy", { n: of, of }));
-  const title = t("weeklyCoverTitle");
-  try {
-    const cover = await drawCover({
-      title, dates: t("weeklyCoverDates", { from, to }),
-      count: t("weeklyCoverCount", { shops: input.kinds.length, buys: buys.length }),
-      photos, brand: posterHeading(t("posterBrand"), home.now), find: t("weeklyOpen"), address: "changle.ca/tuan",
+}
+
+async function prepare(plan: Plan, index: number, places: (list: string[]) => void) {
+  const { input, picks, count, photos, now } = plan;
+  if (!index) {
+    const title = t("weeklyCoverTitle");
+    await sources(photos.slice(0, 4).map(tile => tile.photo));
+    return async () => {
+      const { drawCover } = await import("./poster");
+      return picture(await drawCover({
+        title, dates: t("weeklyCoverDates", { from: input.from, to: input.to }), count, photos,
+        brand: posterHeading(t("posterBrand"), now), find: t("weeklyOpen"), address: "changle.ca/tuan",
+      }), title, 1);
+    };
+  }
+  const pick = picks[index - 1];
+  let parts: PosterParts;
+  if ("id" in pick) {
+    const page = await getOffer(pick.id);
+    places([...page.points.map(p => p.name + " " + p.address), ...page.rules.filter(r => r.kind === "area").map(r => r.label)]);
+    parts = buyParts(page, input.buys[index - 1].when);
+  } else {
+    parts = shopParts(await getShop(pick.slug));
+  }
+  const slug = "id" in pick ? pick.shop.slug : pick.slug;
+  await sources([parts.cover, parts.logo, ...parts.items.slice(0, parts.tiles ? 6 : 4).map(item => item.photo)]);
+  return async () => {
+    const { drawPoster } = await import("./poster");
+    const blob = await drawPoster({
+      ...parts, code: false, find: t("posterOpen"), address: addressOf(slug),
+      shop: xhsText(parts.shop), title: xhsText(parts.title), closes: xhsText(parts.closes),
+      story: xhsText(parts.story ?? ""),
+      items: parts.items.map(item => ({ ...item, name: xhsText(item.name) })),
+      more: n => t("xhsMore", { n }),
     });
-    pictures.unshift(await picture(cover, title, 1));
-  } catch (e) {
-    console.error("tuan weekly cover", e);
-  }
-  return { pictures, post: weeklyPost(input, words()) };
+    return picture(blob, photos[index - 1].shop, index + 1);
+  };
 }
 
 export function Weekly() {
@@ -131,6 +138,7 @@ export function Weekly() {
     <div class="page page-grouped">
       <header class="bar">
         <a class="bar-back" href={`${BASE}/my`}><IconBack />{t("myTitle")}</a>
+        <LangSwitch />
       </header>
       <section class="hero">
         <h1>{t("weeklyTitle")}</h1>
@@ -144,46 +152,100 @@ export function Weekly() {
 function Roundup() {
   const { page, trouble: readTrouble, load, loading, error } = useMerchant("/my", getMy);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof roundup>>>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   useEffect(() => {
-    // Only a fresh owner check starts building the pictures.
     if (loading || error || !page?.me.owner) return;
     let gone = false;
-    async function build() {
-      const made = await roundup(await getHome("weekly=1"), setMessage, () => gone);
-      if (gone) return;
-      if (!made) return setMessage(t("weeklyNone"));
-      setResult(made);
-    }
-    void build().catch((e) => { if (!gone) setTrouble(troubleOf(e)); });
+    void getHome("weekly=1").then(home => {
+      if (!gone) setPlan(roundup(home));
+    }).catch(e => { if (!gone) setTrouble(troubleOf(e)); });
     return () => { gone = true; };
   }, [page, loading, error]);
 
   const why = trouble ?? readTrouble ?? (error ? troubleOf(error) : null);
-  if (why) return <TroublePanel trouble={why} onRetry={() => { setTrouble(null); setMessage(null); load(); }} />;
+  if (why) return <TroublePanel trouble={why} onRetry={() => { setTrouble(null); load(); }} />;
   if (!loading && page && !page.me.owner) return <p role="status">{t("weeklyOnlyOwner")}</p>;
-  if (!result) return message ? <p class="loading" role="status">{message}</p> : <Skeleton />;
-  const { pictures, post } = result;
-  const files = pictures.map((pic) => pic.file);
+  if (!plan) return <Skeleton />;
+  if (!plan.picks.length) return <p role="status">{t("weeklyNone")}</p>;
+  return <Draft plan={plan} />;
+}
+
+function Draft({ plan }: { plan: Plan }) {
+  const [post, setPost] = useState(() => weeklyPost(plan.input, words()));
+  const [slots, setSlots] = useState<Slot[]>(() => Array(plan.picks.length + 1).fill(null));
+  const retry = useRef<(index: number) => void>();
+  useEffect(() => {
+    let gone = false;
+    const input = { ...plan.input, buys: [...plan.input.buys] };
+    const queue = slots.map((_, index) => index);
+    let active = 0;
+    let drawing = Promise.resolve();
+    function put(index: number, slot: Slot) {
+      if (!gone) setSlots(all => all.map((old, i) => i === index ? slot : old));
+    }
+    async function make(index: number) {
+      try {
+        const draw = await prepare(plan, index, places => {
+          if (gone) return;
+          // Pickup cities aren't in the list. Enrich the template, never the owner's edits.
+          input.buys[index - 1] = { ...input.buys[index - 1], places };
+          setPost(weeklyPost(input, words()));
+        });
+        // Two reads can overlap. Only one full-size canvas is in use at a time.
+        drawing = drawing.then(async () => {
+          if (!gone) put(index, await draw());
+        }).catch(() => put(index, "failed"));
+        await drawing;
+      } catch {
+        put(index, "failed");
+      } finally {
+        active--;
+        pump();
+      }
+    }
+    function pump() {
+      while (!gone && active < 2 && queue.length) {
+        active++;
+        void make(queue.shift()!);
+      }
+    }
+    retry.current = index => {
+      put(index, null);
+      queue.push(index);
+      pump();
+    };
+    pump();
+    return () => { gone = true; };
+  }, [plan]);
+
+  const files = slots.flatMap(slot => slot && slot !== "failed" ? [slot.file] : []);
   const wechat = inWeChat();
   return (
     <>
+      <section class="panel stack">
+        <h2 class="panel-title">{plan.count}</h2>
+        <XhsFields initial={post} />
+      </section>
       <section class="weekly-pics">
-        <p class="hint">{pictures.length ? t("weeklyHold") : t("posterFailed")}</p>
-        {!wechat && files.length > 0 && navigator.canShare?.({ files }) && (
+        <strong role="status">{t("weeklyBusy", { n: files.length, of: slots.length })}</strong>
+        <p class="hint">{t("weeklyHold")}</p>
+        {slots.map((slot, i) => (
+          <div class="stack" key={i}>
+            <div class="weekly-slot">
+              {slot === "failed" ? (
+                <button type="button" class="btn btn-quiet" onClick={() => retry.current?.(i)}>{t("weeklyRetry", { n: i + 1 })}</button>
+              ) : slot && <img class="poster-img" src={slot.url} alt={slot.name} width={1080} height={1440} />}
+            </div>
+            {!wechat && <div class="row">{slot && slot !== "failed" &&
+              <a class="btn btn-quiet" href={slot.url} download={slot.file.name}>{t("posterSave")}</a>}</div>}
+          </div>
+        ))}
+        {!wechat && files.length === slots.length && navigator.canShare?.({ files }) && (
           <button type="button" class="btn btn-primary" onClick={() => void navigator.share({ files }).catch(() => undefined)}>
             {t("weeklySaveAll")}
           </button>
         )}
-        {pictures.map(({ name, url, file }) => (
-          <div class="stack" key={file.name}>
-            <img class="poster-img" src={url} alt={name} width={1080} height={1440} />
-            {!wechat && <div class="row"><a class="btn btn-quiet" href={url} download={file.name}>{t("posterSave")}</a></div>}
-          </div>
-        ))}
       </section>
-      <section class="panel stack"><XhsFields initial={post} /></section>
     </>
   );
 }

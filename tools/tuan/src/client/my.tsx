@@ -1,5 +1,4 @@
-// 跟一单 · Count Me In: the merchant's pages, in a script of their own that src/client/main.tsx
-// loads only for these addresses, so a buyer's phone never downloads them:
+// Merchant startup. Only the merchant shell loads this entry. Pages and routes:
 //   /tuan/my                     a merchant's home: their shops and group buys (signed in)
 //   /tuan/my/t/<group buy>       a group buy's orders and sheets, for its merchant
 //   /tuan/my/t/<group buy>/edit  changing it
@@ -9,49 +8,168 @@
 //   /tuan/my/s/<shop>/report     销售报表: what came in a day, a week or a month at a time, and what sold
 //   /tuan/my/s/<shop>/pay        收款对账: the bank's notices pasted, matched to its orders, marked paid together
 //   /tuan/my/apply               asking to open a shop, a step at a time
+import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
-import { address, navigate, partsOf } from "./nav";
-export { prepareMerchant } from "./api";
 import { OFFER_RE } from "../engine/ids";
-import { merchantRoute } from "../engine/routes";
-import "./i18n-my";
-import { ApplyPage } from "./ui/Apply";
-import { Editor } from "./ui/Editor";
-import { NotFound } from "./ui/Home";
-import { My } from "./ui/My";
-import { MyOfferView } from "./ui/MyOffer";
-import { Customers } from "./ui/Customers";
-import { Growth } from "./ui/Growth";
-import { Weekly } from "./ui/Weekly";
-import { Report } from "./ui/Report";
-import { Payments } from "./ui/Payments";
-import { ShopEdit } from "./ui/ShopEdit";
+import { merchantRoute, type MerchantRoute } from "../engine/routes";
+import { address, navigate, partsOf } from "./nav";
+import { getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session } from "./api";
+import { t } from "./i18n";
+import { TopBar, useLang } from "./ui/common";
+import { startApp } from "./ui/install";
 
-/** `parts`: the address after /tuan, the first being "my". */
-export function MyPage({ parts, query }: { parts: string[]; query: URLSearchParams }) {
-  const id = parts[2];
-  switch (merchantRoute(parts)) {
-    case "home": return <My />;
-    case "apply": return <ApplyPage />;
-    case "growth": return <Growth />;
-    case "weekly": return <Weekly />;
-    case "orders": return <MyOfferView offerId={id} />;
-    case "edit": return <Editor slug={null} from={null} offerId={id} />;
-    case "shop": return <ShopEdit slug={id} />;
-    case "customers": return <Customers slug={id} />;
-    case "report": return <Report slug={id} />;
-    case "payments": return <Payments slug={id} />;
-    case "create": {
-      const from = query.get("from") ?? "";
-      return <Editor slug={id} from={OFFER_RE.test(from) ? from : null} offerId={null} />;
+async function openPage(route: MerchantRoute | null, id: string, query: URLSearchParams) {
+  switch (route) {
+    case "home": {
+      const { My } = await import("./ui/My");
+      return <My />;
     }
-    default: return <NotFound />;
+    case "apply": {
+      const { ApplyPage } = await import("./ui/Apply");
+      return <ApplyPage />;
+    }
+    case "growth": {
+      const { Growth } = await import("./ui/Growth");
+      return <Growth />;
+    }
+    case "weekly": {
+      const { Weekly } = await import("./ui/Weekly");
+      return <Weekly />;
+    }
+    case "orders": {
+      const { MyOfferView } = await import("./ui/MyOffer");
+      return <MyOfferView offerId={id} />;
+    }
+    case "edit":
+    case "create": {
+      const { Editor } = await import("./ui/Editor");
+      const from = query.get("from") ?? "";
+      return route === "edit" ? <Editor slug={null} from={null} offerId={id} />
+        : <Editor slug={id} from={OFFER_RE.test(from) ? from : null} offerId={null} />;
+    }
+    case "shop": {
+      const { ShopEdit } = await import("./ui/ShopEdit");
+      return <ShopEdit slug={id} />;
+    }
+    case "customers": {
+      const { Customers } = await import("./ui/Customers");
+      return <Customers slug={id} />;
+    }
+    case "report": {
+      const { Report } = await import("./ui/Report");
+      return <Report slug={id} />;
+    }
+    case "payments": {
+      const { Payments } = await import("./ui/Payments");
+      return <Payments slug={id} />;
+    }
+    default: {
+      const { NotFound } = await import("./ui/Home");
+      return <NotFound />;
+    }
   }
 }
 
-export function MyApp() {
+// A previous version, or a storage quota failure, can leave answers without an index.
+// prepareMerchant invalidates indexed answers on a different sign-in.
+async function signIn() {
+  await restoreSession();
+  const token = session();
+  await prepareMerchant();
+  try {
+    const keys = new Set<string>(JSON.parse(sessionStorage.getItem("tuan.kept-keys") ?? "[]"));
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith("tuan.kept.") && !keys.has(key.slice("tuan.kept.".length))) sessionStorage.removeItem(key);
+    }
+  } catch { /* session storage may be disabled */ }
+  return token;
+}
+
+// Start the current route’s read while its code loads. The API shares pending
+// requests with useMerchant, and only keeps an answer for the same sign-in.
+const ready = signIn().then(token => {
+  if (token && token === session()) {
+    const parts = partsOf(location.pathname);
+    const route = merchantRoute(parts);
+    const read = route === "orders" ? getMyOffer(parts[2])
+      : route === "edit" ? getMyDoc(parts[2])
+      : route === "home" || route === "create" || route === "weekly" ? getMy() : null;
+    void read?.catch(() => {}); // the mounted page owns the error and retry
+  }
+  return token;
+});
+const dictionary = import("./i18n-my");
+// Start resolving the first route before mounting the shell. Later navigations
+// use the same imports, with the browser reusing modules it already loaded.
+const initial = partsOf(location.pathname);
+let firstPage: Promise<VNode> | undefined = openPage(merchantRoute(initial), initial[2], new URLSearchParams(location.search));
+
+function MyPage({ path }: { path: string }) {
+  useLang();
+  const url = new URL(path, location.origin);
+  const parts = partsOf(url.pathname);
+  const route = merchantRoute(parts);
+  const [translated, setTranslated] = useState(false);
+  const [page, setPage] = useState<VNode | null>(null);
+  const [failed, setFailed] = useState(false);
+  useLayoutEffect(() => {
+    let gone = false;
+    void dictionary.then(() => { if (!gone) setTranslated(true); }, () => {});
+    const view = firstPage ?? openPage(route, parts[2], url.searchParams);
+    firstPage = undefined;
+    void Promise.all([ready, view, dictionary]).then(([token, view]) => {
+      if (gone) return;
+      if (token !== session()) return location.reload();
+      setPage(view);
+    }, () => { if (!gone) setFailed(true); });
+    return () => { gone = true; };
+  }, []);
+  if (failed) return <div class="page"><TopBar /><div class="empty">
+    <p>{t("netDown")}</p>
+    <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>{t("retry")}</button>
+  </div></div>;
+
+  if (!translated) return <div class="page" data-waiting><p class="loading">{t("loading")}</p></div>;
+  const items = route === "edit" || route === "create";
+  const label = items ? t("loadingItems") : route === "home" || route === "orders" ? t("loadingOrders") : t("loading");
+  if (!page) return <div class="page" data-waiting>
+    <TopBar />
+    {(items || route === "home") && <section class="hero"><h1>{t(items ? route === "edit" ? "editChange" : "editNew" : "myTitle")}</h1></section>}
+    <p class="loading" role="status">{label}</p>
+  </div>;
+  return items || route === "orders" || route === "home"
+    ? <div data-read="">{page}<p class="loading" role="status">{label}</p></div>
+    : page;
+}
+
+function MyApp() {
   const [path, show] = useState(address);
   useLayoutEffect(() => navigate(show), []);
-  const url = new URL(path, location.origin);
-  return <MyPage key={path} parts={partsOf(url.pathname)} query={url.searchParams} />;
+  return <MyPage key={path} path={path} />;
 }
+
+// A restored history entry can have missed the storage event while frozen.
+const root = document.getElementById("app")!;
+addEventListener("pagehide", event => { if (event.persisted) root.hidden = true; });
+addEventListener("pageshow", event => {
+  if (event.persisted) void ready.then(token => {
+    if (token !== session()) location.reload();
+    else root.hidden = false;
+  });
+});
+addEventListener("storage", event => {
+  if (event.key === "changle.session" || event.key === null) root.hidden = true;
+});
+
+startApp();
+document.documentElement.addEventListener("click", () => {});
+document.addEventListener("click", event => {
+  const summary = event.target instanceof Element ? event.target.closest("summary") : null;
+  const fold = summary?.parentElement;
+  if (fold instanceof HTMLDetailsElement && fold.firstElementChild === summary) fold.dataset.opened = "";
+}, true);
+document.addEventListener("load", event => {
+  if (event.target instanceof HTMLImageElement) event.target.dataset.in = "";
+}, true);
+if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
+render(<MyApp />, root);

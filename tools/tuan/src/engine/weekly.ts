@@ -9,7 +9,7 @@ export const WEEKLY_DAYS = 7;
 export function weeklyPicks(home: HomePage, now: number): { buys: HomeOffer[]; shops: HomeShop[] } {
   const week = WEEKLY_DAYS * 86_400_000;
   const offers = home.offers
-    .filter(({ closesAt, opensAt }) => closesAt > now && (opensAt === null || (opensAt > now && opensAt <= now + week)))
+    .filter(({ closesAt, opensAt, demo }) => !demo && closesAt > now && (opensAt === null || (opensAt > now && opensAt <= now + week)))
     .sort((a, b) => {
       if (a.opensAt === null) return b.opensAt === null ? a.closesAt - b.closesAt : -1;
       return b.opensAt === null ? 1 : a.opensAt - b.opensAt;
@@ -25,7 +25,7 @@ export function weeklyPicks(home: HomePage, now: number): { buys: HomeOffer[]; s
     if (buys.length === WEEKLY_MAX) break;
   }
   const shops = home.shops
-    .filter(({ slug, since }) => !counts.has(slug) && since <= now && since >= now - week)
+    .filter(({ slug, since, demo }) => !demo && !counts.has(slug) && since <= now && since >= now - week)
     .sort((a, b) => b.since - a.since)
     .slice(0, WEEKLY_MAX - buys.length);
   return { buys, shops };
@@ -41,7 +41,7 @@ export interface WeeklyInput {
 }
 
 export interface WeeklyWords {
-  title(n: number): string;
+  title(shops: number, buys: number): string;
   short: string;
   intro: string;
   buyLine(shop: string, title: string, when: string, places: string): string;
@@ -62,7 +62,7 @@ function tagsOf(kinds: ShopKind[], cities: string[], { kind, always }: WeeklyWor
 }
 
 export function weeklyPost(input: WeeklyInput, words: WeeklyWords): { title: string; body: string } {
-  const title = words.title(input.kinds.length);
+  const title = words.title(input.kinds.length, input.buys.length);
 
   const cities = new Set<string>();
   const lines = input.buys.map((buy) => {
@@ -73,7 +73,7 @@ export function weeklyPost(input: WeeklyInput, words: WeeklyWords): { title: str
   const names = input.shops.map(xhsText).filter(Boolean).map((name) => words.and === "、" ? `「${name}」` : name);
   const news = names.length ? words.newShops(names.join(words.and)) : "";
   const tags = tagsOf(input.kinds, [...cities], words.tags);
-  const body = () => [words.intro, ...lines, news, words.find, tags].filter(Boolean).join("\n\n");
+  const body = () => [lines.length ? words.intro : "", ...lines, news, words.find, tags].filter(Boolean).join("\n\n");
   while (lines.length && [...body()].length > XHS_BODY_MAX) lines.pop();
   return { title: [...title].length > XHS_TITLE_MAX ? words.short : title, body: body() };
 }

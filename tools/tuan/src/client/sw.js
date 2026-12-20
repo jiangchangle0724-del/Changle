@@ -51,6 +51,8 @@ self.addEventListener("fetch", (event) => {
   // (a film is asked for a piece at a time, as it plays: from the network, never kept)
   if (url.pathname.startsWith("/tuan/assets/media/")) return;
   if (url.pathname.startsWith("/tuan/assets/")) return event.respondWith(kept(request));
+  // Never substitute an old shell (or the buyer fallback) for a merchant navigation.
+  if (url.pathname === "/tuan/my" || url.pathname.startsWith("/tuan/my/")) return;
   if (request.mode === "navigate") return event.respondWith(page(request));
   if (/^\/tuan\/api\/orders\/[A-Za-z0-9]+$/.test(url.pathname)) return event.respondWith(order(request));
 });
