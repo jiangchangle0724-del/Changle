@@ -6,7 +6,7 @@ import { Sheet } from "./Sheet";
 import { LangTab } from "./TopBar";
 
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { ui, lang, sound, setSound, music, setMusic, customPenalty, setCustomPenalty } = useStore();
+  const { ui, lang, sound, setSound, music, setMusic, family, setFamily, customPenalty, setCustomPenalty } = useStore();
   const previews: { zh: string; en: string; play: () => void }[] = [
     { zh: "喝！", en: "Drink!", play: () => sfx.stamp() },
     { zh: "答对", en: "Correct", play: () => sfx.correct() },
@@ -23,6 +23,12 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       <div className="settings-row">
         <span>{ui("language")}</span>
         <LangTab />
+      </div>
+      <div className="settings-row">
+        <span>{ui("family")}</span>
+        <button type="button" className="btn btn-ghost btn-sm" aria-label={ui("family")} aria-pressed={family} onClick={() => setFamily(!family)}>
+          {ui(family ? "soundOn" : "soundOff")}
+        </button>
       </div>
       <div className="settings-row">
         <span>{ui("sound")}</span>
@@ -82,19 +88,22 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         <span>{ui("penaltyCustom")}</span>
         <label className="field">
           <input
+            aria-label={ui("penaltyCustom")}
             value={customPenalty}
             onChange={(e) => setCustomPenalty(e.target.value)}
-            placeholder={ui("penaltyCustomPlaceholder")}
+            placeholder={ui(family ? "familyPenalty" : "penaltyCustomPlaceholder")}
             maxLength={24}
           />
         </label>
-        <p className="hint">{ui("penaltyHelp")}</p>
+        {!family && <p className="hint">{ui("penaltyHelp")}</p>}
       </div>
-      <p className="hint" style={{ marginTop: 22 }}>
-        {ui("adultsOnly")}
-        {lang === "zh" ? "。" : ". "}
-        {ui("responsible")}
-      </p>
+      {!family && (
+        <p className="hint" style={{ marginTop: 22 }}>
+          {ui("adultsOnly")}
+          {lang === "zh" ? "。" : ". "}
+          {ui("responsible")}
+        </p>
+      )}
       {/* (in the hint color like the line above: fog on the sheet was 4.38:1, under the 4.5 text needs) */}
       <p className="hint" style={{ marginTop: 6 }}>
         {ui("madeBy")}

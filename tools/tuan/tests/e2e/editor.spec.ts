@@ -1377,7 +1377,7 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   // (as its page remembers it once opened with its last four)
   await buyer.evaluate((mine) => localStorage.setItem("tuan.orders", JSON.stringify([mine])), { code, tail: "0101", offerId: id, title: "店里的商品", shop: name, at: Date.now() });
   await buyer.goto("/tuan/me");
-  await expect(buyer.locator(".me-order", { hasText: code })).toContainText("待确认");
+  await expect(buyer.locator(".me-order", { hasText: code })).toContainText("等商家确认");
   // an order under way: a bell to be told of them all as they move (an iPhone, once the app is on its home screen)
   const orders = buyer.locator("section[aria-labelledby='me-orders']");
   await expect(orders.locator(".me-notify-line")).toHaveText("订单有变化时，手机锁着也通知你");
@@ -1396,7 +1396,7 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   await buyer.getByRole("link", { name: "去评价" }).click();
   await buyer.getByRole("radio", { name: "5 星" }).check();
   await buyer.getByRole("button", { name: "发表评价" }).click();
-  await expect(buyer.getByText("谢谢你的评价！")).toBeVisible();
+  await expect(buyer.getByRole("heading", { name: "谢谢你的评价" })).toBeVisible();
   await buyer.goto("/tuan/me");
   await expect(buyer.locator(".me-order", { hasText: code }).first()).toContainText("已完成");
   await expect(buyer.locator("#me-reviews")).toBeVisible();

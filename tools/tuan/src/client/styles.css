@@ -2237,7 +2237,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 /* an order's page: that it keeps itself up to date (or what this phone kept of it), and the bell
    to be told on the phone as it moves (push.tsx) */
-.hero .live-row {
+.receipt-progress .live-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2245,7 +2245,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-3);
 }
-.hero .live-row .live {
+.receipt-progress .live-row .live {
   margin-top: 0;
 }
 .ding {
@@ -2432,6 +2432,61 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--danger-ink);
 }
 
+.receipt-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2) 0;
+}
+.receipt-head .stage,
+.receipt-head p.placed,
+.receipt-head .hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.receipt-head h1 {
+  grid-column: 1;
+  font-size: var(--text-lg);
+  margin: 0;
+}
+.receipt-head > button {
+  grid-column: 2;
+  margin: 0;
+}
+.receipt-total {
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.receipt-head .stage-line {
+  font-size: var(--text-md);
+}
+.receipt-head .stage-title,
+.receipt-head .stage-line,
+.order-copied,
+.review-saved {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.receipt-record summary {
+  min-height: var(--tap);
+  line-height: var(--tap);
+  cursor: pointer;
+}
+.pickup-code {
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.pickup-code h2 {
+  font-size: var(--text-lg);
+}
+.pickup-code .panel-title,
+.pickup-code .code-inline {
+  text-align: center;
+}
+#pickup-heading {
+  scroll-margin-top: calc(var(--bar-h) + var(--safe-top));
+}
+
 /* a buyer's pickup code (Order.tsx): dark on light, the way cameras read a QR code best */
 .qr {
   align-self: center;
@@ -2449,7 +2504,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   height: 100%;
   fill: var(--night);
 }
-.pickup-code .hint {
+.pickup-code > .hint {
   text-align: center;
 }
 
@@ -3866,6 +3921,12 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   margin: 0;
   opacity: 0;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .star-pick input:checked + svg,
+  .invite-earned svg {
+    animation: beat var(--dur-emphasis) var(--ease-pop);
+  }
+}
 .star-pick:has(input:focus-visible) {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
@@ -4196,7 +4257,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
     transform: scale(0.9);
   }
   .keep-beat svg {
-    animation: beat var(--dur-emphasis) var(--ease-out);
+    animation: beat var(--dur-emphasis) var(--ease-pop);
   }
 }
 @keyframes beat {
@@ -5363,6 +5424,59 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   text-transform: none;
 }
 /* ---------- kept goods (GoodPage.tsx, Me.tsx) ---------- */
+.me-order-top .chip {
+  flex-shrink: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.saved-device {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-2);
+}
+.saved-list {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.saved-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.saved-row .good {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: var(--dock-h) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+}
+.saved-row .good > * {
+  grid-column: 2;
+}
+.saved-row .good-pic {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: start;
+}
+.saved-row .good-name {
+  display: block;
+}
+.saved-row .item-tag {
+  justify-self: start;
+  white-space: normal;
+}
+.saved-row[data-removing] {
+  pointer-events: none;
+  animation: fade-out var(--dur-exit) var(--ease-out) forwards;
+}
 /* a good's page: keeping it, sending it on */
 .detail-acts {
   display: flex;
@@ -6833,6 +6947,20 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--gel-ink);
   font-size: var(--text-sm);
   font-weight: 700;
+}
+.invite-tag {
+  max-width: 100%;
+  white-space: normal;
+  border-radius: var(--r-field);
+  padding-block: var(--space-1);
+}
+.invite-tag svg {
+  flex: none;
+}
+.invite-tag span,
+.invite-reward span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .invite-reward svg {
   flex-shrink: 0;

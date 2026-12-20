@@ -12,7 +12,7 @@ import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameO
 import { ownNames, shownName } from "../../../src/app/names";
 import { lineMerchant } from "../../../src/app/overview";
 import { fold } from "../../../src/core/text";
-import { tidyName } from "../../../src/core/tidyname";
+import { repeatsName, tidyName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -418,7 +418,9 @@ function Line({ row, merchantLines, all, open, toggle, categoryText, categories,
         <span class="list-main">
           <span>{name}</span>
         </span>
-        {(classified.merchant !== undefined || name !== txn.description) && <span class="list-sub line-words">{txn.description}</span>}
+        {(classified.merchant !== undefined || name !== txn.description) && (open || !repeatsName(txn.description, name)) && (
+          <span class="list-sub line-words">{txn.description}</span>
+        )}
         <span class="list-sub facts">
           {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span>{categoryText(current)}</span>}
           {txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(SOURCE[classified.source])}</span>}
