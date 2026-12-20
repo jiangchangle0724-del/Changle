@@ -7,26 +7,9 @@ import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
 import { guesser, type Guess } from "./suggest";
 import { learnable, ruleWords, type Changed, type Offer, type Shown } from "./transactions";
+import { newestFirst, unsorted } from "./unsorted";
 
-const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
-/**
- * The lines nothing has filed: no choice of the person's, no rule, no name of theirs, no word of the dictionary; on the
- * accounts still open, newest first. A split line is filed in its parts, and a move between the person's own accounts
- * (a pair) is filed as one, so neither is among them.
- */
-export function unsorted(store: Store): Shown[] {
-  const book = bookOf(store);
-  // A known hand-picked category wins outright. Don't scan the whole dictionary for every training example.
-  const known = new Set(book.categories.map((c) => c.id));
-  const open = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a] as const));
-  return txns(store)
-    .filter((txn) => open.has(txn.account) && !txn.splits?.length && txn.pair === undefined)
-    .filter((txn) => txn.category === undefined || !known.has(txn.category))
-    .sort(newestFirst)
-    .map((txn) => ({ txn, account: open.get(txn.account)!, classified: classify(txn, book) }))
-    .filter((row) => row.classified.category === null);
-}
+export { unsorted } from "./unsorted";
 
 /** `guess` keeps the first suggestion in the original shape for callers that only need its category and wording. */
 export type Waiting = { row: Shown; alike: number; guesses: Guess[]; guess: Pick<Guess, "category" | "by"> | null };
