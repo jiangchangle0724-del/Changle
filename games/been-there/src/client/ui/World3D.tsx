@@ -197,11 +197,12 @@ export function World3D({
     let shown = false;
     let print = false;
     try {
-      print = localStorage.getItem("bt.w3d.print") === "1";
+      print = localStorage.getItem("bt.w3d.print") !== "0";
     } catch {
       // Storage unavailable: keep the page's face.
     }
     let printed = false;
+    let printWhy = "";
     let paperSvg: SVGSVGElement | undefined;
     const aimStarts = new WeakMap<SVGPathElement, number>();
     const unprint = () => {
@@ -256,7 +257,7 @@ export function World3D({
     let told = 0;
     let toldAt = 0;
     const tell = () => {
-      const s = log.summary({ q: level, canvas: `${cv.width}x${cv.height}` });
+      const s = log.summary({ q: level, canvas: `${cv.width}x${cv.height}`, print: !print ? "off" : printed ? "on" : `failed ${printWhy}`.trim() });
       if (!s) return;
       told++;
       toldAt = log.frames;
@@ -593,8 +594,9 @@ export function World3D({
               stage.room = { wall: now.wall, glow: now.glow, walls: true };
             },
           },
-          onReady: (done) => {
+          onReady: (done, why) => {
             printed = !!done;
+            printWhy = why ?? "";
             ready = true;
           },
           onFail: (why) => {

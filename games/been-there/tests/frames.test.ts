@@ -49,6 +49,18 @@ test("画不动的手机：屏是 60 帧的（停一帧就看得出），走棋�
   assert.equal(s.worst, 67);
 });
 
+test("棋盘是谁画的也写在这句话里：3D 那层自己画、页面画，还是想自己画没画成（哪一步）", () => {
+  const log = new FrameLog();
+  play(log, 300, () => 16.7, { heldEvery: 2 });
+  const on = log.summary({ q: 0, canvas: "722x722", print: "on" })!;
+  assert.equal(on.msg, "3D 60Hz q0 printed: ride -; else 17/17 ms, late 0%; script 4 ms");
+  assert.match(on.detail, /quality 0; print on$/);
+  assert.equal(log.summary({ q: 0, canvas: "722x722", print: "off" })!.msg, "3D 60Hz q0 page board: ride -; else 17/17 ms, late 0%; script 4 ms");
+  const failed = log.summary({ q: 1, canvas: "722x722", print: "failed draw: Error: empty board image" })!;
+  assert.equal(failed.msg, "3D 60Hz q1 print failed: ride -; else 17/17 ms, late 0%; script 4 ms");
+  assert.match(failed.detail, /print failed draw: Error: empty board image$/);
+});
+
 test("没走过棋也说得出平时的；数得太少就什么都不说", () => {
   const log = new FrameLog();
   play(log, 100, () => 16.7);

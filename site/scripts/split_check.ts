@@ -545,7 +545,7 @@ async function walk(lang: Lang, width: number, height: number) {
   // settling
   await page.getByRole("tab", { name: t("settle") }).click();
   await shot("09-settle");
-  await page.locator(".split-row").first().click();
+  await page.locator("button.split-row").first().click();
   await shot("10-step");
   await page.getByRole("button", { name: re(t("copyAmount")) }).click();
   await shot("10b-step-copied");
@@ -553,7 +553,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await button("markPaid").click();
   await closed(page);
   await shot("11-settle-one-paid");
-  await page.locator(".split-row").first().click();
+  await page.locator("button.split-row").first().click();
   await shot("11b-step-paid");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -635,7 +635,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     viewing = copied.split("\n").pop() ?? "";
-    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
+    ok(copied.startsWith(`${say(lang, "viewLine", { name: "惠斯勒周末" })}\n`) && /\/split\/[A-Za-z0-9_-]{22}\?from=friend#v=[A-Za-z0-9_-]{43}$/.test(viewing), `${lang} ${width}x${height}: 复制链接 copies what it is, then the ledger's address with the link's own key after the #`);
   } else {
     await page.getByRole("dialog").getByText(t("viewLinkNotYet")).waitFor();
     await shot("11h-view-link-not-yet");
@@ -692,7 +692,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
     await shot("13d-invite-copied");
     invitation = (await page.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
-    ok(/\/split\/[A-Za-z0-9_-]{22}#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address with its key after the #`);
+    ok(/\/split\/[A-Za-z0-9_-]{22}\?from=friend#k=[A-Za-z0-9_-]{43}$/.test(invitation), `${lang} ${width}x${height}: 复制邀请链接 copies the ledger's address, ?from=friend, then its key after the #`);
   }
   await page.keyboard.press("Escape");
   await closed(page);
@@ -783,7 +783,7 @@ async function walk(lang: Lang, width: number, height: number) {
 
   // changing an expense, deleting it, taking that back
   await page.getByRole("tab", { name: t("expenses") }).click();
-  await page.locator(".split-row").first().click();
+  await page.locator("button.split-row").first().click();
   await shot("16-edit");
   await button("deleteExpense").click();
   await shot("17-deleted");
@@ -791,7 +791,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await page.waitForTimeout(200);
   await shot("17b-put-back");
   // its note changed, for the record to say what changed; and, where there is a server to keep them, a receipt's photo and a PDF on it
-  await page.locator(".split-row").first().click();
+  await page.locator("button.split-row").first().click();
   await setNote(page, (was) => `${was}和酒`);
   const picker = page.locator(".split-note-row input[type=file]");
   if (local) {
@@ -1120,9 +1120,11 @@ async function walk(lang: Lang, width: number, height: number) {
       await shot("34c-view-gone", looker);
       await v.close();
     }
+    // the link differs in its query too (?from=friend), so this is a whole new page, not a new hash
     await theirs.goto(invitation);
+    const back = await theirs.locator(".split-standing").waitFor({ timeout: 15_000 }).then(() => true, () => false);
     await theirs.locator(".split-page > .split-sync").waitFor({ state: "detached", timeout: 8000 });
-    ok((await theirs.locator(".split-standing").count()) === 1, `${lang} ${width}x${height}: a friend shut out by a new key opens the new invitation and is in again`);
+    ok(back && (await theirs.locator(".split-standing").count()) === 1, `${lang} ${width}x${height}: a friend shut out by a new key opens the new invitation and is in again`);
     await button("back").click();
     await button("start").waitFor();
     // invitations that don't get in: a key that doesn't open the ledger, a ledger that isn't there, no signal
@@ -1171,7 +1173,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await shot("21-ledger-yen");
   await page.getByRole("tab", { name: t("settle") }).click();
   await shot("22-settle-yen");
-  await page.locator(".split-row").first().click();
+  await page.locator("button.split-row").first().click();
   await shot("23-step-yen");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -1306,7 +1308,7 @@ async function fits() {
       const page = await ctx.newPage();
       watch(page);
       await page.goto(`${base}/split/${id}`);
-      await page.locator(".split-row").first().click();
+      await page.locator("button.split-row").first().click();
       await page.locator(".split-key").first().waitFor();
       for (let i = 0; i < 4; i++) await page.locator(".split-key.is-back").click(); // 100.00 becomes 10
       await page.waitForTimeout(200);
@@ -2065,7 +2067,7 @@ async function behave() {
     ok((await page.locator(".split-row-amount").first().textContent()) === "$30.00", "a reload keeps the ledger and its expense");
 
     await page.getByRole("tab", { name: t("settle") }).click();
-    await page.locator(".split-row").first().click();
+    await page.locator("button.split-row").first().click();
     await page.getByRole("dialog").waitFor();
     await page.goBack();
     await closed(page);
@@ -2104,7 +2106,7 @@ async function behave() {
     await direct.locator(".split-ledger").click();
     await direct.locator(".split-row").first().waitFor();
     ok((await direct.locator(".split-row-amount").first().textContent()) === "$9.00", "another tab shows what this one recorded");
-    await page.locator(".split-row").first().click();
+    await page.locator("button.split-row").first().click();
     await button(page, "deleteExpense").click();
     await direct.locator(".split-row").first().waitFor({ state: "hidden" });
     await button(page, "undo").click();
@@ -2142,7 +2144,7 @@ async function behave() {
     await button(page, "done").click();
     await page.getByRole("tab", { name: t("settle") }).click();
     await page.evaluate("Object.defineProperty(navigator.clipboard, 'writeText', { value: () => Promise.reject(new Error('no')) }); 0");
-    await page.locator(".split-row").first().click();
+    await page.locator("button.split-row").first().click();
     await page.getByRole("button", { name: re(t("copyAmount")) }).click();
     await page.getByRole("button", { name: re(t("copied")) }).waitFor({ timeout: 2000 });
     ok((await page.evaluate("navigator.clipboard.readText()")) === "3.50", "without the clipboard API the amount is still copied, from inside the open sheet");
@@ -2572,7 +2574,7 @@ async function behave() {
       ok((await line(pb)) === t("lockedUnsentOne") && (await keptBy(pb)).held[0].waiting.length === 1 && (await pb.locator(".split-row").count()) === 2 && (await button(pb, "addExpense").count()) === 0, "the friend's phone comes back: what it recorded stays on it and on its screen, and the page says the ledger is locked and one change can't go up");
       ok((await onServer(pa, id, mine.key)).ledger.entries.length === 1, "nothing got into the locked ledger");
       await pb.getByRole("tab", { name: t("settle") }).click();
-      await pb.locator(".split-row").first().click();
+      await pb.locator("button.split-row").first().click();
       ok((await button(pb, "markPaid").count()) === 0 && (await pb.getByRole("dialog").getByText(t("locked")).count()) === 1, "a transfer can be looked at and its amount copied, and not marked as paid");
       await pb.keyboard.press("Escape");
       await closed(pb);
@@ -2967,7 +2969,7 @@ async function behave() {
       await makePicture(pa);
       await pa.keyboard.press("Escape");
       await closed(pa);
-      await pa.locator(".split-row").first().click();
+      await pa.locator("button.split-row").first().click();
       await button(pa, "markPaid").click();
       await closed(pa);
       await pa.waitForTimeout(500);
@@ -3063,7 +3065,7 @@ async function behave() {
     await page.locator(".split-rows > .is-landing").waitFor({ state: "detached", timeout: 3000 });
     ok(true, "the landing mark comes off the row when the landing is over");
     await page.getByRole("tab", { name: t("settle") }).click();
-    await page.locator(".split-row").first().click();
+    await page.locator("button.split-row").first().click();
     await button(page, "markPaid").click();
     await page.locator(".split-square.is-stamping").waitFor({ timeout: 1500 });
     ok(true, "motion 3: the last transfer marked, the page is stamped 两清");
@@ -3192,7 +3194,7 @@ async function gate() {
   const pair = whose.length === 2 ? whose : [0, 1];
   for (const i of pair) await ctxs[i].setOffline(true);
   for (const i of pair) {
-    await pages[i].locator(".split-row").first().click();
+    await pages[i].locator("button.split-row").first().click();
     await button(pages[i], "markPaid").click();
     await closed(pages[i]);
   }
@@ -3444,7 +3446,7 @@ async function reading() {
   await type(pa, "3");
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
-  await pa.locator(".split-row").first().click();
+  await pa.locator("button.split-row").first().click();
   await pa.locator(".split-keys").waitFor();
   for (let i = 0; i < 6; i++) await pa.locator(".split-key.is-back").click();
   await pa.waitForTimeout(300);
@@ -4860,7 +4862,7 @@ async function graphing() {
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `the settle page with its picture: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
   // one marked: its curve goes faint
-  await pa.locator(".split-rows").first().locator(".split-row").first().click();
+  await pa.locator(".split-rows").first().locator("button.split-row").first().click();
   await button(pa, "markPaid").click();
   await closed(pa);
   await pa.waitForTimeout(300);

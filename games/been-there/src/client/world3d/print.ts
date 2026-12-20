@@ -444,6 +444,7 @@ function lights(svg: SVGSVGElement) {
 export async function bakePrint(
   paper: Paper | undefined, renderer: WebGLRenderer,
   face: Mesh<CircleGeometry, MeshBasicMaterial>, scene: Scene, disposed: () => boolean,
+  failed?: (why: string) => void,
 ): Promise<BoardPrint | undefined> {
   const times = { styles: 0, load: 0, draw: 0, upload: 0 };
   const w = window as Window & { __w3dDebug?: boolean; __w3dPrint?: unknown };
@@ -481,6 +482,9 @@ export async function bakePrint(
     renderer.initTexture(map);
     renderer.initTexture(atlas);
     times.upload = performance.now() - start;
+    // (the face's picture is on the graphics card now and is never sent again: its canvas gives its
+    // 16 MB back. The atlas keeps its canvas: a change of language draws it again.)
+    canvas.canvas.width = canvas.canvas.height = 1;
 
     const type = lettering(paper, sheet, atlas, initial);
     clean.push(type.dispose);
@@ -504,10 +508,17 @@ export async function bakePrint(
     }
     face.material = material;
     rim.visible = false;
-    scene.add(rim, type.mesh, lit.mesh, lit.ring);
+    // The face goes back to writing depth alone whenever the middle isn't the layer's to paint (the
+    // flat map standing in until the globe is up, the big screen's own globe). A hidden twin keeps
+    // that material in the scene, so its program is asked for with all the others as the layer comes
+    // up (warm.ts), not built in the first frame that needs it with the page waiting.
+    const spare = new Mesh(face.geometry, depth);
+    spare.rotation.copy(face.rotation);
+    spare.visible = false;
+    scene.add(rim, type.mesh, lit.mesh, lit.ring, spare);
     clean.push(() => {
       face.material = depth;
-      scene.remove(rim, type.mesh, lit.mesh, lit.ring);
+      scene.remove(rim, type.mesh, lit.mesh, lit.ring, spare);
       material.dispose();
       rim.geometry.dispose();
     });
@@ -532,6 +543,8 @@ export async function bakePrint(
   } catch (e) {
     dispose();
     report.error = step + ": " + String(e);
+    // (told to the page too: how the print fared goes with how smoothly the board ran, ui/frames.ts)
+    failed?.(report.error);
     return undefined;
   }
 }

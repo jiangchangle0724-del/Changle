@@ -9,16 +9,25 @@
  */
 import QRCode from "qrcode";
 import type { Lang } from "../i18n";
+import { viewLink as viewAddress } from "./viewKey";
 import { say } from "./words";
 
 // (the 查看链接's address and key are in a file of their own, which 两清's server uses too)
-export { viewKeyOf, viewLink } from "./viewKey";
+export { viewKeyOf } from "./viewKey";
 
 /** A key as phones make them (the server's own rule, tools/split/src/room/protocol.ts). */
 const KEY = "[A-Za-z0-9_-]{22,128}";
 
-/** The address to send: `origin` is where the site is (https://changle.ca). */
-export const inviteLink = (origin: string, id: string, key: string) => `${origin}/split/${id}#k=${key}`;
+/** The source travels in the query. Only the fragment ever holds a key. */
+export const inviteLink = (origin: string, id: string, key: string, from: "friend" | "qr" = "friend") =>
+  `${origin}/split/${id}?from=${from}#k=${key}`;
+
+/** Tag the link sent by a friend, leaving the server's reminder address alone. */
+export function viewLink(origin: string, id: string, view: string): string {
+  const url = new URL(viewAddress(origin, id, view));
+  url.searchParams.set("from", "friend");
+  return url.href;
+}
 
 /**
  * The key in an address's # part, or null when there isn't one. Tolerant of whatever else is
