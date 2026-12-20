@@ -758,7 +758,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       {cover && (
         <div class="cover" aria-hidden="true">
           <SmallPicture id={cover} />
-          <img class="cover-img" src={photoUrl(cover, false)} alt="" decoding="async" />
+          {/* (the medium copy, T61: the first thing on the page, asked for first) */}
+          <img class="cover-img" src={photoUrl(cover, "m")} alt="" decoding="async" fetchpriority="high" />
         </div>
       )}
       <div class={past ? "mini mini-on" : "mini"} aria-hidden="true">

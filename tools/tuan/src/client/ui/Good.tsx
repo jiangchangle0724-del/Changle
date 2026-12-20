@@ -50,7 +50,7 @@ function marked(name: string, words: string[]) {
   );
 }
 
-export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; note?: string; noteBack?: boolean; onMore?: (from: Element | null) => void; onLess?: () => void }) {
+export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, first = false }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; note?: string; noteBack?: boolean; onMore?: (from: Element | null) => void; onLess?: () => void; /** among the first a page shows (T61): asked for at once and first, not when the browser gets near */ first?: boolean }) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -71,7 +71,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
     <li class="good-cell">
       <a class={left ? "good" : "good good-out"} href={details}>
         <span class="good-pic">
-          {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
+          {photo ? <img src={photoUrl(photo, true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
           {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
           {left && <SaleTag sale={lowest.sale} tile />}
         </span>

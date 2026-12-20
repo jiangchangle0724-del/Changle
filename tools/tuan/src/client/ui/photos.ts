@@ -1,18 +1,20 @@
 // A picture, as a phone makes it ready to send (src/server/photos.ts keeps it): a merchant's of the
-// goods, or a buyer's for a review (评价带照片). Two copies drawn on a canvas, one to look at (at most 1200 px across) and a small square one
-// for the list (240 px), as WebP where the phone can write it and JPEG where it can't, made smaller
-// until each fits. What the camera wrote about where the picture was taken doesn't come along: the
+// goods, or a buyer's for a review (评价带照片). Three copies drawn on a canvas: one to look at (at most 1200 px across), a
+// medium one for cards and tiles (at most 800 px, the whole picture, T61) and a small square one for the list (240 px), as
+// WebP where the phone can write it and JPEG where it can't, made smaller until each fits. What the camera wrote about where the picture was taken doesn't come along: the
 // canvas keeps only the picture.
 import { uploadPhoto } from "../api";
 
 const LARGE = 1200;
+const MEDIUM = 800;
 const SMALL = 240;
 /** What the server takes (src/server/photos.ts), with room to spare. */
 const LARGE_MAX = 440_000;
+const MEDIUM_MAX = 136_000;
 const SMALL_MAX = 58_000;
 
 /** The picture, drawn `size` across at most: all of it, or the middle square of it. */
-function canvasOf(picture: ImageBitmap, size: number, square: boolean): HTMLCanvasElement {
+function canvasOf(picture: ImageBitmap | HTMLImageElement, size: number, square: boolean): HTMLCanvasElement {
   const side = Math.min(picture.width, picture.height);
   const [sx, sy, sw, sh] = square ? [(picture.width - side) / 2, (picture.height - side) / 2, side, side] : [0, 0, picture.width, picture.height];
   const scale = Math.min(1, size / Math.max(sw, sh));
@@ -43,11 +45,25 @@ async function fileOf(canvas: HTMLCanvasElement, max: number): Promise<Blob> {
   throw new Error("big");
 }
 
-/** A picture from the phone made ready: its two copies. */
-export async function readyPhoto(file: File): Promise<{ large: Blob; small: Blob }> {
+/** A picture from the phone made ready: its three copies. */
+export async function readyPhoto(file: File): Promise<{ large: Blob; medium: Blob; small: Blob }> {
   const picture = await createImageBitmap(file);
   try {
-    return { large: await fileOf(canvasOf(picture, LARGE, false), LARGE_MAX), small: await fileOf(canvasOf(picture, SMALL, true), SMALL_MAX) };
+    return {
+      large: await fileOf(canvasOf(picture, LARGE, false), LARGE_MAX),
+      medium: await fileOf(canvasOf(picture, MEDIUM, false), MEDIUM_MAX),
+      small: await fileOf(canvasOf(picture, SMALL, true), SMALL_MAX),
+    };
+  } finally {
+    picture.close();
+  }
+}
+
+/** A medium copy of a picture already kept (the owner's 补上, T61): drawn from its large copy as an upload would draw it. */
+export async function mediumOf(large: Blob): Promise<Blob> {
+  const picture = await createImageBitmap(large);
+  try {
+    return await fileOf(canvasOf(picture, MEDIUM, false), Math.min(MEDIUM_MAX, large.size - 1));
   } finally {
     picture.close();
   }
@@ -55,6 +71,6 @@ export async function readyPhoto(file: File): Promise<{ large: Blob; small: Blob
 
 /** Make a picture of the goods ready, send it, and say its name on the server. */
 export async function sendPhoto(slug: string, file: File): Promise<string> {
-  const { large, small } = await readyPhoto(file);
-  return (await uploadPhoto(slug, large, small)).id;
+  const { large, medium, small } = await readyPhoto(file);
+  return (await uploadPhoto(slug, large, small, medium)).id;
 }

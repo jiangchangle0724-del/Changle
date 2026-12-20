@@ -1,14 +1,19 @@
-// Pictures of the goods. A merchant's phone makes two copies of each picture (src/client/ui/photos.ts):
-// one to look at, at most 1200 px across, and a small square one for the list. It sends both at once
-// (POST /tuan/api/my/shops/<slug>/photos), and they're kept in KV (binding PHOTOS) under the large
-// copy's fingerprint. The same name is the same bytes for good: a picture sent twice is kept once,
-// and phones and Cloudflare's cache may keep it for a year. D1's `photos` says which there are and
-// whose (src/server/store.ts). Served at /tuan/img/<id> and /tuan/img/<id>/s.
+// Pictures of the goods. A merchant's phone makes three copies of each picture (src/client/ui/photos.ts):
+// one to look at, at most 1200 px across, a medium one for cards and tiles (at most 800 px, T61), and a
+// small square one for the list. It sends them at once (POST /tuan/api/my/shops/<slug>/photos; an older
+// page sends two), and they're kept in KV (binding PHOTOS) under the large copy's fingerprint. The same
+// name is the same bytes for good: a picture sent twice is kept once, and phones and Cloudflare's cache
+// may keep it for a year. D1's `photos` says which there are, whose, and which have a medium copy
+// (src/server/store.ts). Served at /tuan/img/<id>, /tuan/img/<id>/m and /tuan/img/<id>/s.
 
 /** The most each copy may weigh, and a whole upload with its wrapping. */
 export const PHOTO_MAX = 450_000;
+export const MEDIUM_MAX = 140_000;
 export const THUMB_MAX = 60_000;
-export const UPLOAD_MAX = PHOTO_MAX + THUMB_MAX + 4_000;
+export const UPLOAD_MAX = PHOTO_MAX + MEDIUM_MAX + THUMB_MAX + 6_000;
+
+/** Which copy: the large one, the medium one (cards and tiles) or the small square. */
+export type PhotoSize = "l" | "m" | "s";
 
 export type PhotoType = "image/jpeg" | "image/webp";
 
@@ -27,7 +32,7 @@ export async function photoId(large: Uint8Array): Promise<string> {
   return Array.from(digest.subarray(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export const photoKey = (id: string, small: boolean): string => `p/${id}${small ? "/s" : ""}`;
+export const photoKey = (id: string, size: boolean | PhotoSize): string => `p/${id}${size === true || size === "s" ? "/s" : size === "m" ? "/m" : ""}`;
 
 /** A request's body, unless it's longer than `max` (read no further than that). */
 export async function readCapped(req: Request, max: number): Promise<Uint8Array | null> {
@@ -55,8 +60,8 @@ export async function readCapped(req: Request, max: number): Promise<Uint8Array 
   return whole;
 }
 
-/** The two copies a phone sent as a form (`large`, `small`), each checked for what it is and how big: null if they won't do. */
-export async function copiesOf(req: Request): Promise<{ large: Uint8Array; small: Uint8Array; types: [PhotoType, PhotoType] } | null> {
+/** The copies a phone sent as a form (`large`, `small`, and `medium` from a page since T61), each checked for what it is and how big: null if they won't do. */
+export async function copiesOf(req: Request): Promise<{ large: Uint8Array; small: Uint8Array; types: [PhotoType, PhotoType]; medium?: { bytes: Uint8Array; type: PhotoType } } | null> {
   const type = req.headers.get("content-type") ?? "";
   if (!type.toLowerCase().startsWith("multipart/form-data")) return null;
   const sent = await readCapped(req, UPLOAD_MAX);
@@ -67,30 +72,46 @@ export async function copiesOf(req: Request): Promise<{ large: Uint8Array; small
   } catch {
     return null;
   }
-  const [large, small] = [form.get("large"), form.get("small")];
+  const [large, small, medium] = [form.get("large"), form.get("small"), form.get("medium")];
   if (!(large instanceof File) || !(small instanceof File) || large.size > PHOTO_MAX || small.size > THUMB_MAX) return null;
+  if (medium !== null && (!(medium instanceof File) || medium.size > MEDIUM_MAX)) return null;
   const copies = { large: new Uint8Array(await large.arrayBuffer()), small: new Uint8Array(await small.arrayBuffer()) };
   const types = [photoType(copies.large), photoType(copies.small)];
-  return types[0] && types[1] ? { ...copies, types: [types[0], types[1]] } : null;
+  if (!types[0] || !types[1]) return null;
+  if (!(medium instanceof File)) return { ...copies, types: [types[0], types[1]] };
+  const bytes = new Uint8Array(await medium.arrayBuffer());
+  const kind = photoType(bytes);
+  return kind ? { ...copies, types: [types[0], types[1]], medium: { bytes, type: kind } } : null;
 }
 
-/** A picture as a phone asks for it: from Cloudflare's cache when it's there, else from KV (and into the cache). */
-export async function servePhoto(req: Request, env: Env, ctx: ExecutionContext | undefined, id: string, small: boolean): Promise<Response> {
+/** A medium copy sent on its own (the owner's 补上): what it is by its first bytes, if it's one, at most MEDIUM_MAX and smaller than the large copy. */
+export function mediumFits(bytes: Uint8Array | null, large: number): PhotoType | null {
+  if (!bytes || !bytes.length || bytes.length > MEDIUM_MAX || bytes.length >= large) return null;
+  return photoType(bytes);
+}
+
+/** A picture as a phone asks for it: from Cloudflare's cache when it's there, else from KV (and into the cache).
+ * A medium copy that isn't there yet (a picture from before T61, until the owner's 补上) is answered with the large
+ * copy's bytes, kept by nobody for long, so the real one takes over once it exists. */
+export async function servePhoto(req: Request, env: Env, ctx: ExecutionContext | undefined, id: string, size: boolean | PhotoSize): Promise<Response> {
   const cache = caches.default;
   const key = new Request(new URL(req.url).toString());
   const hit = await cache.match(key);
   if (hit) return hit;
-  const found = await env.PHOTOS.getWithMetadata<{ type?: string }>(photoKey(id, small), "arrayBuffer");
+  let found = await env.PHOTOS.getWithMetadata<{ type?: string }>(photoKey(id, size), "arrayBuffer");
+  const stand = size === "m" && !found.value;
+  if (stand) found = await env.PHOTOS.getWithMetadata<{ type?: string }>(photoKey(id, false), "arrayBuffer");
   if (!found.value) return new Response("not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   const res = new Response(found.value, {
     headers: {
       "content-type": found.metadata?.type === "image/webp" ? "image/webp" : "image/jpeg",
-      // the same name is the same bytes for good
-      "cache-control": "public, max-age=31536000, immutable",
+      // the same name is the same bytes for good (the large copy standing in for a medium one: five minutes)
+      "cache-control": stand ? "public, max-age=300" : "public, max-age=31536000, immutable",
       "x-content-type-options": "nosniff",
       "cross-origin-resource-policy": "same-site",
     },
   });
+  if (stand) return res;
   const kept = cache.put(key, res.clone());
   if (ctx) ctx.waitUntil(kept);
   else await kept;

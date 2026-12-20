@@ -515,7 +515,8 @@ async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unkn
 }
 
 /** Where a picture of the goods is: the one to look at, or the small square one for the list. */
-export const photoUrl = (id: string, small: boolean): string => `${BASE}/img/${id}${small ? "/s" : ""}`;
+/** A picture's address: the large copy (false), the small square (true), or the medium one for cards and tiles ("m", T61). */
+export const photoUrl = (id: string, small: boolean | "m"): string => `${BASE}/img/${id}${small === true ? "/s" : small === "m" ? "/m" : ""}`;
 
 export const getOffer = buyerRead((offerId: string): Promise<OfferPage> => ask(`/offers/${offerId}`));
 /**
@@ -746,6 +747,18 @@ export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/$
 /** 顾客名单: a shop's customers, for its people. */
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
 export const getOwnerTasks = (): Promise<OwnerTasks> => ask("/owner/tasks", { signedIn: true });
+/** The site's owner only (T61): pictures still without a medium copy (up to 50 at a time), and how many in all. */
+export const getMissingMedium = (): Promise<{ ids: string[]; left: number }> => ask("/owner/photos/medium", { signedIn: true });
+/** The site's owner only (T61): a picture's medium copy, drawn on this phone from its large one. */
+export async function sendMedium(id: string, medium: Blob): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/owner/photos/${id}/medium`, { method: "POST", headers: { authorization: `Bearer ${session()}`, "content-type": medium.type }, body: medium });
+  } catch {
+    throw new ApiFail("network");
+  }
+  if (!res.ok) throw new ApiFail(((await res.json().catch(() => ({}))) as { error?: ApiError["error"] }).error ?? "failed");
+}
 /** 销售报表: a shop's sales a day, a week or a month at a time. */
 export const getGrowth = (by: "week" | "month"): Promise<GrowthPage> => merchant(`/owner/growth?by=${by}`);
 export const getMyReport = (slug: string, by: "day" | "week" | "month"): Promise<ReportPage> => merchant(`/my/shops/${slug}/report?by=${by}`);
@@ -775,15 +788,16 @@ export const saveMyDoc = (offerId: string, doc: unknown): Promise<MyOfferDoc> =>
 /** Start a group buy in a shop from the document a merchant sends (src/engine/offer.ts says what's in it). */
 export const startOffer = (slug: string, offer: unknown): Promise<Made> => ask(`/my/shops/${slug}/offers`, { method: "POST", body: offer, signedIn: true });
 /** Send a picture of the goods: its two copies, as src/client/ui/photos.ts made them. */
-export const uploadPhoto = (slug: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/my/shops/${slug}/photos`, { authorization: `Bearer ${session()}` }, large, small);
+export const uploadPhoto = (slug: string, large: Blob, small: Blob, medium?: Blob): Promise<Made> => sendCopies(`${BASE}/api/my/shops/${slug}/photos`, { authorization: `Bearer ${session()}` }, large, small, medium);
 /** Send a picture for an order's review (评价带照片), with its four digits, before the review goes in. */
-export const uploadReviewPhoto = (code: string, tail: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/photos`, { [TAIL_HEADER]: tail }, large, small);
+export const uploadReviewPhoto = (code: string, tail: string, large: Blob, small: Blob, medium?: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/photos`, { [TAIL_HEADER]: tail }, large, small, medium);
 /** Send a picture of what went wrong with an order (订单有问题), with its four digits, before the problem goes in. */
 export const uploadIssuePhoto = (code: string, tail: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/issue/photos`, { [TAIL_HEADER]: tail }, large, small);
-async function sendCopies(url: string, headers: Record<string, string>, large: Blob, small: Blob): Promise<Made> {
+async function sendCopies(url: string, headers: Record<string, string>, large: Blob, small: Blob, medium?: Blob): Promise<Made> {
   const form = new FormData();
   form.append("large", large, "large");
   form.append("small", small, "small");
+  if (medium) form.append("medium", medium, "medium");
   let res: Response;
   try {
     res = await fetch(url, { method: "POST", headers, body: form });

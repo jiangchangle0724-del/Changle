@@ -811,6 +811,8 @@ test("a shop with no cover of its own wears its goods' pictures across the top, 
   // and its card on home, the same
   await page.goto("/tuan/");
   const card = page.locator(`a.store[href$="/s/${slug}"]`);
+  // (a card's pictures are asked for as it comes near the screen, T61)
+  await card.scrollIntoViewIfNeeded();
   await expect(card.locator(".store-cover .cover-shots img:not(.picture-small)")).toHaveCount(1);
   await expect(card.locator(".store-cover .cover-shots img:not(.picture-small)")).toHaveAttribute("src", new RegExp(photo));
   await expect(card.locator(".store-blank")).toHaveCount(0);
