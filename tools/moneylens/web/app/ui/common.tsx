@@ -53,14 +53,14 @@ export const IconWarn = () =>
     2,
   );
 
-/** The bar at the top: back to changle.ca's tools, the app's name, the language. */
-export function TopBar() {
+/** An installed demo needs a way back to the app without going through the main site. */
+export function TopBar({ backToApp = false }: { backToApp?: boolean }) {
   const lang = useLang();
   return (
     <header class="bar">
-      <a class="bar-back" href="https://changle.ca/tools">
+      <a class="bar-back" href={backToApp ? "/" : "https://changle.ca/tools"}>
         <IconBack />
-        {t("backToTools")}
+        {t(backToApp ? "back" : "backToTools")}
       </a>
       <span class="bar-brand">
         <svg class="bar-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16" /><circle cx="28" cy="28" r="13" /><path d="M38 38l12 12" /></svg>

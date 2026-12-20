@@ -385,15 +385,126 @@ try {
   await noSecrets(page);
   await page.clock.resume();
 
+  // C62: only the home counts visits, by local date. Use separate browser storage and the
+  // invented account's existing session. A reload on day one is still just one day.
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const mobile = { locale: "zh-CN", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: iphone };
+  const safari = await browser.newContext(mobile);
+  try {
+    await safari.addCookies(await context.cookies());
+    const tab = await safari.newPage();
+    for (const day of [1, 1, 3, 7, 8]) {
+      await tab.clock.setFixedTime(new Date(Date.UTC(2026, 9, day, 12)));
+      await tab.goto(`${ORIGIN}/`);
+      await tab.getByText("已同步", { exact: true }).waitFor();
+      const hint = tab.locator(".install-hint");
+      if (day === 7) {
+        await hint.getByText("把心里有数加到主屏幕：点分享按钮，再点「添加到主屏幕」").waitFor();
+        await screen(tab, "install-safari");
+        await hint.getByRole("button", { name: "关闭安装提示" }).click();
+      }
+      assert.equal(await hint.count(), 0);
+    }
+    assert.equal(await tab.evaluate(() => localStorage.getItem("moneylens.install")), "closed");
+  } finally { await safari.close(); }
+
+  // Android needs a real installation opportunity, and a click before calling prompt().
+  const android = await browser.newContext({ ...mobile, userAgent: "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" });
+  try {
+    await android.addCookies(await context.cookies());
+    const tab = await android.newPage();
+    await tab.addInitScript(() => localStorage.setItem("moneylens.install", "ready"));
+    await tab.goto(ORIGIN);
+    await tab.getByText("已同步", { exact: true }).waitFor();
+    assert.equal(await tab.locator(".install-hint").count(), 0);
+    assert.equal(await tab.evaluate(`(() => {
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      Object.assign(event, { prompt: async () => { document.title = "prompted"; } });
+      return window.dispatchEvent(event);
+    })()`), false);
+    await tab.getByRole("button", { name: "安装", exact: true }).click();
+    assert.equal(await tab.title(), "prompted");
+    assert.equal(await tab.locator(".install-hint").count(), 0);
+  } finally { await android.close(); }
+
   // Another signed-in device opens automatically; devices and audit lines remain available, including after reload.
-  const phones = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
+  const phones = await browser.newContext(mobile);
   const phone = await phones.newPage();
+  const standalone = async (on: Page) => {
+    await on.addInitScript(() => {
+      const media = matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        const result = media(query);
+        if (query === "(display-mode: standalone)") Object.defineProperty(result, "matches", { value: true });
+        return result;
+      };
+      if (location.hostname === "money.changle.test") localStorage.setItem("moneylens.install", "ready");
+    });
+    const cdp = await on.context().newCDPSession(on);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34 } });
+  };
+  await standalone(phone);
   watch(phone);
   await phone.goto(`${ORIGIN}/`);
+  await phone.getByText("在 Safari 里登录后再打开").waitFor();
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
   await title(phone, "保险库打开了").waitFor().catch(async (error: unknown) => { console.error("second device:", await phone.locator("main").innerText()); throw error; });
   await phone.getByText("已同步", { exact: true }).waitFor();
   await noSecrets(phone);
+  assert.equal(await phone.locator(".install-hint").count(), 0);
+  const foreground = () => phone.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const withinInsets = async (on: Page, step = "home") => {
+    assert.ok((await on.locator(".bar").boundingBox())!.y >= 47);
+    // Erasing deliberately has no tabs. Its own Back button is the way out.
+    const home = on.locator(".nav-home");
+    if (step === "erase") assert.equal(await home.count(), 0);
+    else {
+      const tab = (await home.boundingBox())!;
+      assert.ok(tab.y + tab.height <= 844 - 34, step);
+    }
+    assert.ok(await on.evaluate(() => document.documentElement.scrollWidth <= innerWidth), step);
+  };
+  await screen(phone, "standalone-home");
+  await withinInsets(phone);
+  let checks = 0;
+  const current = readFileSync("dist/app/version.txt", "utf8");
+  await phone.route("**/version", (route) => route.fulfill({ contentType: "text/plain", body: ++checks === 1 ? current : "nextBuild" }));
+  const now = Date.now();
+  await phone.clock.setFixedTime(now);
+  const checked = phone.waitForResponse(`${ORIGIN}/version`);
+  await foreground();
+  await checked;
+  await phone.clock.setFixedTime(now + 599_999);
+  await foreground();
+  await phone.locator(".nav-more").click();
+  const goBack = phone.locator(".hero-head .back-btn");
+  await goBack.waitFor();
+  await screen(phone, "standalone-more");
+  await withinInsets(phone);
+  assert.ok((await goBack.boundingBox())!.height >= 48);
+  await phone.clock.setFixedTime(now + 600_000);
+  await foreground();
+  assert.equal(checks, 1, "no version request within ten minutes or on a sheet");
+  assert.equal(await phone.locator(".update-ready").count(), 0);
+
+  // Hold the next home sync open until the user taps. Only its completion may allow a reload.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await phone.route("**/api/sync/pull", async (route) => { await held; await route.continue(); }, { times: 1 });
+  const pulling = phone.waitForRequest(`${ORIGIN}/api/sync/pull`);
+  await goBack.click();
+  await pulling;
+  await phone.locator(".dashboard-empty").waitFor();
+  await foreground();
+  await phone.getByRole("button", { name: "有新版本 · 点一下更新" }).click();
+  await phone.getByText("同步完成后更新").waitFor();
+  assert.equal(checks, 2);
+  const reloaded = phone.waitForEvent("framenavigated", (frame) => frame === phone.mainFrame());
+  release();
+  await reloaded;
+  await phone.getByText("已同步", { exact: true }).waitFor();
+  assert.equal(await phone.locator(".update-ready, .install-hint").count(), 0);
+  console.log("C62: Safari and Android install prompts, standalone sign-in, safe areas, back, version throttle and reload after sync passed");
   await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   await page.locator("li.device").nth(1).waitFor();
@@ -404,6 +515,12 @@ try {
   await page.locator("li.device").filter({ hasNotText: "这台设备" }).getByRole("button", { name: "让它退出", exact: true }).click();
   await page.getByText("那台设备已经退出。", { exact: true }).waitFor();
   assert.equal((await standing(phone)).status, 401);
+  const entries = times("session");
+  await phone.reload();
+  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await foreground();
+  await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).waitFor();
+  assert.equal(times("session"), entries, "a missing standalone session never redirects on its own");
   await phones.close();
   await back(page);
   await title(page, "保险库打开了").waitFor();
@@ -2231,11 +2348,12 @@ try {
   // C65: another phone with this invented session, but no open cache, module map or HTTP cache.
   // Start each screen on its own history step, as on a phone restoring a discarded tab.
   const fresh = await browser.newContext({
-    storageState: await context.storageState(), viewport: { width: 390, height: 844 },
+    ...mobile, storageState: await context.storageState(),
     locale: "en-CA", reducedMotion: "reduce", ignoreHTTPSErrors: true,
   });
   try {
     const cold = await fresh.newPage();
+    await standalone(cold);
     watch(cold);
     await cold.addInitScript("window.requestIdleCallback = () => 1"); // no idle warming
     const loaded: string[] = [];
@@ -2263,6 +2381,8 @@ try {
       if (step === "privacy") await cold.locator(".research-privacy").waitFor();
       if (step === "owner") await cold.locator(".research-owner").waitFor();
       if (step.startsWith("doc-")) await cold.locator("article.legal").waitFor();
+      await cold.locator(".hero-head .back-btn").waitFor();
+      await withinInsets(cold, step);
       const chunk = loaded.find((path) => !initial.has(path));
       assert.ok(chunk, `${step} needed no new script beyond the first screen`);
       if (step === "import" || step === "budgets" || step === "more") tabs.set(step, chunk);
