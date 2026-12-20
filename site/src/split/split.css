@@ -3,9 +3,8 @@
  * text, and one light, the tool's amber, on the one button each screen has, on what is chosen and
  * on the seal at the end. Rows are hairlines, not cards; the amount is the largest thing on a page.
  *
- * Motion is four things and no more: an expense landing in the list, the figure rolling to its new
- * value (parts.tsx), the 两清 stamp when the last transfer is paid, and (Steve's ask, 2026-11-18) a
- * receipt's scan while it is read, ending in the amount it read lighting up as it lands.
+ * Motion follows the change: a new expense landing, a balance rolling, a payment leaving the graph
+ * before the seal lands. Within a page reveal.ts runs these changes unless less motion is requested.
  */
 
 .split,
@@ -96,32 +95,37 @@
   list-style: none;
 }
 .split-ledger {
+  display: block;
+  color: var(--color-text);
+  text-decoration: none;
+}
+/* Only the surface rises. The link stays where a finger can reach it, even during the stagger. */
+.split-ledger-card {
   position: relative;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--pad-card);
   border-radius: var(--r-panel);
-  color: var(--color-text);
   background: radial-gradient(ellipse 60% 120% at top left, color-mix(in oklab, var(--gel) 14%, transparent), transparent) var(--color-surface);
   box-shadow: var(--shadow-flat);
-  text-decoration: none;
   transition:
     background-color var(--dur-exit) var(--ease-out),
     transform var(--dur-exit) var(--ease-out);
 }
 /* pressed, it gives a little, as a card would */
-.split-ledger:active {
+.split-ledger:active .split-ledger-card {
   background-color: var(--color-raised);
   transform: scale(0.985);
 }
 /* who is in it, at its end beside its name (the faces on its own surface, not the page's) */
-.split-ledger > .split-crew-pile {
+.split-ledger-card > .split-crew-pile {
   position: absolute;
   inset-block-start: var(--pad-card);
   inset-inline-end: var(--pad-card);
 }
-.split-ledger > .split-crew-pile > .split-face {
+.split-ledger-card > .split-crew-pile > .split-face {
   width: var(--space-6);
   height: var(--space-6);
   font-size: var(--text-xs);
@@ -537,6 +541,21 @@
 .split-standing {
   padding: var(--space-6) 0 var(--space-4);
 }
+.split-shift {
+  display: block;
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  pointer-events: none;
+}
+.split-shift > span {
+  display: block;
+}
+.split-shift > [aria-hidden] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
 .split-standing .split-figure {
   color: var(--color-text);
   line-height: calc(var(--text-3xl) * var(--leading-tight));
@@ -863,6 +882,11 @@
 }
 .split-next.is-still {
   cursor: default;
+}
+.split-next .split-shift > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 .split-next-text {
   display: grid;
@@ -3258,7 +3282,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
     animation: none;
   }
   .split-square.is-stamping .split-seal {
-    animation: split-appear var(--dur-enter) var(--ease-out) both;
+    animation: none;
   }
   .split-square.is-stamping .split-seal::after {
     animation: none;
@@ -3277,7 +3301,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
     transition: none;
   }
   .split-key:active:not(:disabled),
-  .split-ledger:active,
+  .split-ledger:active .split-ledger-card,
   .split-next:active,
   .split-claim-tap:active:not(:disabled) {
     transform: none;
@@ -3441,14 +3465,27 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   fill: none;
   stroke: var(--gel);
   stroke-width: 2;
-  stroke-linecap: round;
+  /* One dash the length of this particular curve (pathLength=1). */
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
 }
 .split-graph-edge.is-paid {
-  stroke: var(--color-line);
-  stroke-dasharray: 4 5;
+  stroke-dashoffset: 1;
 }
-.split-graph marker path {
+.split-graph-tip {
   fill: var(--gel);
+}
+.split-graph-node,
+.split-graph-label,
+.split-graph-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.split-graph-pulse {
+  stroke: var(--color-success);
+  stroke-width: 3;
+  fill: none;
+  opacity: 0;
 }
 .split-graph-node text {
   text-anchor: middle;
@@ -3481,14 +3518,9 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   text-anchor: middle;
   dominant-baseline: central;
 }
-.split-graph-label.is-paid rect {
-  stroke: var(--color-line);
-}
-/* (faint by its struck line and quieter colour: the fog of placeholders is too faint to read on a pill) */
-.split-graph-label.is-paid text {
-  fill: var(--color-text-2);
-  color: var(--color-text-2);
-  text-decoration: line-through;
+.split-graph-tip.is-paid,
+.split-graph-label.is-paid {
+  opacity: 0;
 }
 
 /* ---------- pressed, everything answers; close together, apart; read, it fits (the touch round, T4) ---------- */

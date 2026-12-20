@@ -8,8 +8,9 @@
  * came to (summary.ts).
  */
 import { Check, Circle, CircleAlert, CircleCheck, Copy, ImageOff, Mail, MessageCircle, Scale, Sparkles } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { Lang } from "../i18n";
+import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
 import { sfx } from "../lib/sfx";
 import { sizeClass } from "../tools/money";
@@ -23,6 +24,7 @@ import { byKind } from "./kinds";
 import { whenText } from "./history";
 import { CATEGORY_WORD, dayLabel, nameFor, paysLine, personLine, personStands, spentOn, summaryLines } from "./lines";
 import { GRAPH, graphOf } from "./graph";
+import { change, timings } from "./reveal";
 import { markOf, peopleOf, statementOf, tonesOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
 import { copyText, keepInSight, KindMark, SendLink, Tick, tokenMs, useKeyboardUp } from "./parts";
@@ -44,6 +46,7 @@ export function SettleView({
   me,
   lang,
   plan,
+  graphPage,
   made,
   viewing,
   ledgerKey,
@@ -55,6 +58,7 @@ export function SettleView({
   me: string | undefined;
   lang: Lang;
   plan: Settlement;
+  graphPage?: object;
   made?: Made;
   viewing?: boolean;
   /** the ledger's key, and whether the server has it: a reminder then carries the 查看链接 */
@@ -104,13 +108,7 @@ export function SettleView({
   const keyboard = useKeyboardUp(!!open);
   // the stamp lands only when the last transfer is marked while this page is open; a ledger opened
   // already square just shows it
-  const wasClear = useRef(plan.clear);
-  const [stamping, setStamping] = useState(false);
-  useEffect(() => {
-    if (plan.clear && !wasClear.current) setStamping(true);
-    if (!plan.clear) setStamping(false);
-    wasClear.current = plan.clear;
-  }, [plan.clear]);
+  const { graph, picture, square, stamping } = useGraph(plan, graphPage);
   // 两清时刻: as the seal comes down, a thud you hear and feel, then a ding as it settles (the site's
   // sounds, off when sound is off; the phone's vibration where it has one). It lands about two thirds
   // of the way through its fall (split.css, split-stamp, which overshoots and settles back).
@@ -195,7 +193,7 @@ export function SettleView({
           <p className="split-stale-body">{say(lang, "pictureStaleBody", { when: whenText(made.at, Date.now(), lang) })}</p>
         </div>
       )}
-      {plan.clear ? (
+      {square ? (
         <div className={`split-square${stamping ? " is-stamping" : ""}`}>
           <p className="split-seal" aria-hidden="true">
             <span lang="zh-CN">{W.name.zh}</span>
@@ -210,7 +208,7 @@ export function SettleView({
           <p>{left < plan.steps.length ? say(lang, "remaining", { n: left }) : say(lang, "fewest")}</p>
         </header>
       )}
-      {!plan.clear && <SettleGraph ledger={ledger} plan={plan} me={me} lang={lang} />}
+      {!square && <SettleGraph graph={graph} ledger={ledger} plan={picture} me={me} lang={lang} />}
       {plan.steps.length > 0 && <ul className="split-rows">{plan.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
       {plan.others.length > 0 && (
         <>
@@ -688,13 +686,111 @@ function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | 
   );
 }
 
-/**
- * 结清关系图 (graph.ts lays it out): who pays whom, as their faces and a curve from each one who pays
- * to each one paid, how much on it, faint once paid. Shown over the list of transfers when there are
- * two to eight (graphOf says); the list says the same in words, so the picture isn't read out.
- */
-function SettleGraph({ ledger, plan, me, lang }: { ledger: Ledger; plan: Settlement; me: string | undefined; lang: Lang }) {
-  const arrow = useId();
+// A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.
+const drawn = new WeakSet<object>();
+const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
+
+/** A server acknowledgement can replace the ledger while the phone's own payment is leaving.
+ * The same ordered transfers still belong to the same animation. */
+function samePlan(a: Settlement, b: Settlement) {
+  return a === b || (
+    a.clear === b.clear && a.steps.length === b.steps.length && a.others.length === b.others.length &&
+    a.steps.every((s, i) => s.paid === b.steps[i].paid && stepKey(s) === stepKey(b.steps[i])) &&
+    a.others.every((t, i) => t.id === b.others[i].id)
+  );
+}
+
+/** After an expense edit settlement() can replan and move a payment straight into others.
+ * In that case draw its exit on the old curves. An older payment can have the very same amount
+ * and endpoints, so only a new transfer id counts. Never change the plan used by the rows. */
+function paymentFrame(plan: Settlement, before: Settlement | null) {
+  if (!before || !plan.others.length || before.steps.length < 2 || before.steps.length > GRAPH.most) return plan;
+  const known = new Set(before.others.map((t) => t.id));
+  const paid = new Map(plan.others.filter((t) => !known.has(t.id)).map((t) => [stepKey(t), t.id]));
+  if (!paid.size || !before.steps.some((s) => !s.paid && paid.has(stepKey(s)))) return plan;
+  const steps = before.steps.map((s) => paid.has(stepKey(s)) ? { ...s, paid: paid.get(stepKey(s)) } : s);
+  return { ...plan, steps };
+}
+
+/** The rows change immediately. Keep the graph only until the final stroke is gone. An undo
+ * cancels that stroke (and its stamp), even if the payment arrived from another phone. */
+function useGraph(current: Settlement, page?: object) {
+  const graph = useRef<SVGSVGElement>(null);
+  const accepted = useRef(current);
+  const plan = useMemo(() => samePlan(accepted.current, current) ? accepted.current : current, [current]);
+  const last = useRef<Settlement | null>(null);
+  const [seal, setSeal] = useState<"open" | "stamp" | "still">(plan.clear ? "still" : "open");
+  const [exited, setExited] = useState<Settlement | null>(null);
+  const picture = useMemo(() => plan === exited ? plan : paymentFrame(plan, last.current), [plan, exited]);
+  useLayoutEffect(() => {
+    accepted.current = plan;
+    const before = last.current;
+    last.current = picture;
+    const svg = graph.current;
+    let exit: Animation | undefined;
+    if (svg) {
+      const owner = page ?? svg.closest(".split-page") ?? svg;
+      const first = !drawn.has(owner);
+      drawn.add(owner);
+      if (!reduced() && (first || before !== picture)) exit = draw(svg, picture, before, first);
+    }
+    if (!plan.clear) setSeal("open");
+    const done = () => {
+      if (picture !== plan && last.current === picture) setExited(plan);
+      if (before && !before.clear && plan.clear && last.current?.clear) setSeal("stamp");
+    };
+    if (exit) exit.finished.then(done, () => {});
+    else done();
+  }, [plan, picture, page]);
+  return { graph, picture, square: plan.clear && seal !== "open", stamping: plan.clear && seal === "stamp" };
+}
+
+function draw(svg: SVGSVGElement, plan: Settlement, before: Settlement | null, first: boolean) {
+  const { enter, exit, emphasis, out, pop } = timings();
+  const nodes = [...svg.querySelectorAll(".split-graph-node")];
+  if (first) {
+    nodes.sort((a, b) => Number(a.classList.contains("is-payee")) - Number(b.classList.contains("is-payee")));
+    nodes.forEach((node, i) => {
+      change(node, [{ opacity: 0, transform: "scale(.85)" }, { opacity: 1, transform: "none" }], enter, out, i * enter / 5, true);
+    });
+  }
+  // With many faces the two waves overlap: at most 300 + 5 × 90 + 400 = 1150ms.
+  const start = Math.min(enter + (nodes.length - 1) * enter / 5, enter * 1.5);
+  const edges = svg.querySelectorAll(".split-graph-edge");
+  const tips = svg.querySelectorAll(".split-graph-tip");
+  const labels = svg.querySelectorAll(".split-graph-label");
+  const previous = new Map(before?.steps.map((s) => [stepKey(s), !!s.paid]));
+  if (before?.others.length) {
+    const kept = new Set(plan.others.map((t) => t.id));
+    for (const t of before.others) if (!kept.has(t.id)) previous.set(stepKey(t), true);
+  }
+  let leaving: Animation | undefined;
+  plan.steps.forEach((s, i) => {
+    const wasPaid = previous.get(stepKey(s));
+    if (s.paid && wasPaid === false) {
+      leaving = change(edges[i], [{ strokeDashoffset: 0 }, { strokeDashoffset: 1 }], exit, out);
+      change(tips[i], [{ opacity: 1 }, { opacity: 0 }], exit, out);
+      change(labels[i], [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "none" }], exit, out);
+      const ring = nodes.find((n) => n.getAttribute("data-member") === s.to)?.querySelector(".split-graph-pulse");
+      if (ring) change(ring, [
+        { opacity: 0, transform: "scale(1)" },
+        { opacity: 0.85, transform: "scale(1.08)" },
+        { opacity: 0, transform: "scale(1.28)" },
+      ], exit, out);
+    } else if (!s.paid && (first || wasPaid)) {
+      const delay = first ? start + Math.min(i, 5) * enter * 0.45 : 0;
+      const arrival = delay + emphasis - enter;
+      change(edges[i], [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], emphasis, out, delay, first);
+      change(tips[i], [{ opacity: 0 }, { opacity: 1 }], enter, out, arrival, first);
+      change(labels[i], [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }], enter, pop, arrival, first);
+    }
+  });
+  return leaving;
+}
+
+/** 结清关系图 (graph.ts lays it out). Paid paths stay put, fully retracted, ready for undo.
+ * The list says the same in words, so the picture isn't read out. */
+function SettleGraph({ graph, ledger, plan, me, lang }: { graph: Ref<SVGSVGElement>; ledger: Ledger; plan: Settlement; me: string | undefined; lang: Lang }) {
   const amounts = plan.steps.map((s) => money(s.amount, ledger.currency, lang));
   // (an amount's pill as wide as its figures, in the picture's small bold type)
   const g = graphOf(
@@ -708,17 +804,17 @@ function SettleGraph({ ledger, plan, me, lang }: { ledger: Ledger; plan: Settlem
   // (a long name cut short under its face: the list says it whole)
   const short = (s: string) => ([...s].length > 6 ? `${[...s].slice(0, 5).join("")}…` : s);
   return (
-    <svg className="split-graph" viewBox={`0 0 ${g.width} ${g.height}`} aria-hidden="true">
-      <defs>
-        <marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 0 L 8 4 L 0 8 z" />
-        </marker>
-      </defs>
+    <svg ref={graph} className="split-graph" viewBox={`0 0 ${g.width} ${g.height}`} aria-hidden="true">
       {g.edges.map((e) => (
-        <path key={`e${e.step}`} d={e.path} className={`split-graph-edge${e.paid ? " is-paid" : ""}`} markerEnd={`url(#${arrow})`} />
+        <g key={stepKey(plan.steps[e.step])}>
+          <path d={e.path} pathLength={1} className={`split-graph-edge${e.paid ? " is-paid" : ""}`} />
+          {/* A marker-end would show at the far end even before the stroke reaches it. */}
+          <path d={`M ${e.to.x - GRAPH.r - 4} ${e.to.y} l -14 -7 v 14 z`} className={`split-graph-tip${e.paid ? " is-paid" : ""}`} />
+        </g>
       ))}
       {g.nodes.map((n) => (
-        <g key={`${n.side}${n.id}`} className="split-graph-node">
+        <g key={`${n.side}${n.id}`} className={`split-graph-node${n.side === "to" ? " is-payee" : ""}`} data-member={n.id}>
+          {n.side === "to" && <circle cx={n.x} cy={n.y} r={GRAPH.r} className="split-graph-pulse" />}
           <circle cx={n.x} cy={n.y} r={GRAPH.r} className={`split-graph-dot is-tone-${tones[n.id]}`} />
           <text x={n.x} y={n.y} className="split-graph-mark">
             {markOf(member(n.id)?.name ?? "")}
@@ -729,7 +825,7 @@ function SettleGraph({ ledger, plan, me, lang }: { ledger: Ledger; plan: Settlem
         </g>
       ))}
       {g.edges.map((e) => (
-        <g key={`l${e.step}`} className={`split-graph-label${e.paid ? " is-paid" : ""}`}>
+        <g key={stepKey(plan.steps[e.step])} className={`split-graph-label${e.paid ? " is-paid" : ""}`}>
           <rect x={e.label.x - e.label.w / 2} y={e.label.y - GRAPH.labelH / 2} width={e.label.w} height={GRAPH.labelH} rx={GRAPH.labelH / 2} />
           <text x={e.label.x} y={e.label.y}>
             {amounts[e.step]}

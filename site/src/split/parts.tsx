@@ -3,6 +3,7 @@ import { BedDouble, Car, ChevronLeft, Delete, Plus, Shapes, ShoppingBag, Shoppin
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { CATEGORY_GEL, type Category } from "./categories";
+import { change, timings } from "./reveal";
 import { axis } from "./gesture";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
@@ -399,8 +400,25 @@ export function useKeyboardUp(on: boolean): boolean {
  */
 export function FacePile({ ledger, most }: { ledger: Ledger; most: number }) {
   const rest = ledger.members.length - most;
+  const pile = useRef<HTMLSpanElement>(null);
+  const previous = useRef(ledger.members);
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = ledger.members;
+    const faces = pile.current?.children;
+    if (before === ledger.members || !faces || reduced()) return;
+    const known = new Set(before.map((m) => m.id));
+    // A join beyond the visible faces changes the count in the last circle.
+    const newcomers = new Set<Element>();
+    ledger.members.forEach((m, i) => {
+      if (!known.has(m.id)) newcomers.add(faces[Math.min(i, most - 1)]);
+    });
+    if (!newcomers.size) return;
+    const { enter, pop } = timings();
+    newcomers.forEach((face) => change(face, [{ transform: "scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }], enter, pop));
+  }, [ledger.members, most]);
   return (
-    <span className="split-crew-pile" aria-hidden="true">
+    <span className="split-crew-pile" aria-hidden="true" ref={pile}>
       {ledger.members.slice(0, rest > 0 ? most - 1 : most).map((m) => (
         <Face key={m.id} name={m.name} ledger={ledger} id={m.id} />
       ))}
