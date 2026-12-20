@@ -905,7 +905,7 @@ const STRINGS = {
   sortGuessTake: { zh: "分到「{category}」", en: "File under {category}" },
   sortGuessOther: { zh: "全部分类", en: "All categories" },
   sortGuessOne: { zh: "查看有把握的 1 笔", en: "Review 1 strong match" },
-  sortGuessAll: { zh: "把有把握的 {n} 条都分好", en: "Sort the {n} sure ones" },
+  sortGuessAll: { zh: "把有把握的 {n} 笔都分好", en: "Sort the {n} sure ones" },
   sortCheck: { zh: "这样分这 {n} 笔？", en: "File {n} {n:transaction|transactions} this way?" },
   sortCheckHint: { zh: "只分下面这些，不会新建规则。可以一次撤销。", en: "Only these transactions will change. You can undo them together." },
   sortCount: { zh: "{n} 笔", en: "{n} {n:transaction|transactions}" },
