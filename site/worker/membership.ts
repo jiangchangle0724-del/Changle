@@ -1,14 +1,16 @@
 /**
- * Membership on the hub (docs/membership.md): who is a member until when, and how many of their
- * free uses each account has had of each counted tool (src/shared/member.ts). The hub runs one
- * request at a time, so a use is checked and counted in one step: a fourth use can't slip past.
+ * Membership on the hub (docs/membership.md): who is a member until when, and how many free AI
+ * uses each account has had today (src/shared/member.ts). The hub runs one request at a time, so a
+ * use is checked and counted in one step: a fourth use in a day can't slip past.
  */
-import { COUNTED, FREE_USES, LIFE_SLOTS, type Counted, type Membership, type Standing, type Tier, type UseResult } from "../src/shared/member";
+import { COUNTED, FREE_AI_A_DAY, LIFE_SLOTS, type Counted, type Membership, type Standing, type Tier, type UseResult } from "../src/shared/member";
 
 export function memberSchema(q: (s: string) => void) {
   // `until` null = for life; `source` stripe | admin; `by` the account that gave it (admin)
   q(`CREATE TABLE IF NOT EXISTS members (uid TEXT PRIMARY KEY, tier TEXT NOT NULL, until INTEGER, since INTEGER NOT NULL, source TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', by TEXT NOT NULL DEFAULT '')`);
-  // free uses had, per account and tool (counted only while not a member)
+  // free uses had, per account and counted feature and day: `tool` is "ai@2026-12-19" (dayKey).
+  // Counted only while not a member. Rows named after a tool alone (suibian, split, moneylens) are
+  // from before 2026-12-12, when tools were counted; nothing reads them now.
   q(`CREATE TABLE IF NOT EXISTS uses (uid TEXT NOT NULL, tool TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (uid, tool))`);
   // each lifetime membership bought with Stripe (worker/stripe.ts), from the moment checkout opens:
   // `session` its Checkout Session; `state` open (paying now, until `expires`) | pending (paid by a
@@ -27,20 +29,25 @@ export function memberOf(sql: SqlStorage, uid: string, now: number): Membership 
   return { tier: String(r.tier) as Tier, until: life ? null : until, since: Number(r.since) };
 }
 
-const usedOf = (sql: SqlStorage, uid: string, tool: Counted) => Number(sql.exec(`SELECT n FROM uses WHERE uid = ? AND tool = ?`, uid, tool).toArray()[0]?.n ?? 0);
+const vancouverDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver", year: "numeric", month: "2-digit", day: "2-digit" });
+/** the `uses` row of a counted feature on the Vancouver day `now` falls in: "ai@2026-12-19" */
+export const dayKey = (tool: Counted, now: number) => `${tool}@${vancouverDay.format(now)}`;
+
+const usedOf = (sql: SqlStorage, uid: string, tool: Counted, now: number) =>
+  Number(sql.exec(`SELECT n FROM uses WHERE uid = ? AND tool = ?`, uid, dayKey(tool, now)).toArray()[0]?.n ?? 0);
 
 export function standingOf(sql: SqlStorage, uid: string, now: number, master: boolean): Standing {
-  const left = Object.fromEntries(COUNTED.map((t) => [t, Math.max(0, FREE_USES - usedOf(sql, uid, t))])) as Record<Counted, number>;
+  const left = Object.fromEntries(COUNTED.map((t) => [t, Math.max(0, FREE_AI_A_DAY - usedOf(sql, uid, t, now))])) as Record<Counted, number>;
   return { member: memberOf(sql, uid, now), master, left };
 }
 
-/** One use of a counted tool: always for a member or the owner; for anyone else while free uses last, and then it's counted. */
+/** One use of a counted feature: always for a member or the owner; for anyone else while today's free uses last, and then it's counted. */
 export function useTool(sql: SqlStorage, uid: string, tool: Counted, now: number, master: boolean): UseResult {
   if (master || memberOf(sql, uid, now)) return { ok: true, member: true, left: null };
-  const n = usedOf(sql, uid, tool);
-  if (n >= FREE_USES) return { ok: false, member: false, left: 0 };
-  sql.exec(`INSERT INTO uses (uid, tool, n) VALUES (?, ?, 1) ON CONFLICT (uid, tool) DO UPDATE SET n = n + 1`, uid, tool);
-  return { ok: true, member: false, left: FREE_USES - n - 1 };
+  const n = usedOf(sql, uid, tool, now);
+  if (n >= FREE_AI_A_DAY) return { ok: false, member: false, left: 0 };
+  sql.exec(`INSERT INTO uses (uid, tool, n) VALUES (?, ?, 1) ON CONFLICT (uid, tool) DO UPDATE SET n = n + 1`, uid, dayKey(tool, now));
+  return { ok: true, member: false, left: FREE_AI_A_DAY - n - 1 };
 }
 
 /**

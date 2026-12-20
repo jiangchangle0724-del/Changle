@@ -5,11 +5,12 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 定了的事
 
-- 随便、两清、MoneyLens：每个账号每样送 3 次，用完不再送（不是每月送）；会员不限次。
-- 算一次的是：随便开一桌，两清开一个账本，MoneyLens 导入一份账单。被拉进桌子、账本的人永远不算，也不用登录。
+- **2026-12-12 Steve 改了免费规则**（「changle.ca 升级方案」，全站设计的对话）：不花钱的游戏和工具全部免费、不限次；只有花 AI 钱的功能按次数算：每个账号每天送 3 次（所有 AI 功能合起来，温哥华的半夜换一天），会员和站长不限次（正常使用）。原来的「随便、两清、MoneyLens 每样送 3 次」作废。AI 功能还没上线（等 Claude API 钥匙），所以现在什么都不计次，页面上也不显示次数（`AI_LIVE` 为 false）。
+- ~~随便、两清、MoneyLens：每个账号每样送 3 次，用完不再送（不是每月送）；会员不限次。~~（12-12 作废）
+- ~~算一次的是：随便开一桌，两清开一个账本，MoneyLens 导入一份账单。~~（12-12 作废）被拉进桌子、账本的人永远不算，也不用登录。
 - 玩什么不收费、不计次。
 - 跟一单开店要会员，开店还是要 Steve 审核。现在已经开着的店给 30 天免费过渡。会员到期，店先暂停接单，续了就恢复，订单和资料都留着。 **2026-12-13 Steve 改了**：跟一单开店和接单免费，不抽成，不要会员（开店还是要 Steve 审核）；以后只有新的省时工具才可能收费，先问商家愿不愿意，不自动扣款（跟一单的 brief「定过的事」，任务卡 T43）。
-- MoneyLens 内测（邀请制 25 人）期间不计次，正式开放再按 3 次算。
+- ~~MoneyLens 内测（邀请制 25 人）期间不计次，正式开放再按 3 次算。~~（12-12 作废：MoneyLens 也不计次，只有它以后的 AI 功能按每天的次数算）
 - 三档：月付 C$5.20，年付 C$52（等于 10 个月），终身 C$520，全站只卖 5 个，公开卖，会员页写还剩几个。
 - 用加元收，现在不另外加税（GST 和 BC PST 都在门槛以下；快到门槛再算，找会计确认）。
 - 用 Stripe 收：卡、Apple Pay、Google Pay。第一版不接微信支付（它不能自动续费；以后要开，在 Stripe 后台开就行）。
@@ -27,12 +28,12 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 已经有的（第 1 步，平台）
 
-- 规矩和类型：`site/src/shared/member.ts`（`COUNTED`、`FREE_USES` = 3、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。
-- 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每个工具用了几次）。一次使用是一步查完再记，不会多出第 4 次。
+- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 3、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。第一个计次的 AI 功能上线时，把 `AI_LIVE` 改成 true：会员页和我的主页就显示「今天免费还剩」。
+- 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，一天不会多出第 4 次。
 - 给别的 Worker 的门：`site/worker/member.ts`，具名入口 `Member`，只能用 service binding 进来：
   `"services": [{ "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }]`
-  - `await env.MEMBER.use(uid, "split")`：算次数的那一步之前问。回 `{ ok, member, left }`：`ok` 为真才做这一步（已经记了一次，会员和站长不记）；为假就不做，告诉用户免费次数用完了，链接到 changle.ca/member。
-  - `await env.MEMBER.status(uid)`：显示还剩几次用。回 `{ member, master, left }`，账号不在就是 null。
+  - `await env.MEMBER.use(uid, "ai")`：AI 每跑一次之前问。回 `{ ok, member, left }`：`ok` 为真才跑（已经记了一次，会员和站长不记）；为假就不跑，换成内置的题卡，告诉用户今天的免费次数用完了，链接到 changle.ca/member。别的名字（比如原来的 `split`、`suibian`）一律回 `{ ok: false }`。
+  - `await env.MEMBER.status(uid)`：显示今天还剩几次用。回 `{ member, master, left }`，账号不在就是 null。
   - 连不上 hub 时 `use` 会抛错：请用户过一会儿再试，不要放行，也不要算他用完。
 - 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员或还剩几次；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
 - 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员和还剩几次）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。
@@ -60,9 +61,10 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 ## 各个对话要做的
 
 - **平台 · 会员（正式收钱之前必须做完，2026-11-29 加）**：按上面改过的退款，照 BC 订阅新规做三件事。① 年付续费前 30 到 60 天发中英文通知（续费日期、价格、怎么取消、门户链接）：Stripe 自带的续费提醒只有英文、不能改，所以用 `invoice.upcoming`（后台「Upcoming renewal events」设到 30 天以上）加 Resend 自己发，月付不发；② 门户里取消要随时可以做、不收费（现在的门户设置核对一遍）；③ 续费以后才取消的要退款：在取消的 webhook 里按律师定的金额自动退，或者先列进后台让 Steve 点。做完在这里写一行，再做第 3 步。
-- 工具 · 两清：在 `tools/split` 的 wrangler.jsonc 里加上 `MEMBER`（上面那行），开新账本之前 `use(uid, "split")`；开账本的按钮旁边写还剩几次（`status`）；用完了就不开，指向 changle.ca/member。加入别人的账本、记账永远不算。
-- 工具 · 随便：先改成认主站账号（两清和跟一单已经这样），Google 登录留一个月过渡；然后开一桌之前 `use(uid, "suibian")`，开桌页写还剩几次。点链接加入别人的桌、投票不算。
+- **12-12 以后，所有工具都不用接计次。** 只有做 AI 功能的对话（AI 主持人、战报卡、随便的一句话开桌、两清的 AI 读小票）在 AI 每跑一次之前 `use(uid, "ai")`，没登录的人怎么算，跟那张 AI 卡一起定。
+- ~~工具 · 两清：开新账本之前 `use(uid, "split")`……~~（12-12 作废，两清不计次）
+- 工具 · 随便：先改成认主站账号（两清和跟一单已经这样），Google 登录留一个月过渡。~~开一桌之前 `use(uid, "suibian")`~~（12-12 作废，开桌不计次）
 - 工具 · 跟一单：申请开店和店铺营业都要会员（`status(uid).member` 不为 null，或者 `master`）。现在开着的店从上线那天起免费 30 天。会员到期，店暂停接单，不删东西；续了就恢复。原来手记月费的 `fee_log` 和 A3 的「月费到期自动暂停」改成跟着会员走。
-- 工具 · MoneyLens：内测期间什么都不用做。正式开放时，导入一份账单之前 `use(uid, "moneylens")`。计次只记次数，账单内容照旧只在用户自己的库里。
+- 工具 · MoneyLens：不用接计次（12-12 作废了导入计次）。以后有 AI 功能，跑之前 `use(uid, "ai")`；计次只记次数，账单内容照旧只在用户自己的库里。
 - 平台 · 账号与头像：知会。会员在 hub 里，后台多了「会员」一节，`/api/me` 多了 `member`，公开资料多了 `member: true`。房间里座位上的头像还没有小皇冠（要动协议，以后再说）。
 - 玩什么：不用做。
