@@ -45,8 +45,8 @@ picture, made in the page once the 3D layer is up:
   `width`, `height`, `viewBox` and `xmlns`, serialize, load it as an image from a blob URL, draw it
   on a 2048 x 2048 canvas, revoke the URL. (Tried on 12-10 in Chromium and WebKit: 0.2 to 0.4 s,
   the same picture as the page. City names are paths already: no font is needed.)
-- The picture covers the board's face exactly: `face` is a disc of radius 498.6 board units and the
-  SVG's board spans 1000; map the UVs so that a point of the SVG lands on the same board point the
+- The picture covers the board's face exactly: `face` is a disc of radius 498.6 board units, the
+  SVG's `viewBox` is -500 to 500 and its rim's radius 498; map the UVs so that a point of the SVG lands on the same board point the
   page's own drawing puts it (check with the travelers' ring, `TOKEN_R`, and the wedges' edges).
 - `CanvasTexture`, sRGB, mipmaps, trilinear, anisotropy `min(4, max)`. `face` gets a
   `MeshBasicMaterial({ map, toneMapped: false })` first (the room's light wash and the shadow
@@ -78,7 +78,7 @@ layer, a few units above the face, depth-tested, not depth-written:
   mortgaged (`world3d/pins.ts`). If the SVG's `.om` mark or `mort` tint shows anything a player
   needs that the pins don't, draw it as instanced quads from `FrameIn.owners`; if not, say so in the
   PR with a picture of each.
-- **What lights up**: the space the token is on (`.sp.active`), the spaces a question is about
+- **What lights up**: the space the team on turn stands on (`.sp.active`), the spaces a question is about
   (`aim-glow`, gold, with its flash), a space pressed under a landing step (`pressSpace`): wedge
   shapes with their own opacity, from data handed over in `stage3d.ts` or `FrameIn`, timed as the
   2D ones are.
