@@ -2558,6 +2558,23 @@ try {
     await title(cold, "Your vault is open").waitFor();
     await settle();
     assert.equal(await cold.evaluate("history.state?.moneylens ?? null"), null, "one edge swipe went back one step");
+    // More -> Owner -> More -> Privacy, without a transition wait. Sample the
+    // first render microtask so even a fast browser can catch a stale menu.
+    await cold.locator(".nav-more").tap();
+    const ownerAction = cold.getByRole("button", { name: "Owner", exact: true });
+    const moreButton = (await cold.locator(".nav-more").boundingBox())!;
+    assert.deepEqual(await ownerAction.evaluate(async el => {
+      (el as HTMLButtonElement).click();
+      await Promise.resolve();
+      return [history.state?.moneylens, document.querySelector(".page")?.getAttribute("data-at"),
+        !!document.querySelector("main .sheet .nav-privacy")];
+    }), ["owner", "owner", false], "the outgoing menu has no live actions after selection");
+    await touch("touchStart", moreButton.x + moreButton.width / 2, moreButton.y + moreButton.height / 2);
+    await touch("touchEnd");
+    await cold.locator(".sheet .nav-privacy").tap();
+    await title(cold, "Privacy and data").waitFor();
+    assert.equal(await cold.evaluate("history.state?.moneylens"), "privacy", "one immediate More tap reopened the sheet");
+    console.log("C67: rapid Owner, More and Privacy navigation passed");
     console.log("C67: category push/pop, heading focus, scroll restoration, reduced motion, sheet pulls and standalone edge gestures passed");
     await cdp.detach();
     await cold.emulateMedia({ reducedMotion: "reduce" });

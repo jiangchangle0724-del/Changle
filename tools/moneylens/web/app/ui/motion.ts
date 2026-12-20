@@ -203,7 +203,8 @@ export function navigation() {
     const back = level < depth;
     const swiped = edge?.completed();
     const sheet = matchMedia("(max-width: 899px)").matches;
-    const leavingSheet = back && sheet && main().querySelector(".sheet");
+    const fromSheet = sheet && main().querySelector(".sheet");
+    const leavingSheet = back && fromSheet;
     const id = ++generation;
     finish();
     restore();
@@ -239,8 +240,10 @@ export function navigation() {
       return el;
     };
     const unmark = (el: HTMLElement) => { delete el.dataset.morph; el.style.viewTransitionName = ""; };
+    let applied = false;
     const apply = () => {
-      if (id !== generation) return;
+      if (applied || id !== generation) return;
+      applied = true;
       change();
       return Promise.resolve().then(() => {
         if (id !== generation) return;
@@ -249,7 +252,7 @@ export function navigation() {
         return landed.drawn;
       });
     };
-    if (swiped || leavingSheet && leavingSheet.hasAttribute("data-dismissed") || (sheet && to === "more" && !fade)) {
+    if (swiped || leavingSheet && leavingSheet.hasAttribute("data-dismissed") || (sheet && to === "more")) {
       void apply();
       return;
     }
@@ -282,14 +285,23 @@ export function navigation() {
       window.removeEventListener("pointerdown", cancel, true);
       window.removeEventListener("keydown", cancel, true);
     };
-    const cancel = () => { transition?.skipTransition(); clean(); };
+    const cancel = () => {
+      // skipTransition still schedules its update. Commit a pending destination
+      // now, before the next click, and never replay it over the next route.
+      transition?.skipTransition();
+      clean();
+      void apply();
+    };
     finish = cancel;
     window.addEventListener("pointerdown", cancel, true);
     window.addEventListener("keydown", cancel, true);
-    if (typeof document.startViewTransition === "function") {
+    // A sheet is also a menu. Retire its buttons in the same turn as the
+    // selection. Only the inert copy may remain while the next screen enters.
+    if (!fromSheet && typeof document.startViewTransition === "function") {
       const from = mark(!back);
       try {
         transition = document.startViewTransition(async () => {
+          if (finish !== cancel) return;
           if (from) unmark(from);
           await apply();
           if (finish === cancel && from) mark(back);
