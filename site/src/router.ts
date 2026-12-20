@@ -5,6 +5,7 @@
  *   /tools, /wish     the other home tabs   /g/<slug>/play     the game, on one phone (?c=: a link
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
  *                     (currency, clock, price)
+ *   /games/<id>       games for an occasion
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
@@ -30,10 +31,21 @@ import type { HomeTab } from "./home/Home";
 import type { Lang } from "./i18n";
 import { TOOLS, isToolId, type ToolId } from "./tools/ids";
 
+// The router needs only these names. Intros, search copy and game lists load with CollectionPage.
+export const COLLECTION_TITLES = {
+  nianhui: { zh: "年会和团建游戏", en: "Office party games" },
+  family: { zh: "全家一起玩", en: "Games for the whole family" },
+  drinking: { zh: "酒桌游戏", en: "Drinking games" },
+  icebreaker: { zh: "破冰游戏", en: "Icebreakers" },
+};
+export type CollectionId = keyof typeof COLLECTION_TITLES;
+const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
+
 export type Route =
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login" }
   | { kind: "game"; id: GameId; c?: string }
   | { kind: "tool"; id: ToolId }
+  | { kind: "collection"; id: CollectionId }
   /** 心里有数 · MoneyLens's page here (tools/Finance.tsx). `handoff`: the nonce money.changle.ca sent the browser with, to get a code for. */
   | { kind: "finance"; handoff?: string }
   | { kind: "room"; code: string }
@@ -92,6 +104,7 @@ export function parse(pathname: string, search = ""): Route {
     return h && /^[A-Za-z0-9_-]{20,64}$/.test(h) ? { kind: "finance", handoff: h } : { kind: "finance" };
   }
   if ((m = /^\/tools\/([a-z]+)$/.exec(p)) && isToolId(m[1])) return { kind: "tool", id: m[1] };
+  if ((m = /^\/games\/([a-z]+)$/.exec(p)) && isCollectionId(m[1])) return { kind: "collection", id: m[1] };
   if (p === "/settings") return { kind: "home", tab: "party", open: "settings" };
   if (p === "/login") return { kind: "home", tab: "party", open: "login" };
   if ((m = /^\/g\/([A-Za-z0-9-]+)(\/play)?$/.exec(p))) {
@@ -147,6 +160,8 @@ export function pathOf(r: Route): string {
       return `/tools/${r.id}`;
     case "finance":
       return `/tools/finance${r.handoff ? `?handoff=${r.handoff}` : ""}`;
+    case "collection":
+      return `/games/${r.id}`;
     case "room":
       return `/t/${r.code}`;
     case "me":
@@ -222,6 +237,8 @@ export function titleOf(r: Route, lang: Lang): string {
       return gameTitle(r.id);
     case "tool":
       return named(TOOLS[r.id].zh, TOOLS[r.id].en);
+    case "collection":
+      return named(COLLECTION_TITLES[r.id].zh, COLLECTION_TITLES[r.id].en);
     case "finance":
       return named("心里有数", "MoneyLens");
     case "room":
