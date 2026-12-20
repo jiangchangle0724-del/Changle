@@ -15,7 +15,7 @@ import { getLang, t } from "../i18n";
 import { amountText, moneyText, todayHere, useLang } from "./common";
 import { isDemo } from "./room";
 import { reminderOf } from "../../../src/app/exports";
-import { unsorted } from "../../../src/app/sorting";
+import { unsorted } from "../../../src/app/unsorted";
 import { reviewDue } from "../../../src/app/review";
 import { Bars, Spend, monthName } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";

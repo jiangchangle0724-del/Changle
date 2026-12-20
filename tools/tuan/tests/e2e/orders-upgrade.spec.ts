@@ -71,7 +71,8 @@ test.describe("T65 06", () => {
         orders[0].rev++;
         orders.push(make(n));
         await button(page, en ? "Refresh" : "刷新").click();
-        await expect(page.locator(".order")).toHaveCount(81);
+        await expect(page.getByText("Showing 1–20 of 81")).toBeVisible();
+        await expect(page.locator(".order")).toHaveCount(20);
       }
       await button(dock, en ? `Confirm ${n} orders` : `确认这 ${n} 单`).click();
       if (n === 500) {
@@ -254,7 +255,7 @@ test.describe("T65 · additional order checks", () => {
     await expect(page.getByRole("button", { name: /^待确认/ })).toHaveCount(0);
     await page.getByRole("searchbox").clear();
     await button(page, "批量处理").click();
-    await button(page, "全选").click();
+    await button(page, "选中符合条件的 2 单").click();
     const dock = page.locator(".bulk-dock");
     await button(dock, "确认").click();
     await expect(button(dock, "确认")).toHaveCount(0);

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Dices, Ear, Flame, MessageCircleQuestionMark, PenLine, RefreshCw, ShieldCheck, Zap } from "lucide-react";
+import { Dices, Ear, Flame, MessageCircleQuestionMark, PenLine, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { pick } from "../lib/random";
@@ -16,6 +16,8 @@ import { durationOf } from "../lib/duration";
 import { reduced } from "../lib/motion";
 import { UI } from "../i18n";
 import { Button, Pill } from "../ui";
+import { useTruthAi, type AiCard } from "./truthAi";
+import { TruthAiSheet } from "./TruthAiSheet";
 import { TruthBottle } from "./TruthBottle";
 import { TruthLimits, readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
@@ -111,7 +113,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   }, [family]);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "spin");
   const [kind, setKind] = useState<Kind>(saved?.kind ?? "truth");
-  const [prompt, setPrompt] = useState<Prompt | null>(saved?.prompt ?? null);
+  const ai = useTruthAi(family);
+  const [prompt, setPrompt] = useState<Prompt | AiCard | null>(saved?.prompt ?? null);
+  const aiCard = prompt && "kind" in prompt ? prompt : null;
   const [own, setOwn] = useState<OwnCard | null>(saved?.own ?? null);
   const [rand, setRand] = useState(saved?.rand ?? false);
   const [lidOpen, setLidOpen] = useState(false);
@@ -141,7 +145,11 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const piles = useRef(firstPiles);
   // kept from the first spin on (the game has no end: leaving from the tally drops it)
   const [played, setPlayed] = useState(!!saved);
-  useKeepProgress<Kept>({ heat, phase, kind, prompt, chosen, own, rand, picked, last, swapped, ownLeft, piles: piles.current, asked, named, coin, tally }, played);
+  // Keep the same player's turn on reload, without writing an AI card to the phone.
+  useKeepProgress<Kept>({
+    heat, phase: aiCard ? "choose" : phase, kind, prompt: aiCard ? null : prompt, chosen, own, rand,
+    picked, last, swapped, ownLeft, piles: piles.current, asked, named, coin, tally,
+  }, played);
 
   const count = (id: string | undefined, key: keyof TruthTally) => {
     if (id) setTally((t) => ({ ...t, [id]: { ...t[id], [key]: (t[id]?.[key] ?? 0) + 1 } }));
@@ -240,7 +248,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const who = chosen !== null ? players[chosen] : null;
 
   /**
-   * The next card of a kind for whoever the bottle picked: the table's own first, then the pile. Their
+   * The next card for whoever the bottle picked: the table's own, then fresh AI cards, then the deck. Their
    * limits skip what they'd rather not get, and 只要温和 deals them mild cards at a spicy table; when
    * nothing at all fits, the limits give way rather than the game stopping.
    */
@@ -248,11 +256,16 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     const mine = (who && limits[who.id]) || [];
     const clear = (text: string) => !limitsOf(text, k).some((l) => mine.includes(l));
     const owned = k === "secret" ? [] : ownList.filter((c) => c.k === k && ownLeft.includes(c.id) && clear(c.text));
+    const h = heatFor(heat, mine);
+    const fresh = owned.length || k === "secret" ? null : ai.take(k, h, clear);
     if (owned.length) {
       const card = pick(owned);
       setOwnLeft((left) => left.filter((id) => id !== card.id));
       setOwn(card);
       setPrompt(null);
+    } else if (fresh) {
+      setOwn(null);
+      setPrompt(fresh);
     } else {
       const list = LISTS[k];
       const take = (h: Heat, fresh: boolean) => {
@@ -263,7 +276,6 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         return null;
       };
       // their heat's pile, then the same reshuffled, then each milder heat; at worst the limits give way
-      const h = heatFor(heat, mine);
       let i: number | null = null;
       for (let at = h; at >= 1 && i === null; at--) i = take(at as Heat, false) ?? take(at as Heat, true);
       if (i === null) i = piles.current[`${k}${h}`].pop() ?? 0;
@@ -415,6 +427,19 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       </>
     ) : undefined;
 
+  const ownButton = (
+    <button
+      type="button"
+      className="btn btn-quiet btn-sm own-open"
+      onClick={() => setOwnOpen(true)}
+      aria-label={(zh ? "自己出题" : "Your cards") + (ownList.length > 0 ? ` (${ownList.length})` : "")}
+    >
+      <PenLine aria-hidden="true" />
+      <span className={ai.status?.on ? undefined : "own-open-label"}>{zh ? "自己出题" : "Your cards"}</span>
+      {ownList.length > 0 && <span className="own-badge">{ownList.length}</span>}
+    </button>
+  );
+
   const rules = (
     <>
       <p>
@@ -476,16 +501,15 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                   )}
                 </span>
               </span>
-              <button
-                type="button"
-                className="btn btn-quiet btn-sm own-open"
-                onClick={() => setOwnOpen(true)}
-                aria-label={(zh ? "自己出题" : "Your cards") + (ownList.length > 0 ? ` (${ownList.length})` : "")}
-              >
-                <PenLine aria-hidden="true" />
-                <span className="own-open-label">{zh ? "自己出题" : "Your cards"}</span>
-                {ownList.length > 0 && <span className="own-badge">{ownList.length}</span>}
-              </button>
+              {ai.status?.on ? (
+                <span className="heat-group">
+                  <button type="button" className="btn btn-quiet btn-sm own-open" onClick={ai.show}>
+                    <Sparkles aria-hidden="true" />
+                    {zh ? "AI 出题" : "AI cards"}
+                  </button>
+                  {ownButton}
+                </span>
+              ) : ownButton}
             </div>
             <TruthBottle
               seats={players}
@@ -534,6 +558,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 </Pill>
               )}
               {own && <Pill tone="warning">{zh ? "你们出的" : "Your own"}</Pill>}
+              {aiCard && <Pill tone="accent" icon={Sparkles}>AI</Pill>}
             </p>
             {kind === "secret" && !named && (
               <p className="whisper-hint">
@@ -566,6 +591,16 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               </Cloche>
             </TruthReveal>
             <div className="truth-side" ref={side}>
+              {aiCard && lidOpen && (
+                <div className="swap-row">
+                  <button type="button" className="link-btn" onClick={() => {
+                    ai.report(aiCard);
+                    deal(kind);
+                  }}>
+                    {zh ? "举报" : "Report"}
+                  </button>
+                </div>
+              )}
               {kind === "secret" && asked && !named && (
                 <WhisperNames
                   people={players}
@@ -605,6 +640,17 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         )}
       </AnimatePresence>
 
+      {ai.status && (ai.status.on || ai.open) && (
+        <TruthAiSheet
+          open={ai.open}
+          onClose={ai.close}
+          lang={lang}
+          left={ai.status.left}
+          off={ai.off ?? (ai.status.on ? null : "key")}
+          busy={ai.busy}
+          onDeal={(theme) => ai.deal(heat, theme, players.length)}
+        />
+      )}
       <TruthOwn open={ownOpen} onClose={() => setOwnOpen(false)} lang={lang} list={ownList} onAdd={addOwn} onRemove={removeOwn} />
       <TruthLimits open={limitsOpen} onClose={() => setLimitsOpen(false)} lang={lang} people={players} limits={limits} onChange={setLimitsOf} />
     </GameShell>

@@ -1732,8 +1732,10 @@ test.describe("T36 · confirm a changed quote", () => {
     await expect(merchant.locator(`#order-${next.order.code}`)).toContainText("36 Example Lane");
     await merchant.getByRole("button", { name: "更多工具" }).click();
     await merchant.getByRole("button", { name: "分拣单" }).click();
-    await expect(merchant.locator(".panel", { hasText: "温哥华西区" })).toContainText("Test Pine");
-    await expect(merchant.locator(".panel", { hasText: "Test East" })).toContainText("Test Cedar");
+    await merchant.getByRole("button", { name: "温哥华西区 1" }).click();
+    await expect(merchant.locator(".who")).toContainText("Test Pine");
+    await merchant.getByRole("button", { name: "Test East 1" }).click();
+    await expect(merchant.locator(".who")).toContainText("Test Cedar");
   });
 
   for (const lang of ["zh", "en"]) {

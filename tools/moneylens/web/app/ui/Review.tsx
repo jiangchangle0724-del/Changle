@@ -15,7 +15,7 @@ import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, us
 import { Pair } from "./Dashboard";
 import { Figure } from "./figure";
 import { Swatch } from "./glyphs";
-import { dayName } from "./Ledger";
+import { dayName } from "./ledger-shared";
 import { BudgetMeter } from "./meters";
 import { Rhythm } from "./pace";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
