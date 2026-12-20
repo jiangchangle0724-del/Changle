@@ -22,6 +22,11 @@ import { OrderView } from "./ui/Order";
 import { ShopView, shopWindow } from "./ui/Shop";
 import { Carts, Me, warmMe } from "./ui/Me";
 import { startApp } from "./ui/install";
+import { stopLooking } from "./look";
+
+// 示例店的商家后台 (T72): back on a buyer's page (or brought back to one), this tab's back office is its own again
+stopLooking();
+addEventListener("pageshow", stopLooking);
 
 // On a phone's home screen, as an app: its service worker, and the browser's offer to install it (ui/install.tsx)
 startApp();

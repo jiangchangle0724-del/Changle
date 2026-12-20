@@ -113,7 +113,7 @@ test("B04 · a failed read can be retried independently, only notfound means gon
   await expect(page.locator(".me-cart", { hasText: "找不到" }).getByRole("button", { name: "重试" })).toBeVisible();
 });
 
-test("B05 · example carts explain why there is no checkout", async ({ page, request }) => {
+test("B05 · an example shop's cart checks out like any other (T72: its orders are a demo)", async ({ page, request }) => {
   const { id, url } = await start(request);
   await page.goto(url);
   await add(page, rice);
@@ -122,10 +122,9 @@ test("B05 · example carts explain why there is no checkout", async ({ page, req
   await page.route(`**/offers/${id}`, route => route.fulfill({ json: { ...offer, shop: { ...offer.shop, demo: true } } }));
   await page.goto("/tuan/cart");
   const card = page.locator(".me-cart");
-  await expect(card).toContainText("示例店不能下单");
-  await expect(card.getByRole("link", { name: "去结算" })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: "去结算" })).toBeVisible();
   await page.locator(".bar-lang").click();
-  await expect(card).toContainText("Example shop: no orders");
+  await expect(card.getByRole("link", { name: "Check out" })).toBeVisible();
 });
 
 for (const width of [320, 390]) {

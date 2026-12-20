@@ -11,6 +11,7 @@ import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { XhsInput } from "../engine/xhs";
+import { lookingAt, lookToken } from "./look";
 import { TAIL_HEADER, type AiItem, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
@@ -393,6 +394,9 @@ export class ApiFail extends Error {
  * merchant signed in on the site is signed in here. Empty when nobody is.
  */
 export function session(): string {
+  // (示例店的商家后台: a tab looking at an example shop's back office sends its look instead, src/client/look.ts)
+  const looking = lookingAt();
+  if (looking) return lookToken(looking);
   try {
     return localStorage.getItem("changle.session") ?? "";
   } catch {
@@ -473,6 +477,8 @@ function merchant<T>(path: string, fresh = false): Promise<T> {
 }
 
 async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; signal?: AbortSignal; kept?: () => void } = {}): Promise<T> {
+  // 示例店的商家后台 only looks: a change isn't even sent (the server would refuse it too)
+  if (init.method === "POST" && init.signedIn && lookingAt()) throw new ApiFail("demo");
   let res: Response;
   try {
     res = await fetch(`${BASE}/api${path}`, {

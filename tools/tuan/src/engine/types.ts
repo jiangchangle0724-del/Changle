@@ -237,6 +237,8 @@ export interface Order {
   /** 我到了 (src/engine/here.ts): when its buyer said they had come to the pickup point, or none; and the line they added ("" for none) */
   hereAt?: number | null;
   hereNote?: string;
+  /** 示例店 (T72): placed there by the shop's own people, to show how orders look */
+  sample?: true;
 }
 
 /** What an item is called where it's ordered, listed or counted: its name, and its option where it has one ("淡水珍珠项链 · 45cm"). */

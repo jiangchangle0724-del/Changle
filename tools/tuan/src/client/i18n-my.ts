@@ -5,6 +5,9 @@ import type { Unit, WeightUnit } from "../engine/types";
 import { addStrings, getLang } from "./i18n";
 
 export const MY_STRINGS = {
+  // 示例店的商家后台 (T72): above every page while a tab only looks (ui/LookBar.tsx)
+  lookBar: { zh: "示例店的商家后台：只能看，不能改。顾客的名字和电话只显示一部分。", en: "An example shop's back office: look around, nothing changes. Customers' names and phones show only in part." },
+  lookExit: { zh: "回到示例店", en: "Back to the shop" },
   pickupArea: { zh: "自提区域", en: "Pickup area" },
   areaUnset: { zh: "未设置（其他）", en: "Unset (Other)" },
   // ---------- a merchant ----------
@@ -969,7 +972,7 @@ export const MY_STRINGS = {
   shopErrVouch: { zh: "填了许可，要勾上声明才能保存。", en: "To save permits, tick the statement." },
   shopEditNote: { zh: "店铺地址和管店的账号要改的话，找站长。", en: "To change the shop's address or who runs it, ask the site's owner." },
   demoTick: { zh: "示例店", en: "Example shop" },
-  demoTickHint: { zh: "首页标「示例店」，不能下单，开店页会展示给新商户看。", en: "Marked 示例店 on home and takes no orders; the 开店 page shows it to new merchants." },
+  demoTickHint: { zh: "首页标「示例店」，开店页会展示给新商户看。谁都可以下单试试（只是演示，不通知任何人），也能只读地看它的商家后台。", en: "Marked 示例店 on home, and the 开店 page shows it to new merchants. Anyone may try ordering (only a demo: nobody is told) and look at its back office, read only." },
   shopListed: { zh: "在温村好物首页展示这家店和它正在开的团", en: "Show this shop and its open group buys on the Van Finds home" },
   shopListedHint: { zh: "不展示的话，只有拿到链接的人能看到。", en: "If not, only people with your links will see them." },
   shopSummary: { zh: "每日小结邮件", en: "Daily summary by email" },

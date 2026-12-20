@@ -3,6 +3,7 @@
 // Worker (the ROOMS binding), never over the public address. The answer is kept for five minutes,
 // under the session's fingerprint, so a merchant working through their orders asks once.
 import { sha256 } from "./gate";
+import { SLUG_RE } from "../engine/ids";
 
 export interface Who {
   id: string;
@@ -11,6 +12,17 @@ export interface Who {
   name: string;
   /** the site's owner */
   owner: boolean;
+  /** 示例店的商家后台 (T72): a visitor looking at this example shop's back office, which they may only read */
+  look?: string;
+}
+
+/** 示例店的商家后台 (T72): a page's word that it looks at an example shop's back office, in place of a sign-in. Not a secret: any visitor may. */
+export const LOOK_PREFIX = "tuan-look--";
+/** The example shop a look names, or null. */
+export function lookSlug(token: string): string | null {
+  if (!token.startsWith(LOOK_PREFIX)) return null;
+  const slug = token.slice(LOOK_PREFIX.length).replace(/-+$/, "");
+  return SLUG_RE.test(slug) ? slug : null;
 }
 
 export type Asked = { ok: true; who: Who } | { ok: false; error: "signin" | "down" | "limit" };

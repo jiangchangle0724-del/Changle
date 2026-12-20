@@ -32,6 +32,20 @@ export function merchantOrder(order: Order, role: MemberRole, rights: readonly R
   return { ...rest, ...orderDetails(order, role, rights, kind) };
 }
 
+/** 示例店的商家后台 (T72): a name as a visitor sees it there, its first letter only. */
+export const maskName = (name: string): string => (name.trim() ? `${Array.from(name.trim())[0]}**` : "");
+
+/**
+ * 示例店的商家后台 (T72): an order as a visitor sees it. The shop's samples are shown in full; an
+ * order a visitor placed keeps its name's first letter and its phone's last four, nothing else of theirs.
+ */
+export function lookOrder(order: Order, kind?: RuleKind): MerchantOrder {
+  if (order.sample) return merchantOrder(order, "full", RIGHTS, kind);
+  const { name, phone, address, ...rest } = order;
+  // (ten marks, as a number's ten digits: shown as •••-•••-0142)
+  return { ...rest, name: maskName(name), phone: `••••••${tailOf(phone)}`, wechat: "", address: address ? "•••" : "", note: "" };
+}
+
 /** Fill the string columns expected by the sheets and CSV with visible values only. */
 export function sheetOrder(order: MerchantOrder): Order {
   if (order.name !== undefined) return order;

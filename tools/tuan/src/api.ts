@@ -758,6 +758,8 @@ export interface OrderPage {
   offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite"> & {
     permit?: string;
+    /** 示例店 (T72): the order is only a demo */
+    demo?: boolean;
     look?: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram">;
   };
   point: PickupPoint | null;
