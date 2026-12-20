@@ -8,7 +8,9 @@ import { Demo } from "../app/ui/Demo";
 import { Note, todayHere } from "../app/ui/common";
 import { t } from "../app/i18n";
 import { setDemoRoom } from "../app/ui/room";
+import { standalone } from "../app/ui/install";
 
+document.documentElement.toggleAttribute("data-standalone", standalone());
 document.documentElement.addEventListener("click", () => {});
 
 async function start(): Promise<void> {
