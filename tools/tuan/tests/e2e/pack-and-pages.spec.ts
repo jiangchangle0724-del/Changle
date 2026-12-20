@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { as, catchCopies, copied, fits, order, phone, putAway, sheets, shopOnly, start, word } from "./help.ts";
+import { catchCopies, copied, fits, order, phone, putAway, sheets, shopOnly, start, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -180,7 +180,7 @@ test.describe("T67 #10 · packing a stop", () => {
   });
 });
 
-test.describe("T67 11 · order pages", () => {
+test.describe("T67 #11 · order pages", () => {
   // A real local response supplies the shapes. Mutate only this phone's synthetic orders.
   async function list(page: Page, request: APIRequestContext, n: number, en = false, width = 390) {
     const { id } = await start(request);

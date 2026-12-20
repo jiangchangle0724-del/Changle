@@ -2720,6 +2720,11 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+/* Let the browser skip offscreen layout, retaining each measured height on scroll. */
+.orders > .order:nth-child(n + 4) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(8 * var(--tap));
+}
 .orders + .orders {
   animation: fade var(--dur-enter) var(--ease-out);
 }
