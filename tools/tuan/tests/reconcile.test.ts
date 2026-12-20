@@ -425,3 +425,14 @@ describe("T31 – only settled incoming payments", () => {
     expect(matchNotices(rows, [unpaid, second]).map(m => m.kind)).toEqual(["sure", "twice", "look"]);
   });
 });
+
+describe("T65 07 · equal transfers", () => {
+  it("never suggests one of 22 equal totals, even if a name resembles just one buyer", () => {
+    const orders: OpenOrder[] = Array.from({ length: 22 }, (_, i) => ({
+      code: "BIRCH" + "23456789ABCDEFGHJKMNPQ"[i], state: "unpaid", due: 2400, name: i ? "Maple" : "Pine",
+    }));
+    const notice = { ...empty, amount: 2400, name: "Pine", deposited: true };
+    expect(matchNotices([notice], orders)).toEqual([{ notice: 0, code: null, kind: "none", same: 22 }]);
+    expect(matchNotices([{ ...notice, codes: [orders[0].code] }], orders)).toMatchObject([{ kind: "sure", code: orders[0].code }]);
+  });
+});

@@ -8,6 +8,7 @@ import { setLight } from "../lib/motion";
 import { useStore } from "../store";
 import { useAccount, type PublicUser } from "./AccountContext";
 import { AdminCopy } from "./AdminCopy";
+import { AdminEvents } from "./AdminEvents";
 import { AdminMembers } from "./AdminMembers";
 import { AdminScenes } from "./AdminScenes";
 import { AdminCards } from "../party/straightface/AdminCards";
@@ -237,6 +238,7 @@ function BackOffice({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
+      <AdminEvents />
       <AdminMembers />
       <AdminScenes />
       <AdminCards />

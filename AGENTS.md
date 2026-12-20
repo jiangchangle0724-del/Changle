@@ -81,6 +81,17 @@ anywhere else (Codex's cloud, GitHub, a phone-shaped Playwright page) blocks
 `static.cloudflareinsights.com` and `/cdn-cgi/rum` itself, for example
 `page.route("**/{cdn-cgi/rum,beacon.min.js}*", r => r.abort())`.
 
+## Counting what people do
+
+Our own counter (grow-C1, live 2026-12-19) keeps daily totals and nothing about any person; Steve
+reads them in the back office (数据). In the main site call `track(e, i, m)` from
+`site/src/lib/track.ts`: `e` is start, again, join, share or pay, `i` the game id (or what
+`docs/codex-tasks/design/grow-C1-events.md` lists), `m` one, net, tv or `-`. Visits and where they
+came from count by themselves. A standalone app on changle.ca sends
+`POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no credentials (the card has
+the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr, poster, venue,
+friend). Never send a name, an id, an email or anything else about a person.
+
 ## Design
 
 * Follow [docs/DESIGN.md](docs/DESIGN.md) for the full rules.

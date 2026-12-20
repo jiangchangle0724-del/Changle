@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { HASHES } from "../src/core/consent";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page, type Route } from "playwright-core";
 import { partsOf } from "../src/app/devices";
@@ -188,7 +188,9 @@ try {
     assert.ok(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), `${name}: the page scrolls sideways`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++shots).padStart(2, "0")}-${name}.png`, fullPage: true });
   };
-  const title = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
+  // A lazy screen has its heading even before the controls arrive. Wait for the screen itself.
+  const title = (page: Page, name: string) => page.locator("main").filter({ hasNot: page.locator(".screen-loading, .screen-failed") })
+    .getByRole("heading", { level: 1, name, exact: true });
   /**
    * A place of an open vault's navigation (Nav.tsx): in the bar along a phone's bottom, or behind its "more"; on a
    * screen with no navigation (the door), that screen's own button of the name.
@@ -422,11 +424,12 @@ try {
   await page.route("**/api/vault", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...real, closing: closes }) }));
   await page.reload();
   await title(page, "保险库打开了").waitFor();
+  await page.locator(".closing").waitFor();
   await screen(page, "closing-open");
   await page.unroute("**/api/vault");
   await page.route("**/api/vault", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...real, vault: null, ways: [], closing: closes }) }));
   await page.reload();
-  await page.getByRole("heading", { level: 1, name: "心里有数要关闭了", exact: true }).waitFor();
+  await title(page, "心里有数要关闭了").waitFor();
   await screen(page, "closing-no-new");
   await page.unroute("**/api/vault");
   await page.reload();
@@ -451,14 +454,16 @@ try {
 
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
-  // The readers are not in the app's script: they come with their worker when a file is first read (UX-7).
-  const scripts = (await page.evaluate(`(async () => {
-    const app = document.querySelector("script[src]").src;
-    const text = await (await fetch(app)).text();
-    const reader = "/assets/" + text.match(/reader-[A-Z0-9]+\\.js/)[0];
-    return [text, await (await fetch(reader)).text()];
-  })()`)) as [string, string];
-  for (const word of ["BANKTRANLIST", "titulaire", "CCSTMTRS"]) assert.deepEqual([scripts[0].includes(word), scripts[1].includes(word)], [false, true], word);
+  // Check every app module, including Import and chunks shared with the demo. Only the reader worker
+  // should contain parsers (UX-7). Looking at the files avoids warming them in this browser.
+  const modules = readdirSync("dist/app/assets").filter((file) => file.endsWith(".js") && !/^(?:pdf|demo)-/.test(file));
+  const source = (file: string) => readFileSync(`dist/app/assets/${file}`, "utf8");
+  const readerFile = modules.find((file) => /^reader-[A-Z0-9]+\.js$/.test(file))!;
+  const scripts = modules.filter((file) => file !== readerFile).map(source).join("\n");
+  assert.ok(readerFile && scripts.includes(readerFile), "Import names the reader worker");
+  assert.ok(!scripts.includes("Cloudpebble") && !scripts.includes("snapshot(){return{seq:this.seq"), "the demo and MemoryRemote stay out of the app");
+  const workerScript = source(readerFile);
+  for (const word of ["BANKTRANLIST", "titulaire", "CCSTMTRS"]) assert.deepEqual([scripts.includes(word), workerScript.includes(word)], [false, true], word);
   await page.getByRole("button", { name: "导入账单" }).click();
   await title(page, "导入账单").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "import");
@@ -2161,6 +2166,93 @@ try {
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
 
+  // C65: another phone with this invented session, but no open cache, module map or HTTP cache.
+  // Start each screen on its own history step, as on a phone restoring a discarded tab.
+  const fresh = await browser.newContext({
+    storageState: await context.storageState(), viewport: { width: 390, height: 844 },
+    locale: "en-CA", reducedMotion: "reduce", ignoreHTTPSErrors: true,
+  });
+  try {
+    const cold = await fresh.newPage();
+    watch(cold);
+    await cold.addInitScript("window.requestIdleCallback = () => 1"); // no idle warming
+    const loaded: string[] = [];
+    await cold.route("**/assets/*.js", (route) => {
+      loaded.push(new URL(route.request().url()).pathname);
+      return route.continue();
+    });
+    await cold.goto(ORIGIN);
+    await cold.getByText("Synced", { exact: true }).waitFor();
+    const initial = new Set(loaded);
+    const tabs = new Map<string, string>();
+    const screens = [
+      ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"],
+      ["devices", "Devices and activity"], ["erase", "Erase the vault"], ["sort", "Quick sort"],
+      ["goals", "Goals"], ["rules", "Rules and merchant names"], ["review", "Month in review"],
+      ["overview", "Overview"], ["report", "Year report"], ["privacy", "Privacy and data"],
+      ["feedback", "Send feedback"], ["survey", "Help us improve"], ["owner", "Owner"],
+      ["doc-terms", "Terms and notices"], ["doc-privacy", "Terms and notices"], ["doc-disclaimers", "Terms and notices"],
+    ] as const;
+    for (const [step, heading] of screens) {
+      await cold.evaluate((moneylens) => history.replaceState({ moneylens, depth: 1 }, ""), step);
+      loaded.length = 0;
+      await cold.reload();
+      await title(cold, heading).waitFor();
+      if (step === "privacy") await cold.locator(".research-privacy").waitFor();
+      if (step === "owner") await cold.locator(".research-owner").waitFor();
+      if (step.startsWith("doc-")) await cold.locator("article.legal").waitFor();
+      const chunk = loaded.find((path) => !initial.has(path));
+      assert.ok(chunk, `${step} needed no new script beyond the first screen`);
+      if (step === "import" || step === "budgets" || step === "more") tabs.set(step, chunk);
+    }
+    assert.equal(new Set(tabs.values()).size, 3, "the three tabs load separately");
+
+    // Hold Import to see the loading state, then abort its script. Retrying on the same build
+    // must fetch the module again without navigating away or losing this history step.
+    const isImport = (url: URL) => url.pathname === tabs.get("import");
+    let drop!: () => void;
+    const held = new Promise<void>((resolve) => { drop = resolve; });
+    await cold.route(isImport, async (route) => { await held; await route.abort(); }, { times: 1 });
+    const before = await cold.evaluate("performance.timeOrigin");
+    await cold.getByRole("navigation").getByRole("button", { name: "Import", exact: true }).click();
+    const header = cold.getByRole("heading", { level: 1, name: "Import a statement", exact: true });
+    await cold.locator(".screen-loading").waitFor();
+    await header.waitFor();
+    const top = await header.boundingBox();
+    drop();
+    const failed = cold.locator(".screen-failed");
+    await failed.filter({ hasText: "This page didn't open: the network, or a new version" }).waitFor();
+    const retry = failed.getByRole("button", { name: "Try again", exact: true });
+    await Promise.all([cold.waitForRequest((request) => isImport(new URL(request.url()))), retry.click()]);
+    await cold.locator("#statement-file").waitFor({ state: "attached" });
+    assert.equal(await cold.evaluate("performance.timeOrigin"), before, "retry unnecessarily reloaded the page");
+    assert.equal(await cold.evaluate("history.state?.moneylens"), "import");
+    assert.equal((await header.boundingBox())?.y, top?.y, "the loading header moved");
+
+    // A newer entry script on the server requires a whole new document. The actual navigation
+    // gets the real test build, still at Import.
+    await cold.route(isImport, (route) => route.abort(), { times: 1 });
+    await cold.reload();
+    await retry.waitFor();
+    await cold.route(`${ORIGIN}/`, (route) => {
+      assert.equal(route.request().isNavigationRequest(), false);
+      return route.fulfill({ contentType: "text/html", body: '<script type="module" src="/assets/app-NEWBUILD.js"></script>' });
+    }, { times: 1 });
+    await Promise.all([cold.waitForRequest((request) => request.isNavigationRequest()), retry.click()]);
+    await cold.locator("#statement-file").waitFor({ state: "attached" });
+    await cold.close();
+
+    // With normal idle time, the home asks for those same three scripts without a tap.
+    const warm = await fresh.newPage();
+    watch(warm);
+    await warm.route("**/assets/*.js", (route) => route.continue());
+    await Promise.all([...Array.from(tabs.values(), (path) => warm.waitForResponse(`${ORIGIN}${path}`)), warm.goto(ORIGIN)]);
+    await title(warm, "Your vault is open").waitFor();
+    console.log(`按需加载与重试通过 / ${screens.length} cold screens, retry, new build and idle tabs passed`);
+  } finally {
+    await fresh.close();
+  }
+
   // ---- signing out. When the server cannot be told, the page does not say it is done: the session is still there.
   await page.route("**/api/session/end", (route) => route.abort());
   await place(page, "Sign out");
@@ -2390,7 +2482,52 @@ try {
     await banner(true);
     await dashboardDemo(true);
     await screen(demo, "demo-en");
+    // C63. The same signed amounts and coverage in both languages, including the card owed.
+    const checkWorth = async (english: boolean): Promise<void> => {
+      const heading = english ? "What you have" : "你有多少";
+      const card = demo.getByRole("button", { name: new RegExp("^" + heading) });
+      await card.getByText("$31,959.22", { exact: true }).waitFor();
+      await card.getByText(english ? "+$2,680.52 since last month’s end" : "比上月底 +$2,680.52", { exact: true }).waitFor();
+      assert.equal(await card.locator(".worth-gap").count(), 7);
+      await card.click();
+      await title(demo, heading).waitFor();
+      await banner(english);
+      const rows = demo.locator(".worth-account");
+      assert.equal(await rows.count(), 3);
+      assert.deepEqual(await rows.locator(".worth-ledger strong").allInnerTexts(), ["演示支票 · Demo chequing", "演示储蓄 · Demo savings", "演示信用卡 · Demo credit card"]);
+      const credit = rows.last();
+      await credit.getByText("-$1,154.83 · CAD", { exact: true }).waitFor();
+      await credit.getByText(english ? "Statement 2026-11-28" : "账单 2026-11-28", { exact: true }).waitFor();
+      await demo.locator(".worth-history summary").click();
+      assert.equal(await demo.locator(".worth-history dt").count(), 12);
+      assert.equal(await demo.locator(".worth-history dd").last().innerText(), "$29,278.70");
+      await demo.locator(".worth-history summary").click();
+      await screen(demo, english ? "demo-worth-en" : "demo-worth-zh");
+      await credit.locator(".worth-ledger").click();
+      await demo.locator("#ledger-account option:checked").filter({ hasText: "Demo credit card" }).waitFor({ state: "attached" });
+      await demo.goBack();
+      await title(demo, heading).waitFor();
+      if (!english) {
+        const included = credit.getByRole("checkbox");
+        await included.uncheck();
+        await demo.locator(".worth-amount").getByText("$33,114.05", { exact: true }).waitFor();
+        await included.check();
+        await credit.locator(".link-btn").click();
+        const input = credit.locator(".worth-form input[inputmode=decimal]");
+        await input.fill("1.234");
+        await credit.getByRole("button", { name: "保存", exact: true }).click();
+        await credit.getByRole("alert").waitFor();
+        await input.fill("1154.83");
+        await credit.locator(".worth-form").getByRole("checkbox").check();
+        await credit.getByRole("button", { name: "保存", exact: true }).click();
+        await credit.getByText("你填的 2026-11-28", { exact: true }).waitFor();
+      }
+      await demo.goBack();
+      await card.getByText("$31,959.22", { exact: true }).waitFor();
+    };
+    await checkWorth(true);
     await demo.getByRole("button", { name: "中文", exact: true }).click();
+    await checkWorth(false);
     // C28: the demo's goals screen, a layer of its own that the phone's Back closes
     await demo.locator(".dashboard-goals").getByRole("button", { name: "改目标", exact: true }).click();
     await title(demo, "目标").waitFor();
