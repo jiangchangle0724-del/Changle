@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import { TIP_EMAIL } from "../config";
 import { EASE, play } from "../lib/motion";
-import { sfx } from "../lib/sfx";
+import { homeSfx as sfx } from "../lib/homeAudio";
 import { useStore } from "../store";
 
 /** The tip jar in the bottom corner of the home screen. */

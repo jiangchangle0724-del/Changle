@@ -38,7 +38,10 @@ import { gzipSync } from "node:zlib";
 // (/me/delete-cancel), outside the site's gate like /me/email-cancel's; while it waits, the account
 // button on the front page wears a mark. The route, its names and the mark add 0.1; the page itself
 // and /me's part still load later.
-const BUDGET = { js: 125, css: 22 };
+// 125 → 114.5 (2026-12-19, grow-C4): 123.3 → 114.3. The game card's play options and their words,
+// game-only sounds and instruments, and room helpers now load with the screens that need them.
+// The five home cues stay available immediately. Audio still unlocks inside the tap.
+const BUDGET = { js: 114.5, css: 22 };
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");

@@ -1521,6 +1521,64 @@ label.btn {
   background: currentColor;
 }
 .chart-category { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* Monthly flows. Only the ribbons stretch horizontally. The two columns of labels stay at text size. */
+.flow-head, .flow-open, .flow-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.flow-head { font-weight: 700; }
+.flow-picture {
+  display: grid;
+  grid-template-columns: minmax(0, min(28%, 10rem)) minmax(0, 1fr) minmax(0, min(28%, 10rem));
+  gap: var(--space-2);
+  height: var(--chart-max-h);
+}
+.flow-labels { display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); align-items: center; min-width: 0; }
+.flow-svg { grid-area: 1 / 2; width: 100%; height: 100%; }
+.flow-band { cursor: pointer; fill: currentColor; }
+.flow-band path { opacity: 0.36; }
+.flow-band:hover path { opacity: 0.6; }
+.flow-kept { color: var(--success-ink); }
+.flow-savings { color: var(--gel-ink); }
+.flow-other { color: var(--color-text-2); }
+.flow-svg { animation: flow-grow var(--dur-emphasis) var(--ease-out) both; }
+@keyframes flow-grow { from { transform: scaleY(0); } }
+.flow-label, .flow-open, .chart-details.flow-details summary, .flow-head button {
+  min-height: var(--tap-crowded);
+  min-width: var(--tap-crowded);
+}
+.flow-label {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  text-align: start;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+.flow-labels .flow-label { grid-template-columns: minmax(0, 1fr); }
+.flow-labels .flow-label > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-out .flow-label { text-align: end; }
+.flow-label:hover, .flow-open { color: var(--cobalt); }
+.flow-small h3, .flow-head h3 { margin: 0; }
+.flow-small .flow-label {
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: thin solid var(--color-line-soft);
+}
+.flow-small .flow-label strong { max-width: 44vw; }
+.flow-details .overview-flow :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.flow-details th[scope="rowgroup"] { color: var(--cobalt); padding-top: var(--space-4); }
+.flow-details tbody tr:last-child { font-weight: 700; }
+.flow-lines { display: grid; gap: var(--space-3); }
+.flow-lines h3 { font-size: var(--text-md); scroll-margin-block-start: var(--space-8); }
+.flow-line { align-items: baseline; font-size: var(--text-sm); }
+.flow-line > :last-child, .flow-open strong { flex: none; max-width: 50%; font-variant-numeric: tabular-nums; }
+
 .chart-income { fill: var(--success-ink); }
 .chart-spending { fill: var(--cobalt); }
 .chart-bar-slot { fill: transparent; cursor: pointer; transition: fill var(--dur-enter) var(--ease-out); }
@@ -3759,6 +3817,7 @@ html.moving-sort::view-transition-new(sort-card) {
   .main {
     animation: none;
   }
+  .flow-svg,
   .ring-fill {
     animation: none;
   }
