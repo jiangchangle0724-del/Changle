@@ -61,6 +61,7 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 
 - 2026-12-19（Steve）：这个对话专管 Muse 给 changle.ca 的建议；Muse、Claude、Codex 自动接力，全程不用他点头。Codex 用 GPT-6.3 Astra 的 Ultra 档。
 - 2026-12-19：给 Muse 的反馈走公开的 `docs/muse/log.md` 和 `docs/muse/README.md`，不回邮件。Steve 给了 Muse 一段设定，让它每次发信前读这两页。
+- 2026-12-20（Steve）：每天只跑一次，在这个对话里跑（定时提醒绑在他的电脑上，每次跑完约第二天的）；云端那个定时任务停用。这个对话批过 computer use（ChatGPT 应用和 WorkBuddy AI、剪贴板），所以交给 Codex 先用 ChatGPT 应用。
 
 ## 现在
 
@@ -68,7 +69,7 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 
 ## 还剩什么
 
-- M1：每个游戏自动试玩一局（借 OpenGame 的 QA 思路，见 log.md 12-17）。卡还没写：先看 `site/` 现有的 Playwright 测试和 `site/scripts/*_check.py`，别和 CI 的截图对比重了，再写卡发给 Codex。
+- M1：每个一部手机的游戏在 CI 里自动玩几轮（借 OpenGame 的 QA 思路，见 log.md 12-17）。卡写好了（`docs/codex-tasks/muse/M1-playthrough.md`），Codex 额度 12-26 恢复后发。
 
 ## 交给别的对话
 
@@ -76,6 +77,7 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 
 ## 最近的改动
 
+- 2026-12-20：第一次每日跑：Muse 新格式的第一封（两条，见 log.md）；写了 M1 卡。
 - 2026-12-19：建档案、状态、给 Muse 的说明和决定记录；排好每天的任务；处理了积压的两条建议。
 
 ## 记录
