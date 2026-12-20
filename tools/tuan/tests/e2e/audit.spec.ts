@@ -213,7 +213,7 @@ async function merchant(browser: Browser, request: APIRequestContext) {
       await expect(shop.getByText("还没有开过团。")).toBeVisible();
     });
     await step("商品", "点开一个团", async () => {
-      await shop.getByRole("link", { name: "开一个团" }).click();
+      await shop.getByRole("link", { name: "周末卖一批" }).click();
       await expect(page.getByText("还没有商品。")).toBeVisible();
     });
     await step("团名", "填写周末饺子团", async () => enter(page, "title", "周末饺子团"));
