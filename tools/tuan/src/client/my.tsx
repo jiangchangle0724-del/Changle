@@ -14,6 +14,7 @@ import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
 import { address, navigate, partsOf } from "./nav";
 import { getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session } from "./api";
+import { forget } from "./kept";
 import { t } from "./i18n";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
@@ -91,6 +92,13 @@ const ready = signIn().then(token => {
   if (token && token === session()) {
     const parts = partsOf(location.pathname);
     const route = merchantRoute(parts);
+    // MyOffer consumes a one-shot query before a sheet pushes its own history
+    // entry. An already-filled order list would open the sheet on the query URL.
+    const query = new URLSearchParams(location.search);
+    if (route === "orders" && ["new", "pick", "issue"].some(key => query.has(key))) {
+      forget(`/my/offers/${parts[2]}`);
+      return token;
+    }
     const read = route === "orders" ? getMyOffer(parts[2])
       : route === "edit" ? getMyDoc(parts[2])
       : route === "home" || route === "create" || route === "weekly" ? getMy() : null;

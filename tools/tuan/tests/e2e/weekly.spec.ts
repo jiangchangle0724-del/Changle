@@ -68,17 +68,18 @@ test.describe("T66 #13", () => {
   });
 
   test("two detail reads at most, copy while slow, retry only the broken slot, preserve edits and order", async ({ browser, request }) => {
-    const ids = await Promise.all(["柚子", "芋头", "南瓜"].map(async (title, i) =>
-      (await start(request, { title, closesAt: Date.now() + (i + 1) * 3600000 })).id));
+    // Keep the public shortlist independent of the other specs' shops. The
+    // individual detail reads still go to the Worker.
+    const now = Date.now();
+    const offers = await Promise.all(["柚子", "芋头", "南瓜"].map(async (title, i) => {
+      const closesAt = now + (i + 1) * 3600000;
+      const { id, slug } = await start(request, { title, closesAt });
+      return { id, title, closesAt, opensAt: null, shop: { slug, name: title, kind: "farm" }, areas: [], photo: null };
+    }));
+    const ids = offers.map(offer => offer.id);
     const page = await phone(browser, { session: SESSION.owner });
     await catchCopies(page);
-    await page.route("**/home?weekly=1", async route => {
-      const response = await route.fetch();
-      const json = await response.json();
-      json.shops = [];
-      json.offers = json.offers.filter((one: { id: string }) => ids.includes(one.id));
-      await route.fulfill({ response, json });
-    });
+    await page.route("**/home?weekly=1", route => route.fulfill({ json: { now, shops: [], offers } }));
     let release!: () => void;
     const slow = new Promise<void>(done => { release = done; });
     const reads = [0, 0, 0];
@@ -116,14 +117,12 @@ test.describe("T66 #13", () => {
   });
 
   test("a broken cover photo retries in place without redrawing the saved poster", async ({ browser, request }) => {
-    const { id } = await start(request);
+    const { id, slug } = await start(request);
     const page = await phone(browser, { session: SESSION.owner });
-    await page.route("**/home?weekly=1", async route => {
-      const response = await route.fetch();
-      const json = await response.json();
-      const offer = json.offers.find((one: { id: string }) => one.id === id);
-      await route.fulfill({ response, json: { ...json, shops: [], offers: [{ ...offer, photo: "paper-pear" }] } });
-    });
+    await page.route("**/home?weekly=1", route => route.fulfill({ json: {
+      now: 100, shops: [], offers: [{ id, title: "雪梨", shop: { slug, name: "梨园", kind: "farm" },
+        opensAt: null, closesAt: 500, areas: [], photo: "paper-pear" }],
+    } }));
     let broken = true;
     await page.route("**/img/paper-pear", route => broken ? route.abort() : route.fulfill({
       contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle r="10"/></svg>',

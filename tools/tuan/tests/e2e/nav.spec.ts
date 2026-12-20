@@ -389,3 +389,20 @@ test.describe("T66 #14 merchant startup", () => {
     }
   });
 });
+
+test.describe("T66 #14 one-shot merchant links", () => {
+  test("a quick order read must not restore ?new when the share sheet closes", async ({ browser, request }) => {
+    const { id } = await start(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const path = "/tuan/my/t/" + id;
+    await page.goto(path);
+    await expect(page.locator(".act").first()).toBeVisible();
+    // A cached answer can open the sheet before the page removes its query.
+    await page.goto(path + "?new");
+    await expect(page.getByRole("dialog")).toContainText("开团了！发到群里吧");
+    await expect(page).toHaveURL(path);
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(path);
+  });
+});
