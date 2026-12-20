@@ -95,6 +95,7 @@ function Figures({ by }: { by: GrowthBy }) {
   const { periods, total, now } = page.growth;
   const index = picked ?? periods.length - 1;
   const current = periods[index];
+  const bulk = page.aiBulk?.[index];
   const next = periods[index + 1];
   const end = next ? vancouverDay(vancouverTime(next.day, 0) - 1) : vancouverDay(page.now);
 
@@ -144,6 +145,25 @@ function Figures({ by }: { by: GrowthBy }) {
         </div>
       </section>
       {page.aiUses != null && <p class="hint">{t("growthAi", { n: page.aiUses })}</p>}
+      {bulk && (
+        <section class="panel">
+          <h2 class="panel-title">{t("growthBulkTitle")}</h2>
+          <p class="hint">{current.day} – {end}{!next && ` · ${t("growthLocal")}`}</p>
+          <ul class="rep-goods">
+            <li><span>{t("growthBulkShown")}</span><strong>{bulk.shown}</strong></li>
+            <li><span>{t("growthBulkYes")}</span><strong>{bulk.shown ? ratio(bulk.yes, bulk.shown) : bulk.yes}</strong></li>
+            <li><span>{t("editBulkNo")}</span><strong>{bulk.no}</strong></li>
+            <li><span>{t("growthBulkUsed")}</span><strong>{bulk.used}</strong></li>
+            <li><span>{t("growthBulkSaved")}</span><strong>{bulk.saved}</strong></li>
+          </ul>
+          {bulk.shops.length > 0 && (
+            <div class="field">
+              <h3 class="field-label">{t("growthBulkShops")}</h3>
+              {bulk.shops.map((name, i) => <p class="rep-good" key={i}>{name}</p>)}
+            </div>
+          )}
+        </section>
+      )}
       <Sources sources={page.sources} />
       {page.events?.[index] && <Activity range={`${current.day} – ${end}`} ongoing={!next} counts={page.events[index]} searches={page.events.at(-1)?.searches} />}
     </>

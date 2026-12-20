@@ -1,7 +1,7 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import { dueOf } from "../engine/summary";
-import type { CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
+import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
 import { sha256 } from "./gate";
 import { BASE } from "../base";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
@@ -1913,6 +1913,53 @@ export async function takeAiUse(db: D1Database, day: string, shopId: string): Pr
 export async function monthlyAiUses(db: D1Database, day: string): Promise<number> {
   return num(await db.prepare("SELECT SUM(n) AS uses FROM ai_uses WHERE day BETWEEN ? AND ?")
     .bind(day.slice(0, 7) + "-01", day).first<number>("uses"));
+}
+
+/** The shop change and its daily increment commit together. Only the 1 → 2 transition asks,
+ * even if two phones use a draft at once. Keep counting new items after that. */
+export async function recordAiBulk(db: D1Database, shopId: string, input: AiBulkEvent, now: number): Promise<boolean> {
+  const { event } = input;
+  const count = db.prepare(`INSERT INTO ai_bulk_daily (day, ${event})
+    SELECT ?, 1 WHERE ${event === "saved" ? "1" : "changes() = 1"}
+    ON CONFLICT(day) DO UPDATE SET ${event} = ${event} + 1`).bind(vancouverDay(now));
+  if (event === "used") {
+    const [before, updated] = await db.batch<Row>([
+      db.prepare("SELECT ai_drafts FROM shops WHERE id = ?").bind(shopId),
+      db.prepare(`UPDATE shops SET ai_drafts = MIN(2, ai_drafts + 1), ai_last_item = ?2
+        WHERE id = ?1 AND ai_last_item IS NOT ?2`).bind(shopId, input.item),
+      count,
+    ]);
+    return before.results[0]?.ai_drafts === 1 && updated.meta.changes === 1;
+  }
+  if (event === "saved") {
+    await count.run();
+  } else {
+    const change = event === "shown"
+      ? db.prepare("UPDATE shops SET ai_bulk_shown = 1 WHERE id = ? AND ai_drafts = 2 AND ai_bulk_shown = 0").bind(shopId)
+      : db.prepare("UPDATE shops SET ai_bulk = ?, ai_bulk_at = ? WHERE id = ? AND ai_drafts = 2 AND ai_bulk IS NULL").bind(event, now, shopId);
+    await db.batch([change, count]);
+  }
+  return false;
+}
+
+/** Names come only from the shops that opted in, never from the daily totals. */
+export async function aiBulkCounts(db: D1Database, growth: GrowthPage["growth"], now: number): Promise<AiBulkPeriod[]> {
+  const { periods, by } = growth;
+  const first = periods[0].day;
+  const [days, shops] = await db.batch<Row>([
+    db.prepare("SELECT * FROM ai_bulk_daily WHERE day BETWEEN ? AND ?").bind(first, vancouverDay(now)),
+    db.prepare("SELECT name, ai_bulk_at FROM shops WHERE ai_bulk = 'yes' AND demo = 0 AND ai_bulk_at BETWEEN ? AND ? ORDER BY name")
+      .bind(vancouverTime(first, 0), now),
+  ]);
+  const totals = new Map<string, AiBulkPeriod>(periods.map(p => [p.day, { shown: 0, yes: 0, no: 0, used: 0, saved: 0, shops: [] }]));
+  for (const row of days.results) {
+    const period = totals.get(periodOf(text(row.day), by))!;
+    for (const key of ["shown", "yes", "no", "used", "saved"] as const) period[key] += num(row[key]);
+  }
+  for (const row of shops.results) {
+    totals.get(periodOf(vancouverDay(num(row.ai_bulk_at)), by))!.shops.push(text(row.name));
+  }
+  return [...totals.values()];
 }
 
 export async function itemSections(db: D1Database, shopId: string): Promise<string[]> {
