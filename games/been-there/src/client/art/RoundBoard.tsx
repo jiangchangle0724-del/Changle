@@ -1172,6 +1172,18 @@ export function RoundBoard({
       moves.push({ seat: tk.seat, from, delta, el, fan: Number(el.dataset.fan ?? 0), ring: Number(el.dataset.ring ?? RT), start, per, pressed: 0, straight });
     }
     if (!moves.length) return;
+    // Publish the line while the dice are still in the air, so a traveler can step onto it.
+    // Only the first part of a walk followed by a flight goes round the ring.
+    const lines = moves.map(({ seat, from, delta, start, per, fan, ring, straight }) => {
+      if (straight) return;
+      const line = { from, delta, start, per, fan, ring };
+      stage.walks.set(seat, line);
+      return line;
+    });
+    const release = (i: number) => {
+      const { seat } = moves[i];
+      if (lines[i] && stage.walks.get(seat) === lines[i]) stage.walks.delete(seat);
+    };
     // A hop to each space: up and stretched a little in the air, its shadow staying on the board and
     // shrinking under it, and squashed onto its feet as it lands (on each space, and after the last).
     const parts = moves.map((m) => ({ token: m.el.querySelector<SVGGElement>(".token"), shadow: m.el.querySelector<SVGEllipseElement>(".token > ellipse") }));
@@ -1237,6 +1249,7 @@ export function RoundBoard({
         // again; a move's own walk presses every space (ui/Ride.tsx).
         const steps = Math.abs(m.delta);
         if (p >= 1 && !m.pressed) {
+          release(i);
           m.pressed = steps;
           if (now - (m.start + steps * m.per) < 300) pressSpace(svgRef.current, (((m.from + m.delta) % BOARD.length) + BOARD.length) % BOARD.length, true);
         }
@@ -1252,6 +1265,7 @@ export function RoundBoard({
       // a flat token, and as a 3D traveler reading where it stands from it)
       const up = standTf(standRef.current);
       moves.forEach((m, i) => {
+        release(i);
         delete m.el.dataset.walking;
         parts[i].token?.removeAttribute("transform");
         parts[i].shadow?.removeAttribute("transform");
