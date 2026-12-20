@@ -10,9 +10,14 @@ export function LookBar({ slug }: { slug: string }) {
   return (
     <div class="look-bar" role="note">
       <p>{t("lookBar")}</p>
-      <a class="btn btn-quiet btn-sm" href={`${BASE}/s/${slug}`} onClick={stopLooking}>
-        {t("lookExit")}
-      </a>
+      <div class="look-bar-links">
+        <a class="btn btn-quiet btn-sm" href={`${BASE}/s/${slug}`} onClick={stopLooking}>
+          {t("lookExit")}
+        </a>
+        <a class="link-btn" href={`${BASE}/sell`} onClick={stopLooking}>
+          {t("demoOpenYours")}
+        </a>
+      </div>
     </div>
   );
 }

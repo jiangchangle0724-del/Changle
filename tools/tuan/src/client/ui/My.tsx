@@ -30,6 +30,7 @@ import { GiftSheet } from "./Gifts";
 import { FirstThings, OwnerPanel } from "./Owner";
 import { Review } from "./Review";
 import { SignInForm } from "./SignIn";
+import { lookingAt } from "../look";
 
 /** Why a merchant's page can't show what it's for. `signin`: nobody is signed in on this phone; `stale`: the sign-in it has is no longer good. */
 export type Trouble = "signin" | "stale" | "forbidden" | "notfound" | "down" | "limit" | "network" | "failed";
@@ -786,6 +787,7 @@ export function My() {
     return () => clearTimeout(timer);
   }, [toast]);
   const taking = !!home?.shops.some((shop) => shop.offers.some((offer) => offerState(offer, home.now) === "open"));
+  const looking = !!lookingAt();
   const shops = home?.shops ?? [];
   const current = shops.find((shop) => shop.slug === chosen) ?? shops[0];
   const shown = shops.length > 1 && current ? [current] : shops;
@@ -795,9 +797,10 @@ export function My() {
       <TopBar />
       <section class="hero">
         <h1>{t("myTitle")}</h1>
-        {home && <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>}
+        {/* (示例店的商家后台: nobody is signed in, and this phone isn't told of the shop's orders) */}
+        {home && !looking && <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>}
         {home?.me.owner && <FirstThings home={home} loading={loading} focusNext={focusNext} />}
-        {taking && <DingRow say={setToast} />}
+        {taking && !looking && <DingRow say={setToast} />}
       </section>
 
       {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <Skeleton />}
@@ -809,7 +812,7 @@ export function My() {
         }} />
       )}
       {home?.me.owner && !shops.length && <p class="hint">{t("noShops", { email: home.me.email })}</p>}
-      {home && mayApply(home) && <ApplyIntro />}
+      {home && !looking && mayApply(home) && <ApplyIntro />}
       {/* several shops: one at a time, each with what waits to be confirmed in it (and ringed when new orders came to it) */}
       {shops.length > 1 && (
         <div class="tabs shop-tabs" role="group" aria-label={t("myShops")}>
