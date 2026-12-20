@@ -58,8 +58,9 @@ The request gives the game's names, whether its penalties were drinks, family, a
 {A}, {B}, … in order of how many penalties each took, most first.
 
 Write zh (Simplified Chinese, the way friends in Vancouver talk) and en (natural English with the same
-meaning, not word for word). zh at most 28 characters and en at most 70, slots included. Name players
-only by their slots, written exactly like {A}, and use at least one. One sentence, playful and warm:
+meaning, not word for word). Keep zh to 12-24 characters and en to 30-60, slots included. Name players
+only by their slots, written exactly like {A} with plain ASCII braces in both zh and en, and use at
+least one slot in each. One sentence, playful and warm:
 crown whoever took the most, or tease whoever got off lightly. Only what the counts show: invent no
 events and no numbers other than the counts.
 
@@ -169,7 +170,9 @@ const DRY = [/喝|酒|醉|干杯/, /\b(drink\w*|drank|drunk|sips?|shots?|cheers|
 /** One line in both languages; only the table's slots, at least one in each; nothing blocked. */
 export function checkedLine(answer: Answer, players: number, dry: boolean) {
   const write = Array.isArray(answer.content) && answer.content.find((c) => c?.type === "tool_use" && c.name === "write_line");
-  const zh = text(write && write.input?.zh, 4, 40), en = text(write && write.input?.en, 8, 110);
+  // ｛A｝ or { A } is still the slot {A}
+  const tidy = (v: unknown) => typeof v === "string" ? v.replace(/[{｛]\s*([A-Ha-h])\s*[}｝]/g, (_, s: string) => `{${s.toUpperCase()}}`) : v;
+  const zh = text(tidy(write && write.input?.zh), 4, 48), en = text(tidy(write && write.input?.en), 8, 140);
   if (!zh || !en) return null;
   const slots = new RegExp(`\\{[${SLOTS.slice(0, players)}]\\}`, "g");
   for (const s of [zh, en]) {
@@ -214,7 +217,8 @@ async function ask<T>(
   sql: SqlStorage, g: ReturnType<typeof gate>, master: boolean, now: number,
   call: { system: string; tool: { name: string }; maxTokens: number; content: string },
   read: (answer: Answer) => T | null,
-): Promise<{ value: T; left: number | null } | { off: Off }> {
+  tell = false,
+): Promise<{ value: T; left: number | null } | { off: Off | "rejected" }> {
   const { uid, key, month, capUsd, microUsd, day } = g;
   const busy = pending.get(sql) ?? new Set<string>();
   if (busy.has(uid)) return { off: "error" };
@@ -242,7 +246,7 @@ async function ask<T>(
     recordCost(sql, month, answer.usage);
     if (controller.signal.aborted) return { off: "timeout" };
     const value = read(answer);
-    if (value === null) return { off: "error" };
+    if (value === null) return { off: tell ? "rejected" : "error" };
     const used = useTool(sql, uid, "ai", now, master);
     if (!used.ok) return { off: "limit" };
     sql.exec(`INSERT INTO ai_daily (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1`, day);
@@ -302,8 +306,12 @@ export async function aiLine(
       !counts.every((n, i) => Number.isInteger(n) && n >= 0 && n <= 999 && (!i || n <= counts[i - 1]))) return bad(400, "bad");
 
   const table = counts.map((n, i) => ({ slot: `{${SLOTS[i]}}`, penalties: n as number }));
-  const result = await ask(sql, g, master, now,
+  const once = () => ask(sql, gate(sql, env, account, device, now), master, now,
     { system: LINE_SYSTEM, tool: lineTool, maxTokens: 300, content: JSON.stringify({ game: { zh, en }, drinks, family, table }) },
-    (answer) => checkedLine(answer, counts.length, family || !drinks));
-  return ok("off" in result ? result : { line: result.value, left: result.left });
+    (answer) => checkedLine(answer, counts.length, family || !drinks), true);
+  // A line that fails the check gets one more try; the cost of both is recorded, the use is taken once.
+  let result = await once();
+  if ("off" in result && result.off === "rejected") result = await once();
+  if ("off" in result) return ok({ off: result.off === "rejected" ? "error" : result.off });
+  return ok({ line: result.value, left: result.left });
 }
