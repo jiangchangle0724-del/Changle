@@ -1,5 +1,6 @@
 # MoneyLens · 状态
 
+- 12-19 C63 待 Claude 审查。首页「你有多少」按币种算净值、月变化和 12 个月走势，缺记录就留空。点开可填余额、选择计入哪些账户、查看各账户流水。
 - 现状：Phase 1。2026-11-27 上线 https://money.changle.ca （Worker `moneylens`，main 上 `tools/moneylens` 有改动就自动部署），闸门只对 Steve 开（`wrangler.jsonc`：`GATE: owner`）。D1′（12-03）：登录 changle.ca 就打开保险库，服务器保管钥匙。能做的：导入 CSV、OFX/QFX 和第一种 PDF 账单（对账、去重、转账配对）；流水（按字或金额搜、改分类、规则、商家名、拆分、手记、备注、账户改名和合并）；看板（花在哪、钱从哪来、定期扣的钱、前几个月）、月度小结、年度报告、预算、目标；每个数字都能点进背后的流水再分类（#1457、C48、C51、C52）；导出、隐私和数据、设备和记录、清空、关停（ADM-5）；演示 money.changle.ca/demo；中英文。
 - 最近：12-12 到 12-14 做了 C46 到 C61。C57 问卷、C58 统计收集、C59 发布办法、C60 法律文字第 2 版（Claude 审阅，不是律师）、C61 流水里认出「近似重复」（同一笔从两种账单各导入一次、文字只差城市）。每天做了什么在 `docs/briefs/moneylens.md` 的「现在」。
 - 决定（Steve）：D1 加密保险库，12-03 改成 D1′（服务器保管钥匙，打得开但不看）；D2 应用在 money.changle.ca，介绍页 changle.ca/tools/finance；D4 BC、19 岁、邀请制、25 人；D5 外部 AI 默认关、用户自选；D6 留在免费版；不点名银行，谁的账单都能传（11-19）。D3：Steve Jiang 为运营方及隐私负责人，jiangchangle0724@gmail.com（12-13 同意；成立公司再改）。
