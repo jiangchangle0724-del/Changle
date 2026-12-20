@@ -109,14 +109,17 @@ test("the screens write nothing into the page to run or to style: the page's pol
   }
   const page = read("../web/app/index.html");
   assert.ok(!/<style|\sstyle=|\son[a-z]+=/i.test(page));
-  assert.deepEqual([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0]), ['<script src="/assets/__JS__" defer>']);
-  assert.deepEqual([...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ["/assets/icon.svg", "/assets/__CSS__", "/assets/__JS__"]);
+  assert.deepEqual([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0]), ['<script type="module" src="/assets/__JS__" data-screens="__SCREENS__">']);
+  assert.deepEqual([...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ["/assets/icon.svg", "/assets/fonts/figtree.woff2", "/assets/__CSS__", "/assets/__JS__"]);
 });
 
 test("the fonts and the styles load from this origin and nowhere else", () => {
   const css = [read("../web/app/fonts/fonts.css"), read("../web/app/tokens.css"), read("../web/app/styles.css")].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.deepEqual([...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/["']/g, "")).sort(), ["/assets/fonts/figtree.woff2", "/assets/fonts/unbounded.woff2"]);
   assert.ok(!/@import/.test(css));
+  const faces = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+  assert.equal(faces.length, 2);
+  for (const face of faces) assert.match(face, /font-display:\s*swap\b/);
   // the only addresses outside this origin that the screens know are the way back to the site's tools, and (the demo,
   // C20) the site's page about MoneyLens: links, which ask nothing until they are pressed
   const outside = screens.flatMap(({ text }) => text.match(/https?:\/\/[^"'`\s)]+/g) ?? []);

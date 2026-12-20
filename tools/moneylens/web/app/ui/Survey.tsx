@@ -193,28 +193,6 @@ export function SurveyPrivacy({ask, signedOut, edit}: {ask: Ask; signedOut: () =
   </section>;
 }
 
-export function SurveyInvite({ask, imports, answer, signedOut}: {ask: Ask; imports: number; answer: () => void; signedOut: () => void}) {
-  useLang();
-  const [show,setShow] = useState(false), [busy,setBusy] = useState(false), [failed,setFailed] = useState(false);
-  useEffect(() => { let live = true; void ask("survey",{imports}).then(result => { if(live && result?.status === 200) setShow(result.json.invite === true); }); return () => {live=false;}; },[ask,imports]);
-  const choose = async (choice: "answer" | "later" | "never") => {
-    if(busy) return;
-    setBusy(true);setFailed(false);
-    const result = await ask("survey/invite",{choice});
-    setBusy(false);
-    if(result?.status === 401) return signedOut();
-    if(result?.status !== 200 || !result.json.ok) return setFailed(true);
-    setShow(false);
-    if(choice === "answer") answer();
-  };
-  if(!show) return null;
-  return <section class="panel survey-invite" aria-labelledby="survey-invite-title">
-    <h2 class="sub" id="survey-invite-title">{t("surveyTitle")}</h2><p>{t("surveyInvite")}</p>
-    <div class="row">{(["answer","later","never"] as const).map(c => <button class="btn btn-quiet" key={c} disabled={busy} onClick={() => void choose(c)}>{t(c === "answer" ? "surveyAnswer" : c === "later" ? "surveyLater" : "surveyNever")}</button>)}</div>
-    {failed && <Note tone="error">{t("surveyFailed")}</Note>}
-  </section>;
-}
-
 export function OwnerSurvey({survey}: {survey: SurveyTotals}) {
   useLang();
   // (the server sends no answers for a question fewer than SHOWN_FROM people answered: forOwner)
