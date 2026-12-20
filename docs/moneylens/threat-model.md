@@ -17,6 +17,7 @@ is a working document, not a claim that the product is secure.
 | A5 | Consent, eligibility and security-event records | The user's Durable Object, readable by the operator |
 | A6 | The site's shared daily allowances (requests, row writes, storage, email) | Cloudflare Free plan, shared by all of changle.ca |
 | A7 | Statement files and transaction text in flight (import, optional AI call) | Browser memory; the AI proxy and provider in transit |
+| A8 | Statements sent to the inbox (IMP-10), and the inbox's secret | In transit: the user's email provider and Cloudflare Email Routing, or HTTPS from the phone; then sealed to the inbox key in the user's Durable Object. The secret: in the vault record, the Shortcut and the user's email; its hash on the server |
 
 ## Who might attack, and from where
 
@@ -104,3 +105,17 @@ Threats include consent bypass/default-on, arbitrary category/merchant fields, g
 The report controls in C58 above are superseded by assessment 0.46 / 1.30. Freeze all 29 groupings and both periods in one monthly release from UTC day 8, serving the prior release before then. Immutable saved noise prevents repeated queries averaging it away; mutations and deletion do not change this month’s release. Complete per-period/currency cohorts prevent stale contributors blocking others. Minimum twenty per selected group, nonnegative nearest-rank 95th-percentile clipping, independent crypto Laplace noise at cap/(n5 × ε=1), whole-dollar rounding, 95% noise margins and counts rounded down to five replace full-cell/whole-currency suppression and change batching. No caps, exact counts, ids, person/month figures or suppressed placeholders are emitted. Drop old dirty/cell-release tables; keep revisions/revocations.
 
 Residual risks: not formal differential privacy across many figures/releases; overlapping estimates and annual averaging reduce noise (about √12 for twelve independent isolated estimates), threshold/rounded-count population disclosure, inferable aggregate caps, clipping/self-selection bias, and platform rollback allowing another sampled release. A deleted person remains in the already released aggregate until the next release; raw rows and durable deletion retries remain C58’s, and exports cannot be recalled. Few/no groups in small populations. Current owner/session/post-RPC authorization remains; only the authenticated owner can query, and CSV is built solely from the shown response. Counsel and Claude SEC-9 review remain required.
+
+## The inbox (IMP-10, 20 December 2026)
+
+Statements sent by email or from the iPhone share sheet are sealed on arrival to a key only the vault holds
+(security assessment 1.33). New: a way in without a session, keyed by a 160-bit secret; files in transit through the
+person's email provider and Cloudflare's email service; files held by the server, sealed, for up to 30 days.
+
+| Threat | How it would happen here | Controls | Proven by | What remains |
+|---|---|---|---|---|
+| The secret leaks (a shared screenshot, a forwarded Shortcut) | Someone sends PDFs to the inbox | Add-only: no read or delete without the open vault; 30 waiting, 20 a day; each shown with its sender before import; a new address stops the old secret | tests/inbox.test.ts (limits), platform test (new secret, off) | Nuisance files until the person notices |
+| A harmful PDF | Sent to the inbox, opened by the import | Same readers as a chosen file: worker, time limits, text treated as untrusted (IMP-4, IMP-5); preview before saving | Existing import tests | As for a chosen file |
+| Reading mail in transit | The provider or Cloudflare's email service | Disclosed (privacy notice 5); the Shortcut avoids email; sealed at once in the Worker; nothing of the message logged | Privacy notice, assessment 1.33 | Their own records of the message |
+| Reading what waits on the server | A copy of the stored data | Sealed with ECDH P-256 + HKDF + AES-256-GCM to a key whose private half only the vault holds; the drop id bound as additional data | tests/inbox.test.ts, platform test (no plaintext in storage) | Under A′ the operator could open the vault, and so the inbox key, as every record |
+| A stale or forged mapping | The registry's hash → account index | The account's object checks its own key and hash before and after sealing | tests/inbox.test.ts | None found |

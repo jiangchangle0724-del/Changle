@@ -20,14 +20,18 @@ export type ConsentLang = (typeof CONSENT_LANGS)[number];
 
 /** The version of each text shown now. */
 // C60: named contacts and aligned optional summary; same-version corrections retain prior hashes.
-export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 4, disclaimers: 1, import: 1, eligibility: 1 };
+// (privacy 5, 20 December 2026: receiving statements by email or Share, the inbox, assessment 1.33; and the waiting erase,
+// retired by C49, taken out of it)
+export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 5, disclaimers: 1, import: 1, eligibility: 1 };
 /** The lowest version still counted as agreed to: raised with a change that matters, and everyone is asked again. */
 // (privacy 2, 2 December 2026: the letters about an erasing sent through the changle.ca account service, deletion through
 // the weekly check, and closing with sixty days' notice; a change that matters, so everyone is asked again)
 // (terms 2 and privacy 3, 3 December 2026: the changle.ca sign-in opens the vault and the server keeps its key, D1′
 // (docs/moneylens/account-key.md); the operator is able to open a vault, and nothing is lost by forgetting; a change
 // that matters, so everyone is asked again)
-export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 4, disclaimers: 1, import: 1, eligibility: 1 };
+// (privacy 5, 20 December 2026: statements sent by email or Share reach the server, sealed; a change that matters, so
+// everyone is asked again)
+export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 5, disclaimers: 1, import: 1, eligibility: 1 };
 
 /**
  * The SHA-256 of each text, by `item/version/language`, in hex: of every version there has been, and within a version
@@ -39,6 +43,8 @@ export const HASHES: Readonly<Record<string, readonly string[]>> = {
   "terms/3/zh": ["57fcb9d7be3d23ef1eab729728d846ab663718f73640ce7bb5c8422ece13c68e", "5a71b4247931defc2580d4eaa8af7b41021b33d28e8befb3eeb76485624a7677"],
   "privacy/4/en": ["b98726793914c1c8901e8727b6dde39a67304446a858f305c28ca2ead2e51076", "d38f32f118c83a7968dfcaf4a80cb781c9baa3b28dd8189a1e06ed9832a96895"],
   "privacy/4/zh": ["188412a457f5244c019ef8d0b5e3c4ac06e1996fa0809878598742b0d216efe7", "8b28e3eb42ce1810936fe9f9f9914bfd7a8df46c183177ef553b1734366fafd7"],
+  "privacy/5/en": ["2b4e42d51ec6a82c3ea964d93869d86f0b83fd42ab4cd8ac7ea94504586ac096"],
+  "privacy/5/zh": ["efdd9a449a3dca86b91f706d30f8bdd27bb2bd2da3dcac728acc0e5a466274c2"],
 
   "terms/1/en": ["96fb2349edb79430d9cfcbed2da95eaaf86ac5f351685eb213450ff853ffeed7"],
   "terms/1/zh": ["f0937d659bc3278cd569975bd7946ff18c3496f987f24d118f15dc57584a2fa9"],

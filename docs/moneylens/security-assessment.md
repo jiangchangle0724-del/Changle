@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.48, 20 December 2026 / 版本 0.48，2026 年 12 月 20 日。It records the choices the requirements leave to this document
+Version 0.49, 20 December 2026 / 版本 0.49，2026 年 12 月 20 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -110,6 +110,9 @@ Version 0.47 adds research consent version 2 and current-version-only releases (
 
 Version 0.48 retires waiting erasure (1.32, C49) and caps queued erasure confirmations at three per account in any rolling 24 hours (a fourth erasure still erases, without a letter). Written by Codex; reviewed under SEC-9 on #1494 (Claude, non-author).
 版本 0.48 退役等待清空（1.32、C49），每个账号滚动 24 小时最多排入三封清空确认信；第四次仍照常清空，不排信。Codex 写，Claude 作为非作者按 SEC-9 在 #1494 审过。
+
+Version 0.49 adds the inbox (1.33): statements sent by email or from the iPhone share sheet, sealed on arrival to a key only the vault holds. Written by Claude; it waits for a recorded non-author review (SEC-9) before it is merged.
+版本 0.49 加入收账单（1.33）：用邮件或 iPhone 分享菜单发来的账单，一到就用只有保险库才有的钥匙封好。Claude 写，合并前要非作者按 SEC-9 审过并记录。
 
 ## 1. The vault
 
@@ -2967,3 +2970,87 @@ that never stop erasure, daily write accounting, and retained security history.
   opinion from another vendor's model followed (#692, `reviews/vault-second-opinion.md`). The
   storage layer of 1.6 was reviewed by that other vendor's model before it was merged; the
   review is recorded in its pull request and in `reviews/`.
+
+### 1.33 The inbox: statements sent by email or from the share sheet (IMP-10)
+
+Steve asked on 20 December 2026 whether he could email his statements instead of saving and choosing each file, was
+shown two ways (a private email address, or an iPhone Shortcut in the share sheet) and the cost of the first (the file
+passes through his mail provider and Cloudflare's email service; the privacy notice and this assessment change), and
+said 「都要」: both. Written by Claude; it needs a recorded review by a non-author before it is merged (SEC-9: a new way
+in, a new data flow, sealing).
+
+**What it is.** Off until the person turns it on (Import screen, `web/app/ui/Inbox.tsx`). Turning it on, the device
+makes an ECDH P-256 key pair and a secret (20 random bytes, lower-case base32), keeps both in the vault as a record of
+kind `inbox` (synced like any record, so every device that opens the vault can open what waits; not in the settings
+export), and sends `inbox/start` with the public key (65 bytes, uncompressed) and the secret's SHA-256. The server keeps
+those two in the vault's object (`src/server/inbox.ts`, `inbox_key`) and tells the registry whose the hash is
+(`registry.ts`, `inbox`: hash → account, one per account). The person is shown `money+<secret>@changle.ca` and the steps for a
+Shortcut that posts a PDF to `https://<host>/inbox` with `Authorization: Bearer <secret>`.
+
+**A file coming in.** By the Shortcut: `POST /inbox` (no cookie, no Origin; worker.ts `inboxPost`): refused unless the
+gate is open, the secret is one (`[a-z2-7]{32}`), the type is `application/pdf` (or octet-stream) and the body is at
+most 4 MB and starts with `%PDF-`; counted by the address's limiter (`ASKS`) before the registry is asked; the hash
+must find an account on the gate's list. By email: Cloudflare Email Routing hands a message for `money+<secret>@changle.ca`
+(subaddressing, and a rule sending `money@changle.ca` to the Worker) to the Worker's `email` handler (`mailIn`), which finds the account the same way, reads the message with postal-mime
+(`mailin.ts`; at most 30 MB, at most 5 PDFs, a PDF being what starts with `%PDF-`, whatever its name or type) and
+rejects with a plain reason what is not taken, so that the sender's mail server tells the sender. Either way the
+account's object (`VaultDO.inboxDrop`) checks again that the vault exists and the hash is its inbox's, and the limits
+(at most 30 waiting, 20 arriving in any 24 hours whatever became of them, 4 MB each), seals the PDF with its name, how
+it came and, for email, the sender (`src/core/inbox-seal.ts`), checks it all again after sealing (the key may have
+changed meanwhile), and keeps the sealed bytes in pieces of 1 MB (a Durable Object's row is at most 2 MB).
+
+**The seal.** For each file a new ECDH P-256 key pair; HKDF-SHA-256 over the shared secret, with both public keys as
+salt and a fixed label as info; AES-256-GCM with a random 96-bit IV and the drop's id as additional data (so a sealed
+file cannot be passed off as another drop). Stored: a version byte, the file's own public key, the IV, the ciphertext.
+The server keeps no private key: nothing it holds opens a file. A device opens it with the private key from the vault
+(`src/app/inbox.ts`, `openWaiting`) and reads it as a chosen file is read (IMP-1); once the import is saved, it deletes
+the drop (`inbox/delete`).
+
+**Actions** (each needs a session whose vault is open, `isUnlocked`): `inbox` (on or off, what waits: id, time, size),
+`inbox/start` (a key and a hash; a new public key deletes what was sealed to the old one; a new hash with the same key
+keeps it), `inbox/stop` (key, waiting files and the day's count go; the registry forgets), `inbox/get` (one sealed
+file, as bytes), `inbox/delete` (by ids, at most 30). `inbox/start` and `inbox/stop` are counted in the day's acts and
+noted in the security record (`inbox-on`, `inbox-off`, shown apart on Devices and activity). Erasing the vault
+(`vault/erase`) and deleting the account (`VaultDO.erase`) take the inbox with them and tell the registry to forget.
+The vault object's alarm deletes files 30 days old and is set for the next.
+
+**What the operator could see.** For each waiting file: its size and when it came. Not its name, its sender, or a byte
+of it: those are sealed. The secret's hash and the public key. The operator cannot open a waiting file with anything
+the server keeps; under A′ the operator could open the vault and so its `inbox` record, as for every record (account-
+key.md). What the Worker and the object hold in memory while a file is sealed is the file itself, for the length of a
+request; nothing of it is logged (OBS-1: only the kind of an error).
+
+**What is new, and what limits it.**
+
+| Threat | What happens | What limits it |
+| --- | --- | --- |
+| The address or the Shortcut's value gets out | Anyone can send PDFs to the inbox | They can only add files, never read or delete them; 30 waiting and 20 a day; each is shown with how it came and its sender before it is imported; the person decides; "make a new address" stops the old secret at once |
+| A PDF made to harm the reader | Opened in the browser like a chosen file | The same readers, in their worker, with their limits (IMP-4, IMP-5); nothing is imported before the preview |
+| Mail in transit | The message is plain email until the Worker seals it: the person's mail provider and Cloudflare's email service handle it, and may keep records (Email Routing's activity log shows who sent what to whom) | Said in the privacy notice (version 5); the Shortcut way does not pass through email |
+| Someone guesses a secret | 160 bits | The address limiter counts `/inbox`; a wrong secret finds nothing |
+| A stale registry entry | The hash finds an account whose inbox changed | The account's object decides: its own key and hash, checked before and after sealing |
+| Filling Cloudflare's free allowances | Each file is a few rows and a few megabytes | 30 waiting and 20 a day per account; 30 days at most |
+| CPU on the Free plan (LIM-1) | Reading a large message or sealing 4 MB | Native WebCrypto for the seal; at most 5 PDFs and 30 MB a message; a message cut off is rejected, and the sender told |
+
+**Requirements and texts that change.** IMP-7 (a file sent to the inbox is kept, sealed, for at most 30 days) and the
+new IMP-10. The privacy notice, version 5: statement files chosen on the device are never uploaded, those sent to the
+inbox are, sealed, with how long and what Cloudflare's email service handles; a change that matters, so everyone is
+asked again (`REQUIRED.privacy = 5`). It also takes out the waiting erase, retired by C49 (1.32). The data inventory,
+the threat model, the privacy impact assessment and the runbooks say the same.
+
+**Turning it on in production.** The Shortcut way works once this is deployed. Email needs two Email Routing settings
+on changle.ca, which already routes email (runbooks.md, "Set up outside the repository"): subaddressing on, and a rule
+sending `money@changle.ca` to the `moneylens` Worker. No DNS record changes. A change of Cloudflare settings, made by
+Steve or with his yes (runbooks.md, "The inbox's email").
+
+**Tests.** `tests/inbox.test.ts`: the seal opens with the private half and only for its drop, and not with another key
+or a changed byte, and holds nothing in the clear; secrets and hashes; the object's keeping in pieces, listing,
+fetching, deleting; every limit; a new secret keeps what waits, a new key or turning off deletes it; the registry's one
+secret per account; a message's PDFs by their bytes and its sender; what the device's inbox code may talk to.
+`tests/platform/server.test.ts`, on Cloudflare's runtime: `/inbox` refuses a missing or wrong secret, another type, a
+non-PDF and more than 4 MB, and is POST only; a PDF sent with the secret is listed only to the owner's open vault,
+fetched sealed, opens on the device with its name and how it came, and nothing of it is in the stored files; deleting,
+turning off and erasing the vault each leave the secret letting nothing in. The `email` handler itself is not run on
+the platform by the tests (wrangler's local email trigger reaches the first Worker of the test run, the accounts
+stand-in); its reading of a message is tested on Node, and it hands files to the same `inboxDrop` as `/inbox`. A first
+real message, once Email Routing is on, is the check of that glue.

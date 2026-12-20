@@ -821,6 +821,44 @@ try {
   // the import screen gone, so is PDF.js's worker
   assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   await screen(page, "open-accounts");
+  // The inbox (IMP-10, assessment 1.33): turned on on the Import screen; a PDF posted the way the iPhone Shortcut does
+  // (no cookie needed: the secret is the header) waits sealed, is listed with its name, opens into the same preview as
+  // a chosen file, and is deleted; then the inbox is turned off. Nothing is saved, so the rest of the walk is unchanged.
+  await page.getByRole("button", { name: "导入账单" }).click();
+  const inboxPanel = page.locator("section.inbox");
+  await inboxPanel.getByRole("heading", { name: "用邮件或分享菜单发账单" }).waitFor();
+  await inboxPanel.getByRole("button", { name: "打开", exact: true }).click();
+  await inboxPanel.getByText("打开了。用下面的地址发账单。").waitFor();
+  assert.match(await page.locator("#inbox-address").inputValue(), /^money\+[a-z2-7]{32}@changle\.test$/);
+  await inboxPanel.getByText("在 iPhone 分享菜单里加「发到心里有数」").click();
+  assert.equal(await page.locator("#inbox-url").inputValue(), `${ORIGIN}/inbox`);
+  const inboxSecret = (await page.locator("#inbox-header").inputValue()).replace(/^Bearer /, "");
+  assert.match(inboxSecret, /^[a-z2-7]{32}$/);
+  await screen(page, "inbox-on");
+  const posted = await page.evaluate(async ([secret, bytes]) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}`, "X-Name": encodeURIComponent("invented-card.pdf") }, body: new Uint8Array(bytes as number[]) })).status,
+    [inboxSecret, [...makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])]] as const);
+  assert.equal(posted, 201);
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await page.getByRole("button", { name: "导入账单" }).click();
+  const waiting = inboxPanel.locator(".inbox-drop");
+  await waiting.getByText("invented-card.pdf").waitFor();
+  await waiting.getByText(/^快捷指令 · /).waitFor();
+  await screen(page, "inbox-waiting");
+  await waiting.getByRole("button", { name: "导入", exact: true }).click();
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 0 笔，账户里已经有的 5 笔，可能重复的 0 笔。").waitFor();
+  await back(page);
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await waiting.getByRole("button", { name: "删除", exact: true }).click();
+  await inboxPanel.getByText("删掉了。").waitFor();
+  await inboxPanel.getByText("还没收到账单。").waitFor();
+  await inboxPanel.getByRole("button", { name: "关掉", exact: true }).click();
+  await inboxPanel.getByText("关掉后地址和快捷指令都会失效，还没导入的账单会被删除。").waitFor();
+  await inboxPanel.getByRole("group").getByRole("button", { name: "关掉", exact: true }).click();
+  await inboxPanel.getByText("关掉了。").waitFor();
+  assert.equal(await page.evaluate(async (secret) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}` }, body: "%PDF-1.4 invented" })).status, inboxSecret), 401);
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  console.log("IMP-10: the inbox turned on, a Shortcut-style PDF waiting sealed, opened into the preview, deleted, turned off");
   // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
   // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
   await page.getByRole("button", { name: "导入账单" }).click();

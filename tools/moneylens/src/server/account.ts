@@ -32,6 +32,8 @@ import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
 import { carrySpent, eraseVault } from "./erase";
+import { deleteDrops, forgetInbox, getDrop, inboxKey, INBOX, listDrops, startInbox, stopInbox } from "./inbox";
+import { fromBase64url } from "../core/ids";
 import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
@@ -82,10 +84,10 @@ const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST
  */
 const ONE_EACH: readonly EventKind[] = ["unlocked", "exported-transactions", "exported-settings"];
 
-export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given"] as const;
+export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given", "inbox-on", "inbox-off"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 /** The kinds shown apart, besides wrong proofs and the vault opened by other sessions. */
-const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given"];
+const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given", "inbox-on", "inbox-off"];
 export type Event = { at: number; kind: EventKind; session: string | null; label: string | null };
 /** The session a line is about, as the line keeps it: its id, and the label of its device. */
 type Who = { id: string; label: string };
@@ -254,7 +256,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; registry?: RegistryWork };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite", "research", "research/join", "research/leave", "research/send", "owner/research"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite", "research", "research/join", "research/leave", "research/send", "owner/research", "inbox", "inbox/start", "inbox/stop", "inbox/get", "inbox/delete"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -322,7 +324,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   return answer;
 }
 
-const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/exported", "survey/save", "survey/invite", "research/join", "research/send"]);
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/exported", "survey/save", "survey/invite", "research/join", "research/send", "inbox/start", "inbox/stop"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -519,8 +521,11 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       if (held === null) return no(404, "no-vault");
       if (held !== body.vault) return no(409, "another-vault");
       if (!isUnlocked(db, session.id)) return no(423, "locked");
+      let inbox: string | null = null;
       db.atomically(() => {
         eraseVault(db);
+        // (statements waiting in the inbox go with the vault, and its secret finds nothing any more: assessment 1.33)
+        inbox = forgetInbox(db);
         note(db, "vault-erased", session, now);
         // A mail failure must never prevent erasure. Delivery is retried by the object.
         try {
@@ -529,7 +534,39 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
           console.error("moneylens: erase mail not queued");
         }
       });
-      return { status: 200, json: { ok: true } };
+      return { status: 200, json: { ok: true }, ...(inbox !== null ? { registry: { kind: "inbox-forget" as const, account: asked.account } } : {}) };
+    }
+    // ---- the inbox (assessment 1.33): only a session with the vault open, which is the only one that can open what waits
+    case "inbox": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      return { status: 200, json: { ok: true, on: inboxKey(db) !== null, drops: inboxKey(db) ? listDrops(db, now) : [], limits: { fileBytes: INBOX.fileBytes, waiting: INBOX.waiting, keepDays: INBOX.keepDays } } };
+    }
+    case "inbox/start": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      if (vaultHeld(db) === null) return no(404, "no-vault");
+      const body = said(asked.body);
+      const key = typeof body?.key === "string" ? fromBase64url(body.key) : null;
+      const started = key ? startInbox(db, key, typeof body?.hash === "string" ? body.hash : "", now) : { ok: false as const };
+      if (!started.ok) return no(400, "bad-request");
+      note(db, "inbox-on", session, now);
+      return { status: 200, json: { ok: true }, registry: { kind: "inbox-set", hash: (body as { hash: string }).hash, account: asked.account } };
+    }
+    case "inbox/stop": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const had = stopInbox(db);
+      if (had !== null) note(db, "inbox-off", session, now);
+      return { status: 200, json: { ok: true }, registry: { kind: "inbox-forget", account: asked.account } };
+    }
+    case "inbox/get": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const sealed = getDrop(db, said(asked.body)?.id);
+      return sealed ? { status: 200, bytes: sealed } : no(404, "no-such-thing");
+    }
+    case "inbox/delete": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const ids = said(asked.body)?.ids;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.length > INBOX.waiting) return no(400, "bad-request");
+      return { status: 200, json: { ok: true, deleted: deleteDrops(db, ids) } };
     }
     case "consent": {
       // What a person agreed to (CON-4; consent.ts): all of it or nothing, a line of the log when anything new was.

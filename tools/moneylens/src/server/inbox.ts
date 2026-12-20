@@ -1,0 +1,158 @@
+/**
+ * The inbox of one person's MoneyLens (Steve, 2026-12-20: 「都要」; assessment 1.33): statements sent by email to
+ * `money+<secret>@changle.ca`, or from a phone's share sheet (an iPhone Shortcut posting to `/inbox` with the
+ * secret), sealed on arrival (`src/core/inbox-seal.ts`) and kept here until a device with the vault open imports or
+ * deletes them, or for `INBOX.keepDays`.
+ *
+ * What is kept: the public key a device made (its private half is a record in the vault), the SHA-256 of the secret,
+ * and each sealed file with its size and when it came. Nothing kept here opens a file. The registry knows which
+ * account a secret's hash belongs to (registry.ts, `inbox`); this database is what decides.
+ *
+ * Plain functions on a `Db`, like chunks.ts. Sealing is async and is done before any of these are called; what is
+ * checked before it is checked again after it (`canTake`).
+ */
+import type { Db } from "./chunks";
+import { isInboxHash, isPublicKey } from "../core/inbox-seal";
+import { isId } from "../core/ids";
+
+export const INBOX = {
+  /** The largest file taken (a bank's statement is a few hundred kilobytes; a scanned one a few megabytes). */
+  fileBytes: 4 * 1024 * 1024,
+  /** At most so many waiting at once. */
+  waiting: 30,
+  /** At most so many coming in any 24 hours, whatever is done with them. */
+  perDay: 20,
+  /** A file not imported or deleted goes after so many days. */
+  keepDays: 30,
+  /** A sealed file is kept in pieces of at most this many bytes (a Durable Object's row is at most 2 MB). */
+  piece: 1024 * 1024,
+} as const;
+
+const DAY = 86_400_000;
+
+export function inboxTables(db: Db): void {
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_key (one INTEGER PRIMARY KEY CHECK (one = 1), public BLOB NOT NULL, hash TEXT NOT NULL, made INTEGER NOT NULL)`);
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, at INTEGER NOT NULL, size INTEGER NOT NULL, pieces INTEGER NOT NULL)`);
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_pieces (drop_id TEXT NOT NULL, n INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (drop_id, n))`);
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_came (at INTEGER NOT NULL)`);
+}
+
+/** The public key and the secret's hash, or null when the inbox is off. */
+export function inboxKey(db: Db): { public: Uint8Array; hash: string } | null {
+  inboxTables(db);
+  const row = db.sql.exec(`SELECT public, hash FROM inbox_key WHERE one = 1`).toArray()[0];
+  if (!row || !(row.public instanceof ArrayBuffer) || typeof row.hash !== "string") return null;
+  return { public: new Uint8Array(row.public), hash: row.hash };
+}
+
+/**
+ * Turns the inbox on, or gives it a new secret: the hash it had before, if another, so that the registry can forget it.
+ * A new public key means the files sealed to the old one can no longer be opened by anyone: they go.
+ */
+export function startInbox(db: Db, publicKey: Uint8Array, hash: string, now: number): { ok: true; old: string | null } | { ok: false } {
+  if (!isPublicKey(publicKey) || !isInboxHash(hash)) return { ok: false };
+  const was = inboxKey(db);
+  db.atomically(() => {
+    if (was && !same(was.public, publicKey)) forgetDrops(db);
+    db.sql.exec(`INSERT INTO inbox_key (one, public, hash, made) VALUES (1, ?, ?, ?) ON CONFLICT (one) DO UPDATE SET public = excluded.public, hash = excluded.hash, made = excluded.made`, copy(publicKey).buffer, hash, now);
+  });
+  return { ok: true, old: was && was.hash !== hash ? was.hash : null };
+}
+
+/** Turns the inbox off: its key and everything waiting go. The hash it had, for the registry to forget. */
+export function stopInbox(db: Db): string | null {
+  const was = inboxKey(db);
+  db.atomically(() => {
+    forgetDrops(db);
+    db.sql.exec(`DELETE FROM inbox_key`);
+    db.sql.exec(`DELETE FROM inbox_came`);
+  });
+  return was?.hash ?? null;
+}
+
+/** Why a file of `size` bytes, sent with the secret whose hash is `hash`, is not taken now; null when it is. */
+export function canTake(db: Db, hash: string, size: number, now: number): "no-inbox" | "too-big" | "full" | "too-many" | null {
+  const key = inboxKey(db);
+  if (!key || key.hash !== hash) return "no-inbox";
+  if (!Number.isSafeInteger(size) || size <= 0 || size > INBOX.fileBytes) return "too-big";
+  expireDrops(db, now);
+  if (Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox`).toArray()[0]?.n ?? 0) >= INBOX.waiting) return "full";
+  db.sql.exec(`DELETE FROM inbox_came WHERE at <= ?`, now - DAY);
+  if (Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox_came`).toArray()[0]?.n ?? 0) >= INBOX.perDay) return "too-many";
+  return null;
+}
+
+/** Keeps a sealed file (as `sealDrop` made it) that `canTake` let in, under its id. */
+export function putDrop(db: Db, id: string, sealed: Uint8Array, size: number, now: number): void {
+  const pieces = Math.ceil(sealed.length / INBOX.piece);
+  db.atomically(() => {
+    db.sql.exec(`INSERT INTO inbox (id, at, size, pieces) VALUES (?, ?, ?, ?)`, id, now, size, pieces);
+    for (let n = 0; n < pieces; n++) db.sql.exec(`INSERT INTO inbox_pieces (drop_id, n, bytes) VALUES (?, ?, ?)`, id, n, copy(sealed.subarray(n * INBOX.piece, (n + 1) * INBOX.piece)).buffer);
+    db.sql.exec(`INSERT INTO inbox_came (at) VALUES (?)`, now);
+  });
+}
+
+export type Drop = { id: string; at: number; size: number };
+
+/** What is waiting, the oldest first. */
+export function listDrops(db: Db, now: number): Drop[] {
+  inboxTables(db);
+  expireDrops(db, now);
+  return db.sql.exec(`SELECT id, at, size FROM inbox ORDER BY at, id`).toArray()
+    .filter((row) => typeof row.id === "string" && typeof row.at === "number" && typeof row.size === "number")
+    .map((row) => ({ id: row.id as string, at: row.at as number, size: row.size as number }));
+}
+
+/** A waiting file, sealed, as it was kept; null when there is none. */
+export function getDrop(db: Db, id: unknown): Uint8Array | null {
+  if (!isId(id)) return null;
+  inboxTables(db);
+  const row = db.sql.exec(`SELECT pieces FROM inbox WHERE id = ?`, id).toArray()[0];
+  if (!row || typeof row.pieces !== "number") return null;
+  const pieces = db.sql.exec(`SELECT bytes FROM inbox_pieces WHERE drop_id = ? ORDER BY n`, id).toArray().map((p) => p.bytes);
+  if (pieces.length !== row.pieces || !pieces.every((p): p is ArrayBuffer => p instanceof ArrayBuffer)) return null;
+  const out = new Uint8Array(pieces.reduce((n, p) => n + p.byteLength, 0));
+  let at = 0;
+  for (const piece of pieces) out.set(new Uint8Array(piece), (at += piece.byteLength) - piece.byteLength);
+  return out;
+}
+
+/** Deletes waiting files by id; how many went. */
+export function deleteDrops(db: Db, ids: readonly unknown[]): number {
+  inboxTables(db);
+  let gone = 0;
+  db.atomically(() => {
+    for (const id of ids) {
+      if (!isId(id) || !db.sql.exec(`SELECT 1 AS there FROM inbox WHERE id = ?`, id).toArray().length) continue;
+      db.sql.exec(`DELETE FROM inbox WHERE id = ?`, id);
+      db.sql.exec(`DELETE FROM inbox_pieces WHERE drop_id = ?`, id);
+      gone++;
+    }
+  });
+  return gone;
+}
+
+/** Files older than `INBOX.keepDays` go. */
+export function expireDrops(db: Db, now: number): void {
+  inboxTables(db);
+  const old = db.sql.exec(`SELECT id FROM inbox WHERE at <= ?`, now - INBOX.keepDays * DAY).toArray().map((row) => row.id);
+  if (old.length) deleteDrops(db, old);
+}
+
+/** When the oldest waiting file is to go, or null when nothing waits. */
+export function nextExpiry(db: Db): number | null {
+  inboxTables(db);
+  const at = db.sql.exec(`SELECT MIN(at) AS at FROM inbox`).toArray()[0]?.at;
+  return typeof at === "number" ? at + INBOX.keepDays * DAY : null;
+}
+
+/** Everything of the inbox goes (the vault erased). The hash it had, for the registry to forget. */
+export const forgetInbox = (db: Db): string | null => stopInbox(db);
+
+function forgetDrops(db: Db): void {
+  db.sql.exec(`DELETE FROM inbox`);
+  db.sql.exec(`DELETE FROM inbox_pieces`);
+}
+
+const same = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+const copy = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(bytes);

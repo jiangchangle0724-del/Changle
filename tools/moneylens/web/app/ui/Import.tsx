@@ -26,6 +26,8 @@ import { getLang, t, type Key } from "../i18n";
 import { Head, kindText, moneyText, Note, StepBar, Title, useLang } from "./common";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
+import { InboxPanel } from "./Inbox";
+import { deleteDrops } from "../../../src/app/inbox";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
 const CURRENCIES = ["CAD", "USD"] as const;
@@ -92,6 +94,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const [step, setStep] = useState<Step>({ at: "file" });
   const alive = useRef(true);
   const pdfSource = useRef<readonly PdfPage[] | null>(null);
+  // (the inbox's statement being imported, if it came from there: deleted on the server once saved; Inbox.tsx)
+  const fromDrop = useRef<string | null>(null);
   const ends = useRef({ locked, gone, signedOut });
   ends.current = { locked, gone, signedOut };
 
@@ -273,6 +277,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     const saved = save(store, now.shown, { account: "held" in target ? target.held.id : { name: target.fresh.name, kind: target.fresh.kind }, alsoNew: now.alsoNew, ...(now.layout ? { layout: now.layout } : {}) });
     if (!saved.ok && saved.why === "changed-account") return show(suggest(now.statement, now.layout), now.statement, now.layout, now.text, saved.why);
     if (!saved.ok) return setStep({ ...now, why: saved.why });
+    // (a statement from the inbox, saved: it waits on the server no more; a delete that fails leaves it to its 30 days)
+    if (fromDrop.current) void deleteDrops(ask, [fromDrop.current]);
+    fromDrop.current = null;
     const counted = { added: saved.added, skipped: saved.skipped };
     // This device's copy may refuse to be written (a full disk, a browser that refuses). Since a copy is on record before
     // it leaves (sync.ts), nothing is sent then either, and the lines are only in this page's memory: the screen says
@@ -326,9 +333,15 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               </p>
             )}
             <FilePicker again={step.why !== undefined} chosen={(file) => {
+              fromDrop.current = null;
               setStep({ at: "reading", pdf: false });
               void choose(file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
             }} />
+            {step.at === "file" && !isDemo() && <InboxPanel ask={ask} store={store} open={(file, drop) => {
+              fromDrop.current = drop;
+              setStep({ at: "reading", pdf: true });
+              void choose(file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
+            }} />}
             </>
           )}
           {isDemo() && step.at === "file" && <button type="button" class="btn btn-quiet btn-block" onClick={() => {

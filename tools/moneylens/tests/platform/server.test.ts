@@ -30,6 +30,7 @@ import { isAccount } from "../../src/server/request";
 import { MAIN, ORIGIN, plainJson, start as startServer, type Server } from "./run";
 import { CONSENT_ITEMS, CURRENT, HASHES } from "../../src/core/consent";
 import { SPENDING, RESEARCH_HASH, RESEARCH_VERSION, monthAt, shiftMonth, researchCsv, type ResearchReport } from "../../src/server/research-schema";
+import { inboxHash, newInboxToken, openDrop } from "../../src/core/inbox-seal";
 
 // Parallel worktrees can run these checks on separate ports. CI keeps the existing defaults.
 const start: typeof startServer = (port, ...args) => startServer(port + Number(process.env.MONEYLENS_TEST_PORT_OFFSET ?? 0), ...args);
@@ -1087,4 +1088,69 @@ test("C58 on the platform: separate consent, twenty contributors, private owner 
     assert.equal((await call("owner/research",new Map(),{dimensions:[],months:3})).status,401);
     assert.equal((await call("owner/research",owner.jar,{dimensions:["age","work","home"],months:3})).status,400);
   } finally {await run.stop();rmSync(run.kept,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
+});
+
+test("the inbox on the platform: a secret lets a PDF in, sealed at once; only its owner's open vault lists, fetches and deletes it (assessment 1.33)", async () => {
+  const run = await start(8841, { GATE: "list", ALLOWED_ACCOUNTS: `${A},${B}`, QUOTA_ACTS_PER_DAY: "50" });
+  try {
+    const owner = await signInAs(run, A), other = await signInAs(run, B);
+    const vault = newId();
+    assert.equal((await beginVault(run, owner.jar, vault)).status, 200);
+    assert.equal((await unlockAs(run, owner.jar, vault)).status, 200);
+    const call = (action: string, jar: Jar, body: unknown = {}) => send(run, `/api/${action}`, JSON.stringify(body), jar);
+    const keys = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const pub = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer);
+    const token = newInboxToken();
+    assert.deepEqual(await said(await call("inbox/start", owner.jar, { key: "short", hash: await inboxHash(token) })), [400, "bad-request"]);
+    assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })).status, 200);
+    // (from a phone's share sheet: no cookie, no Origin; the secret is what lets a PDF in)
+    const pdf = new TextEncoder().encode(`%PDF-1.4\n${MARKER}\n%%EOF\n`);
+    const post = (headers: Record<string, string>, body: Uint8Array = pdf) => send(run, "/inbox", body, new Map(), { origin: null, headers: { "Content-Type": "application/pdf", ...headers } });
+    assert.deepEqual(await said(await post({})), [401, "no-inbox"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${newInboxToken()}` })), [401, "no-inbox"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}`, "Content-Type": "text/html" })), [415, "content-type"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` }, new TextEncoder().encode("<html>not a pdf</html>"))), [415, "not-pdf"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` }, new Uint8Array(4 * 1024 * 1024 + 1).fill(37))), [413, "too-big"]);
+    assert.equal((await send(run, "/inbox", null, new Map(), { method: "GET", origin: null })).status, 405);
+    assert.equal((await post({ Authorization: `Bearer ${token}`, "X-Name": encodeURIComponent("invented 账单.pdf") })).status, 201);
+    // the owner's open vault lists it; another person's session, and no session, get nothing of it
+    const listed = (await (await call("inbox", owner.jar)).json()) as { on: boolean; drops: { id: string; size: number }[] };
+    assert.equal(listed.on, true);
+    assert.deepEqual(listed.drops.map((d) => d.size), [pdf.length]);
+    const id = listed.drops[0]!.id;
+    assert.deepEqual(await said(await call("inbox", other.jar)), [423, "locked"]);
+    assert.deepEqual(await said(await call("inbox/get", other.jar, { id })), [423, "locked"]);
+    assert.deepEqual(await said(await call("inbox", new Map())), [401, "signed-out"]);
+    const got = await call("inbox/get", owner.jar, { id });
+    assert.equal(got.headers.get("Content-Type"), "application/octet-stream");
+    const sealed = new Uint8Array(await got.arrayBuffer());
+    assert.equal(Buffer.from(sealed).indexOf(Buffer.from(MARKER)), -1, "sealed on the way out too");
+    const opened = await openDrop(keys.privateKey, pub, id, sealed);
+    assert.deepEqual([opened?.head.via, opened?.head.name], ["shortcut", "invented 账单.pdf"]);
+    assert.deepEqual([...opened!.file], [...pdf]);
+    // nothing of the file is kept in the clear (T-6)
+    const files: string[] = [];
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else files.push(path);
+      }
+    };
+    walk(join(run.kept, "state"));
+    for (const file of files) assert.equal(readFileSync(file).indexOf(Buffer.from(MARKER, "utf8")), -1, `${file} holds the statement`);
+    // deleted, then the inbox turned off: the secret lets nothing in
+    assert.deepEqual(((await (await call("inbox/delete", owner.jar, { ids: [id] })).json()) as { deleted: number }).deleted, 1);
+    assert.equal((await post({ Authorization: `Bearer ${token}` })).status, 201);
+    assert.equal((await call("inbox/stop", owner.jar)).status, 200);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` })), [401, "no-inbox"]);
+    assert.deepEqual(((await (await call("inbox", owner.jar)).json()) as { on: boolean; drops: unknown[] }), { ok: true, on: false, drops: [], limits: { fileBytes: 4 * 1024 * 1024, waiting: 30, keepDays: 30 } });
+    // on again, then the vault erased: its secret lets nothing in any more
+    assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })).status, 200);
+    assert.equal((await call("vault/erase", owner.jar, { vault })).status, 200);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` })), [401, "no-inbox"]);
+  } finally {
+    await run.stop();
+    rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
 });
