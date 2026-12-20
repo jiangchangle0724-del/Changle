@@ -24,7 +24,7 @@ import { sfx } from "../sound";
 import { serverNow } from "../store";
 import { reducedMotion } from "../motion";
 import { keepIn, mapCam, type MapHand } from "./mapView";
-import { BEAT, noteStamp, type RidePlan } from "./ridePlan";
+import { BEAT, noteStamp, stride, type RidePlan } from "./ridePlan";
 import { stage } from "./stage3d";
 import { DoublesCall, doublesKind } from "./Doubles";
 
@@ -602,9 +602,11 @@ export function Ride({
         diceGo = cam === "fp" || (cam === "tv" && plan.legs[0].steps) ? ease(clamp((t - T.dice) / Math.max(1, T.walk - T.dice), 0, 1)) : 0;
       }
 
-      // Where the token is: `pos` eased space by space, `lin` even (for the camera to follow).
+      // Where the token is: `pos` eased space by space, `lin` even (for the camera to follow), and
+      // `foot` where a traveler on foot is, the 3D board's: one stride for the whole walk (ridePlan.ts).
       let pos = plan.legs[0].from;
       let lin = pos;
+      let foot: number | null = null;
       let hop = 0;
       let squash = 0;
       let quiet = 0;
@@ -647,6 +649,7 @@ export function Ride({
         }
         lin = leg.from + leg.dir * k;
         pos = reduced ? leg.from + leg.dir * i : leg.from + leg.dir * (i + ease(k - i));
+        if (!reduced) foot = leg.from + leg.dir * stride(k, leg.steps);
         hop = reduced ? 0 : Math.sin(Math.PI * (k - i));
         break;
       }
@@ -754,7 +757,11 @@ export function Ride({
 
       // The token, standing upright where its space is on screen.
       const [bx, by] = xy(angleOf(pos), TOKEN_R);
-      stage.ride = { seat: plan.seat, x: bx, y: by };
+      if (foot === null || (plan.jail && t >= T.ready)) stage.ride = { seat: plan.seat, x: bx, y: by };
+      else {
+        const [fx, fy] = xy(angleOf(foot), TOKEN_R);
+        stage.ride = { seat: plan.seat, x: fx, y: fy };
+      }
       const pt = project(bx, by, c, size);
       const sc = pt.s * scale;
       // The dice's box. Drawn dice: in the middle, then to the corner on the way in. Real dice (the 3D
@@ -826,6 +833,13 @@ export function Ride({
         finish(r);
       }
     };
+    // (the 3D board's traveler is the ride's from this moment. The board already has the token on the
+    // space it's going to, and the 3D layer's next frame comes before the ride's first: without this
+    // the traveler set off straight across the board for a frame, and was pulled back)
+    if (!stage.ride || stage.ride.seat !== plan.seat) {
+      const [sx, sy] = xy(angleOf(plan.legs[0].from), TOKEN_R);
+      stage.ride = { seat: plan.seat, x: sx, y: sy };
+    }
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
