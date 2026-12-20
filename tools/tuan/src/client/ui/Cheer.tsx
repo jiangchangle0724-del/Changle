@@ -2,8 +2,7 @@
 // order drawn big, a burst of paper from it, and the one thing worth doing next: telling the group
 // chats, with the shop's poster (ShopPoster.tsx). On a phone that saw the shop waiting for it (its
 // home, before any order: the phone it was set up on), once, while it's new (a week); the first
-// order's notification opens the home, so it's seen there. Those who run the shop see it; its
-// helpers don't (their home has no first order, src/server/store.ts), nor the site's owner.
+// order's notification opens the home, so it's seen there. It goes with the shop's page permission.
 import { useEffect, useRef } from "preact/hooks";
 import type { MyShop } from "../../api";
 import { t } from "../i18n";
@@ -20,7 +19,7 @@ const seenKey = (slug: string) => `tuan.cheered.${slug}`;
  */
 export function cheerDue(shop: MyShop, now: number): boolean {
   // (a script's browser, ours among them, has nothing to cheer: AGENTS.md, "Checking the live site")
-  if (navigator.webdriver || shop.role !== "full" || shop.status !== "live") return false;
+  if (navigator.webdriver || !shop.rights.includes("page") || shop.status !== "live") return false;
   try {
     const was = localStorage.getItem(seenKey(shop.slug));
     if (shop.firstAt === null) {

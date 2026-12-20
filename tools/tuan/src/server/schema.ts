@@ -45,6 +45,26 @@ import m0042 from "../../migrations/0042_helpers.sql";
 import m0043 from "../../migrations/0043_here.sql";
 import m0044 from "../../migrations/0044_first.sql";
 import m0045 from "../../migrations/0045_source.sql";
+import m0046 from "../../migrations/0046_rights.sql";
+import m0047 from "../../migrations/0047_shop_facts.sql";
+import m0048 from "../../migrations/0048_weight_unit.sql";
+import m0049 from "../../migrations/0049_events.sql";
+import m0050 from "../../migrations/0050_demo.sql";
+import m0051 from "../../migrations/0051_ai_uses.sql";
+import m0052 from "../../migrations/0052_search_terms.sql";
+import m0053 from "../../migrations/0053_arrival_pushes.sql";
+import m0054 from "../../migrations/0054_search_words.sql";
+import m0055 from "../../migrations/0055_order_key.sql";
+import m0056 from "../../migrations/0056_issue_photos_promo.sql";
+import m0057 from "../../migrations/0057_event_order.sql";
+import m0058 from "../../migrations/0058_receipts.sql";
+import m0059 from "../../migrations/0059_offer_revision.sql";
+import m0060 from "../../migrations/0060_order_agreement.sql";
+import m0061 from "../../migrations/0061_pickup_area.sql";
+import m0062 from "../../migrations/0062_merchant_retries.sql";
+import m0064 from "../../migrations/0064_item_pack.sql";
+import m0065 from "../../migrations/0065_ai_bulk_interest.sql";
+import m0066 from "../../migrations/0066_set_meals.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -93,6 +113,26 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0043_here", m0043],
   ["0044_first", m0044],
   ["0045_source", m0045],
+  ["0046_rights", m0046],
+  ["0047_shop_facts", m0047],
+  ["0048_weight_unit", m0048],
+  ["0049_events", m0049],
+  ["0050_demo", m0050],
+  ["0051_ai_uses", m0051],
+  ["0052_search_terms", m0052],
+  ["0053_arrival_pushes", m0053],
+  ["0054_search_words", m0054],
+  ["0055_order_key", m0055],
+  ["0056_issue_photos_promo", m0056],
+  ["0057_event_order", m0057],
+  ["0058_receipts", m0058],
+  ["0059_offer_revision", m0059],
+  ["0060_order_agreement", m0060],
+  ["0061_pickup_area", m0061],
+  ["0062_merchant_retries", m0062],
+  ["0064_item_pack", m0064],
+  ["0065_ai_bulk_interest", m0065],
+  ["0066_set_meals", m0066],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";". (No ";" inside a string or a comment in these files.) */

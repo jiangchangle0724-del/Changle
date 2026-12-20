@@ -5,6 +5,7 @@
  *   /tools, /wish     the other home tabs   /g/<slug>/play     the game, on one phone (?c=: a link
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
  *                     (currency, clock, price)
+ *   /games/<id>       games for an occasion
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
@@ -12,6 +13,8 @@
  *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱;
  *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
+ *   /nye              New Year's Eve on a phone               /nye/tv            midnight on the big screen
+ *   /cny              Lunar New Year games                   /cny/tv            the dinner countdown
  *   /split, /split/<id>   两清: the ledgers on this phone, and one of them (its card is on the Tools tab)
  *   /member           membership: what members get, the prices, your free uses left (docs/membership.md)
  *   /settings, /login open that sheet over home (the address then goes back to /)
@@ -29,10 +32,21 @@ import type { HomeTab } from "./home/Home";
 import type { Lang } from "./i18n";
 import { TOOLS, isToolId, type ToolId } from "./tools/ids";
 
+// The router needs only these names. Intros, search copy and game lists load with CollectionPage.
+export const COLLECTION_TITLES = {
+  nianhui: { zh: "年会和团建游戏", en: "Office party games" },
+  family: { zh: "全家一起玩", en: "Games for the whole family" },
+  drinking: { zh: "酒桌游戏", en: "Drinking games" },
+  icebreaker: { zh: "破冰游戏", en: "Icebreakers" },
+};
+export type CollectionId = keyof typeof COLLECTION_TITLES;
+const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
+
 export type Route =
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login" }
   | { kind: "game"; id: GameId; c?: string }
   | { kind: "tool"; id: ToolId }
+  | { kind: "collection"; id: CollectionId }
   /** 心里有数 · MoneyLens's page here (tools/Finance.tsx). `handoff`: the nonce money.changle.ca sent the browser with, to get a code for. */
   | { kind: "finance"; handoff?: string }
   | { kind: "room"; code: string }
@@ -47,6 +61,7 @@ export type Route =
   | { kind: "chat"; id: string }
   | { kind: "tv"; code?: string; game?: GameId }
   | { kind: "djtest" }
+  | { kind: "nye" | "cny"; tv?: boolean }
   | { kind: "split"; id?: string }
   | { kind: "dev"; search: string };
 
@@ -67,7 +82,21 @@ export function gameFrom(s: string): GameId | undefined {
 }
 
 // development only: /dev/show (the Punchline show with made-up data). Undefined under tests.
-const DEV = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+const DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV;
+// Take the local preview time before current() canonicalises the URL. Keep ticking from there.
+export const nyeNow = DEV ? previewClock() : () => new Date();
+function previewClock() {
+  const start = Date.parse(new URLSearchParams(location.search).get("now") ?? "");
+  const offset = Number.isFinite(start) ? start - Date.now() : 0;
+  return () => new Date(Date.now() + offset);
+}
+
+// The Lunar New Year invitation stays up through Lantern Festival. Keep the game list off home.
+export function homeSeason(now: Date) {
+  const date = (now.getMonth() + 1) * 100 + now.getDate();
+  if (date >= 1220 || date === 101) return "nye";
+  if (now.getFullYear() === 2027 && date >= 120 && date <= 220) return "cny";
+}
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
 
@@ -75,6 +104,7 @@ export function parse(pathname: string, search = ""): Route {
   const p = pathname.replace(/\/+$/, "") || "/";
   let m: RegExpExecArray | null;
   if (p === "/") return { kind: "home", tab: "party" };
+  if ((m = /^\/(nye|cny)(\/tv)?$/.exec(p))) return { kind: m[1] as "nye" | "cny", tv: !!m[2] };
   if (p === "/tools" || p === "/wish") return { kind: "home", tab: p.slice(1) as HomeTab };
   if (p === "/tools/finance") {
     const h = new URLSearchParams(search).get("handoff");
@@ -82,6 +112,7 @@ export function parse(pathname: string, search = ""): Route {
     return h && /^[A-Za-z0-9_-]{20,64}$/.test(h) ? { kind: "finance", handoff: h } : { kind: "finance" };
   }
   if ((m = /^\/tools\/([a-z]+)$/.exec(p)) && isToolId(m[1])) return { kind: "tool", id: m[1] };
+  if ((m = /^\/games\/([a-z]+)$/.exec(p)) && isCollectionId(m[1])) return { kind: "collection", id: m[1] };
   if (p === "/settings") return { kind: "home", tab: "party", open: "settings" };
   if (p === "/login") return { kind: "home", tab: "party", open: "login" };
   if ((m = /^\/g\/([A-Za-z0-9-]+)(\/play)?$/.exec(p))) {
@@ -137,6 +168,8 @@ export function pathOf(r: Route): string {
       return `/tools/${r.id}`;
     case "finance":
       return `/tools/finance${r.handoff ? `?handoff=${r.handoff}` : ""}`;
+    case "collection":
+      return `/games/${r.id}`;
     case "room":
       return `/t/${r.code}`;
     case "me":
@@ -160,6 +193,9 @@ export function pathOf(r: Route): string {
       return `/tv${r.code ? `/${r.code}` : ""}${r.game ? `?g=${GAME_BY_ID[r.game].slug}` : ""}`;
     case "djtest":
       return "/dj/test";
+    case "nye":
+    case "cny":
+      return "/" + r.kind + (r.tv ? "/tv" : "");
     case "split":
       return r.id ? `/split/${r.id}` : "/split";
     case "dev":
@@ -210,6 +246,8 @@ export function titleOf(r: Route, lang: Lang): string {
       return gameTitle(r.id);
     case "tool":
       return named(TOOLS[r.id].zh, TOOLS[r.id].en);
+    case "collection":
+      return named(COLLECTION_TITLES[r.id].zh, COLLECTION_TITLES[r.id].en);
     case "finance":
       return named("心里有数", "MoneyLens");
     case "room":
@@ -218,6 +256,10 @@ export function titleOf(r: Route, lang: Lang): string {
       return r.game === "dj" ? named("打碟", "DJ Booth") : named("大屏幕", "Big screen");
     case "djtest":
       return named("打碟试音", "DJ Booth sound check");
+    case "cny":
+      return named("年夜饭游戏包", "Lunar New Year games");
+    case "nye":
+      return named("跨年夜", "New Year's Eve");
     case "split":
       return named("两清", "All Square");
     case "me":

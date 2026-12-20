@@ -1,14 +1,15 @@
-import { tidy } from "./text";
+import { fold, tidy } from "./text";
 
 // Display only. Never use this name for matching, rules, exports or stored records.
 const PREFIX = /^(?:(?:SQ|TST|PAYPAL|PP|IC|SP|DD|CKO|ZTL|IN|FS)\s*\*\s*|DD\s*\/\s*)/i;
-const PLACES = [
-  "BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU", "CA", "CAN", "CANADA",
+const PROVINCES = ["BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU"];
+const CITIES = [
   "Vancouver", "North Vancouver", "West Vancouver", "Burnaby", "Richmond", "Surrey", "Coquitlam", "Port Coquitlam",
   "Port Moody", "New Westminster", "Delta", "Langley", "Abbotsford", "Maple Ridge", "Pitt Meadows", "White Rock",
   "Chilliwack", "Mission", "Squamish", "Whistler", "Victoria", "Nanaimo", "Kelowna", "Kamloops", "Toronto",
   "Calgary", "Edmonton", "Montreal", "Ottawa",
-].sort((a, b) => b.length - a.length);
+].map(fold);
+const PLACES = [...PROVINCES, "CA", "CAN", "CANADA", ...CITIES].sort((a, b) => b.length - a.length);
 const PLACE = new RegExp(`^(.+?)\\s+(?:${PLACES.join("|")})$`, "i");
 const KEPT = new Set("BC CA US USA TD RBC BMO CIBC HSBC IGA KFC ATM PC TV UBC SFU BCAA ICBC CRA GST HST PST YVR IKEA".split(" "));
 const SMALL = new Set(["OF", "THE", "AND", "DE", "LA"]);
@@ -26,7 +27,20 @@ function titleWord(word: string, index: number): string {
     .replace(/^Mc\p{L}/u, (start) => "Mc" + start.slice(2).toUpperCase())).join("-");
 }
 
-/** A short, readable fallback title, with the bank's wording still shown separately. */
+/** Does the bank just repeat the displayed name? Keep references, payment prefixes and unknown tails visible. */
+export function repeatsName(wording: string, name: string): boolean {
+  const title = fold(name);
+  const words = fold(wording.normalize("NFKC").replace(/#\s*\d+(?![\p{L}\p{N}])/gu, " "));
+  if (!title) return false;
+  if (words === title) return true;
+  if (!words.startsWith(title + " ")) return false;
+  const tail = words.slice(title.length + 1).replace(/ (?:CAN|CANADA)$/, "");
+  if (PROVINCES.includes(tail) || CITIES.includes(tail)) return true;
+  // Some statements run the province straight into the city. Never guess that e.g. REFUND BC is a place.
+  return PROVINCES.includes(tail.slice(-2)) && CITIES.includes(tail.slice(0, -2).trimEnd());
+}
+
+/** A short, readable fallback title. */
 export function tidyName(wording: string): string {
   const original = tidy(wording);
   let name = original.replace(PREFIX, "")

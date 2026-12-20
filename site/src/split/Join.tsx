@@ -7,6 +7,7 @@
 import { Check, ChevronRight, Copy, Share2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
+import { track } from "../lib/track";
 import { savedName } from "../online/config";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
@@ -36,6 +37,8 @@ type InviteProps = {
   /** nothing has answered lately (so the new key is waiting for a signal) */
   away?: boolean;
   onRekey?: () => void;
+  /** the invitation really went out (copied, or shared and not cancelled): a new ledger's checklist ticks it */
+  onSent?: () => void;
 };
 
 /**
@@ -44,7 +47,7 @@ type InviteProps = {
  * asked about first (it shuts out everyone who came in by the old one until they have the new),
  * then the sheet waits for the server, and shows the new code and link, ready to send.
  */
-export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, change, changing, away, onRekey }: InviteProps) {
+export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, change, changing, away, onRekey, onSent }: InviteProps) {
   const link = inviteLink(window.location.origin, ledger.id, inviteKey);
   /** the ledger's key when the owner said yes to changing it, on this sheet: once the key is another one, it is done */
   const [was, setWas] = useState<string | null>(null);
@@ -58,7 +61,7 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
   const asking = !!change && was === null;
   const changed = was !== null && !changing && inviteKey !== was;
   // (drawn when the sheet is first wanted, not with every ledger page)
-  const qr = useMemo(() => (open && ready ? qrPath(link) : null), [open, ready, link]);
+  const qr = useMemo(() => (open && ready ? qrPath(inviteLink(window.location.origin, ledger.id, inviteKey, "qr")) : null), [open, ready, ledger.id, inviteKey]);
   // "copied" is said on the button itself: a toast would sit behind the open sheet
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
   useEffect(() => {
@@ -68,10 +71,19 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
   }, [copied]);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
-  const copy = async () => setCopied((await copyText(inviteText(ledger.name, link, lang))) ? "done" : "failed");
+  const copy = async () => {
+    const done = await copyText(inviteText(ledger.name, link, lang));
+    if (done) {
+      track("share", "split");
+      onSent?.();
+    }
+    setCopied(done ? "done" : "failed");
+  };
   const share = async () => {
     try {
       await navigator.share({ title: ledger.name, text: say(lang, "inviteLine", { name: ledger.name }), url: link });
+      track("share", "split");
+      onSent?.();
     } catch {
       // the share sheet was closed
     }
@@ -86,20 +98,24 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
       category="tool"
       title={say(lang, asking || changing ? "rekey" : "inviteTitle")}
       footer={
-        !ready || asking || changing ? undefined : canShare ? (
-          // a phone's own share sheet reaches the chat app in one step; copying is the other way
-          <div className="split-pair">
-            <Button tone="quiet" icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
-              {copyWord("copyLink")}
-            </Button>
-            <Button icon={Share2} onClick={() => void share()}>
-              {say(lang, "sendInvite")}
-            </Button>
-          </div>
-        ) : (
-          <Button size="lg" block icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
-            {copyWord("copyInvite")}
-          </Button>
+        ready && !asking && !changing && (
+          <>
+            <p className="split-invite-who">{say(lang, "inviteWho")}</p>
+            {canShare ? (
+              <div className="split-pair">
+                <Button tone="quiet" icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
+                  {copyWord("copyLink")}
+                </Button>
+                <Button icon={Share2} onClick={() => void share()}>
+                  {say(lang, "sendInvite")}
+                </Button>
+              </div>
+            ) : (
+              <Button size="lg" block icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
+                {copyWord("copyInvite")}
+              </Button>
+            )}
+          </>
         )
       }
     >
@@ -145,14 +161,11 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
                 <p>
                   <Sentences text={say(lang, "inviteHow")} lang={lang} />
                 </p>
-                {/* just changed: said in the place of the fine line, which the owner has read before */}
-                {changed ? (
+                {changed && (
                   <p className="split-invite-done" role="status">
                     <Check aria-hidden="true" />
                     {say(lang, "rekeyDone")}
                   </p>
-                ) : (
-                  <p className="split-invite-who">{say(lang, "inviteWho")}</p>
                 )}
                 {/* said aloud once; the button keeps a name of its own */}
                 <span className="ui-visually-hidden" role="status">

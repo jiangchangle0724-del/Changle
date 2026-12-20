@@ -3,10 +3,10 @@
 // (`ApplyAsk`). The asking is a page of its own (/tuan/my/apply, `ApplyPage`), a step at a time, the
 // way delivery apps take a new shop in (Steve 2026-12-02: the one long form was "过于繁琐太多文字"):
 // what it sells (one tap, and on), its name and link (the card buyers will see, drawn as it's typed),
-// how buyers reach it and pay (all of it can wait), and last a word for the site's owner with the
-// declaration. A bar along the top says how far along it is. What's typed is kept on this phone until
-// it's sent, the step with it, so a phone call loses nothing; it can be filled in signed out, signing
-// in coming last, where it's sent. Once sent, where it stands shows in the shop's panel on the
+// optionally how buyers reach it and pay, and last a word for the site's owner with the
+// declaration. A bar along the top says how far along it is. The signed-in account can resume
+// the shop details and step, but contact and payment details stay in the open form only.
+// Once sent, where it stands shows in the shop's panel on the
 // merchant's home (`Asked`): sent, being looked at, open; or what to change; or no.
 // The shop is made at once and waits for the site's owner: no page, its group buys hidden from
 // buyers, no orders; its merchant can get a first group buy ready meanwhile.
@@ -16,52 +16,52 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Application, MyHome } from "../../api";
 import { BASE } from "../../base";
 import { DECLARATION } from "../../engine/apply";
+import { readLook, type ShopLook } from "../../engine/look";
+import { readEmail } from "../../engine/shop";
+import { suggestSlug } from "../../engine/slug";
 import { SLUG_RE } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { ApiFail, applyForShop, dropApply, getMy, saveApply, savedApply, session } from "../api";
+import { ApiFail, applyForShop, applyKey, clearApplyDrafts, dropApply, getMy, saveApply, savedApply } from "../api";
+import { useMerchant } from "./My";
 import { t, type Key } from "../i18n";
-import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, Skeleton, Toast, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { IconLink } from "./icons-my";
 import { SignInForm } from "./SignIn";
+import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, PublicTag, type Facts } from "./ShopFacts";
 
-interface Typed {
+interface Typed extends Facts {
   name: string;
   /** "" until one is chosen */
   kind: ShopKind | "";
   slug: string;
   about: string;
   contact: string;
-  pay: string;
-  permit: string;
+  reach: Pick<ShopLook, "wechat" | "phone" | "email">;
   note: string;
 }
-type Step = 1 | 2 | 3 | 4;
-const STEPS = 4;
-const EMPTY: Typed = { name: "", kind: "", slug: "", about: "", contact: "", pay: "", permit: "", note: "" };
+type Step = 1 | 2 | 3;
+const STEPS = 3;
+type Draft = Partial<Typed> & { step?: number; editedSlug?: boolean; reachOpen?: boolean };
+const EMPTY: Typed = { name: "", kind: "", slug: "", about: "", contact: "", reach: { wechat: "", phone: "", email: "" }, ...factsOf(), note: "" };
 // (the rest of what the shop says, its line and its looks, goes back as it was)
 const typedOf = (application: Application): Typed => {
-  const { slug, ...words } = application.shop;
-  return { ...words, slug, note: application.note };
+  const { look, ...words } = application.shop;
+  const { wechat, phone, email } = look;
+  return { ...words, ...factsOf(application.shop), reach: { wechat, phone, email }, note: application.note };
 };
 /** What a shop's link may be, from what was typed: lower case, no spaces. */
 const slugOf = (typed: string): string => typed.trim().toLowerCase().replace(/\s+/g, "-");
-/** A link from a name in Latin letters ("Lumi Beads" → lumi-beads); nothing from a name in Chinese. */
-const slugFrom = (name: string): string =>
-  name
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+/, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
+const suggestion = (name: string, kind: Typed["kind"]) => kind && name.trim() ? suggestSlug(name, kind) : "";
 const linkOf = (slug: string): string => `changle.ca/tuan/s/${slug}`;
 /** The first step not yet done: what it sells, then its name and link. */
-const gapOf = (typed: Typed): Step => (!typed.kind ? 1 : !typed.name.trim() || !SLUG_RE.test(slugOf(typed.slug)) ? 2 : 4);
+const gapOf = (typed: Typed): Step => (!typed.kind ? 1 : !typed.name.trim() || !SLUG_RE.test(slugOf(typed.slug)) ? 2 : 3);
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Out of the asking: back where they came from (or the merchant's home, opened straight). */
 const leave = () => (history.length > 1 ? history.back() : location.assign(`${BASE}/my`));
+
+/** As in runsOrAsked, helping at another shop does not count as running it. */
+export const mayApply = (home: MyHome) => !home.me.owner && home.shops.every((shop) => shop.role !== "full" && !shop.application);
 
 /** On the merchant's home, for an account that runs no shop: what opening one is, and the way in. */
 export function ApplyIntro() {
@@ -189,27 +189,36 @@ export function Asked({ application, email }: { application: Application; email:
 
 type Who = { state: "loading" } | { state: "out"; stale: boolean } | { state: "in"; home: MyHome } | { state: "trouble" };
 
-/** /tuan/my/apply: the asking, a step at a time; or, for an account that has asked or has a shop, what to do instead. */
+/**
+ * /tuan/my/apply: signed in first (Steve, 2026-12-13: an account, and its profile, before the
+ * asking; an address with no account signs up right there, SignIn.tsx), then the asking, a step at
+ * a time; or, for an account that has asked or has a shop, what to do instead.
+ */
 export function ApplyPage() {
   useLang();
   useTitle(t("applyTitle"));
-  const [who, setWho] = useState<Who>(() => (session() ? { state: "loading" } : { state: "out", stale: false }));
-  async function load() {
-    if (!session()) return setWho({ state: "out", stale: false });
-    try {
-      setWho({ state: "in", home: await getMy() });
-    } catch (e) {
-      setWho(e instanceof ApiFail && e.code === "signin" ? { state: "out", stale: true } : { state: "trouble" });
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, []);
+  const { page, trouble, load, setPage } = useMerchant("/my", getMy);
+  // Only carry the non-sensitive draft across an in-page sign-in, and only
+  // after the server has confirmed the same account on the new session.
+  const [resume, setResume] = useState<{ email: string; draft: Draft }>();
+  const who: Who = trouble === "signin" || trouble === "stale" ? { state: "out", stale: trouble === "stale" }
+    : trouble ? { state: "trouble" } : page ? { state: "in", home: page } : { state: "loading" };
 
-  if (who.state === "loading")
+  const email = who.state === "in" ? who.home.me.email : null;
+  const [draft, setDraft] = useState<{ email: string; key: string }>();
+  useEffect(() => {
+    if (who.state === "out") clearApplyDrafts();
+    if (!email) return;
+    if (resume && resume.email !== email) setResume(undefined);
+    let active = true;
+    void applyKey(email).then(key => active && setDraft({ email, key }));
+    return () => { active = false; };
+  }, [email, who.state]);
+
+  if (who.state === "loading" || (email && draft?.email !== email))
     return (
       <Frame>
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       </Frame>
     );
   if (who.state === "trouble")
@@ -238,10 +247,31 @@ export function ApplyPage() {
           </div>
         </Frame>
       );
-    if (asked) return <Flow key="change" start={asked} again={asked.state === "returned"} email={home.me.email} signedIn stale={false} onIn={load} />;
-    if (home.shops.length > 0) return <Elsewhere words="applyHave" />;
+    const flow = {
+      email: home.me.email,
+      resume: resume?.email === home.me.email ? resume.draft : undefined,
+      onIn: (draft: Draft) => {
+        clearApplyDrafts();
+        setResume({ email: home.me.email, draft });
+        setDraft(undefined);
+        setPage(null);
+        void load();
+      },
+    };
+    if (asked) return <Flow key={home.me.email} start={asked} again={asked.state === "returned"} {...flow} />;
+    if (!mayApply(home)) return <Elsewhere words="applyHave" />;
+    return <Flow key={home.me.email} draftKey={draft?.key ?? ""} {...flow} />;
   }
-  return <Flow key="new" email={who.state === "in" ? who.home.me.email : null} signedIn={who.state === "in"} stale={who.state === "out" && who.stale} onIn={load} />;
+  return (
+    <Frame>
+      <div class="apply-step">
+        <h1 class="apply-title">{t("applySignInFirst")}</h1>
+        <p class="apply-line">{t("applySignInFirstLine")}</p>
+        {who.stale && <p class="problem">{t("signInStale")}</p>}
+        <SignInForm onIn={() => void load()} />
+      </div>
+    </Frame>
+  );
 }
 
 /** The page around a step: back, how far along, the language. */
@@ -254,7 +284,7 @@ function Frame({ step, onBack = leave, children }: { step?: Step; onBack?: () =>
         </button>
         {step ? (
           <div class="progress-segs" role="progressbar" aria-label={t("applyTitle")} aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-valuetext={t("applyProgress", { n: step, of: STEPS })}>
-            {[1, 2, 3, 4].map((n) => (
+            {[1, 2, 3].map((n) => (
               <span key={n} class="progress-seg" data-done={n <= step ? "" : undefined} />
             ))}
           </div>
@@ -288,33 +318,50 @@ type Problem = { field: "name" | "slug" | "declare" | "send"; text: string };
  * The steps. `start`: the asking as it was sent, to change it (`again`: it was sent back), opened at
  * the last step; without one, a new asking, kept on this phone as it's typed, opened where it was left.
  */
-function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: Application; again?: boolean; email: string | null; signedIn: boolean; stale: boolean; onIn: () => void }) {
+function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
+  draftKey?: string; start?: Application; again?: boolean; email: string; resume?: Draft; onIn: (draft: Draft) => void;
+}) {
+  const [draft] = useState<Draft>(() => resume ?? (start ? {} : savedApply<Draft>(draftKey) ?? {}));
+  // Older drafts had a separate contact step (3), followed by the declaration (4).
+  const { step: was, editedSlug: edited, reachOpen, ...fields } = draft;
+  const [editedSlug, setEditedSlug] = useState(!!start || (edited ?? !!fields.slug));
+  const [open, setOpen] = useState(reachOpen ?? was === 3);
   const [typed, setTyped] = useState<Typed>(() => {
-    if (start) return typedOf(start);
-    const kept = savedApply<Partial<Typed> & { step?: number }>() ?? {};
-    delete kept.step;
-    return { ...EMPTY, ...kept };
+    if (start) return { ...typedOf(start), ...fields, vouch: false };
+    const typed = { ...EMPTY, ...fields, vouch: false };
+    if (!editedSlug) typed.slug = suggestion(typed.name, typed.kind);
+    return typed;
   });
+  const [oldContact] = useState(Boolean(typed.contact));
   const [step, setStep] = useState<Step>(() => {
-    if (start) return 4;
-    const was = savedApply<{ step?: number }>()?.step;
-    return Math.min(was === 2 || was === 3 || was === 4 ? was : 1, gapOf(typed)) as Step;
+    if (resume) return 2;
+    if (start) return 3;
+    if (was === 4 || (was === 3 && reachOpen !== undefined)) return gapOf(typed);
+    return typed.kind && (was === 2 || was === 3) ? 2 : 1;
   });
   // the declaration is ticked anew each time the asking is sent
   const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  // signed out: the sign-in is shown where the asking is sent, and sending waits for it
-  const [asking, setAsking] = useState(false);
-  const waiting = useRef(false);
+  useEffect(() => {
+    if (problem?.field !== "send") return;
+    const timer = setTimeout(() => setProblem(null), 3500);
+    return () => clearTimeout(timer);
+  }, [problem]);
+  const [expired, setExpired] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
   const moved = useRef(false);
 
+  function draftOf(): Draft {
+    const { kind, name, slug, about, permit, permits, note } = typed;
+    return { kind, name, slug, about, permit, permits, note, step, editedSlug, reachOpen: open };
+  }
   useEffect(() => {
-    if (!start && !sent) saveApply({ ...typed, step });
-  }, [typed, step]);
+    if (start || sent) return;
+    saveApply(draftKey, draftOf());
+  }, [draftKey, typed, step, editedSlug, open, sent]);
   // a new step: from its top, its title said (and read out)
   useLayoutEffect(() => {
     if (!moved.current) return;
@@ -324,22 +371,10 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
   useEffect(() => {
     if (sent && !start) confetti(mark.current);
   }, [sent]);
-  // signed in where it's sent: on it goes
-  useEffect(() => {
-    if (signedIn && waiting.current) {
-      waiting.current = false;
-      void send();
-    }
-  }, [signedIn]);
-
   const set = (more: Partial<Typed>) => {
     setTyped((was) => ({ ...was, ...more }));
     setProblem(null);
   };
-  /** The name, and the link from it while the link is still the one made from the name. */
-  const setName = (name: string) =>
-    setTyped((was) => ({ ...was, name, ...(was.slug === "" || was.slug === slugFrom(was.name) ? { slug: slugFrom(name) } : {}) }));
-
   /** To another step (or to the end), sliding: on to the left, back to the right. */
   function turn(to: Step | "sent", said: Problem | null = null, sentSlug?: string) {
     const move = () => {
@@ -362,9 +397,20 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
 
   /** One tap: the kind, its tick, and on. */
   function choose(kind: ShopKind) {
-    set({ kind });
+    set({ kind, slug: editedSlug ? typed.slug : suggestion(typed.name, kind) });
     if (reduced()) turn(2);
     else window.setTimeout(() => turn(2), 160);
+  }
+
+  const reach = (more: Partial<Typed["reach"]>) => set({ reach: { ...typed.reach, ...more } });
+  const filled = Object.values(typed.reach).some((value) => value.trim()) || typed.contact.trim() || typed.pays.ways.length || typed.pay.trim() || typed.about.trim();
+  const mustVouch = needsVouch(typed, start?.shop);
+
+  function reachError(text: string) {
+    setOpen(true);
+    const error = { field: "send", text } as const;
+    if (step === 2) setProblem(error);
+    else turn(2, error);
   }
 
   function next() {
@@ -372,9 +418,12 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     if (step === 2) {
       if (!typed.name.trim()) return setProblem({ field: "name", text: t("editErrName") });
       if (!SLUG_RE.test(slugOf(typed.slug))) return setProblem({ field: "slug", text: t("applyErrSlug") });
+      if (typed.reach.email.trim() && !readEmail(typed.reach.email)) return reachError(t("signInErrEmail"));
+      if (!readLook(typed.reach).ok) return reachError(t("lookErr"));
+      const pays = paymentOf(typed);
+      if (typeof pays === "string") return reachError(payProblem(pays));
       return turn(3);
     }
-    if (step === 3) return turn(4);
     void send();
   }
 
@@ -383,31 +432,28 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     if (!typed.kind) return turn(1);
     if (!typed.name.trim()) return turn(2, { field: "name", text: t("editErrName") });
     if (!SLUG_RE.test(slug)) return turn(2, { field: "slug", text: t("applyErrSlug") });
+    const pays = paymentOf(typed);
+    if (typeof pays === "string") return reachError(payProblem(pays));
+    if (mustVouch && !typed.vouch) return setProblem({ field: "send", text: t("shopErrVouch") });
     if (!declared) return setProblem({ field: "declare", text: t("applyErrDeclare") });
-    if (!signedIn) {
-      waiting.current = true;
-      setAsking(true);
-      return;
-    }
     setBusy(true);
     setProblem(null);
     try {
-      await applyForShop({ ...typed, slug, declared: DECLARATION });
-      if (!start) dropApply();
+      await applyForShop({ ...typed, slug, pays, declared: DECLARATION });
+      if (!start) dropApply(draftKey);
       setBusy(false);
       return turn("sent", null, slug);
     } catch (e) {
       const code = e instanceof ApiFail ? e.code : "failed";
       setBusy(false);
+      if (code === "payemail") return reachError(t("shopErrPayEmail"));
+      if (code === "vouch") return setProblem({ field: "send", text: t("shopErrVouch") });
       if (code === "name") return turn(2, { field: "name", text: t("editErrName") });
       if (code === "slug" || code === "taken") return turn(2, { field: "slug", text: t(code === "taken" ? "applyErrTaken" : "applyErrSlug") });
-      if (code === "signin") {
-        waiting.current = true;
-        setAsking(true);
-      }
+      if (code === "signin") return setExpired(true);
       setProblem({
         field: code === "declare" ? "declare" : "send",
-        text: t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "network" ? "netDown" : code === "signin" || code === "down" ? "signInStale" : "editErrFailed"),
+        text: t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "network" ? "netDown" : code === "down" ? "signInStale" : "editErrFailed"),
       });
     }
   }
@@ -420,9 +466,19 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
     );
   const slug = slugOf(typed.slug);
 
+  if (expired) return (
+    <Frame>
+      <div class="apply-step apply-signin">
+        <h1 class="apply-title">{t("applySignInFirst")}</h1>
+        <p class="problem" role="alert">{t("signInStale")}</p>
+        <SignInForm onIn={() => onIn({ ...draftOf(), step: 2, reachOpen: true })} />
+      </div>
+    </Frame>
+  );
+
   if (sent !== null)
     return (
-      <Frame step={4} onBack={() => location.assign(`${BASE}/my`)}>
+      <Frame step={3} onBack={() => location.assign(`${BASE}/my`)}>
         <div class="apply-step apply-done">
           <span class="apply-done-mark" ref={mark} aria-hidden="true">
             <svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
@@ -434,6 +490,7 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
           </h1>
           {email && <p class="apply-line">{t("applyDoneLine", { email })}</p>}
           <Track email={null} />
+          <p class="hint">{t("firstFree")}</p>
           <div class="apply-done-do">
             {!start && (
               <a class="btn btn-primary btn-block btn-lg" href={`${BASE}/my/new/${sent}`}>
@@ -509,10 +566,11 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
         {step === 2 && (
           <>
             {head("applyNameTitle", "applyNameLine")}
+            {resume && <p class="apply-line" role="status">{t("applyResume")}</p>}
             {card(false)}
             <div class="apply-fields">
               <label class="field field-big">
-                <span class="field-label">{t("ownerName")}</span>
+                <span class="field-label">{t("ownerName")} <PublicTag /></span>
                 <input
                   type="text"
                   name="shopname"
@@ -522,14 +580,14 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
                   aria-invalid={problem?.field === "name"}
                   value={typed.name}
                   onInput={(event) => {
-                    setName(event.currentTarget.value);
-                    setProblem(null);
+                    const name = event.currentTarget.value;
+                    set({ name, slug: editedSlug ? typed.slug : suggestion(name, typed.kind) });
                   }}
                 />
                 {said("name")}
               </label>
               <label class="field">
-                <span class="field-label">{t("applySlug")}</span>
+                <span class="field-label">{t("applySlug")} <PublicTag /></span>
                 <span class="slug-field" data-bad={problem?.field === "slug" ? "" : undefined}>
                   <span class="slug-pre">changle.ca/tuan/s/</span>
                   <input
@@ -543,36 +601,51 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
                     placeholder="wednesday-kitchen"
                     aria-invalid={problem?.field === "slug"}
                     value={typed.slug}
-                    onInput={(event) => set({ slug: event.currentTarget.value })}
+                    onInput={(event) => {
+                      setEditedSlug(true);
+                      set({ slug: event.currentTarget.value });
+                    }}
                   />
                 </span>
+                {!editedSlug && slug && <span class="hint">{t("applySlugSuggested")}</span>}
                 {said("slug") || <span class="hint">{t("applySlugHint")}</span>}
               </label>
             </div>
+            <details class="panel wiz-more" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+              <summary>
+                {t("applyReachTitle")} <span class="apply-tag">{t("editOptional")}</span>
+              </summary>
+              <p class="hint">{t("applyReachLine")}</p>
+              <div class="apply-fields">
+                <label class="field">
+                  <span class="field-label">{t("lookWechat")} <PublicTag /></span>
+                  <input type="text" name="wechat" maxLength={40} autocomplete="off" autocapitalize="off" value={typed.reach.wechat} onInput={(event) => reach({ wechat: event.currentTarget.value })} />
+                </label>
+                <label class="field">
+                  <span class="field-label">{t("lookPhone")} <PublicTag /></span>
+                  <input type="tel" name="phone" maxLength={20} autocomplete="off" value={typed.reach.phone} onInput={(event) => reach({ phone: event.currentTarget.value })} />
+                </label>
+                <label class="field">
+                  <span class="field-label">{t("lookEmail")} <PublicTag /></span>
+                  <input type="email" name="email" maxLength={80} autocomplete="off" value={typed.reach.email} onInput={(event) => reach({ email: event.currentTarget.value })} />
+                </label>
+                {oldContact && (
+                  <label class="field">
+                    <span class="field-label">{t("applyContact")} <PublicTag /></span>
+                    <textarea name="contact" rows={2} maxLength={300} placeholder={t("applyContactHint")} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
+                  </label>
+                )}
+                <PayFields applying typed={typed} onChange={set} />
+                <label class="field">
+                  <span class="field-label">{t("applyAbout")} <PublicTag /></span>
+                  <textarea name="about" rows={3} maxLength={600} placeholder={t("applyAboutHint")} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
+                </label>
+              </div>
+            </details>
           </>
         )}
 
         {step === 3 && (
-          <>
-            {head("applyReachTitle", "applyReachLine")}
-            <div class="apply-fields">
-              <label class="field">
-                <span class="field-label">{t("applyContact")}</span>
-                <textarea name="contact" rows={2} maxLength={300} placeholder={t("applyContactHint")} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
-              </label>
-              <label class="field">
-                <span class="field-label">{t("applyPay")}</span>
-                <textarea name="pay" rows={2} maxLength={600} placeholder={t("applyPayHint")} value={typed.pay} onInput={(event) => set({ pay: event.currentTarget.value })} />
-              </label>
-              <label class="field">
-                <span class="field-label">{t("applyAbout")}</span>
-                <textarea name="about" rows={3} maxLength={600} placeholder={t("applyAboutHint")} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
-              </label>
-            </div>
-          </>
-        )}
-
-        {step === 4 && (
           <>
             {head("applyLastTitle", "applyLastLine")}
             {again && start && (
@@ -583,13 +656,7 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
             )}
             {card(true)}
             <div class="apply-fields">
-              <label class="field">
-                <span class="field-label">
-                  {t("applyPermit")} <span class="apply-tag">{t("applyOptional")}</span>
-                </span>
-                <input type="text" name="permit" maxLength={200} autocomplete="off" value={typed.permit} onInput={(event) => set({ permit: event.currentTarget.value })} />
-                <span class="hint">{t("shopPermitHint")}</span>
-              </label>
+              <PermitFields kind={typed.kind || undefined} typed={typed} onChange={set} required={mustVouch} foodHint={typed.kind === "kitchen" || typed.kind === "farm"} />
               <label class="field">
                 <span class="field-label">
                   {t("applyNote")} <span class="apply-tag">{t("applyNoteTag")}</span>
@@ -619,23 +686,15 @@ function Flow({ start, again = false, email, signedIn, stale, onIn }: { start?: 
           </>
         )}
 
-        {(step !== 1 || typed.kind) && !(asking && !signedIn) && (
+        {(step !== 1 || typed.kind) && (
           <div class="apply-foot">
-            {said("send")}
-            <button type="submit" class="btn btn-primary btn-block btn-lg" disabled={busy}>
-              {step < 3 ? t("applyNext") : step === 3 ? t(typed.contact.trim() || typed.pay.trim() || typed.about.trim() ? "applyNext" : "applySkip") : t(!start ? "applySend" : again ? "applySendAgain" : "applySave")}
+            <Toast text={problem?.field === "send" ? problem.text : null} />
+            <button type="submit" class="btn btn-primary btn-block btn-lg" aria-busy={busy} disabled={busy}>
+              {step < 3 ? t(step === 2 && open && !filled ? "applySkip" : "applyNext") : t(!start ? "applySend" : again ? "applySendAgain" : "applySave")}
             </button>
           </div>
         )}
       </form>
-      {/* (signing in is a form of its own: after this one, not in it) */}
-      {step === 4 && asking && !signedIn && (
-        <div class="apply-signin">
-          <p class="apply-line">{t("applySignIn")}</p>
-          {stale && <p class="problem">{t("signInStale")}</p>}
-          <SignInForm onIn={onIn} />
-        </div>
-      )}
       </div>
     </Frame>
   );

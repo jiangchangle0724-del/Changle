@@ -1676,6 +1676,38 @@ button.trivia-opt:active {
 .boardwrap.w3d .world3d {
   opacity: 1;
 }
+/* The print replaces the drawing, leaving the original paths as touch targets.
+   A ride has no page overlays. At rest only the occasional effects are above
+   the canvas. The flat map can still stand in until the globe is ready. */
+.boardwrap.w3d.printed .roundboard {
+  pointer-events: none;
+}
+.boardwrap.w3d.printed .roundboard > g {
+  visibility: hidden;
+}
+.boardwrap.w3d.printed:not(.on-ride) .roundboard .wedge {
+  pointer-events: all;
+}
+.boardwrap.w3d.printed .roundboard .aim-glow {
+  animation: none;
+}
+.boardwrap.w3d.printed:not(.globe3d):not(.globe-on) .roundboard .routemap {
+  visibility: visible;
+}
+.boardwrap.w3d.printed:is(.globe3d, .globe-on):not(.on-ride) .board-pan,
+.boardwrap.w3d.printed .board-cam:not(.board-under) {
+  z-index: 1;
+}
+.boardwrap.w3d.printed .board-view::before {
+  display: none;
+}
+.boardwrap.w3d.printed:not(.on-ride) .roundboard :is(
+  .aim, .set-lit, .board-news, .world-tag, .crater, .wf, .fx-stamp, .gavel,
+  .chip-off, .stamp-ring, .burst, .rent-ring, .owned[data-print-effect]
+) {
+  visibility: visible;
+  pointer-events: none;
+}
 /* The big screen's board stands in the page with no frame round it, in the same room as a phone's: the
    picture of the table (the wood, what lies on it) ends softly at the board's square, not at a cut. */
 .boardwrap .world3d.edge-soft {

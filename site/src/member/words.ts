@@ -2,17 +2,9 @@
 import type { Lang } from "../i18n";
 import { COUNTED, type Counted, type Tier } from "../shared/member";
 
-export const TOOL_NAMES: Record<Counted, { zh: string; en: string }> = {
-  suibian: { zh: "随便", en: "Whatever's Fine" },
-  split: { zh: "两清", en: "All Square" },
-  moneylens: { zh: "MoneyLens", en: "MoneyLens" },
-};
-
-/** what one use of each tool is */
-export const TOOL_USE: Record<Counted, { zh: string; en: string }> = {
-  suibian: { zh: "开一桌", en: "opening a table" },
-  split: { zh: "开一个账本", en: "starting a ledger" },
-  moneylens: { zh: "导入一份账单", en: "importing a statement" },
+/** what is counted (src/shared/member.ts COUNTED), by name */
+export const COUNTED_NAMES: Record<Counted, { zh: string; en: string }> = {
+  ai: { zh: "AI", en: "AI" },
 };
 
 export function tierName(t: Tier, lang: Lang): string {
@@ -32,11 +24,11 @@ export function untilText(until: number | null, lang: Lang): string {
   return lang === "zh" ? `到 ${dayText(until, lang)}` : `Until ${dayText(until, lang)}`;
 }
 
-/** free uses left of each tool, in one line */
+/** free uses left today, in one line */
 export function leftText(left: Record<Counted, number>, lang: Lang): string {
   const zh = lang === "zh";
-  const parts = COUNTED.map((t) => (zh ? `${TOOL_NAMES[t].zh} ${left[t]} 次` : `${TOOL_NAMES[t].en} ${left[t]}`));
-  return zh ? `免费还剩：${parts.join("，")}` : `Free uses left: ${parts.join(", ")}`;
+  const parts = COUNTED.map((t) => (zh ? `${COUNTED_NAMES[t].zh} ${left[t]} 次` : `${COUNTED_NAMES[t].en} ${left[t]}`));
+  return zh ? `今天免费还剩：${parts.join("，")}` : `Free uses left today: ${parts.join(", ")}`;
 }
 
 export function cad(n: number): string {

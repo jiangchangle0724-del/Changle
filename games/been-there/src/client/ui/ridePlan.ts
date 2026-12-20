@@ -118,6 +118,8 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 /** How fast a team's moves go by now: its turn number this game, and whether this is a throw after doubles. */
 export const paceOf = (turn: number, again: boolean) => Math.min(turn <= 3 ? 1 : turn <= 10 ? 0.85 : 0.7, again ? 0.85 : 1);
 
+export { stride } from "../stride";
+
 /** ms a space for a throw's own walk. */
 export const perSpace = (steps: number, pace: number) => Math.max(BEAT.quick, clamp(BEAT.walk / Math.max(1, steps), BEAT.quick, BEAT.slow) * pace);
 

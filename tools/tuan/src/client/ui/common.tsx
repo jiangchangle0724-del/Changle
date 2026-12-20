@@ -1,14 +1,20 @@
 // The parts every page of 跟一单 uses: the bar at the top, a sheet that rises from the bottom, a
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { kept } from "../kept";
+import { pushStep } from "../step";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { OrderPage } from "../../api";
+import type { PayWay } from "../../engine/pay";
+import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
-import { amountText, dollars, MILLI } from "../../engine/money";
+import { dollars } from "../../engine/money";
 import type { Announcement } from "../../engine/announce";
 import type { Color } from "../../engine/look";
-import { weighed, type ShopKind, type Unit } from "../../engine/types";
+import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
 import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
+import { mealText, type MealLine } from "../../engine/meal";
 
 const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", other: "kindOther" };
 /** What kind of shop it is, in words. */
@@ -36,9 +42,10 @@ export function useTitle(text: string | null) {
 /** "$38.00" */
 export const money = dollars;
 /** "2", "1.5 lb": how much of something, as people say it. */
-export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${amountText(qty)} lb` : String(qty / MILLI));
-/** "$38.00 / 袋" */
-export const priceText = (price: number, unit: Unit): string => `${dollars(price)} / ${unitName(unit)}`;
+export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : quantity(unit, qty));
+export const priceSuffix = (unit: Unit): string => (weighed(unit) ? `/${priceUnit(unit)}` : ` / ${unitName(unit)}`);
+/** "$38.00 / 袋", "$4.50/100 g" */
+export const priceText = (price: number, unit: Unit): string => `${dollars(price)}${priceSuffix(unit)}`;
 
 /** A price as a shop sets it out: the dollars large, the sign and the cents smaller ("$12.50"); it reads as written. */
 export function Price({ cents }: { cents: number }) {
@@ -315,6 +322,24 @@ const IconGlobe = () =>
     </>,
     2,
   );
+/** Leave a quick merchant request alone. A slower one gets the page's usual list shapes. */
+export function Skeleton() {
+  const [show, setShow] = useState(false);
+  useLayoutEffect(() => {
+    const timer = window.setTimeout(() => setShow(true), 150);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!show) return <span hidden data-waiting />;
+  return (
+    <div data-waiting class="ghosts skeleton" role="status" aria-busy="true" aria-label={t("loading")}>
+      <span class="ghost-title" />
+      <span class="ghost-card" />
+      <span class="ghost-card" />
+      <span class="ghost-card" />
+    </div>
+  );
+}
+
 /**
  * A page while it comes: the shapes it will have, shimmering, and "opening" to a screen reader.
  * `offer`: a group buy or a good, its picture across the top and its menu; `shop`: a shop, its
@@ -412,7 +437,12 @@ const sheets: Open[] = [];
 let spare = 0;
 let stepsBack = 0;
 let listening = false;
-const step = () => history.pushState({ ...history.state, sheet: true }, "");
+const step = () => pushStep({ ...history.state, sheet: true });
+function stopListening() {
+  if (sheets.length || stepsBack || spare) return;
+  window.removeEventListener("popstate", onBack);
+  listening = false;
+}
 function onBack() {
   if (stepsBack > 0) {
     stepsBack -= 1;
@@ -421,12 +451,14 @@ function onBack() {
         open.owed = false;
         step();
       }
+    stopListening();
     return;
   }
   const top = sheets[sheets.length - 1];
   if (top) top.byBack();
   // (no sheet open: the back button took a step a closed sheet left behind)
   else if (spare > 0) spare -= 1;
+  stopListening();
 }
 function release() {
   if (!spare) return;
@@ -435,6 +467,7 @@ function release() {
     history.go(-spare);
   }
   spare = 0;
+  stopListening();
 }
 /** A sheet comes: it takes a step left behind, or adds its own (now, or once a step back has happened). */
 function opened(open: Open) {
@@ -452,7 +485,7 @@ function opened(open: Open) {
 function closed(open: Open, back: boolean) {
   sheets.splice(sheets.indexOf(open), 1);
   if (!sheets.length) document.documentElement.classList.remove("has-sheet");
-  if (back || open.owed) return;
+  if (back || open.owed) return stopListening();
   spare += 1;
   // (as soon as this drawing of the page is done: a sheet drawn with it has had the chance to take the step)
   queueMicrotask(release);
@@ -479,35 +512,60 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
   // pulled down by its top, as a phone's sheets are: past a fifth of its height, or flicked, it goes;
   // let go short of that, it settles back (a tap on its close button stays a tap: the pull starts
   // only once it has moved)
-  const pull = useRef<{ y: number; dy: number; at: number; speed: number; on: boolean } | null>(null);
+  const pull = useRef<{ y: number; base: number; dy: number; moves: { at: number; y: number }[]; on: boolean } | null>(null);
   const onPullStart = (event: PointerEvent) => {
     if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-    pull.current = { y: event.clientY, dy: 0, at: event.timeStamp, speed: 0, on: false };
+    // Like touch, keep mouse moves even if the rising header moves out from under the pointer.
+    if (event.pointerType === "mouse") (event.target as Element).setPointerCapture(event.pointerId);
+    pull.current = { y: event.clientY, base: 0, dy: 0, moves: [{ at: event.timeStamp, y: event.clientY }], on: false };
   };
   const onPullMove = (event: PointerEvent) => {
     const now = pull.current;
     const el = panel.current;
     if (!now || !el) return;
-    const dy = Math.max(0, event.clientY - now.y);
+    const { moves } = now;
+    moves.push({ at: event.timeStamp, y: event.clientY });
+    while (moves[0].at < event.timeStamp - 100) moves.shift();
+    const raw = event.clientY - now.y;
+    const shade = scrim.current;
     if (!now.on) {
-      if (dy < 6) return;
+      if (Math.abs(raw) < 6) return;
       now.on = true;
       (event.currentTarget as Element).setPointerCapture(event.pointerId);
+      // Catch the sheet wherever it is in its rise or return.
+      const matrix = getComputedStyle(el).transform;
+      now.base = matrix && matrix !== "none" ? new DOMMatrixReadOnly(matrix).m42 : 0;
+      el.style.animation = "none";
       el.style.transition = "none";
+      if (shade) {
+        shade.style.animation = "none";
+        shade.style.transition = "none";
+      }
     }
-    now.speed = (dy - now.dy) / Math.max(1, event.timeStamp - now.at);
-    now.dy = dy;
-    now.at = event.timeStamp;
-    el.style.transform = `translateY(${dy}px)`;
+    const place = now.base + raw;
+    const shown = place >= 0 ? place : place * 0.2;
+    now.dy = Math.max(0, shown);
+    el.style.transform = `translateY(${shown}px)`;
+    if (shade) shade.style.opacity = String(Math.max(0, 1 - now.dy / el.offsetHeight));
   };
-  const onPullEnd = () => {
+  const onPullEnd = (event: PointerEvent) => {
     const now = pull.current;
     const el = panel.current;
     pull.current = null;
     if (!now?.on || !el) return;
-    if (now.dy > el.offsetHeight / 5 || (now.speed > 0.6 && now.dy > 24)) return shut.current();
+    // A pause before lifting lets even a fast flick expire.
+    const recent = now.moves.filter(move => move.at >= event.timeStamp - 100);
+    const first = recent[0];
+    const last = recent[recent.length - 1];
+    const speed = first && last ? (last.y - first.y) / Math.max(1, last.at - first.at) : 0;
+    if (now.dy > el.offsetHeight / 5 || (speed >= 0.5 && now.dy > 24)) return shut.current();
     el.style.transition = "transform var(--dur-enter) var(--ease-out)";
     el.style.transform = "";
+    const shade = scrim.current;
+    if (shade) {
+      shade.style.transition = "opacity var(--dur-enter) var(--ease-out)";
+      shade.style.opacity = "";
+    }
   };
 
   useLayoutEffect(() => {
@@ -582,6 +640,15 @@ function sinkAway(scrim: HTMLElement) {
     field.value = was.value;
     if (field instanceof HTMLInputElement && was instanceof HTMLInputElement) field.checked = was.checked;
   });
+  // Keep the visible position, but let the exit animations run even after a pull.
+  const sheet = scrim.querySelector<HTMLElement>(".sheet");
+  const copied = ghost.querySelector<HTMLElement>(".sheet");
+  if (sheet && copied) {
+    copied.style.transform = getComputedStyle(sheet).transform;
+    copied.style.animation = "";
+  }
+  ghost.style.opacity = getComputedStyle(scrim).opacity;
+  ghost.style.animation = "";
   home.append(ghost);
   // …and where it was scrolled to
   const body = scrim.querySelector(".sheet-body");
@@ -674,7 +741,7 @@ export function CopyButton({ text, label, icon }: { text: string; label: string;
 }
 
 /** The first email address in a line of text (how to pay usually has one), or null. */
-export const emailIn = (text: string): string | null => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/.exec(text)?.[0] ?? null;
+const emailIn = (text: string): string | null => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/.exec(text)?.[0] ?? null;
 
 /**
  * Text a merchant wrote, beside a button that copies it (or the part of it worth copying). Nothing
@@ -689,16 +756,132 @@ export function Copyable({ text, copy = text, label }: { text: string; copy?: st
   );
 }
 
+export const payLabels = {
+  cash: "payCash",
+  etransfer: "payEtransfer",
+  wechat: "payWechat",
+  alipay: "payAlipay",
+  card: "payCard",
+} as const satisfies Record<PayWay, Key>;
+
+export const permitLabels = {
+  health: "permitHealth",
+  market: "permitMarket",
+  foodsafe: "permitFoodsafe",
+  sfc: "permitSfc",
+  farmgate: "permitFarmgate",
+  smalllot: "permitSmalllot",
+  bees: "permitBees",
+  organic: "permitOrganic",
+  business: "permitBusiness",
+  cosmetic: "permitCosmetic",
+  other: "permitOther",
+} as const satisfies Record<Permit, Key>;
+
+// The order has only the public reach fields of the shop's look. Older saved orders have none.
+type ShopFact = { shop: OrderPage["shop"]; heading?: "h3" | "h4" | null };
+
+/** The shop keeps the buttons at the top and the old words in its movable contact section. */
+export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage["shop"], "look"> & { contact?: string; heading?: ShopFact["heading"] }) {
+  const buttons = look && (look.wechat || look.instagram || look.phone || look.email);
+  if (!buttons && !contact) return null;
+  return (
+    <div class="fact">
+      {Heading && <Heading>{t("contact")}</Heading>}
+      {buttons && (
+        <div class="shop-reach">
+          {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}
+          {look.phone && (
+            <a class="btn btn-quiet btn-sm" href={`tel:${look.phone}`}>
+              {t("shopCall")}
+            </a>
+          )}
+          {look.email && (
+            <a class="btn btn-quiet btn-sm" href={`mailto:${look.email.replace(/[%?#]/g, encodeURIComponent)}`}>
+              {t("writeEmail")}
+            </a>
+          )}
+          {look.instagram && (
+            <a class="btn btn-quiet btn-sm" href={`https://instagram.com/${look.instagram}`} target="_blank" rel="noopener noreferrer">
+              {t("shopInstagram")}
+            </a>
+          )}
+        </div>
+      )}
+      {contact && <Copyable text={contact} label={t("copyContact")} />}
+    </div>
+  );
+}
+
+export function PayHow({ shop: { pays, pay }, heading: Heading = "h3" }: ShopFact) {
+  if (!pays?.ways.length && !pay) return null;
+  // Only infer a payment address for an old, words-only shop.
+  const payee = !pays?.ways.length && emailIn(pay);
+  return (
+    <div class={Heading ? "fact" : "fact pay-how"}>
+      {Heading && <Heading>{t("howToPay")}</Heading>}
+      {!!pays?.ways.length && (
+        <div class="row">
+          {pays.ways.map((way) => (
+            <span key={way} class="chip">
+              {way === "card" && pays.cardFee ? t("payCardFee", { fee: pays.cardFee / 100 }) : t(payLabels[way])}
+            </span>
+          ))}
+        </div>
+      )}
+      {pays?.email && <Copyable text={pays.email} label={t("copyEtransfer")} />}
+      {pay && (pays?.ways.length ? <Lines text={pay} /> : <Copyable text={pay} copy={payee || pay} label={t(payee ? "copyEmail" : "copyPay")} />)}
+    </div>
+  );
+}
+
+export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3" }: ShopFact) {
+  if (!permits?.kinds.length && !permit) return null;
+  return (
+    <div class="fact">
+      {Heading && <Heading>{t("permit")}</Heading>}
+      <p class="lines">
+        {!Heading && `${t("permit")} · `}
+        {permits?.kinds.map((kind) => t(permitLabels[kind])).join(" · ")}
+        {!!permits?.kinds.length && permit && " · "}
+        {permit}
+      </p>
+      <p class="hint">{t("permitsNote")}</p>
+    </div>
+  );
+}
+
 /** A short line that comes and goes at the bottom of the screen, with at most one thing to tap. */
 export function Toast({ text, action, onAction }: { text: string | null; action?: string; onAction?: () => void }) {
+  const last = useRef<{ text: string; action?: string; onAction?: () => void } | null>(null);
+  if (text) last.current = { text, action, onAction };
+  const [gone, setGone] = useState(!text);
+  const leaving = !text && !gone;
+  useLayoutEffect(() => {
+    if (text) {
+      setGone(false);
+      return;
+    }
+    if (gone) return;
+    // A background page may never finish the transition.
+    const timer = setTimeout(() => setGone(true), 1000);
+    return () => clearTimeout(timer);
+  }, [text, gone]);
+
   return (
     <div class="toast-wrap" aria-live="polite">
-      {text && (
-        <div class="toast">
-          {text}
-          {action && (
-            <button type="button" class="toast-act" onClick={onAction}>
-              {action}
+      {(text || leaving) && last.current && (
+        <div
+          class="toast"
+          data-leaving={leaving ? "" : undefined}
+          onTransitionEnd={(event) => {
+            if (leaving && event.target === event.currentTarget && event.propertyName === "opacity") setGone(true);
+          }}
+        >
+          {last.current.text}
+          {last.current.action && (
+            <button type="button" class="toast-act" tabIndex={leaving ? -1 : undefined} onClick={last.current.onAction}>
+              {last.current.action}
             </button>
           )}
         </div>
@@ -708,6 +891,11 @@ export function Toast({ text, action, onAction }: { text: string | null; action?
 }
 
 /** Text a merchant wrote, line breaks kept. Always as text: nothing in it is ever markup. */
+/** 套餐: what's in it, small, under its name (src/engine/meal.ts); nothing for a plain good. */
+export function MealNote({ meal }: { meal?: readonly MealLine[] | null }) {
+  return meal?.length ? <span class="meal-note">{mealText(meal)}</span> : null;
+}
+
 export function Lines({ text, class: className }: { text: string; class?: string }) {
   return <p class={`lines${className ? ` ${className}` : ""}`}>{text}</p>;
 }
@@ -741,4 +929,39 @@ export function ArrivedNote({ line, note, children }: { line: string; note: stri
       </div>
     </div>
   );
+}
+
+/** Show the last answer during a refresh. A slower request for an earlier page or period loses. */
+export function useKept<T>(key: string | null, load: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(() => key ? kept<T>(key) : null);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(!!key);
+  const current = useRef(load);
+  current.current = load;
+  const request = useRef(0);
+  const reload = useCallback(async () => {
+    const id = ++request.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const answer = await current.current();
+      if (request.current === id) setData(answer);
+    } catch (e) {
+      if (request.current === id) setError(e);
+    } finally {
+      if (request.current === id) setLoading(false);
+    }
+  }, []);
+  useLayoutEffect(() => {
+    setData(key ? kept<T>(key) : null);
+    if (key) void reload();
+    return () => { request.current++; };
+  }, [key]);
+  // A write made over a kept answer wins over its still-pending refresh.
+  const replace = useCallback((next: Parameters<typeof setData>[0]) => {
+    request.current++;
+    setLoading(false);
+    setData(next);
+  }, []);
+  return { data, setData: replace, error, loading, reload };
 }

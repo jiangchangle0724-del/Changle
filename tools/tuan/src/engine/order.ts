@@ -1,15 +1,17 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
-import { slotFor } from "./slots";
+import type { MealLine } from "./meal";
+import { vancouverDay, vancouverTime } from "./time";
+import { slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
-import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
+import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal, type SpendDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
 import { cleanLine, cleanLines } from "./text";
-import { fullName, type DeliveryRule, type How, type Item, type OfferBook, type Order, type Unit } from "./types";
+import { fullName, weighed, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
 
 export const NAME_MAX = 30;
 export const WECHAT_MAX = 40;
@@ -17,10 +19,19 @@ export const ADDRESS_MAX = 200;
 export const NOTE_MAX = 300;
 /** The most different things in one order. */
 export const LINES_MAX = 60;
-/** Orders one phone number may have standing in one group buy. */
+/** Orders one phone number may have standing in one offer. */
 export const ORDERS_PER_PHONE = 5;
 /** Orders one group buy takes, cancelled ones included. */
 export const ORDERS_MAX = 500;
+
+/** Edits keep the original order's day. Only item limits use this window. */
+export function orderLimits(kind: OfferKind, createdAt: number) {
+  if (kind === "group") return { max: ORDERS_MAX, outstandingOnly: false, day: null };
+  const from = vancouverTime(vancouverDay(createdAt), 0);
+  return { max: null, outstandingOnly: true, day: { from, until: from + 86_400_000 } };
+}
+export type OrderLimits = ReturnType<typeof orderLimits>;
+
 /** Made by the buyer's phone, one per order it sends: sending it twice makes one order (the server checks it, not takeOrder). */
 export const KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
@@ -30,10 +41,33 @@ export interface PricedLine {
   unit: Unit;
   price: number;
   qty: number;
+  /** 套餐: its lines, kept with the order */
+  meal?: MealLine[];
+}
+
+/** The displayed cart uses current unit prices. Only checkout can add a code and a delivery fee. */
+export function priceCart<T extends Pick<Item, "id" | "name" | "variant" | "unit" | "price" | "multi">>(
+  items: readonly T[], cart: Readonly<Record<string, number>>, deals: readonly SpendDeal[],
+) {
+  const lines = items.filter(item => cart[item.id] > 0).map(item => ({
+    item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]),
+  }));
+  const goods = lines.reduce((sum, line) => sum + line.amount, 0);
+  const multi = multiFor(lines.map(({ item }) => ({ ...item, name: fullName(item) })), id => cart[id]);
+  const left = goods - centsOf(multi);
+  const discounts = (code: CodeDeal | null) => [...multi, ...dealsFor(deals, left, code).applied];
+  const total = goods - centsOf(discounts(null));
+  const pieces = piecesOf(lines.map(({ item, qty }) => ({ unit: item.unit, qty })));
+  const estimate = lines.some(({ item }) => weighed(item.unit));
+  return { lines, goods, left, total, pieces, estimate, discounts };
 }
 
 /** An order ready to keep. */
 export interface Taken {
+  point: PickupPoint | null;
+  rule: DeliveryRule | null;
+  /** Same booking, including an order that originally booked no time. */
+  kept: boolean;
   ok: true;
   name: string;
   phone: string;
@@ -60,11 +94,33 @@ export interface Taken {
   slot: { at: number; end: number } | null;
 }
 
+type Breakdown = Pick<Taken, "lines" | "deals" | "goods" | "fee" | "point" | "rule" | "slot">;
+export interface Quote extends Breakdown {
+  version: 1;
+  total: number;
+}
+
+/** Construct from the displayed amounts on the phone, independently from repriced lines on the server. */
+export function quoteOf({ lines, deals, goods, fee, point, rule, slot }: Breakdown): Quote {
+  return { version: 1, lines, deals, goods, fee, point, rule, slot, total: goods + fee - centsOf(deals) };
+}
+
+/** Compare JSON by the server's shape. Object key order is immaterial and untrusted nesting is bounded by that shape. */
+function matches(sent: unknown, expected: unknown): boolean {
+  if (sent === expected) return true;
+  if (!expected || typeof expected !== "object" || !sent || typeof sent !== "object") return false;
+  if (Array.isArray(sent) !== Array.isArray(expected) || Object.keys(sent).length !== Object.keys(expected).length) return false;
+  return Object.entries(expected).every(([key, value]) => Object.hasOwn(sent, key) && matches((sent as Record<string, unknown>)[key], value));
+}
+
+export const sameQuote = (sent: unknown, expected: Quote): boolean => matches(sent, expected);
+
 export type RefusalCode =
   | "bad" // not an order at all
   | "closed" // the group buy isn't taking orders
   | "name"
   | "phone"
+  | "lines" // too many lines in the submitted order
   | "empty" // nothing in it
   | "item" // something that isn't in this group buy
   | "qty" // an amount that can't be ordered
@@ -109,7 +165,40 @@ export interface Refused {
   prices?: { id: string; price: number }[];
 }
 
-/** What one phone number already has standing in a group buy. */
+/** Orders without a snapshot can still use the offer's current place. */
+export type BookedOrder = Order & {
+  point?: PickupPoint | null;
+  rule?: DeliveryRule | null;
+  slotWords?: { zh: string; en: string } | null;
+};
+
+/** Give distinct versions of a place separate groups in the merchant's sheets.
+ * Only these display copies get a different id. The catalogue and saved orders keep their ids. */
+export function bookedPlaces(book: Pick<OfferBook, "points" | "rules">, orders: readonly BookedOrder[]) {
+  const points = [...book.points];
+  const rules = [...book.rules];
+  const key = (place: PickupPoint | DeliveryRule) => JSON.stringify("name" in place
+    ? [place.id, place.name, place.address, place.hours]
+    : [place.id, place.kind, place.label, place.hours]);
+  const ids = new Map([...points, ...rules].map(place => [key(place), place.id]));
+  const grouped = orders.map(order => {
+    const place = order.point ?? order.rule;
+    if (!place) return order;
+    const version = key(place);
+    let id = ids.get(version);
+    if (!id) {
+      id = place.id + ":" + order.code;
+      ids.set(version, id);
+      if ("name" in place) points.push({ ...place, id });
+      else rules.push({ ...place, id });
+    }
+    if (id === place.id) return order;
+    return order.point ? { ...order, pickupId: id } : { ...order, ruleId: id };
+  });
+  return { points, rules, orders: grouped };
+}
+
+/** Standing orders and quantities in the applicable period for one phone. */
 export interface Before {
   orders: number;
   /** how much of each item */
@@ -118,7 +207,7 @@ export interface Before {
   code?: { used: number; mine: number };
   /** 预约时间: how many orders that stand each time has (by its start), the order being changed aside; and the time that order has */
   slots?: ReadonlyMap<number, number>;
-  slotKept?: number | null;
+  previous?: BookedOrder;
   /** 集点卡: the terms of the coupon this number has to use at the shop (the order being changed aside), or none */
   stamp?: StampTerms | null;
   /** 商家发券: the shop's coupon this number was sent and asks to use (not used by another order, not run out), or none */
@@ -179,7 +268,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     wanted.set(itemId, sum);
   }
   for (const [itemId, sum] of wanted) if (sum < byId.get(itemId)!.least) return refuse("qty");
-  if (moved.size) return refuse("price", { prices: [...moved].map((item) => ({ id: item.id, price: priceAt(item, now) })) });
+  if (raw.quote === undefined && moved.size) return refuse("price", { prices: [...moved].map((item) => ({ id: item.id, price: priceAt(item, now) })) });
   const want = (item: Item) => wanted.get(item.id) ?? 0;
   const ordered = book.items.filter((item) => wanted.has(item.id));
 
@@ -193,7 +282,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
 
   // listed in the group buy's own order, whatever order the phone sent them in
   // (an option is ordered by its whole name: the merchant's sheets and the buyer's order say which)
-  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: priceAt(item, now), qty: want(item) }));
+  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: priceAt(item, now), qty: want(item), ...(item.meal?.length ? { meal: item.meal } : {}) }));
   const goods = goodsOf(lines);
   const weighedGoods = finalGoods(lines.map((line) => ({ ...line, actual: null })));
 
@@ -217,22 +306,31 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const { off, applied } = dealsFor(book.deals, left, code);
 
   // ---- how it gets to the buyer, and when (预约时间: none for what's mailed) ----
-  const taken = { ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  const previous = had.previous;
+  const kept = !!previous && raw.how === previous.how
+    && (raw.how === "pickup" ? raw.pickupId === previous.pickupId : raw.ruleId === previous.ruleId)
+    && (raw.slot === undefined || raw.slot === (previous.slotAt ?? null));
+  const taken = { kept, ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
   const when = (mailed: boolean): { at: number; end: number } | null | Refused => {
+    if (kept) return slotOf(previous);
     const plan = book.offer.slots;
     if (!plan || mailed) return null;
-    const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS, had.slotKept ?? null);
+    const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS);
     return typeof got === "string" ? refuse(got) : got;
   };
   if (raw.how === "pickup") {
-    const point = book.points.find((p) => p.id === raw.pickupId);
+    const point = (kept && previous.point) || book.points.find((p) => p.id === raw.pickupId);
     if (!point) return refuse("how");
     const slot = when(false);
     if (slot && "error" in slot) return slot;
-    return { ...taken, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods, slot };
+    return { ...taken, point, rule: null, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods, slot };
   }
   if (raw.how === "delivery") {
-    const rule = book.rules.find((r) => r.id === raw.ruleId);
+    const current = book.rules.find((r) => r.id === raw.ruleId);
+    // Keep the promised area and hours. Reprice delivery on the edited basket.
+    const rule = kept && previous.rule && current
+      ? { ...current, kind: previous.rule.kind, label: previous.rule.label, hours: previous.rule.hours }
+      : current;
     if (!rule) return refuse("how");
     const address = cleanLines(raw.address, ADDRESS_MAX);
     if (!address) return refuse("address");
@@ -242,7 +340,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     const slot = when(rule.kind === "post");
     if (slot && "error" in slot) return slot;
     const fee = deliveryFee(rule, goods);
-    return { ...taken, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee, slot };
+    return { ...taken, rule, point: null, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee, slot };
   }
   return refuse("how");
 }

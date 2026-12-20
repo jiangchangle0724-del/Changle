@@ -154,23 +154,23 @@ describe("what a phone is told", () => {
     return { code: "ABC123", offerId: "aaaa2222", seq: 8, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note, status: "new", paidAt: null, pickedAt: null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, refunded: 0, off: taken.off, deals: taken.deals, dealCode: taken.dealCode, pieces: taken.pieces, rev: 0, createdAt: NOW, updatedAt: NOW, lines: taken.lines.map((line) => ({ ...line, actual: null })), ...extra };
   };
 
-  it("a merchant: the new order's number, what it comes to and how it goes, never who it's from", () => {
+  it("a merchant sees only the new order's number before opening it", () => {
     const order = orderOf();
-    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: "第 8 单 · $38.00 · 自提 温哥华西区", u: "/tuan/my/t/aaaa2222", g: "order-ABC123", a: [{ action: "confirm", title: "确认订单" }] });
-    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order · 本周大米团 · 周五到货", b: "No. 8 · $38.00 · pickup (温哥华西区)", u: "/tuan/my/t/aaaa2222", g: "order-ABC123", a: [{ action: "confirm", title: "Confirm" }] });
+    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单", b: "#8", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
+    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order", b: "#8", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
     // its button pressed: what the notification says then
-    expect(actedMessage("confirmed", "zh", book(), order)).toEqual({ t: "已确认", b: "本周大米团 · 周五到货 · 第 8 单" });
-    expect(actedMessage("already", "en", book(), order)).toEqual({ t: "Already confirmed", b: "本周大米团 · 周五到货 · No. 8" });
+    expect(actedMessage("confirmed", "zh", book(), order)).toEqual({ t: "已确认", b: "#8" });
+    expect(actedMessage("already", "en", book(), order)).toEqual({ t: "Already confirmed", b: "#8" });
     expect(actedMessage("cancelled", "zh", book(), order).t).toBe("这一单已经取消了");
     const delivered = orderOf({ how: "delivery", pickupId: undefined, ruleId: "rmd", address: "123 Main St, Richmond" });
-    expect(newOrderMessage("zh", book(), delivered).b).toBe("第 8 单 · $43.00 · 送货 列治文");
+    expect(newOrderMessage("zh", book(), delivered).b).toBe("#8");
     for (const said of [newOrderMessage("zh", book(), delivered), newOrderMessage("en", book(), delivered)]) expect(JSON.stringify(said)).not.toMatch(/王阿姨|604|0134|Main St/);
     const store: OfferBook = { ...book(), offer: { ...book().offer, kind: "store" } };
-    expect(newOrderMessage("zh", store, order).t).toBe("新订单 · 店里的商品");
-    // 预约时间: the time booked comes after the way
+    expect(newOrderMessage("zh", store, order).t).toBe("新订单");
+    // 预约时间: the new order alert omits the booked time too
     const booked = { ...order, slotAt: vancouverTime("2026-12-05", 11, 0), slotEnd: vancouverTime("2026-12-05", 11, 30) };
-    expect(newOrderMessage("zh", book(), booked).b).toBe("第 8 单 · $38.00 · 自提 温哥华西区 · 12月5日 周六 11:00–11:30");
-    expect(newOrderMessage("en", book(), booked).b).toBe("No. 8 · $38.00 · pickup (温哥华西区) · Sat Dec 5, 11:00–11:30");
+    expect(newOrderMessage("zh", book(), booked).b).toBe("#8");
+    expect(newOrderMessage("en", book(), booked).b).toBe("#8");
     // 预约提醒: the hours and where, an hour before
     expect(orderMessage("soon", "zh", book(), booked)).toEqual({ t: "快到你约的取货时间了", b: "温哥华西区 · 11:00–11:30", u: "/tuan/o/ABC123", g: "order-ABC123" });
     expect(orderMessage("soon", "en", book(), booked).t).toBe("Your pickup time is coming up");
@@ -217,6 +217,10 @@ describe("what a phone is told", () => {
     expect(keptMessage("cheaper", "en", { ...sale, sale: { ...sale.sale, until: NOW + 72 * 3_600_000 } }, 3800, NOW).b).toBe("五常大米 10kg · $29.80 (was $38.00) · 3 days left · 大米团");
     // over: just cheaper; by the pound; back in stock
     expect(keptMessage("cheaper", "zh", sale, 3800, NOW + 25 * 3_600_000).t).toBe("你收藏的商品降价了");
+    for (const [unit, zh, en] of [["kg", "公斤", "kg"], ["g", "100克", "100 g"], ["oz", "盎司", "oz"]] as const) {
+      expect(keptMessage("back", "zh", { ...rice, unit }, 3200, NOW).b).toContain(`$32.00/${zh}`);
+      expect(keptMessage("back", "en", { ...rice, unit }, 3200, NOW).b).toContain(`$32.00/${en}`);
+    }
     const pork = { ...rice, itemId: "pork", name: "五花肉", variant: "", price: 699, unit: "lb" as const };
     expect(keptMessage("cheaper", "zh", pork, 799, NOW).b).toBe("五花肉 · $6.99/磅（原来 $7.99/磅）· 大米团");
     expect(keptMessage("back", "zh", pork, 699, NOW)).toMatchObject({ t: "你收藏的商品补货了", b: "五花肉 · $6.99/磅 · 大米团", g: "good-pork" });

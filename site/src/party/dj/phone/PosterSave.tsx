@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import type { DjView } from "../../../shared/protocol";
 import { haptic } from "../../../lib/sfx";
+import { trackShare } from "../../../lib/track";
 import { useDjNames } from "../names";
 import { posterOf, type Poster } from "../poster";
 import { myPhotos } from "./SendPhotos";
@@ -150,6 +151,7 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
     try {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: zh ? "今晚回顾" : "Tonight's recap" });
+        trackShare("dj");
         return setSaid(zh ? "海报好了" : "Poster ready");
       }
     } catch {
@@ -159,6 +161,7 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
     a.href = URL.createObjectURL(blob);
     a.download = file.name;
     a.click();
+    trackShare("dj");
     window.setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
     setSaid(zh ? "海报存好了" : "Poster saved");
   };

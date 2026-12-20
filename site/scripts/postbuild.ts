@@ -1,8 +1,6 @@
 /*
- * Runs after `vite build` (npm run build). Writes one page per game, dist/g/<slug>.html, one for
- * the tools tab, dist/tools.html, one per tool on its page, dist/tools/<id>.html, and one for 两清,
- * dist/split.html: the same app as
- * dist/index.html, with that page's own title,
+ * Runs after `vite build` (npm run build). Writes pages for each game (dist/g/<slug>.html),
+ * collections, the tools tab and individual tools, 两清 and 跨年夜: the same app as dist/index.html, with each page's own title,
  * description, canonical address and share-card tags, so search engines and chat apps that don't
  * run JavaScript see the right page. Cloudflare Pages serves dist/g/truth-or-dare.html at
  * /g/truth-or-dare; every other address falls back to index.html. (Never add a dist/404.html:
@@ -14,8 +12,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { COLLECTIONS } from "../src/games/collections";
 import { GAMES } from "../src/games/registry";
-import { gameTitle } from "../src/router";
+import { gameTitle, pathOf } from "../src/router";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 
 const SITE = "https://changle.ca";
@@ -92,9 +91,32 @@ for (const id of toolIds) {
 write("split.html", page({ title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，拍小票自动填金额，最后用最少几笔转账两清。Log who paid what on a trip, snap receipts to fill in amounts, then settle up in the fewest transfers.", path: "/split", image: picture("default") }));
 // 心里有数 · MoneyLens's page here (/tools/finance: what it is and its demo; the way in from money.changle.ca too)
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
-console.log(`postbuild: ${n} game pages, the tools page, ${toolIds.length} tool pages, 两清 and 心里有数 in dist/`);
+write(
+  "nye.html",
+  page({
+    title: `跨年夜 New Year's Eve · ${NAME}`,
+    description: "跨年夜一起玩五个聚会游戏，打开电视倒数迎新年。Play five party games on your phone and count down to midnight together on the big screen.",
+    path: "/nye",
+    image: picture("nye") ?? picture("default"),
+  }),
+);
+write(
+  "cny.html",
+  page({
+    title: `年夜饭游戏包 · Lunar New Year games · ${NAME}`,
+    description: "年夜饭玩这几个，在电视上倒数，迎接羊年。Games for the family dinner. Count down to the Year of the Goat on the TV.",
+    path: "/cny",
+    image: picture("default"),
+  }),
+);
+const collectionPaths = COLLECTIONS.map(({ id, seo }) => {
+  const path = pathOf({ kind: "collection", id });
+  write(`games/${id}.html`, page({ ...seo, path, image: picture("default") }));
+  return path;
+});
+console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 两清, 心里有数, 跨年夜 and 年夜饭游戏包 in dist/`);
 
-const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/split"];
+const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
 // Include content revisions as well as names: changing only the HTML must also update the worker.

@@ -1,0 +1,147 @@
+/* ---------- a year at a glance (Report.tsx): its totals, its months as bars, and the facts in words ---------- */
+.glance { display: grid; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-line); }
+.glance-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+/* with room, money in and out sit side by side under what was left, and the year's three facts beside its bars */
+@media (min-width: 720px) {
+  .glance { grid-template-columns: minmax(0, calc(var(--tap) * 10)) minmax(0, 1fr); column-gap: var(--space-12); align-items: center; }
+  .glance-totals { grid-column: 1 / -1; grid-template-columns: repeat(2, max-content); column-gap: var(--space-12); }
+}
+/* what was left over in the year first and large, across the top; money in and out under it (the words keep their order) */
+.glance-totals .glance-net { grid-column: 1 / -1; grid-row: 1; }
+.glance-totals .glance-net dd { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: var(--leading-tight); }
+.glance-totals div { display: grid; gap: var(--space-1); min-width: 0; }
+.glance-totals dt { color: var(--color-text-2); font-size: var(--text-sm); }
+.glance-totals dd { margin: 0; font-size: var(--text-md); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.glance-chart { display: grid; gap: var(--space-1); width: 100%; max-width: calc(var(--tap) * 10); }
+.glance-bars { display: block; width: 100%; height: auto; }
+.glance-slot { fill: var(--color-raised); }
+.glance-bar { fill: color-mix(in oklab, var(--cobalt) 55%, var(--color-sheet)); }
+.glance-bar.is-most { fill: var(--cobalt); }
+.glance-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
+.glance-facts { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+
+.report-currency { min-width: 0; }
+/* the widest table scrolls inside its panel, never the page */
+.report-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--r-field);
+  /* (a shade at the right edge while there is more to the right: covered once the table is scrolled to its end) */
+  background:
+    linear-gradient(to left, var(--color-sheet) 40%, transparent) right / var(--space-8) 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in oklab, var(--night) 16%, transparent), transparent) right / var(--space-3) 100% no-repeat scroll;
+}
+.report-table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.report-table caption {
+  padding-bottom: var(--space-3);
+  text-align: left;
+}
+.report-table th,
+.report-table td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: thin solid var(--color-line-soft);
+  text-align: right;
+  white-space: nowrap;
+}
+.report-table thead { color: var(--color-text-2); }
+.report-month {
+  min-height: var(--tap-crowded);
+  min-width: var(--tap-crowded);
+  font-variant-numeric: tabular-nums;
+  padding: 0 var(--space-1);
+  color: var(--cobalt);
+  font-weight: inherit;
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.report-month-print { display: none; }
+/* (a figure that opens its lines: in the table's own ink with a faint underline, cobalt only when pointed at, so that a
+   year of them reads as figures and not as a page of links; cobalt stays the one accent) */
+.report-cell { color: inherit; text-decoration-color: var(--color-line); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .report-cell:hover { color: var(--cobalt); text-decoration-color: currentColor; } }
+/* the category stays in sight as the months scroll by */
+.report-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 7.5rem;
+  max-width: 11rem;
+  background: var(--color-surface);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+/* Fit whole columns between the sticky names and the card edge, even at the last scroll stop.
+   Align the right edges so neither the name column nor a fade covers the first digit. */
+@media screen {
+  .report-currency { container-type: inline-size; }
+  .report-wrap {
+    --names: min(7.5rem, 40cqi);
+    --columns: 2;
+    scroll-padding-inline-start: var(--names);
+    scroll-snap-type: x mandatory;
+  }
+  @container (min-width: 30rem) { .report-wrap { --columns: 4; } }
+  @container (min-width: 42rem) { .report-wrap { --columns: 6; } }
+  @container (min-width: 54rem) { .report-wrap { --columns: 8; } }
+  .report-table {
+    --amount: calc((100cqi - var(--names)) / var(--columns));
+    table-layout: fixed;
+    width: calc(var(--names) + 13 * var(--amount));
+  }
+  .report-wide .report-table { --amount: calc((100cqi - var(--names)) * 2 / var(--columns)); }
+  @container (max-width: 18rem) {
+    .report-currency .report-table { --amount: calc(100cqi - var(--names)); }
+  }
+  @container (max-width: 24rem) {
+    .report-wide .glance-totals { grid-template-columns: minmax(0, 1fr); }
+  }
+  .report-table caption { position: sticky; left: 0; width: 100cqi; }
+  .report-table th:first-child:not([colspan]) {
+    width: var(--names);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .report-table thead th:not(:first-child) { scroll-snap-align: none end; }
+  .report-table td, .report-table thead th { padding-inline: var(--space-1); }
+  .report-table td, .report-cell { white-space: normal; overflow-wrap: anywhere; }
+  .report-cell { max-width: 100%; padding-inline: 0; }
+}
+/* a month with nothing: the amount is still there to be read out, and a dash is what is seen */
+.report-table .report-zero { position: relative; color: transparent; }
+.report-table .report-zero::after { content: "–"; position: absolute; inset-inline-end: var(--space-2); color: var(--color-text-2); font-weight: 400; }
+@media (forced-colors: active) {
+  .report-table .report-zero::after { content: none; }
+}
+.report-table .report-total { font-weight: 700; }
+.report-sums th, .report-sums td { font-weight: 700; }
+.report-net th, .report-net td { border-bottom: thin solid var(--color-line); }
+.report-table .report-group th {
+  padding-top: var(--space-4);
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+/* (a group's name runs the table's width: its words stay at the left edge while the months scroll under them) */
+.report-table .report-group th { max-width: none; background: none; }
+.report-group span, .report-none span { position: sticky; left: var(--space-2); display: inline-block; }
+.report-table .report-none { color: var(--color-text-2); text-align: left; }
+
+/* printed, the report is its tables alone, in the words the page shows */
+@media print {
+  @page { size: landscape; margin: 12mm; }
+  .page:has(.report-currency) > :not(.main),
+  .hero:has(.report-currency) > :not(.report-currency),
+  .report-currency > :not(.report-wrap) { display: none; }
+  .page:has(.report-currency) { max-width: none; padding: 0; }
+  .report-currency { padding: 0; box-shadow: none; break-inside: avoid; }
+  .report-wrap { overflow: visible; }
+  .report-table { font-size: var(--text-xs); }
+  .report-table th:first-child { position: static; }
+  .report-month { display: none; }
+  .report-month-print { display: inline; }
+}

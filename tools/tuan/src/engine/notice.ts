@@ -2,11 +2,11 @@
 // merchant hasn't been told of, in both languages, and carries no phone number and no address: those
 // stay on the order page, behind the merchant's sign-in. The rooms server sends it (src/server/notify.ts).
 // Also what the mails about new reviews say, and the 每日小结 a shop can ask for each morning.
-import { amountText, dollars, MILLI } from "./money";
+import { dollars, MILLI } from "./money";
 import type { Pulse } from "./pulse";
 import { slotOf, slotText } from "./slots";
 import { dueOf } from "./summary";
-import { weighed, type OfferBook, type Order } from "./types";
+import { quantity, weighed, WEIGHTS, type WeightUnit, type OfferBook, type Order } from "./types";
 
 /** At most one mail for a group buy in this long. */
 export const NOTICE_GAP_MS = 30 * 60_000;
@@ -20,7 +20,7 @@ export const TEXT_MAX = 2000;
 export const clip = (text: string, max: number): string => (Array.from(text).length <= max ? text : `${Array.from(text).slice(0, max - 1).join("")}…`);
 
 /** "五常大米 10kg ×2", "手切羊肉片 1.5 lb" (a long name is cut short) */
-const lineText = (line: Order["lines"][number]): string => (weighed(line.unit) ? `${clip(line.name, 20)} ${amountText(line.qty)} lb` : `${clip(line.name, 20)} ×${line.qty / MILLI}`);
+const lineText = (line: Order["lines"][number]): string => (weighed(line.unit) ? `${clip(line.name, 20)} ${quantity(line.unit, line.qty)} ${line.unit}` : `${clip(line.name, 20)} ×${line.qty / MILLI}`);
 
 /** One order on one line: who, the first three things, what it comes to, where it goes. The amount and the place are never cut. */
 function orderText(book: OfferBook, order: Order, zh: boolean): string {
@@ -95,18 +95,17 @@ export function reviewsNotice(shop: string, fresh: readonly { stars: number; nam
 // ---------- 每日小结: yesterday's business, each morning, for a shop that asked for it ----------
 
 /** The words for an amount left, by unit: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
-const UNIT_WORDS: Record<Order["lines"][number]["unit"], [string, string, string]> = {
+const UNIT_WORDS: Record<Exclude<Order["lines"][number]["unit"], WeightUnit>, [string, string, string]> = {
   each: ["个", "", ""],
   box: ["盒", "box", "boxes"],
   bag: ["袋", "bag", "bags"],
   pack: ["包", "pack", "packs"],
   portion: ["份", "portion", "portions"],
-  lb: ["磅", "lb", "lb"],
 };
 const leftText = (good: Pulse["low"][number], zh: boolean): string => {
   if (good.out) return zh ? `${clip(good.name, 20)} 卖完了` : `${clip(good.name, 20)} sold out`;
-  const [z, one, many] = UNIT_WORDS[good.unit];
-  const n = amountText(good.left);
+  const [z, one, many] = weighed(good.unit) ? [WEIGHTS[good.unit].zh, good.unit, good.unit] : UNIT_WORDS[good.unit];
+  const n = quantity(good.unit, good.left);
   return zh ? `${clip(good.name, 20)} 还剩 ${n} ${z}` : `${clip(good.name, 20)}: ${n}${good.left === MILLI ? (one ? ` ${one}` : "") : many ? ` ${many}` : ""} left`;
 };
 

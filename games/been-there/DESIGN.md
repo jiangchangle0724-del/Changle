@@ -32,7 +32,12 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   phone the player picks how big the board is drawn (below, "The map's size").
 * **A board on a table**, as the original Monopoly is: seen from a chair, it leans back at rest, 26
   degrees on a phone or a laptop, at every size of its map, and 30 on the big screen (`boardLean` in
-  `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). A bigger map is
+  `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). With the 3D
+  board up, a phone's or a laptop's leans 38 (`LEAN.table3d`, since 12-20; it eases there as the 3D
+  picture comes up, and back if 3D is turned off): seen from lower down the travelers stand as
+  people, the houses and landmarks have sides, and the table and what's on it show beyond the
+  board's far edge. Seen from 26 it was a drawing with small figures on it. Two fingers still set
+  it anywhere from 12 to 50, and a phone that has set it keeps its own. A bigger map is
   that table seen closer: the map zooms and drags the board as it shows, leaning (`.board-pan` round
   `.board-view`), and follows a token where it shows (`place`, through `project`). The lean is the
   ride's camera at rest (`rest` in `ui/Ride.tsx`, one CSS transform on `.board-view`); `leanFit` finds
@@ -522,11 +527,16 @@ A card that sends the token on pauses 300 ms on its space, then walks 150 ms a s
 on the board skips to the stamp, a second past it. Worst case, from the press to the question: 4.2 s
 (`tests/ride-oracle.test.ts`, 10,000 throws), against 1.7 s before the ride existed.
 
-* **One camera move at a time** (motion sickness). Push in without turning, follow by turning only
-  (60 degrees a second at most, easing in and out), pull out without turning. On a phone the table
-  rests with the team's own token at 9 o'clock, where the camera pushes in, so a turn starts without
-  the table moving. Any other turn of the table is capped the same way, and one of more than 60
-  degrees is a 0.5 s fade instead (`art/RoundBoard.tsx`). Both turns come to rest on their goal
+* **One camera move at a time** (motion sickness). On a phone the table rests with the team's own
+  token at 9 o'clock. Push in and pull out without turning. In between, the 3D camera follows a
+  point 0.6 of a space ahead, easing in over the first space and out over the last (no lead on a
+  single step). The table turns at most 60 degrees a second. At 150 ms a space the walk uses all
+  of that, so the camera pans to carry whatever lead the turn can't. Over the last space and a
+  half it comes 6% closer and 3 degrees lower, holding there for the stamp and pulling out from
+  there. With the stamp the picture dips 3 CSS px and comes back in 160 ms. The big screen gets
+  half the lead, approach and dip. All three follow the walk's clock (`ui/rideCam.ts`).
+  The drawn board follows by turning only. Other turns of the table have the same speed limit,
+  with a 0.5 s fade past 60 degrees (`art/RoundBoard.tsx`). Those turns come to rest on their goal
   however slowly the screen draws (`art/turn.ts`, `turnStep`: the turn is worked out in steps of a
   240th of a second, by the clock, not a frame at a time). Taken a frame at a time, the speed that
   just stops in time overshot on a long frame: on a screen drawing fewer than thirty frames a second
@@ -560,6 +570,16 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   22 board units, stretched a little in the air while its shadow stays on the board and shrinks
   under it, a quick push off each space on the way and a squash onto its feet as it lands. Its own
   hop on the spot waits while it walks.
+* **A traveler on foot doesn't hop**. Every team takes one stride per walk (`src/client/stride.ts`),
+  speeding up over the first space's time at most, keeping an even pace through the middle and
+  slowing into the last. The 2D hops and ticks keep their timing. A ride takes the traveler from
+  the first frame, stepping onto its line in 0.45 s while the dice are in the air. For everyone
+  else `RoundBoard` shares the walk's clock and slot in `stage.walks`. Once sent flying, the
+  traveler follows its token across the board. On foot it leans forward into a run (up to 7°),
+  banks inward (4°) and leans back under braking (4°). At the last space it dips 5% in 90 ms and
+  rises in 220 ms with a small rebound. Its base spreads 12% and returns in 300 ms, kicking up
+  a dozen specks of paper that fade within half a second. A soft patch under each base shrinks
+  and fades with lift, drawn for all teams together even with shadows off (`world3d/gait.ts`).
 * **Each space answers a token**, as a tile does in the phone games (`pressSpace` in
   `art/RoundBoard.tsx`). On a move's walk (`ui/Ride.tsx`) each space the token comes down on lights
   up for 0.4 s and ticks (`sfx.step`; the departures board's flap is for its rows); where the move
@@ -592,6 +612,20 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
 
 ## The board in 3D: real travelers
 
+The 3D layer draws the board's face itself (since 2026-12-20; `bt.w3d.print` set to `0` in local
+storage turns that off). `world3d/print.ts` takes the paper and bands
+from the board's own SVG once, before the travelers appear. The unlit face sits under the room's
+light and shadows. A separate sheet of outlines supplies the names, signs and owners' chips,
+turned upright by the camera, and the layer lights the spaces as people move. The hidden wedges
+still take taps. The page keeps the occasional stamps, news and celebrations. Turned off,
+or if the print fails, the page draws the board as usual under the transparent canvas. Why: a
+board the page draws is painted again, all 433 nodes of it, whenever anything in it changes, in
+WebKit on the CPU at three pixels to one (100 repaints in 48 frames of a move, measured 12-10);
+printed, a whole move writes some 40 attributes under `.roundboard` and paints none of it. The
+face's 2048 x 2048 canvas gives its memory back once the picture is on the graphics card. Which of
+the two a phone had goes with its frame report (`ui/frames.ts`: "printed", "page board" or "print
+failed" and the step).
+
 Each team's token is a real person standing on the board, in real light (`world3d/main.ts`, its own
 bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
 
@@ -623,7 +657,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   their feet never came above their hips (`fold` in the test readout).
 * **Buildings.** A city's houses and hotel stand on its space as little models facing out to the
   table's edge: green houses with a dark roof, a door and a lit window; a coral hotel of three lit
-  floors with its owner's colour on the sign. They come up out of the board as they're built
+  floors with its owner's colour on the sign. `world3d/town.ts` draws all houses in one instanced
+  mesh and all hotels in another, with one shared pool for building dust.
+  They come up out of the board as they're built
   (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
   paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
 * **Landmarks.** Each city's landmark stands on its space as a little model, past the end of its name
@@ -725,7 +761,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   window's light falls through it (the same panes as on the table), twinkling as it turns, gone
   with the sun. And the tea is hot: three wisps of steam rise off the cup, widening and fading,
   seen best against the dark of the room at night. Neither keeps the scene from resting (it still
-  draws every other frame when nothing else moves).
+  draws 30 frames a second when nothing else moves).
 * **A pin in every place a team owns** (`world3d/pins.ts`), as a traveler marks a map: a ball-headed
   pin in the owner's colour stuck in at the rim of the space (479 from the middle, three tenths of
   the space's width to one side of its landmark and its set's sign), leaning outward a little, each
@@ -854,7 +890,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   screen's, then one and a half and a smaller shadow map, then one and no shadows; a light phone
   starts a step down), the step kept for the visit (`bt.w3d.q`); still more than 48 ms with nothing
   left to give up, it gives way to the 2D tokens for the visit. Only when the drawing is what's slow:
-  the frames that follow one the layer didn't draw (a calm scene draws every other frame; a busy one
+  the frames that follow one the layer didn't draw (a calm scene holds frames back on a screen quicker than 30 a second; a busy one
   is asked to hold six back when the camera next rests, or after thirty frames anyway, `probe`) say what a frame takes on this page
   without it, and frames as slow as those (within a quarter) are the browser's doing, not the
   drawing's, and nothing is given up for them: a phone saving its battery draws 30 a second
@@ -868,6 +904,25 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
+* **What a frame does** (`world3d/pace.ts`). Every frame draws while something moves. With only
+  breathing left, a frame is drawn no sooner than 28 ms after the last: every other frame of a
+  screen at 60 a second, every fourth at 120, and every frame of a phone held to 30 (saving its
+  battery), which used to get every other one, 15 a second. The lamp's shadow map, the scene drawn
+  a second time (144 of a frame's 285 draw calls with four teams), is drawn again once in four of
+  those frames, and every frame as soon as anything moves (`renderer.shadowMap.autoUpdate` is off:
+  the frame loop asks). A traveler's six parts (body, eyes, eyebrows, hair, clothes, shoes) share
+  one skeleton (`world3d/skeletons.ts`): the file gives each part its own, the same 52 joints with
+  that part's unpacking folded into the rest pose, so each figure worked its bones out six times a
+  frame and sent six bone textures (24 a frame with four teams, now 4). The pins go to the graphics
+  card when one moves or who owns what changes, not every frame.
+* **How it runs on real phones** (`ui/frames.ts`). Nobody can measure a player's phone from here.
+  The layer counts how long each frame took to come after a drawn one (on a move, and otherwise),
+  after one it held back (the browser's own pace) and the script's share, and tells the server once
+  a visit has seen a couple of moves, and again on leaving if it played on: a line with its
+  numbers rounded to a few steps, so phones that run alike say the same ("3D 60Hz q0: ride 17/33
+  ms, late 10%; else 17/17 ms, late 0%; script 6 ms": the screen's pace, the quality step, the
+  middle and the 95th-percentile wait for a frame, the share that came over a frame and a half
+  late), and the counts behind it. `npm run reports` lists them. Not from a test robot's browser.
 * **Nothing made in the middle of play.** The browser makes a drawing program (a shader) the first
   time something using it is drawn, and the page waits for it: 0.9 s in all for the 44 made as the
   board came up, on a Windows computer with built-in graphics (measured), while the drawn board is

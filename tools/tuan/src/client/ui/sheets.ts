@@ -6,16 +6,21 @@
 //   gets what. A pickup line carries the last four digits of the buyer's phone number (such a
 //   list is often posted in the group); a delivery line carries the whole number and the address,
 //   which the driver needs.
-import type { MyOfferPage } from "../../api";
+import type { MyOfferPage as OfferResponse } from "../../api";
 import type { CaseFill } from "../../engine/cases";
-import { amountText, dollars } from "../../engine/money";
+import { dollars } from "../../engine/money";
 import { phoneText, tailOf } from "../../engine/phone";
-import { dueOf, type ItemTotal } from "../../engine/summary";
-import { weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
+import { dueOf, type ItemTotal, type PlaceTotal } from "../../engine/summary";
+import { quantity, weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
 import { t, unitName } from "../i18n";
 
+export type MyOfferPage = OfferResponse<Order>;
+
+export const orderPhone = (order: Order, mask = false): string =>
+  order.how === "pickup" || order.phone.length === 4 ? (mask ? "···· " : "") + tailOf(order.phone) : phoneText(order.phone);
+
 /** "2 袋", "1.5 lb" */
-export const amountOf = (unit: Unit, qty: number): string => (weighed(unit) ? `${amountText(qty)} lb` : `${amountText(qty)} ${unitName(unit)}`);
+export const amountOf = (unit: Unit, qty: number): string => (weighed(unit) ? `${quantity(unit, qty)} ${unit}` : `${quantity(unit, qty)} ${unitName(unit)}`);
 
 // (a phone number as people write one: src/engine/phone.ts, which a buyer's checkout uses too)
 export { phoneText };
@@ -40,8 +45,8 @@ export const wayOf = (page: MyOfferPage, how: Order["how"], id: string | null): 
 export const ordersAt = (page: MyOfferPage, how: Order["how"], id: string): Order[] => page.orders.filter((order) => order.status !== "cancelled" && order.how === how && (how === "pickup" ? order.pickupId : order.ruleId) === id);
 
 /** The sheets' first two lines: what it is, which sheet and how many orders (a shop's own goods: the ones still to hand over). */
-const headOf = (page: MyOfferPage, sheet: "tabGoods" | "tabPlaces"): string[] =>
-  page.offer.kind === "store" ? [t("shopGoods"), `${t(sheet)} · ${t("sheetPending", { n: page.summary.orders })}`] : [page.offer.title, `${t(sheet)} · ${t("placeOrders", { n: page.summary.orders })}`];
+const headOf = (page: MyOfferPage, sheet: "tabGoods" | "tabPlaces", n = page.summary.orders): string[] =>
+  page.offer.kind === "store" ? [t("shopGoods"), `${t(sheet)} · ${t("sheetPending", { n })}`] : [page.offer.title, `${t(sheet)} · ${t("placeOrders", { n })}`];
 
 export function goodsText(page: MyOfferPage): string {
   const { summary } = page;
@@ -57,15 +62,13 @@ export function goodsText(page: MyOfferPage): string {
   ].join("\n");
 }
 
-export function placesText(page: MyOfferPage): string {
-  const out: string[] = headOf(page, "tabPlaces");
-  for (const place of page.summary.places) {
-    out.push("", `【${t(wayOf(page, place.how, place.id))} · ${place.name}】${t("placeOrders", { n: place.orders })}`, ...place.items.map(totalLine), "");
-    for (const order of ordersAt(page, place.how, place.id)) {
-      out.push(`${order.seq}. ${order.name} ${place.how === "pickup" ? tailOf(order.phone) : phoneText(order.phone)}：${order.lines.map(orderLine).join("、")}`);
-      if (place.how === "delivery") out.push(`   ${t("sheetAddress")}：${order.address.replace(/\s*\n\s*/g, " ")}`);
-      if (order.note) out.push(`   ${t("orderNote", { note: order.note.replace(/\s*\n\s*/g, " ") })}`);
-    }
+export function placeText(page: MyOfferPage, place: PlaceTotal): string {
+  const out = headOf(page, "tabPlaces", place.orders);
+  out.push("", `【${t(wayOf(page, place.how, place.id))} · ${place.name}】${t("placeOrders", { n: place.orders })}`, ...place.items.map(totalLine), "");
+  for (const order of ordersAt(page, place.how, place.id)) {
+    out.push(`${order.seq}. ${order.name ? order.name + " " : ""}${orderPhone(order)}：${order.lines.map(orderLine).join("、")}`);
+    if (place.how === "delivery" && order.address) out.push(`   ${t("sheetAddress")}：${order.address.replace(/\s*\n\s*/g, " ")}`);
+    if (order.note) out.push(`   ${t("orderNote", { note: order.note.replace(/\s*\n\s*/g, " ") })}`);
   }
   return out.join("\n");
 }

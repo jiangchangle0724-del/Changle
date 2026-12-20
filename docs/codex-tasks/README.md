@@ -4,6 +4,7 @@
 (戏精大赏 · Drama Queens' cards are in [`drama/`](drama/README.md).)
 (跟一单 · Count Me In's cards are in [`tuan/`](tuan/README.md).)
 (MoneyLens's cards are in [`moneylens/`](moneylens/README.md).)
+(到此一游 · Been There, Bought That's cards are in [`trip/`](trip/README.md).)
 (命运转盘 · Wheel of Fate's cards are in [`wheel/`](wheel/wheel-C1-streaks.md).)
 (藏在人群里 · Hide in the Crowd's cards are in `hide-crowd/`: [the rooms under stress](hide-crowd/hc-C1-rooms-under-stress.md), [passers-by throw punches too](hide-crowd/hc-C2-passers-by-punch.md), [what a screen keeps too long](hide-crowd/hc-C3-what-a-screen-keeps.md).)
 

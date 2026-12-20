@@ -16,6 +16,8 @@ export interface Controls {
   readonly grab: { l: boolean; r: boolean };
   /** 道具键按过没有（读了就清掉）。手指一按下就算，不等抬起来。 */
   takeItem(): boolean;
+  /** 摇杆回中、两只手松开：摇杆和抓键被藏起来（菜单、结算）或者页面切到后台时调。 */
+  reset(): void;
 }
 
 const STICK_R = 54;
@@ -52,7 +54,10 @@ export function bindControls(root: HTMLElement): Controls {
   }
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // 摇杆：按下的地方就是中心
+  // 摇杆：按下的地方就是中心。
+  // 12-13 Steve「人完全动不了，摇杆完全卡死，手可以动」：拇指按着摇杆时摇杆区被藏起来（结算、菜单把 .zones、#touch 收掉），
+  // 抬手的 pointerup 到不了摇杆区，stickId 一直留着，下一关新按下去全被挡掉，aim 停在最后的方向，小圆点也冻在那。
+  // 所以：新按下去总是接管；丢了 pointer capture、手指在别处抬起来、藏起来、切到后台，都回中。
   let stickId: number | null = null;
   let center = { x: 0, y: 0 };
   const move = (e: PointerEvent): void => {
@@ -69,7 +74,6 @@ export function bindControls(root: HTMLElement): Controls {
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
   };
   zone.addEventListener('pointerdown', (e) => {
-    if (stickId !== null) return;
     stickId = e.pointerId;
     capture(zone, e.pointerId);
     const r = zone.getBoundingClientRect();
@@ -92,8 +96,14 @@ export function bindControls(root: HTMLElement): Controls {
   };
   zone.addEventListener('pointerup', endStick);
   zone.addEventListener('pointercancel', endStick);
+  zone.addEventListener('lostpointercapture', endStick);
+  // 手指在摇杆区外面抬起来（没抓到 capture 的时候）也算松手
+  const win = typeof window === 'undefined' ? undefined : window;
+  win?.addEventListener('pointerup', endStick, true);
+  win?.addEventListener('pointercancel', endStick, true);
 
   // 抓键：按住就是抓
+  const releases: (() => void)[] = [];
   const hold = (el: HTMLElement, key: 'l' | 'r'): void => {
     const on = (e: PointerEvent): void => {
       e.preventDefault();
@@ -111,6 +121,10 @@ export function bindControls(root: HTMLElement): Controls {
     el.addEventListener('pointercancel', off);
     el.addEventListener('lostpointercapture', off);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    releases.push(() => {
+      grab[key] = false;
+      el.classList.remove('down');
+    });
   };
   hold(grabL, 'l');
   hold(grabR, 'r');
@@ -126,6 +140,27 @@ export function bindControls(root: HTMLElement): Controls {
     });
   }
 
+  const reset = (): void => {
+    stickId = null;
+    aim.x = 0;
+    aim.y = 0;
+    stick.hidden = true;
+    knob.style.transform = '';
+    for (const release of releases) release();
+  };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') reset();
+    });
+  }
+  win?.addEventListener('blur', reset);
+  // 摇杆和抓键被收起来：手柄页的菜单（#pad.menuing 把 .zones 藏了）、房主页倒数和玩以外（#touch 带 hidden）
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (root.hidden || root.classList.contains('menuing')) reset();
+    }).observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
+
   return {
     aim,
     grab,
@@ -134,5 +169,6 @@ export function bindControls(root: HTMLElement): Controls {
       itemTapped = false;
       return t;
     },
+    reset,
   };
 }

@@ -3,6 +3,9 @@
 //   index.html                  the app's page
 //   demo.html                   the separate demo page
 //   assets/demo-<hash>.js       the demo entry and invented vault (never loaded by the app)
+//   assets/chunk-<hash>.js      shared modules (the page preloads only its static dependencies)
+//   assets/<screen>-<hash>.js   on-demand screens (App.tsx)
+//   assets/<screen>-<hash>.css  their styles, requested alongside the scripts (screen.tsx)
 //   assets/app-<hash>.js|css    the script and the styles (the fonts, changle.ca's tokens, the app's own)
 //   assets/pdf-<hash>.js        PDF.js, loaded only when a PDF is chosen (src/web/pdfload.ts)
 //   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
@@ -10,6 +13,9 @@
 //                               code is in it alone, loaded when a file is first read; src/web/readerload.ts)
 //   assets/fonts/               the site's two fonts
 //   assets/icon.svg             the tab's icon
+//   manifest.webmanifest        the installed app's name, start page and icons
+//   version.txt                 the same build id the app carries, served at /version
+//   assets/*.png                the Home Screen icons, all drawn from icon.svg
 //   licences.txt                the licences of the fonts, of Preact and of PDF.js
 // A file under assets/ never changes under one name (its name carries a hash of what is in it, and
 // the fonts and the icon do not change), so browsers keep them for a year; the page itself is
@@ -17,10 +23,12 @@
 // page's content security policy allows neither.
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
+import { checkBudget, firstScripts } from "./budget.mjs";
 import * as esbuild from "esbuild";
+import sharp from "sharp"; // already pinned in the build toolchain by Miniflare
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const watch = process.argv.includes("--watch");
 const out = "dist/app";
@@ -29,6 +37,19 @@ await mkdir(`${out}/assets/fonts`, { recursive: true });
 
 for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`web/app/fonts/${font}`, `${out}/assets/fonts/${font}`);
 await copyFile("web/app/icon.svg", `${out}/assets/icon.svg`);
+await copyFile("web/app/manifest.webmanifest", `${out}/manifest.webmanifest`);
+
+// Render the 64-unit SVG at 512px before sizing down. Apple and maskable icons need an opaque
+// background all the way to the corners. Give the lens a 10% border for Android's circular safe zone.
+const svg = await readFile("web/app/icon.svg");
+const background = svg.toString().match(/<rect\b[^>]*\sfill="([^"]+)"/)[1];
+const icon = (size) => sharp(svg, { density: 72 * 8 }).resize(size).png();
+for (const size of [192, 512]) await icon(size).toFile(`${out}/assets/icon-${size}.png`);
+await icon(180).flatten({ background }).toFile(`${out}/assets/apple-touch-icon.png`);
+const pad = Math.ceil(512 * 0.1);
+await icon(512 - 2 * pad).flatten({ background })
+  .extend({ top: pad, bottom: pad, left: pad, right: pad, background })
+  .toFile(`${out}/assets/icon-maskable-512.png`);
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
@@ -37,9 +58,36 @@ await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party f
 
 const css = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
-async function page(js, cssName, name = "index.html") {
+// CSS entries give the screen sheets the same content hashes and watch behaviour as scripts.
+const sheets = Object.fromEntries((await readdir("web/app/styles")).filter((file) => file.endsWith(".css"))
+  .map((file) => [file.slice(0, -4), `web/app/styles/${file}`]));
+const sheetNames = (metafile) => Object.keys(metafile.outputs).filter((path) => path.endsWith(".css")).map((path) => path.split("/").pop()).sort();
+
+async function page(metafile, cssName, styles, demo = false) {
   const html = await readFile("web/app/index.html", "utf8");
-  await writeFile(`${out}/${name}`, html.replace("__JS__", js).replace("__CSS__", cssName));
+  const filename = (path) => path.split("/").pop();
+  const initial = firstScripts(metafile, demo ? "web/demo/main.tsx" : "web/app/main.tsx");
+  const [js, ...shared] = initial.map(filename);
+  const inputs = new Set(initial.flatMap((path) => Object.keys(metafile.outputs[path].inputs)));
+  if (inputs.has("src/app/ask.ts") || inputs.has("web/app/ui/Ask.tsx")) throw new Error("Ask must load with its sheet");
+  // Discover static dependencies with the entry, without preloading lazy screens.
+  const links = shared.map((file) => '<link rel="modulepreload" href="/assets/' + file + '" />');
+  // Link only the demo's static screens. Its Ask sheet uses the app's on-demand loader too.
+  if (demo) for (const file of styles) {
+    const name = file.split(/[-.]/)[0];
+    if (name === "Stored" || inputs.has(`web/app/ui/${name}.tsx`)) {
+      links.push('<link rel="stylesheet" href="/assets/' + file + '" />');
+    }
+  }
+  // esbuild rewrites literal imports. Keep those same filenames for a retry
+  // under a fresh URL, without fetching a second manifest on startup.
+  const screens = Object.entries(metafile.outputs)
+    .filter(([, output]) => output.entryPoint?.startsWith("web/app/ui/"))
+    .map(([path]) => filename(path)).sort();
+  const text = html.replace("__JS__", js).replace("__CSS__", cssName)
+    .replace("<!-- modulepreload -->", links.join("\n    "))
+    .replace("__SCREENS__", [...screens, ...styles.filter((file) => !file.startsWith("Demo"))].join(" "));
+  await writeFile(out + (demo ? "/demo.html" : "/index.html"), text);
 }
 
 // PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
@@ -68,14 +116,18 @@ const commit = () => {
   }
 };
 const appVersion = (process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || commit() || "dev").replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "dev";
+await writeFile(`${out}/version.txt`, appVersion);
 
 const options = {
-  entryPoints: { app: "web/app/main.tsx", demo: "web/demo/main.tsx" },
+  entryPoints: { app: "web/app/main.tsx", ...sheets },
   define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), APP_VERSION: JSON.stringify(appVersion) },
   // (the documents a person agrees to, legal/*.md, taken in as their text: web/app/legal.ts)
   loader: { ".md": "text" },
   outdir: `${out}/assets`,
-  format: "iife",
+  format: "esm",
+  splitting: true,
+  chunkNames: "[name]-[hash]",
+  metafile: true,
   bundle: true,
   target: ["es2019", "chrome80", "safari14.1"],
   jsx: "automatic",
@@ -84,26 +136,31 @@ const options = {
   logLevel: "warning",
 };
 
+// Building the demo separately keeps its in-memory server out of the app,
+// and its static imports from turning a lazy tab into a re-export stub.
+const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx", Ask: "web/app/ui/Ask.tsx" }, chunkNames: "demo-[name]-[hash]" };
+
 if (watch) {
-  const styles = async () => writeFile(`${out}/assets/app.css`, await css());
-  await styles();
-  await page("app.js", "app.css");
-  await page("demo.js", "app.css", "demo.html");
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "styles", setup: (build) => build.onEnd(styles) }] });
-  await ctx.watch();
+  const pages = async ({ metafile }) => {
+    if (!metafile) return;
+    await writeFile(`${out}/assets/app.css`, await css());
+    await page(metafile, "app.css", sheetNames(metafile));
+  };
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "pages", setup: (build) => build.onEnd(pages) }] });
+  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [{ name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
+  await Promise.all([ctx.watch(), demo.watch()]);
   console.log("watching…");
 } else {
-  const built = await esbuild.build({ ...options, minify: true, entryNames: "[name]-[hash]", metafile: true });
-  const js = Object.keys(built.metafile.outputs)
-    .find((file) => /\/app-[^/]+\.js$/.test(file))
-    .split("/")
-    .pop();
+  const bundle = (entry) => esbuild.build({ ...entry, minify: true, entryNames: "[name]-[hash]" });
+  const [built, demo] = await Promise.all([bundle(options), bundle(demoOptions)]);
   const { code } = await esbuild.transform(await css(), { loader: "css", minify: true, target: options.target });
   const cssName = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
   await writeFile(`${out}/assets/${cssName}`, code);
-  await page(js, cssName);
-  const demoJs = Object.keys(built.metafile.outputs).find((file) => /\/demo-[^/]+\.js$/.test(file)).split("/").pop();
-  await page(demoJs, cssName, "demo.html");
-  const size = Object.values(built.metafile.outputs).reduce((sum, file) => sum + file.bytes, 0);
-  console.log(`dist/app: scripts (app and demo) ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
+  const styles = sheetNames(built.metafile);
+  await page(built.metafile, cssName, styles);
+  await page(demo.metafile, cssName, styles, true);
+  if (process.argv.includes("--budget")) checkBudget(built.metafile, `${out}/assets/${cssName}`);
+  const outputs = { ...built.metafile.outputs, ...demo.metafile.outputs };
+  const size = (ext) => Object.entries(outputs).reduce((sum, [name, file]) => sum + (name.endsWith(ext) ? file.bytes : 0), 0);
+  console.log(`dist/app: scripts (app, demo and all screens) ${Math.round(size(".js") / 1024)} KB, styles ${Math.round(Buffer.byteLength(code) / 1024)} KB first + ${Math.round(size(".css") / 1024)} KB for screens and demo, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
 }

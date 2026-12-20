@@ -184,4 +184,4 @@ A fourth erasure proceeds without a letter; a slot returns after 24 hours. Queue
 failures never stop erasure. Failed delivery is retried hourly for thirty days; legacy `asked` letters are discarded. The
 `Internal.accountHeld(account, until)` service route keeps its validation and successful answer,
 with no state changes, until the accounts chat removes its caller. Account deletion and the
-weekly sweep are unchanged. See security assessment 1.27 for the timing assumptions.
+weekly sweep are unchanged. See security assessment 1.32 for the timing assumptions.

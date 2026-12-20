@@ -7,6 +7,7 @@ import { Avatar } from "../account/Avatar";
 import { useCodeField } from "./codeField";
 import { isCode, newCode, queueGame, saveName, savedName, setIntent } from "./config";
 import { navigate } from "../router";
+import { setJoinVia } from "../lib/track";
 
 /** Open a table for everyone's phones (optionally with a game queued), or sit at a friend's. */
 export function OnlineSheet({ open, onClose, game, focusCode }: { open: boolean; onClose: () => void; game?: GameId; focusCode?: boolean }) {
@@ -29,6 +30,7 @@ export function OnlineSheet({ open, onClose, game, focusCode }: { open: boolean;
     if (!n) return;
     saveName(n);
     setIntent({ code: target, create, name: n });
+    if (!create) setJoinVia("code");
     if (create && game) queueGame(target, game);
     onClose();
     navigate(`/t/${target}`);

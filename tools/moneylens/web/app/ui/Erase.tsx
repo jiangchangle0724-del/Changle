@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Failed } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import { eraseNow } from "../../../src/app/erase";
 import type { ExportKind } from "../../../src/app/exports";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { t, type Key } from "../i18n";
 import { Head, Note, useLang } from "./common";
+import { NOT_DONE } from "./HomeNotices";
 import { ExportButtons, makeExport, Stored } from "./Privacy";
 import { openRoom, roomRemote, type Room } from "./room";
-
-const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", server: "endServer" };
 
 /**
  * Erasing, at once, the vault this device has open. Done only once the word is typed: a press alone does not delete

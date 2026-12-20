@@ -7,7 +7,7 @@ import type { GiftsPage } from "../../api";
 import { GIFT_DAYS, GIFT_NOTE_MAX, GIFT_WHO, giftUntil, type GiftWho } from "../../engine/gifts";
 import { ApiFail, getMyGifts, sendMyGifts } from "../api";
 import { dayText, t, type Key } from "../i18n";
-import { cents } from "./Editor";
+import { cents, submitOnce } from "./Editor";
 import { GiftTicket } from "./Deals";
 import { IconCheck, money, Sheet } from "./common";
 
@@ -41,7 +41,8 @@ export function GiftSheet({ slug, name, picked = null, onClose, onSent }: { slug
     setBusy(true);
     setSaid(null);
     try {
-      const sent = await sendMyGifts(slug, { ...(picked ? { who: "picked" as const, phones: picked } : { who, phones: [] }), off: offCents!, min: minCents!, days, note: note.trim() });
+      const terms = { ...(picked ? { who: "picked" as const, phones: [...picked].sort() } : { who, phones: [] }), off: offCents!, min: minCents!, days, note: note.trim() };
+      const sent = await submitOnce(slug + ".gifts", terms, (body) => sendMyGifts(slug, body));
       setPage(sent);
       setSentAs(asNow);
       setSaid({ ok: true, text: t("giftSent", { n: sent.batches[0]?.sent ?? reach }) });

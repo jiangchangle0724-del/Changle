@@ -11,10 +11,11 @@
  * after the # (invite.ts). The ledger is read from the server, the key comes off the address, and
  * the page asks which of the people in the ledger this phone's owner is.
  */
-import { CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, LogIn, Paperclip, Plus, ReceiptText, Search, Send, Stamp, UserPlus, WifiOff, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowRightLeft, CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, LogIn, Paperclip, Plus, ReceiptText, Search, Send, Stamp, UserPlus, WifiOff, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
+import { reduced } from "../lib/motion";
 import { back, go, mark, useBackCloses } from "../router";
 import { useStore } from "../store";
 import { sizeClass } from "../tools/money";
@@ -25,8 +26,10 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { AddExpense } from "./AddExpense";
 import { ClaimSheet } from "./Claim";
-import { balances, expensesOf, settlement, spent, type Expense, type Ledger } from "./core";
+import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger } from "./core";
 import { localDay, money, signedMoney } from "./format";
+import { Checklist, useFirstSteps } from "./FirstTime";
+import { balanceLabel, rowPart } from "./glance";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { keptKey, pickUp, startedFrom, type Kept } from "./draft";
@@ -34,7 +37,7 @@ import { WhoStep } from "./Join";
 import { categoryOf } from "./kinds";
 import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, sharedHow, syncLine } from "./lines";
 import { nextPayer } from "./next";
-import { Bar, Face, FacePile, KindMark, Rolling } from "./parts";
+import { Bar, Face, FacePile, KindMark, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
 import { PictureSheet } from "./PictureSheet";
@@ -42,9 +45,11 @@ import { reviewOf } from "./review";
 import { ReviewPage } from "./ReviewPage";
 import { Receipts, RECEIPTS_MAX } from "./Receipts";
 import { paidInOf } from "./rates";
+import { change, timings } from "./reveal";
 import { SettleView } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
+import { settleTime } from "./smart";
 import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
@@ -93,6 +98,7 @@ export function LedgerPage({ id }: { id: string }) {
   /** "which one are you?" is asked when the page opens, and not again until it is opened again */
   const [asking, setAsking] = useState(true);
   const [view, setView] = useState<View>("list");
+  const graphPage = useRef({});
   // which side the view on show came in from (the tab's side), for its way in; none at first
   const was = useRef(view);
   const cameFrom = useRef<"start" | "end" | null>(null);
@@ -124,10 +130,11 @@ export function LedgerPage({ id }: { id: string }) {
   const [viewLink, setViewLink] = useState(false);
   /** the expense recorded a moment ago: its row lands (one of the three motions) */
   const [landed, setLanded] = useState<string | null>(null);
+  const clearLanding = useCallback(() => setLanded(null), []);
   // 搜索账目: what is typed over the list (search.ts)
   const [query, setQuery] = useState("");
   /** what you were owed (or owed) when 记一笔 opened: the figure rolls on from there when it closes */
-  const [rollFrom, setRollFrom] = useState<number | null>(null);
+  const rollFrom = useRef<number | null>(null);
   useBackCloses(!!entry, () => setEntry(null));
   useBackCloses(reviewing, () => setReviewing(false));
   // 几张小票: the photos chosen, an expense each, on a page of their own (the phone's back closes it)
@@ -137,6 +144,7 @@ export function LedgerPage({ id }: { id: string }) {
   // screen, and back on a view from the other, the page is where it was, not wherever a shorter page
   // left it. (An expense just recorded then comes into sight from there: ExpenseList's landing.)
   const covered = !!entry || reviewing || !!receipts;
+  const choosing = !!ledger && asking && !mine(ledger, me);
   const left = useRef<Record<View, number>>({ list: 0, settle: 0 });
   // (the browser's own putting back of the page, as the entry 记一笔 made in the history comes off,
   // would undo an expense just recorded coming into sight: while a ledger is open, it says itself)
@@ -149,16 +157,24 @@ export function LedgerPage({ id }: { id: string }) {
   }, []);
   // (both before paint: the scroll a shorter page makes as it comes is never taken for where it was left)
   useLayoutEffect(() => {
-    if (covered) return;
+    if (covered || choosing) return;
     const keep = () => {
       left.current[view] = window.scrollY;
     };
     window.addEventListener("scroll", keep, { passive: true });
     return () => window.removeEventListener("scroll", keep);
-  }, [covered, view]);
+  }, [covered, choosing, view]);
   useLayoutEffect(() => {
-    if (!covered) window.scrollTo(0, left.current[view]);
-  }, [covered, view]);
+    if (choosing) {
+      // The invitation's name list has its own scroll. Picking a name or skipping starts at the title.
+      left.current.list = 0;
+    } else if (covered) {
+      setLanded(null); // don't replay a glow interrupted by opening another expense
+    } else {
+      window.scrollTo(0, left.current[view]);
+      rollFrom.current = null; // consumed on mount, never reuse it after opening a different sheet
+    }
+  }, [covered, choosing, view]);
   const receiptPicker = useRef<HTMLInputElement>(null);
   // friends picked when the ledger started are invited once the server has it (and someone is signed in to invite them)
   const made = !!held?.made;
@@ -167,6 +183,8 @@ export function LedgerPage({ id }: { id: string }) {
   }, [made, account, id, lang]);
   // who pays whom: worked out again only when the ledger itself has changed
   const plan = useMemo(() => (ledger ? settlement(ledger) : null), [ledger]);
+  const hasExpenses = !!ledger && expensesOf(ledger).length > 0;
+  const steps = useFirstSteps(id, held, hasExpenses, view === "settle");
 
   // ‹ goes to the page before when that was this site's (the list of ledgers); a ledger opened
   // straight from its address goes to the list instead of leaving 两清. Which of the two it was is
@@ -199,7 +217,7 @@ export function LedgerPage({ id }: { id: string }) {
   }
 
   // a phone that came in by an invitation doesn't know yet which of these people its owner is: asked first
-  if (asking && !mine(ledger, me))
+  if (choosing)
     return (
       <div className="split-page">
         <Bar lang={lang} onBack={toList} title={ledger.name} />
@@ -218,6 +236,7 @@ export function LedgerPage({ id }: { id: string }) {
         onSaved={(ids) => {
           setReceipts(null);
           setView("list");
+          setQuery("");
           setLanded(ids.at(-1) ?? null);
         }}
       />
@@ -237,9 +256,15 @@ export function LedgerPage({ id }: { id: string }) {
       />
     );
 
+  // Both ways into the receipt picker return to the same balance and landing animation.
+  function openReceipts(chosen: File[]) {
+    if (chosen.length > RECEIPTS_MAX) toast(say(lang, "receiptsMax", { n: RECEIPTS_MAX }));
+    setEntry(null);
+    setReceipts(chosen.slice(0, RECEIPTS_MAX));
+  }
   const openEntry = (edit: string | null, payer?: string, like?: string) =>
     turn("up", () => {
-      setRollFrom(Math.abs(me ? (balances(ledger)[me] ?? 0) : 0));
+      rollFrom.current = me ? (balances(ledger)[me] ?? 0) : 0;
       setEntry({ edit, payer, like });
     });
   // deleted (from 记一笔, or from its row slid aside): said, with 撤销 to bring it back
@@ -279,7 +304,7 @@ export function LedgerPage({ id }: { id: string }) {
         onAgain={(e) => openEntry(null, undefined, e.id)}
         onClose={() =>
           turn("down", () => {
-            setRollFrom(null);
+            rollFrom.current = null;
             setEntry(null);
           })
         }
@@ -288,7 +313,8 @@ export function LedgerPage({ id }: { id: string }) {
             kept.current.delete(keptAs);
             setEntry(null);
             setView("list");
-            if (!editing) setLanded(savedId);
+            setQuery("");
+            setLanded(savedId);
           })
         }
         onDeleted={(goneId) => {
@@ -296,20 +322,14 @@ export function LedgerPage({ id }: { id: string }) {
           turn("down", () => setEntry(null));
           deleted(goneId);
         }}
-        onSeveral={(chosen) => {
-          // (several photos chosen in 记一笔, to be an expense each: 几张小票 in its place, as from the button below the list)
-          setRollFrom(null);
-          setEntry(null);
-          if (chosen.length > RECEIPTS_MAX) toast(say(lang, "receiptsMax", { n: RECEIPTS_MAX }));
-          setReceipts(chosen.slice(0, RECEIPTS_MAX));
-        }}
+        onSeveral={openReceipts}
       />
     );
   }
 
-  const hasExpenses = expensesOf(ledger).length > 0;
   // locked by its owner: everything on the page can be read, and nothing on it changes the ledger
   const locked = ledger.locked !== undefined;
+  const invite = () => setInviting("send");
   const line = syncLine({ made: held.made, waiting: held.waiting, locked, mine: !!held.owner }, sync, lang);
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
@@ -325,7 +345,6 @@ export function LedgerPage({ id }: { id: string }) {
         lang={lang}
         view={view}
         onChange={(v) => {
-          setRollFrom(null);
           setLanded(null);
           setView(v);
         }}
@@ -333,17 +352,29 @@ export function LedgerPage({ id }: { id: string }) {
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} onSignIn={sync.trouble === "signin" ? () => openSignIn() : undefined} />
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          {/* an empty ledger says so once, in the list's own empty state */}
-          {hasExpenses && <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom} />}
-          <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : () => setInviting("send")} />
+          {(hasExpenses || transfersOf(ledger).length > 0) && <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} />}
+          {!locked && hasExpenses && (
+            <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(null); setView("settle"); }} />
+          )}
+          <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : invite} />
+          {steps.show && !locked && (
+            <Checklist
+              lang={lang}
+              expense={{ done: hasExpenses, act: () => openEntry(null) }}
+              invite={{ done: steps.invited, act: invite }}
+              settle={{ done: steps.settled, act: () => setView("settle") }}
+            />
+          )}
           <NextPayer ledger={ledger} me={me} lang={lang} onAdd={locked ? undefined : (who) => openEntry(null, who)} />
-          {(expensesOf(ledger).length >= SEARCH_FROM || query) && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
+          {(expensesOf(ledger).length >= SEARCH_FROM || query) && (
+            <ExpenseSearch value={query} onChange={(text) => { setLanded(null); setQuery(text); }} lang={lang} />
+          )}
           <ExpenseList
             ledger={ledger}
             me={me}
             lang={lang}
             landed={landed}
-            onLanded={() => setLanded(null)}
+            onLanded={clearLanding}
             onOpen={locked ? undefined : openRow}
             onAgain={locked ? undefined : (again) => openEntry(null, undefined, again)}
             onDelete={locked ? undefined : deleteRow}
@@ -352,7 +383,7 @@ export function LedgerPage({ id }: { id: string }) {
         </section>
       ) : (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
+          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
         </section>
       )}
       {/* with nothing recorded there is no plan to send: both views lead to the first expense (and a locked ledger takes none: the page has no button then) */}
@@ -372,8 +403,8 @@ export function LedgerPage({ id }: { id: string }) {
             <PhotoPicker
               input={receiptPicker}
               onPick={(chosen) => {
-                if (chosen.length > RECEIPTS_MAX) toast(say(lang, "receiptsMax", { n: RECEIPTS_MAX }));
-                setReceipts(chosen.slice(0, RECEIPTS_MAX));
+                rollFrom.current = me ? (balances(ledger)[me] ?? 0) : 0;
+                openReceipts(chosen);
               }}
             />
           </div>
@@ -444,10 +475,11 @@ export function LedgerPage({ id }: { id: string }) {
           toList();
         }}
         inviting={inviting}
-        onInviting={setInviting}
+        onInviting={(how) => how === "send" ? invite() : setInviting(how)}
         people={people}
         onPeople={setPeople}
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
+        onInviteSent={steps.onSent}
       />
     </div>
   );
@@ -505,32 +537,115 @@ function SyncNote({ ledger, lost, line, lang, onSignIn }: { ledger: Ledger; lost
   );
 }
 
+/** Only the editable list shows this, never the view link that shares Standing. */
+function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: boolean; lang: Lang; onSee: () => void }) {
+  const key = `changle.split.settle.${ledger.id}`;
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  });
+  const nudge = settleTime(ledger, Date.now(), clear);
+  const wait = nudge?.wait;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = window.setTimeout(() => refresh((n) => n + 1), Math.min(wait, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+  if (!nudge || wait || dismissed === String(nudge.expenses)) return null;
+  const dismiss = () => {
+    const mark = String(nudge.expenses);
+    setDismissed(mark);
+    try {
+      localStorage.setItem(key, mark);
+    } catch {
+      // This visit only, on a phone that can't keep it.
+    }
+  };
+  return (
+    <div className="split-settle-nudge">
+      <p>{say(lang, "settleTime")}</p>
+      <Button size="sm" tone="quiet" onClick={onSee}>{say(lang, "settleSee")}</Button>
+      <Button tone="icon" icon={X} label={say(lang, "close")} onClick={dismiss} />
+    </div>
+  );
+}
+
 /**
- * Where you stand, as a sentence: the words, then the amount, the largest thing on the page. With
- * nothing owed either way the words are the headline themselves. Under it, how much was spent (who
- * by is the faces under that: Crew). (Shown once there is an expense to stand on.)
+ * Where you stand, then how much everyone spent. A viewer sees only the total.
  */
 export function Standing({ ledger, me, lang, rollFrom }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null }) {
-  // a phone that doesn't know which of these people is its owner says what was spent, and nothing about "you"
   const who = mine(ledger, me);
-  const net = who ? (balances(ledger)[who] ?? 0) : 0;
-  // (less what came back: below nothing, with a minus)
   const total = say(lang, "spent", { amount: signedMoney(spent(ledger), ledger.currency, lang) });
   return (
     <div className="split-standing">
-      {net !== 0 ? (
+      {who ? (
         <>
-          <p className="split-standing-words">{say(lang, net > 0 ? "youGet" : "youOwe")}</p>
-          {/* sized for the amount it settles on, so a long one stays on its line (and doesn't change size while it rolls) */}
-          <p className={`split-figure ${sizeClass(money(net, ledger.currency, lang))}`}>
-            <Rolling value={Math.abs(net)} from={rollFrom} currency={ledger.currency} lang={lang} />
-          </p>
+          <Balance key={who} net={balances(ledger)[who] ?? 0} from={rollFrom} currency={ledger.currency} lang={lang} />
+          <p className="split-standing-sub">{total}</p>
         </>
       ) : (
-        <p className="split-standing-lead">{who ? say(lang, "youSquare") : total}</p>
+        <p className="split-standing-lead">{total}</p>
       )}
-      {(net !== 0 || who) && <p className="split-standing-sub">{total}</p>}
     </div>
+  );
+}
+
+/** Only this small subtree redraws each frame. A sign change counts through zero, never from the old magnitude. */
+function Balance({ net, from, currency, lang }: { net: number; from: number | null; currency: string; lang: Lang }) {
+  const shown = useRolling(net, from);
+  const { words, tone } = balanceLabel(shown, lang);
+  const amount = money(net, currency, lang);
+  const current = money(shown, currency, lang);
+  // A large outgoing amount must still fit when the destination has only a few digits.
+  const widest = current.length > amount.length ? current : amount;
+  return (
+    <>
+      <p aria-hidden="true" className={shown ? "split-standing-words" : "split-standing-lead"}>
+        <Shift value={tone}>{words}</Shift>
+      </p>
+      {/* square, there's no number to show: 你两清了 says it all (a count down to zero ends there) */}
+      {shown !== 0 && (
+        <p aria-hidden="true" className={`split-figure ${widest.length > 15 ? "is-wide" : sizeClass(widest)} ${tone}`}>
+          {current}
+        </p>
+      )}
+      <span className="ui-visually-hidden" role="status" aria-atomic="true">{net ? `${balanceLabel(net, lang).words} ${amount}` : balanceLabel(net, lang).words}</span>
+    </>
+  );
+}
+
+/** Only the current words take space or are read out. Keep each outgoing layer keyed until it
+ * fades: if its turn comes round again in the meantime, the same element can turn back in place. */
+function Shift({ value, children }: { value: string; children: ReactNode }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const last = useRef({ value, children });
+  const [leaving, setLeaving] = useState<(typeof last.current)[]>([]);
+  const changed = last.current.value !== value && !reduced();
+  const past = changed ? [...leaving.filter((item) => item.value !== value), last.current] : leaving;
+  useLayoutEffect(() => {
+    const old = last.current;
+    last.current = { value, children };
+    if (!changed || !box.current) return;
+    const incoming = box.current.lastElementChild!;
+    const outgoing = incoming.previousElementSibling!;
+    const { enter, out } = timings();
+    const still = { opacity: 1, transform: "none" };
+    const away = change(outgoing, [still, { opacity: 0, transform: "translateY(calc(var(--space-3) / -2))" }], enter, out);
+    change(incoming, [{ opacity: 0, transform: "translateY(calc(var(--space-3) / 2))" }, still], enter, out);
+    if (!away) return setLeaving([]);
+    setLeaving(past);
+    away.finished.then(() => setLeaving((items) => items.filter((item) => item !== old)), () => {});
+  });
+  return (
+    <span className="split-shift" ref={box}>
+      {[...past, { value, children }].map((item) => (
+        <span key={item.value} aria-hidden={item.value === value ? undefined : true}>{item.children}</span>
+      ))}
+    </span>
   );
 }
 
@@ -581,13 +696,13 @@ export function NextPayer({ ledger, me, lang, onAdd }: { ledger: Ledger; me: str
   const who = next.id === mine(ledger, me) ? say(lang, "youInList") : nameFor(ledger, next.id, me, lang);
   const owes = money(next.owes, ledger.currency, lang);
   const said = (
-    <>
+    <Shift value={next.id}>
       <Face name={ledger.members.find((m) => m.id === next.id)?.name ?? ""} ledger={ledger} id={next.id} />
       <span className="split-next-text">
         <strong>{say(lang, "nextWho", { who })}</strong>
         <small>{say(lang, "nextWhy", { amount: owes })}</small>
       </span>
-    </>
+    </Shift>
   );
   return onAdd ? (
     <button type="button" className="split-next" onClick={() => onAdd(next.id)}>
@@ -613,10 +728,24 @@ export function NextPayer({ ledger, me, lang, onAdd }: { ledger: Ledger; me: str
  * own clear button empties it; the keyboard's search key puts the keyboard away.
  */
 export function ExpenseSearch({ value, onChange, lang }: { value: string; onChange: (v: string) => void; lang: Lang }) {
+  const field = useRef<HTMLInputElement>(null);
+  const top = useRef<number | null>(null);
+  const searching = !!value.trim();
+  const change = (text: string) => {
+    if (!!text.trim() !== searching) top.current = field.current?.getBoundingClientRect().top ?? null;
+    onChange(text);
+  };
+  // Let the field rise as the summary folds away. When it returns, keep the cursor under the finger.
+  useLayoutEffect(() => {
+    if (!field.current || top.current === null) return;
+    window.scrollBy(0, field.current.getBoundingClientRect().top - Math.max(0, top.current));
+    top.current = null;
+  }, [searching]);
   return (
-    <label className="split-search">
+    <label className={searching ? "split-search is-searching" : "split-search"}>
       <Search aria-hidden="true" />
       <input
+        ref={field}
         type="text"
         inputMode="search"
         enterKeyHint="search"
@@ -625,11 +754,20 @@ export function ExpenseSearch({ value, onChange, lang }: { value: string; onChan
         value={value}
         placeholder={say(lang, "searchHint")}
         aria-label={say(lang, "search")}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
       {value && (
-        <button type="button" className="split-search-clear" aria-label={say(lang, "searchClear")} onClick={() => onChange("")}>
+        <button
+          type="button"
+          className="split-search-clear"
+          aria-label={say(lang, "searchClear")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            field.current?.focus({ preventScroll: true });
+            change("");
+          }}
+        >
           <X aria-hidden="true" />
         </button>
       )}
@@ -661,39 +799,55 @@ export function ExpenseList({
   query?: string;
 }) {
   const every = expensesOf(ledger);
-  const rows = query.trim() ? every.filter((e) => matches(e, ledger, query, me, lang)) : every;
+  // Interleave real payments in recording order. Search and swipe actions still belong to expenses.
+  const kept = new Set<Entry>([...every, ...transfersOf(ledger)]);
+  const rows = query.trim() ? every.filter((e) => matches(e, ledger, query, me, lang)) : ledger.entries.filter((e) => kept.has(e));
+  const days = byDay(rows);
+  // Only the first editable row shows the swipe hint, even when a payment precedes it.
+  let firstExpense: Entry | undefined;
+  for (const [, entries] of days) {
+    firstExpense = entries.find((e) => e.kind === "expense");
+    if (firstExpense) break;
+  }
   const today = localDay(Date.now());
   const landedRow = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (landed) landedRow.current?.scrollIntoView({ block: "nearest" });
-  }, [landed]);
-  if (!every.length)
+    if (!landed) return;
+    landedRow.current?.scrollIntoView({ block: "nearest" });
+    if (reduced() || !landedRow.current) onLanded();
+  }, [landed, onLanded]);
+  // Editable ledgers have the checklist. Locked ledgers and view links have no actions.
+  if (!kept.size) return onOpen ? null : <EmptyState icon={ReceiptText} title={say(lang, "noExpenses")} />;
+  const value = (e: Entry) => {
+    const part = rowPart(e, ledger, me);
+    const refund = e.kind === "expense" && e.refund;
+    const paid = e.kind === "expense" && paidInOf(e, ledger);
+    const tone = part?.word === "rowLent" ? "is-owed"
+      : part?.word === "rowBorrowed" ? "is-owing"
+      : part?.word === "rowOwn" || part?.word === "rowNone" ? "is-quiet" : "";
     return (
-      <EmptyState
-        icon={ReceiptText}
-        title={say(lang, "noExpenses")}
-        body={
-          // two things a new ledger wants next, a line each (a locked one wants neither)
-          onOpen && (
-            <>
-              {say(lang, "noExpensesBody")}
-              <br />
-              {say(lang, "inviteHint")}
-            </>
-          )
-        }
-      />
+      <span className="split-row-value">
+        <span className="split-row-amount">
+          {refund && <span className="ui-visually-hidden">{say(lang, "refund")} </span>}
+          {signedMoney(refund ? -e.amount : e.amount, ledger.currency, lang)}
+          {paid && <small>{signedMoney(refund ? -paid.amount : paid.amount, paid.currency, lang)}</small>}
+        </span>
+        {part && (
+          <span className={`split-row-part ${tone}`}>
+            {part.word === "rowLent" || part.word === "rowBorrowed" ? say(lang, part.word, { amount: money(part.amount, ledger.currency, lang) }) : say(lang, part.word)}
+          </span>
+        )}
+      </span>
     );
-  const row = (e: Expense, paid = paidInOf(e, ledger), extras = extrasText(e.tip, e.tax, e.paidIn?.currency ?? ledger.currency, lang), kind = categoryOf(e)) => (
+  };
+  const row = (e: Expense, extras = extrasText(e.tip, e.tax, e.paidIn?.currency ?? ledger.currency, lang), kind = categoryOf(e)) => (
     <>
       {/* its kind of spending: picked, read off its receipt, or what its words say (kinds.ts) */}
       <KindMark kind={kind} />
       <span className="split-row-text">
         {/* (what it was for; with no note, where: the business its receipt named) */}
-        <strong className={e.note || e.merchant ? undefined : "is-quiet"}>{e.note || e.merchant || say(lang, "noNote")}</strong>
-        <span>
-          {paidBy(e, ledger, me, lang)} · {sharedHow(e, ledger, me, lang)}
-          <span className="ui-visually-hidden"> · {say(lang, CATEGORY_WORD[kind])}</span>
+        <span className="split-row-title">
+          <strong className={e.note || e.merchant ? undefined : "is-quiet"}>{e.note || e.merchant || say(lang, "noNote")}</strong>
           {/* with receipt photos: a clip, which opening the expense shows */}
           {!!e.files?.length && (
             <>
@@ -702,16 +856,16 @@ export function ExpenseList({
             </>
           )}
         </span>
+        <span>
+          {paidBy(e, ledger, me, lang)}
+          {!e.items && <> · {sharedHow(e, ledger, me, lang)}</>}
+          <span className="ui-visually-hidden"> · {say(lang, CATEGORY_WORD[kind])}</span>
+        </span>
+        {e.items && <span className="split-row-status">{sharedHow(e, ledger, me, lang)}</span>}
         {/* the tip and tax its receipt said, in the currency it was paid in */}
         {extras && <span className="split-row-extras">{extras}</span>}
       </span>
-      <span className="split-row-amount">
-        {/* (a refund: money back, with a minus, and said so for a screen reader) */}
-        {e.refund && <span className="ui-visually-hidden">{say(lang, "refund")} </span>}
-        {e.refund ? signedMoney(-e.amount, ledger.currency, lang) : money(e.amount, ledger.currency, lang)}
-        {/* paid in another currency: what was paid, under what it counts for */}
-        {paid && <small>{e.refund ? signedMoney(-paid.amount, paid.currency, lang) : money(paid.amount, paid.currency, lang)}</small>}
-      </span>
+      {value(e)}
     </>
   );
   return (
@@ -722,15 +876,24 @@ export function ExpenseList({
           {!rows.length ? say(lang, "searchNone") : rows.length === 1 ? say(lang, "searchFoundOne") : say(lang, "searchFound", { n: rows.length })}
         </p>
       )}
-      {byDay(rows).map(([day, spent], d) => (
+      {days.map(([day, spent]) => (
         <section key={day} className="split-day">
           <h3 className="split-day-head">{dayLabel(day, today, lang, true)}</h3>
           <ul className="split-rows">
-            {spent.map((e, i) => (
+            {spent.map((e) => (
               // the landing is over when the wash of light on the row has faded (split.css): the mark comes off, so the row never lands twice
               <li key={e.id} ref={e.id === landed ? landedRow : undefined} className={e.id === landed ? "is-landing" : undefined} onAnimationEnd={e.id === landed ? (ev) => ev.animationName === "split-lit" && onLanded() : undefined}>
-                {onOpen && onAgain && onDelete ? (
-                  <SwipeRow what={e.note || e.merchant || say(lang, "noNote")} lang={lang} hint={d === 0 && i === 0} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
+                {e.kind === "transfer" ? (
+                  <div className="split-row is-still">
+                    <span className="split-kind-mark is-neutral" aria-hidden="true"><ArrowRightLeft /></span>
+                    <span className="split-row-text">
+                      <strong>{say(lang, "rowTransfer", { from: nameFor(ledger, e.from, me, lang), to: e.to === me ? say(lang, "youInList") : nameFor(ledger, e.to, me, lang) })}</strong>
+                      <span>{say(lang, "paid")}</span>
+                    </span>
+                    {value(e)}
+                  </div>
+                ) : onOpen && onAgain && onDelete ? (
+                  <SwipeRow what={e.note || e.merchant || say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
                     <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
                       {row(e)}
                     </button>
@@ -756,7 +919,7 @@ export function ExpenseList({
  * changes (the tabs' own line jumps). It's put where the tab is once the page has its size, and
  * slides from then on; with less motion it's simply there.
  */
-function ViewTabs({ lang, view, onChange }: { lang: Lang; view: View; onChange: (v: View) => void }) {
+export function ViewTabs({ lang, view, onChange }: { lang: Lang; view: View; onChange: (v: View) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ink = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {

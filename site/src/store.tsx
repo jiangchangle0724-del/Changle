@@ -7,6 +7,7 @@ type Settings = {
   lang: Lang;
   sound: boolean;
   music: boolean;
+  family: boolean;
   customPenalty: string;
   players: Player[];
 };
@@ -28,7 +29,7 @@ function phoneLang(): Lang {
 }
 
 function load(): Settings {
-  const fallback: Settings = { lang: phoneLang(), sound: true, music: false, customPenalty: "", players: [] };
+  const fallback: Settings = { lang: phoneLang(), sound: true, music: false, family: false, customPenalty: "", players: [] };
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fallback;
@@ -37,6 +38,7 @@ function load(): Settings {
       lang: parsed.lang === "en" || parsed.lang === "zh" ? parsed.lang : fallback.lang,
       sound: parsed.sound !== false,
       music: parsed.music === true,
+      family: parsed.family === true,
       customPenalty: typeof parsed.customPenalty === "string" ? parsed.customPenalty : "",
       players: Array.isArray(parsed.players) ? parsed.players.filter((p) => p && typeof p.name === "string") : [],
     };
@@ -57,6 +59,7 @@ type Store = Settings & {
   setLang: (l: Lang) => void;
   setSound: (on: boolean) => void;
   setMusic: (on: boolean) => void;
+  setFamily: (on: boolean) => void;
   setCustomPenalty: (s: string) => void;
   addPlayer: (name: string) => void;
   removePlayer: (id: string) => void;
@@ -96,6 +99,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setLang: (lang) => setState((s) => ({ ...s, lang })),
       setSound: (sound) => setState((s) => ({ ...s, sound })),
       setMusic: (music) => setState((s) => ({ ...s, music })),
+      setFamily: (family) => setState((s) => ({ ...s, family })),
       setCustomPenalty: (customPenalty) => setState((s) => ({ ...s, customPenalty })),
       addPlayer: (name) =>
         setState((s) => {
@@ -154,9 +158,10 @@ export function TablePenalty({ value, children }: { value: string; children: Rea
  * by default, the other one when the host has set their own penalty.
  */
 export function usePenaltyText() {
-  const { customPenalty, ui, lang } = useStore();
+  const { customPenalty, family, ui, lang } = useStore();
   const table = useContext(TablePenaltyContext);
-  const text = (table ?? customPenalty).trim();
+  // Derive the family default in the current language. Only the player's own words are saved.
+  const text = (table ?? customPenalty).trim() || (family ? ui("familyPenalty") : "");
   const isCustom = !!text;
   return useMemo(
     () => ({

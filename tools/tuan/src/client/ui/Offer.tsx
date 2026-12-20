@@ -1,14 +1,17 @@
+import { preload } from "../pictures";
+import { track } from "../track";
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
-import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
-import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
-import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
+import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
+import { lineAmount, MILLI } from "../../engine/money";
+import { multiCents, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
-import { deliveryFee } from "../../engine/order";
+import { quoteOf, type Quote, deliveryFee, LINES_MAX, ORDERS_PER_PHONE, priceCart } from "../../engine/order";
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import { STAMP_CODE } from "../../engine/stamps";
 import { GIFT_CODE } from "../../engine/gifts";
@@ -17,36 +20,26 @@ import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
+import { flip, go, replaceAddress } from "../nav";
+import { pushStep } from "../step";
+import { turnOf } from "../turn";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
+import { DemoBanner, SmallPicture } from "./Shop";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, Copyable, emailIn, Ghosts, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, Price, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
-interface Line {
-  item: PublicItem;
-  qty: number;
-  amount: number;
-}
+// One round trip to Privacy in this document. Only the random marker enters browser history.
+let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
 
-/** The most of an item this buyer can take: what's left (plus what their own order already holds), the limit per buyer, 99. */
-function most(item: PublicItem, held: number): number {
-  let max = QTY_MAX;
-  if (item.left !== null) max = Math.min(max, item.left + held);
-  if (item.perBuyer !== null) max = Math.min(max, item.perBuyer);
-  return Math.floor(max / item.step) * item.step;
-}
-/** An amount as it can be ordered: whole steps, no more than `most`, and nothing at all under the item's least. */
-function settle(item: PublicItem, qty: number, held: number): number {
-  const fit = Math.min(most(item, held), Math.round(qty / item.step) * item.step);
-  return fit < item.least ? 0 : fit;
-}
+const lineLimit = () => t("errLines", { n: LINES_MAX });
 
 /** A section's goods as rows: an item alone, or every item of one name that is one of its options, where the first of them stands. */
 function rowsOf(items: PublicItem[]): PublicItem[][] {
@@ -87,21 +80,38 @@ function InviteFrom({ invite }: { invite: InviteCard }) {
  * A group buy's page (or a shop's goods'): its goods, the cart, checkout. With `goodId`, one of its
  * goods on a page of its own (GoodPage.tsx), with the same cart and checkout.
  */
-export function OfferView({ offerId, changeCode, goodId = null }: { offerId: string; changeCode: string | null; goodId?: string | null }) {
+export function OfferView({ offerId, changeCode, query, goodId = null }: { query: URLSearchParams; offerId: string; changeCode: string | null; goodId?: string | null }) {
   useLang();
   // (sent inside the page itself, it's drawn whole at once; else asked for: load)
   const [page, setPage] = useState<OfferPage | null>(() => {
     const sent = booted<OfferPage>(`/offers/${offerId}`);
     if (sent) heardNow(sent.now);
-    return sent;
+    return sent ? getOffer.seed(sent, offerId) : getOffer.kept(offerId);
   });
   // a good's own page: the good on show (an option chosen there takes its place), what buyers who had it say
   const [shown, setShown] = useState<string | null>(goodId);
-  const [talk, setTalk] = useState<GoodTalk | null>(null);
+  const [talk, setTalk] = useState<GoodTalk | null>(() => goodId ? getGood.kept(offerId, goodId) : null);
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
-  const [cart, setCartState] = useState<Cart>(() => (changeCode ? {} : savedCart(offerId)));
-  /** the order being changed, when this page was opened to change one */
-  const [changing, setChanging] = useState<OrderPage | null>(null);
+  // When editing, both the heading and quantities can come straight from the order just shown.
+  const [changing, setChanging] = useState(() => {
+    const tail = changeCode && tailOf(changeCode);
+    const order = changeCode && tail ? getOrderHere.kept(changeCode, tail)?.page : null;
+    return order?.offer.id === offerId && order.mayChange ? order : null;
+  });
+  const quantities = (order: OrderPage) => Object.fromEntries(order.order.lines.map(line => [line.itemId, line.qty]));
+  const [resume] = useState(() => {
+    const draft = privacyDraft;
+    privacyDraft = null;
+    return draft && history.state?.draft === draft.key ? draft : null;
+  });
+  const [cart, setCartState] = useState<Cart>(() => {
+    if (!changeCode) return savedCart(offerId);
+    return resume?.cart ?? (changing ? quantities(changing) : {});
+  });
+  const [again, setAgain] = useState(() => !changeCode && query.get("go") === "again" ? takePreview(offerId) : null);
+  const previewClosed = useRef(false);
+  const [checking, setChecking] = useState(false);
+  const [notice, setNotice] = useState<"failed" | "againReview" | "againPriceReview" | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [looking, setLooking] = useState<string | null>(null);
   // a good with options: the one on show (its item's id), by good
@@ -113,28 +123,33 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
-  const [checkout, setCheckoutNow] = useState(false);
+  const [screen, setScreen] = useState<"goods" | "checkout" | "direct" | "repeat">(() => {
+    if (!changeCode && !goodId && !query.has("item") && (query.get("go") === "checkout" || history.state?.directCheckout)) return "direct";
+    return resume ? "checkout" : "goods";
+  });
+  const direct = screen === "direct";
+  const checkout = screen !== "goods" && (!direct || !page ||
+    (!page.shop.demo && page.offer.state === "open" && page.now < page.offer.closesAt));
   /**
    * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
-   * screen does (a view transition, where the browser has them; none with reduced motion, nor when
+   * screen does (a view transition, where the browser has them; a fade with reduced motion, none when
    * the phone has already drawn its own, a swipe back).
    */
+  useEffect(() => {
+    if (page && !goodId) track({ kind: "view", page: "buy", shop: page.shop.slug, offer: offerId });
+  }, [!!page]);
   const setCheckout = (on: boolean, drawn = false) => {
-    if (drawn || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return setCheckoutNow(on);
-    const root = document.documentElement;
-    root.dataset.flip = on ? "push" : "pop";
-    const flip = document.startViewTransition(async () => {
-      setCheckoutNow(on);
-      // (the page is drawn anew before the transition looks at it)
-      await new Promise((done) => setTimeout(done));
+    const turn = turnOf("goods", "checkout", { back: !on, uaDidIt: drawn, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches });
+    flip(turn, async () => {
+      setScreen(on ? "checkout" : "goods");
+      await Promise.resolve();
     });
-    void flip.finished.finally(() => delete root.dataset.flip);
   };
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
   // 拼单: opened from a friend's link (?from=): kept on this phone for this group buy, and whose it is
   const [invite, setInvite] = useState<InviteCard | null>(null);
   useEffect(() => {
-    const from = new URLSearchParams(location.search).get("from");
+    const from = query.get("from");
     if (from && REF_RE.test(from)) keepFrom(offerId, from);
     // (订单从哪来: the way this phone first came to it, kept for its order)
     keepSource(offerId);
@@ -147,7 +162,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
-  const typed = useRef<Typed | null>(null);
+  const typed = useRef<Typed | null>(resume?.form ?? null);
 
   const held = useMemo(() => new Map((changing?.order.status === "cancelled" ? [] : (changing?.order.lines ?? [])).map((line) => [line.itemId, line.qty])), [changing]);
   const setCart = (next: Cart) => {
@@ -171,26 +186,29 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     }
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    let active = true;
     void (async () => {
-      const got = page ?? (await load());
-      if (!got || !changeCode) return;
+      const got = await load();
+      if (!active || !got || !changeCode) return;
       // changing an order placed from this phone: the cart starts as what the order holds
       const tail = tailOf(changeCode);
       try {
         if (!tail) throw new ApiFail("notfound");
         const order = await getOrder(changeCode, tail);
+        if (!active) return;
         if (order.offer.id !== offerId || !order.mayChange) throw new ApiFail("paid");
         setChanging(order);
-        setCartState(Object.fromEntries(order.order.lines.map((line) => [line.itemId, line.qty])));
+        // A refresh must not undo edits made since this page opened.
+        setCartState(current => !resume && current === cart ? quantities(order) : current);
       } catch {
-        location.replace(`${BASE}/o/${changeCode}`);
+        if (active) go(`${BASE}/o/${changeCode}`, { replace: true });
       }
     })();
     const timer = setInterval(() => setTick((n) => n + 1), 30_000);
     // (what's said of a good is a page's extra: without it, the page is still the good's)
     if (goodId) getGood(offerId, goodId).then(setTalk, () => undefined);
-    return () => clearInterval(timer);
+    return () => { active = false; clearInterval(timer); };
   }, []);
 
   // a sale starting or over while the page is open: its prices are read again just after (src/engine/sale.ts)
@@ -206,26 +224,24 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   // 定时开团: a group buy still to open is read again just after its time (and a little later, if that didn't go), and says it opened
   useEffect(() => {
     if (!page || page.offer.state !== "soon" || page.offer.opensAt === null) return;
+    let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const wait = (ms: number) => {
       timer = setTimeout(async () => {
         const got = await load();
+        if (!active) return;
         if (!got) wait(5000);
         else if (got.offer.state === "open") setToast({ text: t("opensNowSaid") });
       }, Math.min(Math.max(ms, 1000), 2 ** 31 - 1));
     };
     wait(page.offer.opensAt - (Date.now() + skew.current) + 800);
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [page]);
 
   // what the cart holds is kept to what can be ordered now (something may have sold out since)
   useEffect(() => {
-    if (!page) return;
-    const fit: Cart = {};
-    for (const item of page.items) {
-      const qty = settle(item, cart[item.id] ?? 0, held.get(item.id) ?? 0);
-      if (qty > 0) fit[item.id] = qty;
-    }
+    if (!page || again) return;
+    const fit = mergeCart(cart, {}, page.items, held);
     if (JSON.stringify(fit) !== JSON.stringify(cart)) setCart(fit);
   }, [page, held]);
 
@@ -236,13 +252,19 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Consume the entry before creating its single history step. The direct step survives refresh.
+  useLayoutEffect(() => {
+    if (direct && page && query.get("go") === "checkout") replaceAddress(location.pathname + location.hash);
+  }, [!!page]);
+
   // checkout is a screen of its own: the phone's back button returns to the goods (its step in
   // the history is there the moment the screen is, as a sheet's is)
   useLayoutEffect(() => {
-    if (!checkout) return;
-    // (from the cart, the cart's own step in the history has already become this one)
-    if (!history.state?.checkout) history.pushState({ ...history.state, checkout: true }, "");
-    window.scrollTo(0, 0);
+    if (!checkout || !page) return;
+    const marker = direct ? "directCheckout" : "checkout";
+    // A confirmed cart or repeat preview already gave its sheet step to checkout.
+    if (!history.state?.[marker]) pushStep({ ...history.state, [marker]: true });
+    if (screen !== "repeat") window.scrollTo(0, 0);
     let byBack = false;
     const back = (event: PopStateEvent) => {
       byBack = true;
@@ -251,29 +273,29 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     window.addEventListener("popstate", back);
     return () => {
       window.removeEventListener("popstate", back);
-      if (!byBack && history.state?.checkout) history.back();
+      if (!byBack && history.state?.[marker]) history.back();
     };
-  }, [checkout]);
+  }, [checkout, !!page]);
 
   const shownItem = (shown && page?.items.find((item) => item.id === shown)) || null;
   useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t("checkoutTitle") : shownItem ? `${fullName(shownItem)} · ${page.shop.name}` : shown ? t("goodGoneTitle") : page.offer.kind === "store" ? page.shop.name : `${page.offer.title} · ${page.shop.name}`);
-  // come from one of the goods on the shop's page or on home (?item=): its details open; from the cart
-  // on the shop's page (?go=checkout): checkout, when the cart has something and orders are taken; the
-  // address loses either
+  // An item link opens its details. Direct checkout was already resolved before the first draw.
   useEffect(() => {
     if (!page) return;
-    const asked = new URLSearchParams(location.search);
-    const want = asked.get("item");
-    const go = asked.get("go");
-    if (!want && !go) return;
-    history.replaceState(history.state, "", location.pathname);
+    const want = query.get("item");
+    const go = query.get("go");
+    if ((!want && !go) || direct) return;
+    replaceAddress(location.pathname + location.hash);
     const wanted = want ? page.items.find((item) => item.id === want) : undefined;
     if (wanted) {
       setLooking(wanted.id);
       if (wanted.variant) setChosen((was) => ({ ...was, [goodOf(wanted)]: wanted.id }));
     }
-    else if (go === "checkout" && page.offer.state === "open" && page.items.some((item) => (cart[item.id] ?? 0) > 0)) setCheckout(true);
   }, [page !== null]);
+
+  useEffect(() => {
+    if (checkout && page && Object.keys(cart).length) track({ kind: "checkout", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId });
+  }, [checkout, !!page]);
 
   const sections = useMemo(() => {
     const names: string[] = [];
@@ -306,6 +328,20 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
       </div>
     );
   }
+  if (direct && !page && !problem) {
+    return (
+      <div class="page page-grouped" aria-busy="true">
+        <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
+        {[0, 1].map(key => (
+          <div key={key} class="panel checkout-wait" aria-hidden="true">
+            <span class="ghost ghost-short" />
+            <span class="ghost ghost-pill" />
+            <span class="ghost ghost-pill" />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (!page || (changeCode && !changing)) {
     return (
       <div class={problem ? "page" : "page page-cover"}>
@@ -332,21 +368,26 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const soon = page.offer.state === "soon" ? page.offer.opensAt : null;
   const stateLine = page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
   const shutLine = page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
-  const lines: Line[] = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
-  const goods = lines.reduce((sum, line) => sum + line.amount, 0);
-  // (what the cart comes to after its goods' 多件优惠, then the 满减 what's left reaches: a code is checkout's)
-  const left = goods - centsOf(multiFor(lines.map(({ item }) => ({ id: item.id, name: fullName(item), price: item.price, multi: item.multi })), (id) => cart[id] ?? 0));
-  const pay = left - Math.min(left, bestSpend(page?.deals ?? [], left)?.off ?? 0);
-  const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
-  const estimate = lines.some((line) => weighed(line.item.unit));
+  const requested = again ? Object.fromEntries(again.map((line) => [line.itemId, line.qty])) : {};
+  const available = again && open ? mergeCart({}, requested, page.items) : {};
+  const proposed = again || direct ? mergeCart(cart, available, page.items) : cart;
+  const basket = priceCart(page.items, proposed, page.deals);
+  const { lines, left, total: pay, pieces, estimate } = basket;
   const heldOf = (item: PublicItem) => held.get(item.id) ?? 0;
 
+  const atLimit = (item: PublicItem) => !cart[item.id] && lines.length >= LINES_MAX;
   const setQty = (item: PublicItem, qty: number) => {
-    const next = { ...cart };
     const fit = settle(item, qty, heldOf(item));
+    if (fit > 0 && atLimit(item)) {
+      setToast({ text: lineLimit() });
+      return false;
+    }
+    const next = { ...cart };
+    if (page && fit > (cart[item.id] ?? 0)) track({ kind: "add", page: shown ? "good" : "buy", shop: page.shop.slug, offer: offerId, item: item.id });
     if (fit > 0) next[item.id] = fit;
     else delete next[item.id];
     setCart(next);
+    return true;
   };
   const less = (item: PublicItem) => setQty(item, (cart[item.id] ?? 0) - item.step);
   const more = (item: PublicItem) => setQty(item, Math.max(item.least, (cart[item.id] ?? 0) + item.step));
@@ -384,13 +425,44 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     await load();
   };
 
-  if (checkout) {
+  const notification = (
+    <Toast
+      text={toast?.text ?? null}
+      action={toast?.undo ? t("undo") : undefined}
+      onAction={() => {
+        if (!toast?.undo) return;
+        setCart(toast.undo);
+        if (checkout) setCheckout(false);
+        setToast(null);
+      }}
+    />
+  );
+
+  if (direct && checkout && !lines.length) {
     return (
+      <div class="page page-grouped">
+        <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
+        <div class="empty">
+          <EmptyArt />
+          <h1>{t("checkoutEmpty")}</h1>
+          <button type="button" class="btn btn-primary" onClick={() => setCheckout(false)}>{t("checkoutBrowse")}</button>
+        </div>
+      </div>
+    );
+  }
+  if (again || checkout) {
+    const summary = (
       <Checkout
         page={page}
-        lines={lines}
-        goods={goods}
-        estimate={estimate}
+        basket={basket}
+        direct={direct}
+        repeat={screen === "repeat"}
+        onSubmitOrder={() => setToast(null)}
+        onPrivacy={(form) => {
+          const key = newKey();
+          history.replaceState({ ...history.state, draft: key }, "");
+          privacyDraft = { key, form, cart };
+        }}
         changing={changing}
         typed={typed.current}
         onTyped={(now) => (typed.current = now)}
@@ -405,13 +477,111 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
           rememberOrder({ code: order.order.code, tail: order.order.tail, offerId, title: order.offer.title, shop: order.shop.name, at: order.order.createdAt });
           // (拼单: the friend's link has done its part)
           if (!changeCode) {
-            saveCart(offerId, {});
+            removeOrdered(offerId, order.order.lines);
             keepFrom(offerId, null);
           }
           handOver(order);
-          location.assign(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
+          go(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
         }}
-      />
+      >
+        {screen === "repeat" && notification}
+      </Checkout>
+    );
+    if (!again) return summary;
+    // The checkout summary behind the sheet is a draft. Only a confirmed, current cart is saved.
+    const closePreview = () => {
+      previewClosed.current = true;
+      setAgain(null);
+    };
+    const confirm = async (replace: boolean, button: HTMLButtonElement) => {
+      setChecking(true);
+      const fresh = await getOffer(offerId).catch(() => null);
+      if (previewClosed.current || !button.isConnected) return;
+      setChecking(false);
+      if (!fresh) return setNotice("failed");
+      skew.current = fresh.now - Date.now();
+      heardNow(fresh.now);
+      setPage(fresh);
+      const before = savedCart(offerId);
+      const next = mergeCart(replace ? {} : before, requested, fresh.items);
+      const expected = replace ? available : proposed;
+      const changed = priceCart(fresh.items, next, fresh.deals).total !== priceCart(page.items, next, page.deals).total ||
+        fresh.items.some((item) => next[item.id] && page.items.find((old) => old.id === item.id)?.price !== item.price);
+      if (fresh.shop.demo || fresh.offer.state !== "open" || fresh.now >= fresh.offer.closesAt || changed ||
+          JSON.stringify(before) !== JSON.stringify(cart) || JSON.stringify(next) !== JSON.stringify(expected)) {
+        setCartState(before);
+        setNotice(changed ? "againPriceReview" : "againReview");
+        return;
+      }
+      // Reuse the sheet's history entry and its usual dismissal animation. No intervening goods page.
+      history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
+      setCart(next);
+      setScreen("repeat");
+      const scrim = button.closest<HTMLElement>(".scrim");
+      if (scrim) scrim.click();
+      else closePreview();
+      setToast({ text: t(replace ? "againReplaced" : "againAdded"), undo: before });
+    };
+    const hasCart = Object.keys(cart).length > 0;
+    const complete = again.every(line => available[line.itemId] === line.qty);
+    const subtotal = (contents: Cart) => {
+      const sum = priceCart(page.items, contents, page.deals);
+      return (sum.estimate ? t("estimate") + " " : "") + money(sum.total);
+    };
+    const availableCount = Object.keys(available).length;
+    const tooMany = lines.length > LINES_MAX;
+    const canAdd = !tooMany && Object.keys(available).some((id) => proposed[id] > (cart[id] ?? 0));
+    return (
+      <>
+        <div inert>{summary}</div>
+        <Sheet title={t("orderAgain")} onClose={closePreview} footer={
+          <div class="stack">
+            {tooMany && <p role="alert">{lineLimit()}</p>}
+            {notice && <p role="alert">{t(notice)}</p>}
+            <button type="button" class="btn btn-primary btn-block" disabled={checking || !canAdd || page.shop.demo} onClick={event => void confirm(false, event.currentTarget)}>
+              {hasCart ? t("againCombine") : complete ? t("againCheckout", { m: subtotal(available) }) : t("againAdd")}
+            </button>
+            {hasCart && (
+              <button type="button" class="btn btn-quiet btn-block" disabled={checking || page.shop.demo || !availableCount || availableCount > LINES_MAX} onClick={event => void confirm(true, event.currentTarget)}>
+                {t("againReplace")}
+              </button>
+            )}
+          </div>
+        }>
+          {hasCart && (
+            <dl class="sums">
+              <div><dt>{t("againCart")}</dt><dd>{subtotal(cart)}</dd></div>
+              <div><dt>{t("againSubtotal")}</dt><dd>{subtotal(available)}</dd></div>
+            </dl>
+          )}
+          <ul class="stack">
+            {again.map((line) => {
+              const item = page.items.find((one) => one.id === line.itemId);
+              const extra = (proposed[line.itemId] ?? 0) - (cart[line.itemId] ?? 0);
+              const qty = extra > 0 ? extra : available[line.itemId];
+              const changed = item && item.price !== line.price;
+              return (
+                <li key={line.itemId}>
+                  <div class="row-between">
+                    <strong>
+                      {line.name}
+                      <MealNote meal={line.meal} />
+                    </strong>
+                    <span>× {qtyText(line.unit, qty ?? line.qty)}</span>
+                  </div>
+                  <div class="row-between hint">
+                    <span>{t(!qty ? "againGone" : changed ? "againPrice" : "againCan")}</span>
+                    {qty && item && <span>{changed && <><s>{money(line.price)}</s> → </>}{money(item.price)}</span>}
+                  </div>
+                  {available[line.itemId] > extra && (
+                    <p class="hint">{t("againRoom", { add: qtyText(line.unit, Math.max(0, extra)), replace: qtyText(line.unit, available[line.itemId]) })}</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Sheet>
+      </>
     );
   }
 
@@ -453,6 +623,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
             <button
               type="button"
               class="btn btn-primary btn-block btn-lg"
+              disabled={page.shop.demo}
               onClick={() => {
                 // the cart's step in the history becomes checkout's: back from checkout shows the goods
                 history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
@@ -460,8 +631,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
                 setCheckout(true);
               }}
             >
-              {t("checkout")} · {estimate ? `${t("estimate")} ` : ""}
-              {money(pay)}
+              {page.shop.demo ? t("demoNoOrder") : `${t("checkout")} · ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`}
             </button>
           )
         }
@@ -475,6 +645,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
                 <li key={item.id} class="cart-line">
                   <div class="cart-what">
                     <span class="cart-name">{fullName(item)}</span>
+                    <MealNote meal={item.meal} />
                     <span class="hint">{priceText(item.price, item.unit)}</span>
                     {item.multi && <MultiNote multi={item.multi} price={item.price} qty={qty} />}
                   </div>
@@ -507,14 +678,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
 
     {howOpen && <HowSheet points={page.points} rules={page.rules} onClose={() => setHowOpen(false)} />}
 
-    <Toast
-      text={toast?.text ?? null}
-      action={toast?.undo ? t("undo") : undefined}
-      onAction={() => {
-        if (toast?.undo) setCart(toast.undo);
-        setToast(null);
-      }}
-    />
+    {notification}
     </>
   );
 
@@ -547,7 +711,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
               onChoose={(one) => {
                 // (the address follows the option chosen, so a link sent on shows it)
                 setShown(one.id);
-                history.replaceState(history.state, "", `${BASE}/t/${offerId}/${one.id}`);
+                replaceAddress(`${BASE}/t/${offerId}/${one.id}`);
               }}
             />
           )
@@ -569,7 +733,12 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         onLess={() => less(item)}
         onPick={() => setPicking(item.id)}
         onCart={() => setCartOpen(true)}
-        onCheckout={() => setCheckout(true)}
+        onCheckout={() => {
+          // Buy now calls onAdd and onCheckout in the same tap. Don't submit a different basket.
+          if (!gone && atLimit(item)) return;
+          if (page.shop.demo) setCartOpen(true);
+          else setCheckout(true);
+        }}
         onHow={() => setHowOpen(true)}
       >
         {sheets}
@@ -578,17 +747,20 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   }
 
   // the first picture of its goods across the top, the page's card sliding over it as it scrolls
-  // (where none of its goods has one: the shop's own cover)
-  const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover ?? null);
+  // Keep an independent cover, but don't repeat the first group-buy photo above its row.
+  const picture = page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover;
+  const cover = changing || (!store && picture === page.items[0]?.photo) ? null : picture;
   // a shop's own goods, to order any day: no closing time, no list of who's in, paused rather than closed
   return (
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
+      <TopBar />
+      {page.shop.demo && <DemoBanner />}
       {cover && (
         <div class="cover" aria-hidden="true">
+          <SmallPicture id={cover} />
           <img class="cover-img" src={photoUrl(cover, false)} alt="" decoding="async" />
         </div>
       )}
-      <TopBar />
       <div class={past ? "mini mini-on" : "mini"} aria-hidden="true">
         <span class="mini-title">{changing ? t("changeTitle", { code: changing.order.code }) : store ? page.shop.name : page.offer.title}</span>
         {open && !store && <span class="mini-left">{t("closesIn", { left: leftText(page.offer.closesAt - now) })}</span>}
@@ -646,7 +818,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
               const options = row[0].variant ? row : null;
               const item = options?.find((one) => one.id === chosen[goodOf(one)]) ?? row.find((one) => most(one, heldOf(one)) >= one.least) ?? row[0];
               return (
-                <ItemRow key={row[0].id} item={item} options={options} qtyOf={(one) => cart[one.id] ?? 0} onChoose={choose} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={(from) => look(item, from)} />
+                <ItemRow key={row[0].id} item={item} store={store} options={options} qtyOf={(one) => cart[one.id] ?? 0} onChoose={choose} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={(from) => look(item, from)} />
               );
             })}
           </ul>
@@ -668,24 +840,9 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
           <h2 class="panel-title">{page.shop.name}</h2>
           <p class="hint">{kindWord(page.shop.kind)}</p>
           {page.shop.about && <Lines text={page.shop.about} />}
-          {page.shop.contact && (
-            <div class="fact">
-              <h3>{t("contact")}</h3>
-              <Copyable text={page.shop.contact} label={t("copyContact")} />
-            </div>
-          )}
-          {page.shop.pay && (
-            <div class="fact">
-              <h3>{t("howToPay")}</h3>
-              <Copyable text={page.shop.pay} copy={emailIn(page.shop.pay) ?? page.shop.pay} label={t(emailIn(page.shop.pay) ? "copyEmail" : "copyPay")} />
-            </div>
-          )}
-          {page.shop.permit && (
-            <div class="fact">
-              <h3>{t("permit")}</h3>
-              <Lines text={page.shop.permit} />
-            </div>
-          )}
+          <Reach look={page.shop.look} contact={page.shop.contact} />
+          <PayHow shop={page.shop} />
+          <PermitsLine shop={page.shop} />
           <a class="btn btn-quiet btn-block" href={`${BASE}/s/${page.shop.slug}`}>
             {t("shopMore")}
           </a>
@@ -694,7 +851,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
 
       <p class="foot">{t("footMoney")}</p>
       {/* every group buy's page is where other merchants first see it (docs/tuan.md, 冷启动) */}
-      <a class="link-btn foot-link" href={`${BASE}/my/apply`}>
+      <a class="link-btn foot-link" href={`${BASE}/sell`}>
         {t("footOpen")}
       </a>
 
@@ -709,8 +866,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} />
             </span>
           </button>
-          <button type="button" class="btn btn-primary" onClick={() => setCheckout(true)}>
-            {t("checkout")}
+          <button type="button" class="btn btn-primary" disabled={page.shop.demo} onClick={() => setCheckout(true)}>
+            {t(page.shop.demo ? "demoNoOrder" : "checkout")}
           </button>
         </div>
       )}
@@ -760,19 +917,12 @@ function Photo({ id, small, name, low = false, onError }: { id: string; small: b
   return <img ref={img} class={`${small ? "item-photo" : low ? "look-photo look-photo-low" : "look-photo"}${waiting ? " photo-waiting" : ""}`} src={photoUrl(id, small)} alt={small ? "" : name} width={small ? 72 : undefined} height={small ? 72 : undefined} loading={small ? "lazy" : undefined} decoding="async" onLoad={came} onError={onError} />;
 }
 
-/** An item's large picture, asked for as the finger comes down on its small one (it's on its way when the details open). */
-const fetchLarge = (id: string): HTMLImageElement => {
-  const large = new Image();
-  large.src = photoUrl(id, false);
-  return large;
-};
-
 /** An item's picture in its row (none for an item without one, as on a menu): it opens the details, growing into them. */
 function Thumb({ item, onLook, onGone }: { item: PublicItem; onLook: (from: HTMLElement | null) => void; onGone: () => void }) {
   const [broken, setBroken] = useState(false);
   if (!item.photo || broken) return null;
   return (
-    <button type="button" class="item-photo-btn" aria-label={t("look", { name: fullName(item) })} onPointerDown={() => item.photo && fetchLarge(item.photo)} onClick={(event) => onLook(event.currentTarget.querySelector("img"))}>
+    <button type="button" class="item-photo-btn" aria-label={t("look", { name: fullName(item) })} onPointerDown={() => item.photo && preload(photoUrl(item.photo, false))} onClick={(event) => onLook(event.currentTarget.querySelector("img"))}>
       <Photo
         id={item.photo}
         small
@@ -834,32 +984,32 @@ function Options({ item, options, qtyOf, onChoose }: { item: PublicItem; options
   );
 }
 
-function ItemRow({ item, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
+function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; store: boolean; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => boolean; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
   const gone = room < item.least;
   // the first one in flies to the cart
   const add = (event: MouseEvent) => {
-    onMore();
-    flyToCart(event.currentTarget as Element, item.photo ? photoUrl(item.photo, true) : null);
+    if (onMore()) flyToCart(event.currentTarget as Element, item.photo ? photoUrl(item.photo, true) : null);
   };
   const [pictured, setPictured] = useState(Boolean(item.photo));
   return (
     <li class={`item${gone ? " item-gone" : ""}${pictured ? " item-pic" : ""}`}>
       <div class="item-what">
         <h3 class="item-name">{item.name}</h3>
+        <MealNote meal={item.meal} />
         {/* (the whole of the words is the way to the item's details: the full text, the large picture) */}
         <button type="button" class="item-open" aria-label={t("details", { name: item.name })} onClick={() => onLook(null)} />
         <p class="item-price">
           <strong>
             <Price cents={item.price} />
           </strong>
-          <span> / {unitName(item.unit)}</span>
+          <span>{priceSuffix(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && <SaleTag sale={item.sale} />}
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {item.least > item.step && <span class="item-tag">{t("leastLine", { n: qtyText(item.unit, item.least) })}</span>}
-          {item.perBuyer !== null && <span class="item-tag">{t("perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
+          {item.perBuyer !== null && <span class="item-tag">{t(store ? "perBuyerDay" : "perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
           {gone ? <span class="item-tag item-tag-warn">{t("soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
           {(item.ordered ?? 0) >= SOLD_SHOWN && <span class="item-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
         </p>
@@ -931,6 +1081,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
           <div class="gallery-track" onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
             {pictures.map((id, at) => (
               <div key={id} class="look-frame gallery-slide" ref={at === 0 ? frame : undefined} style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
+                <SmallPicture id={id} />
                 <Photo id={id} small={false} name={t("pictureOf", { name: fullName(item), n: at + 1, of: pictures.length })} />
               </div>
             ))}
@@ -942,6 +1093,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       ) : (
         item.photo && (
           <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
+            <SmallPicture id={item.photo} />
             <Photo id={item.photo} small={false} name={fullName(item)} />
           </div>
         )
@@ -953,7 +1105,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
         <strong>
             <Price cents={item.price} />
           </strong>
-        <span> / {unitName(item.unit)}</span>
+        <span>{priceSuffix(item.unit)}</span>
         <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
         {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
       </p>
@@ -1048,7 +1200,7 @@ function Roster({ page }: { page: OfferPage }) {
   );
 }
 
-type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form", string>>;
+type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form" | "pending", string>>;
 
 /** What a code takes off so much goods (none under its minimum). */
 const worth = (check: CodeCheck | null, goods: number): number => (!check || goods < check.min ? 0 : check.percent ? Math.floor((goods * check.percent) / 100) : Math.min(check.off, goods));
@@ -1097,6 +1249,7 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
   const keptShown = kept && !days.some((day) => day.slots.some((slot) => slot.at === kept.at)) ? kept : null;
   const [day, setDay] = useState(() => days.find((one) => one.slots.some((slot) => slot.at === picked))?.day ?? days[0]?.day ?? "");
   const shown = days.find((one) => one.day === day) ?? days[0];
+  const isFull = (slot: SlotDay["slots"][number]) => (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
   return (
     <section class="panel" aria-labelledby="slot-title">
       <h2 class="panel-title" id="slot-title">
@@ -1123,10 +1276,12 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
                 );
               })}
             </div>
+            {shown?.slots.every(isFull) && <p role="status" class="hint">{t("slotDayFull")}</p>}
             <div class="slot-times" role="group" aria-label={title}>
-              {shown?.slots.map((slot) => {
+              {shown?.slots.map((time) => {
                 // (an order being changed holds its own time: that one's never full for it)
-                const full = (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
+                const slot = time.at === kept?.at ? { ...time, end: kept.end } : time;
+                const full = isFull(slot);
                 return (
                   <button type="button" key={slot.at} class="slot" aria-pressed={picked === slot.at} disabled={full && picked !== slot.at} aria-label={`${slotWords(slot)}${full ? ` · ${t("slotFull")}` : ""}`} onClick={() => onPick(slot.at)}>
                     <span class="slot-time">
@@ -1149,12 +1304,82 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
   );
 }
 
+/** Keep both versions on screen until the buyer accepts this exact replacement or edits the draft. */
+function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
+  return (
+    <section class="panel" role="alert">
+      <h2 class="panel-title problem">{t("quoteChanged")}</h2>
+      {[before, after].map((q, index) => {
+        const estimate = q.lines.some((line) => weighed(line.unit));
+        return (
+          <div key={index}>
+            <h3>{t(index ? "quoteAfter" : "quoteBefore")}</h3>
+            {q.point && <p>{[q.point.name, q.point.address, q.point.hours].filter(Boolean).join(" · ")}</p>}
+            {q.rule && <p>{q.rule.label} · {ruleText(q.rule)}</p>}
+            {q.slot && <p>{slotWords(q.slot)}</p>}
+            <dl class="sums">
+              {q.lines.map((line) => (
+                <div key={line.itemId}>
+                  <dt>
+                    {line.name} · {priceText(line.price, line.unit)} × {qtyText(line.unit, line.qty)}
+                    <MealNote meal={line.meal} />
+                  </dt>
+                  <dd>{money(lineAmount(line.price, line.qty))}</dd>
+                </div>
+              ))}
+              <DealLines deals={q.deals} />
+              {q.rule && <div><dt>{t(q.rule.kind === "post" ? "postFee" : "fee")}</dt><dd>{money(q.fee)}</dd></div>}
+              <div class="sums-total">
+                <dt>{t(estimate ? "totalEstimate" : "total")}</dt>
+                <dd>{money(q.total)}</dd>
+              </div>
+            </dl>
+            {estimate && <p class="hint">{t("weighNote")}</p>}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function CheckoutHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <header class="bar">
+      <button type="button" class="bar-back" onClick={onBack}>
+        <IconBack />
+        {t("back")}
+      </button>
+      <span class="bar-brand">{title}</span>
+      <LangSwitch />
+    </header>
+  );
+}
+
+// Focus without letting the browser scroll the heading away or hide the choice behind the dock.
+function focusNext(form: HTMLFormElement, selector: string) {
+  const next = form.querySelector<HTMLElement>(selector) ?? form.querySelector<HTMLElement>('.slot-day[aria-pressed="true"]');
+  if (!next) return;
+  next.focus({ preventScroll: true });
+  const heading = next.closest('[aria-labelledby="slot-title"]')?.querySelector("h2");
+  const box = next.getBoundingClientRect();
+  const top = heading?.getBoundingClientRect().top ?? box.top;
+  const bottom = Math.min(innerHeight - (form.querySelector<HTMLElement>(".dock")?.offsetHeight ?? 0),
+    form.querySelector(".toast")?.getBoundingClientRect().top ?? innerHeight);
+  if (top < 0 || box.bottom > bottom) {
+    const start = box.bottom - top <= bottom ? top : box.top;
+    window.scrollBy({ top: (start + box.bottom - bottom) / 2, behavior: "instant" });
+  }
+}
+
 /** One screen: how to get it, who you are, a note, what it comes to, and the button. */
 function Checkout({
+  children,
+  direct,
+  repeat,
+  onSubmitOrder,
   page,
-  lines,
-  goods,
-  estimate,
+  basket,
+  onPrivacy,
   changing,
   typed,
   onTyped,
@@ -1164,9 +1389,12 @@ function Checkout({
   onDone,
 }: {
   page: OfferPage;
-  lines: Line[];
-  goods: number;
-  estimate: boolean;
+  children: ComponentChildren;
+  direct: boolean;
+  repeat: boolean;
+  onSubmitOrder: () => void;
+  basket: ReturnType<typeof priceCart<PublicItem>>;
+  onPrivacy: (form: Typed) => void;
   changing: OrderPage | null;
   typed: Typed | null;
   onTyped: (typed: Typed) => void;
@@ -1175,8 +1403,10 @@ function Checkout({
   onClosed: () => Promise<void>;
   onDone: (order: OrderPage) => void;
 }) {
+  const { lines, goods, left, estimate } = basket;
   const me = useMemo(savedMe, []);
   const was = changing?.order;
+  const [review, setReview] = useState<{ before: Quote; after: Quote } | null>(null);
   const rulesOf = (way: Way) => page.rules.filter((rule) => (rule.kind === "post") === (way === "post"));
   const ways: Way[] = [...(page.points.length ? (["pickup"] as const) : []), ...(rulesOf("delivery").length ? (["delivery"] as const) : []), ...(rulesOf("post").length ? (["post"] as const) : [])];
   // (a delivery that's by post is chosen as post)
@@ -1204,7 +1434,13 @@ function Checkout({
   );
   const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
   // 预约时间: this group buy has times to book, and they're not for what's mailed
-  const booking = page.slots !== null && how !== "post";
+  const samePlace = wasWay === how && (how === "pickup" ? pickupId === changing?.point?.id : ruleId === changing?.rule?.id);
+  const kept = samePlace ? was?.slot ?? null : null;
+  const keeping = samePlace && form.slot === (kept?.at ?? null);
+  const booking = (page.slots !== null || kept !== null) && how !== "post";
+  const points = keeping && changing?.point ? page.points.map((point) => point.id === pickupId ? changing.point! : point) : page.points;
+  const areas = rulesOf(how).map((area) => keeping && area.id === ruleId && changing?.rule
+    ? { ...area, label: changing.rule.label, hours: changing.rule.hours, kind: changing.rule.kind } : area);
   const [takenUp, setTakenUp] = useState<ReadonlySet<number>>(new Set());
   // who's ordering, as this phone last ordered: a card to check at a glance, opened to change
   // (an order being changed shows its fields, its number fixed); the extras, folded until wanted
@@ -1212,13 +1448,6 @@ function Checkout({
   const [whoOpen, setWhoOpen] = useState(() => was !== undefined || !me.name.trim() || !digitsKnown || (typed !== null && (typed.name !== me.name || typed.phone !== me.phone)));
   const [extras, setExtras] = useState(() => !!(form.wechat.trim() || form.note.trim()));
   const [noteOpen, setNoteOpen] = useState(() => !!form.note.trim());
-  // no code chosen: the best coupon this phone claimed that the goods reach, as they change
-  // (each good's 多件优惠 comes off first: a coupon, the 满减 and a code then go by what's left)
-  const multi = multiFor(
-    lines.map(({ item }) => ({ id: item.id, name: fullName(item), price: item.price, multi: item.multi })),
-    (id) => lines.find((line) => line.item.id === id)?.qty ?? 0,
-  );
-  const left = goods - centsOf(multi);
   // 集点卡: this phone's cards at the shop (one for each number it ordered with), and the one for the number now, with a coupon to use
   // (and 店铺券: the coupons the shop sent those numbers)
   const [stampCards, setStampCards] = useState<StampView[]>([]);
@@ -1247,19 +1476,31 @@ function Checkout({
   /** how many times sending it has been turned back */
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
-  const key = useRef(newKey());
   const sheet = useRef<HTMLFormElement>(null);
   const set = (change: Partial<Typed>) => {
+    if ("how" in change || "pickupId" in change || "ruleId" in change || "slot" in change || "phone" in change || "code" in change) setReview(null);
     const next = { ...form, ...change };
     setForm(next);
     onTyped(next);
     // what was wrong with something stops being said once it's touched
     const still = { ...problems };
     if ("how" in change || "pickupId" in change || "ruleId" in change) delete still.where;
-    for (const field of ["name", "phone", "address", "code"] as const) if (field in change) delete still[field];
+    for (const field of ["name", "phone", "address", "code", "slot"] as const) if (field in change) delete still[field];
     delete still.form;
+    delete still.pending;
     if (Object.keys(still).length !== Object.keys(problems).length) setProblems(still);
   };
+  const [folded, setFolded] = useState(false);
+  const choosePlace = (choice: Pick<Typed, "pickupId"> | Pick<Typed, "ruleId">) => {
+    set(choice);
+    setFolded(true);
+  };
+  useLayoutEffect(() => {
+    if (!folded || !sheet.current) return;
+    const times = how === "pickup" && booking && sheet.current.querySelector(".slot");
+    focusNext(sheet.current, times ? ".slot:enabled" : whoOpen ? ".checkout-name" : 'button[type="submit"]');
+  }, [folded]);
+
   const turnBack = (found: Problems) => {
     // (something wrong with who: the card opens, so it can be fixed)
     if (found.name || found.phone) setWhoOpen(true);
@@ -1272,17 +1513,40 @@ function Checkout({
     if (!tries) return;
     const field = sheet.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     if (field) field.focus({ preventScroll: true });
-    (field ?? sheet.current?.querySelector(".problem"))?.scrollIntoView({ block: "center" });
+    (field ?? sheet.current?.querySelector('[role="alert"]') ?? sheet.current?.querySelector(".problem"))?.scrollIntoView({ block: "center" });
   }, [tries]);
 
   // (delivery and post are both delivered: the rule chosen, of the way chosen)
-  const rule = how === "pickup" ? null : (rulesOf(how).find((r) => r.id === ruleId) ?? null);
+  const rule = how === "pickup" ? null : (areas.find((r) => r.id === ruleId) ?? null);
+  const point = how === "pickup" ? points.find((p) => p.id === pickupId) ?? null : null;
+  const chosen = point?.name ?? rule?.label;
+  useLayoutEffect(() => {
+    if (!repeat || !sheet.current) return;
+    const target = !chosen ? 'input[type="radio"]'
+      : how !== "pickup" && !address.trim() ? "textarea"
+      : booking ? ".slot:enabled"
+      : whoOpen ? ".checkout-name" : ".who-card";
+    focusNext(sheet.current, target);
+  }, [repeat]);
+  const singlePickup = page.points.length === 1 && !page.rules.length;
+  const summary = folded && chosen && (
+    <button type="button" class="btn btn-quiet btn-block row-between" onClick={() => setFolded(false)}>
+      <strong>{[chosen, point?.address, point?.hours ?? rule?.hours].filter(Boolean).join(" · ")}</strong>
+      <span>{t("changePoint")}</span>
+    </button>
+  );
   const short = rule && goods < rule.min ? rule.min - goods : 0;
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   // what comes off, as the server will reckon it: each good's 多件优惠 (above), then on what's left the 满减 it reaches and the code (from its minimum)
-  const priced = dealsFor(page.deals, left, code && left >= code.min ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
-  const total = left + fee - priced.off;
+  const discounts = basket.discounts(code ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
+  const selected = page.slots?.flatMap((day) => day.slots).find((slot) => slot.at === form.slot);
+  const slot = keeping ? kept : booking && selected ? { at: selected.at, end: selected.end } : null;
+  const quote = review?.after ?? quoteOf({
+    lines: lines.map(({ item, qty }) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: item.price, qty })),
+    deals: discounts, goods, fee, point, rule, slot,
+  });
+  const { total } = quote;
   // what the goods' prices before come to over their prices (an estimate for what's weighed)
   const saved = lines.reduce((sum, { item, qty }) => sum + (item.compareAt !== null && item.compareAt > item.price ? lineAmount(item.compareAt, qty) - lineAmount(item.price, qty) : 0), 0);
 
@@ -1299,13 +1563,25 @@ function Checkout({
     if (how !== "pickup" && rule && short > 0) found.where = t("short", { m: money(short) });
     if (how !== "pickup" && !address.trim()) found.address = t("needAddress");
     else if (how === "post" && !POSTCODE_RE.test(address)) found.address = t("needPostcode");
-    if (booking && form.slot === null) found.slot = t("needSlot");
+    if (booking && !keeping && !slot && !review) found.slot = t("needSlot");
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
     // (拼单: from a friend's link, it says whose)
     const from = was ? null : fromOf(page.offer.id);
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}), ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }) };
+    const order: OrderInput = {
+      key: newKey(), quote, name, phone: was ? "" : phone, wechat, note,
+      how: how === "pickup" ? "pickup" : "delivery",
+      ...(how === "pickup" ? { pickupId } : { ruleId, address }),
+      lines: quote.lines.map(({ itemId, qty, price }) => ({ itemId, qty, price, multi: multiKey(page.items.find((item) => item.id === itemId)?.multi ?? null) })),
+      code: code?.code ?? "",
+      ...(quote.slot ? { slot: quote.slot.at } : {}),
+      ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
+      ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}),
+      ...(from ? { from } : {}),
+      ...(was ? {} : { source: sourceOf(page.offer.id) ?? undefined }),
+    };
+    onSubmitOrder();
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1319,8 +1595,15 @@ function Checkout({
       const why = e instanceof ApiFail ? e.code : "failed";
       const detail = e instanceof ApiFail ? e.detail : {};
       setBusy(false);
-      if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : "errPerbuyer"));
+      if (why === "quote" && detail.newQuote) {
+        setReview({ before: quote, after: detail.newQuote });
+        return turnBack({});
+      }
+      if (why === "how" || why === "min" || why === "address" || why === "postcode") setReview(null);
+      if (!was && why === "inuse") return turnBack({ pending: t("orderPending") });
+      if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : page.offer.kind === "store" ? "errPerbuyerDay" : "errPerbuyer"));
       if (why === "closed") return void onClosed();
+      if (why === "lines") return turnBack({ form: lineLimit() });
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
       // (a price that moved since the page was read: a sale started or over, or the merchant's change; read again, and said)
       if (why === "price") return void onAdjust([], t("errPrice"));
@@ -1346,27 +1629,24 @@ function Checkout({
                 ? { where: t("short", { m: money((detail.min ?? goods) - goods) }) }
                 : why === "how"
                   ? { where: t(how === "pickup" ? "needWhere" : how === "post" ? "needPost" : "needArea") }
-                  : { form: t(why === "many" ? "errMany" : why === "full" ? "errFull" : why === "paid" ? "errPaid" : why === "cancelled" ? "errCancelled" : why === "busy" ? "errBusy" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed") };
+                  : { form: why === "many" && page.offer.kind === "store" ? t("errManyStore", { n: ORDERS_PER_PHONE }) : t(why === "many" ? "errMany" : why === "full" ? "errFull" : why === "paid" ? "errPaid" : why === "cancelled" ? "errCancelled" : why === "busy" ? "errBusy" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed") };
       turnBack(words);
     }
   }
 
   return (
-    <form class="page page-with-dock page-grouped" onSubmit={submit} noValidate ref={sheet}>
-      <header class="bar">
-        <button type="button" class="bar-back" onClick={onBack}>
-          <IconBack />
-          {t("back")}
-        </button>
-        <span class="bar-brand">{was ? t("changeTitle", { code: was.code }) : t("checkoutTitle")}</span>
-      </header>
+    <form class="page page-with-dock page-grouped" data-direct={direct || undefined} onSubmit={submit} noValidate ref={sheet}>
+      <CheckoutHeader title={was ? t("changeTitle", { code: was.code }) : t("checkoutTitle")} onBack={onBack} />
 
-      <section class="panel">
+      {!review && <section class="panel">
         <h2 class="panel-title">{t("howLabel")}</h2>
         {ways.length > 1 && (
           <div class="seg" role="group" aria-label={t("howLabel")}>
             {ways.map((way) => (
-              <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => set({ how: way, ...(rulesOf(way).some((r) => r.id === ruleId) ? {} : { ruleId: rulesOf(way).length === 1 ? rulesOf(way)[0].id : "" }) })}>
+              <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => {
+                setFolded(false);
+                set({ how: way, ...(rulesOf(way).some((r) => r.id === ruleId) ? {} : { ruleId: rulesOf(way).length === 1 ? rulesOf(way)[0].id : "" }) });
+              }}>
                 {t(way)}
               </button>
             ))}
@@ -1375,9 +1655,12 @@ function Checkout({
         {how === "pickup" ? (
           <fieldset class="choices">
             <legend class="field-label">{t("whereLabel")}</legend>
-            {page.points.map((point) => (
+            {singlePickup ? <span class="choice-what">
+              <strong>{chosen}</strong>
+              <span class="hint">{[point?.address, point?.hours].filter(Boolean).join(" · ")}</span>
+            </span> : summary || points.map((point) => (
               <label key={point.id} class="choice">
-                <input type="radio" name="pickup" checked={pickupId === point.id} onChange={() => set({ pickupId: point.id })} />
+                <input type="radio" name="pickup" checked={pickupId === point.id} onClick={() => choosePlace({ pickupId: point.id })} />
                 <span class="choice-what">
                   <strong>{point.name}</strong>
                   {point.address && <span class="hint">{point.address}</span>}
@@ -1390,9 +1673,9 @@ function Checkout({
           <>
             <fieldset class="choices">
               <legend class="field-label">{t(how === "post" ? "postLabel" : "areaLabel")}</legend>
-              {rulesOf(how).map((r) => (
+              {summary || areas.map((r) => (
                 <label key={r.id} class="choice">
-                  <input type="radio" name="area" checked={ruleId === r.id} onChange={() => set({ ruleId: r.id })} />
+                  <input type="radio" name="area" checked={ruleId === r.id} onClick={() => choosePlace({ ruleId: r.id })} />
                   <span class="choice-what">
                     <strong>{r.label}</strong>
                     <span class="hint">{ruleText(r)}</span>
@@ -1414,19 +1697,22 @@ function Checkout({
           </p>
         )}
         {how !== "pickup" && rule && short > 0 && !problems.where && <p class="problem">{t("short", { m: money(short) })}</p>}
-      </section>
+      </section>}
 
       {/* 预约时间: a day, then a time (full ones can't be picked); what's mailed books none */}
-      {booking && (
+      {!review && booking && (
         <SlotPicker
           title={t(how === "pickup" ? "slotPickup" : "slotDelivery")}
           days={page.slots ?? []}
           now={page.now}
           picked={form.slot}
-          kept={was?.slot ?? null}
+          kept={kept}
           takenUp={takenUp}
           problem={problems.slot ?? null}
-          onPick={(at) => set({ slot: at })}
+          onPick={(at) => {
+            set({ slot: at });
+            if (how === "pickup" && sheet.current) focusNext(sheet.current, ".checkout-name, .who-card");
+          }}
         />
       )}
 
@@ -1436,7 +1722,7 @@ function Checkout({
           <>
             <label class="field">
               <span class="field-label">{t("name")}</span>
-              <input type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
+              <input class="checkout-name" type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
               {problems.name ? <span class="problem">{problems.name}</span> : page.offer.roster === "names" && <span class="hint">{t("nameShown")}</span>}
             </label>
             <label class="field">
@@ -1446,7 +1732,7 @@ function Checkout({
             </label>
           </>
         ) : (
-          <div class="who-card">
+          <div class="who-card" tabIndex={-1}>
             <span class="who-mark" aria-hidden="true">
               {Array.from(name.trim())[0]}
             </span>
@@ -1490,7 +1776,13 @@ function Checkout({
         )}
       </section>
 
-      <section class="panel">
+      {review ? (
+        <>
+          {review.after.rule && <p class="hint">{address}</p>}
+          <QuoteReview {...review} />
+          <button type="button" class="link-btn" onClick={() => setReview(null)}>{t("quoteEdit")}</button>
+        </>
+      ) : <section class="panel">
         <h2 class="panel-title">{t("goods")}</h2>
         <ul class="sum-lines sum-lines-pics">
           {lines.map(({ item, qty, amount }) => (
@@ -1505,6 +1797,7 @@ function Checkout({
                 )}
                 <span>
                   {fullName(item)} <span class="hint">× {qtyText(item.unit, qty)}</span>
+                  <MealNote meal={item.meal} />
                 </span>
               </span>
               <span>{money(amount)}</span>
@@ -1526,7 +1819,7 @@ function Checkout({
               <dd>−{money(saved)}</dd>
             </div>
           )}
-          <DealLines deals={[...multi, ...priced.applied]} />
+          <DealLines deals={discounts} />
           {how !== "pickup" && rule && (
             <div>
               <dt>{t(how === "post" ? "postFee" : "fee")}</dt>
@@ -1540,20 +1833,27 @@ function Checkout({
         </dl>
         {estimate && <p class="hint">{t("weighNote")}</p>}
         <p class="hint">{t("payNow")}</p>
-        {page.shop.pay && <Lines text={page.shop.pay} class="pay-how" />}
-      </section>
+        <PayHow shop={page.shop} heading={null} />
+      </section>}
 
+      {problems.pending && (
+        <p class="problem center" role="alert">
+          {problems.pending} <a href={`${BASE}/me#me-orders`}>{t("myOrders")}</a>
+        </p>
+      )}
       {problems.form && (
         <p class="problem center" role="alert">
           {problems.form}
         </p>
       )}
 
+      <a class="link-btn foot-link" href={`${BASE}/privacy`} onClick={() => onPrivacy(form)}>{t("privacyLink")}</a>
       <div class="dock">
         <button type="submit" class="btn btn-primary btn-block" disabled={busy || lines.length === 0}>
-          {busy ? t("placing") : t(was ? "saveChange" : "place", { m: `${estimate ? `${t("estimate")} ` : ""}${money(total)}` })}
+          {busy ? t("placing") : t(review ? (was ? "quoteSave" : "quotePlace") : was ? "saveChange" : "place", { m: `${quote.lines.some((line) => weighed(line.unit)) ? `${t("estimate")} ` : ""}${money(total)}` })}
         </button>
       </div>
+      {children}
     </form>
   );
 }

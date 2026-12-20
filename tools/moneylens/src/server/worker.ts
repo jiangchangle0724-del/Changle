@@ -11,7 +11,7 @@
  *
  * - `GET /.well-known/security.txt` and `/.well-known/security-policy.txt`: how to report a security problem
  *   (SEC-14, disclosure.ts), whatever the gate says.
- * - `GET /`, `GET /assets/...` and `GET /licences.txt` hand out the app (web/app, built into
+ * - `GET /`, `/manifest.webmanifest`, `/version`, `/assets/...` and `/licences.txt` hand out the app (web/app, built into
  *   dist/app): one page, its script, styles, fonts and icon, and the licences of the fonts and
  *   the code in it. They hold nobody's data. With the gate shut, the page is two lines saying so
  *   and nothing else is handed out.
@@ -59,7 +59,12 @@ import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing
 import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
+import { addUsage, addFeedback, ownerView, pruneUsage, type Usage, type Feedback } from "./usage";
 import { HEAD_MAX } from "./wire";
+import { addSurvey, pendingSurvey, saveSurvey, surveyDelivered, surveyTotals, type PendingSurvey } from "./survey";
+import { forOwner } from "./survey-schema";
+import { researchOf, leavingResearch, researchDeleted, storeResearch, deleteResearch, researchReport, pruneResearch, pendingResearchProfile, profileDelivered, updateResearchProfile, pendingResearchConsent, consentDelivered, setResearchConsent } from "./research";
+import type { ResearchRow, ResearchQuery, Demographics } from "./research-schema";
 
 /** What the accounts service offers MoneyLens (site/worker, the `Handoff` entrypoint; docs/moneylens/accounts-requests.md). */
 type Accounts = {
@@ -141,7 +146,7 @@ const HEADERS: Readonly<Record<string, string>> = {
  * script or style written into the page, no worker from a blob or a data URL, nothing from anywhere else, no frames,
  * no forms.
  */
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 /** A file under /assets never changes under one name (scripts/build-app.mjs), so it may be kept for a year. It holds nobody's data. */
 const KEPT = "public, max-age=31536000, immutable";
 /** What the page loads: a file under /assets, in one folder at most, with a plain name and one ending. No other path is ever asked of where the files are kept. */
@@ -196,7 +201,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   // (an account that is not on the gate's list reaches no database at all)
   if (!listed(config.gate, cookie.account)) return refuse(403, "not-admitted", signedOut);
   const push = action === "sync/push";
-  const wrong = unfit(request, push ? BYTES_TYPE : JSON_TYPE, push ? PUSH_MAX : SMALL);
+  const wrong = unfit(request, push ? BYTES_TYPE : JSON_TYPE, push ? PUSH_MAX : action === "research/send" ? 65_536 : action === "feedback" ? 16_384 : SMALL);
   if (wrong) return wrong;
   const hash = await hashOf(cookie.token);
   if (!hash) return refuse(401, "signed-out", signedOut);
@@ -211,7 +216,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   return reply(answer.status, answer.body, answer.headers.get("Content-Type"), answer.headers.get("x-ml-signed-out") ? signedOut : []);
 }
 
-/** The app's page at `/`, what it loads from under `/assets/`, and the licences of what is in it. Nothing else is a page. */
+/** App and demo, their assets, the install manifest, build id and licences. */
 async function page(request: Request, env: Env, config: Config, path: string): Promise<Response> {
   // (how to report a security problem: from here, whatever the gate says, and nothing asked of the file store: SEC-14)
   const told = disclosure(path);
@@ -221,15 +226,17 @@ async function page(request: Request, env: Env, config: Config, path: string): P
   }
   const file = FILE.test(path);
   const front = path === "/" || path === "/demo";
-  if (!front && path !== "/licences.txt" && !file) return refuse(404, "no-such-thing");
+  if (!front && path !== "/licences.txt" && path !== "/manifest.webmanifest" && path !== "/version" && !file) return refuse(404, "no-such-thing");
   if (request.method !== "GET" && request.method !== "HEAD") return reply(405, JSON.stringify({ ok: false, why: "get-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "GET, HEAD" });
   // with the gate shut, nobody is handed the app: the page says so, and there is nothing else
   if (config.gate.mode === "closed") return front ? reply(403, SHUT, "text/html; charset=utf-8") : refuse(404, "no-such-thing");
   // (asked for by its path alone: nothing of the request goes with it, not its cookies and not its conditions)
-  const found = await env.ASSETS.fetch(new Request(`https://assets.invalid${path === "/demo" ? "/demo.html" : path}`, { method: request.method }));
+  const asset = path === "/demo" ? "/demo.html" : path === "/version" ? "/version.txt" : path;
+  const found = await env.ASSETS.fetch(new Request(`https://assets.invalid${asset}`, { method: request.method }));
   // (the file, whole, or nothing: a redirect, a part or "not changed" from there is not passed on, and neither is any header but the kind)
   if (found.status !== 200) return refuse(404, "no-such-thing");
-  return reply(200, found.body, found.headers.get("Content-Type"), [], file ? { "Cache-Control": KEPT } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
+  const type = path === "/manifest.webmanifest" ? "application/manifest+json" : found.headers.get("Content-Type");
+  return reply(200, found.body, type, [], file ? { "Cache-Control": KEPT } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
 }
 
 /** Starts a sign-in: the nonce goes into a cookie here and, with the browser, to the main site. */
@@ -335,15 +342,90 @@ export class VaultDO extends DurableObject<Env> {
   /** From `Internal`: the account is gone, and so is everything here. */
   async erase(): Promise<void> {
     this.noticed++;
-    await this.ctx.storage.deleteAll();
+    this.erasingSurvey = true;
+    try {
+      const db = dbOf(this.ctx.storage);
+      // Financial contributions must go before their sole deletion link. A failure keeps the link for ARCH-10 retries.
+      const link=researchOf(db);
+      if(link) {
+        leavingResearch(db,Date.now());
+        const deleted=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchDelete(link.id));
+        if(deleted === "late") throw new Error("research deletion not confirmed");
+        researchDeleted(db,link.id);
+      }
+      // The survey's totals lose this person's answers first, if the registry takes them now. A deletion is never held
+      // back for a count: should that fail, everything here still goes, and the totals keep one stale answer set (C57
+      // review).
+      try {
+        await this.deliverSurvey(db);
+        if (accountOf(db) !== null && saveSurvey(db, {}, Date.now(), true)) await this.deliverSurvey(db);
+      } catch (e) {
+        console.error("moneylens: survey totals not updated before deletion", e instanceof Error ? e.name : typeof e);
+      }
+      await this.ctx.storage.deleteAll();
+    } finally {
+      this.erasingSurvey = false;
+    }
+  }
+  private erasingSurvey = false;
+
+  /** Undelivered versions fail closed at the Registry; retries never block ordinary vault use. */
+  private async deliverResearchConsent(db:Db):Promise<void> {
+    const work=pendingResearchConsent(db);if(!work)return;
+    await this.surveyAgain();
+    try {
+      const done=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchConsent(work.id,work.version));
+      if(done!=="late") consentDelivered(db,work.delivery);
+    } catch { /* the alarm retries after outages and restarts */ }
+  }
+  /** Survey edits remove/change research demographics too. This outbox never blocks a survey save. */
+  private async deliverResearchProfile(db:Db):Promise<void> {
+    const work=pendingResearchProfile(db);if(!work)return;
+    await this.surveyAgain();
+    try {
+      const done=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchProfile(work.id,work.answers,work.revision));
+      if(done!=="late") profileDelivered(db,work.delivery);
+    } catch { /* the alarm retries independently of the saved answers */ }
+  }
+  /** Durable outbox: retries keep exactly the same random delivery id, even after a restart. */
+  private async deliverSurvey(db: Db): Promise<void> {
+    if (accountOf(db) === null) return;
+    const pending = pendingSurvey(db);
+    if (!pending) return;
+    await this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).survey(pending);
+    surveyDelivered(db, pending.id);
   }
 
   /** Retry undelivered erasure letters. Set the next alarm before calling the service. */
   async alarm(): Promise<void> {
     const db = dbOf(this.ctx.storage);
-    if (mailWaiting(db) === 0) return;
-    await this.ctx.storage.setAlarm(Date.now() + MAIL_AGAIN);
-    await this.sendMail(db);
+    // The survey's totals are tried first, but they never hold back the letters (C57 review).
+    let surveyLeft = false;
+    try { await this.deliverSurvey(db); } catch { surveyLeft = true; }
+    // Optional research cleanup never delays the letters: scheduled after their work below.
+    // (the retry is set before any letter is sent: a call to the accounts service that hangs cannot cost a letter its
+    // alarm, the review of the letters, finding 1; and an alarm cut off before it finished is run again by the platform)
+    if (mailWaiting(db) > 0) {
+      await this.ctx.storage.setAlarm(Date.now() + MAIL_AGAIN);
+      await this.sendMail(db);
+    }
+    if (surveyLeft) await this.surveyAgain();
+    await this.deliverResearchConsent(db);
+    await this.deliverResearchProfile(db);
+    const link=researchOf(db);
+    if(link?.leaving) {
+      try {
+        const deleted=await withinMailWait(this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).researchDelete(link.id));
+        if(deleted === "late") await this.surveyAgain();else researchDeleted(db,link.id);
+      } catch { await this.surveyAgain(); }
+    }
+  }
+
+  /** The survey's count left for the registry is tried again within the hour, unless an alarm comes sooner. */
+  private async surveyAgain(): Promise<void> {
+    const again = Date.now() + MAIL_AGAIN;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > again) await this.ctx.storage.setAlarm(again);
   }
 
   /**
@@ -405,14 +487,60 @@ export class VaultDO extends DurableObject<Env> {
         if ("status" in first) answer = first;
         else {
           const body = new Uint8Array(await request.arrayBuffer());
-          const fits = body.length <= (action === "sync/push" ? PUSH_MAX : SMALL);
+          const fits = body.length <= (action === "sync/push" ? PUSH_MAX : action === "research/send" ? 65_536 : action === "feedback" ? 16_384 : SMALL);
           if (!fits) answer = { status: 413, json: { ok: false, why: "too-big" } };
           else {
+            // An optional survey's unavailable registry must not block opening or syncing a vault.
+            // (one left from before goes first; while it can't, a change answers 503 and the alarm keeps trying)
+            if (action === "survey" || action.startsWith("survey/")) await this.deliverSurvey(db).catch(() => this.surveyAgain());
             // (MoneyLens closing: the time everything goes, as the registry has it, is what every signed-in screen is told: ADM-5)
             const told = config.closing !== null && action === "vault" ? { ...config, closing: await this.closingAt(config.closing) } : config;
             const accountKey = await prepareAccountKey(db, { account, action, body }, () => this.serverKey());
             const waited = mailWaiting(db);
-            answer = act(db, { account, hash, action, body, accountKey }, Date.now(), told);
+            answer = this.erasingSurvey ? {status: 503, json: {ok: false, why: "try-again"}} : act(db, { account, hash, action, body, accountKey }, Date.now(), told);
+            if (action === "survey/save" || action === "survey/delete") {
+              // Set before the RPC; a lost response is retried by the alarm and next request.
+              // (the answers are saved either way: a count the registry didn't take is the alarm's to send)
+              if (pendingSurvey(db)) {
+                await this.surveyAgain();
+                await this.deliverSurvey(db).catch(() => undefined);
+              }
+              const checked = sessionFor(db, {account, hash}, Date.now(), (configOf(this.env) ?? told).gate);
+              if ("status" in checked) answer = checked;
+            }
+            if (answer.registry) {
+              const registry = this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry"));
+              const work = answer.registry;
+              if (work.kind === "usage") await registry.usage(work.rows);
+              else if (work.kind === "feedback") await registry.feedback(work.row);
+              else if(work.kind === "research-delete") {
+                await this.surveyAgain();
+                const done=await withinMailWait(registry.researchDelete(work.id));
+                if(done === "late") answer={status:503,json:{ok:false,why:"try-again"}};
+                else {researchDeleted(db,work.id);answer={status:200,json:{ok:true}};}
+              } else if(work.kind === "research-send") {
+                await this.deliverResearchConsent(db);
+                await this.deliverResearchProfile(db);
+                const took=await withinMailWait(registry.researchSend(work.id,work.rows,work.revision));
+                const link=researchOf(db);
+                answer={status:took===true && link?.id===work.id && !link.leaving && !this.erasingSurvey ? 200 : 409,json:{ok:took===true && link?.id===work.id && !link.leaving && !this.erasingSurvey}};
+              } else if(work.kind === "research-report") {
+                const report=await registry.researchReport(work.query);
+                const checked=act(db,{account,hash,action:"owner/research",body},Date.now(),configOf(this.env) ?? told);
+                answer=checked.status===200 ? {status:200,json:{ok:true,report}} : checked;
+              } else {
+                const view = await registry.owner();
+                // A sign-out or owner status change during the RPC must not disclose an answer.
+                const checked = act(db, {account, hash, action: "owner", body}, Date.now(), configOf(this.env) ?? told);
+                answer = checked.status === 200 ? {status: 200, json: {ok: true, ...view}} : checked;
+              }
+            }
+            if(action === "research/join" && answer.status===200) await this.deliverResearchConsent(db);
+            if(action === "survey/save" || action === "survey/delete") await this.deliverResearchProfile(db);
+            if(action.startsWith("research/")) {
+              const checked=sessionFor(db,{account,hash},Date.now(),(configOf(this.env) ?? told).gate);
+              if("status" in checked) answer=checked;
+            }
             queued = mailWaiting(db) > waited;
           }
           // Retry mail within the hour; do not rewrite an earlier alarm on every request.
@@ -466,6 +594,31 @@ const SWEEP_AGAIN = 24 * 3_600_000;
 
 /** The accounts that have signed in (registry.ts). One object for all of them, named "registry". */
 export class Registry extends DurableObject<Env> {
+  researchConsent(id:string,version:number):void { setResearchConsent(this.open(),id,version); }
+  researchSend(id:string,rows:ResearchRow[],revision:number):boolean { return storeResearch(this.open(),id,rows,Date.now(),revision); }
+  researchDelete(id:string):void { deleteResearch(this.open(),id); }
+  researchProfile(id:string,answers:Demographics,revision:number):void { updateResearchProfile(this.open(),id,answers,Date.now(),revision); }
+  researchReport(query:ResearchQuery) { return researchReport(this.open(),query,Date.now()); }
+  survey(work: PendingSurvey): void { addSurvey(this.open(), work); }
+  /** Internal RPC only: never accepts identifiers, sessions, or financial contents. */
+  async usage(rows: Usage[]): Promise<void> {
+    addUsage(this.open(), rows);
+    await this.keepUsageAlarm();
+  }
+  async feedback(row: Feedback): Promise<void> {
+    addFeedback(this.open(), row);
+    await this.keepUsageAlarm();
+  }
+  /** Anonymous retention continues even if every account was deleted or a previous alarm was lost. */
+  private async keepUsageAlarm(): Promise<void> {
+    const wake = Date.now() + SWEEP_EVERY;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > wake) await this.ctx.storage.setAlarm(wake);
+  }
+  owner(): ReturnType<typeof ownerView> & { survey: ReturnType<typeof surveyTotals> } {
+    const db = this.open();
+    return {...ownerView(db, Date.now()), survey: forOwner(surveyTotals(db))};
+  }
   /** RPC for vault objects only; never routed by the public Worker or Internal entrypoint. */
   serverKey(): Uint8Array<ArrayBuffer> {
     return serverKey(this.open());
@@ -523,7 +676,10 @@ export class Registry extends DurableObject<Env> {
     let closes: number | null = null;
     let closed = false;
     try {
-      closes = this.closesAt(this.open());
+      const db = this.open();
+      pruneUsage(db, Date.now());
+      pruneResearch(db, Date.now());
+      closes = this.closesAt(db);
       if (closes !== null && Date.now() >= closes) {
         closed = true;
         return await this.closeDown();
@@ -554,11 +710,10 @@ export class Registry extends DurableObject<Env> {
       const gate = configOf(this.env)?.gate ?? { mode: "closed" };
       if (gate.mode === "closed") {
         // Shut: nobody can export meanwhile, so nothing is erased while it is (the review of the closing, finding 2);
-        // looked at again daily while anyone's data is left, and not at all once nobody's is (a sign-in, which the gate
-        // must be open for, sets the alarm again).
+        // looked at again daily while account data is left, weekly otherwise for anonymous retention.
         const left = countAccounts(this.open()) > 0;
         if (left) console.error("moneylens: closed, but the gate is shut: nothing erased until it opens");
-        wake = left ? Date.now() + SWEEP_AGAIN : null;
+        wake = Date.now() + (left ? SWEEP_AGAIN : SWEEP_EVERY);
         return;
       }
       const done = await windDown(this.sweepDoors());

@@ -1,6 +1,6 @@
 # MoneyLens Privacy Notice
 
-Draft for counsel's review, not reviewed by a lawyer. Version 3. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
+Draft for counsel's review, not reviewed by a lawyer. Version 4. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
 
 ## How your records are kept
 
@@ -23,7 +23,7 @@ The app is code we serve to your browser each time you open it. If someone who t
 
 On your own device, your browser keeps an encrypted copy of your records, so that the app opens faster, and your choice of language; neither is sent to us.
 
-We do not sell your information, show advertising, or use your financial information to train AI models. No AI provider receives it: MoneyLens does not use AI.
+We do not show advertising or use your financial information to train AI models. Optional group statistics may be sold as described below. No AI provider receives it: MoneyLens does not use AI.
 
 MoneyLens sends no email of its own. When someone asks for your vault to be erased, and again when it is erased, MoneyLens asks the changle.ca account service to email your account's address, and an address it changed from in the last 30 days. MoneyLens tells that service only the times and the short name of the device that asked; the letter has no link in it.
 
@@ -46,8 +46,35 @@ Statements name other people, such as payees and people who sent or received tra
 
 ## Your choices
 
-You can export your records, see your devices and the security record, sign other devices out, and erase your vault at any time, in the app. For a copy of what we hold about you, a correction, or a complaint, write to [privacy contact, decision D3]. You can also complain to the Office of the Information and Privacy Commissioner for British Columbia.
+You can export your records, see your devices and the security record, sign other devices out, and erase your vault at any time, in the app. For a copy of what we hold about you, a correction, or a complaint, write to privacy officer Steve Jiang at jiangchangle0724@gmail.com. You can also complain to the Office of the Information and Privacy Commissioner for British Columbia (oipc.bc.ca).
+
+If a breach of our security could seriously harm you, we will tell you and say what we are doing about it.
 
 ## Changes
 
 If this notice changes in a way that matters, you will be asked to agree again.
+
+## Usage counts and feedback
+
+To improve MoneyLens, we count fixed feature events by day and the visit source of new vaults, without account, session, device or IP identifiers. These estimates are kept for 13 months, separately from accounts. Feedback is text you deliberately send, optional contact details, day, app version and language, retained for 24 months. Only the operator sees it. Do not include card numbers, account numbers or financial amounts. Anonymous counts and feedback cannot be selected by account for deletion; contact privacy officer Steve Jiang at jiangchangle0724@gmail.com about identifying feedback.
+
+## Optional survey
+
+Every question may be skipped. Answers and the day answered are kept in your account's own database, readable by the operator, until you change or delete them in Privacy and data or delete your account. The owner page receives only per-question totals, shown from five answers, and the optional written requests. It receives no individual answer sheet. Count delivery is best effort and a failed deletion delivery may leave anonymous stale totals. Do not identify yourself in the written request.
+
+## Optional: Spending statistics (group averages only)
+
+
+These texts and the statistics method were reviewed against British Columbia's privacy law by Claude, an AI, on 13 December 2026, not by a lawyer.
+
+If you join, your device sends each ended month's category spending net of refunds, separately per currency (invented examples: groceries $420, eating out $180), with the seven demographic survey choices you answered: age band, work, household, housing, city, income band and gender. It includes the twelve months before joining. Personal categories become "other". No income, individual transaction, merchant, note, account or balance is sent. Changed totals or answers are updated. These are self-selected records, not a representative survey. During the invitation beta, you must live in British Columbia and be 19 or older.
+
+The operator uses these statistics to improve MoneyLens and may sell only anonymous group tables to companies such as retailers, banks and market research firms, and researchers, for market research, product planning and research. Every buyer first signs a licence forbidding attempts to identify anyone, combining tables with other data to identify anyone, decisions about a particular person (credit, insurance, jobs, housing or prices offered to a person), and passing the tables on. Stored individual contributions are never sold or shown as they are.
+
+There is one fixed release per month, from the 8th (UTC), covering the last three or twelve ended months. Only contributors with every month in the period and current consent count. Groups under 20 people are omitted. Monthly values are capped so no one dominates; negative spending is treated as zero. Every average has random noise added, with its ± 95% noise range shown. Averages round to whole currency units and people counts round down to multiples of five. The range is not a measure of survey accuracy. Changes and deletions never change a release already made; the next release replaces it. These controls reduce re-identification risk but do not guarantee identification is impossible or formal differential privacy across all figures and releases.
+
+While stored, contributions can be traced back by the operator through the random deletion link in your account's database. They are de-identified personal information, protected as personal information, not anonymous data. The operator can read totals and survey choices in separate storage. Each contribution has a random contributor number, month and currency, with no account, session, device, IP address or time beyond the month. The Registry also records the contributor's consent version. The latest 13 ended months are retained; older months are removed on writes, reports and weekly cleanup. Infrastructure recovery history may retain deleted data for up to 30 days.
+
+You can leave any time in Privacy and data. Sending stops immediately and your contributions and Registry consent version are deleted; account deletion does the same, including when the weekly check finds a deletion. Failed deletion stays pending and retries; the screen confirms deletion only when it succeeds. Already exported group averages cannot be recalled. Joining is optional, starts off, and does not affect ordinary use. Version 1 participants stop sending and stay out of releases until they agree to version 2; the text change itself does not delete contributions. You may instead choose to leave and delete them. Consent and withdrawal records (version, text hash, time, choice, language and app version) stay until account deletion.
+
+For access, corrections, complaints or questions, contact privacy officer Steve Jiang at jiangchangle0724@gmail.com. You can also complain to the Office of the Information and Privacy Commissioner for British Columbia (oipc.bc.ca).

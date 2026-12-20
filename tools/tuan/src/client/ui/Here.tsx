@@ -19,8 +19,13 @@ const NEAR_MS = 2 * 3_600_000;
 export function mayHere(page: OrderPage, now: number): boolean {
   const { order, offer } = page;
   if (order.how !== "pickup" || order.status === "cancelled" || order.picked) return false;
+  if (order.here != null) return true;
   if (order.slot && now > order.slot.at - NEAR_MS && now < order.slot.end + NEAR_MS) return true;
   return offer.kind === "store" ? order.status === "confirmed" : offer.arrived !== null;
+}
+
+export function hereState(order: Pick<OrderPage["order"], "picked" | "hereSeen">) {
+  return order.picked ? "hereDone" : order.hereSeen ? "hereSeen" : "hereSaid";
 }
 
 export function HerePanel({ page, code, tail, onPage, say }: { page: OrderPage; code: string; tail: string; onPage: (page: OrderPage) => void; say: (text: string) => void }) {
@@ -59,26 +64,26 @@ export function HerePanel({ page, code, tail, onPage, say }: { page: OrderPage; 
 
   if (here === null) {
     return (
-      <section class="panel">
+      <section class="stack">
+        <button type="button" class="btn btn-primary here-btn" disabled={busy} onClick={() => void send()}>
+          <IconPin />
+          <span>{t("hereButton")}</span>
+        </button>
         <h2 class="panel-title">{t("hereTitle")}</h2>
         <p class="hint">{t("hereLine")}</p>
         <label class="field">
           <span class="field-label">{t("hereNoteLabel")}</span>
           <input type="text" name="here-note" maxLength={HERE_NOTE_MAX} autocomplete="off" enterKeyHint="send" placeholder={t("hereNoteHint")} value={note} onInput={(event) => setNote(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && !busy && void send()} />
         </label>
-        <button type="button" class="btn btn-primary here-btn" disabled={busy} onClick={() => void send()}>
-          <IconPin />
-          <span>{t("hereButton")}</span>
-        </button>
       </section>
     );
   }
   const ago = Math.max(0, Math.floor((clock - here) / 60_000));
   return (
-    <section class="panel here-done" data-pinged={pinged ? "" : undefined} aria-live="polite">
+    <section class="here-done" data-pinged={pinged ? "" : undefined} aria-live="polite">
       <span class="here-dot" aria-hidden="true" />
       <div class="here-said">
-        <strong>{t("hereSaid")}</strong>
+        <strong>{t(hereState(page.order))}</strong>
         <span class="hint">{ago < 1 ? t("hereJust") : t("hereAgo", { n: ago })}</span>
       </div>
       <button type="button" class="btn btn-quiet" disabled={busy || clock - here < HERE_AGAIN_MS} onClick={() => void send()}>

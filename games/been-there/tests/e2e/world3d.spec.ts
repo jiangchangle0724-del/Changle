@@ -3,6 +3,7 @@
 // under a test robot unless a test turns it on; frame times aren't watched here, a page drawn in
 // software being slow anyway.)
 import { devices, expect, test } from "@playwright/test";
+import { stride } from "../../src/client/stride";
 import { closeAll, createRoom, joinWithTeam, newPhone, tap, track, watch, type Phone } from "./phones";
 
 test.afterEach(closeAll);
@@ -102,6 +103,12 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   expect(pic).toMatch(/\/3d\/portrait-[a-z]+(-hero)?\.webp$/);
   expect(await p.page.evaluate(async (u) => (await fetch(u)).status, pic)).toBe(200);
 
+  // With the travelers up, a phone looks at the table from lower down than at the 2D board (38 degrees
+  // back, not 26): people stand on it, and the room shows beyond its far edge.
+  const leanNow = () =>
+    p.page.evaluate(() => Number(/rotateX\((-?[\d.]+)deg\)/.exec(document.querySelector<HTMLElement>(".board-view")!.style.transform)?.[1] ?? 0));
+  await expect.poll(leanNow, { timeout: 15_000 }).toBeCloseTo(38, 0);
+
   // Off in the settings: the 2D tokens are back, and the drawn faces.
   await p.page.getByRole("button", { name: "设置" }).click();
   await p.page.getByText("立体棋盘和真人旅行者").click();
@@ -114,7 +121,152 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
     p.page.locator(".roundboard [data-seat] .token").first(),
   ).toBeVisible();
   await expect(p.page.locator(".face.portrait")).toHaveCount(0);
+  // (and the board is seen as the 2D board is)
+  await expect.poll(leanNow, { timeout: 10_000 }).toBeCloseTo(26, 0);
   await expect(p.page.locator("svg.face:visible").first()).toBeVisible();
+  expect(p.errors).toEqual([]);
+});
+
+test("走棋的人是走过去的：掷骰那一刻不会先朝终点窜一下再被拉回来，一路沿着格子内侧那一圈往前走到落点，不后退", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "走路", { ...iphone, locale: "zh-CN" });
+  // (every frame the layer draws: when, and where seat 0's traveler stands on the board, the table
+  // unturned. Kept from the page's own frames, so nothing is missed between two looks from here.)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [6, 6] }; window.__w3dDebug = true; window.__walk = [];
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}
+    (() => {
+      let seen = -1;
+      const look = () => {
+        requestAnimationFrame(look);
+        const n = window.__w3dDrawn, me = (window.__w3d || []).find((t) => t.seat === 0);
+        if (!window.__walking || !me || !me.pos || n === seen) return;
+        seen = n;
+        window.__walk.push([performance.now(), me.pos[0], me.pos[1]]);
+      };
+      requestAnimationFrame(look);
+    })();`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 45_000 });
+  await expect.poll(async () => p.page.evaluate(() => ((window as unknown as { __w3d?: { top: number[] | null }[] }).__w3d ?? []).filter((t) => t.top && t.top[1] > t.top[4] + 15).length), { timeout: 20_000 }).toBeGreaterThan(1);
+  await p.page.waitForTimeout(1500);
+  const roll = p.page.locator(ROLL).first();
+  await expect(roll).toBeVisible({ timeout: 20_000 });
+  await p.page.evaluate(() => {
+    (window as unknown as { __walking: boolean }).__walking = true;
+  });
+  await roll.click();
+  // twelve spaces at 0.15 s each, after the dice and the push: the walk is over well inside 6 s
+  await p.page.waitForTimeout(6000);
+  // (a test machine draws in software, WebKit's a few frames a second: every frame it did draw is
+  // here, however few)
+  const walk = await p.page.evaluate(() => (window as unknown as { __walk: [number, number, number][] }).__walk);
+  expect(walk.length).toBeGreaterThan(5);
+  // (how far round the ring from the first place, in spaces: nine degrees each)
+  const deg = (x: number, z: number) => (Math.atan2(x, -z) * 180) / Math.PI;
+  const a0 = deg(walk[0]![1], walk[0]![2]);
+  const along = walk.map(([t, x, z]) => {
+    let d = deg(x, z) - a0;
+    while (d < -90) d += 360;
+    return { t, at: d / 9, off: Math.hypot(x - walk[0]![1], z - walk[0]![2]), r: Math.hypot(x, z) };
+  });
+  const end = along[along.length - 1]!;
+  expect(end.at).toBeGreaterThan(11);
+  expect(end.at).toBeLessThan(13);
+  // Before it sets off (the dice in the air, the camera coming in): it only steps over to the ride's
+  // line on its own space. (It used to make for the space it would land on, straight across the board,
+  // for a frame, and be pulled back.)
+  const first = along.findIndex((s) => s.at > 0.75);
+  expect(first).toBeGreaterThan(0);
+  for (const s of along.slice(0, first)) expect(s.off, `before the walk: ${JSON.stringify(along.slice(0, first + 1))}`).toBeLessThan(60);
+  // On the way it stays on the ring where travelers stand, and never goes back.
+  for (let i = 1; i < along.length; i++) {
+    expect(Math.abs(along[i]!.r - along[0]!.r)).toBeLessThan(6);
+    expect(along[i]!.at).toBeGreaterThan(along[i - 1]!.at - 0.05);
+  }
+  // (How even its pace is, frame by frame, is `stride`'s own test: tests/ride.test.ts. Not measured
+  // here: a test machine draws in software, WebKit's a frame every third of a second, and the clock a
+  // frame is read at says little about the moment its place was worked out. Checked against the wall
+  // clock, this failed once in WebKit on CI with nothing wrong.)
+});
+
+test("自己走完，电脑队也一口气走过六格：每帧都在圈上，按步幅向前，两队各落地一次", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "步幅", { ...iphone, locale: "zh-CN" });
+  await p.page.clock.install();
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [1, 3, 2, 4] }; window.__w3dDebug = true;
+    localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT}`);
+  await p.page.goto("/trip/demo");
+  test.skip(!(await p.page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))), "this browser has no WebGL2");
+  // Leave one computer team, so the next throw can't cut its walk short.
+  const remove = p.page.getByRole("button", { name: "去掉" }).last();
+  await remove.click();
+  await remove.click();
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible();
+
+  // A single frame per tick, even on a software renderer. Read the walk and the feet together,
+  // and independently locate the token on the 2D board (linear round the ring while it hops).
+  await p.page.clock.pauseAt(await p.page.evaluate(() => Date.now() + 2000));
+  type Traveler = {
+    seat: number;
+    pos: [number, number];
+    arrivals: number;
+    walk: { k: number; steps: number; from: number; dir: number } | null;
+  };
+  const frame = async (seat: number, ms: number) => {
+    await p.page.clock.fastForward(ms);
+    return p.page.evaluate((seat) => {
+      const ts = (window as unknown as { __w3d: Traveler[] }).__w3d;
+      const { pos, walk, arrivals } = ts.find((t) => t.seat === seat)!;
+      const el = document.querySelector<SVGGElement>(`.roundboard [data-seat="${seat}"]`)!;
+      const x = Number(el.dataset.x), z = Number(el.dataset.y);
+      return { pos, walk, arrivals, x, z, ring: Number(el.dataset.ring), off: Math.hypot(pos[0] - x, pos[1] - z) };
+    }, seat);
+  };
+  // The phone's own ride to the tax space, then the computer's throw from Departure.
+  expect(await tap(p)).toBe("roll");
+  let rode = false;
+  for (let i = 0; i < 16; i++) {
+    if ((await frame(0, 200)).walk) rode = true;
+  }
+  expect(rode).toBe(true);
+  expect(await frame(0, 100)).toMatchObject({ walk: null, arrivals: 1 });
+  expect(await tap(p)).toBe("end");
+
+  // Departure is at the bottom. The computer team stands alone, nine degrees per space.
+  const along = (x: number, z: number) => (Math.atan2(-x, z) * 20) / Math.PI;
+  const crossed = new Set<number>();
+  let previous = 0;
+  for (let i = 0; i < 40; i++) {
+    const { pos, walk, arrivals, x, z, ring } = await frame(1, 100);
+    const token = along(x, z), at = along(...pos);
+    if (token > 0.01 && token < 5.99) expect(walk, `token at ${token}`).not.toBeNull();
+    if (!walk) continue;
+    expect(walk).toMatchObject({ from: 0, dir: 1, steps: 6 });
+    expect(arrivals).toBe(0);
+    expect(walk.k).toBeCloseTo(token, 1);
+    expect(Math.abs(at - stride(walk.k, walk.steps))).toBeLessThan(1 / 3);
+    expect(Math.abs(Math.hypot(...pos) - ring)).toBeLessThan(6);
+    expect(at).toBeGreaterThanOrEqual(previous - 0.001);
+    previous = at;
+    crossed.add(Math.floor(walk.k));
+  }
+  expect([...crossed]).toEqual([0, 1, 2, 3, 4, 5]);
+  for (const seat of [0, 1]) {
+    const end = await frame(seat, 100);
+    expect(end).toMatchObject({ walk: null, arrivals: 1 });
+    expect(end.off).toBeLessThan(1);
+    expect(along(...end.pos)).toBeCloseTo(seat ? 6 : 4, 1);
+  }
   expect(p.errors).toEqual([]);
 });
 
@@ -560,8 +712,9 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   const light = (px: number[]) => px[0] + px[1] + px[2];
 
   // The afternoon: the sun through the window, no lamp. The table is drawn round the board (wood:
-  // more red than blue, nothing showing through it); the board's own face is the page's, under the
-  // drawing, which only lays the room's light over it.
+  // more red than blue, nothing showing through it), and the board's own face is the drawing's too
+  // (world3d/print.ts), so the page shows through nowhere on the table. (With the print turned off
+  // the face is the page's, under the drawing: tests/e2e/print.spec.ts.)
   await expect.poll(async () => (await room()).now?.sun ?? 0, { timeout: 20_000 }).toBeGreaterThan(2);
   const day = await room();
   expect(day.now!.lamp).toBe(0);
@@ -570,7 +723,9 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   expect(day.now!.leak).toBe(0);
   const wood = day.seen!.findIndex((px) => px[3] === 255 && px[0] - px[2] > 40);
   expect(wood, "the table shows somewhere round the board").toBeGreaterThanOrEqual(0);
-  expect(day.seen!.some((px) => px[3] < 120), "the board's face shows through the drawing").toBe(true);
+  await expect(p.page.locator(".boardwrap.w3d.printed")).toBeVisible({ timeout: 20_000 });
+  const through = (await room()).seen!.filter((px) => px[3] < 120).length;
+  expect(through, "the board's face is drawn: the page shows through none of the 25 spots").toBe(0);
 
   // Sunset: the sun low and weaker, the wall another colour.
   await at(0.47);
@@ -874,7 +1029,9 @@ test("桌上的两叠牌是真的：抽牌时最上面一张离开牌堆（背�
     expect(lift.deck).toBe(deck);
     expect(lift.facing).toBeLessThan(-0.3);
     expect(lift.y).toBeLessThan(60);
-    expect(lift.wide).toBeLessThan(box.width * 0.25);
+    // (a quarter of the frame's width seen from 26 degrees; from 38, the piles being on the table's near
+    // side, a hair more: 90 px of 358)
+    expect(lift.wide).toBeLessThan(box.width * 0.3);
     // Held up: its face square to the viewer, most of the board's width, far above the board.
     const held = (await at(deck, 1000, true, "held"))!;
     expect(held.facing).toBeGreaterThan(0.9);

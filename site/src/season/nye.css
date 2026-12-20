@@ -1,0 +1,325 @@
+/* One dial on phone and TV. Fixed columns and a zero's width per digit keep the separators still. */
+.nye-clock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--gel);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+  padding-block: var(--space-2) var(--space-4);
+}
+.nye-dial {
+  width: 100%;
+  max-width: calc(9 * var(--text-3xl));
+  margin-bottom: var(--space-2);
+  overflow: visible;
+}
+.nye-units {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  max-width: calc(10 * var(--text-3xl));
+}
+.nye-unit {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: var(--space-1);
+}
+.nye-value {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font: 800 var(--text-3xl) / var(--leading-tight) var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.nye-digit {
+  width: 1ch;
+}
+.nye-triple .nye-value {
+  font-size: var(--text-2xl);
+}
+.nye-unit small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.nye-unit + .nye-unit::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 32%;
+  width: var(--space-1);
+  height: var(--space-1);
+  background: currentColor;
+  box-shadow: 0 var(--space-3) currentColor;
+  transform: translate(-50%, -100%);
+  border-radius: var(--r-pill);
+  opacity: 0.68;
+}
+.nye-until,
+.nye-happy {
+  color: var(--color-text);
+  font: 700 var(--text-lg) / var(--leading-tight) var(--font-display);
+  margin-top: var(--space-4);
+}
+.nye-until {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.nye-until::before,
+.nye-until::after {
+  content: "";
+  width: var(--space-12);
+  height: calc(var(--space-1) / 4);
+  background: linear-gradient(to right, transparent, var(--gel));
+}
+.nye-until::after { transform: scaleX(-1); }
+.nye-happy {
+  font-size: var(--text-2xl);
+  color: var(--gel);
+  text-wrap: balance;
+}
+@media (max-width: 359px) {
+  .nye-clock .nye-value { font-size: var(--text-2xl); }
+  .nye-clock .nye-triple .nye-value { font-size: var(--text-xl); }
+}
+
+/* The same 1600 × 900 Fit canvas as the games. Keep the full-screen control at device scale. */
+.nye-tv {
+  --gel: var(--gel-honey);
+  height: 100%;
+  background:
+    radial-gradient(ellipse at 50% -10%, color-mix(in oklab, var(--gel) 23%, transparent), transparent 62%),
+    radial-gradient(ellipse at 50% 110%, color-mix(in oklab, var(--color-accent) 15%, transparent), transparent 55%),
+    var(--color-bg);
+}
+.nye-fullscreen {
+  position: absolute;
+  top: calc(var(--safe-top) + var(--gutter));
+  right: var(--gutter);
+}
+.nye-tv .nye-clock { height: 100%; }
+.nye-tv .nye-dial { max-width: 52%; }
+.nye-tv .nye-units {
+  max-width: 90%;
+  margin-block: var(--space-4);
+}
+.nye-tv .nye-value { font-size: var(--text-poster); }
+.nye-tv .nye-triple .nye-value { font-size: calc(var(--text-poster) * 0.82); }
+.nye-tv .nye-unit + .nye-unit::before {
+  width: var(--space-4);
+  height: var(--space-4);
+  box-shadow: 0 var(--space-12) currentColor;
+}
+.nye-tv .nye-unit small { font-size: var(--text-2xl); }
+.nye-tv .nye-until {
+  gap: var(--space-8);
+  font-size: var(--text-3xl);
+}
+.nye-tv .nye-until::before,
+.nye-tv .nye-until::after { width: var(--text-poster); }
+.nye-tv .nye-happy { font-size: var(--text-poster); }
+.nye-tv .nye-happy:lang(en) { font-size: calc(var(--text-poster) * 0.82); }
+.nye-year,
+.nye-final {
+  font: 800 calc(2.8 * var(--text-poster)) / var(--leading-tight) var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.nye-final { font-size: calc(4 * var(--text-poster)); }
+.nye-scan {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  text-align: start;
+  color: var(--color-text);
+  margin-top: var(--space-12);
+}
+.nye-qr {
+  width: calc(5 * var(--space-12));
+  padding: var(--space-8);
+  background: var(--color-paper);
+  border-radius: var(--r-panel);
+}
+.nye-qr svg { display: block; width: 100%; }
+.nye-scan strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font: 800 var(--text-3xl) / var(--leading-tight) var(--font-display);
+  color: var(--gel);
+}
+.nye-scan strong svg { width: var(--icon-lg); height: var(--icon-lg); }
+.nye-scan p {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-2xl);
+  line-height: var(--leading);
+}
+
+.nye-confetti { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .nye-digit,
+  .nye-final,
+  .nye-year { animation: nye-rise var(--dur-enter) var(--ease-out); }
+  .nye-confetti {
+    display: block;
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .nye-confetti i {
+    position: absolute;
+    top: 0;
+    width: var(--space-1);
+    height: var(--space-3);
+    background: var(--gel);
+    animation: nye-fall calc(10 * var(--dur-emphasis)) linear calc(var(--delay) * var(--dur-enter)) both;
+  }
+  .nye-tv .nye-confetti i {
+    width: var(--space-3);
+    height: var(--space-6);
+  }
+  .nye-confetti i:nth-child(3n) { background: var(--type-online); }
+  .nye-confetti i:nth-child(4n) { background: var(--type-drink); }
+  .nye-confetti i:nth-child(5n) { background: var(--color-text); }
+}
+@keyframes nye-rise {
+  from { transform: translateY(var(--motion-shift)); opacity: 0; }
+}
+@keyframes nye-fall {
+  from { top: 0; transform: translateY(-100%); }
+  70% { opacity: 1; }
+  to { transform: translate(var(--drift), 100cqh) rotate(640deg) rotateY(540deg); opacity: 0; }
+}
+
+/* The phone keeps the board's kind colours and the same gold as the big screen. */
+.nye {
+  --gel: var(--gel-honey);
+  --tap: var(--tap-crowded);
+  display: grid;
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  gap: var(--space-4);
+  padding-bottom: var(--space-6);
+  line-height: var(--leading);
+}
+.nye .ui-game-header {
+  background: none;
+  backdrop-filter: none;
+  padding: 0;
+  grid-template-columns: 1fr auto 1fr;
+}
+.nye .ui-game-header > button { justify-self: start; }
+.nye h2 {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--space-1);
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+}
+.nye section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.nye .nye-kids {
+  margin-block: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.nye-pick {
+  display: grid;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--pad-card);
+  border-radius: var(--r-panel);
+  background: var(--gel);
+  color: var(--color-on-accent);
+}
+.nye-icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+.nye-pick h3 {
+  margin: 0;
+  font: 800 var(--text-lg) / var(--leading-tight) var(--font-text);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.nye-pick h3 small {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.nye-min {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nye-min svg {
+  width: var(--text-md);
+  height: var(--text-md);
+}
+.nye-pick .ui-button {
+  background: var(--color-bg);
+  color: var(--color-text);
+  padding-inline: var(--space-4);
+  min-height: var(--tap-crowded);
+}
+.nye-five .nye-pick {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.nye-five p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nye-kids .nye-pick {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  text-align: center;
+  justify-items: center;
+  padding: var(--space-3) var(--space-1) var(--space-2);
+}
+.nye-kids h3 { font-size: var(--text-md); }
+.nye-kids .nye-icon {
+  width: var(--space-8);
+  height: var(--space-8);
+}
+.nye-kids .ui-button { width: calc(100% - var(--space-2)); }
+.nye-tv-link p,
+.nye-share p {
+  margin: var(--space-2) 0 0;
+  text-align: center;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.nye-share {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-2);
+}
+.nye-share .ui-button { padding-inline: var(--space-2); }
+.nye-share p { grid-column: 1 / -1; }
+@media (max-width: 359px) {
+  .nye-five .nye-pick {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+  .nye-five .nye-icon { width: var(--space-8); }
+  .nye-five h3 { font-size: var(--text-md); }
+  .nye-pick .ui-button { padding-inline: var(--space-3); }
+}

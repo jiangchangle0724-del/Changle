@@ -56,6 +56,12 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 工具 · 两清 | [split.md](split.md) | changle.ca/split（2026-11-15 上了工具页；账本存在服务器上，发邀请链接或二维码、邀请网站好友就能加入，开账本的人能锁账本、换链接，记一笔能用别的货币，拍小票自动填金额、小费、税和日期） |
 | 工具 · MoneyLens | [moneylens.md](moneylens.md) | changle.ca/tools/finance（介绍页和工具页卡片）加 money.changle.ca（应用）；2026-11-18 开工，Phase 0，线上还什么都没有。真实财务数据不进仓库 |
 
+## 自动流程（1 个）
+
+| 对话名 | 档案 | 管什么 |
+| --- | --- | --- |
+| 流程 · muse 每日建议 | [muse.md](muse.md) | 每天读 Muse 的建议邮件，能用的写卡交给 Codex 做，审过合并上线（简短状态在 `docs/status/muse.md`；给 Muse 看的在 `docs/muse/`） |
+
 ## 开场白
 
 每个对话的第一条消息，换掉括号里的三处：

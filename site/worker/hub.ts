@@ -18,6 +18,8 @@ import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession,
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
+import { aiCards, aiReport, aiSchema, flagCard, type AiEnv } from "./ai";
+import { eventReport, eventSchema, recordEvent } from "./events";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
@@ -25,7 +27,7 @@ import { isCounted, type Standing, type UseResult } from "../src/shared/member";
 /** The tables (Room objects), reached by code: the hub asks one to let someone go, or to close. */
 type RoomRpc = { adminKick(pid: string, ban: boolean): Promise<boolean>; pauseAll(keepUid: string): Promise<void> };
 
-export type HubEnv = {
+export type HubEnv = AiEnv & {
   RESEND_API_KEY?: string;
   MAIL_FROM?: string;
   ADMIN_EMAILS?: string;
@@ -238,6 +240,8 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE INDEX IF NOT EXISTS scenes_user ON scenes (user_id, id)`);
     // 一本正经: how each card plays, and the cards players flag (worker/straightface.ts)
     sfSchema(q);
+    eventSchema(this.sql);
+    aiSchema(q);
     // members and the free uses of the counted tools (worker/membership.ts, docs/membership.md)
     memberSchema(q);
     // what was paid with Stripe, and what setting it up made there (worker/stripe.ts)
@@ -311,6 +315,7 @@ export class Hub extends DurableObject<HubEnv> {
   private async route(c: Call): Promise<Reply> {
     const { method: m, path } = c;
     const b = (c.body ?? {}) as Record<string, unknown>;
+    if (path === "/ev" && m === "POST") return recordEvent(this.sql, c.ip, b);
     const me = c.token ? await this.session(c.token) : null;
     const master = !!me && this.isMaster(me);
     // signing in, the pictures of people's faces, and cancelling a waiting email change or deletion
@@ -321,6 +326,9 @@ export class Hub extends DurableObject<HubEnv> {
       if (c.device && this.isBanned(`d:${c.device}`)) return err(403, "banned");
       if (this.paused) return err(503, "paused");
     }
+    if (path === "/ai/flag" && m === "POST") return flagCard(this.sql, c.device, b, Date.now());
+    if (path === "/ai/status" && m === "GET") return aiCards(this.sql, this.env, me?.id, master, c.device, null, Date.now());
+    if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, master, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
@@ -1664,16 +1672,16 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     return true;
   }
 
-  /* ================= the Member door (member.ts): the tools ask before a counted step ================= */
+  /* ================= the Member door (member.ts): an AI feature asks before it runs ================= */
 
-  /** one use of a counted tool by an account: allowed and counted, or not (an unknown tool or account, a banned one: not) */
+  /** one use of a counted feature by an account: allowed and counted, or not (an unknown feature or account, a banned one: not) */
   async memberUse(uid: string, tool: string): Promise<UseResult> {
     const u = this.userById(uid);
     if (!u || u.banned || !isCounted(tool)) return { ok: false, member: false, left: null };
     return useTool(this.sql, u.id, tool, Date.now(), this.isMaster(u));
   }
 
-  /** an account's membership and free uses left; null for an unknown account */
+  /** an account's membership and free uses left today; null for an unknown account */
   async memberStatus(uid: string): Promise<Standing | null> {
     const u = this.userById(uid);
     return u ? standingOf(this.sql, u.id, Date.now(), this.isMaster(u)) : null;
@@ -1892,6 +1900,8 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   private async admin(me: U, c: Call, path: string, b: Record<string, unknown>): Promise<Reply> {
     const m = c.method;
     const now = Date.now();
+    if (path === "/admin/ai" && m === "GET") return ok(aiReport(this.sql, this.env, now));
+    if (path === "/admin/events" && m === "GET") return ok(eventReport(this.sql, b.days, now));
 
     // ---- members: everyone with a membership, and the owner giving or ending one (docs/membership.md) ----
     if (path === "/admin/members" && m === "GET") return ok({ members: listMembers(this.sql, now), lifeLeft: lifeLeft(this.sql) });

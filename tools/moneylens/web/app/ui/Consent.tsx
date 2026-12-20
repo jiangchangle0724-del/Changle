@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { agree } from "../../../src/app/consent";
 import type { Ask } from "../../../src/app/door";
 import { CONSENT_ITEMS, CURRENT, type ConsentItem } from "../../../src/core/consent";
-import { getLang, t, type Key } from "../i18n";
+import { getLang, t, type Key } from "../first-words";
 import { TEXTS, appVersion, partsOf, type Document } from "../legal";
 import { Note, Shell, Title, useLang } from "./common";
 import { MARK, Sign } from "./glyphs";
@@ -56,7 +56,7 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
   if (notFor)
     return (
       <section class="hero">
-        <Title>{t("consentNotForTitle")}</Title>
+        <Title large>{t("consentNotForTitle")}</Title>
         <p class="lead">{t("consentNotFor")}</p>
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setNotFor(false)}>
           {t("consentBack")}
@@ -70,7 +70,7 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
   const toggle = (item: ConsentItem, on: boolean): void => setTicked((was) => (on ? [...was.filter((one) => one !== item), item] : was.filter((one) => one !== item)));
   return (
     <form class="hero" onSubmit={submit} noValidate>
-      <Title>{t(first ? "consentTitle" : "consentTitleAgain")}</Title>
+      <Title large>{t(first ? "consentTitle" : "consentTitleAgain")}</Title>
       <p class="lead">{t(first ? "consentLead" : "consentLeadAgain")}</p>
       {first && (
         <ul class="consent-points">
@@ -83,6 +83,16 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
         </ul>
       )}
       <div class="panel consent-boxes">
+        {/* (one box that ticks the others, and unticks them: each below stays its own box, unticked until ticked, and
+            what is agreed to is still recorded one by one, CON-1; it ticks nothing optional, there being none here) */}
+        {needed.length > 1 && (
+          <div class="consent-item consent-all">
+            <label class="check">
+              <input type="checkbox" checked={all} onChange={(event) => { const on = event.currentTarget.checked; setTicked((was) => (on ? [...was.filter((one) => !needed.includes(one)), ...needed] : was.filter((one) => !needed.includes(one)))); }} disabled={busy} />
+              <span>{t("consentAll")}</span>
+            </label>
+          </div>
+        )}
         {needed.map((item) => (
           <div class="consent-item" key={item}>
             <label class="check">
@@ -99,9 +109,12 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
       </div>
       {lang === "zh" && <p class="hint">{t("consentEnglish")}</p>}
       {said && <Note tone="error">{t(said)}</Note>}
-      <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !all}>
-        {t(busy ? "consentWorking" : "consentDo")}
-      </button>
+      {/* (the way on stays in sight while the page scrolls: the reading above is long on a phone) */}
+      <div class="consent-go">
+        <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !all}>
+          {t(busy ? "consentWorking" : "consentDo")}
+        </button>
+      </div>
       <div class="ways-out">
         {needed.includes("eligibility") && (
           <button type="button" class="link-btn" onClick={() => setNotFor(true)} disabled={busy}>

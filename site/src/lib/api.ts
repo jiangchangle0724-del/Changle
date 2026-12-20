@@ -1,5 +1,5 @@
 import { API } from "../config";
-import { phoneId } from "../online/config";
+import { phoneId } from "../online/phone";
 
 export class ApiError extends Error {
   constructor(

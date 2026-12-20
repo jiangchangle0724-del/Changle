@@ -16,8 +16,14 @@ const tally = (m) =>
     .join(", ");
 console.log(`${s.total} reports kept. By day: ${s.days.map((d) => `${d.day.slice(5)} ${d.n}`).join(", ") || "none"}`);
 for (const p of s.problems) {
-  console.log(`\n${p.count}x ${p.kind}: ${p.msg}${p.longest ? ` (longest ${Math.round(p.longest / 1000)} s)` : ""}`);
-  if (p.where) console.log(`  at ${p.where}`);
+  // (how the 3D board ran on a phone, src/client/ui/frames.ts: the latest counts behind the line)
+  if (p.kind === "frames") {
+    console.log(`\n${p.count}x ${p.msg}${p.longest ? ` (longest wait on a move ${p.longest} ms)` : ""}`);
+    for (const line of p.stack.split("\n")) console.log(`  ${line}`);
+  } else {
+    console.log(`\n${p.count}x ${p.kind}: ${p.msg}${p.longest ? ` (longest ${Math.round(p.longest / 1000)} s)` : ""}`);
+    if (p.where) console.log(`  at ${p.where}`);
+  }
   console.log(`  ${when(p.first)} to ${when(p.last)} UTC`);
   console.log(`  screens: ${tally(p.screens)} | phases: ${tally(p.phases)}`);
   console.log(`  browsers: ${tally(p.browsers)}`);

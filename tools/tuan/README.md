@@ -416,9 +416,14 @@ they agree after a crowd of orders, changes and cancellations at once.
   wrong number get the same answer. While the group buy is open, and until the order is marked
   paid or handed over, the buyer can change or cancel it.
 - **A merchant** signs in with their changle.ca account (email code), right on the merchant's
-  page (`src/client/ui/SignIn.tsx`): it asks the site's own sign-in (`POST /api/auth/code`, then
-  `/api/auth/verify`, the rooms server's, as the site's sign-in does) and keeps the session where
-  the site keeps it (`changle.session`), so the site is signed in too. An email with no account
+  page (`src/client/ui/SignIn.tsx`): it asks the site's own sign-in at the rooms server
+  (`https://rooms.changle.ca/api/auth/code`, then `/api/auth/verify`, as the site's sign-in does;
+  changle.ca's own `/api` is the site's pages, which answer a POST with 405; the page's CSP allows
+  that one address) and keeps the session where the site keeps it (`changle.session`), so the site
+  is signed in too; the rooms server keeps it in its cookie as well. A merchant's page that opens
+  with no session asks the rooms server for the one in its cookie first (`restoreSession`, as the
+  site does: Safari wipes a site's storage after a week away), so a code is asked for only when
+  there's none. An email with no account
   yet is sent to the site to make one (signing up asks for a profile). The page sends the session
   the site keeps on the phone (`Authorization: Bearer …`); this Worker asks the rooms server
   (`site/worker`) whose it is, Worker to Worker through the `ROOMS` binding (`GET /api/me`), and
@@ -973,6 +978,7 @@ Where each order's buyer came in from (Steve's "继续，按你推荐的", 2026-
 - **The phone notes it** (`noteEntry`, `keepSource` in `src/client/api.ts`): a visit to the buyers'
   pages that starts on one of them (not come to from another page of the tool) notes its way in for
   the tab (sessionStorage): a poster's code (`?from=poster`, which the posters' QR codes carry), a
+  link from a Xiaohongshu post opened elsewhere (`?from=xhs`, which 发小红书's 复制链接 carries), a
   friend's 拼单 link (`?from=<ref>`), the tool's home, opened in WeChat or Xiaohongshu (their own
   browsers say so in their user agent), or another way; the first that holds. A group buy keeps
   the way it was first come to on this phone (a week), and a new order in it sends that
@@ -981,6 +987,27 @@ Where each order's buyer came in from (Steve's "继续，按你推荐的", 2026-
 - **The report** (`reportSourcesOf`): the orders that stand in the report's stretches by their
   way in, how many and what they came to, the most first (those from before it, last, as 以前的单);
   the panel shows once one has a way kept.
+
+### 站长 · 增长
+
+The whole tool's growth, for the site's owner only (Steve's "继续", 2026-12-12; Codex from card T7;
+`src/engine/growth.ts`, `ui/Growth.tsx` at `/tuan/my/owner/growth`, linked from the owner's panel):
+
+- **Adding up** (`GET /tuan/api/owner/growth?by=week|month`, `growthRowsOf`): the orders that stand,
+  in shops past review, a Vancouver day at a time (UTC-7, as the sales report); each buyer (by the
+  key of the phone number they gave) on each day they ordered, with the first order that number ever
+  placed; the shops made each day; and, as things are now, the shops open, the ones on home and the
+  ones that have sold. `growthOf` puts them into 12 weeks or 12 months: a stretch's orders, what
+  they came to, buyers, new buyers (whose first order fell in it) and new shops; the same for all 12,
+  with the buyers who came back (ordered on two days or more); and 订单从哪来 for the whole tool.
+- **Only numbers leave**: no names, phone numbers or keys. Signed out it answers 401, anyone but the
+  owner gets `forbidden`, and any other `by` gets `bad`.
+- **The page** uses the sales report's bars, change and sources (`Chart`, `Change`, `Sources`).
+- **开店** (2026-12-13, Codex from card T11): a stretch's shops that asked (an application, by when
+  the shop first asked), were let in (an accepted application by its answer; a shop the owner made,
+  by when it was made) and made a first sale (`first_order_at`), and the 12 stretches' totals; 新店 is
+  the same count as 开了店. While applications wait, a button to the owner's home to answer them.
+  How many people see `/tuan/sell` is in Cloudflare's visitor statistics, not here.
 
 ## 店员账号
 
@@ -1010,6 +1037,19 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
 - The site's owner saving a shop again (its accounts are replaced by the ones given) leaves its
   helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
   account asking for one of its own.
+
+## 新店
+
+A shop's first 30 days (Steve's "继续", 2026-12-12; Codex from cards T6 and T8):
+
+- **On home** (`ui/Home.tsx`): a shop made in the last 30 days (`HomeShop.since`, its `created_at`,
+  against the page's `now`) wears 新店 on its card. With no search, at least one new shop and at
+  least three that aren't, the new ones get a row of their own after 为你推荐 (新开的店), sliding
+  across; with fewer old ones, the list is left as it is and the new ones are just marked.
+- **On its merchant's home** (`Boost` in `ui/My.tsx`): while it's new, a live shop's panel tells
+  those who run it (not its helpers, nor the owner looking in) how many more days home marks it
+  新店, with 发海报 next to it; a shop kept off home is told buyers can't see 新店, with 去打开
+  (its shop page, where 上首页 is). `MyShop.since` and `MyShop.listed`.
 
 ## 卖出第一单
 
@@ -1086,6 +1126,63 @@ orders and takings, the last seven days', what's waiting (to confirm, unpaid, to
 running low, the best sellers of 30 days, and how to turn it off. No phone numbers or addresses. A
 quiet day (no order yesterday, nothing waiting, nothing low) sends nothing. It goes to the shop's
 first two accounts and uses at most 15 of the day's 60 mails, after the orders' and the reviews'.
+
+## 开店
+
+A page for whoever might open a shop here, at `/tuan/sell` (Steve's "继续", 2026-12-13; `ui/Sell.tsx`):
+what it is, the tool at work in three short films, the three steps, what comes with a shop, the
+money (no cut, paid straight to the merchant, free to open now), questions, and the way in
+(`/tuan/my/apply`), which also follows the page down once the first one has gone by. Home's call to
+merchants (看看怎么开店) and the line under a shop's and a group buy's page lead here.
+
+- **Its own script and words**: `main.tsx` loads it only at `/tuan/sell`, with its words
+  (`src/client/i18n-sell.ts`, checked by `tests/design.test.mjs` like the other two lists), so no
+  other page downloads them.
+- **The films** are the demo films (`demo/`, `npm run demo` and `npm run demo -- en`) made small for
+  phones (720×1280, H.264, about a megabyte each) with their first pictures, in `src/client/media/`:
+  the reader's language's, one at a time, nothing downloaded before one is played. The build copies
+  them to `/tuan/assets/media/` with a hash in each name (esbuild's `file` loader). A phone plays a
+  film a piece at a time, which plain files can't answer, so those addresses go to the Worker
+  (`run_worker_first`), which answers the piece asked for (`src/server/media.ts`: 206, a year in the
+  phone's cache); the service worker leaves them alone. To change a film: film it again, then
+  `ffmpeg -i <film> -vf scale=720:1280,format=yuv420p -c:v libx264 -profile:v main -level 3.1 -preset veryfast -crf 25 -movflags +faststart -c:a aac -b:a 96k <name>.mp4`
+  and take its first picture from a frame that shows the tool.
+- **For search and links sent on**: search engines may list it (and the sitemap does), its title and
+  line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
+
+## 每周好物合集
+
+The week's group buys and new shops as one Xiaohongshu post, for the site's owner (Steve's "继续",
+2026-12-13; Codex from card T10; `src/engine/weekly.ts`, `ui/Weekly.tsx` at `/tuan/my/owner/weekly`,
+linked from the owner's panel). Steve posts it once a week, and every shop in it gets seen.
+
+- **The picks** (`weeklyPicks`, from home's data): group buys taking orders, the soonest to close
+  first, then those opening within seven days; two a shop, eight in all; then the week's new shops
+  that have no group buy in it.
+- **The pictures**: a cover (`drawCover`: 本周温村好物, the week's dates, how many shops and group buys,
+  four of their pictures) and each pick's poster without its code (as 发小红书's), drawn one at a time;
+  saved one by one, or all at once where the phone can share files.
+- **The words** (`weeklyPost`): a title that fits, a line a group buy (its shop, its title, when it
+  closes or opens, its cities), the new shops, where to find them, and the tags; through `xhsText`
+  and `citiesOf` as 发小红书's, so no address, link or contact goes out. Editable before copying.
+
+## 发小红书
+
+A group buy or a shop as a Xiaohongshu post, ready to go (Steve's "继续", 2026-12-13; Codex from card
+T9; `src/engine/xhs.ts`, `ui/XhsSheet.tsx`). 发小红书 sits next to 海报 on a group buy's page, in its
+send-on sheet, and on a shop's panel on the merchant's home.
+
+- **The picture**: the poster (`poster.ts`) with `code: false`: no code and no address on it, the
+  foot saying to search the shop's name on 温村好物 Van Finds instead (Xiaohongshu holds back posts that
+  send people elsewhere).
+- **The words** (`xhsPost`): a title that fits Xiaohongshu's 20 characters (the shop and the group buy,
+  else the group buy, else cut with "…"; a shop's says its kind and its first pickup city), and the
+  text: its line, the goods (six, then how many more), when it closes (or 随时都能订), how to get it
+  (pickup by city only, delivery, mail), where to find it, and up to eight tags (its kind, group buys,
+  its cities, 温哥华 大温 温村好物). Only city words come from the places (`citiesOf`: 14 Greater
+  Vancouver cities, English or Chinese, the more particular first); links, domains, emails, phone
+  numbers and WeChat IDs typed into names are taken out (`xhsText`). Both fields can be changed before
+  they're copied, and 复制链接 copies the link with `?from=xhs`.
 
 ## On the home screen
 

@@ -11,6 +11,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Handoff } from "../worker/handoff";
 import Stripe from "stripe";
 import { Hub, type Call } from "../worker/hub";
+import { dayKey, standingOf, useTool } from "../worker/membership";
 
 let n = 0;
 const ok = (what: string) => console.log(`ok   ${++n}. ${what}`);
@@ -497,9 +498,9 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   ok("改字: another language, no words, or more than 2000 characters: turned away");
 }
 
-// ---- membership: three free uses of each counted tool, then a member's door (docs/membership.md) ----
+// ---- membership: games and tools free; three free AI uses a day, then a member's door (docs/membership.md) ----
 {
-  const { hub } = await hubOn();
+  const { hub, s } = await hubOn();
   const boss = await join(hub, "boss@example.test", "boss-phone-0001");
   const ann = await join(hub, "ann@example.test", "ann-phone-0001");
   const ben = await join(hub, "ben@example.test", "ben-phone-0001");
@@ -508,22 +509,34 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   const bossId = String(((await req(hub, "GET", "/me", {}, boss.token, "boss-phone-0001")).json.user as Row).id);
 
   const lefts = [] as (number | null)[];
-  for (let i = 0; i < 4; i++) lefts.push(...[await hub.memberUse(annId, "split")].map((r) => (r.ok ? r.left : -1)));
+  for (let i = 0; i < 4; i++) lefts.push(...[await hub.memberUse(annId, "ai")].map((r) => (r.ok ? r.left : -1)));
   assert.deepEqual(lefts, [2, 1, 0, -1]);
-  assert.deepEqual(await hub.memberUse(annId, "suibian"), { ok: true, member: false, left: 2 });
   const st = (await req(hub, "GET", "/me/member", {}, ann.token, "ann-phone-0001")).json as Row;
-  assert.deepEqual((st.standing as Row).left, { suibian: 2, split: 0, moneylens: 3 });
+  assert.deepEqual((st.standing as Row).left, { ai: 0 });
   assert.equal((st.standing as Row).member, null);
   assert.equal(st.lifeLeft, 5);
-  ok("会员: three free uses of each tool, counted apart; the fourth is turned away; what's left shows on /me/member");
+  ok("会员: three free AI uses a day; the fourth is turned away; what's left today shows on /me/member");
 
-  for (const bad of ["events", "go", "", "SPLIT"]) assert.deepEqual(await hub.memberUse(annId, bad), { ok: false, member: false, left: null });
-  assert.deepEqual(await hub.memberUse("u-nobody-here", "split"), { ok: false, member: false, left: null });
+  const sql = s.ctx.storage.sql as unknown as SqlStorage;
+  const at = (iso: string) => Date.parse(iso);
+  // hours chosen away from midnight: BC's offset can change (the tz data says so), the day can't
+  assert.equal(dayKey("ai", at("2026-12-20T05:00:00Z")), "ai@2026-12-19");
+  assert.equal(dayKey("ai", at("2026-12-20T12:00:00Z")), "ai@2026-12-20");
+  assert.equal(dayKey("ai", at("2026-07-01T05:00:00Z")), "ai@2026-06-30");
+  const benDay = at("2027-01-05T20:00:00Z");
+  for (let i = 0; i < 3; i++) assert.equal(useTool(sql, benId, "ai", benDay, false).ok, true);
+  assert.deepEqual(useTool(sql, benId, "ai", benDay + 3 * 3600e3, false), { ok: false, member: false, left: 0 });
+  assert.deepEqual(useTool(sql, benId, "ai", benDay + 12 * 3600e3, false), { ok: true, member: false, left: 2 });
+  assert.deepEqual(standingOf(sql, benId, benDay + 12 * 3600e3, false).left, { ai: 2 });
+  ok("会员: a new Vancouver day (midnight there, not UTC) brings three new free AI uses");
+
+  for (const bad of ["split", "suibian", "moneylens", "events", "go", "", "AI"]) assert.deepEqual(await hub.memberUse(annId, bad), { ok: false, member: false, left: null });
+  assert.deepEqual(await hub.memberUse("u-nobody-here", "ai"), { ok: false, member: false, left: null });
   assert.equal(await hub.memberStatus("u-nobody-here"), null);
-  ok("会员: a tool that isn't counted, or an account that isn't here: nothing allowed, nothing counted");
+  ok("会员: tools aren't counted any more (free without limit), nor any other name; an account that isn't here: nothing allowed, nothing counted");
 
-  for (let i = 0; i < 5; i++) assert.deepEqual(await hub.memberUse(bossId, "split"), { ok: true, member: true, left: null });
-  assert.deepEqual((await hub.memberStatus(bossId))?.left.split, 3);
+  for (let i = 0; i < 5; i++) assert.deepEqual(await hub.memberUse(bossId, "ai"), { ok: true, member: true, left: null });
+  assert.deepEqual((await hub.memberStatus(bossId))?.left.ai, 3);
   ok("会员: the owner is never counted");
 
   const give = (body: unknown, token = boss.token) => req(hub, "POST", "/admin/members", body, token, token === boss.token ? "boss-phone-0001" : "ben-phone-0001");
@@ -535,7 +548,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   const annRow = (g.json.members as Row[]).find((r) => r.uid === annId)!;
   assert.equal(annRow.tier, "gift");
   assert.equal(annRow.active, true);
-  assert.deepEqual(await hub.memberUse(annId, "split"), { ok: true, member: true, left: null });
+  assert.deepEqual(await hub.memberUse(annId, "ai"), { ok: true, member: true, left: null });
   const annMe = (await req(hub, "GET", "/me", {}, ann.token, "ann-phone-0001")).json.user as Row;
   assert.equal((annMe.member as Row).tier, "gift");
   const seen = (await req(hub, "GET", `/users/${annId}`, {}, ben.token, "ben-phone-0001")).json as Row;
@@ -550,8 +563,8 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
 
   const ended = await give({ uid: annId, end: true });
   assert.equal((ended.json.members as Row[]).some((r) => r.uid === annId), false);
-  assert.deepEqual(await hub.memberUse(annId, "split"), { ok: false, member: false, left: 0 });
-  ok("会员: ended by the owner, and the used-up free uses are still used up");
+  assert.deepEqual(await hub.memberUse(annId, "ai"), { ok: false, member: false, left: 0 });
+  ok("会员: ended by the owner, and the day's used-up free uses are still used up");
 
   for (const who of ["ann", "ben"]) assert.equal((await give({ email: `${who}@example.test`, life: true })).status, 200);
   const extra = [] as string[];
@@ -791,7 +804,7 @@ function fakeStripe(live: boolean) {
     assert.deepEqual(mine.sub, { plan: "month", status: "active", periodEnd: sub!.items.data[0].current_period_end * 1000, cancelAtEnd: false });
     assert.equal(mine.billing, true);
     assert.equal((await send("checkout.session.completed", { id: sid, object: "checkout.session" }, evid)).body, "seen");
-    assert.deepEqual(await hub.memberUse(ann.id, "split"), { ok: true, member: true, left: null });
+    assert.deepEqual(await hub.memberUse(ann.id, "ai"), { ok: true, member: true, left: null });
     ok("付款: paid on Stripe, the signed event makes a monthly member to the end of the period; a forged one is refused, a repeat ignored");
 
     assert.equal((await B("GET", "/stripe/done", { id: sid })).status, 403);

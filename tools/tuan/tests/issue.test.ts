@@ -8,6 +8,27 @@ const order = { lines: [{ itemId: "rice" }, { itemId: "oil" }] } as Pick<Order, 
 const A = "a".repeat(32);
 const B = "b".repeat(32);
 
+describe("T38 issue storage", () => {
+  it("separates private originals and thumbnails from public keys", async () => {
+    const { issuePhotoKey, photoKey } = await import("../src/server/photos");
+    expect(new Set([issuePhotoKey(A, true), issuePhotoKey(A, false), photoKey(A, true), photoKey(A, false)]).size).toBe(4);
+  });
+});
+
+describe("T45 mailed issue window", () => {
+  it("starts at receipt or after two weeks in transit", () => {
+    const sent = { status: "confirmed" as const, pickedAt: 100, post: true };
+    for (const receivedAt of [null, 200]) {
+      const start = receivedAt ?? 100 + ISSUE_WITHIN_MS;
+      const parcel = { ...sent, receivedAt };
+      expect(issueShut(parcel, start - 1)).toBe("notyet");
+      expect(issueShut(parcel, start)).toBeNull();
+      expect(issueShut(parcel, start + ISSUE_WITHIN_MS)).toBeNull();
+      expect(issueShut(parcel, start + ISSUE_WITHIN_MS + 1)).toBe("late");
+    }
+  });
+});
+
 describe("订单有问题", () => {
   it("a problem is one of the kinds, about the order's own goods, with tidy words and up to three pictures", () => {
     expect(readIssue({ kind: "missing", items: ["rice", "rice"], words: "  少了一袋 \n\n\n\n 大米 ", photos: [A, B, A] }, order)).toEqual({ kind: "missing", items: ["rice"], words: "少了一袋\n\n大米", photos: [A, B] });
@@ -44,13 +65,13 @@ describe("订单有问题", () => {
     expect(listIn(null, 5)).toEqual([]);
   });
 
-  it("the shop's phones hear what went wrong with which order; the buyer's hear the answer", () => {
+  it("identifies the order without revealing the issue, reply or refund", () => {
     const book = { shop: { name: "大米团" }, offer: { id: "abcd2345", kind: "group", title: "本周大米团" } } as OfferBook;
     const one = { code: "ENZHWY", seq: 8 } as Order;
-    expect(issueMessage("zh", book, one, { kind: "missing", words: "少了一袋\n大米" })).toEqual({ t: "订单有问题 · 本周大米团", b: "第 8 单：少了东西 · 少了一袋 大米", u: "/tuan/my/t/abcd2345?issue=ENZHWY", g: "issue-ENZHWY" });
-    expect(issueMessage("en", book, one, { kind: "damaged", words: "" })).toMatchObject({ t: "A problem with an order · 本周大米团", b: "No. 8: Damaged or not fresh" });
-    expect(issueAnswerMessage("zh", book, one, { reply: "不好意思，退你一袋的钱", refund: 500, closed: false })).toEqual({ t: "商家回复了你反馈的问题", b: "不好意思，退你一袋的钱 · 退回 $5.00", u: "/tuan/o/ENZHWY", g: "order-ENZHWY" });
-    expect(issueAnswerMessage("en", book, one, { reply: "", refund: 500, closed: true })).toMatchObject({ t: "The shop answered about your order", b: "$5.00 back" });
-    expect(issueAnswerMessage("en", book, one, { reply: "", refund: null, closed: true })).toMatchObject({ t: "The shop says it's settled", b: "大米团 · 本周大米团" });
+    expect(issueMessage("zh", book, one, { kind: "missing", words: "少了一袋\n大米" })).toEqual({ t: "订单有问题", b: "#8", u: "/tuan/my/t/abcd2345?issue=ENZHWY", g: "issue-ENZHWY" });
+    expect(issueMessage("en", book, one, { kind: "damaged", words: "" })).toMatchObject({ t: "A problem with an order", b: "#8" });
+    expect(issueAnswerMessage("zh", book, one, { reply: "不好意思，退你一袋的钱", refund: 500, closed: false })).toEqual({ t: "商家回复了你反馈的问题", b: "#8", u: "/tuan/o/ENZHWY", g: "order-ENZHWY" });
+    expect(issueAnswerMessage("en", book, one, { reply: "", refund: 500, closed: true })).toMatchObject({ t: "The shop says it's settled", b: "#8" });
+    expect(issueAnswerMessage("en", book, one, { reply: "", refund: null, closed: true })).toMatchObject({ t: "The shop says it's settled", b: "#8" });
   });
 });

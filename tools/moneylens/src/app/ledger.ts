@@ -18,18 +18,21 @@
  * Nothing here reads a file or touches the network. The lines come from core/read.ts, already
  * cut down to what may be kept (card numbers to four digits, no name, no address).
  */
-import { aliasOrder, CATEGORIES, classify, type Alias, type Book, type Category, type Classified, type Rule } from "../core/classify";
+import { aliasOrder, CATEGORIES, classify, phraseOf, type Alias, type Book, type Category, type Classified, type Rule } from "../core/classify";
 import { looksLikeMove, pairMoves, type Pairing } from "../core/transfers";
 import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
+import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
 import type { Account, AccountKind, CsvLayout, ImportRecord, ParsedLine, ParsedStatement, Txn } from "../core/model";
+import { isMinor } from "../core/money";
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { reciprocal } from "./relationships";
 import { DICTIONARY } from "./dictionary";
 import { HINTS } from "./hints";
+import type { Changed } from "./transactions";
 
 /** The group of everything that is not a transaction: accounts, imports, rules, aliases, categories. */
 export const BOOK = "book";
@@ -49,7 +52,36 @@ const isCategory = (v: Value): boolean => (v.kind === "expense" || v.kind === "i
 
 const read = <T>(store: Store, kind: string, fits: (v: Value) => boolean): T[] => store.list(kind).filter(fits) as unknown as T[];
 
-export const accounts = (store: Store): Account[] => read<Account>(store, "account", isAccount);
+// A malformed optional field must not hide the account and all its lines, or enter a settings export.
+export const accounts = (store: Store): Account[] => read<Account>(store, "account", isAccount).map((account) => {
+  const { balance, excluded } = account;
+  const validBalance = balance === undefined || (isMinor(balance?.amount) && isCalendarDay(balance?.on));
+  const validExclusion = excluded === undefined || typeof excluded === "boolean";
+  if (validBalance && validExclusion) return account;
+  const checked = { ...account };
+  if (!validBalance) delete checked.balance;
+  if (!validExclusion) delete checked.excluded;
+  return checked;
+});
+
+function changeAccount(store: Store, id: string, fields: Partial<Pick<Account, "balance" | "excluded">>): Changed {
+  const account = store.get(id);
+  if (!account || store.kind(id) !== "account" || !isAccount(account)) return { ok: false, why: "unknown" };
+  if (account.closed) return { ok: false, why: "invalid" };
+  const result = store.change(id, fields);
+  return result.ok ? { ok: true } : { ok: false, why: result.why === "full" || result.why === "unknown" ? result.why : "invalid" };
+}
+
+export function setBalance(store: Store, id: string, amount: number, on: Day): Changed {
+  if (!isMinor(amount) || !isCalendarDay(on)) return { ok: false, why: "invalid" };
+  return changeAccount(store, id, { balance: { amount, on } });
+}
+
+export function setExcluded(store: Store, id: string, excluded: boolean): Changed {
+  if (typeof excluded !== "boolean") return { ok: false, why: "invalid" };
+  return changeAccount(store, id, { excluded: excluded || undefined });
+}
+
 export const imports = (store: Store): ImportRecord[] => read<ImportRecord>(store, "import", isImport);
 /** Transactions, of one account or of all. In no particular order. */
 export const storedTxns = (store: Store, account?: string): Txn[] => read<Txn>(store, "txn", isTxn).filter((t) => account === undefined || t.account === account);
@@ -62,6 +94,34 @@ export const txns = (store: Store, account?: string): Txn[] => storedTxns(store,
 export function madeAt(rule: Rule): number {
   const at = Date.parse(rule.made ?? "");
   return Number.isFinite(at) && at <= 8.64e15 - 86_400_000 ? at : -Infinity;
+}
+
+/**
+ * Accounts that look like one account kept more than once: open, of the same kind and currency, with the same last four
+ * digits, and never two different banks named among them. In each group the one to keep comes first: the one with the
+ * shortest name (a card made for a name already taken got a number after it), then the one imported into first, the
+ * name, the id. (Before a file's number alone was enough to find its account, every statement of one card became a
+ * card of its own: whose.ts.)
+ */
+export function sameAccounts(store: Store): Account[][] {
+  const first = new Map<string, string>();
+  for (const r of imports(store)) if (!first.has(r.account) || r.at < first.get(r.account)!) first.set(r.account, r.at);
+  const groups = new Map<string, Account[]>();
+  for (const a of accounts(store)) {
+    if (a.closed || typeof a.last4 !== "string" || a.last4 === "") continue;
+    const key = JSON.stringify([a.kind, a.currency, a.last4]);
+    groups.set(key, [...(groups.get(key) ?? []), a]);
+  }
+  const order = (a: Account, b: Account): number => {
+    const at = first.get(a.id) ?? "\uffff", bt = first.get(b.id) ?? "\uffff";
+    return a.name.length - b.name.length || (at < bt ? -1 : at > bt ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  };
+  const out: Account[][] = [];
+  for (const group of groups.values()) {
+    const banks = new Set(group.map((a) => phraseOf(typeof a.institution === "string" ? a.institution : "")).filter((bank) => bank !== ""));
+    if (group.length > 1 && banks.size <= 1) out.push([...group].sort(order));
+  }
+  return out.sort((a, b) => order(a[0]!, b[0]!));
 }
 
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
@@ -195,6 +255,17 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     const { balance: _balance, ...kept } = line;
     records.push({ kind: "txn", group: groupOf(account.id), value: without({ id: newId(), account: account.id, ...kept, importId, parser: statement.parser } satisfies Txn) });
   }
+  // CSVs give no statement period. Keep their posted span before removing duplicates, and
+  // the as-of day of a running balance so it can anchor the account.
+  let { from, to = statement.closingAsOf } = statement;
+  if (statement.parser === "csv") {
+    // Never date an undated closing by guessing which posted line it belongs to.
+    const needEnd = !to && statement.closing === undefined;
+    for (const { posted } of statement.lines) {
+      if (!statement.from && (!from || posted < from)) from = posted;
+      if (needEnd && (!to || posted > to)) to = posted;
+    }
+  }
   const record: ImportRecord = {
     id: importId,
     account: account.id,
@@ -203,8 +274,8 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     lines: taken.length,
     duplicates: shown.rows.length - taken.length,
     reconciliation: shown.reconciliation.status,
-    ...(statement.from ? { from: statement.from } : {}),
-    ...(statement.to ? { to: statement.to } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
     ...(statement.opening !== undefined ? { opening: statement.opening } : {}),
     ...(statement.closing !== undefined ? { closing: statement.closing } : {}),
   };

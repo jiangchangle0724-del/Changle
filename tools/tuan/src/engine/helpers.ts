@@ -1,10 +1,5 @@
-// 店员账号 (Steve's "继续", 2026-12-10). A shop's own people add helpers by the email of their changle.ca
-// account. A helper sees the shop's orders (with the buyers' names, numbers and addresses on them: the
-// one thing the shop's people are told plainly before adding one), confirms them, marks them paid and
-// handed over, weighs what's sold by weight and gives a parcel's tracking number. Nothing else: not
-// cancelling an order, answering a problem or giving money back, the goods, the group buys' times, the
-// shop's page, its customers, its coupons, its reviews and questions, or its numbers. Pure rules; the
-// server keeps the accounts (shop_members.role) and holds each request to them (src/server/worker.ts).
+import { tailOf } from "./phone";
+import type { Order, RuleKind } from "./types";
 
 /** An account's part in a shop: everything, or a helper's. */
 export type MemberRole = "full" | "helper";
@@ -12,14 +7,52 @@ export type MemberRole = "full" | "helper";
 /** Helpers a shop may have. */
 export const HELPERS_MAX = 10;
 
-/** What a helper may do to an order (an order's moves: src/api.ts OrderMove). */
-export const HELPER_MOVES: readonly string[] = ["confirm", "paid", "picked", "weigh", "track"];
-export const helperMay = (move: unknown): boolean => typeof move === "string" && HELPER_MOVES.includes(move);
+export const RIGHTS = ["handle", "cancel", "goods", "page", "customers", "talk", "numbers", "people"] as const;
+export type Right = (typeof RIGHTS)[number];
+export const CLERK: readonly Right[] = ["handle"];
+export const MANAGER: readonly Right[] = RIGHTS;
 
-/** A helper as the shop's own people see them: the account's email, and when it was added. */
+export const can = (rights: readonly Right[], right: Right): boolean => rights.includes(right);
+
+type Details = Pick<Order, "name" | "phone" | "wechat" | "address">;
+type VisibleDetails =
+  | Details
+  | { name?: never; wechat?: never; phone: string; address: string }
+  | { name?: never; wechat?: never; phone?: never; address?: never; tail: string };
+export type MerchantOrder = Omit<Order, keyof Details> & VisibleDetails;
+
+/** Mail also uses how=delivery. Only a known local area needs a driver. */
+export function orderDetails({ name, phone, wechat, address, how }: Details & Pick<Order, "how">, role: MemberRole, rights: readonly Right[], kind?: RuleKind): VisibleDetails {
+  if (role === "full" || can(rights, "customers")) return { name, phone, wechat, address };
+  return how === "delivery" && kind === "area" ? { phone, address } : { tail: tailOf(phone) };
+}
+
+export function merchantOrder(order: Order, role: MemberRole, rights: readonly Right[], kind?: RuleKind): MerchantOrder {
+  const { name, phone, wechat, address, ...rest } = order;
+  return { ...rest, ...orderDetails(order, role, rights, kind) };
+}
+
+/** Fill the string columns expected by the sheets and CSV with visible values only. */
+export function sheetOrder(order: MerchantOrder): Order {
+  if (order.name !== undefined) return order;
+  return { ...order, name: "", wechat: "", phone: order.phone ?? order.tail, address: order.address ?? "" };
+}
+
+/** Keep known rights once, in display order. An empty list gives read-only access to orders. */
+export function readRights(input: unknown): Right[] | null {
+  if (!Array.isArray(input) || !input.every((value) => typeof value === "string")) return null;
+  return RIGHTS.filter((right) => input.includes(right));
+}
+
+export function rightForMove(move: string): Right | null {
+  if (move === "cancel") return "cancel";
+  return ["confirm", "paid", "picked", "weigh", "track"].includes(move) ? "handle" : null;
+}
+
 export interface Helper {
   email: string;
   addedAt: number;
+  rights: readonly Right[];
 }
 
 export type HelperError =

@@ -2,8 +2,8 @@
 // computer, a rail down the side with all of them, and locking and signing out at its foot. One list, laid out by the
 // width (styles.css: `.nav`). Each place is the home or a screen laid over it (App.tsx, `LAID`; the demo's own list).
 import type { ComponentChildren } from "preact";
-import { t, type Key } from "../i18n";
-import { Shell, useLang } from "./common";
+import { setLang, t, type Key } from "../first-words";
+import { useLang } from "./common";
 
 export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "rules" | "overview" | "report" | "privacy" | "devices" | "more";
 
@@ -47,8 +47,22 @@ const ABOUT: Partial<Record<Place, Key>> = {
   privacy: "morePrivacy",
   devices: "moreDevices",
 };
+/** A phone has this row in More. The desktop rail already shows everything in More. */
+export function Language() {
+  const lang = useLang();
+  return (
+    <div class="language" role="group" aria-label={t("language")}>
+      <span>{t("language")}</span>
+      <div>
+        <button type="button" lang="zh-CN" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>{t("chinese")}</button>
+        <button type="button" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>{t("english")}</button>
+      </div>
+    </div>
+  );
+}
+
 /** On a phone, these are in the bar; the rest are behind "more", which a computer's rail does without. */
-const TABS = new Set<Place>(["home", "ledger", "import", "budgets", "more"]);
+export const TABS = new Set<Place>(["home", "ledger", "import", "budgets", "more"]);
 /** Every place an open vault has, in the rail's order. */
 export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "rules", "overview", "report", "privacy", "devices"];
 
@@ -57,7 +71,7 @@ export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", 
  * what it is for under its name and a sign that it leads on. That line is the button's description, kept out of its
  * name (hidden from the name's reading, pointed to as the description): its name stays the place's name alone.
  */
-function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place; go: (place: Place) => void; about?: boolean }) {
+export function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place; go: (place: Place) => void; about?: boolean }) {
   // (on a phone's bar, "more" stands for the places it opens: while one of them is open, it is the current one there)
   const current = at === place ? "page" : place === "more" && !TABS.has(at) ? "true" : undefined;
   const said = about ? ABOUT[place] : undefined;
@@ -84,7 +98,7 @@ function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place
  * `lock` and `signOut` (drawn by its caller, once for each place it is in): at the foot of a computer's rail (a phone
  * reaches them through "more").
  */
-export function Nav({ at, go, places = PLACES, signOut }: { at: Place; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren }) {
+export function Nav({ at, go, places = PLACES, signOut, feedback, owner, survey }: { at: Place; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; feedback?: () => void; owner?: () => void; survey?: () => void }) {
   useLang();
   const all = [...places, "more" as const];
   return (
@@ -96,39 +110,17 @@ export function Nav({ at, go, places = PLACES, signOut }: { at: Place; go: (plac
           </li>
         ))}
       </ul>
+      <div class="nav-foot nav-only-rail"><Language /></div>
+      {(feedback || owner) && <div class="nav-foot nav-only-rail">
+        {survey && <button type="button" class="link-btn" onClick={survey}>{t("surveyLink")}</button>}
+        {feedback && <button type="button" class="link-btn" onClick={feedback}>{t("feedbackTitle")}</button>}
+        {owner && <button type="button" class="link-btn" onClick={owner}>{t("ownerTitle")}</button>}
+      </div>}
       {signOut && (
         <div class="nav-foot nav-only-rail">
           {signOut?.()}
         </div>
       )}
     </nav>
-  );
-}
-
-/** A phone's "more": the places that are not in its bar, then locking, signing out and erasing. */
-export function More({ back, go, places = PLACES, signOut, erase }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; erase?: () => void }) {
-  useLang();
-  return (
-    <Shell back={back} heading="navMore">
-      <ul class="more-list">
-        {places
-          .filter((place) => !TABS.has(place))
-          .map((place) => (
-            <li key={place}>
-              <PlaceButton place={place} at="more" go={go} about />
-            </li>
-          ))}
-      </ul>
-      {signOut && (
-        <div class="more-ways">
-          {signOut?.()}
-        </div>
-      )}
-      {erase && (
-        <button type="button" class="link-btn" onClick={erase}>
-          {t("eraseLink")}
-        </button>
-      )}
-    </Shell>
   );
 }

@@ -2,31 +2,21 @@
 // good's page, GoodPage.tsx): its picture, its name and price, and its shop on home; the tile opens
 // the good's own page. A good with
 // options is one tile (tilesOf): its lowest price, "起" where they differ. On the shop's page it also
-// goes into the cart from its picture's corner, as on the goods' page: a paper +, then a pill of ink
+// goes into the cart from the button below the price, which becomes a stepper
 // with − and + (goods sold by weight, and goods with options: the + opens their details, where the
 // weight or the option is chosen).
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
+import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
-import { weighed } from "../../engine/types";
+import { priceUnit, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
-import { soldWords, t, unitName } from "../i18n";
-import { IconPlus, Price, qtyText, Stepper, useDrawn, Was } from "./common";
+import { packPrice, soldWords, t, unitName } from "../i18n";
+import { IconPlus, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { mealText } from "../../engine/meal";
 import { multiText } from "./Deals";
 import { SaleTag } from "./Sale";
-
-// The tile tapped: its picture is the one that grows into the good's page (a cross-document view
-// transition, styles.css: the good's page names its pictures the same). One tile at a time.
-let carried: HTMLElement | null = null;
-function carryPicture(pic: Element | null) {
-  if (carried) carried.style.viewTransitionName = "";
-  carried = pic instanceof HTMLElement ? pic : null;
-  if (!carried) return;
-  // (from a good's own page, its tiles of the shop's other goods: the page's own pictures stay put, one name at a time)
-  document.querySelector<HTMLElement>(".page-good .detail-media")?.style.setProperty("view-transition-name", "none");
-  carried.style.viewTransitionName = "good-pic";
-}
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
 export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
@@ -64,33 +54,44 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
+  const addUnit = onMore && !options && !weighed(good.unit) && good.unit !== "each" && good.least === MILLI ? t("addUnit", { unit: unitName(good.unit) }) : null;
   const canMore = Math.max(good.least, qty + good.step) <= good.most;
   const all = options ?? [good];
-  const low = Math.min(...all.map((one) => one.price));
+  const available = all.filter(one => one.left);
+  const left = available.length > 0;
+  // Sold-out tiles keep their own price. A starting price and its unit come from one available option.
+  const lowest = left ? available.reduce((a, b) => b.price < a.price ? b : a) : good;
+  const varies = available.some(one => one.price !== lowest.price);
+  const [before, after] = varies
+    ? (lowest.pack ? packPrice(lowest.unit, lowest.pack, true) :
+        t("priceFrom", { m: "\u0000", unit: weighed(lowest.unit) ? priceUnit(lowest.unit) : unitName(lowest.unit) })).split("\u0000")
+    : ["", lowest.pack ? packPrice(lowest.unit, lowest.pack) : priceSuffix(lowest.unit)];
   const photo = all.find((one) => one.photo)?.photo ?? null;
-  const left = all.some((one) => one.left);
   return (
     <li class="good-cell">
-      <a class={left ? "good" : "good good-out"} href={details} onClick={(event) => carryPicture(event.currentTarget.querySelector(".good-pic"))}>
+      <a class={left ? "good" : "good good-out"} href={details}>
         <span class="good-pic">
           {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
           {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
-          {left && <SaleTag sale={all.find((one) => one.price === low)?.sale ?? null} tile />}
+          {left && <SaleTag sale={lowest.sale} tile />}
         </span>
         <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
+        {/* 套餐: what's in it, on one line (src/engine/meal.ts) */}
+        {good.meal?.length ? (
+          <span class="good-meal">
+            <span class="meal-tag">{t("mealTag")}</span>
+            {mealText(good.meal)}
+          </span>
+        ) : null}
         <span class="good-price">
           {/* (where its options cost differently, its lowest: "$12.00 起 / 个", "From $12.00 / each", the price set out in its place) */}
-          {(([before, after]) => (
-            <>
-              {before}
-              <strong class="good-amount">
-                <Price cents={low} />
-              </strong>
-              <span class="good-unit">{after}</span>
-            </>
-          ))(all.some((one) => one.price !== low) ? t("priceFrom", { m: "\u0000", unit: unitName(good.unit) }).split("\u0000") : ["", ` / ${unitName(good.unit)}`])}
+          {before}
+          <strong class="good-amount">
+            <Price cents={lowest.price} />
+          </strong>
+          <span class="good-unit">{after}</span>
           {/* (its price before, where its options cost the same) */}
-          {all.every((one) => one.price === low) && <Was price={low} compareAt={good.compareAt} />}
+          {!varies && <Was price={lowest.price} compareAt={lowest.compareAt} />}
         </span>
         {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
         {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}
@@ -108,8 +109,8 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
             // (the number alone: the tile is narrow, and its price says what it's counted in)
             <Stepper text={qtyText(good.unit, qty)} lessLabel={t("less", { name: good.name })} moreLabel={t("more", { name: good.name })} onLess={onLess} onMore={() => onMore(null)} canMore={canMore} arrives={drawn.current} />
           ) : (
-            <button type="button" class="add" aria-label={t("add", { name: good.name })} onClick={(event) => onMore(event.currentTarget)}>
-              <IconPlus />
+            <button type="button" class="add" aria-label={addUnit ? `${addUnit} ${good.name}` : t("add", { name: good.name })} onClick={(event) => onMore(event.currentTarget)}>
+              {addUnit ?? <IconPlus />}
             </button>
           )}
         </div>

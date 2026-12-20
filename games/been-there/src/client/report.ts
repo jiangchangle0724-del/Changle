@@ -90,6 +90,16 @@ function send(kind: ReportKind, msg: string, stack: string, ms?: number) {
   fetch(url, { method: "POST", body: text, keepalive: true, headers: { "content-type": "text/plain" } }).catch(() => {});
 }
 
+/**
+ * How smoothly the 3D board ran on this device (ui/frames.ts): a line of rounded numbers, the counts
+ * behind it, the longest wait for a frame on a move. Told like a problem, and no more personal. Not
+ * from a browser a script drives: its frames say nothing about anybody's phone.
+ */
+export function reportFrames(msg: string, detail: string, worst: number) {
+  if (!reportable() || navigator.webdriver) return;
+  send("frames", msg, detail, worst > 0 ? worst : undefined);
+}
+
 /** Start listening. `ctx` says what the page is doing when a report goes. */
 export function installReports(ctx: () => ReportContext) {
   context = ctx;

@@ -9,12 +9,20 @@ import test from "node:test";
 
 const here = (path: string) => new URL(path, import.meta.url);
 const read = (path: string): string => readFileSync(here(path), "utf8");
-const styles = read("../web/app/styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
+const dictionaries = ["../web/app/first-words.ts", "../web/app/i18n.ts"].map((path) => ({ path, text: read(path) }));
+const sheets = ["styles.css", ...readdirSync(here("../web/app/styles")).map(name => `styles/${name}`)]
+  .map(name => read(`../web/app/${name}`).replace(/\/\*[\s\S]*?\*\//g, ""));
+const styles = sheets.join("\n");
 const siteTokens = here("../../../site/src/styles/tokens.css");
-const screens = ["../web/app/main.tsx", ...readdirSync(here("../web/app/ui")).map((name) => `../web/app/ui/${name}`)].map((path) => ({ path, text: read(path) }));
+const screens = ["../web/app/main.tsx", "../web/app/screenStyles.ts", ...readdirSync(here("../web/app/ui")).map((name) => `../web/app/ui/${name}`)].map((path) => ({ path, text: read(path) }));
 
-test("the tokens are the site's own, unchanged", { skip: !existsSync(siteTokens) && "the site isn't beside this tool" }, () => {
-  assert.equal(read("../web/app/tokens.css"), readFileSync(siteTokens, "utf8"), "copy site/src/styles/tokens.css over web/app/tokens.css");
+test("the site's tokens are unchanged, followed only by MoneyLens navigation tokens", { skip: !existsSync(siteTokens) && "the site isn't beside this tool" }, () => {
+  const [shared, motion, ...extra] = read("../web/app/tokens.css").split("\n/* MoneyLens navigation */\n");
+  assert.equal(shared, readFileSync(siteTokens, "utf8"));
+  assert.deepEqual(extra, []);
+  assert.deepEqual(motion?.trim().split("\n").map(line => line.trim().split(": ")[0]), [
+    ":root {", "--dur-push", "--ease-push", "--page-depth", "--page-dim", "--dur-tab", "--ease-settle", "--dur-press", "--press-scale", "}",
+  ]);
 });
 
 test("no color is written out: every one comes from a token", () => {
@@ -63,17 +71,18 @@ test("nothing but a field can be selected, pressing and holding brings up no men
 });
 
 test("with reduced motion, nothing slides or shrinks", () => {
-  const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(styles);
-  assert.ok(reduced, "the stylesheet ends with what changes under reduced motion");
-  const moving = [...styles.matchAll(/([^{}]+)\{[^{}]*\b(?:animation|transition):/g)].map((m) => m[1]!.trim().split(/\s*,\s*/)).flat();
-  assert.ok(moving.length >= 2);
-  for (const selector of moving) assert.ok(reduced[1]!.includes(`${selector} {`) || reduced[1]!.includes(`${selector},`), `${selector} still moves under reduced motion`);
+  for (const sheet of sheets) {
+    const moving = [...sheet.matchAll(/([^{}]+)\{[^{}]*\b(?:animation|transition):/g)].flatMap(m => m[1]!.trim().split(/\s*,\s*/));
+    if (!moving.length) continue;
+    const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(sheet);
+    assert.ok(reduced, "each moving sheet ends with its own reduced-motion overrides");
+    for (const selector of moving) assert.ok(reduced[1]!.includes(`${selector} {`) || reduced[1]!.includes(`${selector},`), `${selector} still moves under reduced motion`);
+  }
 });
 
 test("every word a person reads is there in both languages", () => {
-  const source = read("../web/app/i18n.ts");
-  const block = source.slice(source.indexOf("const STRINGS = {"), source.indexOf("} as const;"));
-  const lines = block.split("\n").filter((line) => /^\s+\w+: \{/.test(line));
+  const lines = dictionaries.flatMap(({ text }) => text.split("\n").filter((line) => /^  \w+: \{/.test(line)));
+  assert.equal(new Set(lines.map((line) => line.split(":")[0])).size, lines.length, "a word belongs in only one table");
   assert.ok(lines.length > 70);
   for (const line of lines) {
     assert.match(line, /zh: "(?:[^"\\]|\\.)+"/, line);
@@ -95,7 +104,7 @@ test("every word a person reads is there in both languages", () => {
 });
 
 test("what is said about the encryption is what may be said (VAULT-6)", () => {
-  const source = read("../web/app/i18n.ts");
+  const source = dictionaries.map(({ text }) => text).join("\n");
   assert.ok(source.includes("What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records."));
   assert.ok(source.includes("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。"));
   for (const not of [/stays on your devices/i, /cannot read/i, /钥匙只在你的设备上/, /读不了你存的账/, /读不了你存的交易/, /zero.knowledge/i, /impossible to access/i, /bank.level/i, /military.grade/i, /unhackable/i, /零知识/, /银行级/, /军用级/, /绝对安全/]) assert.ok(!not.test(source), `the app says ${not}`);
@@ -109,25 +118,29 @@ test("the screens write nothing into the page to run or to style: the page's pol
   }
   const page = read("../web/app/index.html");
   assert.ok(!/<style|\sstyle=|\son[a-z]+=/i.test(page));
-  assert.deepEqual([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0]), ['<script src="/assets/__JS__" defer>']);
-  assert.deepEqual([...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ["/assets/icon.svg", "/assets/__CSS__", "/assets/__JS__"]);
+  assert.deepEqual([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0]), ['<script type="module" src="/assets/__JS__" data-screens="__SCREENS__">']);
+  assert.deepEqual([...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ["/assets/icon.svg", "/manifest.webmanifest", "/assets/apple-touch-icon.png", "/assets/fonts/figtree.woff2", "/assets/__CSS__", "/assets/__JS__"]);
 });
 
 test("the fonts and the styles load from this origin and nowhere else", () => {
-  const css = [read("../web/app/fonts/fonts.css"), read("../web/app/tokens.css"), read("../web/app/styles.css")].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = [read("../web/app/fonts/fonts.css"), read("../web/app/tokens.css"), styles].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.deepEqual([...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/["']/g, "")).sort(), ["/assets/fonts/figtree.woff2", "/assets/fonts/unbounded.woff2"]);
   assert.ok(!/@import/.test(css));
+  const faces = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+  assert.equal(faces.length, 2);
+  for (const face of faces) assert.match(face, /font-display:\s*swap\b/);
   // the only addresses outside this origin that the screens know are the way back to the site's tools, and (the demo,
   // C20) the site's page about MoneyLens: links, which ask nothing until they are pressed
   const outside = screens.flatMap(({ text }) => text.match(/https?:\/\/[^"'`\s)]+/g) ?? []);
   assert.deepEqual([...new Set(outside)].sort(), ["https://changle.ca/tools", "https://changle.ca/tools/finance"]);
 });
 
-test("every place the app keeps something in the browser is one of the two it says it has", () => {
-  // the language, in localStorage; the cache, which holds sealed lines only (src/web/idbcache.ts, T-24). Nothing else.
-  const keeps = screens.concat([{ path: "../web/app/i18n.ts", text: read("../web/app/i18n.ts") }]).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
-  assert.deepEqual([...new Set(keeps)], ["i18n.ts: localStorage"]);
-  assert.deepEqual([...new Set(read("../web/app/i18n.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);
+test("browser storage holds only language, install preference, encrypted cache and the visit source", () => {
+  const keeps = screens.concat(dictionaries).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
+  assert.deepEqual([...new Set(keeps)].sort(), ["first-words.ts: localStorage", "install.ts: localStorage", "usage.ts: sessionStorage"]);
+  assert.deepEqual([...new Set(read("../web/app/ui/install.ts").match(/localStorage\.\w+\("[^"]+"/g))].sort(), ['localStorage.getItem("moneylens.install"', 'localStorage.setItem("moneylens.install"']);
+  assert.deepEqual([...new Set(read("../web/app/ui/usage.ts").match(/sessionStorage\.\w+\("[^\"]+"/g))].sort(), ['sessionStorage.getItem("moneylens.from"', 'sessionStorage.setItem("moneylens.from"']);
+  assert.deepEqual([...new Set(read("../web/app/first-words.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);
 });
 
 

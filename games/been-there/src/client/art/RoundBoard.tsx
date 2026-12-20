@@ -15,6 +15,7 @@ import { useSatMap } from "./SatMap";
 import { shapePath } from "./shapes";
 import { CODE_PATH, NEWS_PATH, OWNER_PATH, ZH_PATH } from "./boardType";
 import { turnStep } from "./turn";
+import { stage } from "../ui/stage3d";
 
 export interface SpaceMark {
   /** Owner's team colour and letter. */
@@ -676,6 +677,10 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  * away after.
  */
 export function pressSpace(svg: SVGSVGElement | null | undefined, at: number, last = false) {
+  if (stage.print && stage.print.svg === svg && BOARD[at]) {
+    stage.print.presses.push({ at, last, start: performance.now() });
+    return;
+  }
   const sp = svg?.querySelector<SVGGElement>(`.sp[data-at="${at}"]`);
   const layer = svg?.querySelector<SVGGElement>(".presses");
   if (!sp || !layer || typeof sp.animate !== "function" || !BOARD[at]) return;
@@ -992,6 +997,7 @@ export function RoundBoard({
     const g = ref.current;
     if (!g) return;
     g.setAttribute("transform", `rotate(${r.toFixed(2)})`);
+    if (stage.print && stage.print.svg === svgRef.current) stage.print.drawn = r;
     // (the world under the board turns with the table, and the life on it)
     if (satRef.current) satRef.current.style.transform = `rotate(${r.toFixed(2)}deg)`;
     if (lifeRef.current) lifeRef.current.style.transform = `rotate(${r.toFixed(2)}deg)`;
@@ -1000,6 +1006,10 @@ export function RoundBoard({
   const standRef = useRef(1);
   standRef.current = standOf(lean);
   const upright = (r: number, near?: { at: number; span: number }) => {
+    if (stage.print && stage.print.svg === svgRef.current) {
+      stage.print.near = near;
+      return;
+    }
     const back = `rotate(${(-r).toFixed(2)})`;
     const up = standTf(standRef.current);
     for (const u of ups.current) {
@@ -1162,6 +1172,18 @@ export function RoundBoard({
       moves.push({ seat: tk.seat, from, delta, el, fan: Number(el.dataset.fan ?? 0), ring: Number(el.dataset.ring ?? RT), start, per, pressed: 0, straight });
     }
     if (!moves.length) return;
+    // Publish the line while the dice are still in the air, so a traveler can step onto it.
+    // Only the first part of a walk followed by a flight goes round the ring.
+    const lines = moves.map(({ seat, from, delta, start, per, fan, ring, straight }) => {
+      if (straight) return;
+      const line = { from, delta, start, per, fan, ring };
+      stage.walks.set(seat, line);
+      return line;
+    });
+    const release = (i: number) => {
+      const { seat } = moves[i];
+      if (lines[i] && stage.walks.get(seat) === lines[i]) stage.walks.delete(seat);
+    };
     // A hop to each space: up and stretched a little in the air, its shadow staying on the board and
     // shrinking under it, and squashed onto its feet as it lands (on each space, and after the last).
     const parts = moves.map((m) => ({ token: m.el.querySelector<SVGGElement>(".token"), shadow: m.el.querySelector<SVGEllipseElement>(".token > ellipse") }));
@@ -1227,6 +1249,7 @@ export function RoundBoard({
         // again; a move's own walk presses every space (ui/Ride.tsx).
         const steps = Math.abs(m.delta);
         if (p >= 1 && !m.pressed) {
+          release(i);
           m.pressed = steps;
           if (now - (m.start + steps * m.per) < 300) pressSpace(svgRef.current, (((m.from + m.delta) % BOARD.length) + BOARD.length) % BOARD.length, true);
         }
@@ -1242,6 +1265,7 @@ export function RoundBoard({
       // a flat token, and as a 3D traveler reading where it stands from it)
       const up = standTf(standRef.current);
       moves.forEach((m, i) => {
+        release(i);
         delete m.el.dataset.walking;
         parts[i].token?.removeAttribute("transform");
         parts[i].shadow?.removeAttribute("transform");
@@ -1342,7 +1366,12 @@ export function RoundBoard({
 
   // (one lying face down, mortgaged, turns over face down: art.css)
   const handedOver = (at: number) => !reduced && hand.has(at);
+  // Keep Preact from also writing a new transform on every hidden label at the
+  // handoff after a ride. The turning group still follows the table for taps.
+  const labelTurn = useRef(rot.current);
+  if (!stage.print || stage.print.svg !== svgRef.current) labelTurn.current = rot.current;
   const r = rot.current;
+  const label = labelTurn.current;
   const stand = standOf(lean);
   const bySpace = new Map<number, TokenMark[]>();
   for (const t of tokens) bySpace.set(t.at, [...(bySpace.get(t.at) ?? []), t]);
@@ -1405,12 +1434,12 @@ export function RoundBoard({
               )}
               {group && <path d={band(at)} fill={group.color} />}
               {group && (
-                <Up x={bx} y={by} rot={r}>
+                <Up x={bx} y={by} rot={label}>
                   <path d={shapePath(group.shape, 10)} fill="var(--board-paper)" stroke="rgba(0,0,0,.35)" stroke-width="1.5" />
                 </Up>
               )}
               {city ? (
-                <Up x={lx} y={ly} rot={r}>
+                <Up x={lx} y={ly} rot={label}>
                   {lang === "zh" ? (
                     <path class="code zh" d={ZH_PATH[city.id]} aria-hidden="true" />
                   ) : (
@@ -1418,11 +1447,11 @@ export function RoundBoard({
                   )}
                 </Up>
               ) : corner ? (
-                <Up x={lx} y={ly} rot={r}>
+                <Up x={lx} y={ly} rot={label}>
                   <SpaceGlyph name={CORNER[sp.k]} x={-22} y={-22} size={44} color="var(--corner-ink)" width={3} />
                 </Up>
               ) : (
-                <Up x={lx} y={ly} rot={r}>
+                <Up x={lx} y={ly} rot={label}>
                   <SpaceGlyph name={glyphName(at)} x={-17} y={-17} size={34} color="var(--board-ink-2)" width={2.6} />
                 </Up>
               )}
@@ -1431,7 +1460,7 @@ export function RoundBoard({
                   at={at}
                   n={mark?.houses ?? 0}
                   from={reduced ? (mark?.houses ?? 0) : (built.get(at)?.from ?? 0)}
-                  rot={r}
+                  rot={label}
                   stand={stand}
                   gone={reduced ? undefined : gone.get(at)}
                 />
@@ -1469,7 +1498,7 @@ export function RoundBoard({
                 </Up>
               )}
               {mark?.owner && (
-                <Up x={mx} y={my} rot={r}>
+                <Up x={mx} y={my} rot={label}>
                   {/* A city just bought: the owner's mark comes down like a stamp, and the ink spreads. */}
                   {/* (a chip on the board: its shadow under it) */}
                   <ellipse class={owned.has(at) ? "om-shadow" : "om-shadow fresh"} rx="18" ry="17" cy="3.5" />

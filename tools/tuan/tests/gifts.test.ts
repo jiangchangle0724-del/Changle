@@ -40,8 +40,8 @@ describe("商家发券", () => {
 
   it("tells a phone what it was sent, in its language, and opens 我的", () => {
     const gift = { id: "0123456789abcdef", off: 500, min: 3000, until: giftUntil(NOW, 14), note: "谢谢支持！", name: "大米团" };
-    expect(giftMessage("zh", gift)).toEqual({ t: "大米团 送你一张券", b: "减 $5.00 · 满 $30.00 可用 · 有效期至 12月18日 · 谢谢支持！", u: "/tuan/me", g: "gift-0123456789abcdef" });
-    expect(giftMessage("en", { ...gift, min: 0, note: "" })).toEqual({ t: "大米团 sent you a coupon", b: "$5.00 off · good through Dec 18", u: "/tuan/me", g: "gift-0123456789abcdef" });
+    expect(giftMessage("zh", gift)).toEqual({ t: "收到一张优惠券", b: "", u: "/tuan/me", g: "gift-0123456789abcdef" });
+    expect(giftMessage("en", { ...gift, min: 0, note: "" })).toEqual({ t: "You received a coupon", b: "", u: "/tuan/me", g: "gift-0123456789abcdef" });
   });
 });
 
@@ -60,9 +60,9 @@ describe("邀请有礼 (src/engine/invite.ts)", () => {
     expect(isInviteBatch("0123abcd")).toBe(false);
   });
 
-  it("its coupon's push says why, in the phone's language", () => {
+  it("announces an invitation coupon without disclosing the referral", () => {
     const gift = { id: "0123456789abcdef", off: 500, min: 0, until: NOW + 7 * 86_400_000, note: "", name: "大米团", invite: true };
-    expect(giftMessage("zh", gift).b).toMatch(/^减 \$5\.00 · 有效期至 \d{1,2}月\d{1,2}日 · 谢谢你邀请朋友来下单$/);
-    expect(giftMessage("en", gift).b).toMatch(/^\$5\.00 off · good through [A-Z][a-z]{2} \d{1,2} · Thanks for bringing a friend$/);
+    expect(giftMessage("zh", gift)).toMatchObject({ t: "收到一张优惠券", b: "" });
+    expect(giftMessage("en", gift)).toMatchObject({ t: "You received a coupon", b: "" });
   });
 });

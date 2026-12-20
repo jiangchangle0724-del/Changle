@@ -30,7 +30,8 @@ export function fillDemo(store: Store, today: Day): void {
   type Line = Txn & { pairKind?: "transfer" | "card-payment" };
   const line = (account: string, posted: Day, amount: number, description: string, extra: Partial<Line> = {}): Line =>
     ({ id: id(), account, posted, amount, description, ...extra });
-  const balances = new Map([[chequing, 650000], [credit, -45000], [savings, 1200000]]);
+  // Even after six months of payments, the sample card still has money owing.
+  const balances = new Map([[chequing, 650000], [credit, -345000], [savings, 1200000]]);
   const statement = (account: string, from: Day, to: Day, lines: Line[], duplicate = false): void => {
     const importId = id();
     const opening = balances.get(account)!;
@@ -62,11 +63,30 @@ export function fillDemo(store: Store, today: Day): void {
     add(card, credit, 1, -1299, "绒云 Rufflecloud", {});
     add(card, credit, 1, -699, "铃蕨音乐 · Bellfern music", { category: "subscriptions" });
     if (offset === 0) add(card, credit, 1, -7200, "苔盒年费 · Mossparcel annual", { category: "subscriptions" });
-    add(card, credit, 3, -8640 - offset * 317, "芽灯 Sproutlamp", {});
-    add(card, credit, 8, -3650 - offset * 117, "绒勺小馆 · Velvetspoon meal", { category: "dining" });
-    add(card, credit, 18, -6420 + offset * 213, "芽灯 Sproutlamp", {});
+    // A few smaller grocery trips in the last complete month give the review enough
+    // activity to compare. Keep the same total and the same statement balance.
+    let groceries = 8640 + offset * 317;
+    if (offset === -1) {
+      for (const [n, cents] of [[3, 275], [4, 340], [5, 465], [6, 590], [7, 720], [7, 850], [8, 975], [9, 1150], [10, 1420]] as const) {
+        groceries -= cents;
+        add(card, credit, n, -cents, "芽灯 Sproutlamp");
+      }
+    }
+    // Shopping and dinner are irregular, unlike the subscriptions above.
+    const [shop, meal, restock] = [[4, 13, 21], [12, 6, 15], [5, 17, 25], [9, 4, 17], [3, 8, 18], [3, 8, 18]][offset + 5]!;
+    add(card, credit, shop!, -groceries, "芽灯 Sproutlamp");
+    add(card, credit, meal!, -3650 - offset * 117, "绒勺小馆 · Velvetspoon meal", { category: "dining" });
+    add(card, credit, restock!, -6420 + offset * 213, "芽灯 Sproutlamp");
     // The split is on day one of the current month, so even a demo opened on the first has one to inspect.
-    if (offset === 0) add(card, credit, 1, -5000, "风袋杂货 · Windpouch basket", { splits: [{ category: "groceries", amount: -3200 }, { category: "shopping", amount: -1800 }], note: "分开记下食物和家用品 · Food and household items kept apart" });
+    if (offset === 0) {
+      // Market stalls and one mixed basket: even on day one the demo has 20 non-move lines.
+      let food = 3200;
+      for (const [stall, cents] of [["面包 · Hearthbun", 425], ["梨 · Pearbell", 360], ["鸡蛋 · Nestglow", 525], ["香草 · Mintwish", 130], ["蔬菜 · Greenloom", 395], ["蜂蜜 · Goldenjar", 415], ["豆腐 · Beanlane", 250]] as const) {
+        food -= cents;
+        add(card, credit, 1, -cents, stall, { category: "groceries" });
+      }
+      add(card, credit, 1, -food - 1800, "风袋杂货 · Windpouch basket", { splits: [{ category: "groceries", amount: -food }, { category: "shopping", amount: -1800 }], note: "分开记下食物和家用品 · Food and household items kept apart" });
+    }
     add(card, credit, 12, 1800, "绒勺退款 · Velvetspoon refund", { category: "dining" });
     for (const [other, into, amount, pairKind, description] of [
       [credit, card, 60000, "card-payment", "演示还卡 · Demo card payment"],

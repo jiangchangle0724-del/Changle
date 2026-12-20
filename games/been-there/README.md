@@ -142,6 +142,12 @@ Nothing personal: no names, team names, room codes, addresses or the phone's id,
 as its family and version ("iOS 18 Safari 18"). Each report is also a line in the Worker's logs
 (Cloudflare dashboard, been-there, Logs).
 
+With the 3D board on, a page also says how smoothly it ran (`src/client/ui/frames.ts`, kind
+`frames`): the screen's pace, how long frames took to come on a move and otherwise, the script's
+share. One entry for each such line (its numbers are rounded, so phones that run alike share one),
+at most 40, with the counts behind the latest. That is how a phone nobody here can measure gets
+measured: play a game on it, then `npm run reports`.
+
 ```sh
 npm run reports      # what changle.ca's pages have reported, newest first (GET /trip/api/reports)
 ```

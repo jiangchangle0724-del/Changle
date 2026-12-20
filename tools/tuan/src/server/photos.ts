@@ -96,3 +96,20 @@ export async function servePhoto(req: Request, env: Env, ctx: ExecutionContext |
   else await kept;
   return res;
 }
+
+export const issuePhotoKey = (id: string, small: boolean): string => `issue/${id}${small ? "/s" : ""}`;
+
+/** Called only after checking the order and its submitted problem. Bypass the public cache even for legacy pictures. */
+export async function serveIssuePhoto(env: Env, id: string, small: boolean, legacy: boolean): Promise<Response> {
+  const key = legacy ? photoKey : issuePhotoKey;
+  const found = await env.PHOTOS.getWithMetadata<{ type?: string }>(key(id, small), "arrayBuffer");
+  return new Response(found.value, {
+    status: found.value ? 200 : 404,
+    headers: {
+      "cache-control": "private, no-store",
+      "content-type": found.metadata?.type === "image/webp" ? "image/webp" : "image/jpeg",
+      "x-content-type-options": "nosniff",
+      "cross-origin-resource-policy": "same-origin",
+    },
+  });
+}

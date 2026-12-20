@@ -356,6 +356,7 @@
   }
   /* 矮的屏幕：怎么拿手机（手柄上也会说）和空座位的「扫码加入」不写，开始键不用往下滚 */
   body.short #lobbyLine { margin: 0; font-size: 13px; }
+  :is(body.phone, body.short) #tierHint { display: none; }
   body.short .howto, body.short .seat.empty .sub { display: none; }
   :is(body.phone, body.short) .count { font-size: 96px; }
   :is(body.phone, body.short) .count small { font-size: 18px; }
@@ -427,6 +428,7 @@
         <div class="pick" id="modeRow"><span class="lab" data-en="Mode">玩法</span><div class="modes" id="modes" role="radiogroup" aria-label="玩法" data-en-label="Mode"></div><div class="modes sub" id="teams" role="radiogroup" aria-label="怎么分" data-en-label="Teams" hidden></div></div>
         <div class="pick" id="tierRow"><span class="lab" data-en="Difficulty">难度</span><div class="modes" id="tiers" role="radiogroup" aria-label="难度" data-en-label="Difficulty"></div></div>
       </div>
+      <p class="level teach" id="tierHint" data-en="Medium includes former Hard levels. Hard has 2.0 levels for your player count.">中等包含原来的困难关。困难是 2.0 新关，按人数挑选。</p>
       <div class="level">
         <button class="btn quiet" id="levelPrev" type="button" aria-label="上一关" data-en-label="Previous level">‹</button>
         <span class="name" id="levelName"></span>

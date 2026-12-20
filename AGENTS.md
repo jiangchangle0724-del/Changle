@@ -25,9 +25,9 @@ Steve pays for several other AIs so each chat can hand work off and spend fewer 
 `AGENTS.md` by themselves. Hand off big, well-bounded chunks; a small edit is cheaper done directly,
 since writing the task and checking the answer cost tokens too.
 
-Which first (Steve, 2026-12-12): Codex and DeepSeek work again; use them, WorkBuddy and 豆包 as much
-as the job allows. Antigravity only when nothing else can do it. Ask Steve before bringing in an AI
-that isn't listed here.
+Which first (Steve, 2026-12-12; 2026-12-13): Codex first. DeepSeek not for now (its balance ran out
+and Steve isn't topping it up: "暂时不用deepseek了"); WorkBuddy and 豆包 as much as the job allows.
+Antigravity only when nothing else can do it. Ask Steve before bringing in an AI that isn't listed here.
 
 * **Codex** (ChatGPT): code work with clear edges: a bug, tests, a small feature, a refactor. Write a
   card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,
@@ -80,6 +80,17 @@ whose user agent says HeadlessChrome or Playwright. A script's browser that open
 anywhere else (Codex's cloud, GitHub, a phone-shaped Playwright page) blocks
 `static.cloudflareinsights.com` and `/cdn-cgi/rum` itself, for example
 `page.route("**/{cdn-cgi/rum,beacon.min.js}*", r => r.abort())`.
+
+## Counting what people do
+
+Our own counter (grow-C1, live 2026-12-19) keeps daily totals and nothing about any person; Steve
+reads them in the back office (数据). In the main site call `track(e, i, m)` from
+`site/src/lib/track.ts`: `e` is start, again, join, share or pay, `i` the game id (or what
+`docs/codex-tasks/design/grow-C1-events.md` lists), `m` one, net, tv or `-`. Visits and where they
+came from count by themselves. A standalone app on changle.ca sends
+`POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no credentials (the card has
+the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr, poster, venue,
+friend). Never send a name, an id, an email or anything else about a person.
 
 ## Design
 

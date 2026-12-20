@@ -20,7 +20,22 @@ const CHANNEL = process.env.PW_CHROME ? { channel: "chrome" } : {};
 export const ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), "-video_track_timescale", "15360"];
 const CAP_H = SY - 14;
 
-export const SESSION = { owner: "demo-session-owner-0000000", amei: "demo-session-amei-00000000" }; // (rooms/worker.ts)
+export const SESSION = { owner: "demo-session-owner-0000000", amei: "demo-session-amei-00000000", ameiEn: "demo-session-amei-en-00000" }; // (rooms/worker.ts)
+
+/** The videos' language: `npm run demo -- en` films the app in English, with English captions. */
+export const LANG = process.argv.includes("en") ? "en" : "zh";
+
+/** The app's own words (src/client/i18n.ts and i18n-my.ts), in the videos' language: what the phones show and the film taps. */
+const WORDS = new Map();
+for (const file of ["../src/client/i18n.ts", "../src/client/i18n-my.ts"]) {
+  const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
+  for (const [, key, zh, en] of text.matchAll(/^\s+(\w+): \{ zh: "((?:[^"\\]|\\.)*)", en: "((?:[^"\\]|\\.)*)" \}/gm)) WORDS.set(key, { zh: JSON.parse(`"${zh}"`), en: JSON.parse(`"${en}"`) });
+}
+export function say(key, vars = {}) {
+  const words = WORDS.get(key);
+  if (!words) throw new Error(`no words for ${key}`);
+  return words[LANG].replace(/\{(\w+)\}/g, (all, name) => (name in vars ? String(vars[name]) : all));
+}
 
 // ---------- the API, as a phone or the owner would call it ----------
 export async function api(method, path, body, session) {
@@ -54,11 +69,13 @@ body { font-family: "Figtree", "Noto Sans CJK SC", sans-serif; color: #0e0c22; -
 .cap-row { display: flex; align-items: center; gap: 22px; }
 .num { width: 76px; height: 76px; border-radius: 50%; background: #0e0c22; color: #ffcf6b; display: grid; place-items: center; font-family: "Unbounded"; font-weight: 700; font-size: 40px; flex-shrink: 0; }
 .title { font-size: 64px; font-weight: 900; letter-spacing: 1px; line-height: 1.15; }
+.title-en { font-size: 56px; font-weight: 800; letter-spacing: 0; max-width: 900px; }
 .sub { font-size: 30px; font-weight: 600; color: rgba(14, 12, 34, 0.66); letter-spacing: 0.2px; }
 .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 90px; }
 .brand { font-family: "Unbounded"; font-weight: 700; font-size: 34px; letter-spacing: 1px; display: flex; align-items: center; gap: 16px; }
 .mark { width: 64px; height: 64px; border-radius: 18px; background: #0e0c22; color: #ffcf6b; display: grid; place-items: center; font-family: "Noto Sans CJK SC"; font-weight: 900; font-size: 34px; }
 .big { font-size: 150px; font-weight: 900; line-height: 1.08; margin-top: 64px; letter-spacing: 4px; }
+.big-en { font-size: 104px; font-weight: 800; line-height: 1.04; margin-top: 64px; letter-spacing: -1px; }
 .lead { font-size: 50px; font-weight: 700; margin-top: 40px; line-height: 1.4; }
 .en { font-size: 34px; font-weight: 600; color: rgba(14, 12, 34, 0.62); margin-top: 18px; }
 .pill { margin-top: 80px; padding: 22px 46px; border-radius: 999px; background: #0e0c22; color: #fff; font-family: "Unbounded"; font-weight: 600; font-size: 42px; letter-spacing: 1px; }
@@ -84,8 +101,15 @@ export async function closePainter() {
 
 export const bgLayer = () => paint(`<div class="bg">${dots}<div class="phone"></div><div class="screen"></div></div>`, `${OUT}/bg.png`);
 export const maskLayer = () => paint(`<div style="position:absolute;inset:0;background:#000"></div><div style="position:absolute;left:0;top:0;width:${SW}px;height:${SH}px;border-radius:48px;background:#fff"></div>`, `${OUT}/mask.png`, { width: SW, height: SH });
+/** A scene's caption: in Chinese, its words large and the English under them; in English, the English alone. */
 export const captionLayer = (name, { n, zh, en }) =>
-  paint(`<div class="cap"><div class="cap-row">${n ? `<span class="num">${n}</span>` : ""}<span class="title zh">${zh}</span></div><div class="sub">${en}</div></div>`, `${OUT}/cap-${name}.png`, { height: CAP_H, transparent: true });
+  paint(
+    LANG === "zh"
+      ? `<div class="cap"><div class="cap-row">${n ? `<span class="num">${n}</span>` : ""}<span class="title zh">${zh}</span></div><div class="sub">${en}</div></div>`
+      : `<div class="cap"><div class="cap-row">${n ? `<span class="num">${n}</span>` : ""}<span class="title title-en">${en}</span></div></div>`,
+    `${OUT}/cap-${name}.png`,
+    { height: CAP_H, transparent: true },
+  );
 export const cardLayer = (name, inner) => paint(`<div class="bg">${dots}<div class="card">${inner}</div></div>`, `${OUT}/card-${name}.png`);
 export const brandHtml = `<div class="brand"><span class="mark">好</span><span><span class="zh" style="font-weight:900">温村好物</span> Van Finds</span></div>`;
 
@@ -220,13 +244,16 @@ export class Film {
   }
   async launch() {
     // (a Chinese phone: dates and times in fields read the Chinese way)
-    this.browser = await chromium.launch({ ...CHANNEL, env: { ...process.env, LANG: "zh_CN.UTF-8", LANGUAGE: "zh_CN:zh", LC_ALL: "zh_CN.UTF-8" }, args: ["--autoplay-policy=no-user-gesture-required", "--hide-scrollbars", "--lang=zh-CN", `--host-resolver-rules=MAP changle.ca 127.0.0.1:${PORT}`] });
+    const locale = LANG === "zh" ? ["zh_CN", "zh-CN"] : ["en_CA", "en-CA"];
+    this.browser = await chromium.launch({ ...CHANNEL, env: { ...process.env, LANG: `${locale[0]}.UTF-8`, LANGUAGE: `${locale[0]}:${LANG}`, LC_ALL: `${locale[0]}.UTF-8` }, args: ["--autoplay-policy=no-user-gesture-required", "--hide-scrollbars", `--lang=${locale[1]}`, `--host-resolver-rules=MAP changle.ca 127.0.0.1:${PORT}`] });
   }
   /** A phone: signed in as `session` (or not), its clock ours, already at `url`. */
   async phone(url, { session, human = true, before } = {}) {
-    const context = await this.browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true, locale: "zh-CN", timezoneId: "America/Vancouver", serviceWorkers: "block",
+    const context = await this.browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true, locale: LANG === "zh" ? "zh-CN" : "en-CA", timezoneId: "America/Vancouver", serviceWorkers: "block",
       userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
     if (session) await context.addInitScript((token) => localStorage.setItem("changle.session", token), session);
+    // (the app in the videos' language, whatever the phone would pick)
+    await context.addInitScript((lang) => localStorage.setItem("tuan.lang", lang), LANG);
     // (a script's browser cheers nothing: this one says it's no script's)
     if (human) await context.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
     if (before) await context.addInitScript(before);

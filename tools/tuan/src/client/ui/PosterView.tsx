@@ -6,6 +6,15 @@ import { Sheet, useLang } from "./common";
 
 export function PosterView({ name, draw, onClose }: { name: string; draw: () => Promise<Blob>; onClose: () => void }) {
   useLang();
+  return (
+    <Sheet title={t("posterTitle")} onClose={onClose}>
+      <PosterPicture name={name} draw={draw} />
+    </Sheet>
+  );
+}
+
+export function PosterPicture({ name, draw }: { name: string; draw: () => Promise<Blob> }) {
+  useLang();
   const [made, setMade] = useState<{ url: string; file: File } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -31,30 +40,24 @@ export function PosterView({ name, draw, onClose }: { name: string; draw: () => 
     };
   }, []);
   const sendable = made !== null && typeof navigator.canShare === "function" && navigator.canShare({ files: [made.file] });
+  if (failed) return <p class="problem">{t("posterFailed")}</p>;
+  if (!made) return <p class="loading">{t("posterBusy")}</p>;
   return (
-    <Sheet title={t("posterTitle")} onClose={onClose}>
-      {failed ? (
-        <p class="problem">{t("posterFailed")}</p>
-      ) : !made ? (
-        <p class="loading">{t("posterBusy")}</p>
-      ) : (
-        <>
-          <img class="poster-img" src={made.url} alt={name} width={1080} height={1440} />
-          <p class="hint">{t("posterHold")}</p>
-          {!inWeChat() && (
-            <div class="row">
-              <a class="btn btn-primary btn-sm" href={made.url} download={made.file.name}>
-                {t("posterSave")}
-              </a>
-              {sendable && (
-                <button type="button" class="btn btn-quiet btn-sm" onClick={() => void navigator.share({ files: [made.file], title: name }).catch(() => undefined)}>
-                  {t("posterShare")}
-                </button>
-              )}
-            </div>
+    <>
+      <img class="poster-img" src={made.url} alt={name} width={1080} height={1440} />
+      <p class="hint">{t("posterHold")}</p>
+      {!inWeChat() && (
+        <div class="row">
+          <a class="btn btn-primary btn-sm" href={made.url} download={made.file.name}>
+            {t("posterSave")}
+          </a>
+          {sendable && (
+            <button type="button" class="btn btn-quiet btn-sm" onClick={() => void navigator.share({ files: [made.file], title: name }).catch(() => undefined)}>
+              {t("posterShare")}
+            </button>
           )}
-        </>
+        </div>
       )}
-    </Sheet>
+    </>
   );
 }

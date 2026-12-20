@@ -13,6 +13,7 @@
 import { Check, ClipboardCopy, Download, Share } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
+import { track } from "../lib/track";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
@@ -82,8 +83,17 @@ export function PictureSheet({ open, onClose, ledger, plan, lang }: { open: bool
   const shareable = !!made && !unshared && canShareFile(made.file);
   const weChat = inWeChat();
   // closed without sending: nothing to say; refused, and the picture is to be held (or saved) instead
-  const share = async () => made && (await shareFile(made.file)) === "refused" && setUnshared(true);
-  const save = () => made && saveFile(made.file);
+  const share = async () => {
+    if (!made) return;
+    const result = await shareFile(made.file);
+    if (result === "sent") track("share", "split");
+    if (result === "refused") setUnshared(true);
+  };
+  const save = () => {
+    if (!made) return;
+    saveFile(made.file);
+    track("share", "split");
+  };
   const hint = !made ? null : shareable ? "pictureHoldToo" : weChat || unshared ? "pictureHold" : byFinger() ? "pictureHoldToo" : null;
 
   return (
@@ -111,6 +121,7 @@ export function PictureSheet({ open, onClose, ledger, plan, lang }: { open: bool
             icon={copied === "done" ? Check : ClipboardCopy}
             onClick={async () => {
               const done = await copyText(planText(ledger, plan, lang));
+              if (done) track("share", "split");
               setCopied(done ? "done" : "failed");
             }}
           >

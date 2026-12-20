@@ -1,7 +1,7 @@
 /**
  * Erase an open vault immediately.
  */
-import { troubleOf, type Trouble } from "./devices";
+import { troubleOf, type Trouble } from "./trouble";
 import type { Ask } from "./door";
 
 /**

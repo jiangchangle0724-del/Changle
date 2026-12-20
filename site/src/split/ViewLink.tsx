@@ -9,6 +9,7 @@
 import { Check, Copy, Eye, FileQuestion, RotateCw, Share2, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
+import { track } from "../lib/track";
 import { go } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
@@ -82,11 +83,17 @@ export function ViewLinkSheet({ open, onClose, ledger, ledgerKey, made, changing
     return () => window.clearTimeout(timer);
   }, [copied]);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const copy = async () => link && setCopied((await copyText(viewText(ledger.name, link, lang))) ? "done" : "failed");
+  const copy = async () => {
+    if (!link) return;
+    const done = await copyText(viewText(ledger.name, link, lang));
+    if (done) track("share", "split");
+    setCopied(done ? "done" : "failed");
+  };
   const share = async () => {
     if (!link) return;
     try {
       await navigator.share({ title: ledger.name, text: say(lang, "viewLine", { name: ledger.name }), url: link });
+      track("share", "split");
     } catch {
       // the share sheet was closed
     }

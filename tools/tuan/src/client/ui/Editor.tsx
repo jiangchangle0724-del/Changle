@@ -9,26 +9,51 @@
 // part an order names can change, but it can't go.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { MyOfferDoc } from "../../api";
+import { areas } from "../../engine/areas";
+import { replayFields, replayParts } from "../../engine/edit";
+import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
+import { replaceAddress } from "../nav";
+import { pushStep } from "../step";
 import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
-import { amountText, MILLI, QTY_MAX } from "../../engine/money";
+import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
+import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine } from "../../engine/meal";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
-import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
-import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
+import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
+import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
-import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
+import { shopLink } from "./ShopPoster";
+import { CopyButton, IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
-import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+
+// Like checkout, remember only a digest and a random key across remounts.
+// No customer numbers or imported documents go into the retry record.
+export async function submitOnce<T extends object, R>(slot: string, data: T, send: (body: T & { key: string }) => Promise<R>): Promise<R> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(data)));
+  const fingerprint = btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const pending = savedDraft<{ fingerprint: string; key: string }>(slot);
+  const key = pending?.fingerprint === fingerprint && /^[A-Za-z0-9_-]{24}$/.test(pending.key) ? pending.key : newKey();
+  saveDraft(slot, { fingerprint, key });
+  const answer = await send({ ...data, key });
+  if (savedDraft<{ key: string }>(slot)?.key === key) dropDraft(slot);
+  return answer;
+}
+
+export function startOnce(slug: string, doc: object) {
+  return submitOnce(slug + ".offer", doc, (body) => startOffer(slug, body));
+}
 
 interface ItemDraft {
   id?: string;
+  /** Local identity until the item has a server id. Never sent in the offer. */
+  aiKey?: string;
   /** an order names it: it can't go, and how it's sold can't change */
   used?: boolean;
   sold?: number;
@@ -36,6 +61,7 @@ interface ItemDraft {
   name: string;
   /** one of the good's options ("45cm"), or "": goods of one name with options are one good with a choice for buyers */
   variant?: string;
+  pack?: string;
   detail: string;
   /** a picture sent from this phone (src/client/ui/photos.ts), by its name */
   photo?: string | null;
@@ -55,8 +81,11 @@ interface ItemDraft {
   perBuyer: number | null;
   case: number | null;
   allergens: string;
+  /** 套餐 (src/engine/meal.ts): what's in it; none or empty for a plain good */
+  meal?: MealLine[];
 }
 interface PointDraft {
+  area?: string;
   id?: string;
   used?: boolean;
   name: string;
@@ -89,6 +118,14 @@ interface Draft {
   /** 预约时间 (src/engine/slots.ts): whether buyers book a time; the plan stays while it's off, for turning it on again */
   slotsOn?: boolean;
   slotPlan?: SlotPlan;
+}
+
+function changeName(field: string): string {
+  if (field === "title") return t("editTitle");
+  if (field === "note") return t("editNote");
+  if (field === "items.price" || field === "items.sale" || field === "items.compareAt") return t("editPrice");
+  if (field === "items.stock") return t("editInventory");
+  return t(/^(items|points|rules)/.test(field) ? "editParts" : "editSettings");
 }
 
 const DAY = 86_400_000;
@@ -134,6 +171,8 @@ export function cents(text: string): number | null {
   return value <= MONEY_MAX ? value : null;
 }
 export const centsText = (value: number): string => (value % 100 === 0 ? String(value / 100) : (value / 100).toFixed(2));
+const WEIGHT_LABEL: Record<WeightUnit, Key> = { lb: "unitLb", kg: "unitKg", g: "unitG", oz: "unitOz" };
+
 /** "2", "1.5": thousandths of the unit. Null when it isn't an amount. */
 function amount(text: string): number | null {
   const m = /^(\d{1,6})(?:\.(\d{1,3}))?$/.exec(text.trim().replace(",", "."));
@@ -277,11 +316,16 @@ function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onCha
  * reached goes; how much there is can't go under what's ordered.
  */
 function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (items: ItemDraft[]) => void; onClose: () => void }) {
-  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: item.stock === null ? "" : amountText(item.stock) })));
+  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: item.stock === null ? "" : quantity(item.unit, item.stock) })));
   const [tried, setTried] = useState(false);
   const rows = items.map((item, at) => {
     const price = cents(typed[at].price);
-    const stock = typed[at].stock.trim() ? amount(typed[at].stock) : null;
+    const { unit } = item;
+    const value = amount(typed[at].stock);
+    // Reject fractions finer than the stored unit before weightOf can round them.
+    const stock = value === null || !weighed(unit) ? value
+      : (value * WEIGHTS[unit].scale) % MILLI === 0 ? weightOf(unit, value / MILLI) : null;
+    const per = weighed(unit) ? priceUnit(unit).replace(unit, unitName(unit)) : unitName(unit);
     const sold = item.sold ?? 0;
     const problem =
       price === null
@@ -289,16 +333,21 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
         : !typed[at].stock.trim()
           ? null
           : stock === null || stock > STOCK_MAX || stock % item.step !== 0
-            ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: amountText(item.step) })
+            ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: quantity(item.unit, item.step) })
             : stock < sold
-              ? t("editErrStockLow", { sold: amountText(sold) })
+              ? t("editErrStockLow", { sold: quantity(item.unit, sold) })
               : null;
-    return { price, stock, problem };
+    return { price, stock, problem, per };
   });
   const set = (at: number, more: Partial<(typeof typed)[number]>) => setTyped(typed.map((one, n) => (n === at ? { ...one, ...more } : one)));
   function done() {
     if (rows.some((row) => row.problem)) return setTried(true);
-    onSave(items.map((item, at) => ((price) => ({ ...item, price, compareAt: item.compareAt != null && item.compareAt > price ? item.compareAt : null, stock: rows[at].stock }))(rows[at].price ?? item.price)));
+    onSave(items.map((item, at) => {
+      const price = rows[at].price ?? item.price;
+      const compareAt = item.compareAt != null && item.compareAt > price ? item.compareAt : null;
+      const sale = item.sale && item.sale.price < price ? item.sale : null;
+      return { ...item, price, compareAt, sale, stock: rows[at].stock };
+    }));
   }
   return (
     <Sheet title={t("bulkTitle")} onClose={onClose} footer={<SheetFoot canRemove={false} onRemove={onClose} onDone={done} />}>
@@ -309,11 +358,11 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
             <strong>{fullName({ name: item.name, variant: item.variant ?? "" })}</strong>
             <div class="bulk-fields">
               <label class="field">
-                <span class="field-label">{t("bulkPrice", { unit: unitName(item.unit) })}</span>
+                <span class="field-label">{t("bulkPrice", { unit: rows[at].per })}</span>
                 <input type="text" name={`bulk-price-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" value={typed[at].price} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { price: event.currentTarget.value })} />
               </label>
               <label class="field">
-                <span class="field-label">{t("bulkStock")}</span>
+                <span class="field-label">{t("bulkStock", { unit: unitName(item.unit) })}</span>
                 <input type="text" name={`bulk-stock-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" placeholder={t("bulkNoLimit")} value={typed[at].stock} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { stock: event.currentTarget.value })} />
               </label>
             </div>
@@ -325,12 +374,17 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
   );
 }
 
-function SheetFoot({ canRemove, onRemove, onDone }: { canRemove: boolean; onRemove: () => void; onDone: () => void }) {
+function SheetFoot({ canRemove, onRemove, onDone, onNext }: { canRemove: boolean; onRemove: () => void; onDone: () => void; onNext?: () => void }) {
   return (
     <div class="row">
       {canRemove && (
         <button type="button" class="btn btn-quiet" onClick={onRemove}>
           {t("editRemove")}
+        </button>
+      )}
+      {onNext && (
+        <button type="button" class="btn btn-quiet" onClick={onNext}>
+          {t("itemSaveNext")}
         </button>
       )}
       <button type="button" class="btn btn-primary grow" onClick={onDone}>
@@ -350,22 +404,38 @@ function photoProblem(e: unknown): string {
   return t(code === "limit" ? "editPhotoLimit" : code === "network" ? "netDown" : code === "big" ? "editPhotoBig" : code === "signin" || code === "down" ? "signInStale" : "editPhotoErr");
 }
 
-/** Pictures in a row (a shop's album, ShopEdit.tsx; a good's other pictures): each to take out, and one more from the phone, sent at once. */
+/**
+ * Pictures in a row (a shop's album, ShopEdit.tsx; a good's other pictures): each to take out, and
+ * more from the phone, several picked at once (Steve, 2026-12-13), sent one after another, each in
+ * the row as it's in. More picked than there's room for: as many as fit, and it says so.
+ */
 export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string; photos: string[]; max: number; name: string; onChange: (photos: string[]) => void }) {
-  const [busy, setBusy] = useState(false);
+  /** which picture of how many is being sent, or null */
+  const [sending, setSending] = useState<{ n: number; of: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  async function add(file: File | undefined) {
-    if (!file) return;
-    setBusy(true);
+  async function add(files: File[]) {
+    if (!files.length) return;
+    const room = Math.max(0, max - photos.length);
+    const taken = files.slice(0, room);
     setProblem(null);
-    try {
-      const id = await sendPhoto(slug, file);
-      if (!photos.includes(id)) onChange([...photos, id].slice(0, max));
-    } catch (e) {
-      setProblem(photoProblem(e));
+    let now = photos;
+    for (const [at, file] of taken.entries()) {
+      setSending({ n: at + 1, of: taken.length });
+      try {
+        const id = await sendPhoto(slug, file);
+        if (!now.includes(id)) {
+          now = [...now, id].slice(0, max);
+          onChange(now);
+        }
+      } catch (e) {
+        setProblem(photoProblem(e));
+        break;
+      }
     }
-    setBusy(false);
+    setSending(null);
+    if (files.length > taken.length) setProblem((said) => said ?? t("lookGalleryTooMany", { max, n: files.length - taken.length }));
   }
+  const busy = sending !== null;
   return (
     <>
       <ul class="album">
@@ -383,16 +453,17 @@ export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string
               <input
                 type="file"
                 accept="image/*"
+                multiple
                 name={name}
                 disabled={busy}
                 onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
+                  const files = [...(event.currentTarget.files ?? [])];
                   event.currentTarget.value = "";
-                  void add(file);
+                  void add(files);
                 }}
               />
               <IconPlus />
-              {t(busy ? "editPhotoBusy" : "lookGalleryAdd")}
+              {sending ? (sending.of > 1 ? t("lookGallerySending", { n: sending.n, of: sending.of }) : t("editPhotoBusy")) : t("lookGalleryAdd")}
             </label>
           </li>
         )}
@@ -406,7 +477,7 @@ export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string
   );
 }
 
-export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = "item-photo", wide = false }: { slug: string; photo: string | null; onChange: (photo: string | null) => void; label?: Key; name?: string; wide?: boolean }) {
+export function PhotoField({ slug, photo, onChange, cover, children, label = "editPhoto", name = "item-photo", wide = false }: { slug: string; photo: string | null; onChange: (photo: string | null) => void; label?: Key; name?: string; wide?: boolean; cover?: string; children?: ComponentChildren }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function pick(file: File | undefined) {
@@ -423,7 +494,7 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
   return (
     <div class="field">
       <span class="field-label">{t(label)}</span>
-      <div class="photo-field">
+      <div class={children ? "photo-field item-intro" : "photo-field"}>
         {photo ? (
           <img class={wide ? "photo-preview photo-wide" : "photo-preview"} src={photoUrl(photo, !wide)} alt="" width={wide ? 128 : 72} height={72} />
         ) : (
@@ -431,6 +502,7 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
             <IconPhoto />
           </span>
         )}
+        {children}
         <div class="row">
           <label class="btn btn-quiet btn-sm photo-pick" aria-busy={busy ? "true" : undefined}>
             <input
@@ -446,6 +518,11 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
             />
             {t(busy ? "editPhotoBusy" : photo ? "editPhotoChange" : "editPhotoAdd")}
           </label>
+          {cover && cover !== photo && !busy && (
+            <button type="button" class="btn btn-quiet btn-sm" onClick={() => { setProblem(null); onChange(cover); }}>
+              {t("editUseCover")}
+            </button>
+          )}
           {photo && !busy && (
             <button type="button" class="btn btn-quiet btn-sm" onClick={() => onChange(null)}>
               {t("editPhotoRemove")}
@@ -462,39 +539,173 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
   );
 }
 
+// Best effort only. No merchant cache invalidation and no dependency on a successful save.
+async function bulkEvent(slug: string, input: AiBulkEvent): Promise<boolean> {
+  try {
+    const response = await fetch(`${BASE}/api/my/shops/${slug}/ai-bulk`, {
+      method: "POST", keepalive: true,
+      headers: { "content-type": "application/json", authorization: `Bearer ${session()}` },
+      body: JSON.stringify(input),
+    });
+    return response.ok && (await response.json()).ask === true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
  */
-function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain, onRemove, onMove, onClose }: { slug: string; item: ItemDraft | null; from?: ItemDraft; sections: string[]; canUp: boolean; canDown: boolean; onSave: (item: ItemDraft) => void; onAgain: (item: ItemDraft) => void; onRemove: () => void; onMove: (by: -1 | 1) => void; onClose: () => void }) {
+function ItemSheet({ slug, ai, cover, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
+  slug: string;
+  ai?: boolean;
+  cover?: string;
+  item: ItemDraft | null;
+  from?: ItemDraft;
+  previous?: ItemDraft;
+  sections: string[];
+  /** the offer's goods, to pick a 套餐's lines from */
+  goods: ItemDraft[];
+  canUp: boolean;
+  canDown: boolean;
+  onSave: (item: ItemDraft) => void;
+  onAgain: (item: ItemDraft) => void;
+  onNext?: (item: ItemDraft) => void;
+  onRemove: () => void;
+  onMove: (by: -1 | 1) => void;
+  onClose: () => void;
+}) {
   const was = item ?? from ?? null;
   // (the picture comes back after the typing may have moved on: kept apart, so neither undoes the other)
   const [photo, setPhoto] = useState<string | null>(was?.photo ?? null);
   const [more, setMore] = useState<string[]>(was?.photos ?? []);
   const [typed, setTyped] = useState(() => ({
     variant: item?.variant ?? "",
+    pack: item?.pack ?? "",
     name: was?.name ?? "",
-    section: was?.section ?? sections[sections.length - 1] ?? "",
+    section: was?.section ?? previous?.section ?? sections[sections.length - 1] ?? "",
     detail: was?.detail ?? "",
     price: was ? centsText(was.price) : "",
     compareAt: was?.compareAt == null ? "" : centsText(was.compareAt),
     // (a sale that's over starts empty here: kept, the good goes without it)
     ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
     multi: multiKey(was?.multi ?? null),
-    unit: was?.unit ?? ("each" as Unit),
-    step: was && weighed(was.unit) ? was.step : 500,
-    least: was && weighed(was.unit) && was.least !== was.step ? amountText(was.least) : "",
-    stock: was?.stock == null ? "" : amountText(was.stock),
-    perBuyer: was?.perBuyer == null ? "" : amountText(was.perBuyer),
-    case: was?.case == null ? "" : amountText(was.case),
+    unit: was?.unit ?? previous?.unit ?? ("box" as Unit),
+    step: was?.step ?? previous?.step ?? WEIGHED_STEPS.lb[0],
+    least: was && weighed(was.unit) && was.least !== was.step ? quantity(was.unit, was.least) : "",
+    stock: was?.stock == null ? "" : quantity(was.unit, was.stock),
+    perBuyer: was?.perBuyer == null ? "" : quantity(was.unit, was.perBuyer),
+    case: was?.case == null ? "" : quantity(was.unit, was.case),
     allergens: was?.allergens ?? "",
   }));
+  // 套餐: its lines as typed (the amounts as text while typed), shown once it's ticked
+  const [meal, setMeal] = useState(() => (was?.meal ?? []).map((line) => ({ name: line.name, qty: String(line.qty) })));
+  const [mealOn, setMealOn] = useState(() => !!was?.meal?.length);
   // asked for the next option while this one has none: it needs one first
   const [noOption, setNoOption] = useState(false);
   const [tried, setTried] = useState(false);
   const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
 
-  const byWeight = weighed(typed.unit);
+  const firstPhoto = photo ?? more[0];
+  const home = useMerchant(ai === undefined ? "/my" : null, getMy);
+  const shopCover = cover ?? home.page?.shops.find(one => one.slug === slug)?.cover;
+  const canWrite = (ai ?? home.page?.ai) && firstPhoto;
+  const lang = useLang();
+  const [writing, setWriting] = useState(false);
+  const [writeProblem, setWriteProblem] = useState<Key | null>(null);
+  const [suggestions, setSuggestions] = useState<AiItem | null>(null);
+  const [undo, setUndo] = useState<Partial<AiItem> | null>(null);
+  const [interest, setInterest] = useState<"ask" | "noted" | null>(null);
+  const aiKey = useRef(item?.id ?? item?.aiKey);
+  const reported = useRef(false);
+  const fills = useRef(0);
+  const request = useRef(0);
+  useLayoutEffect(() => {
+    setWriting(false);
+    setInterest(null);
+    setSuggestions(null);
+    setWriteProblem(null);
+    setUndo(null);
+    return () => { request.current++; };
+  }, [firstPhoto, lang]);
+
+  async function write() {
+    if (!canWrite || writing) return;
+    if (contactHint(typed.name)) return setWriteProblem("editAiContact");
+    const id = ++request.current;
+    setWriting(true);
+    setInterest(null);
+    setWriteProblem(null);
+    setSuggestions(null);
+    setUndo(null);
+    try {
+      const answer = await writeItem(slug, { photo: firstPhoto, note: typed.name, lang });
+      if (id === request.current) setSuggestions(answer);
+    } catch {
+      if (id === request.current) setWriteProblem("editAiManual");
+    } finally {
+      if (id === request.current) setWriting(false);
+    }
+  }
+
+  const fields = ["name", "detail", "section"] as const;
+  const labels = { name: "editName", detail: "editDetail", section: "editSection" } as const;
+  function fill(only?: keyof AiItem) {
+    if (!suggestions) return;
+    const before: Partial<AiItem> = {};
+    const patch: Partial<AiItem> = {};
+    for (const key of fields) {
+      if (only ? key !== only : typed[key].trim()) continue;
+      if (!suggestions[key] || typed[key] === suggestions[key]) continue;
+      before[key] = typed[key];
+      patch[key] = suggestions[key];
+    }
+    if (Object.keys(patch).length) {
+      setUndo(before);
+      set(patch);
+      fills.current++;
+      if (!reported.current) {
+        reported.current = true;
+        aiKey.current ??= newKey();
+        const id = request.current;
+        void bulkEvent(slug, { event: "used", item: aiKey.current }).then(ask => {
+          if (!ask || id !== request.current) return;
+          setInterest("ask");
+          void bulkEvent(slug, { event: "shown" });
+        });
+      }
+    }
+  }
+
+  function answer(event: "yes" | "no") {
+    setInterest("noted");
+    void bulkEvent(slug, { event });
+  }
+
+  function undoFill() {
+    if (!undo || !suggestions) return;
+    const patch: Partial<AiItem> = {};
+    for (const key of fields) {
+      if (undo[key] !== undefined && typed[key] === suggestions[key]) patch[key] = undo[key];
+    }
+    set(patch);
+    fills.current--;
+    setUndo(null);
+  }
+
+  const unit = typed.unit;
+  const byWeight = weighed(unit);
+  function chooseUnit(next: Unit) {
+    if (item?.used || next === unit) return;
+    set({ unit: next, price: "", step: weighed(next) ? WEIGHED_STEPS[next][0] : MILLI, least: "" });
+  }
+  const readAmount = (text: string) => {
+    const value = amount(text);
+    if (value === null || !byWeight) return value;
+    const qty = (value * WEIGHTS[unit].scale) / MILLI;
+    return Number.isInteger(qty) ? qty : null;
+  };
   const step = byWeight ? typed.step : MILLI;
   const sold = item?.sold ?? 0;
   const price = cents(typed.price);
@@ -505,11 +716,18 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const saleFrom = fromField(typed.saleFrom);
   const saleUntil = fromField(typed.saleUntil);
   // counted things come one at a time; a counted item that was made needing more keeps that
-  const least = byWeight ? (typed.least.trim() ? amount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
-  const stock = typed.stock.trim() ? amount(typed.stock) : null;
-  const perBuyer = typed.perBuyer.trim() ? amount(typed.perBuyer) : null;
-  const size = typed.case.trim() ? amount(typed.case) : null;
-  const inSteps = t(byWeight ? "editErrSteps" : "editErrWhole", { step: amountText(step) });
+  const least = byWeight ? (typed.least.trim() ? readAmount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
+  const stock = typed.stock.trim() ? readAmount(typed.stock) : null;
+  const perBuyer = typed.perBuyer.trim() ? readAmount(typed.perBuyer) : null;
+  const size = typed.case.trim() ? readAmount(typed.case) : null;
+  const inSteps = t(byWeight ? "editErrSteps" : "editErrWhole", { step: quantity(unit, step) });
+  // 套餐: at least one line, each named, each a whole 1–99
+  const mealLines: MealLine[] | null = (() => {
+    const lines = meal.map((line) => ({ name: line.name.trim(), qty: Number(line.qty.trim()) }));
+    return lines.length && lines.every((line) => line.name && Number.isInteger(line.qty) && line.qty >= 1 && line.qty <= MEAL_QTY_MAX) ? lines : null;
+  })();
+  // (单买共: the goods of this offer the lines name, priced as they are)
+  const alone = mealOn && mealLines ? aloneCents(mealLines, goods.filter((one) => one.id !== item?.id && !one.meal?.length).map((one) => ({ ...one, variant: one.variant ?? "" }))) : null;
   const wrong = {
     name: typed.name.trim() ? null : tried ? t("editErrName") : "",
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
@@ -517,121 +735,154 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     salePrice: !selling ? null : salePrice === null || salePrice < 1 ? t("editErrPrice") : price !== null && salePrice >= price ? t("editErrSale") : null,
     saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= Date.now() ? t("editErrSalePast") : null,
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
-    stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: amountText(sold) }) : null,
+    stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: quantity(unit, sold) }) : null,
     perBuyer: !typed.perBuyer.trim() ? null : perBuyer === null || perBuyer > QTY_MAX || perBuyer % step !== 0 ? inSteps : least !== null && perBuyer < least ? t("editErrPerBuyerLow") : null,
     case: !typed.case.trim() ? null : size === null || size > STOCK_MAX || size % step !== 0 ? inSteps : size <= step ? t("editErrCaseSmall") : null,
+    meal: !mealOn || byWeight || mealLines !== null ? null : t("editErrMeal"),
   };
   const good = Object.values(wrong).every((one) => one === null);
+
+  const options = useRef<HTMLDetailsElement>(null);
+  const hasOptions = !!(from || was?.variant || was?.sale || was?.compareAt || was?.multi || was?.meal?.length ||
+    was?.stock != null || was?.case || was?.perBuyer || (was && was.least !== was.step));
+  const invalidOption = wrong.compareAt || wrong.salePrice || wrong.saleTimes || wrong.least || wrong.stock || wrong.perBuyer || wrong.case || wrong.meal || (noOption && !typed.variant.trim());
+  useLayoutEffect(() => {
+    if (invalidOption && options.current) options.current.open = true;
+  }, [invalidOption]);
+  const target = unit === "lb" || unit === "kg" ? 1500 : 2000;
+  const example = Math.min(perBuyer ?? QTY_MAX, Math.max(least ?? step, Math.ceil(target / step) * step));
 
   /** What's written, as an item; null (and what's wrong shown) when it can't be kept. */
   function kept(): ItemDraft | null {
     if (!good || price === null || least === null) {
       setTried(true);
+      if (invalidOption && options.current) options.current.open = true;
+      requestAnimationFrame(() => options.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [] };
   }
-  function done() {
+  function saveItem(one: ItemDraft, save: (item: ItemDraft) => void) {
+    if (!one.id && aiKey.current) one.aiKey = aiKey.current;
+    save(one);
+    if (fills.current > 0) void bulkEvent(slug, { event: "saved" });
+  }
+  function done(save: (item: ItemDraft) => void) {
     const one = kept();
-    if (one) onSave(one);
+    if (one) saveItem(one, save);
   }
   function again() {
     const one = kept();
     if (!one) return;
     if (!one.variant) return setNoOption(true);
-    onAgain(one);
+    saveItem(one, onAgain);
   }
 
   return (
-    <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={done} />}>
-      {item?.used && <p class="hint">{t("editUsedItem", { sold: amountText(sold) })}</p>}
-      <PhotoField slug={slug} photo={photo} onChange={setPhoto} />
-      {/* its other pictures: buyers swipe through them all in its details */}
-      {photo && (
-        <div class="field">
-          <span class="field-label">{t("editMorePhotos", { n: PHOTOS_MORE })}</span>
-          <PhotoAlbum slug={slug} photos={more} max={PHOTOS_MORE} name="item-more-photo" onChange={setMore} />
+    <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={() => done(onSave)} onNext={onNext && (() => done(onNext))} />}>
+      {item?.used && <p class="hint">{t("editUsedItem", { sold: quantity(unit, sold) })}</p>}
+      <PhotoField slug={slug} photo={photo} cover={shopCover} onChange={next => {
+        setPhoto(next);
+        if (next) setMore(current => current.filter(one => one !== next));
+      }}>
+        <Field label={t("editName")} problem={wrong.name}>
+          <input type="text" name="item-name" maxLength={60} autocomplete="off" data-autofocus={item || from ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
+        </Field>
+      </PhotoField>
+      <fieldset class="choices" disabled={item?.used}>
+        <legend class="field-label">{t("soldHow")}</legend>
+        <div class="sell-modes">
+          <button type="button" class="btn btn-quiet" aria-pressed={unit === "box"} onClick={() => chooseUnit("box")}>{t("sellBox")}</button>
+          <button type="button" class="btn btn-quiet" aria-pressed={byWeight} onClick={() => !byWeight && chooseUnit("lb")}>{t("sellWeight")}</button>
+          <button type="button" class="btn btn-quiet" aria-pressed={!byWeight && unit !== "box"} onClick={() => (byWeight || unit === "box") && chooseUnit("each")}>{t("sellOther")}</button>
         </div>
-      )}
-      <Field label={t("editName")} problem={wrong.name}>
-        <input type="text" name="item-name" maxLength={60} autocomplete="off" data-autofocus={item || from ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
-      </Field>
-      {/* its option: goods of one name with options are one good with a choice for buyers */}
-      <Field label={t("editVariant")} problem={noOption && !typed.variant.trim() ? t("editErrVariant") : null} hint={t("editVariantHint")}>
-        <input type="text" name="item-variant" maxLength={VARIANT_MAX} autocomplete="off" data-autofocus={from ? "" : undefined} value={typed.variant} aria-invalid={noOption && !typed.variant.trim() ? "true" : undefined} onInput={(event) => set({ variant: event.currentTarget.value })} />
-      </Field>
-      <Field label={t("editPrice")} problem={wrong.price}>
-        <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
-      </Field>
-      {/* its price before (划线价): buyers see it struck through, and what they save */}
-      <Field label={t("editCompareAt")} problem={wrong.compareAt} hint={t("editCompareAtHint")}>
-        <input type="text" name="item-compare" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.compareAt} aria-invalid={wrong.compareAt ? "true" : undefined} onInput={(event) => set({ compareAt: event.currentTarget.value })} />
-      </Field>
-      {/* 限时特价: between its start and its end buyers order at it, the price struck through, the time left counting down (a day from now, to start with) */}
-      <Field label={t("editSale")} problem={wrong.salePrice} hint={t("editSaleHint")}>
-        <input
-          type="text"
-          name="item-sale"
-          inputMode="decimal"
-          maxLength={9}
-          autocomplete="off"
-          value={typed.salePrice}
-          aria-invalid={wrong.salePrice ? "true" : undefined}
-          onInput={(event) => {
-            const value = event.currentTarget.value;
-            const now = Date.now();
-            set({ salePrice: value, ...(value.trim() && !typed.saleFrom && !typed.saleUntil ? { saleFrom: toField(now), saleUntil: toField(now + DAY) } : {}) });
-          }}
-        />
-      </Field>
-      {selling && (
-        <>
-          <Field label={t("editSaleFrom")}>
-            <input type="datetime-local" name="item-sale-from" value={typed.saleFrom} aria-invalid={wrong.saleTimes ? "true" : undefined} onInput={(event) => set({ saleFrom: event.currentTarget.value })} />
-          </Field>
-          <Field label={t("editSaleUntil")} problem={wrong.saleTimes}>
-            <input type="datetime-local" name="item-sale-until" value={typed.saleUntil} aria-invalid={wrong.saleTimes ? "true" : undefined} onInput={(event) => set({ saleUntil: event.currentTarget.value })} />
-          </Field>
-        </>
-      )}
-      <Field label={t("editUnit")} hint={byWeight ? t("editUnitWeighed") : undefined}>
-        <select name="item-unit" value={typed.unit} disabled={item?.used} onChange={(event) => set({ unit: event.currentTarget.value as Unit })}>
-          {UNITS.map((unit) => (
-            <option key={unit} value={unit}>
-              {soldBy(unit)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {/* 多件优惠: whole things only; buyers see it on the good and in the cart, and it comes off by itself */}
-      {!byWeight && (
-        <Field label={t("editMulti")} hint={t("editMultiHint")}>
-          <select name="item-multi" value={typed.multi} onChange={(event) => set({ multi: event.currentTarget.value })}>
-            <option value="">{t("editMultiNone")}</option>
-            {/* (one set before that isn't among the choices stays one) */}
-            {[...MULTI_CHOICES, ...(was?.multi && !MULTI_CHOICES.some((one) => multiKey(one) === multiKey(was.multi!)) ? [was.multi] : [])].map((one) => (
-              <option key={multiKey(one)} value={multiKey(one)}>
-                {multiText(one)}
-              </option>
-            ))}
+      </fieldset>
+      {!byWeight && unit !== "box" && (
+        <Field label={t("editUnit")}>
+          <select name="item-unit" value={unit} disabled={item?.used} onChange={(event) => chooseUnit(event.currentTarget.value as Unit)}>
+            {UNITS.map(one => !weighed(one) && one !== "box" && <option key={one} value={one}>{soldBy(one)}</option>)}
           </select>
         </Field>
       )}
+      {byWeight && (
+        <fieldset class="choices sell-weights" disabled={item?.used}>
+          <legend class="field-label">{t("weightUnit")}</legend>
+          {UNITS.filter(weighed).map((one) => (
+            <label class="choice" key={one}>
+              <input type="radio" name="weight-unit" value={one} checked={unit === one} onChange={() => chooseUnit(one)} />
+              <span>{t(WEIGHT_LABEL[one])}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <Field label={unit === "g" ? t("priceGrams") : unit === "each" ? t("priceEach") : t("pricePer", { per: unitName(unit) })} problem={wrong.price}>
+        <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
+      </Field>
+      {price !== null && !wrong.least && !wrong.perBuyer && (
+        <p class="hint sell-example" key={unit} aria-live="polite">
+          {t(byWeight ? "weighExample" : "sellExample", { qty: quantity(unit, example), unit: unitName(unit), m: money(lineAmount(price, example)).replace(/\.00$/, "") })}
+        </p>
+      )}
+      <Field label={t("editPack")}>
+        <input type="text" name="item-pack" placeholder={t("packExample")} value={typed.pack} onInput={event => {
+          const pack = [...event.currentTarget.value].slice(0, 20).join("");
+          event.currentTarget.value = pack;
+          set({ pack });
+        }} />
+      </Field>
+      <Field label={t("editAllergens")} hint={t("editAllergensHint")}>
+        <input type="text" name="item-allergens" maxLength={120} autocomplete="off" value={typed.allergens} onInput={(event) => set({ allergens: event.currentTarget.value })} />
+      </Field>
+      {byWeight && <p class="hint">{t("editUnitWeighed")}</p>}
       {byWeight && (
         <Field label={t("editStep")}>
           <select name="item-step" value={String(typed.step)} onChange={(event) => set({ step: Number(event.currentTarget.value) })}>
-            {WEIGHED_STEPS.map((one) => (
+            {WEIGHED_STEPS[unit].map((one) => (
               <option key={one} value={String(one)}>
-                {amountText(one)} lb
+                {quantity(unit, one)} {unit}
               </option>
             ))}
           </select>
         </Field>
       )}
-      {byWeight && (
-        <Field label={t("editLeast")} problem={wrong.least} hint={t("editOptional")}>
-          <input type="text" name="item-least" inputMode="decimal" maxLength={7} autocomplete="off" placeholder={amountText(step)} value={typed.least} aria-invalid={wrong.least ? "true" : undefined} onInput={(event) => set({ least: event.currentTarget.value })} />
-        </Field>
+      {canWrite && (
+        <div class="field">
+          <button type="button" class="btn btn-quiet btn-block" aria-busy={writing} disabled={writing} onClick={() => void write()}>
+            {t("editAi")}
+          </button>
+          <p class="hint">{t("editAiPrivacy")}</p>
+          {suggestions && (
+            <div class="ai-review">
+              <p class="hint" role="status">{t("editAiCheck")}</p>
+              <div class="ai-columns"><strong>{t("editAiMine")}</strong><strong>{t("editAiSuggestion")}</strong></div>
+              {fields.map(key => suggestions[key] && (
+                <div class="field" key={key}>
+                  <strong class="field-label">{t(labels[key])}</strong>
+                  <div class="ai-columns">
+                    <span>{typed[key]}</span>
+                    <div class="field">
+                      <span>{suggestions[key]}</span>
+                      {typed[key] !== suggestions[key] && <button type="button" class="btn btn-quiet btn-sm" onClick={() => fill(key)}>{t("editAiUse")}</button>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <button type="button" class="btn btn-primary" disabled={!fields.some(key => suggestions[key] && !typed[key].trim())} onClick={() => fill()}>{t("editAiFill")}</button>
+              {undo && <button type="button" class="btn btn-quiet" onClick={undoFill}>{t("editAiUndo")}</button>}
+              {interest === "ask" && (
+                <div class="ai-bulk">
+                  <p>{t("editBulkAsk")}</p>
+                  <div class="row">
+                    <button type="button" class="btn btn-primary" onClick={() => answer("yes")}>{t("editBulkYes")}</button>
+                    <button type="button" class="btn btn-quiet" onClick={() => answer("no")}>{t("editBulkNo")}</button>
+                  </div>
+                </div>
+              )}
+              {interest === "noted" && <p class="ai-bulk" role="status">{t("editBulkNoted")}</p>}
+            </div>
+          )}
+          {writeProblem && <p class="problem" role="alert">{t(writeProblem)}</p>}
+        </div>
       )}
       <Field label={t("editSection")} hint={t("editSectionHint")}>
         <input type="text" name="item-section" maxLength={30} autocomplete="off" list="edit-sections" value={typed.section} onInput={(event) => set({ section: event.currentTarget.value })} />
@@ -644,22 +895,151 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       <Field label={t("editDetail")}>
         <textarea name="item-detail" rows={2} maxLength={300} value={typed.detail} onInput={(event) => set({ detail: event.currentTarget.value })} />
       </Field>
-      <Field label={t("editStock", { unit: unitName(typed.unit) })} problem={wrong.stock} hint={t("editStockHint")}>
-        <input type="text" name="item-stock" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.stock} aria-invalid={wrong.stock ? "true" : undefined} onInput={(event) => set({ stock: event.currentTarget.value })} />
-      </Field>
-      <Field label={t("editPerBuyer", { unit: unitName(typed.unit) })} problem={wrong.perBuyer} hint={t("editOptional")}>
-        <input type="text" name="item-perbuyer" inputMode="decimal" maxLength={7} autocomplete="off" value={typed.perBuyer} aria-invalid={wrong.perBuyer ? "true" : undefined} onInput={(event) => set({ perBuyer: event.currentTarget.value })} />
-      </Field>
-      <Field label={t("editCase", { unit: unitName(typed.unit) })} problem={wrong.case} hint={t("editCaseHint")}>
-        <input type="text" name="item-case" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.case} aria-invalid={wrong.case ? "true" : undefined} onInput={(event) => set({ case: event.currentTarget.value })} />
-      </Field>
-      <Field label={t("editAllergens")} hint={t("editAllergensHint")}>
-        <input type="text" name="item-allergens" maxLength={120} autocomplete="off" value={typed.allergens} onInput={(event) => set({ allergens: event.currentTarget.value })} />
-      </Field>
-      <button type="button" class="btn btn-quiet btn-block" onClick={again}>
-        <IconPlus />
-        {t("editAgainOption")}
-      </button>
+      {/* its other pictures: buyers swipe through them all in its details */}
+      {photo && (
+        <div class="field">
+          <span class="field-label">{t("editMorePhotos", { n: PHOTOS_MORE })}</span>
+          <PhotoAlbum slug={slug} photos={more} max={PHOTOS_MORE} name="item-more-photo" onChange={setMore} />
+        </div>
+      )}
+      <details ref={options} class="sell-options" open={hasOptions}>
+        <summary class="field-label">{t("sellMore")}</summary>
+        <div class="stack">
+          {/* its option: goods of one name with options are one good with a choice for buyers */}
+          <Field label={t("editVariant")} problem={noOption && !typed.variant.trim() ? t("editErrVariant") : null} hint={t("editVariantHint")}>
+            <input type="text" name="item-variant" maxLength={VARIANT_MAX} autocomplete="off" data-autofocus={from ? "" : undefined} value={typed.variant} aria-invalid={noOption && !typed.variant.trim() ? "true" : undefined} onInput={(event) => set({ variant: event.currentTarget.value })} />
+          </Field>
+          <button type="button" class="btn btn-quiet btn-block" onClick={again}>
+            <IconPlus />
+            {t("editAgainOption")}
+          </button>
+          {/* its price before (划线价): buyers see it struck through, and what they save */}
+          <Field label={t("editCompareAt")} problem={wrong.compareAt} hint={t("editCompareAtHint")}>
+            <input type="text" name="item-compare" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.compareAt} aria-invalid={wrong.compareAt ? "true" : undefined} onInput={(event) => set({ compareAt: event.currentTarget.value })} />
+          </Field>
+          {/* 限时特价: between its start and its end buyers order at it, the price struck through, the time left counting down (a day from now, to start with) */}
+          <Field label={t("editSale")} problem={wrong.salePrice} hint={t("editSaleHint")}>
+            <input
+              type="text"
+              name="item-sale"
+              inputMode="decimal"
+              maxLength={9}
+              autocomplete="off"
+              value={typed.salePrice}
+              aria-invalid={wrong.salePrice ? "true" : undefined}
+              onInput={(event) => {
+                const value = event.currentTarget.value;
+                const now = Date.now();
+                set({ salePrice: value, ...(value.trim() && !typed.saleFrom && !typed.saleUntil ? { saleFrom: toField(now), saleUntil: toField(now + DAY) } : {}) });
+              }}
+            />
+          </Field>
+          {selling && (
+            <>
+              <Field label={t("editSaleFrom")}>
+                <input type="datetime-local" name="item-sale-from" value={typed.saleFrom} aria-invalid={wrong.saleTimes ? "true" : undefined} onInput={(event) => set({ saleFrom: event.currentTarget.value })} />
+              </Field>
+              <Field label={t("editSaleUntil")} problem={wrong.saleTimes}>
+                <input type="datetime-local" name="item-sale-until" value={typed.saleUntil} aria-invalid={wrong.saleTimes ? "true" : undefined} onInput={(event) => set({ saleUntil: event.currentTarget.value })} />
+              </Field>
+            </>
+          )}
+          {/* 多件优惠: whole things only; buyers see it on the good and in the cart, and it comes off by itself */}
+          {!byWeight && (
+            <Field label={t("editMulti")} hint={t("editMultiHint")}>
+              <select name="item-multi" value={typed.multi} onChange={(event) => set({ multi: event.currentTarget.value })}>
+                <option value="">{t("editMultiNone")}</option>
+                {/* (one set before that isn't among the choices stays one) */}
+                {[...MULTI_CHOICES, ...(was?.multi && !MULTI_CHOICES.some((one) => multiKey(one) === multiKey(was.multi!)) ? [was.multi] : [])].map((one) => (
+                  <option key={multiKey(one)} value={multiKey(one)}>
+                    {multiText(one)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {/* 套餐: what's in it, each a name and how many; whole things only (src/engine/meal.ts) */}
+          {!byWeight && (
+            <div class="field meal-field">
+              <label class="choice">
+                <input type="checkbox" name="item-meal" checked={mealOn} onChange={(event) => {
+                  const on = event.currentTarget.checked;
+                  setMealOn(on);
+                  if (on && !meal.length) setMeal([{ name: "", qty: "1" }]);
+                }} />
+                <span class="tick" aria-hidden="true">
+                  <IconCheck size={14} />
+                </span>
+                <span class="choice-what">
+                  {t("editMeal")}
+                  <span class="hint">{t("editMealHint")}</span>
+                </span>
+              </label>
+              {mealOn && (
+                <>
+                  <ul class="meal-lines">
+                    {meal.map((line, at) => (
+                      <li key={at} class="meal-line">
+                        <input type="text" name={`meal-name-${at}`} maxLength={MEAL_NAME_MAX} autocomplete="off" aria-label={t("editMealName", { n: at + 1 })} placeholder={t("editMealName", { n: at + 1 })} value={line.name} aria-invalid={wrong.meal && !line.name.trim() ? "true" : undefined}
+                          onInput={(event) => setMeal(meal.map((one, i) => (i === at ? { ...one, name: event.currentTarget.value } : one)))} />
+                        <input type="text" class="meal-qty-field" name={`meal-qty-${at}`} inputMode="numeric" maxLength={2} autocomplete="off" aria-label={t("editMealQty", { name: line.name.trim() || t("editMealName", { n: at + 1 }) })} value={line.qty}
+                          onInput={(event) => setMeal(meal.map((one, i) => (i === at ? { ...one, qty: event.currentTarget.value } : one)))} />
+                        <button type="button" class="icon-btn" aria-label={t("editMealRemove", { name: line.name.trim() || t("editMealName", { n: at + 1 }) })} onClick={() => setMeal(meal.filter((_, i) => i !== at))}>
+                          <IconClose />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {wrong.meal && tried && <span class="problem">{wrong.meal}</span>}
+                  {meal.length < MEAL_LINES_MAX && (
+                    <div class="meal-add">
+                      <button type="button" class="btn btn-quiet" onClick={() => setMeal([...meal, { name: "", qty: "1" }])}>
+                        <IconPlus />
+                        {t("editMealAdd")}
+                      </button>
+                      {goods.some((one) => one.id !== item?.id && !one.meal?.length) && (
+                        <select name="meal-pick" aria-label={t("editMealPick")} value="" onChange={(event) => {
+                          const name = event.currentTarget.value;
+                          if (!name) return;
+                          const empty = meal.findIndex((one) => !one.name.trim());
+                          setMeal(empty >= 0 ? meal.map((one, i) => (i === empty ? { ...one, name } : one)) : [...meal, { name, qty: "1" }]);
+                        }}>
+                          <option value="">{t("editMealPick")}</option>
+                          {[...new Set(goods.filter((one) => one.id !== item?.id && !one.meal?.length).map((one) => fullName({ name: one.name, variant: one.variant ?? "" })))].map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
+                  {/* (单买共: offered as the 划线价, never filled in by itself) */}
+                  {alone !== null && price !== null && alone > price && cents(typed.compareAt) !== alone && (
+                    <button type="button" class="btn btn-quiet btn-block" onClick={() => set({ compareAt: centsText(alone) })}>
+                      {t("editMealAlone", { m: money(alone) })}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {byWeight && (
+            <Field label={t("editLeast", { unit })} problem={wrong.least} hint={t("editOptional")}>
+              <input type="text" name="item-least" inputMode="decimal" maxLength={7} autocomplete="off" placeholder={quantity(unit, step)} value={typed.least} aria-invalid={wrong.least ? "true" : undefined} onInput={(event) => set({ least: event.currentTarget.value })} />
+            </Field>
+          )}
+          <Field label={t("editStock", { unit: unitName(typed.unit) })} problem={wrong.stock} hint={t("editStockHint")}>
+            <input type="text" name="item-stock" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.stock} aria-invalid={wrong.stock ? "true" : undefined} onInput={(event) => set({ stock: event.currentTarget.value })} />
+          </Field>
+          <Field label={t("editPerBuyer", { unit: unitName(typed.unit) })} problem={wrong.perBuyer} hint={t("editOptional")}>
+            <input type="text" name="item-perbuyer" inputMode="decimal" maxLength={7} autocomplete="off" value={typed.perBuyer} aria-invalid={wrong.perBuyer ? "true" : undefined} onInput={(event) => set({ perBuyer: event.currentTarget.value })} />
+          </Field>
+          <Field label={t("editCase", { unit: unitName(typed.unit) })} problem={wrong.case} hint={t("editCaseHint")}>
+            <input type="text" name="item-case" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.case} aria-invalid={wrong.case ? "true" : undefined} onInput={(event) => set({ case: event.currentTarget.value })} />
+          </Field>
+        </div>
+      </details>
       {item && (canUp || canDown) && (
         <div class="row">
           <button type="button" class="btn btn-quiet btn-sm" disabled={!canUp} onClick={() => onMove(-1)}>
@@ -674,23 +1054,77 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   );
 }
 
-function PointSheet({ point, onSave, onRemove, onClose }: { point: PointDraft | null; onSave: (point: PointDraft) => void; onRemove: () => void; onClose: () => void }) {
-  const [typed, setTyped] = useState({ name: point?.name ?? "", address: point?.address ?? "", hours: point?.hours ?? "" });
-  const [tried, setTried] = useState(false);
-  const noName = !typed.name.trim();
-  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), address: typed.address.trim(), hours: typed.hours.trim() }));
+/** A pickup window is the merchant's own text. The closing clock never supplies one. */
+function PickupReview({ draft, edit }: { draft: Draft; edit: (at: number) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const returnTo = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    returnTo.current?.focus();
+    returnTo.current = null;
+  }, [draft.points]);
+  const extra = draft.points.length - 1;
+  const row = (point: PointDraft, at: number) => {
+    const hours = point.hours.trim();
+    const missing = !draft.slotsOn && !hours;
+    return (
+      <div class="row-between pickup-review" key={at}>
+        <span class="mine-what" tabIndex={-1}>
+          {draft.slotsOn ? `${point.name} · ${t("wizSlots")}` : missing ? point.name : t("wizPickup", { place: point.name, hours })}
+          {missing && <span class="hint">{t("wizMissing")}</span>}
+        </span>
+        {missing && <button type="button" class="btn btn-quiet btn-sm" onClick={(event) => { returnTo.current = event.currentTarget.parentElement?.querySelector(".mine-what") ?? null; edit(at); }}>{t("wizAddTime")}</button>}
+      </div>
+    );
+  };
+  const hiddenMissing = !draft.slotsOn && draft.points.slice(1).some(point => !point.hours.trim());
   return (
-    <Sheet title={t(point ? "editPoint" : "editAddPoint")} onClose={onClose} footer={<SheetFoot canRemove={point !== null && !point.used} onRemove={onRemove} onDone={done} />}>
-      {point?.used && <p class="hint">{t("editUsedPlace")}</p>}
-      <Field label={t("editName")} problem={noName && tried ? t("editErrName") : null} hint={t("editPointHint")}>
-        <input type="text" name="point-name" maxLength={40} autocomplete="off" data-autofocus={point ? undefined : ""} value={typed.name} aria-invalid={noName && tried ? "true" : undefined} onInput={(event) => setTyped({ ...typed, name: event.currentTarget.value })} />
+    <div class="field">
+      {row(draft.points[0], 0)}
+      {extra > 0 && (
+        <button type="button" class="link-btn" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {t(extra === 1 ? "wizOtherStop" : "wizOtherStops", { n: extra })}
+          {!expanded && hiddenMissing && <span class="hint"> · {t("wizMissing")}</span>}
+        </button>
+      )}
+      {expanded && draft.points.slice(1).map((point, index) => row(point, index + 1))}
+    </div>
+  );
+}
+
+const emptyPoint: PointDraft = { name: "", address: "", hours: "" };
+
+function PointFields({ typed, setTyped, focus, hoursFocus, invalid }: { typed: PointDraft; setTyped: (point: PointDraft) => void; focus?: boolean; hoursFocus?: boolean; invalid: boolean }) {
+  const lang = useLang();
+  return (
+    <>
+      <Field label={t("editName")} problem={invalid ? t("editErrName") : null} hint={t("editPointHint")}>
+        <input type="text" name="point-name" maxLength={40} autocomplete="off" data-autofocus={focus ? "" : undefined} value={typed.name} aria-invalid={invalid ? "true" : undefined} onInput={(event) => setTyped({ ...typed, name: event.currentTarget.value })} />
+      </Field>
+      <Field label={t("pickupArea")}>
+        <select name="point-area" value={typed.area ?? ""} onChange={(event) => setTyped({ ...typed, area: event.currentTarget.value || undefined })}>
+          <option value="">{t("areaUnset")}</option>
+          {areas.map((area) => <option key={area.id} value={area.id}>{area[lang]}</option>)}
+        </select>
       </Field>
       <Field label={t("editAddress")}>
         <textarea name="point-address" rows={2} maxLength={200} value={typed.address} onInput={(event) => setTyped({ ...typed, address: event.currentTarget.value })} />
       </Field>
       <Field label={t("editHours")} hint={t("editHoursHint")}>
-        <input type="text" name="point-hours" maxLength={120} autocomplete="off" value={typed.hours} onInput={(event) => setTyped({ ...typed, hours: event.currentTarget.value })} />
+        <input type="text" name="point-hours" data-autofocus={hoursFocus ? "" : undefined} maxLength={120} autocomplete="off" value={typed.hours} onInput={(event) => setTyped({ ...typed, hours: event.currentTarget.value })} />
       </Field>
+    </>
+  );
+}
+
+function PointSheet({ point, hoursFocus, onSave, onRemove, onClose }: { point: PointDraft | null; hoursFocus?: boolean; onSave: (point: PointDraft) => void; onRemove: () => void; onClose: () => void }) {
+  const [typed, setTyped] = useState(point ?? emptyPoint);
+  const [tried, setTried] = useState(false);
+  const noName = !typed.name.trim();
+  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), area: typed.area, address: typed.address.trim(), hours: typed.hours.trim() }));
+  return (
+    <Sheet title={t(point ? "editPoint" : "editAddPoint")} onClose={onClose} footer={<SheetFoot canRemove={point !== null && !point.used} onRemove={onRemove} onDone={done} />}>
+      {point?.used && <p class="hint">{t("editUsedPlace")}</p>}
+      <PointFields typed={typed} setTyped={setTyped} focus={!point} hoursFocus={hoursFocus} invalid={noName && tried} />
     </Sheet>
   );
 }
@@ -945,24 +1379,29 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [last, setLast] = useState<{ id: string; title: string } | null>(null);
   const [status, setStatus] = useState<OfferStatus | null>(null);
   /** changing one: when it closed as it was read */
-  const [closedAt, setClosedAt] = useState<number | null>(null);
+  const [originalClose, setClosedAt] = useState<number | null>(null);
   /** 定时开团: its opening time as it was read (null: none) */
-  const [openedAt, setOpenedAt] = useState<number | null>(null);
+  const [originalOpen, setOpenedAt] = useState<number | null>(null);
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
+  const [listed, setListed] = useState(false);
   const [store, setStore] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [other, setOther] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
-  /** starting one: this account runs no shop at that address */
-  const [noShop, setNoShop] = useState(false);
+  const [saveTrouble, setTrouble] = useState<Trouble | null>(null);
   // (`after`, `from`: a new item written from another, its next option, goes right after it)
   const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk" | "spend" | "code"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
   // how many orders that stand have each code (as the server read them)
   const [uses, setUses] = useState<Record<string, number>>({});
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"copy" | "open" | "save" | null>(null);
+  const busy = pending !== null;
   const [said, setSaid] = useState<string | null>(null);
-  const loaded = useRef(false);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
   // 开团三步: a new one is written a step at a time; one put up already (or a draft) is one page, every part of it there
   const guided = fresh;
   const [step, setStep] = useState<Step>(1);
@@ -987,21 +1426,21 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       // (still on its step: a sheet over it went)
       if (history.state?.wiz || at.current === 1) return;
       if (saving.current) {
-        history.pushState({ ...history.state, wiz: true }, "");
+        pushStep({ ...history.state, wiz: true });
         return;
       }
       const to = (at.current - 1) as Step;
       setStep(to);
       setSaid(null);
       scrollTo(0, 0);
-      if (to > 1) history.pushState({ ...history.state, wiz: true }, "");
+      if (to > 1) pushStep({ ...history.state, wiz: true });
     };
     window.addEventListener("popstate", onBack);
     return () => window.removeEventListener("popstate", onBack);
   }, []);
   /** To a step: its top, and nothing said about another (past the first, the page's history holds one step for the back button). */
   function go(to: Step) {
-    if (at.current === 1 && to > 1 && !history.state?.wiz) history.pushState({ ...history.state, wiz: true }, "");
+    if (at.current === 1 && to > 1 && !history.state?.wiz) pushStep({ ...history.state, wiz: true });
     if (to === 1 && at.current > 1 && history.state?.wiz) {
       leaving.current = true;
       history.back();
@@ -1011,69 +1450,79 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     scrollTo(0, 0);
   }
 
-  async function load() {
-    if (!session()) return setTrouble("signin");
-    try {
-      if (offerId) {
-        const doc = await getMyDoc(offerId);
-        setShop(doc.shop);
-        setStatus(doc.offer.status);
-        setClosedAt(doc.offer.closesAt);
-        setOpenedAt(doc.offer.opensAt ?? null);
-        setStore(doc.offer.kind === "store");
-        setUses(doc.uses);
-        setDraft(draftFrom(doc, false));
-      } else {
-        const mine = (await getMy()).shops.find((one) => one.slug === slug);
-        if (!mine) return setNoShop(true);
-        setShop({ slug: mine.slug, name: mine.name });
-        // (the latest group buy: not the shop's own goods)
-        const latest = mine.offers.find((offer) => offer.kind === "group");
-        setLast(latest ? { id: latest.id, title: latest.title } : null);
-        const before = kept(mine.slug);
-        const aside = kept(mine.slug + ".aside");
-        if (from) {
-          const copy = draftFrom(await getMyDoc(from), true);
-          if (before && !aside) saveDraft(mine.slug + ".aside", before);
-          setOther(aside ?? before);
-          setDraft(copy);
-          const url = new URL(location.href);
-          url.searchParams.delete("from");
-          history.replaceState(history.state, "", url);
-        } else {
-          setOther(aside);
-          setPicked(before !== null);
-          setDraft(before ?? blank(Date.now()));
-        }
-      }
-      loaded.current = true;
-      setTrouble(null);
-    } catch (e) {
-      setTrouble(troubleOf(e));
-    }
-  }
+  const home = useMerchant(fresh ? "/my" : null, getMy);
+  const source = offerId ?? from;
+  const doc = useMerchant(source ? `/my/offers/${source}/doc` : null, () => getMyDoc(source!));
+  const trouble = saveTrouble ?? home.trouble ?? doc.trouble;
+  const mine = home.page?.shops.find((one) => one.slug === slug);
+  const noShop = fresh && home.page && !home.loading && !mine;
+  const load = () => {
+    setTrouble(null);
+    if (fresh) void home.load();
+    if (source) void doc.load();
+  };
   useEffect(() => {
-    void load();
-    // back from signing in: read it then, but never over what's being typed
-    return onReturn(() => void (loaded.current || load()));
-  }, []);
+    if (trouble) return onReturn(load);
+  }, [trouble]);
+
+  // Refresh an untouched document, never one the merchant has already started changing.
+  const first = useRef<Draft | null>(null);
+  const revision = useRef(0);
+  const [conflict, setConflict] = useState<{ current: MyOfferDoc; changes: string[]; open: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (offerId) {
+      const got = doc.page;
+      if (!got || first.current !== draft || sheet) return;
+      setShop(got.shop);
+      setStatus(got.offer.status);
+      setClosedAt(got.offer.closesAt);
+      setOpenedAt(got.offer.opensAt ?? null);
+      setStore(got.offer.kind === "store");
+      setUses(got.uses);
+      revision.current = got.revision;
+      first.current = draftFrom(got, false);
+      setDraft(first.current);
+      return;
+    }
+    if (!mine) return;
+    setShop({ slug: mine.slug, name: mine.name });
+    const latest = mine.offers.find((offer) => offer.kind === "group");
+    setLast(latest ? { id: latest.id, title: latest.title } : null);
+    if (draft || (from && !doc.page)) return;
+    const before = kept(mine.slug);
+    const aside = kept(mine.slug + ".aside");
+    if (from && doc.page) {
+      if (before && !aside) saveDraft(mine.slug + ".aside", before);
+      setOther(aside ?? before);
+      setDraft(draftFrom(doc.page, true));
+      const url = new URL(location.href);
+      url.searchParams.delete("from");
+      replaceAddress(url);
+    } else {
+      setOther(aside);
+      setPicked(before !== null);
+      setDraft(before ?? blank(Date.now()));
+    }
+  }, [mine, doc.page]);
   // a new one is kept on the phone as it's typed: by the time a change shows, it is kept (a layout
   // effect), so closing the page the moment after loses nothing
   useLayoutEffect(() => {
-    if (fresh && draft && shop && written(draft)) saveDraft(shop.slug, draft);
+    if (!fresh || !draft || !shop) return;
+    if (written(draft)) saveDraft(shop.slug, draft);
+    else dropDraft(shop.slug);
   }, [draft]);
 
   async function likeLast() {
     if (!last) return;
-    setBusy(true);
+    setPending("copy");
     try {
       setDraft(draftFrom(await getMyDoc(last.id), true));
       setPicked(false);
       setSaid(null);
     } catch (e) {
-      setSaid(whyNot(e, blank(0)));
+      setToast(whyNot(e, blank(0)));
     }
-    setBusy(false);
+    setPending(null);
   }
   function restoreOther() {
     if (!other || !shop) return;
@@ -1094,7 +1543,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   /** 定时开团: whether its opening time can still be set: a new one, a draft, or one put up and still to open. */
-  const mayTime = (now: number): boolean => fresh || status === "draft" || (openedAt !== null && openedAt > now);
+  const mayTime = (now: number): boolean => fresh || status === "draft" || (originalOpen !== null && originalOpen > now);
   /** The time the field starts at when it's turned on: tomorrow at ten, or the next hour when it closes before that. */
   function opensStart(closes: string): string {
     const now = Date.now();
@@ -1103,17 +1552,20 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   /** What would go: the group buy as the server takes it, or the first thing missing, in the steps' order, with its step. */
-  function check(draft: Draft, now: number, open: boolean): { problem: [Step, string] } | { doc: object } {
+  function check(draft: Draft, now: number, open: boolean, current?: MyOfferDoc): { problem: [Step, string] } | { doc: object } {
     // left as it was read, it goes back exactly as it was (it may have passed)
+    const closedAt = current?.offer.closesAt ?? originalClose;
+    const openedAt = current ? current.offer.opensAt ?? null : originalOpen;
     const closesAt = closedAt !== null && draft.closes === toField(closedAt) ? closedAt : fromField(draft.closes);
     const ahead = closesAt !== null && (closesAt === closedAt || (closesAt > now && closesAt <= now + OPEN_FOR_MAX_MS));
     const slots = draft.slotsOn ? readSlotPlan(planOf(draft)) : null;
     // 定时开团: none, or a time ahead of now and before it closes (left as it was read, it goes back as it was; one that has opened keeps its own)
-    const timed = mayTime(now);
+    const timed = current ? current.offer.status === "draft" || (openedAt !== null && openedAt > now) : mayTime(now);
     const opensAt = !timed ? openedAt : !draft.opens ? null : openedAt !== null && draft.opens === toField(openedAt) ? openedAt : fromField(draft.opens);
     const opensOk = !timed || !draft.opens || (opensAt !== null && opensAt > now && closesAt !== null && opensAt < closesAt);
     const problem: [Step, Key] | null = !draft.title.trim() ? [1, "editErrTitle"] : draft.items.length === 0 ? [1, "editErrItems"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
     if (problem || closesAt === null || slots === "bad") return { problem: problem ? [problem[0], t(problem[1])] : [2, t("editErrCloses")] };
+    if (draft.points.some((point) => !point.name.trim())) return { problem: [2, t("editErrPlace")] };
     const doc = {
       title: draft.title.trim(),
       note: draft.note,
@@ -1121,8 +1573,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       opensAt,
       roster: draft.roster,
       open,
-      items: draft.items.map(({ used: _used, sold: _sold, ...item }) => item),
-      points: draft.points.map(({ used: _used, ...point }) => point),
+      items: draft.items.map(({ used: _used, sold: _sold, aiKey: _aiKey, ...item }) => item),
+      points: draft.points.map(({ used: _used, ...point }) => ({ ...point, name: point.name.trim(), address: point.address.trim(), hours: point.hours.trim() })),
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
       deals: draft.deals,
       slots,
@@ -1141,17 +1593,33 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     go((step + 1) as Step);
   }
 
-  async function send(open: boolean) {
+  async function send(open: boolean, current?: MyOfferDoc) {
     if (!draft || !shop) return;
-    const checked = check(draft, Date.now(), open);
+    let next = draft;
+    const base = first.current;
+    if (current && base) {
+      const latest = draftFrom(current, false);
+      next = replayFields(base, draft, latest);
+      next.items = replayParts(base.items, draft.items, latest.items);
+      next.points = replayParts(base.points, draft.points, latest.points);
+      next.rules = replayParts(base.rules, draft.rules, latest.rules);
+    }
+    const checked = check(next, Date.now(), open, current);
     if ("problem" in checked) {
       if (guided && checked.problem[0] !== step) go(checked.problem[0]);
       return setSaid(checked.problem[1]);
     }
-    setBusy(true);
+    setPending(open ? "open" : "save");
     setSaid(null);
     try {
-      const id = offerId ? (await saveMyDoc(offerId, checked.doc)).offer.id : (await startOffer(shop.slug, checked.doc)).id;
+      const saved = offerId ? await saveMyDoc(offerId, { ...checked.doc, revision: current?.revision ?? revision.current }) : null;
+      if (saved && store && status === "draft" && open && saved.offer.status === "open" &&
+          saved.items.some((item) => item.price > 0 && (item.stock === null || item.stock - item.sold >= item.least)) && (saved.points.length || saved.rules.length)) {
+        setListed(true);
+        window.scrollTo(0, 0);
+        return;
+      }
+      const id = saved ? saved.offer.id : (await startOnce(shop.slug, checked.doc)).id;
       if (!offerId) {
         if (other) {
           saveDraft(shop.slug, other);
@@ -1161,14 +1629,20 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
       location.assign(`${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
     } catch (e) {
+      if (e instanceof ApiFail && e.detail.current) {
+        setConflict({ current: e.detail.current, changes: e.detail.changes ?? [], open });
+        setPending(null);
+        return;
+      }
       const why = troubleOf(e);
       if (shutOut(why)) setTrouble(why);
       else {
         const at = e instanceof ApiFail ? STEP_OF[e.code] : undefined;
         if (guided && at && at !== step) go(at);
-        setSaid(whyNot(e, draft));
+        if (why === "network" || why === "down" || why === "limit") setToast(whyNot(e, draft));
+        else setSaid(whyNot(e, draft));
       }
-      setBusy(false);
+      setPending(null);
     }
   }
 
@@ -1190,8 +1664,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setSaid(null);
   }
 
-  /** Keep an item (where its sheet's item was, or as a new one), then open a new one written from it: the same good's next option. */
-  function keepAndAgain(one: ItemDraft) {
+  /** The next option copies the good. A different good starts with just the section and selling unit. */
+  function keepAndAgain(one: ItemDraft, next: "option" | "good") {
     if (!draft || !sheet) return;
     const now = [...draft.items];
     let at = sheet.at;
@@ -1201,6 +1675,11 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     } else now[at] = one;
     setDraft({ ...draft, items: now });
     setSaid(null);
+    if (next === "good") {
+      setToast(t("itemAdded", { name: one.name }));
+      setSheet({ kind: "item", at: null, after: at });
+      return;
+    }
     const { id: _id, used: _used, sold: _sold, variant: _variant, ...rest } = one;
     setSheet({ kind: "item", at: null, after: at, from: rest });
   }
@@ -1217,6 +1696,22 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       </select>
     </Field>
   );
+  if (listed && shop) {
+    const link = shopLink(shop.slug);
+    return (
+      <div class="page page-grouped">
+        <section class="hero">
+          <p class="shop-name">{shop.name}</p>
+          <h1>{t("firstListed")}</h1>
+        </section>
+        <section class="panel">
+          <a class="btn btn-primary btn-block" href={`${link}?preview`}>{t("firstView")}</a>
+          <CopyButton text={link} label={t("firstCopy")} />
+          <a class="btn btn-quiet btn-block" href={`${BASE}/my/t/${offerId}`}>{t("firstManage")}</a>
+        </section>
+      </div>
+    );
+  }
   return (
     <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
@@ -1230,6 +1725,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <h1>{store ? t("shopGoods") : t(fresh ? "editNew" : "editChange")}</h1>
       </section>
 
+      <Toast text={toast} />
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={() => void load()} />
       ) : noShop ? (
@@ -1240,7 +1736,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           </a>
         </div>
       ) : !draft ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : (
         <>
           {other && (
@@ -1259,7 +1755,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             <section class="panel">
               <div class="stack">
                 <p class="hint">{t("editLikeLastHint")}</p>
-                <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void likeLast()}>
+                <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "copy"} disabled={busy} onClick={() => void likeLast()}>
                   {t("editLikeLast", { title: last.title })}
                 </button>
               </div>
@@ -1295,7 +1791,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               <Rows
                 list={draft.items}
                 what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
+                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: qtyText(item.unit, item.stock) }), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
                 photo={(item) => item.photo}
                 empty={t("editNoItems")}
                 add={t("editAddItem")}
@@ -1339,22 +1835,42 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   )}
                 </>
               )}
-              {!store && !mayTime(Date.now()) && openedAt !== null && <p class="hint">{t("opensOpened", { when: whenText(openedAt) })}</p>}
+              {!store && !mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
               {!store && (
                 <Field label={t("ownerCloses")}>
                   <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
                 </Field>
               )}
               <h3 class="field-label">{t("editPoints")}</h3>
-              <Rows
-                list={draft.points}
-                what={(point) => point.name}
-                more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
-                empty={t("editNoPoints")}
-                add={t("editAddPoint")}
-                full={draft.points.length >= PLACES_MAX}
-                onOpen={(at) => setSheet({ kind: "point", at })}
-              />
+              {draft.points.length <= 1 && !draft.points[0]?.id && sheet?.kind !== "point" ? (
+                <>
+                  <PointFields
+                    typed={draft.points[0] ?? emptyPoint}
+                    invalid={!!draft.points.length && !draft.points[0].name.trim()}
+                    setTyped={(point) => {
+                      const started = point.name.trim() || point.address.trim() || point.hours.trim() || point.area;
+                      setDraft({ ...draft, points: started ? [point] : [] });
+                      setSaid(null);
+                    }}
+                  />
+                  {draft.points[0]?.name.trim() && (
+                    <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "point", at: null })}>
+                      <IconPlus size={18} />
+                      {t("editAddPoint")}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <Rows
+                  list={draft.points}
+                  what={(point) => point.name}
+                  more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
+                  empty={t("editNoPoints")}
+                  add={t("editAddPoint")}
+                  full={draft.points.length >= PLACES_MAX}
+                  onOpen={(at) => setSheet({ kind: "point", at })}
+                />
+              )}
               <h3 class="field-label">{t("editRules")}</h3>
               <Rows
                 list={draft.rules}
@@ -1403,6 +1919,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     </button>
                   </li>
                 </ul>
+                {draft.points.length > 0 && <PickupReview draft={draft} edit={(at) => setSheet({ kind: "point", at })} />}
               </div>
             </section>
           )}
@@ -1440,7 +1957,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 </p>
               )}
               {step === 3 && (
-                <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void send(false)}>
+                <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
                   {t("editKeepDraft")}
                 </button>
               )}
@@ -1456,8 +1973,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     {t("wizNext")}
                   </button>
                 ) : (
-                  <button type="button" class="btn btn-primary grow" disabled={busy} onClick={() => void send(true)}>
-                    {t(draft.opens ? "editAnnounce" : "openDraft")}
+                  <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
+                    {t(!draft.slotsOn && draft.points.some(point => !point.hours.trim()) ? "wizAnyway" : draft.opens ? "editAnnounce" : "openDraft")}
                   </button>
                 )}
               </div>
@@ -1471,17 +1988,26 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   {said}
                 </p>
               )}
-              {fresh || status === "draft" ? (
+              {conflict ? (
                 <>
-                  <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(true)}>
+                  <p class="problem" role="alert">
+                    {t("editConflict", { fields: [...new Set(conflict.changes.map(changeName))].join(" / ") || t("editSettings") })}
+                  </p>
+                  <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(conflict.open, conflict.current)}>
+                    {t("editReplay")}
+                  </button>
+                </>
+              ) : fresh || status === "draft" ? (
+                <>
+                  <button type="button" class="btn btn-primary btn-block btn-lg" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
                     {t(draft.opens ? "editAnnounce" : "openDraft")}
                   </button>
-                  <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void send(false)}>
+                  <button type="button" class="btn btn-quiet btn-block" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
                     {t("editKeepDraft")}
                   </button>
                 </>
               ) : (
-                <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(false)}>
+                <button type="button" class="btn btn-primary btn-block btn-lg" aria-busy={pending === "save"} disabled={busy} onClick={() => void send(false)}>
                   {t("editSave")}
                 </button>
               )}
@@ -1492,14 +2018,19 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           {sheet?.kind === "item" && shop && (
             <ItemSheet
               slug={shop.slug}
+              ai={home.page?.ai}
+              cover={mine?.cover}
               key={`${sheet.at}:${sheet.after}`}
               item={sheet.at === null ? null : draft.items[sheet.at]}
               from={sheet.from}
+              previous={sheet.after !== undefined && !sheet.from ? draft.items[sheet.after] : undefined}
               sections={sections}
+              goods={draft.items}
               canUp={sheet.at !== null && sheet.at > 0}
               canDown={sheet.at !== null && sheet.at < draft.items.length - 1}
               onSave={(item) => put("items", item)}
-              onAgain={(item) => keepAndAgain(item)}
+              onAgain={(item) => keepAndAgain(item, "option")}
+              onNext={sheet.at === null && draft.items.length + 1 < ITEMS_MAX ? (item) => keepAndAgain(item, "good") : undefined}
               onRemove={() => put("items", null)}
               onMove={(by) => put("items", null, by)}
               onClose={() => setSheet(null)}
@@ -1515,7 +2046,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               onClose={() => setSheet(null)}
             />
           )}
-          {sheet?.kind === "point" && <PointSheet point={sheet.at === null ? null : draft.points[sheet.at]} onSave={(point) => put("points", point)} onRemove={() => put("points", null)} onClose={() => setSheet(null)} />}
+          {sheet?.kind === "point" && <PointSheet hoursFocus={guided && step === 3} point={sheet.at === null ? null : draft.points[sheet.at]} onSave={(point) => put("points", point)} onRemove={() => put("points", null)} onClose={() => setSheet(null)} />}
           {sheet?.kind === "rule" && <RuleSheet rule={sheet.at === null ? null : draft.rules[sheet.at]} post={sheet.post === true} onSave={(rule) => put("rules", rule)} onRemove={() => put("rules", null)} onClose={() => setSheet(null)} />}
           {sheet?.kind === "spend" && (
             <SpendSheet deal={sheet.at === null ? null : (draft.deals[sheet.at] as SpendDeal)} taken={draft.deals.filter((one, at): one is SpendDeal => one.kind === "spend" && at !== sheet.at).map((one) => one.min)} onSave={(deal) => put("deals", deal)} onRemove={() => put("deals", null)} onClose={() => setSheet(null)} />

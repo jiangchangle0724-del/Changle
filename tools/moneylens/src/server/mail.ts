@@ -1,5 +1,5 @@
 /**
- * Erasure confirmations (accounts-requests.md, item 6; assessment 1.27).
+ * Erasure confirmations (accounts-requests.md, item 6; assessment 1.32).
  * Queue at most three per account in any 24 hours in the erasure transaction.
  * Deliver afterwards and retry hourly for thirty days.
  * No address or vault contents. Legacy "asked" letters are discarded without reading `erasing`.

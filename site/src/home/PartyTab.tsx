@@ -1,11 +1,11 @@
 import { Dices, KeyRound, RadioTower, ScanQrCode, UserPlus, Users } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { PlayersSheet } from "../components/PlayersSheet";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { GAME_BY_ID, GAMES, isNewGame, SOON, type GameId, type GameMeta, type SoonMeta } from "../games/registry";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
-import { LIGHTS, reduced, setLight } from "../lib/motion";
-import { haptic, sfx } from "../lib/sfx";
+import { EASE, LIGHTS, reduced, setLight } from "../lib/motion";
+import { haptic, homeSfx as sfx } from "../lib/homeAudio";
+import { homeSeason, nyeNow } from "../router";
 import { usePenaltyText, useStore } from "../store";
 import { Pill } from "../ui/Pill";
 import { Tile } from "../ui/Tile";
@@ -13,18 +13,16 @@ import "../ui/base.css";
 import { GameSheet, quickSeats } from "./GameSheet";
 import { runSweep } from "../lib/sweep";
 
+const Turntable = lazy(() => import("./Turntable"));
+const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
 // scan a table's QR code to join it: the camera and the decoder download when it first opens
 const ScanSheet = lazy(() => import("../online/ScanSheet").then((m) => ({ default: m.ScanSheet })));
 
 const ENTERED = "changle.entered";
-/** the last few games played on this phone, newest first: 现在玩这个 suggests something else */
+/** The last few games played on this phone, newest first. */
 const PLAYED = "changle.played";
 
-/*
- * The party tab, top to bottom (UI plan A4): tonight's people, 现在玩这个 (one game picked for this
- * many people, not the one just played), the filters, every game colored by its kind, coming soon.
- */
 type Filter = "all" | "drink" | "dry" | "body" | "online";
 const FILTERS: { key: Filter; label: T; drinkWord?: boolean }[] = [
   { key: "all", label: { zh: "全部", en: "All" } },
@@ -36,7 +34,7 @@ const FILTERS: { key: Filter; label: T; drinkWord?: boolean }[] = [
 const passes = (g: GameMeta, f: Filter) => f === "all" || (f === "drink" ? !!g.drinking : f === "dry" ? !g.drinking : g.category === f);
 /** playable on one phone by this many people */
 const fits = (g: GameMeta, n: number) => n >= (g.solo?.min ?? g.minPlayers) && n <= g.maxPlayers;
-/** the order 现在玩这个 suggests in: easy to start, fun at any size */
+/** The turntable's order: easy to start, fun at any size. */
 const STARTERS: GameId[] = ["truth", "undercover", "king", "superlatives", "prompts", "draw", "rogue", "postit", "wheel", "dice", "tune", "drama", "punchline", "limbo", "freeze", "euchre", "trip"];
 
 function readPlayed(): GameId[] {
@@ -54,9 +52,9 @@ function rememberPlayed(id: GameId) {
     /* private window: nothing to remember with */
   }
 }
-/** Games to suggest for this many people (0: nobody added yet), freshest first. */
-function suggestions(n: number, played: GameId[]): GameMeta[] {
-  const pool = STARTERS.map((id) => GAME_BY_ID[id]).filter((g) => g && g.ready && !g.hidden && !g.speaker && !g.stage && (n < 2 || fits(g, n)));
+/** Games to suggest for this many people, freshest first. */
+function suggestions(n: number, played: GameId[], ready: GameMeta[]): GameMeta[] {
+  const pool = STARTERS.map((id) => GAME_BY_ID[id]).filter((g) => ready.includes(g) && !g.speaker && !g.stage && fits(g, n));
   const recent = played.slice(0, 2);
   return [...pool.filter((g) => !recent.includes(g.id)), ...pool.filter((g) => recent.includes(g.id))];
 }
@@ -65,7 +63,7 @@ function suggestions(n: number, played: GameId[]): GameMeta[] {
 const BOUNCE =
   typeof CSS !== "undefined" && CSS.supports("animation-timing-function", "linear(0, 1)")
     ? "linear(0, 0.53 7%, 1.07 14%, 1.18 19%, 1.09 26%, 0.97 33%, 0.96 39%, 1.01 50%, 1.005 62%, 1)"
-    : "cubic-bezier(0.34, 1.56, 0.64, 1)";
+    : EASE.pop;
 
 export function PartyTab({
   card,
@@ -79,26 +77,28 @@ export function PartyTab({
   onPlay: (id: GameId) => void;
   onWishlist: () => void;
 }) {
-  const { players, ui, lang, fillSeats } = useStore();
+  const { players, ui, lang, fillSeats, family, setFamily } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
+  const season = homeSeason(nyeNow());
+  const cny = season === "cny";
+  // Shared tokens have exact copies in other apps. Only this invitation needs the lacquer palette.
+  useEffect(() => {
+    if (cny) void import("../season/cny.css");
+  }, [cny]);
   const n = players.length;
-  const [playersOpen, setPlayersOpen] = useState(false);
+  // Load the roster editor on first use, then keep it for the closing slide and unfinished names.
+  const [playersOpen, setPlayersOpen] = useState<boolean>();
   const [soonCard, setSoonCard] = useState<SoonMeta | null>(null);
-  const [online, setOnline] = useState<{ open: boolean; game?: GameId; join?: boolean }>({ open: false });
-  // (the online sheet downloads the first time it opens, and stays for its closing slide)
-  const [onlineUsed, setOnlineUsed] = useState(false);
-  useEffect(() => {
-    if (online.open) setOnlineUsed(true);
-  }, [online.open]);
-  const [scan, setScan] = useState(false);
-  const [scanUsed, setScanUsed] = useState(false);
-  useEffect(() => {
-    if (scan) setScanUsed(true);
-  }, [scan]);
+  // Like the roster, undefined means never opened. Keep each sheet mounted after it closes.
+  const [online, setOnline] = useState<{ open: boolean; game?: GameId; join?: boolean }>();
+  const [scan, setScan] = useState<boolean>();
   // (fetched while the page is idle, so the first tap opens it at once)
   useEffect(() => {
-    const id = setTimeout(() => void import("../online/OnlineSheet"), 2500);
+    const id = setTimeout(() => {
+      void import("../components/PlayersSheet");
+      void import("../online/OnlineSheet");
+    }, 2500);
     return () => clearTimeout(id);
   }, []);
   const sheet: GameMeta | null = card ? GAME_BY_ID[card] : null;
@@ -113,9 +113,16 @@ export function PartyTab({
   }, [card]);
   // the card that opens after the light lands: not if this tab has gone by then
   const landing = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(landing.current), []);
   const grid = useRef<HTMLDivElement>(null);
   const tl = useRef<ReturnType<typeof runSweep> | null>(null);
+  // A switch in either the settings or the board invalidates an in-flight spin and its landing.
+  useEffect(() => {
+    setSpinning(false);
+    return () => {
+      tl.current?.kill();
+      window.clearTimeout(landing.current);
+    };
+  }, [family]);
 
   const [entrance] = useState(() => {
     try {
@@ -131,9 +138,6 @@ export function PartyTab({
       /* fine */
     }
     setLight(LIGHTS.party);
-    return () => {
-      tl.current?.kill();
-    };
   }, []);
 
   // first visit of the session: the lights come up across the board
@@ -143,7 +147,7 @@ export function PartyTab({
       el.animate([{ transform: "translateY(26px) scale(0.94)", opacity: 0 }, { transform: "none", opacity: 1 }], {
         duration: 600,
         delay: 250 + k * 35,
-        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        easing: EASE.settle,
         fill: "backwards",
       }),
     );
@@ -157,20 +161,26 @@ export function PartyTab({
   const useFit = fit && n >= 2;
 
   // (a hidden game has only its own address, not a tile, even as coming soon)
-  const ready = GAMES.map((g, i) => (g.ready && !g.hidden ? i : -1)).filter((i) => i >= 0);
-  const shown = ready.filter((i) => passes(GAMES[i], activeFilter) && (!useFit || fits(GAMES[i], n)));
-  const soon = GAMES.map((g, i) => (g.ready || g.hidden ? -1 : i)).filter((i) => i >= 0);
+  const allowed = (g: GameMeta | SoonMeta) => !family || g.category !== "drink";
+  const board = GAMES.filter((g) => !g.hidden && allowed(g));
+  const ready = board.filter((g) => g.ready);
+  const shown = ready.filter((g) => passes(g, activeFilter) && (!useFit || fits(g, n))).map((g) => GAMES.indexOf(g));
+  const soon = board.filter((g) => !g.ready).map((g) => GAMES.indexOf(g));
+  const upcoming = SOON.filter(allowed);
 
-  // 现在玩这个: one game for this many people, and another on request
+  // Choosing a group size changes suggestions only. The board and the roster still use actual seats.
+  const [group, setGroup] = useState(4);
+  const count = n < 2 ? group : n;
   const [played, setPlayed] = useState(readPlayed);
-  const picks = useMemo(() => suggestions(n, played), [n, played]);
-  const [pickAt, setPickAt] = useState(0);
-  useEffect(() => setPickAt(0), [n]);
-  const pick = picks.length ? picks[pickAt % picks.length] : null;
+  const picks = suggestions(count, played, ready).slice(0, 5);
   const play = (id: GameId) => {
     rememberPlayed(id);
     setPlayed(readPlayed());
     onPlay(id);
+  };
+  const quickStart = (id: GameId) => {
+    fillSeats(quickSeats(GAME_BY_ID[id]));
+    play(id);
   };
 
   // 转一个 picks among the games on show (all of them, or the filtered ones)
@@ -215,9 +225,9 @@ export function PartyTab({
 
   const need = sheet ? Math.max(0, (sheet.solo?.min ?? sheet.minPlayers) - players.length) : 0;
 
-  const tile = (i: number, size?: "hero") => {
+  const tile = (i: number) => {
     const g = GAMES[i];
-    return (
+    const card = (
       <Tile
         name={g.name}
         lang={lang}
@@ -228,25 +238,75 @@ export function PartyTab({
         drinking={g.drinking && !custom}
         isNew={isNewGame(g)}
         soon={!g.ready}
-        lit={size ? false : lit === i}
-        size={size}
+        lit={lit === i}
         onOpen={() => open(g, i)}
       />
+    );
+    if (!family || !g.family) return card;
+    return (
+      <div style={{ display: "grid", position: "relative", minWidth: 0 }}>
+        {card}
+        <span style={{ position: "absolute", top: "var(--pad-card)", right: "var(--pad-card)", pointerEvents: "none" }}>
+          <Pill tone="success">{ui("allAges")}</Pill>
+        </span>
+      </div>
     );
   };
 
   return (
     <div className="party">
       <div className="party-side">
+        {season && (
+          <a href={"/" + season} className="btn btn-gold btn-block">
+            <Dices aria-hidden="true" />
+            {cny ? (zh ? "春节游戏包" : "Lunar New Year") : (zh ? "跨年夜" : "New Year's Eve")}
+          </a>
+        )}
+        {/* Keep a working first pick even while the plate and its styles are on the way. */}
+        {picks.length > 0 && (
+          <Suspense
+            fallback={
+              <div
+                style={{
+                  paddingTop: n < 2 ? "calc(3 * var(--space-12) + var(--space-6))" : "calc(2 * var(--space-12))",
+                  paddingBottom: "calc(6 * var(--space-12) + var(--space-6))",
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-block"
+                  style={{
+                    margin: "auto",
+                    width: "calc(2 * var(--space-12) + var(--space-8))",
+                    aspectRatio: "1",
+                    background: "var(--gel-pink)",
+                    color: "var(--color-on-accent)",
+                  }}
+                  onClick={() => quickStart(picks[0].id)}
+                >
+                  {ui("startPick", { name: picks[0].name[lang] })}
+                </button>
+              </div>
+            }
+          >
+            <Turntable
+              count={count}
+              onCount={n < 2 ? setGroup : undefined}
+              picks={picks}
+              onOpen={(g) => open(g, GAMES.indexOf(g))}
+              onStart={quickStart}
+            />
+          </Suspense>
+        )}
         <section className="tonight" aria-label={ui("tonight")}>
-          <div className="tonight-head">
-            <h2 className="section-title">{ui("tonight")}</h2>
-            {players.length > 0 && (
+          {players.length > 0 && (
+            <div className="tonight-head">
+              <h2 className="section-title">{ui("tonight")}</h2>
               <button type="button" className="link-btn" onClick={() => setPlayersOpen(true)}>
                 {ui("editPlayers")}
               </button>
-            )}
-          </div>
+            </div>
+          )}
           {players.length ? (
             // named by what it shows: a screen reader hears the names, then the count
             <button type="button" className="roster" onClick={() => setPlayersOpen(true)}>
@@ -287,35 +347,13 @@ export function PartyTab({
             </button>
           </div>
         </section>
-
-        {pick && (
-          <section className="now" aria-labelledby="now-title">
-            <div className="board-head">
-              <h2 className="section-title" id="now-title">
-                {zh ? "现在玩这个" : "Play this now"}
-              </h2>
-              {picks.length > 1 && (
-                <button type="button" className="link-btn" onClick={() => setPickAt((k) => k + 1)}>
-                  {zh ? "换一个" : "Another"}
-                </button>
-              )}
-            </div>
-            <p className="hint now-why">
-              {n >= 2
-                ? zh
-                  ? `${n} 个人，先来一局${pick.name.zh}`
-                  : `${n} of you: start with ${pick.name.en}`
-                : zh
-                  ? `先来一局${pick.name.zh}`
-                  : `Start with ${pick.name.en}`}
-            </p>
-            {tile(GAMES.indexOf(pick), "hero")}
-          </section>
-        )}
       </div>
 
-      <div className="party-main">
+      <div className="party-main" id="games">
         <div className="filters" role="group" aria-label={zh ? "筛选游戏" : "Filter games"}>
+          <Pill kind="toggle" tone="success" selected={family} onToggle={setFamily}>
+            {ui("family")} · {ui(family ? "soundOn" : "soundOff")}
+          </Pill>
           {filters.map((f) => (
             <Pill
               key={f.key}
@@ -351,10 +389,10 @@ export function PartyTab({
             ))}
           </div>
         ) : (
-          <p className="hint board-empty">{zh ? "没有合适的游戏，换个筛选试试。" : "Nothing fits. Try another filter."}</p>
+          <p className="hint board-empty" role="status">{ui("noGames")}</p>
         )}
 
-        {soon.length + SOON.length > 0 && (
+        {soon.length + upcoming.length > 0 && (
           <>
             <div className="board-head board-head-soon">
               <h2 className="section-title">{ui("soon")}</h2>
@@ -369,7 +407,7 @@ export function PartyTab({
                 </div>
               ))}
               {/* still being built, with no table game yet (一起跳): its card only says what it is */}
-              {SOON.map((s) => (
+              {upcoming.map((s) => (
                 <div key={s.key} className="board-cell">
                   <Tile
                     name={s.name}
@@ -392,34 +430,37 @@ export function PartyTab({
         )}
         <SoonCard item={soonCard} onClose={() => setSoonCard(null)} />
 
-        <p className="board-foot hint">
-          <Users size={14} /> {ui("adultsOnly")}
-          {lang === "zh" ? "。" : ". "}
-          {ui("responsible")}
-        </p>
+        {!family && (
+          <p className="board-foot hint">
+            <Users size={14} /> {ui("adultsOnly")}
+            {lang === "zh" ? "。" : ". "}
+            {ui("responsible")}
+          </p>
+        )}
       </div>
 
       {/* the card steps aside while its online sheet is up; back closes that sheet and shows the card again */}
       <GameSheet
-        game={online.open ? null : sheet}
+        game={online?.open ? null : sheet}
         need={need}
         onClose={() => onCard(null)}
         onPlay={play}
-        onQuickStart={(id) => {
-          fillSeats(quickSeats(GAME_BY_ID[id]));
-          play(id);
-        }}
+        onQuickStart={quickStart}
         onAddPeople={() => setPlayersOpen(true)}
         onOnline={(id) => setOnline({ open: true, game: id })}
         onWishlist={onWishlist}
       />
-      <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
-      {onlineUsed && (
+      {playersOpen !== undefined && (
+        <Suspense fallback={null}>
+          <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
+        </Suspense>
+      )}
+      {online && (
         <Suspense fallback={null}>
           <OnlineSheet open={online.open} game={online.game} focusCode={online.join} onClose={() => setOnline({ open: false })} />
         </Suspense>
       )}
-      {scanUsed && (
+      {scan !== undefined && (
         <Suspense fallback={null}>
           <ScanSheet
             open={scan}

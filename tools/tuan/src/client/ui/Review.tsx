@@ -7,7 +7,7 @@ import type { Application } from "../../api";
 import { BASE } from "../../base";
 import { ApiFail, answerApplication } from "../api";
 import { t, whenText } from "../i18n";
-import { kindWord, Lines } from "./common";
+import { kindWord, Lines, PayHow, PermitsLine, Reach } from "./common";
 
 
 function Fact({ label, text }: { label: string; text: string }) {
@@ -20,24 +20,34 @@ function Fact({ label, text }: { label: string; text: string }) {
   );
 }
 
-function One({ application, onChange }: { application: Application; onChange: () => void }) {
+type ReviewCopy = Application & { revision?: string };
+
+/** `loading`: the page may still be showing what it kept from before; decide only on what the server says now. */
+function One({ application, loading, onChange, onStale }: { application: ReviewCopy; loading: boolean; onChange: (decided?: boolean) => void; onStale: () => void }) {
   const { shop } = application;
   const [step, setStep] = useState<"accept" | "return" | "decline" | null>(null);
   const [reply, setReply] = useState("");
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function answer() {
-    if (!step) return;
+    if (!step || busy || loading || done) return;
     if (step === "return" && !reply.trim()) return setProblem(t("reviewErrReply"));
     setBusy(true);
     setProblem(null);
     try {
-      await answerApplication(shop.slug, step === "accept" ? { do: "accept" } : { do: step, reply });
-      setStep(null);
-      onChange();
+      const decision = step === "accept" ? { do: step, revision: application.revision } : { do: step, reply };
+      await answerApplication(shop.slug, decision);
+      setDone(true);
+      onChange(true);
     } catch (e) {
       const code = e instanceof ApiFail ? e.code : "failed";
+      if (code === "busy" || code === "notfound") {
+        setStep(null);
+        setBusy(false);
+        return onStale();
+      }
       setProblem(t(code === "reply" ? "reviewErrReply" : code === "decided" ? "reviewErrDecided" : code === "network" ? "netDown" : "editErrFailed"));
       if (code === "decided") onChange();
     }
@@ -49,7 +59,7 @@ function One({ application, onChange }: { application: Application; onChange: ()
     setProblem(null);
   };
   return (
-    <article class="stack">
+    <article id={`review-${shop.slug}`} class="stack" data-decided={done ? "" : undefined}>
       <div class="row-between">
         <h3 class="review-name">{shop.name}</h3>
         {application.state === "returned" && <span class="chip">{t("reviewSentBack")}</span>}
@@ -60,21 +70,21 @@ function One({ application, onChange }: { application: Application; onChange: ()
         {application.email} · {whenText(application.sentAt)}
       </p>
       <Fact label={t("ownerAbout")} text={shop.about} />
-      <Fact label={t("ownerContact")} text={shop.contact} />
-      <Fact label={t("ownerPay")} text={shop.pay} />
-      <Fact label={t("shopPermitField")} text={shop.permit} />
+      <Reach look={shop.look} contact={shop.contact} heading="h4" />
+      <PayHow shop={shop} heading="h4" />
+      <PermitsLine shop={shop} heading="h4" />
       <Fact label={t("reviewNote")} text={application.note} />
       {application.state === "returned" && <Fact label={t("reviewReturn")} text={application.reply} />}
 
       {step === null ? (
-        <div class="row">
-          <button type="button" class="btn btn-primary btn-sm" onClick={() => choose("accept")}>
+        <div class="merchant-pair">
+          <button type="button" class="btn btn-primary btn-sm" disabled={loading} onClick={() => choose("accept")}>
             {t("reviewAccept")}
           </button>
-          <button type="button" class="btn btn-quiet btn-sm" onClick={() => choose("return")}>
+          <button type="button" class="btn btn-quiet btn-sm" disabled={loading} onClick={() => choose("return")}>
             {t("reviewReturn")}
           </button>
-          <button type="button" class="btn btn-quiet btn-sm" onClick={() => choose("decline")}>
+          <button type="button" class="btn btn-quiet btn-sm" disabled={loading} onClick={() => choose("decline")}>
             {t("reviewDecline")}
           </button>
         </div>
@@ -109,10 +119,10 @@ function One({ application, onChange }: { application: Application; onChange: ()
             </p>
           )}
           <div class="row">
-            <button type="submit" class={`btn btn-sm ${step === "decline" ? "btn-danger" : "btn-primary"}`} disabled={busy}>
+            <button type="submit" class={`btn btn-sm ${step === "decline" ? "btn-danger" : "btn-primary"}`} disabled={busy || loading || done}>
               {t(step === "accept" ? "reviewAcceptYes" : step === "return" ? "reviewReturn" : "reviewDeclineYes")}
             </button>
-            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={() => choose(null)}>
+            <button type="button" class="btn btn-quiet btn-sm" disabled={busy || loading || done} onClick={() => choose(null)}>
               {t("reviewNo")}
             </button>
           </div>
@@ -123,14 +133,17 @@ function One({ application, onChange }: { application: Application; onChange: ()
 }
 
 /** The applications waiting for the owner, then those sent back and not yet sent again. */
-export function Review({ applications, onChange }: { applications: Application[]; onChange: () => void }) {
+export function Review({ applications, loading = false, onChange }: { applications: ReviewCopy[]; loading?: boolean; onChange: (decided?: boolean) => void }) {
+  const [changed, setChanged] = useState(false);
   return (
     <section class="panel" aria-labelledby="review-title">
       <h2 class="panel-title" id="review-title">
         {t("reviewTitle", { n: applications.length })}
       </h2>
+      {changed && <p class="problem" role="alert">{t("reviewChanged")}</p>}
       {applications.map((application) => (
-        <One key={application.shop.slug} application={application} onChange={onChange} />
+        <One key={application.revision ?? application.shop.slug} application={application} loading={loading} onChange={onChange}
+          onStale={() => { setChanged(true); onChange(); }} />
       ))}
     </section>
   );

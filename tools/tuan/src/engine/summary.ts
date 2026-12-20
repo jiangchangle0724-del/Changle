@@ -2,6 +2,7 @@
 // up) and what goes where (the same, one pickup point or delivery area at a time). Orders that were
 // cancelled count for nothing.
 import { caseFill, type CaseFill } from "./cases";
+import { mealTotals, type MealLine, type MealTotal } from "./meal";
 import { lineAmount } from "./money";
 import { weighed, type How, type OfferBook, type Order, type OrderLine, type Unit } from "./types";
 
@@ -19,6 +20,8 @@ export interface ItemTotal {
   amount: number;
   /** an item that comes only by the case: how far the orders fill it (on the list of what to get ready only) */
   case: CaseFill | null;
+  /** 套餐: what's in one, as the orders have it */
+  meal?: MealLine[];
 }
 
 export interface PlaceTotal {
@@ -39,11 +42,12 @@ export interface Summary {
   orders: number;
   cancelled: number;
   pieces: number;
-  /** cents, as ordered: goods, delivery, what deals took off, what was given back for problems (退款入账), and all of it together */
+  /** cents, as ordered: goods, delivery, what deals took off, and what was given back for problems (退款入账) */
   goods: number;
   fee: number;
   off: number;
   refunded: number;
+  /** cents due across standing orders, using the estimate only until weighed */
   total: number;
   /** orders marked paid, and what those come to (the weighed amount where there is one) */
   paid: number;
@@ -54,20 +58,39 @@ export interface Summary {
   unweighed: number;
   items: ItemTotal[];
   places: PlaceTotal[];
+  /** 套餐拆开: each 套餐 line's total across them, with the same-named good bought alone */
+  meals: MealTotal[];
 }
 
-/** What an order came to before anything was given back: the weighed amount once there is one, else as ordered; less what its deals took off (src/engine/deals.ts). */
-export const grossOf = (order: Pick<Order, "goods" | "fee" | "final" | "off">): number => Math.max(0, (order.final ?? order.goods + order.fee) - order.off);
+type OrderAmount = Pick<Order, "goods" | "fee" | "final" | "off"> & { lines?: readonly OrderLine[] };
+
+/** Keep goods as ordered and final unset until every weight is known. */
+export function grossOf(order: OrderAmount): number {
+  if (order.final !== null) return Math.max(0, order.final - order.off);
+  const estimate = order.lines?.reduce((sum, line) => sum + lineAmount(line.price, line.actual ?? line.qty), 0) ?? order.goods;
+  return Math.max(0, estimate + order.fee - order.off);
+}
 
 /** What an order comes to: that, less what its shop gave back for a problem with it (退款入账, src/engine/issue.ts). */
-export const dueOf = (order: Pick<Order, "goods" | "fee" | "final" | "off"> & { refunded?: number }): number => Math.max(0, grossOf(order) - (order.refunded ?? 0));
+export const dueOf = (order: OrderAmount & { refunded?: number }): number => Math.max(0, grossOf(order) - (order.refunded ?? 0));
+
+/** Compare the original checkout estimate with the current scale entries, even on a re-weigh. */
+export function weighPreview(order: Pick<Order, "goods" | "fee" | "off" | "refunded" | "lines">, weights: readonly Pick<OrderLine, "itemId" | "actual">[]) {
+  const checkout = dueOf({ goods: order.goods, fee: order.fee, off: order.off, final: null });
+  const readings = new Map(weights.map(({ itemId, actual }) => [itemId, actual]));
+  const lines = order.lines.map(line => readings.has(line.itemId) ? { ...line, actual: readings.get(line.itemId) ?? null } : line);
+  const due = dueOf({ ...order, lines, final: null });
+  return { checkout, due, delta: due - checkout, estimate: lines.some(line => weighed(line.unit) && line.actual === null) };
+}
 
 /** Lines added up item by item, listed in the group buy's own order (anything no longer listed comes last, as ordered). */
 function totals(lines: readonly { line: OrderLine }[], book: OfferBook): ItemTotal[] {
   const byItem = new Map<string, ItemTotal & { waiting: boolean }>();
   for (const { line } of lines) {
-    let sum = byItem.get(line.itemId);
-    if (!sum) byItem.set(line.itemId, (sum = { itemId: line.itemId, name: line.name, unit: line.unit, qty: 0, actual: weighed(line.unit) ? 0 : null, orders: 0, amount: 0, case: null, waiting: false }));
+    // The id survives edits. The line keeps the name and variant sold at the time.
+    const key = `${line.itemId}:${line.name}`;
+    let sum = byItem.get(key);
+    if (!sum) byItem.set(key, (sum = { itemId: line.itemId, name: line.name, unit: line.unit, qty: 0, actual: weighed(line.unit) ? 0 : null, orders: 0, amount: 0, case: null, waiting: false, ...(line.meal?.length ? { meal: line.meal } : {}) }));
     sum.qty += line.qty;
     sum.orders += 1;
     sum.amount += lineAmount(line.price, line.qty);
@@ -109,7 +132,7 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
     fee,
     off,
     refunded,
-    total: Math.max(0, goods + fee - off - refunded),
+    total: standing.reduce((sum, order) => sum + dueOf(order), 0),
     paid: paid.length,
     paidTotal: paid.reduce((sum, order) => sum + dueOf(order), 0),
     picked: standing.filter((order) => order.pickedAt !== null).length,
@@ -119,5 +142,16 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
       return size === null ? sum : { ...sum, case: caseFill(size, sum.qty) };
     }),
     places,
+    meals: mealTotals(linesOf(standing).map(({ line }) => line)),
   };
+}
+
+/** Set by the store when weighing invalidated the merchant's paid mark. */
+export const amountChanged = (order: Order & { amountChanged?: boolean }): boolean => order.amountChanged === true;
+
+/** A short packing total per unit. Individual goods and options stay separate in place.items. */
+export function stopQuantities(place: PlaceTotal): [Unit, number][] {
+  const quantities = new Map<Unit, number>();
+  for (const { unit, qty } of place.items) quantities.set(unit, (quantities.get(unit) ?? 0) + qty);
+  return [...quantities];
 }

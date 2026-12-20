@@ -6,6 +6,7 @@
 // doesn't fit is left at its default), checked strictly when a shop sends it.
 import { PHOTO_RE } from "./ids";
 import { phoneDigits } from "./phone";
+import { readEmail } from "./shop";
 import { cleanLines } from "./text";
 
 /** clean: white and plain; warm: cream and soft, for handmade things; bold: a dark band and large pictures, for food. */
@@ -39,13 +40,14 @@ export interface ShopLook {
   parts: Part[];
   gallery: string[];
   hours: string;
-  /** a WeChat ID, an Instagram name (without the @), a phone number's digits: "" when none */
+  /** a WeChat ID, an Instagram name (without the @), a phone number's digits and email: "" when none */
   wechat: string;
   instagram: string;
   phone: string;
+  email: string;
 }
 
-export const LOOK: ShopLook = { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: [...PARTS], gallery: [], hours: "", wechat: "", instagram: "", phone: "" };
+export const LOOK: ShopLook = { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: [...PARTS], gallery: [], hours: "", wechat: "", instagram: "", phone: "", email: "" };
 
 const isOne = <T extends string>(list: readonly T[], value: unknown): value is T => (list as readonly unknown[]).includes(value);
 const isPhoto = (value: unknown): value is string => typeof value === "string" && PHOTO_RE.test(value);
@@ -105,8 +107,11 @@ export function readLook(input: unknown, lenient = false): { ok: true; look: Sho
   const instagram = raw.instagram === undefined || gram === "" ? "" : INSTAGRAM_RE.test(gram) ? gram : refuse();
   const digits = typeof raw.phone === "string" && raw.phone.trim() !== "" ? phoneDigits(raw.phone) : "";
   const phone = digits === null ? refuse() : digits;
+  const address = raw.email === undefined ? "" : typeof raw.email === "string" ? raw.email.trim() : refuse();
+  const normalized = address ? readEmail(address) : "";
+  const email = normalized !== null && normalized.length <= 80 ? normalized : refuse();
   if (!fine && !lenient) return { ok: false };
-  return { ok: true, look: { theme, color, font, cover, logo, parts, gallery, hours, wechat, instagram, phone } };
+  return { ok: true, look: { theme, color, font, cover, logo, parts, gallery, hours, wechat, instagram, phone, email } };
 }
 
 /** The pictures a look names, each once: every one must be the shop's own. */

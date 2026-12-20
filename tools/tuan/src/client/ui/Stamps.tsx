@@ -4,11 +4,15 @@
 // card as a preview (ShopEdit.tsx).
 import type { InviteTerms } from "../../engine/invite";
 import type { StampTerms } from "../../engine/stamps";
-import { t } from "../i18n";
+import { inviteRewardText, t } from "../i18n";
 import { IconCheck, money, svg } from "./common";
 
-/** A shop's card in a line: 每满 5 单送 $5.00 券, and from how much where it says. */
-export const stampTermsText = (terms: StampTerms): string => (terms.min ? t("stampEveryMin", { need: terms.need, off: money(terms.off), min: money(terms.min) }) : t("stampEvery", { need: terms.need, off: money(terms.off) }));
+/** A shop's card in a line: 每满 5 单送 $5.00 券, and from how much where it says (an order counting from so much, the coupon usable from so much). */
+export function stampTermsText(terms: StampTerms): string {
+  const words = { need: terms.need, off: money(terms.off), min: money(terms.min), each: money(terms.each ?? 0) };
+  if (terms.each) return t(terms.min ? "stampEveryEachMin" : "stampEveryEach", words);
+  return t(terms.min ? "stampEveryMin" : "stampEvery", words);
+}
 
 /** A little card with a tick, for the tag. */
 const IconStamp = ({ size = 14 }: { size?: number }) =>
@@ -19,9 +23,6 @@ const IconStamp = ({ size = 14 }: { size?: number }) =>
       <path d="M8.5 12.5l2.3 2.3 4.7-4.8" />
     </>,
   );
-
-/** 邀请有礼 in a line: 邀来新朋友送 $5.00 券, and from how much where it says. */
-export const inviteTermsText = (terms: InviteTerms): string => (terms.min ? t("inviteEveryMin", { off: money(terms.off), min: money(terms.min) }) : t("inviteEvery", { off: money(terms.off) }));
 
 /** A present, for 邀请有礼. */
 export const IconPresent = ({ size = 14 }: { size?: number }) =>
@@ -39,9 +40,9 @@ export function InviteTag({ terms }: { terms: InviteTerms | null | undefined }) 
   if (!terms) return null;
   return (
     <p class="save-tags">
-      <span class="item-tag item-tag-stamp">
+      <span class="item-tag item-tag-stamp invite-tag">
         <IconPresent />
-        {t("inviteTag")} · {inviteTermsText(terms)}
+        <span>{t("inviteTag")} · {inviteRewardText(terms)}</span>
       </span>
     </p>
   );

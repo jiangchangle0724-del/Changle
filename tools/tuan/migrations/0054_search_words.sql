@@ -1,0 +1,10 @@
+ALTER TABLE events ADD COLUMN helped INTEGER;
+
+CREATE TABLE search_words (
+  day TEXT NOT NULL,
+  device TEXT NOT NULL,
+  q TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  helped INTEGER NOT NULL,
+  PRIMARY KEY (day, device, q)
+) WITHOUT ROWID;

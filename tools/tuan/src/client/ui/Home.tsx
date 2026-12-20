@@ -1,3 +1,6 @@
+import { looksPersonal } from "../../engine/personal";
+import { go, replaceAddress } from "../nav";
+import { track } from "../track";
 // Home: what's open now, to browse and search. The group buys open at the shops that are shown
 // here (a merchant can keep theirs off: ShopEdit.tsx), soonest to close first, as cards with their
 // first picture; the shops, each saying how its goods get to the buyer and kept on this phone with
@@ -7,16 +10,17 @@
 // and the shops here at once, and asks the server for goods (any good taking orders at a shop shown
 // here, picture or not, a group buy's too: GET /tuan/api/search); it stays in the address (?q=), so
 // back from a good finds the same, and this phone keeps its last few searches to tap again.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
+import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { spendText } from "./Deals";
-import { Good, tilesOf } from "./Good";
+import { matchesFor, pickupHere, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
+import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 import { keptShopToo } from "./push";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
@@ -29,8 +33,18 @@ const NEW_SHOP_DAYS = 30;
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
 
-/** Whether what's typed is in any of these words (case and width set aside, as a buyer types). */
-const has = (query: string, ...words: string[]) => words.some((word) => word.normalize("NFKC").toLowerCase().includes(query));
+/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿. */
+function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
+  if (!query) return rows;
+  const stem = /^\p{Script=Han}+[子儿]$/u.test(query) ? query.slice(0, -1) : "";
+  const exact: T[] = [], shorter: T[] = [];
+  for (const row of rows) {
+    const words = fields(row).map(word => word.normalize("NFKC").toLowerCase());
+    if (words.some(word => word.includes(query))) exact.push(row);
+    else if (stem && words.some(word => word.includes(stem))) shorter.push(row);
+  }
+  return exact.concat(shorter);
+}
 
 /** 为你推荐's why, as its tile says it beside the shop. */
 const WHY: Record<ForYouWhy, "whyAgain" | "whyKept" | "whySale" | "whyNew" | "whyKeptShop" | "whyBoughtShop"> = {
@@ -42,23 +56,84 @@ const WHY: Record<ForYouWhy, "whyAgain" | "whyKept" | "whySale" | "whyNew" | "wh
   boughtShop: "whyBoughtShop",
 };
 
-export function Home() {
+function recommendations() {
+  const orders = myOrders().map(({ code, tail }) => ({ code, tail }));
+  const shops = keptShops().slice(0, 30);
+  const goods = keptGoods().map(({ offerId, itemId }) => ({ offerId, itemId }));
+  return orders.length || shops.length || goods.length ? { orders, shops, goods } : null;
+}
+
+export function warmHome(search: URLSearchParams) {
+  const forYou = recommendations();
+  const q = search.get("q")?.normalize("NFKC").trim().toLowerCase();
+  const args = pickupArgs(pickupHere());
+  return Promise.all([getHome.warm(...args), !args.length && forYou && getForYou.warm(forYou), q && searchGoods.warm(q, ...args)]);
+}
+
+/** Home can be drawn whole at once: its answer (and the search's) is already on this phone. */
+export function homeKept(search: URLSearchParams) {
+  const q = search.get("q")?.normalize("NFKC").trim().toLowerCase();
+  const args = pickupArgs(pickupHere());
+  return !!getHome.kept(...args) && (!q || !!searchGoods.kept(q, ...args));
+}
+
+export function Home({ search }: { search: URLSearchParams }) {
   useLang();
+  useTitle(t("homeTitle"));
   // (sent inside the page itself, it's drawn whole at once; else asked for)
-  const [page, setPage] = useState<HomePage | null>(() => booted<HomePage>("/home"));
+  const pickup = usePickup();
+  const args = useMemo(() => pickupArgs(pickup.filter), [pickup.filter]);
+  const [key = ""] = args;
+  const [raw, setPage] = useState(() => {
+    const sent = booted<HomePage>("/home");
+    return sent ? getHome.seed(sent) : getHome.kept();
+  });
+  const [filtered, setFiltered] = useState<{ key: string; page: HomePage } | null>(() => {
+    const page = key && getHome.kept(...args);
+    return page ? { key, page } : null;
+  });
+  const available = useMemo(() => matchesFor(raw?.windows, pickup.filter, raw?.now ?? Date.now()), [raw, pickup.filter]);
+  const previewGoods = <G extends ShopGood & { offerId: string }>(goods: G[]) =>
+    goods.filter(good => good.left && available.offers.has(good.offerId)).map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
+  const tileTime = (good: ShopGood & { offerId: string }) => good.left ? good.pickup ?? available.offers.get(good.offerId) : undefined;
+  const page = useMemo(() => {
+    // While the server searches the entire directory, narrow the embedded preview.
+    if (key && filtered?.key === key) return filtered.page;
+    if (!raw || !key) return raw;
+    const offers = raw.offers.filter(one => available.offers.has(one.id)).map(one => ({ ...one, pickup: available.offers.get(one.id) }));
+    return {
+      ...raw, offers,
+      shops: raw.shops.filter(shop => available.shops.has(shop.slug)).map(shop => ({
+        ...shop, pickup: available.shops.get(shop.slug), open: offers.filter(one => one.shop.slug === shop.slug).length,
+      })),
+      goods: previewGoods(raw.goods),
+      sales: previewGoods(raw.sales),
+    };
+  }, [raw, available, key, filtered]);
   const [failed, setFailed] = useState(false);
   // (what was being searched for comes back with the address: back from a good, a reload)
-  const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
-  const [found, setFound] = useState<{ q: string; page: SearchPage } | null>(null);
-  const asked = useRef("");
-  const [recent, setRecent] = useState(recentSearches);
+  const [query, setQuery] = useState(() => search.get("q") ?? "");
+  const q = query.normalize("NFKC").trim().toLowerCase();
+  const [found, setFound] = useState<{ q: string; key: string; page: SearchPage } | null>(() => {
+    const page = searchGoods.kept(q, ...args);
+    return page && { q, key, page };
+  });
+  const [searchState, setSearchState] = useState<"pending" | "done" | "failed">("pending");
+  const [retry, setRetry] = useState(0);
+  const [also, setAlso] = useState(() => searchAlso.kept(q));
+  const [recent, setRecent] = useState(() => recentSearches().filter(word => !looksPersonal(word)));
   const [focused, setFocused] = useState(false);
   const [kind, setKind] = useState<ShopKind | null>(null);
+  const changePickup: typeof pickup.change = next => {
+    setKind(null);
+    pickup.change(next);
+  };
   // finding an order by its code: a link until it's wanted
   const [finding, setFinding] = useState(false);
   // the shops kept on this phone
   const [kept, setKept] = useState(keptShops);
   const keep = (shop: HomeShop, on: boolean) => {
+    if (on) track({ kind: "keep", page: "home", shop: shop.slug });
     setKept(keepShop(shop.slug, on, { name: shop.name, kind: shop.kind, logo: shop.logo, color: shop.color }));
     // (上新提醒 on: this one joins it, or leaves)
     void keptShopToo(shop.slug, on);
@@ -71,46 +146,84 @@ export function Home() {
   };
 
   useEffect(() => {
-    if (!page) getHome().then(setPage, () => setFailed(true));
-  }, []);
+    let current = true;
+    setFailed(false);
+    const show = (page: HomePage) => {
+      if (!current) return;
+      if (key) setFiltered({ key, page });
+      else setPage(page);
+    };
+    const kept = getHome.kept(...args);
+    if (kept) show(kept);
+    getHome(...args).then(show, () => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [args]);
 
-  const q = query.normalize("NFKC").trim().toLowerCase();
+  const publicQuery = looksPersonal(query) ? "" : query.trim();
   // the goods: asked of the server once typing rests (only the latest answer counts)
-  useEffect(() => {
-    asked.current = q;
-    if (!q) return setFound(null);
-    const timer = setTimeout(() => {
-      searchGoods(q).then(
-        (got) => asked.current === q && setFound({ q, page: got }),
-        () => undefined,
-      );
+  useLayoutEffect(() => {
+    setSearchState("pending");
+    const kept = searchGoods.kept(q, ...args);
+    setFound(was => kept ? { q, key, page: kept } : was?.q === q ? was : null);
+    setAlso(searchAlso.kept(q));
+    if (!q) return;
+    let active = true;
+    let timer = setTimeout(() => {
+      searchGoods(q, ...args).then((page) => {
+        if (!active) return;
+        setFound({ q, key, page });
+        setSearchState("done");
+        if (key || page.goods.length >= 3 || Array.from(q).length < 2) {
+          setAlso({ terms: [], goods: [] });
+          return;
+        }
+        timer = setTimeout(() => {
+          searchAlso(q).then((extra) => active && setAlso(extra), () => active && setAlso({ terms: [], goods: [] }));
+        }, 1000);
+      }, () => { if (active) setSearchState("failed"); });
     }, SEARCH_WAIT);
-    return () => clearTimeout(timer);
-  }, [q]);
-  useEffect(() => {
-    const url = new URL(location.href);
-    if (query.trim()) url.searchParams.set("q", query.trim());
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [q, args, retry]);
+  useLayoutEffect(() => {
+    const url = new URL(BASE + "/", location.origin);
+    url.search = search.toString();
+    url.hash = location.hash;
+    if (publicQuery) url.searchParams.set("q", publicQuery);
     else url.searchParams.delete("q");
-    history.replaceState(history.state, "", url.pathname + url.search);
-  }, [query]);
-  const remember = () => query.trim() && setRecent(rememberSearch(query.trim()));
-  const offers = useMemo(() => (page?.offers ?? []).filter((offer) => (!kind || offer.shop.kind === kind) && (!q || has(q, offer.title, offer.shop.name, ...offer.goods))), [page, kind, q]);
-  const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
-  // Home already lists shops newest first. Keep that order within the chosen kind.
-  const isNew = (shop: HomeShop) => page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
+    replaceAddress(url);
+  }, [publicQuery]);
+  const remember = () => publicQuery && setRecent(rememberSearch(publicQuery).filter(word => !looksPersonal(word)));
+  const offers = useMemo(() => matchingQuery(
+    (page?.offers ?? []).filter(offer => !kind || offer.shop.kind === kind), q, offer => [offer.title, offer.shop.name, ...offer.goods],
+  ), [page, kind, q]);
+  const shops = useMemo(() => matchingQuery(
+    (page?.shops ?? []).filter(shop => !kind || shop.kind === kind), q, shop => [shop.name, shop.tagline, shop.about],
+  ), [page, kind, q]);
+  // Only real shops get a turn in the new shops row. Keep the server order when filtering.
+  const isNew = (shop: HomeShop) => !shop.demo && page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
   const newShops = shops.filter(isNew);
+  const olderShops = shops.filter((shop) => !shop.demo && !isNew(shop));
   const storeCard = (shop: HomeShop, at: number) => (
     <Store key={shop.slug} shop={shop} at={at} isNew={isNew(shop)} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
   );
-  // (a kind is offered only where there's something of it)
-  const kinds = SHOP_KINDS.filter((each) => page?.shops.some((shop) => shop.kind === each));
+  // Only preview the previous response while waiting. The server can find items beyond both limits.
+  const searchResults = useMemo(() => {
+    if (!q || found?.q !== q) return null;
+    if (found.key === key) return found.page.goods;
+    return key ? previewGoods(found.page.goods) : null;
+  }, [found, q, key, available]);
+  const kinds = SHOP_KINDS.filter(each => page?.shops.some(shop => shop.kind === each) || searchResults?.some(good => good.shop.kind === each));
   // goods: searching, the server's (until it answers, home's own found the same way); else home's own,
   // from the shops' own goods (by their shop's kind)
   const goods = useMemo(() => {
+    if (searchResults) return searchResults.filter(good => !kind || good.shop.kind === kind);
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
-    const all: SearchPage["goods"] = q && found?.q === q ? found.page.goods : (page?.goods ?? []).map((good) => ({ ...good, store: true }));
-    return all.filter((good) => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || found?.q === q || has(q, good.name, good.shop.name)));
-  }, [page, kind, q, found]);
+    const preview = (page?.goods ?? []).filter(good => !kind || kindOf.get(good.shop.slug) === kind);
+    return matchingQuery(preview, q, good => [good.name, good.shop.name]).map(good => ({ ...good, store: true }));
+  }, [page, kind, q, searchResults]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)
   const [ended, setEnded] = useState(0);
@@ -126,19 +239,17 @@ export function Home() {
   const nextEnd = Math.min(...sales.map((good) => good.sale?.until ?? Infinity));
   // 为你推荐: what this phone may like at the shops it kept or bought from (asked as home opens; a phone
   // that remembers nothing asks nothing), by the kind picked, the ones in 限时特价 there only
-  const [forYou, setForYou] = useState<ForYouPage["goods"] | null>(null);
+  const [input] = useState(recommendations);
+  const [forYou, setForYou] = useState<ForYouPage["goods"] | null>(() => input && (getForYou.kept(input)?.goods ?? null));
   useEffect(() => {
-    const orders = myOrders().map(({ code, tail }) => ({ code, tail }));
-    const shops = keptShops().slice(0, 30);
-    const kept = keptGoods().map(({ offerId, itemId }) => ({ offerId, itemId }));
-    if (!orders.length && !shops.length && !kept.length) return;
-    getForYou({ orders, shops, goods: kept }).then((got) => setForYou(got.goods), () => undefined);
-  }, []);
+    if (!pickup.active && input) getForYou(input).then((got) => setForYou(got.goods), () => undefined);
+  }, [pickup.active]);
   const inSales = new Set(sales.map((good) => `${good.offerId}:${good.id}`));
   const picks = useMemo(() => {
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
+    if (pickup.active) return [];
     return (forYou ?? []).filter((good) => !inSales.has(`${good.offerId}:${good.id}`) && (!kind || kindOf.get(good.shop.slug) === kind));
-  }, [forYou, page, kind, sales]);
+  }, [forYou, page, kind, sales, pickup.active]);
   const liked = tilesOf(picks, (good) => `${good.offerId}\n${good.name}`);
   const words = q.split(" ").filter(Boolean);
   // (a good's options are one tile; not searching, the ones in 限时特价 and 为你推荐 are there only)
@@ -147,12 +258,35 @@ export function Home() {
     goods.filter((good) => !onSale.has(`${good.offerId}:${good.id}`)),
     (good) => `${good.offerId}\n${good.name}`,
   );
-  const nothing = page !== null && !shops.length && !offers.length && !goods.length;
+  const matches = shops.length + offers.length + finds.length;
+  const extra = useMemo(() => {
+    if (key || !also?.terms.length || found?.q !== q) return [];
+    const shown = new Set(goods.map(good => `${good.offerId}:${good.id}`));
+    return tilesOf(also.goods.filter(good =>
+      !shown.has(`${good.offerId}:${good.id}`) && (!kind || good.shop.kind === kind),
+    ), good => `${good.offerId}\n${good.name}`);
+  }, [also, found, q, goods, kind, page, key]);
+  // Wait for the extra tiles, but never count a late answer a second time.
+  const counted = useRef<typeof found>(null);
+  useEffect(() => {
+    if (!page || !q || found?.q !== q || found.key !== key || counted.current === found) return;
+    const count = () => {
+      counted.current = found;
+      track({ kind: "search", page: "home", q, n: matches, helped: extra.length });
+    };
+    if (also) return count();
+    const deadline = setTimeout(count, 3000);
+    return () => clearTimeout(deadline);
+  }, [found, !!page, q, key, also]);
+  const nothing = page !== null && !shops.length && !offers.length && !goods.length && !extra.length;
+  // Local previews and an earlier filter's response cannot establish an empty result.
+  const searchFailed = q && searchState === "failed";
+  const searching = q && !searchFailed && (searchState === "pending" || found?.q !== q || found.key !== key || (nothing && !also));
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);
-  const comingUp = offers.filter((offer) => offer.opensAt !== null).sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  const comingUp = offers.filter((offer) => offer.opensAt !== null);
   // (nothing open and no shop: nothing to search)
-  const bare = page !== null && !page.offers.length && !page.shops.length;
+  const bare = !pickup.active && page !== null && !page.offers.length && !page.shops.length;
 
   return (
     // (a tap on what was found keeps the search on this phone)
@@ -189,6 +323,7 @@ export function Home() {
               }}
             />
           </label>
+          <PickupLine {...pickup} change={changePickup} />
           {/* the box open and empty: this phone's last searches, to tap again */}
           {focused && !query && recent.length > 0 && (
             <div class="recent">
@@ -254,6 +389,13 @@ export function Home() {
         </div>
       )}
 
+      {searchFailed ? (
+        <div class="row center" role="alert">
+          <p class="problem">{t("searchFailed")}</p>
+          <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
+        </div>
+      ) : searching && !nothing && <p class="hint center" role="status">{t("searching")}</p>}
+
       <Mine />
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
@@ -266,9 +408,9 @@ export function Home() {
             </h2>
             <SaleClock until={nextEnd} onEnd={() => setEnded((n) => n + 1)} />
           </div>
-          <ul class={deals.length > 2 ? "goods goods-row" : "goods"}>
+          <ul data-scroll-row="sales" class={deals.length > 2 ? "goods goods-row" : "goods"}>
             {deals.map(({ good, options }) => (
-              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
             ))}
           </ul>
         </section>
@@ -280,20 +422,20 @@ export function Home() {
           <h2 class="home-title" id="home-for-you">
             {t("homeForYou")}
           </h2>
-          <ul class={liked.length > 2 ? "goods goods-row" : "goods"}>
+          <ul data-scroll-row="picks" class={liked.length > 2 ? "goods goods-row" : "goods"}>
             {liked.map(({ good, options }) => (
-              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={`${good.shop.name} · ${t(WHY[good.why])}`} />
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={`${good.shop.name} · ${t(WHY[good.why])}`} />
             ))}
           </ul>
         </section>
       )}
 
-      {!q && newShops.length > 0 && shops.length - newShops.length >= 3 && (
+      {!q && newShops.length > 0 && olderShops.length >= 3 && (
         <section class="home-block" aria-labelledby="home-new">
           <h2 class="home-title" id="home-new">
             {t("homeNew")}
           </h2>
-          <ul class="stores stores-row">{newShops.map(storeCard)}</ul>
+          <ul data-scroll-row="new" class="stores stores-row">{newShops.map(storeCard)}</ul>
         </section>
       )}
 
@@ -306,12 +448,12 @@ export function Home() {
             {q && <span class="home-count">{finds.length}</span>}
           </h2>
           {/* (searching: what's found, as a grid to look through, each with its shop, a group buy's said so, and what was typed marked) */}
-          <ul class={!q && finds.length > 4 ? "goods goods-row" : "goods"}>
+          <ul data-scroll-row="goods" class={!q && finds.length > 4 ? "goods goods-row" : "goods"}>
             {finds.map(({ good, options }) => (
-              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} />
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} />
             ))}
           </ul>
-          {q && found?.q === q && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
+          {q && found?.q === q && found.key === key && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
         </section>
       )}
 
@@ -365,13 +507,27 @@ export function Home() {
           </ul>
         </section>
       )}
-      {nothing && <p class="hint home-none">{t(q || kind ? "homeNothing" : "homeNone")}</p>}
+      {also && extra.length > 0 && (
+        <section class="home-block" aria-labelledby="home-also">
+          <p class="hint" id="home-also">{t("searchAlso", { terms: also.terms.join(" · ") })}</p>
+          <ul class="goods goods-also">
+            {extra.map(({ good, options }) => (
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {nothing && !searchFailed && (
+        <p class="hint home-none" role="status">
+          {t(searching ? "searching" : pickup.active ? "noPickupMatch" : q || kind ? "homeNothing" : "homeNone")}
+        </p>
+      )}
 
       <section class="panel home-cta">
         <h2 class="panel-title">{t("homeCta")}</h2>
         <p>{t("homeCtaLine")}</p>
         <div class="row">
-          <a class="btn btn-primary" href={`${BASE}/my`}>
+          <a class="btn btn-primary" href={`${BASE}/sell`}>
             {t("homeCtaButton")}
           </a>
           <a class="link-btn" href={`${BASE}/my`}>
@@ -389,6 +545,8 @@ export function Home() {
       )}
 
       <p class="foot">{t("footMoney")}</p>
+      <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
+      <PickupSheet {...pickup} change={changePickup} />
       <TabBar at="home" />
     </div>
   );
@@ -418,12 +576,14 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
         <span class="deal-body">
           <strong class="deal-title">{offer.title}</strong>
           <span class="deal-shop">
-            {offer.shop.name} · {kindWord(offer.shop.kind)}
+            {offer.shop.name}
+            {offer.demo && <span class="demo-chip">{t("demoChip")}</span>} · {kindWord(offer.shop.kind)}
           </span>
           <span class="deal-meta">
             {offer.opensAt !== null ? t("opensAt", { when: whenText(offer.opensAt) }) : t("closesAt", { when: whenText(offer.closesAt) })}
             {offer.orders !== null && offer.orders > 0 && ` · ${t("homeOrders", { n: offer.orders })}`}
           </span>
+          {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
           {goods && <span class="deal-goods">{offer.items > 4 ? t("homeGoodsMore", { goods, n: offer.items }) : goods}</span>}
           <span class="deal-tags">
             {offer.pickups > 0 && <span class="item-tag">{t("homePickups", { n: offer.pickups })}</span>}
@@ -473,12 +633,16 @@ function Store({ shop, at, isNew, kept, onKeep }: { shop: HomeShop; at: number; 
           {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>
         <span class="store-body">
-          <strong class="store-name">{shop.name}</strong>
+          <strong class="store-name">
+            {shop.name}
+            {shop.demo && <span class="demo-chip">{t("demoChip")}</span>}
+          </strong>
           {line && <span class="store-line">{line}</span>}
           <span class="store-meta">
             <Rating stars={shop.stars} count={shop.reviews} />
             <span class="store-kind">{kindWord(shop.kind)}</span>
             {shop.open > 0 && <span class="store-open">{t("homeShopOpen", { n: shop.open })}</span>}
+            {shop.pickup && <span class="hint">{pickupText(shop.pickup)}</span>}
             {shop.ways && <Ways ways={shop.ways} />}
           </span>
         </span>
@@ -550,7 +714,7 @@ function FindOrder() {
       class="panel"
       onSubmit={(event) => {
         event.preventDefault();
-        if (ORDER_RE.test(tidy)) location.assign(`${BASE}/o/${tidy}`);
+        if (ORDER_RE.test(tidy)) go(`${BASE}/o/${tidy}`);
       }}
     >
       <h2 class="panel-title">{t("findOrder")}</h2>

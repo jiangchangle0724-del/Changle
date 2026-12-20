@@ -4,11 +4,12 @@
 // back whenever it can't: no WebGL, motion reduced, the setting off, a flat board, a slow phone, or a
 // file that didn't load. The 2D tokens stay in the page either way: they're where the 3D layer reads
 // where everyone stands and how they feel.
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { RefObject } from "preact";
 import type {
   BuildingIn,
   FrameIn,
+  RideIn,
   TokenIn,
   WorldApi,
   mountWorld,
@@ -24,8 +25,14 @@ import { FLY_MS, GROUP_DOT, type Flight } from "../art/RouteMap";
 import { BASE } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
+import { planMove, withTimes, type RidePlan } from "./ridePlan";
 import { stage } from "./stage3d";
-import { serverNow } from "../store";
+import { OWNER_PATH } from "../art/boardType";
+import { TEAM_COLORS, TEAM_LETTERS } from "./common";
+import { getLang } from "../i18n";
+import { FrameLog, TELL } from "./frames";
+import { reportFrames } from "../report";
+import { getState, serverNow } from "../store";
 import type { DanceView } from "../../room/protocol";
 
 type WorldModule = { mountWorld: typeof mountWorld };
@@ -178,6 +185,10 @@ export function World3D({
   scaleRef.current = scale;
   const shownRef = useRef(onShown);
   shownRef.current = onShown;
+  // Board also sets the wrapper's class (on-ride, zoom, globe) on a render.
+  useLayoutEffect(() => {
+    if (stage.print && stage.print.svg === rig.current?.svg) wrap.current?.classList.add("printed");
+  });
   useEffect(() => {
     const cv = canvas.current;
     const box = wrap.current;
@@ -186,6 +197,25 @@ export function World3D({
     let gone = false;
     let ready = false;
     let shown = false;
+    let print = false;
+    try {
+      print = localStorage.getItem("bt.w3d.print") !== "0";
+    } catch {
+      // Storage unavailable: keep the page's face.
+    }
+    let printed = false;
+    let printWhy = "";
+    let paperSvg: SVGSVGElement | undefined;
+    const aimStarts = new WeakMap<SVGPathElement, number>();
+    const unprint = () => {
+      if (!printed) return;
+      box.classList.remove("printed");
+      if (stage.print && stage.print.svg === paperSvg) {
+        delete stage.print;
+        const r = rig.current;
+        if (r && r.svg === paperSvg) r.turn(r.rotation());
+      }
+    };
     const size = { w: box.clientWidth, h: box.clientHeight };
     const keep = keepAnyway();
     const sized = new ResizeObserver(() => {
@@ -196,6 +226,11 @@ export function World3D({
     const show = (on: boolean) => {
       if (on === shown) return;
       shown = on;
+      if (on && printed && rig.current) {
+        paperSvg = rig.current.svg;
+        stage.print = { svg: paperSvg, drawn: rig.current.rotation(), presses: [] };
+        box.classList.add("printed");
+      } else if (!on) unprint();
       shownRef.current(on);
     };
     // (a slow phone: frame times watched once the travelers are up. Frames that followed a drawn frame
@@ -213,7 +248,58 @@ export function World3D({
     let probing = false;
     let waited = 0;
     let windows = 0;
-    const read = (drew: boolean): FrameIn | null => {
+    // (how smoothly it runs here, counted as it plays and told to the server: ui/frames.ts)
+    const log = new FrameLog();
+    let level = 0;
+    try {
+      level = Number(sessionStorage.getItem(QUALITY_KEY)) || 0;
+    } catch {
+      // (private mode: from the top)
+    }
+    let told = 0;
+    let toldAt = 0;
+    const tell = () => {
+      const s = log.summary({ q: level, canvas: `${cv.width}x${cv.height}`, print: !print ? "off" : printed ? "on" : `failed ${printWhy}`.trim() });
+      if (!s) return;
+      told++;
+      toldAt = log.frames;
+      reportFrames(s.msg, s.detail, s.worst);
+    };
+    // (leaving, or the phone put down: what's been counted since goes too, if it's enough to say more)
+    const leaving = () => {
+      if (document.visibilityState === "hidden" && told < TELL.most && log.frames - toldAt >= (told ? TELL.more : TELL.frames)) tell();
+    };
+    document.addEventListener("visibilitychange", leaving);
+    // Ride already supplies the exact position. Read its beat sheet once for the lean and
+    // landing, using the dice clock from the same frame (including a tap to skip ahead).
+    let plan: RidePlan | null = null;
+    let permit: Element | null = null;
+    const riding = (now: number): RideIn | null => {
+      const r = stage.ride;
+      if (!r) {
+        plan = permit = null;
+        return null;
+      }
+      const dice = stage.dice;
+      if (plan?.seat !== r.seat || (dice && plan.key !== dice.key)) {
+        const view = getState().view;
+        const move = view && planMove(view, [r.seat], now);
+        plan = move ? withTimes(move) : null;
+        // A car permit starts after the dice. Its stamp tells us about a skip.
+        permit = plan && !plan.rolled ? box.querySelector(".ride") : null;
+      }
+      if (!plan) return r;
+      const t = dice?.t ?? (permit?.classList.contains("landed") ? plan.t.land : now - plan.start);
+      for (let i = 0; i < plan.legs.length; i++) {
+        const { from, dir, steps } = plan.legs[i];
+        const { at, per, cut } = plan.t.legs[i];
+        if (t < at) break;
+        if (!cut && t < at + steps * per) return { ...r, walk: { from, dir, steps, k: (t - at) / per } };
+      }
+      if (t >= plan.t.land && plan.legs.some((l) => l.steps)) return { ...r, landed: plan.key };
+      return r;
+    };
+    const read = (drew: boolean, ms = 0): FrameIn | null => {
       const cam = stage.cam;
       const p = pan.current;
       const svg = rig.current?.svg;
@@ -222,6 +308,10 @@ export function World3D({
         return null;
       }
       const now = performance.now();
+      if (ready && lastT && now - lastT < PAUSED_MS) {
+        log.add(stage.ride ? "ride" : "else", now - lastT, drew, ms);
+        if (!told && log.rides >= TELL.rides && log.frames >= TELL.frames) tell();
+      }
       if (ready && lastT && !keep) {
         // (a gap of half a second or more is the browser holding the page's frames back, a window out of
         // sight or a screen going off, which it may do without calling the page hidden: not the drawing
@@ -263,6 +353,7 @@ export function World3D({
               (window as unknown as { __w3dWatch: unknown }).__w3dWatch = { n: ++windows, drawn: Math.round(avg), idle: Math.round(idle), ours };
             const step = ours ? (api?.lighten() ?? null) : null;
             if (step !== null) {
+              level = step;
               try {
                 sessionStorage.setItem(QUALITY_KEY, String(step));
               } catch {
@@ -370,8 +461,24 @@ export function World3D({
       show(on);
       const gl = globeRef.current;
       const r = rig.current;
+      const ink = printed && stage.print;
+      // A turn can move the SVG between calls to viewBoard. The wrapper holds
+      // just the extra rotation (ride, opening shot or a two-finger twist).
+      const extra = ink ? Number(/rotate\(([-.\d]+)deg\)/.exec(view.current!.style.transform)?.[1] ?? 0) : 0;
       return {
-        cam: cam.c,
+        cam: ink ? { ...cam.c, rot: ink.drawn + extra } : cam.c,
+        print: ink ? {
+          drawn: ink.drawn, near: ink.near, presses: ink.presses, lang: getLang(),
+          active: Number(svg.querySelector<SVGGElement>(".sp.active")?.dataset.at ?? -1),
+          aims: Array.from(svg.querySelectorAll<SVGPathElement>(".sp > .aim-glow"), (el) => {
+            if (!aimStarts.has(el)) aimStarts.set(el, now);
+            return {
+              at: Number(el.parentElement!.dataset.at), main: el.classList.contains("main"),
+              flash: parseFloat(el.style.getPropertyValue("--flash")), start: aimStarts.get(el)!,
+            };
+          }),
+          globe: box.classList.contains("globe3d"),
+        } : undefined,
         size: cam.size,
         lens: CAM.lens,
         ay: CAM.ay,
@@ -381,7 +488,9 @@ export function World3D({
         w: size.w,
         h: size.h,
         tokens,
-        ride: stage.ride,
+        ride: riding(sNow),
+        walks: stage.walks,
+        angleOf,
         buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
@@ -417,11 +526,16 @@ export function World3D({
       stage.room = null;
       stage.diceAt = null;
     };
-    loadWorld()
+    const start = () => loadWorld()
       .then((mod) => {
         if (gone) return;
         api = mod.mountWorld({
           canvas: cv,
+          print,
+          paper: print && rig.current ? {
+            svg: rig.current.svg, lang: getLang(),
+            chips: TEAM_COLORS.map((color, i) => ({ color, path: OWNER_PATH[TEAM_LETTERS[i]] })),
+          } : undefined,
           assets: `${BASE}/3d/`,
           read,
           light: lightDevice(),
@@ -513,16 +627,33 @@ export function World3D({
               stage.room = { wall: now.wall, glow: now.glow, walls: true };
             },
           },
-          onReady: () => {
+          onReady: (done, why) => {
+            printed = !!done;
+            printWhy = why ?? "";
             ready = true;
           },
-          onFail: () => stop(),
+          onFail: (why) => {
+            stop();
+            if (print && why === "context lost") cv.addEventListener("webglcontextrestored", restore, { once: true });
+          },
         });
       })
       .catch(() => stop());
+    // A lost context takes the whole layer down. If it returns while mounted,
+    // use a new renderer and new print, keeping the page's board until ready.
+    const restore = () => {
+      gone = ready = printed = false;
+      lastT = 0;
+      cv.style.display = "";
+      start();
+    };
+    start();
     return () => {
       gone = true;
+      cv.removeEventListener("webglcontextrestored", restore);
+      document.removeEventListener("visibilitychange", leaving);
       sized.disconnect();
+      unprint();
       api?.dispose();
       api = null;
       shownRef.current(false);

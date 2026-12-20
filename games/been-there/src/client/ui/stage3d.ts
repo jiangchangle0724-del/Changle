@@ -2,6 +2,7 @@
 // stands on: the camera last put over the board (ui/Ride.tsx viewBoard) and, on a ride, where the
 // ridden token is. Written by the board, read by the layer (and the room's look, the other way);
 // nothing here draws.
+import type { Walk } from "../stride";
 import type { Cam } from "./Ride";
 
 export interface RideNow {
@@ -62,9 +63,19 @@ export interface DrawNow {
 }
 
 export const stage: {
+  /** Only while this board's own print is showing. A ride turns the camera past the
+   * table's drawn angle, standing up only the labels in its near window. */
+  print?: {
+    svg: SVGSVGElement;
+    drawn: number;
+    near?: { at: number; span: number };
+    presses: { at: number; last: boolean; start: number }[];
+  };
   /** The camera over the board, the board's width it was worked out for, and the element it moved. */
   cam: { c: Cam; size: number; el: Element } | null;
   ride: RideNow | null;
+  /** Walks the board is playing, by seat. A ride takes precedence, a flight follows the token. */
+  walks: Map<number, Walk>;
   /** The room the 3D board sits in, as it looks now (world3d/room.ts): its far wall and the window's
    * glow on it, and whether the room is drawn beyond the table (`walls`: it is, on a phone and on the
    * big screen alike).
@@ -90,7 +101,7 @@ export const stage: {
   /** How much of the board's box, from its bottom, a phone's play window is over (px: ui/Board.tsx
    * useCover): a card is held up in what's left. Written by the board, read by the layer. */
   cover: number;
-} = { cam: null, ride: null, room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, cover: 0 };
+} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, cover: 0 };
 
 /** Whether a drawn card comes off a real deck on this screen now (the 3D layer is drawing a table
  * with things on it: not the big screen's): the page's card then waits for it (ui/Moments.tsx). Read

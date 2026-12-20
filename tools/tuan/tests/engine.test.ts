@@ -1,4 +1,6 @@
 // The rules alone (src/engine): no database, no network.
+import { pickupMatch } from "../src/engine/areas";
+import { pickupDays, slotDays } from "../src/engine/slots";
 import { LOOK, lookOf, photosOf, readLook } from "../src/engine/look";
 import { describe, expect, it } from "vitest";
 import { appliedNotice, DECLARATION, decidedNotice, NOTE_MAX, readApplication, readDecision, REPLY_MAX } from "../src/engine/apply";
@@ -8,7 +10,7 @@ import { makeCode, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../src/eng
 import { amountText, dollars, finalGoods, goodsOf, lineAmount, piecesOf } from "../src/engine/money";
 import { ordersNotice, SUBJECT_MAX } from "../src/engine/notice";
 import { readOffer } from "../src/engine/offer";
-import { buyerMayChange, deliveryFee, isOpen, leftOf, orderFound, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
+import { quoteOf, sameQuote, buyerMayChange, deliveryFee, isOpen, leftOf, orderFound, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
 import { phoneDigits, phoneKey, tailOf } from "../src/engine/phone";
 import { readShop } from "../src/engine/shop";
 import { dueOf, grossOf, summarize } from "../src/engine/summary";
@@ -179,7 +181,7 @@ describe("taking an order", () => {
     const b = book();
     b.items = b.items.map((item) => (item.id === "eggs" ? { ...item, name: "土鸡蛋", variant: "30 枚" } : item));
     expect(taken(sent({ lines: [{ itemId: "eggs", qty: 1000 }] }), b).lines).toEqual([{ itemId: "eggs", name: "土鸡蛋 · 30 枚", unit: "box", price: 1350, qty: 1000 }]);
-    expect(chainText(b, b.shop.name, [], "https://changle.ca/tuan/t/aaaa2222", { closes: "", link: (to) => to, joined: (n) => String(n), none: "", least: (n) => n, perBuyer: (n) => n, caseSize: (n) => n, caseShort: (n) => n, and: "、", unit: { bag: "袋", pack: "包", box: "盒", each: "个", portion: "份", lb: "磅" } })).toContain("· 土鸡蛋 · 30 枚 $13.50/盒");
+    expect(chainText(b, b.shop.name, [], "https://changle.ca/tuan/t/aaaa2222", { closes: "", joined: (n) => String(n), askTime: "", stops: String, least: (n) => n, perBuyer: (n) => n, caseSize: (n) => n, caseShort: (n) => n, and: "、", unit: { bag: "袋", pack: "包", box: "盒", each: "个", portion: "份", lb: "磅" } })).toContain("· 土鸡蛋 · 30 枚 $13.50/盒");
   });
 
   it("sends by post only to a whole address: one with a postal code", () => {
@@ -416,7 +418,7 @@ describe("starting a group buy", () => {
     expect(item({ name: " " })).toBe("item 1");
     expect(item({ price: 16.99 })).toBe("item 1");
     expect(item({ price: -1 })).toBe("item 1");
-    expect(item({ unit: "kg" })).toBe("item 1");
+    expect(item({ unit: "mg" })).toBe("item 1");
     expect(item({ unit: "bag", step: 500 })).toBe("item 1"); // half a bag
     expect(item({ unit: "lb", step: 250 })).toBe("ok");
     expect(item({ unit: "lb", step: 100 })).toBe("item 1");
@@ -493,6 +495,78 @@ describe("asking to open a shop", () => {
     expect(decidedNotice({ do: "accept" }, "小厨房").subject).toBe("温村好物 「小厨房」开通了 · Your shop is open");
     expect(decidedNotice({ do: "return", reply: "写上许可号" }, "小厨房").text).toContain("\n\n写上许可号\n\n");
     expect(decidedNotice({ do: "decline", reply: "" }, "小厨房").text).toBe(["「小厨房」的开店申请没有通过。", "", 'The application for "小厨房" was not approved.'].join("\n"));
+  });
+});
+
+describe("amounts due on marked orders", () => {
+  it("uses estimates until weighing, and counts the new amount as marked only after another check", () => {
+    const lamb = taken(sent({ lines: [{ itemId: "lamb", qty: 1000 }] }));
+    const estimate = kept(lamb, 1, { paidAt: NOW });
+    const waiting = kept(lamb, 2);
+    const marked = kept(taken(sent()), 3, { paidAt: NOW, off: 200, refunded: 100 });
+    expect(summarize(book(), [estimate, waiting, marked])).toMatchObject({
+      total: 1699 + 1699 + 7300, paid: 2, paidTotal: 1699 + 7300, unweighed: 2,
+    });
+
+    const weighed = { ...estimate, final: 2039, lines: estimate.lines.map((line) => ({ ...line, actual: 1200 })), paidAt: null };
+    expect(summarize(book(), [weighed, waiting, marked])).toMatchObject({
+      total: 2039 + 1699 + 7300, paid: 1, paidTotal: 7300, unweighed: 1,
+    });
+    expect(summarize(book(), [{ ...weighed, paidAt: NOW + 1 }, waiting, marked])).toMatchObject({
+      total: 2039 + 1699 + 7300, paid: 2, paidTotal: 2039 + 7300,
+    });
+  });
+});
+
+describe("T36 · the buyer’s quote", () => {
+  it("compares every part, including places and deals with the same total", () => {
+    const q = quoteOf(taken(sent()));
+    expect(sameQuote({ ...q }, q)).toBe(true);
+    expect(sameQuote(undefined, q)).toBe(false);
+    expect(sameQuote({ ...q, point: { ...q.point!, address: "36 Test Lane" } }, q)).toBe(false);
+    expect(sameQuote({ ...q, point: { ...q.point!, id: "east" } }, q)).toBe(false);
+    expect(sameQuote({ ...q, fee: 500, deals: [{ cents: 500 }] }, q)).toBe(false);
+    expect(sameQuote({ ...q, lines: q.lines.map(line => ({ ...line, price: 1 })) }, q)).toBe(false);
+  });
+});
+
+describe("T42 · what can be picked up this week", () => {
+  const friday = "2026-12-04";
+  const saturday = "2026-12-05";
+  const now = vancouverTime(friday, 23, 59);
+  const source = { state: "open", closesAt: now + 3600000, inStock: true, points: [{ area: "burnaby" }], rules: [{ kind: "area" }], slots: null };
+
+  it("uses only the pickup area's code and keeps unscheduled hours unknown", () => {
+    expect(pickupMatch(source, { area: "burnaby", method: "pickup", day: saturday }, now)).toEqual({ closesAt: source.closesAt, slot: null });
+    expect(pickupMatch(source, { area: "richmond" }, now)).toBeNull();
+    expect(pickupMatch({ ...source, points: [{}] }, { area: "other" }, now)).toBeTruthy();
+    expect(pickupMatch({ ...source, points: [] }, { method: "pickup" }, now)).toBeNull();
+    expect(pickupMatch(source, { method: "delivery" }, now)).toBeTruthy();
+    expect(pickupMatch({ ...source, rules: [{ kind: "post" }] }, { method: "delivery" }, now)).toBeNull();
+    expect(pickupMatch(source, { method: "delivery", area: "burnaby" }, now)).toBeNull();
+  });
+
+  it("requires an open offer before cutoff and enough stock", () => {
+    for (const change of [{ state: "soon" }, { state: "paused" }, { state: "closed" }, { closesAt: now }, { inStock: false }]) {
+      expect(pickupMatch({ ...source, ...change }, { method: "pickup" }, now)).toBeNull();
+    }
+  });
+
+  it("rolls the eight dates over at Vancouver midnight and skips too-soon and full slots", () => {
+    const midnight = vancouverTime(saturday, 0);
+    expect(pickupDays(now)).toHaveLength(8);
+    expect(pickupDays(now)[0]).toBe(friday);
+    expect(pickupDays(midnight)[0]).toBe(saturday);
+    expect(pickupDays(midnight)[7]).toBe("2026-12-12");
+    expect(pickupMatch(source, { day: friday }, midnight)).toBeNull();
+    const plan = { days: [6], from: 0, to: 90, length: 30, cap: 3, lead: 15, ahead: 2 };
+    const one = vancouverTime(saturday, 1);
+    const taken = new Map([[vancouverTime(saturday, 0, 30), 3], [one, 1]]);
+    const scheduled = { ...source, slots: slotDays(plan, now, taken, true) };
+    expect(pickupMatch(scheduled, { day: friday }, now)).toBeNull();
+    expect(pickupMatch(scheduled, { day: saturday }, now)?.slot).toMatchObject({ at: one, left: 2 });
+    taken.set(one, 3);
+    expect(pickupMatch({ ...source, slots: slotDays(plan, now, taken, true) }, {}, now)).toBeNull();
   });
 });
 
@@ -590,17 +664,29 @@ describe("filling cases", () => {
   });
 });
 
+describe("T44 · a weighed quote", () => {
+  it("estimates five 100 g units at the current price", async () => {
+    const { labelAt } = await import("../src/engine/label");
+    const good = { unit: "g" as const, price: 400, sale: { from: 1, until: 3, price: 300 } };
+    expect(labelAt(good, 2, "zh").estimate(5000)).toBe("$3 / 100 克，500 克预估 $15");
+    expect(labelAt(good, 2, "en").estimate(5000)).toBe("$3 / 100 g, 500 g estimated at $15");
+  });
+});
+
 describe("the 接龙 text a merchant pastes into a group", () => {
-  const words: ChainWords = { closes: "截单：11月21日 周五 20:00", link: (to) => `下单：${to}`, joined: (n) => `接龙（${n} 单）`, none: "还没有人下单，点上面的链接就能跟团。", least: (n) => `${n}起`, perBuyer: (n) => `每人限 ${n}`, caseSize: (n) => `整箱 ${n}`, caseShort: (n) => `这一箱还差 ${n}`, and: "、", unit: { bag: "袋", pack: "包", box: "盒", each: "个", portion: "份", lb: "磅" } };
+  const words: ChainWords = { closes: "截单：11月21日 周五 20:00", joined: (n) => `接龙（${n} 单）`, askTime: "取货时间问店家", stops: n => n + " 个取货点，点链接选", least: (n) => `${n}起`, perBuyer: (n) => `每人限 ${n}`, caseSize: (n) => `整箱 ${n}`, caseShort: (n) => `这一箱还差 ${n}`, and: "、", unit: { bag: "袋", pack: "包", box: "盒", each: "个", portion: "份", lb: "磅" } };
   const link = "https://changle.ca/tuan/t/aaaa2222";
   const write = (b: OfferBook, orders: Order[]) => chainText(b, b.shop.name, orders, link, words);
 
   it("says what it is, when it closes, the link, and what can be had, by section", () => {
     const text = write(book(), []);
     expect(text.split("\n")).toEqual([
-      "【大米团（测试）】本周大米团 · 周五到货",
+      "五常大米 10kg · $38/袋",
       "截单：11月21日 周五 20:00",
-      "下单：https://changle.ca/tuan/t/aaaa2222",
+      "3 个取货点，点链接选",
+      "https://changle.ca/tuan/t/aaaa2222",
+      "",
+      "【大米团（测试）】本周大米团 · 周五到货",
       "",
       "米面",
       "· 五常大米 10kg $38.00/袋",
@@ -609,33 +695,30 @@ describe("the 接龙 text a merchant pastes into a group", () => {
       "蛋肉",
       "· 土鸡蛋 30 枚 $13.50/盒",
       "· 手切羊肉片 $16.99/磅（1 磅起）",
-      "",
-      "接龙（0 单）",
-      "还没有人下单，点上面的链接就能跟团。",
     ]);
   });
 
-  it("says its 满减 under when it closes, from the least goods up", () => {
+  it("says its 满减 before the goods, from the least goods up", () => {
     const withDeals = { ...book(), deals: [{ kind: "spend" as const, min: 10000, off: 1200 }, { kind: "spend" as const, min: 5000, off: 500 }, { kind: "code" as const, code: "NEW10", off: 0, percent: 10, min: 0, uses: null, once: false, shown: false }] };
     const spend = (deal: { min: number; off: number }) => `满 $${deal.min / 100} 减 $${deal.off / 100}`;
     const lines = chainText(withDeals, "大米团（测试）", [], link, { ...words, deals: (steps) => `满减：${steps.map(spend).join("、")}` }).split("\n");
-    expect(lines.slice(1, 4)).toEqual(["截单：11月21日 周五 20:00", "满减：满 $50 减 $5、满 $100 减 $12", "下单：https://changle.ca/tuan/t/aaaa2222"]);
+    expect(lines.slice(5, 7)).toEqual(["【大米团（测试）】本周大米团 · 周五到货", "满减：满 $50 减 $5、满 $100 减 $12"]);
     // (no words for it: no line; and no code ever shows)
     expect(chainText(withDeals, "大米团（测试）", [], link, words)).not.toMatch(/满减|NEW10/);
   });
 
   it("定时开团: says when it opens above when it closes, while the page gives the words for it", () => {
     const lines = chainText(book(), "大米团（测试）", [], link, { ...words, opens: "开团：11月19日 周三 10:00（到点才能下单，可以先点链接设提醒）" }).split("\n");
-    expect(lines.slice(0, 4)).toEqual(["【大米团（测试）】本周大米团 · 周五到货", "开团：11月19日 周三 10:00（到点才能下单，可以先点链接设提醒）", "截单：11月21日 周五 20:00", "下单：https://changle.ca/tuan/t/aaaa2222"]);
+    expect(lines.slice(0, 5)).toEqual(["五常大米 10kg · $38/袋", "开团：11月19日 周三 10:00（到点才能下单，可以先点链接设提醒）", "截单：11月21日 周五 20:00", "3 个取货点，点链接选", link]);
     expect(chainText(book(), "大米团（测试）", [], link, words).split("\n")[1]).toBe("截单：11月21日 周五 20:00");
   });
 
   it("says what a case holds before anyone orders, then what it still wants, and nothing once it's just full", () => {
     const b = book();
     const cased = (sold: number) => ({ ...b, items: b.items.map((item) => (item.id === "lamb" ? { ...item, case: 30_000, sold } : item)) });
-    expect(write(cased(0), [])).toContain("· 手切羊肉片 $16.99/磅（1 磅起、整箱 30 磅）\n");
-    expect(write(cased(24_000), [])).toContain("· 手切羊肉片 $16.99/磅（1 磅起、这一箱还差 6 磅）\n");
-    expect(write(cased(30_000), [])).toContain("· 手切羊肉片 $16.99/磅（1 磅起）\n");
+    expect(write(cased(0), []).split("\n")).toContain("· 手切羊肉片 $16.99/磅（1 磅起、整箱 30 磅）");
+    expect(write(cased(24_000), []).split("\n")).toContain("· 手切羊肉片 $16.99/磅（1 磅起、这一箱还差 6 磅）");
+    expect(write(cased(30_000), []).split("\n")).toContain("· 手切羊肉片 $16.99/磅（1 磅起）");
   });
 
   it("lists the orders that stand, in order, with names only when the page shows them, and nothing when the list is off", () => {
@@ -658,7 +741,7 @@ describe("the 接龙 text a merchant pastes into a group", () => {
   it("leaves out what's sold out, and a title or a name typed over several lines stays on one", () => {
     const b = book();
     const text = write({ ...b, offer: { ...b.offer, title: "本周\n大米团" }, items: b.items.map((item) => (item.id === "eggs" ? { ...item, sold: 10_000 } : item)) }, []);
-    expect(text.split("\n")[0]).toBe("【大米团（测试）】本周 大米团");
+    expect(text.split("\n")).toContain("【大米团（测试）】本周 大米团");
     expect(text).not.toContain("土鸡蛋");
     expect(text).toContain("蛋肉\n· 手切羊肉片");
   });
@@ -770,5 +853,27 @@ describe("a shop's look (src/engine/look.ts)", () => {
     expect(read.ok && photosOf(read.look)).toEqual([cover]);
     expect(readLook({ font: "comic" })).toEqual({ ok: false });
     expect(readLook([])).toEqual({ ok: false });
+  });
+});
+
+describe("T28 · store and group limits", () => {
+  it("uses Vancouver midnight for store quantities alone", async () => {
+    const { orderLimits } = await import("../src/engine/order");
+    const midnight = vancouverTime("2027-01-01", 0);
+    expect(orderLimits("store", midnight - 1)).toEqual({
+      max: null, outstandingOnly: true, day: { from: vancouverTime("2026-12-31", 0), until: midnight },
+    });
+    expect(orderLimits("store", midnight).day?.from).toBe(midnight);
+    expect(orderLimits("group", midnight)).toEqual({ max: 500, outstandingOnly: false, day: null });
+  });
+
+  it.each(["group", "store"] as const)("checks standing orders and counted quantities for %s", (kind) => {
+    const b = book();
+    b.offer.kind = kind;
+    const input = sent({ lines: [{ itemId: "millet", qty: 1000 }] });
+    const take = (orders: number, qty: number) => takeOrder(input, b, NOW, { orders, items: new Map([["millet", qty]]) });
+    expect(take(4, 1000).ok).toBe(true);
+    expect(take(5, 1000)).toMatchObject({ error: "many" });
+    expect(take(4, 2000)).toMatchObject({ error: "perbuyer", items: [{ id: "millet", left: 0 }] });
   });
 });

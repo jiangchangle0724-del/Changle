@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
+import { trackShare } from "../../lib/track";
 import { AV_COLORS, colorFor, initialOf } from "../../account/Avatar";
 import { useRoomIfAny } from "../../online/RoomContext";
 import type { DramaView, SeatView } from "../../shared/protocol";
@@ -306,6 +307,7 @@ function PosterButton({ poster }: { poster: () => Poster }) {
     if (!file) return;
     try {
       await navigator.share({ files: [file], title: GAME_BY_ID.drama.name[lang] });
+      trackShare("drama");
     } catch {
       /* the share sheet was closed */
     }
@@ -329,7 +331,7 @@ function PosterButton({ poster }: { poster: () => Poster }) {
                   <Share2 size={18} aria-hidden="true" /> {zh ? "发给朋友" : "Send it"}
                 </button>
               )}
-              <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={made.current!.src} download={file.name}>
+              <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={made.current!.src} download={file.name} onClick={() => trackShare("drama")}>
                 <ImageDown size={18} aria-hidden="true" /> {zh ? "存到手机" : "Save it"}
               </a>
             </div>

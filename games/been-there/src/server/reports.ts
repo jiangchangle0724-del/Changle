@@ -5,9 +5,13 @@
 // addresses or the phone's own id; the browser only as its family and major version. Each kind of
 // problem is one entry (how often, since when, on which screens and browsers, in which builds), and
 // GET /trip/api/reports sums them up (`npm run reports` prints it).
+//
+// One more kind is no problem: "frames", how smoothly the 3D board ran on a phone (src/client/ui/
+// frames.ts), a line of rounded numbers that phones running alike share, with the counts behind the
+// latest one. Kept the same way and apart: at most 40 of those lines, so they never crowd problems out.
 
-export type ReportKind = "error" | "rejection" | "freeze" | "offline";
-const KINDS: readonly ReportKind[] = ["error", "rejection", "freeze", "offline"];
+export type ReportKind = "error" | "rejection" | "freeze" | "offline" | "frames";
+const KINDS: readonly ReportKind[] = ["error", "rejection", "freeze", "offline", "frames"];
 export type ReportScreen = "phone" | "tv" | "demo" | "start";
 const SCREENS: readonly ReportScreen[] = ["phone", "tv", "demo", "start"];
 const PHASES = ["lobby", "playing", "over"] as const;
@@ -66,6 +70,8 @@ export interface ReportStore {
 
 /** At most this many kinds of problem are kept; the ones seen longest ago go first. */
 export const MAX_ENTRIES = 200;
+/** And at most this many lines of how the 3D board ran, counted apart. */
+export const MAX_FRAMES = 40;
 /** Each tally keeps its first 12 names; more count as "other". */
 const MAX_NAMES = 12;
 const DAYS_KEPT = 60;
@@ -157,6 +163,8 @@ export const topFrame = (stack: string | undefined) =>
 export function signature(r: ReportIn): string {
   if (r.kind === "freeze") return `freeze|${r.screen}|${r.phase ?? "-"}`;
   if (r.kind === "offline") return `offline|${r.screen}`;
+  // (how the 3D board ran: the line as it is, its numbers being the point)
+  if (r.kind === "frames") return `frames|${r.screen}|${r.msg.slice(0, 200)}`;
   const file = topFrame(r.stack).replace(/:\d+(:\d+)?$/, "");
   return `${r.kind}|${r.msg.replace(/\d+/g, "#").slice(0, 160)}|${file}`;
 }
@@ -212,10 +220,14 @@ export async function keepReport(store: ReportStore, r: ReportIn, browser: strin
 }
 
 async function prune(store: ReportStore) {
-  const entries = [...(await store.list<ReportEntry>({ prefix: "sig:" })).entries()];
-  if (entries.length > MAX_ENTRIES) {
+  const all = [...(await store.list<ReportEntry>({ prefix: "sig:" })).entries()];
+  for (const [entries, most] of [
+    [all.filter(([, e]) => e.kind !== "frames"), MAX_ENTRIES],
+    [all.filter(([, e]) => e.kind === "frames"), MAX_FRAMES],
+  ] as const) {
+    if (entries.length <= most) continue;
     entries.sort((a, b) => a[1].last - b[1].last);
-    for (const [key] of entries.slice(0, entries.length - MAX_ENTRIES)) await store.delete(key);
+    for (const [key] of entries.slice(0, entries.length - most)) await store.delete(key);
   }
   const days = [...(await store.list<number>({ prefix: "day:" })).keys()].sort();
   for (const key of days.slice(0, Math.max(0, days.length - DAYS_KEPT))) await store.delete(key);

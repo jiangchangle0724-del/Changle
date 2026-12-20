@@ -1,17 +1,20 @@
-// The home's wallet (the app's signature): this month's card in front, and behind it each account as a card of its
-// own, stacked. Pressed, the stack fans out and every account can be opened; an account's card opens its
-// transactions. While it is fanned out, the rest of the home steps back (styles.css: `.dashboard:has(...)`).
-import { useEffect, useId, useRef, useState } from "preact/hooks";
-import type { Share } from "../../../src/app/overview";
-import { getLang, t } from "../i18n";
+// One deck per currency: the total, then each account. The stack below still fans out to open an account's ledger.
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { overviewData, paceOf, type Share } from "../../../src/app/overview";
+import { summarize } from "../../../src/core/analytics";
+import { addDays, addMonths, type Day } from "../../../src/core/dates";
+import type { Store } from "../../../src/vault/sync";
+import { getLang, t } from "../first-words";
 import { categoryClass, monthText } from "./charts";
-import { amountText, dateText, moneyText } from "./common";
-import { kindText } from "./Import";
+import { amountText, kindText, dateText, moneyText, IconBack, SyncLine, type Sync } from "./common";
+import { standalone } from "./install";
+import { isDemo, roomRemote } from "./room";
 import { moveTo } from "./move";
+import { gestures, loadGestures } from "./motion";
 import { Figure } from "./figure";
-import { dayText } from "./meters";
-import { byThen, MonthLine } from "./pace";
-import type { AccountKind } from "../../../src/core/model";
+import { dayText, milliseconds } from "./meters";
+import { byThen, differenceText, MonthLine } from "./pace";
+import type { AccountKind, Txn } from "../../../src/core/model";
 
 /**
  * This month in one currency: what went out, against the same day of last month, and by category. `current`: what had
@@ -19,8 +22,22 @@ import type { AccountKind } from "../../../src/core/model";
  * month had anything to set this one against.
  */
 export type MonthCard = { currency: string; spending: number; income: number; net: number; compare: boolean; current: number[]; previous: number[]; shares: Share[]; lines: number };
-/** An account as its card shows it. `spent`: this month's spending on it, in its own currency, counted as the month's card counts it. */
-export type AccountCard = { id: string; name: string; kind: AccountKind; currency: string; lines: number; last?: string; spent: number };
+export type AccountCard = { id: string; name: string; kind: AccountKind; currency: string; lines: number; last?: string; card: MonthCard };
+
+/** Use the same classification, splits, refunds and transfer exclusions as the all-accounts card. */
+export function accountMonth(store: Store, lines: Txn[], currency: string, first: Day, today: Day, shares: (currency: string, values: ReturnType<typeof summarize>) => Share[]): MonthCard {
+  const from = addMonths(first, -1);
+  const source = lines.filter((txn) => txn.posted >= from && txn.posted <= today).map((txn) => ({ txn, currency }));
+  const { entries, kindOf } = overviewData(store, { from, to: today, asOf: today }, source);
+  const totals = summarize(entries, kindOf, { from: first, to: today });
+  const total = totals[currency];
+  const previous = paceOf(entries, kindOf, currency, from, addDays(first, -1));
+  return {
+    currency, spending: total?.spending ?? 0, income: total?.income ?? 0, net: total?.net ?? 0,
+    current: paceOf(entries, kindOf, currency, first, today), previous, compare: (previous.at(-1) ?? 0) > 0,
+    shares: shares(currency, totals), lines: total?.count ?? 0,
+  };
+}
 /** A card lifted out of the wallet: what the account's transactions show at their head while they are read. */
 export type Lifted = { id: string; name: string; kind: AccountKind; currency: string; index: number };
 
@@ -71,7 +88,9 @@ function Way({ ahead }: { ahead: number }) {
   );
 }
 
-function Front({ card, month, many, accounts, categoryText }: { card: MonthCard; month: string; many: boolean; accounts: number; categoryText: (id: string | null) => string }) {
+type Labels = { month: string; many: boolean; categoryText: (id: string | null) => string };
+
+function Front({ card, month, many, accounts, categoryText, active, name }: Labels & { card: MonthCard; accounts: number; active: boolean; name?: string }) {
   // the day the line has been run to (an index into `current`), or none: today
   const [at, setAt] = useState<number | null>(null);
   const drawn = card.shares.filter((s) => s.amount > 0);
@@ -82,34 +101,34 @@ function Front({ card, month, many, accounts, categoryText }: { card: MonthCard;
   const index = at ?? last;
   const spent = at === null ? card.spending : (card.current[at] ?? 0);
   const then = byThen(card.previous, index);
-  const ahead = card.compare && last >= 0 && then !== undefined ? (card.current[index] ?? 0) - then : null;
+  const ahead = then !== undefined ? spent - then : null;
   const day = (i: number): string => `${month}-${String(i + 1).padStart(2, "0")}`;
   const way = ahead === null || ahead === 0 ? "is-even" : ahead > 0 ? "is-up" : "is-down";
   return (
-    <div class={`wallet-front dashboard-month${at === null ? "" : " is-running"}`}>
+    <div class={`wallet-front${active ? " dashboard-month" : ""}${at === null ? "" : " is-running"}`} inert={!active}>
       <Light shares={card.shares} />
       <p class="wallet-head">
         <span>
           {monthText(month)}
           {many ? ` · ${card.currency}` : ""}
         </span>
-        <span>{t("walletCounts", { n: accounts, m: card.lines })}</span>
+        <span>{name ?? t("walletCounts", { n: accounts, m: card.lines })}</span>
       </p>
       <p class="wallet-label">{at === null ? t("overviewOut") : t("walletThrough", { day: dayText(day(at), day(last)) })}</p>
       <p class="wallet-amount">
-        <Figure text={amountText(spent, card.currency)} value={spent} read="dashboard-amount" minor />
+        <Figure text={amountText(spent, card.currency)} value={spent} read={active ? "dashboard-amount" : ""} minor />
       </p>
       {ahead !== null && (
-        <p class={`wallet-ahead ${way}`}>
+        <p class={`wallet-ahead ${way}`} aria-hidden={!card.compare && at === null || undefined}>
           <Way ahead={ahead} />
-          <span>{ahead === 0 ? t("walletEven") : t(ahead > 0 ? "walletAhead" : "walletBehind", { amount: amountText(Math.abs(ahead), card.currency) })}</span>
+          <span>{differenceText(ahead, card.currency)}</span>
         </p>
       )}
       {last >= 0 && <MonthLine current={card.current} previous={card.previous} month={month} currency={card.currency} at={at} onAt={setAt} />}
       {last >= 0 && card.previous.length > 0 && (
         <p class="month-line-key">
           <span class="month-line-key-now">{t("chartCurrent")}</span>
-          <span class="month-line-key-then">{t("chartPrevious")}</span>
+          <span class="month-line-key-then">{t("chartPrevious")} {then !== undefined && amountText(then, card.currency)}</span>
         </p>
       )}
       <dl class="overview-totals wallet-totals">
@@ -134,6 +153,106 @@ function Front({ card, month, many, accounts, categoryText }: { card: MonthCard;
       )}
     </div>
   );
+}
+
+type Drag = { down: PointerEvent; last?: PointerEvent; swipe?: ReturnType<typeof import("./gestures").swipe> };
+
+function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accounts: AccountCard[] }) {
+  const rail = useRef<HTMLDivElement>(null);
+  const dots = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
+  const drag = useRef<Drag | null>(null);
+  // Keep the account, not its old position, when a sync changes the list.
+  const [selected, select] = useState<string>();
+  const index = accounts.findIndex((a) => a.id === selected) + 1;
+  const cards = [total, ...accounts.map((a) => a.card)];
+  const name = (i: number) => accounts[i - 1]?.name ?? t("ledgerAll");
+  const step = () => {
+    const children = rail.current!.children;
+    return children.length < 2 ? 1 : (children[1] as HTMLElement).offsetLeft - (children[0] as HTMLElement).offsetLeft;
+  };
+  const go = (i: number) => {
+    const node = rail.current!;
+    cancelAnimationFrame(frame.current);
+    select(accounts[i - 1]?.id);
+    const to = step() * i;
+    if (!gestures || node.scrollLeft === to || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      frame.current = 0;
+      node.scrollLeft = to;
+      return;
+    }
+    gestures.snap(node, frame, to, milliseconds(getComputedStyle(node), "--dur-enter"));
+  };
+  useLayoutEffect(() => {
+    const node = rail.current!;
+    const align = () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      drag.current = null;
+      node.scrollLeft = step() * index;
+    };
+    if (!frame.current) align();
+    const row = dots.current;
+    const dot = row?.children[index] as HTMLElement | undefined;
+    if (row && dot) row.scrollLeft = dot.offsetLeft - (row.clientWidth - dot.offsetWidth) / 2;
+    window.addEventListener("resize", align);
+    return () => window.removeEventListener("resize", align);
+  }, [index, accounts.length]);
+  useLayoutEffect(() => {
+    // The one-file demo has no navigation coordinator to warm its bundled copy.
+    if (isDemo()) void loadGestures();
+    return () => { drag.current = null; cancelAnimationFrame(frame.current); };
+  }, []);
+  const follow = (event: PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.down.pointerId !== event.pointerId) return;
+    if (d.swipe) {
+      const target = d.swipe(event);
+      if (target === undefined) return;
+      go(target);
+    } else if (event.type === "pointermove") {
+      d.last = event;
+      return;
+    } else if (event.type === "pointerup") {
+      // A complete swipe can beat the download. Make one plain step, never
+      // leave the rail between cards or replay the gesture after release.
+      const dx = d.down.clientX - event.clientX;
+      if (Math.abs(dx) > Math.max(step() / 3, Math.abs(d.down.clientY - event.clientY)))
+        go(Math.max(0, Math.min(accounts.length, index + Math.sign(dx))));
+    }
+    drag.current = null;
+  };
+  return <>
+    <div class="wallet-rail" ref={rail}
+      onPointerDown={(event) => {
+        if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest(".month-line")) return;
+        const node = event.currentTarget;
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
+        node.setPointerCapture(event.pointerId);
+        const held: Drag = { down: event };
+        drag.current = held;
+        const grab = (code: typeof import("./gestures")) => {
+          if (drag.current !== held) return;
+          held.swipe = code.swipe(node, event, step(), cards.length);
+          if (held.last) follow(held.last);
+        };
+        if (gestures) grab(gestures);
+        else void loadGestures().then(grab, () => {});
+      }}
+      onPointerMove={follow} onPointerUp={follow} onPointerCancel={follow} onLostPointerCapture={follow}
+    >
+      {cards.map((card, i) => <Front key={accounts[i - 1]?.id ?? "total"} {...labels} card={card} name={accounts[i - 1]?.name} active={i === index} accounts={accounts.length} />)}
+    </div>
+    {accounts.length > 0 && <div class="wallet-controls" role="group" aria-label={t("chartPace", { currency: total.currency })}>
+      <button type="button" aria-label={t("walletPrev")} disabled={!index} onClick={() => go(index - 1)}><IconBack /></button>
+      <div ref={dots}>
+        {cards.map((_, i) => <button type="button" key={i} aria-label={t("walletShow", { account: name(i) })} aria-current={i === index ? "true" : undefined} onClick={() => go(i)} />)}
+      </div>
+      <button type="button" aria-label={t("walletNext")} disabled={index === accounts.length} onClick={() => go(index + 1)}><IconBack /></button>
+      <span class="sr-only" aria-live="polite">{name(index)} · {amountText(cards[index]!.spending, total.currency)}</span>
+    </div>}
+  </>;
 }
 
 /**
@@ -164,12 +283,11 @@ export function Wallet({ month, cards, accounts, ledger, categoryText, fanned, f
   return (
     <section class="wallet" ref={ref} data-open={open ? "" : undefined} aria-label={t("dashMonth")}>
       {cards.map((card) => (
-        <Front key={card.currency} card={card} month={month} many={many} accounts={accounts.length} categoryText={categoryText} />
+        <Deck key={card.currency} total={card} month={month} many={many} accounts={accounts.filter((a) => a.currency === card.currency)} categoryText={categoryText} />
       ))}
       {accounts.length > 0 && (
         <>
-          {/* (folded, the stack is a picture of the accounts, opened with the button under it or by pressing it) */}
-          <div class="wallet-stack" onClick={open ? undefined : toggle}>
+          <div class="wallet-stack">
             <ul class="wallet-cards" inert={!open}>
               {accounts.map((a, i) => (
                 <li key={a.id} class={`wallet-card ${cardClass(i)}`}>
@@ -177,10 +295,10 @@ export function Wallet({ month, cards, accounts, ledger, categoryText, fanned, f
                     {/* (fanned out, each card shows this much of itself, and the last one all of it) */}
                     <span class="wallet-card-top">
                       <span class="wallet-card-name">{a.name}</span>
-                      {a.spent > 0 && (
+                      {a.card.spending > 0 && (
                         <span class="wallet-card-spent">
                           <span class="wallet-card-spent-label">{t("walletCardSpent")}</span>
-                          <span class="wallet-card-spent-amount">{amountText(a.spent, a.currency)}</span>
+                          <span class="wallet-card-spent-amount">{amountText(a.card.spending, a.currency)}</span>
                         </span>
                       )}
                     </span>
@@ -226,4 +344,132 @@ export function CardHead({ card }: { card: Lifted }) {
       </div>
     </div>
   );
+}
+
+/** Pull only on the installed home. An ordinary upward scroll, a pinch, a scrub and a swipe stay with their owners. */
+export function PullSync({ store, refresh }: { store: Store; refresh: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [phase, setPhase] = useState<"idle" | "pull" | "ready" | "working" | "done">("idle");
+  const [problem, setProblem] = useState<Sync | null>(null);
+  useEffect(() => {
+    const dash = ref.current?.parentElement;
+    const home = dash?.closest("main");
+    if (!dash || !home) return;
+    const threshold = 72;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const css = getComputedStyle(dash);
+    let start: Touch | undefined, drag = false, y = 0, origin = 0;
+    let busy = false, left = false, timer: number | undefined, motion: Animation | undefined;
+    const shift = (n: number) => `translateY(${n}px)`;
+    // Keep a paused timeline under the finger. Catch the return at its painted position.
+    const settle = (to: number) => {
+      motion?.cancel();
+      motion = undefined;
+      if (reduced.matches || y === to) {
+        if (!to) setPhase("idle");
+        return;
+      }
+      motion = dash.animate({ transform: [shift(y), shift(to)] }, {
+        duration: milliseconds(css, "--dur-emphasis"),
+        easing: css.getPropertyValue("--ease-pop").trim(), fill: "forwards",
+      });
+      y = to;
+      if (!to) motion.onfinish = (event) => {
+        if (event.target !== motion) return;
+        motion?.cancel();
+        motion = undefined;
+        setPhase("idle");
+      };
+    };
+    const sync = async () => {
+      busy = true;
+      setPhase("working");
+      settle(56);
+      // The demo's room supplies its in-memory remote here too.
+      const remote = roomRemote();
+      let result;
+      try {
+        await store.flush();
+        if (left) return;
+        result = await store.sync(remote);
+      } catch { /* SyncLine has the message for a failed device write. */ }
+      if (left) return;
+      // Return through the normal door if this device no longer has the open vault.
+      const { pending } = store.status();
+      if (!pending && (remote.signedOut !== null || remote.locked || (result && !result.ok && result.why === "wrong-vault"))) return location.reload();
+      refresh();
+      if (!result?.ok || pending) {
+        setProblem(!result ? { why: "device" } : result.ok ? { pending } : result.why === "offline" ? "offline" : { why: result.why });
+        busy = false;
+        settle(0);
+        return;
+      }
+      setProblem(null);
+      setPhase("done");
+      timer = window.setTimeout(() => {
+        busy = false;
+        settle(0);
+        // An initial offline/error notice belongs to Home. Reopen only after a successful retry and
+        // only with a clean store, so it cannot keep showing an obsolete warning above the new figures.
+        if (!isDemo() && !home.querySelector(".hero > .sync-state") && !store.status().pending &&
+            !home.querySelector('form, dialog[open], [role="dialog"], [aria-busy=true]')) location.reload();
+      }, 700);
+    };
+    const end = (e: TouchEvent) => {
+      if (!start) return;
+      if (drag && y >= threshold && e.type === "touchend" && !e.touches.length) void sync();
+      else if (drag || motion) settle(0);
+      drag = false;
+      start = undefined;
+    };
+    const down = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return end(e);
+      if (busy || window.scrollY > 0 || (window.visualViewport?.scale ?? 1) > 1 ||
+        home.querySelector('.hero[aria-busy=true], .wallet-toggle[aria-expanded=true]') ||
+        (e.target as Element).closest('input, textarea, select, [role=slider]')) return;
+      start = e.touches[0];
+      motion?.pause();
+      origin = y = motion && css.transform !== "none" ? Math.max(0, new DOMMatrixReadOnly(css.transform).m42) : 0;
+    };
+    const move = (e: TouchEvent) => {
+      if (!start) return;
+      const point = e.touches[0];
+      if (!point || e.touches.length !== 1 || !e.cancelable) return end(e);
+      const dy = point.clientY - start.clientY;
+      if (!drag) {
+        if (Math.abs(dy) <= Math.abs(point.clientX - start.clientX) || (dy < 0 && !origin)) return end(e);
+        drag = true;
+        motion?.cancel();
+        motion = undefined;
+        if (!reduced.matches) {
+          motion = dash.animate({ transform: [shift(0), shift(2 * threshold)] }, { duration: 2 * threshold, fill: "both" });
+          motion.pause();
+        }
+      }
+      e.preventDefault();
+      y = Math.max(0, Math.min(origin + dy, 2 * threshold));
+      if (motion) motion.currentTime = y;
+      setPhase(y >= threshold ? "ready" : "pull");
+    };
+    home.addEventListener("touchstart", down, { passive: true });
+    home.addEventListener("touchmove", move, { passive: false });
+    home.addEventListener("touchend", end);
+    home.addEventListener("touchcancel", end);
+    return () => {
+      left = true;
+      clearTimeout(timer);
+      motion?.cancel();
+      home.removeEventListener("touchstart", down);
+      home.removeEventListener("touchmove", move);
+      home.removeEventListener("touchend", end);
+      home.removeEventListener("touchcancel", end);
+    };
+  }, [store]);
+  if (!standalone()) return null;
+  return <>
+    <div class="pull-sync" ref={ref} data-phase={phase}>
+      {phase === "done" || phase === "working" ? <SyncLine sync={phase} /> : t(phase === "ready" ? "pullReady" : "pullSync")}
+    </div>
+    {problem && <div class="pull-note"><SyncLine sync={problem} /></div>}
+  </>;
 }

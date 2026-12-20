@@ -1,7 +1,7 @@
 /**
- * 关卡表：levels/*.json 里所有关，按 id 末尾的号排（table-01 … van-12 是 C1 的 12 关，13 号往后是难关）；
+ * 关卡表：levels/*.json 里所有关，按 id 末尾的号排；
  * 最后附上彩蛋关「桌上杂技」。A1 的手感原型关不进大厅，开发页 `?level=proto-01` 还能开。
- * 每种玩法有自己的一串（`levelsFor`）：闯关和比谁先按难度分三串（简单 1 到 6 关和彩蛋关，中等 7 到 12 关，困难 13 号往后），
+ * 每种玩法有自己的一串（`levelsFor`）：简单保留，旧中等和旧困难合为中等，v2 关进困难，
  * 大团队用 levels/team/ 里的大关（C9），坐不住用场地（src/physics/arenas.ts）。
  * 节日关（11-26）：levels/fest/ 里的关，节日那几天排在闯关、比谁先简单那一串最前面（`levelsFor` 的 fest）。
  */
@@ -56,10 +56,11 @@ export const MULTI_LEVELS: Level[] = sorted(multiFiles);
 /** 节日关（11-26，Codex 的 C19 做，放进 levels/fest/）：一个节日一关，写着 `fest`。 */
 export const FEST_LEVELS: Level[] = Object.values(festFiles).filter((l) => !!l.fest && FEST_IDS.includes(l.fest));
 /**
- * 每日一关（11-26）从哪些关里挑：闯关的简单、中等（不要彩蛋关「桌上杂技」，不要多人才能过的关和节日关），按关卡表的顺序。
+ * 每日一关保留 C35 以前的简单、中等池（原规则档 <= 1），不随大厅难度重排扩池。
+ * 不要彩蛋关「桌上杂技」、多人才能过的关和节日关，按关卡表的顺序。
  * 加了新关这一串会变，那天以后的每日一关跟着重排（同一天大家还是同一关）。
  */
-export const DAILY_LEVELS: Level[] = SOLO_LEVELS.filter((l) => l.id !== 'bonus-01' && tierOfLevel(l) <= 1);
+export const DAILY_LEVELS: Level[] = SOLO_LEVELS.filter((l) => l.id !== 'bonus-01' && ruleTierOfLevel(l) <= 1);
 /** 这一天（温哥华的日期，`vancouverDay`）的每日一关。 */
 export function dailyLevel(day: string): Level {
   return DAILY_LEVELS[dailyIndex(day, DAILY_LEVELS.length)] as Level;
@@ -70,10 +71,18 @@ export function festLevel(fest: FestId | null | undefined, list: readonly Level[
 }
 
 /**
- * 闯关、比谁先的难度（11-13）：1 到 6 关简单（彩蛋关「桌上杂技」bonus-01 也是 1 号，排在简单最后），7 到 12 关中等，13 号往后（难关）困难。
+ * 大厅难度（C35）：v2 的 tier: 2 是困难；旧关 1 到 6 号和彩蛋关简单，7 号起中等。
+ * 旧关显式 tier: 0/1 保留，旧 tier: 2 归中等。只重排菜单，不改变每关的规则。
  * 单人只选一人可过的关；一起闯关有独立多人关池。
  */
 export function tierOfLevel(l: Level): Tier {
+  if (!l.v2 && l.tier === 2) return 1;
+  if (l.tier !== undefined) return l.tier;
+  return order(l) <= 6 ? 0 : 1;
+}
+
+/** 每关原有的规则档：手酸、音乐和回放验收用，不随大厅难度重排。 */
+export function ruleTierOfLevel(l: Level): Tier {
   if (l.tier !== undefined) return l.tier;
   const n = order(l);
   return n <= 6 ? 0 : n <= 12 ? 1 : 2;
@@ -172,7 +181,7 @@ const TEACHES: Record<string, { zh: string; en: string }> = {
   scroll: { zh: '屏幕自己往前走，掉队的会被甩掉', en: 'The screen keeps moving. Fall behind and you are out' },
 };
 
-/** 难关（13 号往后）难在哪：大厅里显示「难关：…」。 */
+/** 老机关关的挑战内容，与大厅的难度档分开。 */
 const HARD: Record<string, { zh: string; en: string }> = {
   spike: { zh: '尖刺', en: 'Spikes' },
   hot: { zh: '烫手', en: 'Hot stuff' },
@@ -182,14 +191,14 @@ const HARD: Record<string, { zh: string; en: string }> = {
   gauntlet: { zh: '连环机关', en: 'Gauntlet' },
 };
 
-/** 「这关教：…」「难关：…」，中英两套（手柄当遥控时发给手机，手机按自己的语言显示）。 */
+/** 「这关教：…」「机关：…」，中英两套（手柄当遥控时发给手机，手机按自己的语言显示）。 */
 export function teachText(l: Level): { zh: string; en: string } {
   if (l.arena) return { zh: '平台一块块塌，一个地方抓久了手会滑', en: 'Platforms crumble one by one, and hands slip if you hang on too long' };
   if (!l.teaches) return { zh: '', en: '' };
   // 长关（A13）前面带一句
   const pre = l.long ? { zh: '长关 · ', en: 'Long level · ' } : { zh: '', en: '' };
   const h = HARD[l.teaches];
-  if (h) return { zh: `${pre.zh}难关：${h.zh}`, en: `${pre.en}Hard level: ${h.en}` };
+  if (h) return { zh: `${pre.zh}机关：${h.zh}`, en: `${pre.en}Obstacles: ${h.en}` };
   const t = TEACHES[l.teaches];
   return { zh: `${pre.zh}这关教：${t?.zh ?? l.teaches}`, en: `${pre.en}This level teaches: ${t?.en ?? l.teaches}` };
 }

@@ -688,6 +688,11 @@ main{padding-bottom:calc(var(--space-12) + var(--space-12))}
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:var(--dur-enter);animation-timing-function:var(--ease-out)}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+::view-transition-old(root){animation:var(--vt-out,160ms) ease-out both fade-out}
+::view-transition-new(root){animation-name:rise-in;animation-duration:var(--vt-in,240ms);animation-fill-mode:both}
+@keyframes fade-out{to{opacity:0}}
+@keyframes rise-in{from{opacity:0;transform:translateY(var(--motion-shift))}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 .pic[hidden],.hl li[hidden],.hl[hidden]{display:none}
 .sheet-in{padding:var(--space-4) var(--space-4) max(var(--space-6),env(safe-area-inset-bottom,0px))}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
@@ -1027,6 +1032,31 @@ export interface Head {
   script?: string;
 }
 
+const BOOT = `<style>
+#boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:12px;padding:16px;text-align:center;background:#0e0c22;color:#f5f4fd;font:600 16px/1.5 system-ui}
+#boot svg:first-child{transform-origin:50% 90%;filter:drop-shadow(0 3px 5px #0e0c2233)}
+#boot svg+svg{background:#ffb82e;color:#0e0c22;border-radius:14px;padding:10px;box-sizing:content-box}
+#boot .boot-bar{width:144px;height:3px;background:currentColor;border-radius:3px}
+#boot small{position:absolute;top:calc(100% + 30px);width:90vw;left:50%;transform:translateX(-50%);visibility:hidden;animation:boot-wait 0s 3s forwards}
+#boot div{position:relative;text-wrap:balance}#boot span{display:inline-block}
+@keyframes boot-wait{to{visibility:visible}}
+@media(prefers-reduced-motion:no-preference){
+#boot svg:first-child{animation:boot-hop .64s ease-in-out infinite}
+#boot .boot-bar{background:#ffb82e40}
+#boot .boot-bar:after{content:"";display:block;width:40%;height:100%;background:#ffb82e;border-radius:inherit;animation:boot-run .64s ease-in-out alternate infinite}
+@keyframes boot-hop{10%{transform:scaleY(.92)}55%{transform:translateY(-10px)}}
+@keyframes boot-run{to{transform:translateX(150%)}}
+}
+</style>
+<noscript><style>#boot{display:none}</style></noscript>
+<div id="boot" role="status">
+<svg aria-hidden="true" width="58" height="58" viewBox="0 0 58 58" fill="#0e0c22" stroke-linecap="round"><rect x="6" y="10" width="44" height="42" rx="15" fill="#f5f4fd"/><circle cx="28" cy="18" r="3" fill="#ff5fa2"/><circle cx="20" cy="31" r="2.6"/><circle cx="36" cy="31" r="2.6"/><path d="M24 38q4 3 8 0" stroke="#0e0c22" stroke-width="2" fill="none"/><g fill="#ff9cc5"><ellipse cx="14" cy="37" rx="4" ry="2.4"/><ellipse cx="42" cy="37" rx="4" ry="2.4"/></g><path d="M50 30q6-4 4-10" stroke="#f5f4fd" stroke-width="4" fill="none"/></svg>
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4ZM13 5v2m0 4v2m0 4v2"/></svg>
+<div><span lang="zh-CN">正在打开玩什么…</span> · <span lang="en">Opening What's On…</span>
+<small><span lang="zh-CN">网有点慢，马上就好</span> · <span lang="en">Slow connection, nearly there</span></small></div>
+<span class="boot-bar"></span>
+</div>`;
+
 export function shell(lang: Lang, langLink: string, body: string, today = "", head: Head = {}): string {
   const zh = lang === "zh";
   const saved = `<button type="button" class="saved-open" aria-haspopup="dialog" hidden>${HEART}<span>${zh ? "想去" : "Saved"}</span><span class="n">0</span></button>`;
@@ -1037,7 +1067,7 @@ export function shell(lang: Lang, langLink: string, body: string, today = "", he
     ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="${head.image ? "summary_large_image" : "summary"}">`
     : "";
   const alternates = (head.alternates ?? []).map(([lang, url]) => `<link rel="alternate" hreflang="${esc(lang)}" href="${esc(url)}">`).join("");
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${head.index ? "" : '<meta name="robots" content="noindex">'}<meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(lang)}${preview}${alternates}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>${APP_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${head.index ? "" : '<meta name="robots" content="noindex">'}<meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(lang)}${preview}${alternates}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body>${BOOT}<main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><script>document.getElementById("boot")?.remove()</script><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>${APP_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
 }
 
 /**

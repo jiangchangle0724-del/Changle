@@ -4,14 +4,15 @@
 // server checks who's asking either way.
 // A file can fill the forms in: a group buy's document, or { "shop": {…}, "offer": {…} } for a
 // shop and a group buy in it at once (a merchant's catalogue made ready somewhere else).
-import { useState } from "preact/hooks";
-import type { MyHome } from "../../api";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { MyHome, OwnerTask, OwnerTasks } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
-import { ApiFail, saveShop, startOffer } from "../api";
+import { ApiFail, getOwnerTasks, saveShop } from "../api";
+import { startOnce } from "./Editor";
 import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
-import { kindWord } from "./common";
+import { IconNext, kindWord } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
 const SAMPLE = {
@@ -58,8 +59,114 @@ function SaidLine({ said }: { said: Said }) {
   );
 }
 
+const labels = {
+  application: "tasksApply", issue: "tasksIssue", question: "tasksQuestion",
+  empty: "tasksEmpty", confirmation: "tasksConfirm",
+} as const;
+
+function age(ms: number) {
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.floor(ms / 60_000);
+  if (hours >= 24) return t(hours < 48 ? "tasksDay" : "tasksDays", { n: Math.floor(hours / 24) });
+  if (hours) return t(hours === 1 ? "tasksHour" : "tasksHours", { n: hours });
+  return t(minutes === 1 ? "tasksMinute" : "tasksMinutes", { n: minutes });
+}
+
+export function FirstThings({ home, loading, focusNext }: { home: MyHome; loading: boolean; focusNext: { current: boolean } }) {
+  const panel = useRef<HTMLElement>(null);
+  const [tasks, setTasks] = useState<OwnerTasks | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    // The first render on reload can be a cached home. Wait for its refresh.
+    if (loading) return;
+    let active = true;
+    getOwnerTasks().then((data) => {
+      if (active) {
+        setTasks(data);
+        setFailed(false);
+      }
+    }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [home.now, loading, retry]);
+
+  useLayoutEffect(() => {
+    if (!focusNext.current || !tasks) return;
+    focusNext.current = false;
+    panel.current?.querySelector("a")?.focus();
+  }, [tasks]);
+
+  function taskLink({ kind, name, slug, code, good, ageMs, href }: OwnerTask, indexInQueue: number) {
+    const first = indexInQueue === 0;
+    const index = home.shops.findIndex((shop) => shop.slug === slug);
+    // The picker and new-offer editor only know the newest 50 shops. For an
+    // older shop, go directly to its contact details so the owner can follow up.
+    const contact = index < 0 && (kind === "question" || kind === "empty");
+    return (
+      <a class="setup-step" key={href} data-next={first ? "" : undefined} href={contact ? `${BASE}/my/s/${slug}` : href}
+        target={kind === "application" ? "_self" : undefined}
+        onClick={(event) => {
+          if (kind !== "question" || contact || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          document.querySelectorAll<HTMLButtonElement>(".shop-tabs .tab")[index]?.click();
+          requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ask-chip")?.click());
+        }}>
+        <span class="setup-words">
+          {first && <strong>{t("tasksNext", { time: age(ageMs) })}</strong>}
+          <strong>{name}</strong>
+          <span class="hint">{t(labels[kind])}{code ? " · " + t("orderTitle", { code }) : good ? " · " + good : ""}</span>
+          {contact && <span class="hint">{t("tasksContact")}</span>}
+        </span>
+        {!first && <span class="hint">{age(ageMs)}</span>}
+        <IconNext size={16} />
+      </a>
+    );
+  }
+
+  const kinds = Object.keys(labels) as OwnerTask["kind"][];
+  return (
+    <section ref={panel} class="panel" aria-labelledby="tasks-title">
+      <h2 class="panel-title" id="tasks-title">{t("tasksTitle")}</h2>
+      {failed ? (
+        <div class="row-between" role="alert">
+          {t("netDown")}
+          <button class="btn btn-quiet btn-sm" type="button" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{t("retry")}</button>
+        </div>
+      ) : !tasks ? <p class="hint">{t("loading")}</p> : (
+        <>
+          {tasks.oldest.length === 0 ? (
+            <>
+              <strong>{t("tasksClear")}</strong>
+              <div class="merchant-pair">
+                <a class="btn btn-primary" href={`${BASE}/my/owner/growth`}>{t("tasksGrowth")}</a>
+                <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("tasksWeekly")}</a>
+              </div>
+            </>
+          ) : taskLink(tasks.oldest[0], 0)}
+          <div class="row">
+            {kinds.map((kind) => <span key={kind} class={tasks.counts[kind] ? "chip" : "hint"}>{t(labels[kind])} {tasks.counts[kind]}</span>)}
+          </div>
+          {tasks.oldest.length > 1 && <div>{tasks.oldest.slice(1).map((task, at) => taskLink(task, at + 1))}</div>}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => void }) {
   const [shop, setShop] = useState({ slug: "", name: "", kind: "leader", about: "", contact: "", pay: "", members: home.me.email });
+  const [imported, setImported] = useState<{ demo?: unknown; status?: unknown }>({});
+  const [editing, setEditing] = useState(false);
+  const [fields, setFields] = useState<Set<string>>(new Set());
+  const [retrySlug, setRetrySlug] = useState("");
+  const retry = !editing && retrySlug !== "" && retrySlug === shop.slug.trim();
+  const labels = {
+    name: t("ownerName"), kind: t("ownerKind"), about: t("ownerAbout"),
+    contact: t("ownerContact"), pay: t("ownerPay"), members: t("ownerReplaceMembers"),
+  };
+  const changes = (Object.keys(labels) as (keyof typeof labels)[]).filter(key => fields.has(key));
+  const tooLong = shop.slug.trim().length > 40;
+  const canSave = !!shop.slug.trim() && !tooLong && (editing ? changes.length > 0 : !!shop.name.trim());
   const [shopSaid, setShopSaid] = useState<Said | null>(null);
   const [slug, setSlug] = useState(home.shops[0]?.slug ?? "");
   const [closes, setCloses] = useState(() => `${toField(Date.now() + 7 * 86_400_000).slice(0, 11)}20:00`);
@@ -70,10 +177,21 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
   const [fileSaid, setFileSaid] = useState<{ said: Said[]; both: boolean } | null>(null);
 
   /** Save the shop as the form has it. */
-  async function keepShop(): Promise<Said> {
+  async function keepShop(): Promise<Said | null> {
+    if (!canSave) return null;
+    const data = { ...shop, slug: shop.slug.trim(), members: shop.members.split(/[\s,;]+/).filter(Boolean) };
+    const patch = Object.fromEntries(changes.map(key => [key, data[key]]));
+    if (editing) {
+      const summary = changes.map(key => {
+        const value = key === "members" ? data.members.join(", ") : data[key].trim();
+        return labels[key] + " → " + (value || t("ownerClear"));
+      });
+      if (!window.confirm([t("ownerConfirm", { slug: data.slug }), ...summary].join("\n"))) return null;
+    }
     setBusy(true);
     try {
-      const made = await saveShop({ ...shop, slug: shop.slug.trim(), members: shop.members.split(/[\s,;]+/).filter(Boolean) });
+      const made = await saveShop(editing ? { action: "update", slug: data.slug, ...patch } : { ...data, ...imported });
+      setFields(new Set());
       setSlug(made.id);
       onChange();
       return { ok: true, text: t("ownerSaved"), slug: made.id };
@@ -95,7 +213,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     const closesAt = fromField(closes);
     setBusy(true);
     try {
-      const made = await startOffer(into, { ...(offer as object), ...(closesAt === null ? {} : { closesAt }) });
+      const made = await startOnce(into, { ...(offer as object), ...(closesAt === null ? {} : { closesAt }) });
       onChange();
       return { ok: true, text: t("ownerStarted"), offerId: made.id };
     } catch (e) {
@@ -107,8 +225,13 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
 
   /** The file's one button: the shop, then the group buy in it. Said where the button is; it goes once both went in. */
   async function both(): Promise<void> {
-    const kept = await keepShop();
+    // If only the offer failed, retry it without writing the shop a second time.
+    const kept = retry
+      ? { ok: true, text: t("ownerSaved"), slug: retrySlug }
+      : await keepShop();
+    if (!kept) return;
     const started = kept.slug ? await start(kept.slug) : null;
+    setRetrySlug(kept.slug && !started?.ok ? kept.slug : "");
     setFileSaid({ said: started ? [kept, started] : [kept], both: !started?.ok });
   }
 
@@ -131,7 +254,14 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
     if (!whole) return bad(t("ownerBadJson"));
     const offer = record(whole.offer) ?? whole;
     const from = record(whole.shop);
-    if (from) setShop({ slug: text(from.slug), name: text(from.name), kind: text(from.kind) || "leader", about: text(from.about), contact: text(from.contact), pay: text(from.pay), members: Array.isArray(from.members) ? from.members.map(text).join("\n") : home.me.email });
+    setEditing(false);
+    setFields(new Set());
+    if (from) {
+      // Pass through even invalid flags: the API rejects them instead of defaulting to live.
+      if (from.demo !== imported.demo || from.status !== imported.status) setRetrySlug("");
+      setImported({ demo: from.demo, status: from.status });
+      setShop({ slug: text(from.slug), name: text(from.name), kind: text(from.kind) || "leader", about: text(from.about), contact: text(from.contact), pay: text(from.pay), members: Array.isArray(from.members) ? from.members.map(text).join("\n") : home.me.email });
+    }
     setDoc(JSON.stringify(offer));
     // when the file says when it closes, the field says so too: the field is what's sent
     if (moment(offer.closesAt)) setCloses(toField(offer.closesAt));
@@ -141,6 +271,8 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
   return (
     <section class="panel">
       <h2 class="panel-title">{t("ownerTitle")}</h2>
+      <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
+      <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>
 
       <div class="stack">
         <label class="btn btn-quiet file-pick">
@@ -150,8 +282,8 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         </label>
         {fileSaid?.said.map((said) => <SaidLine key={said.text} said={said} />)}
         {fileSaid?.both && (
-          <button type="button" class="btn btn-primary" disabled={busy || !shop.slug.trim() || !shop.name.trim() || !doc.trim()} onClick={() => void both()}>
-            {t("ownerBoth")}
+          <button type="button" class="btn btn-primary" disabled={busy || !canSave || !doc.trim()} onClick={() => void both()}>
+            {t(editing ? "ownerEditBoth" : retry ? "ownerRetry" : "ownerBoth")}
           </button>
         )}
       </div>
@@ -165,17 +297,40 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
       >
         <h3 class="field-label">{t("ownerShopTitle")}</h3>
         <p class="hint">{t("ownerNote")}</p>
+        <label class="choice">
+          <input type="checkbox" name="editShop" checked={editing} onChange={event => {
+            setEditing(event.currentTarget.checked);
+            setFields(new Set());
+            setShopSaid(null);
+          }} />
+          {t("ownerEdit")}
+        </label>
+        {editing && <fieldset class="stack">
+          <legend>{t("ownerFields")}</legend>
+          {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
+            <label class="choice" key={key}>
+              <input type="checkbox" name={`change-${key}`} checked={fields.has(key)} onChange={event => {
+                const next = new Set(fields);
+                if (event.currentTarget.checked) next.add(key);
+                else next.delete(key);
+                setFields(next);
+              }} />
+              {labels[key]}
+            </label>
+          ))}
+        </fieldset>}
         <label class="field">
           <span class="field-label">{t("ownerSlug")}</span>
-          <input type="text" name="slug" maxLength={32} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => setShop({ ...shop, slug: event.currentTarget.value })} />
+          <input type="text" name="slug" aria-invalid={tooLong} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => { setFields(new Set()); setShop({ ...shop, slug: event.currentTarget.value }); }} />
+          {tooLong && <span class="problem" role="alert">{t("ownerSlugLong")}</span>}
         </label>
         <label class="field">
           <span class="field-label">{t("ownerName")}</span>
-          <input type="text" name="shopname" maxLength={40} autocomplete="off" value={shop.name} onInput={(event) => setShop({ ...shop, name: event.currentTarget.value })} />
+          <input type="text" name="shopname" maxLength={40} autocomplete="off" disabled={editing && !fields.has("name")} value={shop.name} onInput={(event) => setShop({ ...shop, name: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerKind")}</span>
-          <select name="kind" value={shop.kind} onChange={(event) => setShop({ ...shop, kind: event.currentTarget.value })}>
+          <select name="kind" disabled={editing && !fields.has("kind")} value={shop.kind} onChange={(event) => setShop({ ...shop, kind: event.currentTarget.value })}>
             {SHOP_KINDS.map((each) => (
               <option key={each} value={each}>
                 {kindWord(each)}
@@ -185,22 +340,22 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         </label>
         <label class="field">
           <span class="field-label">{t("ownerAbout")}</span>
-          <textarea name="about" rows={2} maxLength={600} value={shop.about} onInput={(event) => setShop({ ...shop, about: event.currentTarget.value })} />
+          <textarea name="about" rows={2} maxLength={600} disabled={editing && !fields.has("about")} value={shop.about} onInput={(event) => setShop({ ...shop, about: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerContact")}</span>
-          <textarea name="contact" rows={2} maxLength={300} value={shop.contact} onInput={(event) => setShop({ ...shop, contact: event.currentTarget.value })} />
+          <textarea name="contact" rows={2} maxLength={300} disabled={editing && !fields.has("contact")} value={shop.contact} onInput={(event) => setShop({ ...shop, contact: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerPay")}</span>
-          <textarea name="pay" rows={2} maxLength={600} value={shop.pay} onInput={(event) => setShop({ ...shop, pay: event.currentTarget.value })} />
+          <textarea name="pay" rows={2} maxLength={600} disabled={editing && !fields.has("pay")} value={shop.pay} onInput={(event) => setShop({ ...shop, pay: event.currentTarget.value })} />
         </label>
         <label class="field">
           <span class="field-label">{t("ownerMembers")}</span>
-          <textarea name="members" rows={2} maxLength={800} autocapitalize="off" spellcheck={false} value={shop.members} onInput={(event) => setShop({ ...shop, members: event.currentTarget.value })} />
+          <textarea name="members" rows={2} maxLength={800} autocapitalize="off" spellcheck={false} disabled={editing && !fields.has("members")} value={shop.members} onInput={(event) => setShop({ ...shop, members: event.currentTarget.value })} />
         </label>
         {shopSaid && <SaidLine said={shopSaid} />}
-        <button type="submit" class="btn btn-quiet" disabled={busy || !shop.slug.trim() || !shop.name.trim()}>
+        <button type="submit" class="btn btn-quiet" disabled={busy || !canSave}>
           {t("ownerSave")}
         </button>
       </form>

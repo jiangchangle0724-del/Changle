@@ -51,6 +51,8 @@ type MenuProps = {
   /** the invitation's sheet, up: to send it, or (its owner) to change it. The ledger's page opens it too (its 邀请), so the page keeps whether it is up */
   inviting: "send" | "change" | null;
   onInviting: (how: "send" | "change" | null) => void;
+  /** the invitation really went out (InviteSheet's onSent) */
+  onInviteSent?: () => void;
   /** the people's sheet, up (the page opens it too, from the faces) */
   people: boolean;
   onPeople: (open: boolean) => void;
@@ -58,7 +60,7 @@ type MenuProps = {
   onReview?: () => void;
 };
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, signIn, onDeleted, inviting, onInviting, people, onPeople, onReview }: MenuProps) {
+export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, signIn, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onReview }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -313,7 +315,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
       <Sheet open={people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
         <People ledger={ledger} me={me} lang={lang} />
       </Sheet>
-      <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} />
+      <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} />
     </>
   );
 }
@@ -399,12 +401,27 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                   if (named && paid) setOpen(null);
                 }}
               >
-                <span className="field">
-                  <input value={open.name} onChange={(e) => setOpen({ ...open, name: e.target.value })} maxLength={NAME_MAX} aria-label={say(lang, "renamePerson")} enterKeyHint="done" autoComplete="off" autoFocus />
-                  <Button tone="quiet" size="sm" type="submit" disabled={!to || clash}>
-                    {say(lang, "save")}
-                  </Button>
-                </span>
+                <div>
+                  <span className="field">
+                    <input
+                      value={open.name}
+                      onChange={(e) => setOpen({ ...open, name: e.target.value })}
+                      maxLength={NAME_MAX}
+                      aria-label={say(lang, "renamePerson")}
+                      aria-describedby="split-rename-note"
+                      aria-invalid={clash}
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      autoFocus
+                    />
+                    <Button tone="quiet" size="sm" type="submit" disabled={!to || clash}>
+                      {say(lang, "save")}
+                    </Button>
+                  </span>
+                  <p id="split-rename-note" className="split-note split-rename-note" role="status">
+                    {clash && say(lang, "nameTaken")}
+                  </p>
+                </div>
                 {/* 收款方式: shown to whoever pays them; anyone in the ledger can put it right, as with a name */}
                 <label className="split-person-pay-field">
                   <span>{say(lang, "payLabel")}</span>
@@ -441,11 +458,7 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                     )}
                   </div>
                 )}
-                {(clash || stays) && (
-                  <p className="split-note" role="status">
-                    {clash ? say(lang, "nameTaken") : stays}
-                  </p>
-                )}
+                {stays && <p className="split-note">{stays}</p>}
               </form>
             </li>
           );

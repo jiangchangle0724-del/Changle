@@ -8,6 +8,7 @@ import { ImageDown, Share2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
+import { trackShare } from "../../lib/track";
 import type { Awards } from "../../shared/straightface/types";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
@@ -129,6 +130,7 @@ export function SharePicture({ tonight }: { tonight: Tonight }) {
     if (!file) return;
     try {
       await navigator.share({ files: [file], title: game.name[lang] });
+      trackShare("straightface");
     } catch {
       /* the player closed the share sheet */
     }
@@ -153,7 +155,7 @@ export function SharePicture({ tonight }: { tonight: Tonight }) {
                   <Share2 size={18} aria-hidden="true" /> {say(S.shareSend)}
                 </button>
               )}
-              <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={src} download={file.name}>
+              <a className={`btn btn-lg ${canShare ? "btn-ghost" : "btn-primary"}`} href={src} download={file.name} onClick={() => trackShare("straightface")}>
                 <ImageDown size={18} aria-hidden="true" /> {say(S.shareSave)}
               </a>
             </div>

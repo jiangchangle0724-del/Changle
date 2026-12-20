@@ -1,5 +1,6 @@
 import { UtensilsCrossed } from "lucide-react";
 import { savedName } from "../online/config";
+import { launchTile } from "../lib/launch";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 
@@ -29,14 +30,12 @@ export function Suibian() {
   return (
     <section className="tool-eat" id="tool-eat" aria-label={zh ? "随便" : "Whatever's Fine"}>
       <Tile
-        name={{ zh: "随便", en: "Whatever's Fine" }}
+        {...launchTile("eat", { zh: "随便", en: "Whatever's Fine" }, UtensilsCrossed, () => handOff(lang))}
         lang={lang}
-        icon={UtensilsCrossed}
         category="tool"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
         line={zh ? "吃什么？随便。让大家的手机来定" : "Where should we eat? Whatever's fine. Let everyone's phones decide."}
         href={EAT}
-        onOpen={() => handOff(lang)}
       />
     </section>
   );

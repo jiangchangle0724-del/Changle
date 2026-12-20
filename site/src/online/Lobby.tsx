@@ -5,6 +5,7 @@ import { Tile } from "../ui/Tile";
 import { setLight, reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 import { runSweep } from "../lib/sweep";
+import { track } from "../lib/track";
 import { ONLINE_GAMES, ONLINE_MIN } from "../shared/protocol";
 import { useStore } from "../store";
 import { QUEUE } from "./config";
@@ -229,7 +230,7 @@ function LobbyBoard() {
               <Dices size={18} />
               {ui("spin")}
             </button>
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => act({ a: "start", game: id })} disabled={sweeping || !enough}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => { act({ a: "start", game: id }); track("start", id, room.screens ? "tv" : "net"); }} disabled={sweeping || !enough}>
               <Play size={18} />
               {lang === "zh" ? `开始 ${game.name.zh}` : `Start ${game.name.en}`}
             </button>

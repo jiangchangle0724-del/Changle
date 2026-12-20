@@ -57,3 +57,21 @@ test("an order opened on this phone opens again with no network, said to be as i
   await buyer.reload();
   await expect(buyer.locator(".live")).toHaveText("实时更新");
 });
+
+test.describe("T35 cache ownership", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("activation removes only old tuan caches", async ({ page }) => {
+    await page.goto("/tuan/api/home");
+    await page.evaluate(async () => {
+      for (const name of ["other-app-shell", "tuan-old", "tuan-orders"]) await caches.open(name);
+    });
+    await page.goto("/tuan/");
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const names = await page.evaluate(() => caches.keys());
+    expect(names).toContain("other-app-shell");
+    expect(names).not.toContain("tuan-old");
+    expect(names).toContain("tuan-orders");
+    expect(names.some(name => name.startsWith("tuan-") && name !== "tuan-orders")).toBe(true);
+  });
+});

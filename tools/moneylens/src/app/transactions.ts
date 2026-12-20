@@ -17,13 +17,15 @@ import { isDay, monthOf, type Day } from "../core/dates";
 import { add, exponentOf, isMinor, total } from "../core/money";
 import { receivedFrom, spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
-import { tidy } from "../core/text";
+import { fold, tidy } from "../core/text";
+import { lineMerchant } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, groupOf, imports, madeAt, storedTxns, txns, unsureMoves } from "./ledger";
+import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns, unsureMoves } from "./ledger";
+export { sameAccounts } from "./ledger";
 
 /** A transaction as the screen shows it: with its account, and its category and where that came from. */
 export type Shown = { txn: Txn; account: Account; classified: Classified };
@@ -97,16 +99,21 @@ const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.pos
 
 /** One category's part of a month's money in one currency. Without kind, it is spending, as before. */
 export type SharePick = { month: string; currency: string; category: string | null; kind?: "income" };
+/** The merchant used by overviewData/findRecurring, across all months in one currency. */
+/** A merchant's lines in one currency: every month, or only `month`'s (C55, from the overview's top merchants). */
+export type MerchantPick = { merchant: string; currency: string; month?: string };
+export type LinePick = SharePick | MerchantPick;
 
 /**
  * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
  * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
  * and how many there are in all. `share`: only the lines behind that figure, counted as the overview counts them
- * (`spentOn` or `receivedFrom` for income), and what they add up to (`spent`, for either kind); `keep`: lines listed
+ * (`spentOn` or `receivedFrom` for income), or all non-move lines named for a merchant by the overview, and their
+ * sum (`spent`, for either kind); `keep`: lines listed
  * even when they no longer count (those the
  * person filed elsewhere while looking, so that nothing they touched jumps away).
  */
-export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: SharePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
+export function listed(store: Store, o: { account?: string; search?: string; most?: number; share?: LinePick; keep?: ReadonlySet<string> } = {}): { rows: Shown[]; total: number; spent?: number } {
   const book = bookOf(store);
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
   // (an amount in the search finds the line of that amount too: `AMOUNT`)
@@ -123,13 +130,17 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
     const share = o.share;
     const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
     const kindOf = (id: string) => kinds.get(id);
+    const merchant = "merchant" in share ? fold(share.merchant) : null;
     let sum = 0;
     found = found.filter((t) => {
       const account = kept.get(t.account)!;
-      // (the overview counts the open accounts only; a line kept stays only in its month and currency: C47, finding 2)
-      const within = !account.closed && account.currency === share.currency && monthOf(t.posted) === share.month;
-      const counted = within
-        ? (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classify(t, book).category, pair: t.pair, splits: t.splits }, share.category, kindOf)
+      // Open accounts only. Kept category lines stay in their month and currency; merchant lines span every month.
+      const within = !account.closed && account.currency === share.currency && (share.month === undefined || monthOf(t.posted) === share.month);
+      const classified = within ? classify(t, book) : null;
+      const counted = classified
+        ? "merchant" in share
+          ? t.pair === undefined && kindOf(classified.category ?? "") !== "transfer" && fold(lineMerchant(t, classified)) === merchant ? -t.amount : null
+          : (share.kind === "income" ? receivedFrom : spentOn)({ posted: t.posted, amount: t.amount, currency: account.currency, category: classified.category, pair: t.pair, splits: t.splits }, share.category, kindOf)
         : null;
       if (counted !== null) sum = add(sum, counted);
       return counted !== null || (within && o.keep?.has(t.id) === true);
@@ -367,34 +378,6 @@ export function removeLine(store: Store, id: string): { ok: true; removed: Txn }
 }
 
 /**
- * Accounts that look like one account kept more than once: open, of the same kind and currency, with the same last four
- * digits, and never two different banks named among them. In each group the one to keep comes first: the one with the
- * shortest name (a card made for a name already taken got a number after it), then the one imported into first, the
- * name, the id. (Before a file's number alone was enough to find its account, every statement of one card became a
- * card of its own: whose.ts.)
- */
-export function sameAccounts(store: Store): Account[][] {
-  const first = new Map<string, string>();
-  for (const r of imports(store)) if (!first.has(r.account) || r.at < first.get(r.account)!) first.set(r.account, r.at);
-  const groups = new Map<string, Account[]>();
-  for (const a of accounts(store)) {
-    if (a.closed || typeof a.last4 !== "string" || a.last4 === "") continue;
-    const key = JSON.stringify([a.kind, a.currency, a.last4]);
-    groups.set(key, [...(groups.get(key) ?? []), a]);
-  }
-  const order = (a: Account, b: Account): number => {
-    const at = first.get(a.id) ?? "\uffff", bt = first.get(b.id) ?? "\uffff";
-    return a.name.length - b.name.length || (at < bt ? -1 : at > bt ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  };
-  const out: Account[][] = [];
-  for (const group of groups.values()) {
-    const banks = new Set(group.map((a) => phraseOf(typeof a.institution === "string" ? a.institution : "")).filter((bank) => bank !== ""));
-    if (group.length > 1 && banks.size <= 1) out.push([...group].sort(order));
-  }
-  return out.sort((a, b) => order(a[0]!, b[0]!));
-}
-
-/**
  * Puts everything of `others` under `keep`: their lines, their imports, the goals in them and the rules that name them;
  * then redirects the others. Only accounts `sameAccounts` groups with `keep`. All of it or none of it. The lines keep
  * their ids, so a move between two accounts stays paired; a statement that was imported into two of them now shows as
@@ -501,6 +484,88 @@ export function removeTwice(store: Store, ids: readonly string[]): { ok: true; r
   const records = imports(store).filter((r) => importIds.has(r.id));
   const result = removal(store, removed, records);
   return result.ok ? { ok: true, removed, records } : result;
+}
+
+/** Province, territory and state codes: the tail one export adds after a merchant's city and another leaves out (C61). */
+const REGIONS = new Set("AB BC MB NB NL NS NT NU ON PE QC SK YT AL AK AZ AR CA CO CT DC DE FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(" "));
+
+/**
+ * Is `long` the words of `short` and then a city with its province or state: 1 to 4 more words, the code a word of its
+ * own ("VANCOUVER BC") or glued to a city word of 6 letters or more ("TORONTOON")? Both are folded (`fold`).
+ */
+function cityTail(short: string, long: string): boolean {
+  if (!short || !long.startsWith(`${short} `)) return false;
+  const words = long.slice(short.length + 1).split(" ");
+  const last = words[words.length - 1]!;
+  const code = last.slice(-2);
+  if (words.length > 4 || !/^[A-Z]{2}$/.test(code) || !REGIONS.has(code)) return false;
+  return last.length === 2 || last.length >= 6;
+}
+
+/** Do two lines name the same charge (C61): the same folded wording, one the other plus a city, or the same known merchant? */
+function sameCharge(a: Txn, b: Txn, book: ReturnType<typeof bookOf>): boolean {
+  const x = fold(a.description), y = fold(b.description);
+  if (x === y || cityTail(x, y) || cityTail(y, x)) return true;
+  const merchant = classify(a, book).merchant;
+  return merchant !== undefined && merchant === classify(b, book).merchant;
+}
+
+/**
+ * Near copies (C61): the same charge in two imports, worded differently because one export adds the merchant's city and
+ * province or state. Same account, day and amount; different imports (two lines of one import are two charges);
+ * matched one for one; not already a `twice` copy; not a pair the person said is two charges. That answer is kept in
+ * `notWith`, which for moves means "not this line's other half": a copy is in the same account with the same sign, so
+ * the two uses never meet. The line that stays is the one the person touched (category, note, split or move), else the
+ * one from the earlier import.
+ */
+export function nearTwice(store: Store, account?: string): { txn: Txn; account: Account; keeps: Txn }[] {
+  const held = new Map(accounts(store).map((a) => [a.id, a]));
+  const history = new Map(imports(store).map((r) => [r.id, r]));
+  const exact = new Set(twice(store, account).map((r) => r.txn.id));
+  const book = bookOf(store);
+  const groups = new Map<string, Txn[]>();
+  for (const t of storedTxns(store, account)) {
+    if (!t.importId || !held.has(t.account) || exact.has(t.id)) continue;
+    const key = `${t.account}|${t.posted}|${t.amount}`;
+    const list = groups.get(key);
+    if (list) list.push(t);
+    else groups.set(key, [t]);
+  }
+  const time = (t: Txn): number => { const at = Date.parse(history.get(t.importId!)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
+  const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined ? 1 : 0);
+  const apart = (a: Txn, b: Txn): boolean => (a.notWith ?? []).includes(b.id) || (b.notWith ?? []).includes(a.id);
+  const out: ReturnType<typeof nearTwice> = [];
+  for (const lines of groups.values()) {
+    if (lines.length < 2 || new Set(lines.map((t) => t.importId)).size < 2) continue;
+    const order = [...lines].sort((a, b) => touched(b) - touched(a) || time(a) - time(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const used = new Set<string>();
+    for (const keeps of order) {
+      if (used.has(keeps.id)) continue;
+      const copy = order.find((t) => !used.has(t.id) && t.id !== keeps.id && t.importId !== keeps.importId && !apart(t, keeps) && sameCharge(keeps, t, book));
+      if (!copy) continue;
+      used.add(keeps.id);
+      used.add(copy.id);
+      out.push({ txn: copy, account: held.get(copy.account)!, keeps });
+    }
+  }
+  return out.sort((a, b) => newestFirst(a.txn, b.txn));
+}
+
+/** Remove near copies (C61) the way `removeTwice` removes copies: their imports count them as duplicates, and undo puts them back. */
+export function removeNearTwice(store: Store, ids: readonly string[]): { ok: true; removed: Txn[]; records: ImportRecord[] } | { ok: false; why: "invalid" | "full" } {
+  const copies = new Map(nearTwice(store).map((r) => [r.txn.id, r.txn]));
+  if (!ids.length || new Set(ids).size !== ids.length || ids.some((id) => !copies.has(id))) return { ok: false, why: "invalid" };
+  const removed = ids.map((id) => copies.get(id)!);
+  const importIds = new Set(removed.map((t) => t.importId!));
+  const records = imports(store).filter((r) => importIds.has(r.id));
+  const result = removal(store, removed, records);
+  return result.ok ? { ok: true, removed, records } : result;
+}
+
+/** "Not a copy" (C61): each line names the other in `notWith`, so the pair is never offered again, on any device. */
+export function notACopy(store: Store, copy: string, keeps: string): Whole {
+  if (!nearTwice(store).some((r) => r.txn.id === copy && r.keeps.id === keeps)) return { ok: false, why: "invalid" };
+  return whole([changeStep(store, copy, { notWith: notWith(store.get(copy), keeps, true) }), changeStep(store, keeps, { notWith: notWith(store.get(keeps), copy, true) })]);
 }
 
 /** Restore the removed lines and their import counts, or change nothing. */

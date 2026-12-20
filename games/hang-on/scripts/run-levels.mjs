@@ -8,8 +8,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { probeV2Levels } from './probe.mjs';
-import { auditAllLevelSimilarities, checkV2Replay, validateV2StaticRules } from './v2-rules.mjs';
+import { auditAllLevelSimilarities, checkV2Replay, probeV2Levels, validateV2StaticRules } from './v2-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const levelsDir = join(root, 'levels');
@@ -123,8 +122,50 @@ const identities = {
 const contains = (r, p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 const inside = (level, p) => p.x >= 0 && p.x <= level.w && p.y >= 0 && p.y <= level.h;
 const materials = new Set(['cloth', 'wood', 'ceramic', 'metal', 'noodle', 'ice', 'bamboo', 'snow', 'brick', 'hull']);
-const temporary = await mkdtemp(join(tmpdir(), 'hang-on-levels-'));
+const isMain = !!process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const temporary = isMain ? await mkdtemp(join(tmpdir(), 'hang-on-levels-')) : undefined;
+const v2ProbeAbort = new AbortController();
+let v2ProbeTask;
+let allV2ThreadsRequested = false;
+let activateV2Pool;
+const useAllV2Threads = () => {
+  allV2ThreadsRequested = true;
+  activateV2Pool?.();
+};
 const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
+
+/** C36: use the lobby's predicate, including explicit exclusions and remote all-levers. */
+export function assertSoloReplayFile(level, files, soloLevel) {
+  if (!soloLevel(level)) return false;
+  const filename = `${level.id}.p1.json`;
+  assert(files.includes(filename), `${level.id}: solo-list level needs a one-player replay (replays/${filename})`);
+  return true;
+}
+
+export function assertSoloReplayShape(level, replay) {
+  replayShape(level, replay, level.id, 1);
+  for (const [frame, inputs] of replay.frames.entries()) {
+    assert.deepEqual(Object.keys(inputs[0]).sort(), ['ax', 'ay', 'gl', 'gr', 'seq', 't'],
+      `${level.id} solo frame ${frame}: only ordinary controller inputs are allowed`);
+  }
+}
+
+/** A new solo proof establishes ordinary-input completion; optional route teaching
+ * remains the responsibility of the original four-player/layout recordings. */
+export async function checkSoloReplay(physics, level, replay) {
+  assertSoloReplayShape(level, replay);
+  const sim = await physics.createSim(level, 1, ...staminaArgs(level));
+  try {
+    const result = await physics.runReplay(level, replay, sim);
+    assert(result.won, `${level.id} (1 player): solo replay did not reach the goal: ${JSON.stringify(result.final)}`);
+    assert(result.seconds / level.par.seconds <= 2, `${level.id} (1 player): time over par × 2`);
+    assert(result.deaths.every((d) => d <= level.par.deathsPerPlayer * 4), `${level.id}: too many deaths`);
+    assert(result.deaths.reduce((sum, d) => sum + d, 0) <= level.par.deathsPerPlayer * 4, `${level.id}: team deaths exceed budget`);
+    return result;
+  } finally {
+    sim.destroy();
+  }
+}
 const finite = (n) => typeof n === 'number' && Number.isFinite(n);
 const point = (p) => assert(p && finite(p.x) && finite(p.y), 'invalid point');
 function rectangle(r) {
@@ -2031,7 +2072,7 @@ async function screenshotMulti(entries) {
 }
 
 
-async function checkV2Levels(physics) {
+async function readV2Levels() {
   const dirs = [levelsDir, multiDir, teamDir];
   const items = [];
   for (const dir of dirs) {
@@ -2041,6 +2082,10 @@ async function checkV2Levels(physics) {
       if (level.v2) items.push({ id: f.slice(0, -5), dir, level });
     }
   }
+  return items;
+}
+
+async function checkV2Levels(physics, items, probeTask, probeLines) {
   if (!items.length) return [];
   console.log('\nv2 levels');
   console.log('| Level | Players | Seconds | Deaths (P1…) | All reached | Par ratio | Size | Airborne pair grabs | Max chain |');
@@ -2069,6 +2114,9 @@ async function checkV2Levels(physics) {
     const replayRel = level.replay ?? `replays/${id}.json`;
     const replay = await readJSON(join(dir, replayRel));
     replayShape(level, replay, id, replay.players);
+    if (dir === levelsDir && physics.soloLevel(level)) {
+      assert.equal(replay.players, 1, `${id}: solo-list v2 level needs a one-player replay`);
+    }
     const rep = await checkV2Replay(physics, level, replay);
     assert.equal(rep.errors.length, 0, rep.errors.join('\n'));
     const ratio = rep.result.seconds / level.par.seconds;
@@ -2078,13 +2126,17 @@ async function checkV2Levels(physics) {
     );
     entries.push({ level, replay, result: rep.result });
   }
-  const probeReports = await probeV2Levels(entries.map((e) => e.level), { log: console.log });
+  useAllV2Threads();
+  const outcome = await probeTask;
+  for (const line of probeLines) console.log(line);
+  if (outcome.error) throw outcome.error;
+  const probeReports = outcome.reports;
   const probeErrors = probeReports.flatMap((r) => r.errors);
   assert.equal(probeErrors.length, 0, probeErrors.join('\n'));
   return entries;
 }
 
-try {
+if (isMain) try {
   const allRootFiles = (await readdir(levelsDir)).filter((f) => f.endsWith('.json')).sort();
   const v2RootIds = new Set();
   for (const f of allRootFiles) {
@@ -2101,7 +2153,8 @@ try {
   const festFiles = await listJSON(festDir);
   for (const f of festFiles) assert(isFest(f.slice(0, -'.json'.length)), `unexpected holiday level ${f}: ${festIds.join(', ')} only`);
   ids.push(...festIds.filter((id) => festFiles.includes(`${id}.json`)));
-  const replayFiles = (await listJSON(join(levelsDir, 'replays'))).filter(
+  const rootReplayFiles = await listJSON(join(levelsDir, 'replays'));
+  const replayFiles = rootReplayFiles.filter((f) => f !== 'bonus-01.p1.json').filter(
     (f) => ![...v2RootIds].some((id) => f === `${id}.json` || f.startsWith(`${id}.p`)),
   );
   const festReplayFiles = await listJSON(join(festDir, 'replays'));
@@ -2114,8 +2167,21 @@ try {
   });
   const extraReplays = [...extraOf(replayFiles, files), ...extraOf(festReplayFiles, festFiles)];
   const entry = join(temporary, 'physics.mjs');
-  await build({ stdin: { contents: "export {createSim} from './src/physics/world'; export {runReplay} from './src/physics/replay'; export * from './src/physics/motion'; export {CFG} from './src/physics/config'; export {forPlayers} from './src/physics/level';", resolveDir: root }, bundle: true, platform: 'node', format: 'esm', outfile: entry, logLevel: 'silent' });
+  // Only the selection predicate is needed from the Vite level table. Empty glob
+  // results avoid loading browser assets; the exported soloLevel function is unchanged.
+  await build({ stdin: { contents: "export {createSim} from './src/physics/world'; export {runReplay} from './src/physics/replay'; export * from './src/physics/motion'; export {CFG} from './src/physics/config'; export {forPlayers,showcaseLevel} from './src/physics/level'; export {soloLevel} from './src/levels';", resolveDir: root }, bundle: true, platform: 'node', format: 'esm', outfile: entry, logLevel: 'silent', define: { 'import.meta.glob': '__emptyLevelGlob' }, banner: { js: 'const __emptyLevelGlob = () => ({});' } });
   const physics = await import(pathToFileURL(entry).href);
+  const v2Items = await readV2Levels();
+  const v2ProbeLines = [];
+  // Fill otherwise idle cores while the main thread checks legacy replays. Defer both
+  // output and failures until the original G2 position, preserving diagnostic order.
+  v2ProbeTask = probeV2Levels(v2Items.map(({ level }) => level), {
+    log: (line) => v2ProbeLines.push(line), signal: v2ProbeAbort.signal,
+    background: true, onPoolReady: (useAll) => {
+      activateV2Pool = useAll;
+      if (allV2ThreadsRequested) useAll();
+    },
+  }).then((reports) => ({ reports }), (error) => ({ error }));
   const { runReplay } = physics;
   const entries = [];
   console.log('| Level | Players | Seconds | Deaths (P1…) | All reached | Par ratio | Size | Checkpoint segments (s) | Cookie grabs / Candle bounces | Machines used (s) |');
@@ -2187,21 +2253,27 @@ try {
     }
     // 按人数摆的关：每一种摆法都要有一份回放（4 个人那种就是上面这份）
     const mine = extraReplays.filter((r) => r.id === id);
-    // 新场景简单、中等的关一个人也要过得去（单人模式也玩这些关）：要一份 1 个人的回放（后厨一个人端着托盘、坐着汽到顶）
-    const soloKitchen = (isScene(id) || isFest(id)) && level.tier < 2;
-    if (soloKitchen) assert(mine.some((r) => r.players === 1), `${id}: an easy or medium ${sceneOf(id) ?? 'holiday'} level needs a one-player replay (replays/${id}.p1.json); solo mode plays it too`);
+    // C36: every level offered in solo mode needs proof at one player, including old finales.
+    const soloProof = assertSoloReplayFile(level, mine.map((r) => r.file), physics.soloLevel);
+    if (soloProof) {
+      const extra = await readJSON(join(dirOf(id), 'replays', `${id}.p1.json`));
+      assertSoloReplayShape(level, extra);
+      // Preserve the established scene/holiday teaching checks. Newly required
+      // solo proofs may legitimately finish before optional route checkpoints.
+      if ((isScene(id) || isFest(id)) && level.tier < 2) await check(level, extra, id, false);
+      else {
+        const solo = await checkSoloReplay(physics, level, extra);
+        console.log(`| ${id} | 1 | ${solo.seconds.toFixed(2)} | ${solo.deaths.join(' / ')} | YES | ${(solo.seconds / level.par.seconds).toFixed(3)} | ${level.w}×${level.h} | solo proof | — / — | — |`);
+      }
+    }
     for (const group of layoutGroups(level)) {
       if (group.includes(4)) {
-        assert(!mine.some((r) => group.includes(r.players) && !(soloKitchen && r.players === 1)), `${id}: ${group.join('/')} players share the four-player layout; replays/${id}.json already covers them`);
-        if (soloKitchen && group.includes(1)) {
-          const solo = mine.find((r) => r.players === 1);
-          const extra = await readJSON(join(dirOf(id), 'replays', solo.file));
-          replayShape(level, extra, id, 1);
-          await check(level, extra, id, false);
-        }
+        assert(!mine.some((r) => group.includes(r.players) && !(soloProof && r.players === 1)), `${id}: ${group.join('/')} players share the four-player layout; replays/${id}.json already covers them`);
         continue;
       }
-      const cover = mine.filter((r) => group.includes(r.players));
+      const cover = mine.filter((r) => group.includes(r.players) && !(soloProof && r.players === 1));
+      // The independently checked solo replay also covers its layout if there is no other recording.
+      if (cover.length === 0 && soloProof && group.includes(1)) continue;
       assert.equal(cover.length, 1, `${id}: with ${group.join(' or ')} players the level is laid out differently; add exactly one replay for it (replays/${id}.p${group[group.length - 1]}.json)`);
       const extra = await readJSON(join(dirOf(id), 'replays', cover[0].file));
       replayShape(level, extra, id, cover[0].players);
@@ -2210,6 +2282,12 @@ try {
     for (const r of mine) assert(r.players <= TESTED_PLAYERS && layoutGroups(level).some((g) => g.includes(r.players)), `${r.file}: no layout for ${r.players} players to cover`);
     entries.push({ level, replay, result, evidence, extras: mine.length });
   }
+  // The built-in circus is offered by the same solo menu but has no level JSON or four-player main.
+  const bonus = physics.showcaseLevel();
+  assertSoloReplayFile(bonus, rootReplayFiles, physics.soloLevel);
+  const bonusReplay = await readJSON(join(levelsDir, 'replays', `${bonus.id}.p1.json`));
+  const bonusResult = await checkSoloReplay(physics, bonus, bonusReplay);
+  console.log(`| ${bonus.id} | 1 | ${bonusResult.seconds.toFixed(2)} | ${bonusResult.deaths.join(' / ')} | YES | ${(bonusResult.seconds / bonus.par.seconds).toFixed(3)} | ${bonus.w}×${bonus.h} | solo proof | — / — | — |`);
   assert(entries.filter(e => e.level.fading?.length).length >= 4, 'at least four levels need cookies');
   assert(entries.filter(e => e.level.springs?.length).length >= 4, 'at least four levels need candles');
   assert(entries.filter(e => e.level.fading?.length && e.level.springs?.length).length >= 2, 'at least two levels need both cookies and candles');
@@ -2288,7 +2366,7 @@ try {
   if (process.argv.includes('--screenshots') || process.argv.includes('--serve')) await serve(entries, process.argv.includes('--screenshots'));
   const teamEntries = await checkTeams(physics, entries);
   const multiEntries = await checkMulti(physics, [...entries, ...teamEntries]);
-  const v2Entries = await checkV2Levels(physics);
+  const v2Entries = await checkV2Levels(physics, v2Items, v2ProbeTask, v2ProbeLines);
   // G2：全关平移查重与机关相对位置查重。v2 关超标即红；老关之间只输出警告，不判红。
   const allLevelsForSim = [...entries, ...teamEntries, ...multiEntries, ...v2Entries].map((e) => e.level);
   const simAudit = auditAllLevelSimilarities(allLevelsForSim);
@@ -2319,6 +2397,8 @@ try {
   console.error(`levels: FAIL — ${error.message}`);
   process.exitCode = 1;
 } finally {
+  v2ProbeAbort.abort();
+  await v2ProbeTask;
   assert.equal(dirname(temporary), resolve(tmpdir()));
   assert(basename(temporary).startsWith('hang-on-levels-'));
   await rm(temporary, { recursive: true, force: true });

@@ -56,12 +56,13 @@ test("the page's policy: workers from the page's own origin and nothing else, an
   const policy = directives(page.headers.get("Content-Security-Policy")!);
   assert.deepEqual(policy.get("worker-src"), ["'self'"]);
   assert.deepEqual(policy.get("script-src"), ["'self'"]);
-  // every source of every directive is the page's own origin or nothing, and no directive is there that the page did not have before the import
+  assert.deepEqual(policy.get("manifest-src"), ["'self'"]);
+  // Every source is the page's own origin or nothing.
   const all = [...policy.values()].flat();
   assert.deepEqual([...new Set(all)].sort(), ["'none'", "'self'"]);
-  assert.deepEqual([...policy.keys()], ["default-src", "script-src", "style-src", "img-src", "font-src", "connect-src", "worker-src", "frame-ancestors", "base-uri", "form-action"]);
-  // what falls back to `default-src 'none'`: no object, no media, no manifest, no frames of its own
-  for (const name of ["object-src", "media-src", "frame-src", "child-src", "manifest-src", "prefetch-src"]) assert.equal(policy.has(name), false, name);
+  assert.deepEqual([...policy.keys()], ["default-src", "script-src", "style-src", "img-src", "font-src", "connect-src", "worker-src", "manifest-src", "frame-ancestors", "base-uri", "form-action"]);
+  // what falls back to `default-src 'none'`: no object, no media, no frames of its own
+  for (const name of ["object-src", "media-src", "frame-src", "child-src", "prefetch-src"]) assert.equal(policy.has(name), false, name);
   assert.deepEqual(policy.get("default-src"), ["'none'"]);
   assert.equal(page.headers.get("Cache-Control"), "no-store, no-transform");
 });
@@ -525,7 +526,7 @@ test("finding 1 (reads the source): every screen laid over another is one the pa
   // (the transactions screen is one more, since the slice after this review; the overview, since C18; "more", the
   // phone's navigation, since the wallet; the passkeys, since 1.21; the quick sort and a month's review, since the
   // redesign's fourth round; the rules and merchant names, since C44)
-  assert.deepEqual(names.sort(), ["budgets", "devices", "erase", "goals", "import", "ledger", "more", "overview", "privacy", "report", "review", "rules", "sort"]);
+  assert.deepEqual(names.sort(), ["budgets", "devices", "erase", "feedback", "goals", "import", "ledger", "more", "overview", "owner", "privacy", "report", "review", "rules", "sort", "survey", "worth"]);
   const known = /const laidOf = [\s\S]*?\n\};/.exec(app)![0];
   // (since the fix: laidOf knows whatever LAID lists, so a screen added there is known here too)
   const byTable = /Object\.hasOwn\(LAID, said\)/.test(known);

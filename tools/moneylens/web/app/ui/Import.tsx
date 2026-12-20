@@ -1,9 +1,11 @@
+import { countUsage } from "./usage";
 // Importing a statement (IMP-1 to IMP-6, ACC-2, ACC-3): file first, with its account suggested from its contents.
 // What the file leaves open is asked about the data, then the
 // preview, which saves nothing; then saving, sealed, and sending it to the server. What each step asks of the readers is
 // src/app/importing.ts, and of the vault src/app/ledger.ts. The screen holds this device's copy of the vault while it is
 // shown, as the open vault's screen does (room.ts); when the vault locks, the screen goes, and whatever it read with it.
 // Statement text is shown as text only, and none of it is kept anywhere but in the vault (the reviews' obligations).
+import { unsorted } from "../../../src/app/sorting";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
@@ -21,15 +23,12 @@ import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { Head, moneyText, Note, StepBar, Title, useLang } from "./common";
+import { Head, kindText, moneyText, Note, StepBar, Title, useLang } from "./common";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
-const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: "kindSavings", credit: "kindCredit" };
 const CURRENCIES = ["CAD", "USD"] as const;
-/** The kind of an account, in words. */
-export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 
 /** The account a file goes into: one the vault holds, or a new one to make. */
 type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id"> }) & { because?: Whose["because"] };
@@ -87,7 +86,7 @@ function today(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-export function Import({ ask, vault, read, back, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; read?: (document: "terms") => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; read?: (document: "terms") => void; back: () => void; sort?: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [step, setStep] = useState<Step>({ at: "file" });
@@ -285,6 +284,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
     } catch {
       kept = false;
     }
+    if (kept) countUsage("import-saved");
     let synced: Synced | null;
     try {
       synced = await store.sync(remote);
@@ -425,6 +425,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
       const kept = step.sent !== "savedGone" && step.sent !== "savedNowhere" && step.sent !== "savedUnsure";
       const shown = step.came.parts.slice(0, 5);
       const book = bookOf(store);
+      const left = kept && sort ? unsorted(store).length : 0;
       return (
         <section class="hero">
           {/* (saved: a tick that draws itself, as the month's line does) */}
@@ -454,9 +455,13 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
             </section>
           )}
           <Note tone={(step.sent === "savedSent" || step.sent === "demoSaved") ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
-          <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
+          {/* (lines left to sort: sorting them is what makes the charts tell the truth, so it is the way on; done is quiet) */}
+          {kept && left > 0 && sort ? <>
+            <button type="button" class="btn btn-primary btn-block" onClick={sort}>{t("importSortNow", { n: left })}</button>
+            <button type="button" class="btn btn-quiet btn-block" onClick={() => done(step.sent)}>{t("importDone")}</button>
+          </> : <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}
-          </button>
+          </button>}
         </section>
       );
     }
@@ -470,7 +475,7 @@ function categoryName(book: ReturnType<typeof bookOf>, id: string | null): strin
 }
 
 /** Importing's three steps: the file, checking what it holds, saving it. */
-const IMPORT_STEPS: readonly Key[] = ["importStepFile", "importStepCheck", "importStepSave"];
+const IMPORT_STEPS = ["importStepFile", "importStepCheck", "importStepSave"] as const;
 
 /** The screen's frame: a way back, its title, and, while a statement is on its way in, the step it is at. */
 function Shell({ back, at, children }: { back: () => void; at?: 0 | 1 | 2; children: ComponentChildren }) {
@@ -484,7 +489,7 @@ function Shell({ back, at, children }: { back: () => void; at?: 0 | 1 | 2; child
 }
 
 const statementName = (statement: ParsedStatement): string =>
-  [statement.account.kind ? t(KIND_KEY[statement.account.kind]) : t("kindUnknown"), statement.account.currency, statement.account.last4 ? `····${statement.account.last4}` : ""].filter(Boolean).join(" · ");
+  [statement.account.kind ? kindText(statement.account.kind) : t("kindUnknown"), statement.account.currency, statement.account.last4 ? `····${statement.account.last4}` : ""].filter(Boolean).join(" · ");
 
 function AccountStep({ held, target, next, cancel }: { held: Account[]; target: Target; next: (target: Target) => void; cancel: () => void }) {
   const [picked, setPicked] = useState<string>("held" in target ? target.held.id : "new");
@@ -492,7 +497,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
   const [currency, setCurrency] = useState<string>(currencyOf(target));
   const [name, setName] = useState(nameOf(target));
   const fresh = picked === "new";
-  const named = name.trim() || t(KIND_KEY[kind]);
+  const named = name.trim() || kindText(kind);
   return (
     <form
       class="panel import-account-editor"
@@ -508,7 +513,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
           <label class="check" key={a.id}>
             <input type="radio" name="account" checked={picked === a.id} onChange={() => setPicked(a.id)} />
             <span>
-              {a.name} · {t(KIND_KEY[a.kind])} · {a.currency}
+              {a.name} · {kindText(a.kind)} · {a.currency}
             </span>
           </label>
         ))}
@@ -524,7 +529,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
             {KINDS.map((k) => (
               <label class="check" key={k}>
                 <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />
-                <span>{t(KIND_KEY[k])}</span>
+                <span>{kindText(k)}</span>
               </label>
             ))}
           </fieldset>
@@ -541,7 +546,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
             <label class="field-label" for="account-name">
               {t("importName")}
             </label>
-            <input id="account-name" value={name} maxLength={60} placeholder={t(KIND_KEY[kind])} onInput={(e) => setName(e.currentTarget.value)} autoComplete="off" />
+            <input id="account-name" value={name} maxLength={60} placeholder={kindText(kind)} onInput={(e) => setName(e.currentTarget.value)} autoComplete="off" />
             <p class="hint">{t("importNameHint")}</p>
           </div>
         </>
@@ -628,6 +633,13 @@ function FilePicker({ chosen, again }: { chosen: (file: File) => void; again: bo
         {t(again ? "importAnother" : "importChooseFile")}
       </label>
       <p class="hint drop-private">{t("importFileHint")}</p>
+      {/* (the hardest step is before this one: finding the bank's own download. No bank is named: every bank is welcome) */}
+      <details class="chart-details drop-help">
+        <summary>{t("importHelpTitle")}</summary>
+        <ol class="drop-help-steps">
+          {(["importHelp1", "importHelp2", "importHelp3", "importHelp4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
+        </ol>
+      </details>
     </div>
   );
 }

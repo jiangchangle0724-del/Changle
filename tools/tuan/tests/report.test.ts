@@ -72,7 +72,7 @@ it("rounds averages and percentage changes only for display", () => {
 const words: ReportWords = {
   periods: ["period", "orders", "sales", "average"],
   goods: ["item", "unit", "sold", "orders", "amount"],
-  unit: { each: "件", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅" },
+  unit: { each: "件", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅", kg: "公斤", g: "克", oz: "盎司" },
 };
 
 it("writes every month in order, including empty months", () => {
@@ -83,6 +83,15 @@ it("writes every month in order, including empty months", () => {
   expect(lines[12]).toBe("2026-12,2,1.01,0.51");
   expect(lines[13]).toBe("");
   expect(periodsCsv(reportOf([], "week", now), words)).toContain("2026-12-07,0,0.00,0.00\r\n");
+});
+
+it("reports quantities in the displayed weight unit", () => {
+  const good = { name: "Tea", orders: 1, amount: 305 };
+  expect(goodsCsv([
+    { ...good, unit: "kg", qty: 1500 },
+    { ...good, unit: "g", qty: 2500 },
+    { ...good, unit: "oz", qty: 4000 },
+  ], words)).toContain("Tea,公斤,1.5,1,3.05\r\nTea,克,250,1,3.05\r\nTea,盎司,4,1,3.05");
 });
 
 it("quotes fields and protects spreadsheet formulas without changing goods order", () => {

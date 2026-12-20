@@ -7,24 +7,27 @@
 // on how it's doing, as a shop admin's home does (Shopify): today, the last seven days, what's
 // waiting, what sells best (src/engine/pulse.ts).
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { Application, MyHome, MyOffer, MyQuestion, MyReview, MyShop } from "../../api";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { Application, MyOffer, MyQuestion, MyReview, MyShop } from "../../api";
+import { can } from "../../engine/helpers";
 import { REPLY_MAX } from "../../engine/review";
 import { ANSWER_MAX } from "../../engine/questions";
 import type { Pulse } from "../../engine/pulse";
 import { weighed } from "../../engine/types";
+import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
-import { answerReview, ApiFail, dingOn, getMy, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
+import { answerReview, ApiFail, dingOn, getMy, savedDraft, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
-import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
-import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { ApplyAsk, ApplyIntro, Asked, mayApply } from "./Apply";
+import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, Skeleton, useKept, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
-import { IconBox, IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
+import { IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
+import { XhsButton, XhsSheet } from "./XhsSheet";
 import { Cheer, cheerDue } from "./Cheer";
 import { GiftSheet } from "./Gifts";
-import { OwnerPanel } from "./Owner";
+import { FirstThings, OwnerPanel } from "./Owner";
 import { Review } from "./Review";
 import { SignInForm } from "./SignIn";
 
@@ -47,6 +50,23 @@ export function onReturn(again: () => void): () => void {
     document.removeEventListener("visibilitychange", seen);
     window.removeEventListener("pageshow", shown);
   };
+}
+
+/** Keep a first reading through a brief outage, but never after access is refused.
+ * Signing in from the trouble panel starts a first read even if the page opened signed out. */
+export function useMerchant<T>(path: string | null, read: () => Promise<T>) {
+  const [signedIn, setSignedIn] = useState(() => !!session());
+  const { data, setData, error, reload, loading } = useKept(signedIn ? path : null, read);
+  const why = !path ? null : !signedIn ? "signin" : error ? troubleOf(error) : null;
+  const trouble = why && (!data || shutOut(why)) ? why : null;
+  useEffect(() => {
+    if (trouble && shutOut(trouble)) setData(null);
+  }, [trouble]);
+  const load = useCallback(() => {
+    if (signedIn !== !!session()) return setSignedIn(!signedIn);
+    if (signedIn) return reload();
+  }, [signedIn, reload]);
+  return { page: trouble ? null : data, setPage: setData, trouble, load, loading, error };
 }
 
 /** What a merchant's page says in place of its content. `home`: it's the merchant's home, where a shop is asked for. */
@@ -104,21 +124,29 @@ function chipOf(shop: MyShop, asked: Application | undefined): Key | null {
   return "shopPending";
 }
 
-/** One shop on the merchant's home: where its asking stands, if it asked; its group buys; starting one; what it says. */
-/**
- * A new shop's first steps, ticked off as they're done: its page dressed (a cover or a logo), goods
- * up or a group buy open, a first order. The things to do them with are in its card, under them;
- * once all three are done, the steps go.
- */
-function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
-  const steps: { key: "firstDress" | "firstSell" | "firstOrder"; line: "firstDressLine" | "firstSellLine" | "firstOrderLine"; icon: ComponentChildren; done: boolean; href?: string }[] = [
-    { key: "firstDress", line: "firstDressLine", icon: <IconPalette />, done: shop.dressed, href: `${BASE}/my/s/${shop.slug}` },
-    { key: "firstSell", line: "firstSellLine", icon: <IconBox />, done: shop.offers.some((offer) => offer.status === "open"), href: `${BASE}/my/new/${shop.slug}` },
-    { key: "firstOrder", line: "firstOrderLine", icon: <IconPoster />, done: shop.offers.some((offer) => offer.orders > 0) },
-  ];
-  if (steps.every((step) => step.done)) return null;
-  const n = steps.filter((step) => step.done).length;
-  const next = steps.findIndex((step) => !step.done);
+/** A local draft opens in the new-offer editor. A saved one has its own edit address. */
+function GroupStart({ shop, pending = false }: { shop: MyShop; pending?: boolean }) {
+  const local = savedDraft(shop.slug);
+  const draft = !local && shop.offers.find(offer => offer.kind === "group" && offer.status === "draft");
+  return (
+    <a class="btn btn-primary" href={draft ? `${BASE}/my/t/${draft.id}/edit` : `${BASE}/my/new/${shop.slug}`}>
+      {t(local || draft ? "resumeGroup" : pending ? "applyDoneFirst" : "firstGroup")}
+    </a>
+  );
+}
+
+function FirstSteps({ shop, listed, starting }: { shop: MyShop; listed: boolean; starting: boolean }) {
+  const shelf = shop.offers.find(offer => offer.kind === "store");
+  const steps = [
+    { key: "firstSell", done: listed },
+    { key: "firstOrder", done: shop.offers.some(offer => offer.orders > 0) },
+    { key: "firstDress", done: shop.dressed },
+  ] as const;
+  const previous = useRef(steps);
+  const before = previous.current;
+  useEffect(() => { previous.current = steps; });
+  const n = steps.filter(step => step.done).length;
+  if (n === steps.length) return null;
   return (
     <div class="setup">
       <div class="setup-head">
@@ -126,44 +154,43 @@ function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
         <span class="setup-count">{t("firstCount", { n })}</span>
       </div>
       <div class="progress-segs" role="progressbar" aria-label={t("firstTitle")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={n}>
-        {steps.map((step, at) => (
-          <span key={step.key} class="progress-seg" data-done={at < n ? "" : undefined} />
-        ))}
+        {steps.map((step, at) => <span key={step.key} class="progress-seg" data-done={at < n ? "" : undefined} />)}
       </div>
-      <ol class="setup-steps">
-        {steps.map((step, at) => {
-          const inside = (
-            <>
-              <span class="setup-icon" aria-hidden="true">
-                {step.done ? <IconCheck size={16} /> : step.icon}
-              </span>
-              <span class="setup-words">
-                <strong>{t(step.key)}</strong>
-                {step.done ? <span class="first-said">{t("firstDone")}</span> : <span class="hint">{t(step.line)}</span>}
-              </span>
-              {!step.done && <IconNext size={18} />}
-            </>
-          );
-          return (
-            <li key={step.key}>
-              {step.done ? (
-                <div class="setup-step" data-done="">
-                  {inside}
-                </div>
-              ) : step.href ? (
-                <a class="setup-step" href={step.href} data-next={at === next ? "" : undefined}>
-                  {inside}
-                </a>
-              ) : (
-                <button type="button" class="setup-step" data-next={at === next ? "" : undefined} onClick={onShare}>
-                  {inside}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      {starting && (
+        <>
+          <p class="hint">{t("firstFree")}</p>
+          <div class="merchant-pair">
+            <GroupStart shop={shop} />
+            {shelf ? (
+              <a class="btn btn-quiet" href={`${BASE}/my/t/${shelf.id}/edit`}>{t("firstShelf")}</a>
+            ) : <StoreStart slug={shop.slug} first />}
+          </div>
+          <p class="hint">{t("firstSellLine")}</p>
+        </>
+      )}
+      {n > 0 && <ul class="setup-steps">
+        {steps.map((step, at) => step.done && (
+          <li class="setup-step" key={step.key} data-done="">
+            <span class="setup-icon" data-new={!before[at].done ? "" : undefined} aria-hidden="true"><IconCheck size={16} /></span>
+            <span>{t(step.key)}<span class="first-said">{t("firstDone")}</span></span>
+          </li>
+        ))}
+      </ul>}
+      {listed && !steps[1].done && <p class="hint">{t("firstOrderLine")}</p>}
     </div>
+  );
+}
+
+function ShopTools({ folded, children }: { folded: boolean; children: ComponentChildren }) {
+  if (!folded) return <>{children}</>;
+  return (
+    <details class="shop-tools">
+      <summary>{t("shopTools")}</summary>
+      <div class="stack">
+        <p class="hint">{t("firstDressLine")}</p>
+        {children}
+      </div>
+    </details>
   );
 }
 
@@ -259,7 +286,7 @@ function ReviewsDesk({ slug, name, owner, onClose, onChange }: { slug: string; n
           {t("failed")}
         </p>
       ) : reviews === null ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : reviews.length === 0 ? (
         <p class="hint">{t("reviewsNone")}</p>
       ) : (
@@ -302,7 +329,7 @@ function QuestionsDesk({ slug, name, onClose, onChange }: { slug: string; name: 
           {t("failed")}
         </p>
       ) : questions === null ? (
-        <p class="loading">{t("loading")}</p>
+        <Skeleton />
       ) : questions.length === 0 ? (
         <p class="hint">{t("askDeskNone")}</p>
       ) : (
@@ -432,6 +459,7 @@ function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolea
 /** A group buy's row on the merchant's home: what it is, how it stands, what's come in, what waits. */
 function OfferRow({ offer, now, came }: { offer: MyOffer; now: number; came: ReadonlySet<string> }) {
   const state = offerState(offer, now);
+  const amount = offer.unweighed ? (offer.orders === 1 ? "offerEstimateOne" : "offerEstimate") : (offer.orders === 1 ? "offerRowOne" : "offerRow");
   return (
     <li data-came={came.has(offer.id) && offer.fresh > 0 ? "" : undefined}>
       <a href={`${BASE}/my/t/${offer.id}`}>
@@ -442,7 +470,7 @@ function OfferRow({ offer, now, came }: { offer: MyOffer; now: number; came: Rea
             {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
           </span>
           <span class="hint">
-            {t("offerRow", { n: offer.orders, m: money(offer.total) })}
+            {t(amount, { n: offer.orders, m: money(offer.total) })}
             {offer.fresh > 0 && <strong class="fresh"> · {t("offerFresh", { n: offer.fresh })}</strong>}
             {offer.issues > 0 && <strong class="fresh"> · {t("offerIssues", { n: offer.issues })}</strong>}
           </span>
@@ -467,7 +495,7 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
         <h2 class="panel-title">{shop.name}</h2>
         <span class="chip">{t("helperChip")}</span>
       </div>
-      <p class="hint">{t("helperHome")}</p>
+      {can(shop.rights, "handle") && <p class="hint">{t("helperHome")}</p>}
       {waiting.length > 0 && (
         <p class="pulse-todo">
           {waiting.map(([key, n]) => (
@@ -477,12 +505,11 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
           ))}
         </p>
       )}
-      {/* 收款对账: marking orders paid is a helper's too */}
-      <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
+      {can(shop.rights, "handle") && <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
         <IconCoins />
         <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
         <IconNext size={16} />
-      </a>
+      </a>}
       {offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (
@@ -496,8 +523,33 @@ function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: Rea
   );
 }
 
+// Keep the 新店 window in step with Home.tsx.
+const NEW_SHOP_DAYS = 30;
+const DAY = 24 * 60 * 60 * 1000;
+
+function Boost({ shop, now, onShare }: { shop: MyShop; now: number; onShare: () => void }) {
+  const left = shop.since + NEW_SHOP_DAYS * DAY - now;
+  if (left <= 0) return null;
+  return (
+    <div class="boost">
+      <span class="boost-tag">{t("boostTag")}</span>
+      <span class="boost-line">{shop.listed ? t("boostListed", { n: Math.ceil(left / DAY) }) : t("boostUnlisted")}</span>
+      {shop.listed ? (
+        <button type="button" class="btn btn-quiet btn-sm" onClick={onShare}>
+          {t("boostShare")}
+        </button>
+      ) : (
+        <a class="btn btn-quiet btn-sm" href={`${BASE}/my/s/${shop.slug}`}>
+          {t("boostOpen")}
+        </a>
+      )}
+    </div>
+  );
+}
+
 function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void; onCheer: () => void }) {
   const [poster, setPoster] = useState(false);
+  const [xhs, setXhs] = useState(false);
   // 卖出第一单: cheered once, on this phone, while it's new (Cheer.tsx); it says what the new
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
@@ -505,7 +557,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
     if (owner || !cheerDue(shop, Date.now())) return;
     setCheer(true);
     onCheer();
-  }, [shop.firstAt, shop.status, shop.role, shop.slug, owner]);
+  }, [shop.firstAt, shop.status, shop.rights, shop.slug, owner]);
   const [desk, setDesk] = useState(false);
   // 商品问答: what buyers ask about its goods
   const [asking, setAsking] = useState(false);
@@ -513,6 +565,10 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
   const [gifting, setGifting] = useState(false);
   const chip = chipOf(shop, asked);
   const declined = asked?.state === "declined";
+  const listed = shop.offers.some(offer => offer.orderable && offerState(offer, now) === "open");
+  const setup = shop.status === "live" && can(shop.rights, "page") && can(shop.rights, "goods");
+  const starting = setup && !listed && !shop.offers.some(offer => offer.orders > 0);
+  const waiting = shop.status === "pending" && !declined && can(shop.rights, "goods");
   return (
     <section class="panel">
       <div class="row-between">
@@ -520,9 +576,16 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
         {chip && <span class="chip chip-bad">{t(chip)}</span>}
       </div>
       {asked && <Asked application={asked} email={email} />}
-      {shop.status === "live" && <FirstSteps shop={shop} onShare={() => setPoster(true)} />}
-      {shop.status !== "pending" && <PulseCard pulse={shop.pulse} />}
-      {declined ? null : shop.offers.length === 0 ? (
+      {waiting && (
+        <div class="stack">
+          <p class="hint">{t("firstFree")}</p>
+          <GroupStart shop={shop} pending />
+        </div>
+      )}
+      {setup && <FirstSteps shop={shop} listed={listed} starting={starting} />}
+      {listed && shop.status === "live" && can(shop.rights, "page") && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
+      {shop.status !== "pending" && can(shop.rights, "numbers") && <PulseCard pulse={shop.pulse} />}
+      {declined || (waiting && !shop.offers.length) ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (
         <ul class="mine">
@@ -531,85 +594,96 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
           ))}
         </ul>
       )}
-      {!declined && !asked && shop.status !== "pending" && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
-      {!declined && (
+      {!declined && can(shop.rights, "goods") && !asked && shop.status !== "pending" && !starting && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
+      {!declined && !starting && !waiting && can(shop.rights, "goods") && (
         <a class="btn btn-add btn-block" href={`${BASE}/my/new/${shop.slug}`}>
           <IconPlus size={18} />
           {t("editNew")}
         </a>
       )}
-      {/* (a shop still asking has no page yet, and what it says is changed in the asking itself) */}
-      {!asked && (
-        // dressing it, and sending it on: its page, its link, a poster with a code to scan
-        <div class="acts">
-          <a class="act" href={`${BASE}/my/s/${shop.slug}`}>
-            <IconPalette />
-            <span>{t("shopEditTitle")}</span>
-          </a>
-          {shop.status !== "pending" && (
-            <a class="act" href={`${BASE}/s/${shop.slug}`}>
-              <IconEye />
-              <span>{t("shopViewPublic")}</span>
+      <ShopTools folded={starting && !owner}>
+        {/* (a shop still asking has no page yet, and what it says is changed in the asking itself) */}
+        {!asked && can(shop.rights, "page") && (
+          // dressing it, and sending it on: its page, its link, a poster with a code to scan
+          <div class="acts">
+            <a class="act" href={`${BASE}/my/s/${shop.slug}`}>
+              <IconPalette />
+              <span>{t("shopEditTitle")}</span>
             </a>
-          )}
-          {shop.status !== "pending" && <CopyButton text={shopLink(shop.slug)} label={t("copyLink")} icon={<IconLink />} />}
-          {shop.status !== "pending" && (
-            <button type="button" class="act" onClick={() => setPoster(true)}>
-              <IconPoster />
-              <span>{t("shopPoster")}</span>
-            </button>
-          )}
-        </div>
-      )}
-      {/* what buyers say: its stars, how many wait for an answer; the way to answer them */}
-      {!asked && shop.status !== "pending" && (
-        <button type="button" class="how-chip desk-chip" onClick={() => setDesk(true)}>
-          <IconStar filled={false} />
-          <span>{shop.reviews.waiting ? t("deskTileWaiting", { n: shop.reviews.waiting }) : t("deskTile")}</span>
-          <Rating stars={shop.reviews.stars} count={shop.reviews.count} />
-          <IconNext size={16} />
-        </button>
-      )}
-      {/* 商品问答: what's asked about its goods, how many wait for its answer; the way to answer them */}
-      {!asked && shop.status !== "pending" && (
-        <button type="button" class="how-chip ask-chip" onClick={() => setAsking(true)}>
-          <IconChat />
-          <span>{shop.questions.waiting ? t("askTileWaiting", { n: shop.questions.waiting }) : t("askTile")}</span>
-          <IconNext size={16} />
-        </button>
-      )}
-      {/* 商家发券: a coupon for its buyers, to their 我的券 */}
-      {!asked && shop.status === "live" && (
-        <button type="button" class="how-chip gift-chip" onClick={() => setGifting(true)}>
-          <IconTicket />
-          <span>{t("giftTile")}</span>
-          <IconNext size={16} />
-        </button>
-      )}
-      {/* 收款对账: the bank's notices pasted, matched to its orders, marked paid together */}
-      {!asked && shop.status !== "pending" && (
-        <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
-          <IconCoins />
-          <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
-          <IconNext size={16} />
-        </a>
-      )}
-      {/* 销售报表: a day, a week or a month at a time, and what sold */}
-      {!asked && shop.status !== "pending" && (
-        <a class="how-chip report-chip" href={`${BASE}/my/s/${shop.slug}/report`}>
-          <IconChart />
-          <span>{t("reportTile")}</span>
-          <IconNext size={16} />
-        </a>
-      )}
-      {/* 顾客名单: each customer once, to find, call, and send some a coupon */}
-      {!asked && shop.status !== "pending" && (
-        <a class="how-chip cust-chip" href={`${BASE}/my/s/${shop.slug}/customers`}>
-          <IconPeople />
-          <span>{t("custTile")}</span>
-          <IconNext size={16} />
-        </a>
-      )}
+            {shop.status !== "pending" && (
+              <a class="act" href={`${BASE}/s/${shop.slug}`}>
+                <IconEye />
+                <span>{t("shopViewPublic")}</span>
+              </a>
+            )}
+            {shop.status !== "pending" && <CopyButton text={shopLink(shop.slug)} label={t("copyLink")} icon={<IconLink />} />}
+            {shop.status !== "pending" && (
+              <button type="button" class="act" onClick={() => setPoster(true)}>
+                <IconPoster />
+                <span>{t("shopPoster")}</span>
+              </button>
+            )}
+            {shop.status !== "pending" && <XhsButton onClick={() => setXhs(true)} />}
+          </div>
+        )}
+        {!asked && can(shop.rights, "people") && !can(shop.rights, "page") && (
+          <a class="how-chip" href={`${BASE}/my/s/${shop.slug}?helpers=1`}>
+            <IconPeople />
+            <span>{t("helpersTitle")}</span>
+            <IconNext size={16} />
+          </a>
+        )}
+        {/* what buyers say: its stars, how many wait for an answer; the way to answer them */}
+        {!asked && can(shop.rights, "talk") && shop.status !== "pending" && (
+          <button type="button" class="how-chip desk-chip" onClick={() => setDesk(true)}>
+            <IconStar filled={false} />
+            <span>{shop.reviews.waiting ? t("deskTileWaiting", { n: shop.reviews.waiting }) : t("deskTile")}</span>
+            <Rating stars={shop.reviews.stars} count={shop.reviews.count} />
+            <IconNext size={16} />
+          </button>
+        )}
+        {/* 商品问答: what's asked about its goods, how many wait for its answer; the way to answer them */}
+        {!asked && can(shop.rights, "talk") && shop.status !== "pending" && (
+          <button type="button" class="how-chip ask-chip" onClick={() => setAsking(true)}>
+            <IconChat />
+            <span>{shop.questions.waiting ? t("askTileWaiting", { n: shop.questions.waiting }) : t("askTile")}</span>
+            <IconNext size={16} />
+          </button>
+        )}
+        {/* 商家发券: a coupon for its buyers, to their 我的券 */}
+        {!asked && can(shop.rights, "customers") && shop.status === "live" && (
+          <button type="button" class="how-chip gift-chip" onClick={() => setGifting(true)}>
+            <IconTicket />
+            <span>{t("giftTile")}</span>
+            <IconNext size={16} />
+          </button>
+        )}
+        {/* 收款对账: the bank's notices pasted, matched to its orders, marked paid together */}
+        {!asked && can(shop.rights, "handle") && shop.status !== "pending" && (
+          <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
+            <IconCoins />
+            <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
+            <IconNext size={16} />
+          </a>
+        )}
+        {/* 销售报表: a day, a week or a month at a time, and what sold */}
+        {!asked && can(shop.rights, "numbers") && shop.status !== "pending" && (
+          <a class="how-chip report-chip" href={`${BASE}/my/s/${shop.slug}/report`}>
+            <IconChart />
+            <span>{t("reportTile")}</span>
+            <IconNext size={16} />
+          </a>
+        )}
+        {/* 顾客名单: each customer once, to find, call, and send some a coupon */}
+        {!asked && can(shop.rights, "customers") && shop.status !== "pending" && (
+          <a class="how-chip cust-chip" href={`${BASE}/my/s/${shop.slug}/customers`}>
+            <IconPeople />
+            <span>{t("custTile")}</span>
+            <IconNext size={16} />
+          </a>
+        )}
+      </ShopTools>
+      {xhs && <XhsSheet slug={shop.slug} onClose={() => setXhs(false)} />}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {cheer && (
         <Cheer
@@ -629,7 +703,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
 }
 
 /** Listing a shop's own goods, to order any day: made empty on the server, then filled in the editor. */
-function StoreStart({ slug }: { slug: string }) {
+function StoreStart({ slug, first }: { slug: string; first?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function start() {
@@ -645,9 +719,9 @@ function StoreStart({ slug }: { slug: string }) {
   }
   return (
     <>
-      <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => void start()}>
-        <IconPlus size={18} />
-        {t("storeStart")}
+      <button type="button" class={first ? "btn btn-quiet" : "btn btn-primary btn-block"} disabled={busy} onClick={() => void start()}>
+        {!first && <IconPlus size={18} />}
+        {t(first ? "firstShelf" : "storeStart")}
       </button>
       {problem && (
         <p class="problem" role="alert">
@@ -661,8 +735,6 @@ function StoreStart({ slug }: { slug: string }) {
 export function My() {
   useLang();
   useTitle(t("myTitle"));
-  const [home, setHome] = useState<MyHome | null>(null);
-  const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   // new orders at a shop not shown: the toast that says so takes you to it
   const [see, setSee] = useState<{ slug: string; text: string } | null>(null);
@@ -675,43 +747,31 @@ export function My() {
     const asked = new URLSearchParams(location.search).get("shop");
     if (asked === null) return;
     keepMyShop(asked);
-    history.replaceState(history.state, "", location.pathname);
+    replaceAddress(location.pathname);
   }, []);
+  const focusNext = useRef(false);
   /** each group buy's orders at the last look (null before the first) */
   const counts = useRef<Map<string, number> | null>(null);
   useSoundReady();
 
-  async function load() {
-    if (!session()) {
-      setHome(null);
-      setTrouble("signin");
-      return;
-    }
-    try {
-      const got = await getMy();
-      const offers = got.shops.flatMap((shop) => shop.offers);
-      const was = counts.current;
-      const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
-      const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
-      counts.current = new Map(offers.map((offer) => [offer.id, offer.orders]));
-      setHome(got);
-      setTrouble(null);
-      if (n > 0) {
-        setCame((had) => new Set([...had, ...more.map((offer) => offer.id)]));
-        const text = t(n === 1 ? "dingOne" : "dingMany", { n });
-        const at = got.shops.find((shop) => shop.offers.some((offer) => offer.id === more[0].id));
-        setSee(at ? { slug: at.slug, text } : null);
-        setToast(text);
-        ding(n);
-      }
-    } catch (e) {
-      const why = troubleOf(e);
-      if (shutOut(why)) setHome(null);
-      setTrouble(why);
-    }
-  }
+  const { page: home, trouble, load, loading } = useMerchant("/my", getMy);
   useEffect(() => {
-    void load();
+    if (!home || loading) return;
+    const offers = home.shops.flatMap((shop) => shop.offers);
+    const was = counts.current;
+    const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
+    const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
+    counts.current = new Map(offers.map((offer) => [offer.id, offer.orders]));
+    if (n > 0) {
+      setCame((had) => new Set([...had, ...more.map((offer) => offer.id)]));
+      const text = t(n === 1 ? "dingOne" : "dingMany", { n });
+      const at = home.shops.find((shop) => shop.offers.some((offer) => offer.id === more[0].id));
+      setSee(at ? { slug: at.slug, text } : null);
+      setToast(text);
+      ding(n);
+    }
+  }, [home, loading]);
+  useLayoutEffect(() => {
     const stop = onReturn(() => void load());
     // new orders come up by themselves while it's looked at (and in a tab out of sight, with the sound on)
     const timer = setInterval(() => (document.visibilityState === "visible" || dingOn()) && !document.querySelector(".sheet") && void load(), HOME_LOOK_MS);
@@ -719,7 +779,7 @@ export function My() {
       stop();
       clearInterval(timer);
     };
-  }, []);
+  }, [load]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3500);
@@ -736,13 +796,20 @@ export function My() {
       <section class="hero">
         <h1>{t("myTitle")}</h1>
         {home && <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>}
+        {home?.me.owner && <FirstThings home={home} loading={loading} focusNext={focusNext} />}
         {taking && <DingRow say={setToast} />}
       </section>
 
-      {trouble && (!home || shutOut(trouble)) ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <p class="loading">{t("loading")}</p>}
+      {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <Skeleton />}
 
-      {home?.applications && home.applications.length > 0 && <Review applications={home.applications} onChange={() => void load()} />}
-      {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyIntro />)}
+      {home?.me.owner && !!home.applications?.length && (
+        <Review applications={home.applications} loading={loading} onChange={decided => {
+          focusNext.current = !!decided;
+          void load();
+        }} />
+      )}
+      {home?.me.owner && !shops.length && <p class="hint">{t("noShops", { email: home.me.email })}</p>}
+      {home && mayApply(home) && <ApplyIntro />}
       {/* several shops: one at a time, each with what waits to be confirmed in it (and ringed when new orders came to it) */}
       {shops.length > 1 && (
         <div class="tabs shop-tabs" role="group" aria-label={t("myShops")}>
@@ -770,7 +837,7 @@ export function My() {
       {home &&
         shown.map((shop) => (
           // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
-          shop.role === "helper" ? (
+          shop.rights.every((right) => right === "handle" || right === "cancel") ? (
             <HelperPanel key={shop.slug} shop={shop} now={home.now} came={came} />
           ) : (
             <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} onCheer={() => setToast(null)} />

@@ -13,16 +13,16 @@ import {
   AnimationClip,
   AnimationMixer,
   AnimationUtils,
-  BoxGeometry,
-  BufferAttribute,
-  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
   CylinderGeometry,
   DirectionalLight,
+  DynamicDrawUsage,
   Group,
   HemisphereLight,
+  InstancedBufferAttribute,
+  InstancedMesh,
   LoopOnce,
   LoopRepeat,
   Matrix4,
@@ -53,12 +53,18 @@ import {
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { stride, type Walk } from "../stride";
+import { bank, dip, patch, pitch, settle, swell } from "./gait";
+import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
+import { shareSkeletons } from "./skeletons";
 import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
 import { Dice3D, type DiceIn } from "./dice";
 import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Sparks } from "./sparks";
+import { Town } from "./town";
 import { Pins, type OwnerIn } from "./pins";
+import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
 import { askOnly, askScene, askShadows, built, open, pictures, sliceFor } from "./warm";
 
@@ -104,10 +110,14 @@ export interface BuildingIn {
   /** Rent being paid there: they bounce. */
   rent: boolean;
 }
+type WalkNow = { k: number; steps: number; from: number; dir: number };
 export interface RideIn {
   seat: number;
   x: number;
   y: number;
+  walk?: WalkNow;
+  /** Key of the throw once it reaches its final space. */
+  landed?: number;
 }
 export interface FrameIn {
   cam: CamIn;
@@ -124,6 +134,8 @@ export interface FrameIn {
   h: number;
   tokens: TokenIn[];
   ride: RideIn | null;
+  walks: ReadonlyMap<number, Walk>;
+  angleOf(at: number): number;
   buildings: BuildingIn[];
   /** How big the tokens are drawn (art/RoundBoard.tsx TOKEN_SCALE). */
   scale: number;
@@ -147,6 +159,7 @@ export interface FrameIn {
   cheer?: { key: string; colors: string[]; at: number } | null;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
+  print?: PrintIn;
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
    * with the board by that much, where otherwise it stays put on the screen as the board turns. */
   orbit?: number;
@@ -157,8 +170,12 @@ export interface WorldOptions {
   assets: string;
   /** `drew`: the frame before this one was drawn (a calm scene draws every other frame, and a probe
    * holds a few back: `WorldApi.probe`). */
-  read(drew: boolean): FrameIn | null;
-  onReady(): void;
+  /** `drew`: whether the frame before this one was drawn; `ms`: the script time it took, all told. */
+  read(drew: boolean, ms: number): FrameIn | null;
+  print?: boolean;
+  paper?: Paper;
+  /** `printed`: the layer draws the board's face itself; `why`: if it was asked to and couldn't, the step that failed. */
+  onReady(printed: boolean, why?: string): void;
   /** The dice of a throw have been thrown onto the board: where they'll lie (board units), for the
    * page's sum to pop over them. */
   onDice?(key: number, x: number, y: number): void;
@@ -204,6 +221,8 @@ export interface WorldApi {
  * send keep it waiting once the programs are there (`grace`: the rest go with the first frame). How
  * much of a frame it spends asking, sending pictures and looking into programs: warm.ts `sliceFor`. */
 const WARM = { env: 4000, set: Infinity, asked: 8000, drawn: 2000, grace: 300 };
+/** A traveler taken by a ride steps over to the ride's line in this long (s), then is where the ride says. */
+const RIDE_ONTO = 0.45;
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
  * (frames, not seconds: ui/World3D.tsx counts the same way how long it waits for them). */
 const PROBE = 6;
@@ -352,6 +371,13 @@ class Traveler {
   pos = new Vector3();
   heading = 0;
   speed = 0;
+  /** Seconds on the line of a ride or a walk (0: on neither). */
+  rode = 0;
+  line?: Walk;
+  walk: WalkNow | null = null;
+  landedRide?: number;
+  landedAt = -Infinity;
+  arrivals = 0;
   mood = "idle";
   now = false;
   seen = false;
@@ -383,6 +409,8 @@ class Traveler {
     canonHipsY: number,
   ) {
     this.body = kit.scene;
+    // (its six parts list the same 52 joints six times over: one skeleton between them)
+    shareSkeletons(this.body);
     this.body.traverse((o) => {
       const m = o as SkinnedMesh;
       if (m.isMesh) {
@@ -497,6 +525,19 @@ class Traveler {
       this.gestures[name] = act;
     }
   }
+  /** Tilt and compress about the feet. The root (where the traveler stands) never leans. */
+  weight(speed: number, braking: number, dt: number, now: number) {
+    const rot = this.body.rotation;
+    const since = now - this.landedAt;
+    // On a one-space walk much of the braking happens on the very last frame.
+    const lean = this.walk || since < 50 ? pitch(speed, braking) : 0;
+    const roll = this.walk ? bank(speed, this.walk.dir) : 0;
+    rot.set(settle(rot.x, lean, dt), this.heading, settle(rot.z, roll, dt), "YXZ");
+    this.body.scale.y = 1 - dip(since);
+    const spread = swell(since);
+    this.disc.scale.set(spread, 1, spread);
+    this.ring.scale.setScalar(spread);
+  }
   gesture(name: string) {
     const a = this.gestures[name];
     if (!a) return;
@@ -549,344 +590,50 @@ class Traveler {
   }
 }
 
-// ---------------------------------------------------------------- buildings
-// A city's houses and hotel as little models standing on its space, facing out to the table's edge:
-// green houses with a darker roof, a door and a lit window; a coral hotel of three lit floors with its
-// owner's colour on the sign. They come up out of the board as they're built (overshooting, then
-// settling), sink back when sold, and jump when rent is paid there.
-const HOUSE = { w: 11, h: 9, d: 10, roof: 7 };
-const LOT = { out: 4, scale: 1.75 };
-const HOTEL = { w: 20, h: 26, d: 14 };
-interface Kits {
-  wall: MeshStandardMaterial;
-  roof: MeshStandardMaterial;
-  door: MeshStandardMaterial;
-  glow: MeshStandardMaterial;
-  hotel: MeshStandardMaterial;
-  hotelTop: MeshStandardMaterial;
-  box: BoxGeometry;
-  prism: BufferGeometry;
-  windows: MeshStandardMaterial;
-}
-function buildingKits(): Kits {
-  // (a triangular prism: the roof's gable, along x)
-  const prism = new BufferGeometry();
-  const hw = HOUSE.w / 2 + 0.8;
-  const hd = HOUSE.d / 2 + 0.6;
-  const r = HOUSE.roof;
-  const p = [
-    [-hw, 0, -hd],
-    [hw, 0, -hd],
-    [0, r, -hd],
-    [-hw, 0, hd],
-    [0, r, hd],
-    [hw, 0, hd],
-    // the two slopes
-    [-hw, 0, -hd],
-    [0, r, -hd],
-    [0, r, hd],
-    [-hw, 0, -hd],
-    [0, r, hd],
-    [-hw, 0, hd],
-    [hw, 0, -hd],
-    [hw, 0, hd],
-    [0, r, hd],
-    [hw, 0, -hd],
-    [0, r, hd],
-    [0, r, -hd],
-  ].flat();
-  // (each face wound to face out)
-  for (let i = 0; i < p.length; i += 9)
-    for (let k = 0; k < 3; k++)
-      [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
-  prism.setAttribute("position", new BufferAttribute(new Float32Array(p), 3));
-  prism.computeVertexNormals();
-  // (the hotel's windows: three floors of four, lit warm)
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 160;
-  const x = c.getContext("2d")!;
-  x.fillStyle = "#ff8a6b";
-  x.fillRect(0, 0, 128, 160);
-  x.fillStyle = "#cf6249";
-  for (let f = 1; f < 3; f++) x.fillRect(0, f * 53 - 2, 128, 4);
-  for (let f = 0; f < 3; f++)
-    for (let i = 0; i < 4; i++) {
-      x.fillStyle = (f + i) % 3 === 0 ? "#ffd58a" : "#ffe9c4";
-      x.fillRect(12 + i * 28, 14 + f * 53, 18, 24);
+/** One small quad per traveler in a single draw, including at the shadowless quality step.
+ * The lamp moves the whole batch. Only a change of position, size or lift needs an upload. */
+function travelerPatches(shade: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "white");
+  g.addColorStop(0.48, "rgba(255,255,255,0.6)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const geo = new PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2);
+  const tint = new InstancedBufferAttribute(new Float32Array(6 * 4).fill(1), 4);
+  geo.setAttribute("color", tint);
+  const mesh = new InstancedMesh(geo, new MeshBasicMaterial({
+    map: new CanvasTexture(canvas), color: shade, vertexColors: true,
+    transparent: true, depthWrite: false, opacity: 0.78,
+  }), 6);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  const matrix = new Matrix4();
+  const ground = patch(0);
+  function place(tr: Traveler, scale: number) {
+    const i = mesh.count++;
+    const { size, strength } = tr.lift > 0.01 ? patch(tr.lift) : ground;
+    const { x, z } = tr.pos;
+    const d = size * scale;
+    const a = mesh.instanceMatrix.array;
+    const j = 16 * i;
+    if (a[j] !== Math.fround(d) || a[j + 12] !== Math.fround(x) || a[j + 14] !== Math.fround(z)) {
+      mesh.setMatrixAt(i, matrix.makeScale(d, 1, d).setPosition(x, 0, z));
+      mesh.instanceMatrix.needsUpdate = true;
     }
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  return {
-    wall: new MeshStandardMaterial({ color: "#5fc48a", roughness: 0.55 }),
-    roof: new MeshStandardMaterial({ color: "#2c6e4c", roughness: 0.6 }),
-    door: new MeshStandardMaterial({ color: "#1f3b2c", roughness: 0.8 }),
-    glow: new MeshStandardMaterial({
-      color: "#ffe9c4",
-      emissive: "#ffcf87",
-      emissiveIntensity: 0.9,
-      roughness: 0.4,
-    }),
-    hotel: new MeshStandardMaterial({ color: "#ff8a6b", roughness: 0.5 }),
-    hotelTop: new MeshStandardMaterial({ color: "#9e4636", roughness: 0.55 }),
-    windows: new MeshStandardMaterial({
-      map: tex,
-      emissiveMap: tex,
-      emissive: "#ffffff",
-      emissiveIntensity: 0.35,
-      roughness: 0.5,
-    }),
-    box: new BoxGeometry(1, 1, 1),
-    prism,
-  };
-}
-function house(k: Kits): Group {
-  const g = new Group();
-  const walls = new Mesh(k.box, k.wall);
-  walls.scale.set(HOUSE.w, HOUSE.h, HOUSE.d);
-  walls.position.y = HOUSE.h / 2;
-  const roof = new Mesh(k.prism, k.roof);
-  roof.position.y = HOUSE.h;
-  const door = new Mesh(k.box, k.door);
-  door.scale.set(2.6, 4.8, 0.4);
-  door.position.set(-2.2, 2.4, HOUSE.d / 2 + 0.15);
-  const win = new Mesh(k.box, k.glow);
-  win.scale.set(2.6, 2.4, 0.4);
-  win.position.set(2.4, 5, HOUSE.d / 2 + 0.15);
-  for (const m of [walls, roof, door, win]) {
-    m.castShadow = true;
-    m.receiveShadow = true;
-  }
-  g.add(walls, roof, door, win);
-  return g;
-}
-function hotel(k: Kits, owner: string | null): Group {
-  const g = new Group();
-  const faces = [
-    k.hotel,
-    k.hotel,
-    k.hotelTop,
-    k.hotelTop,
-    k.windows,
-    k.windows,
-  ];
-  const body = new Mesh(k.box, faces);
-  body.scale.set(HOTEL.w, HOTEL.h, HOTEL.d);
-  body.position.y = HOTEL.h / 2;
-  const top = new Mesh(k.box, k.hotelTop);
-  top.scale.set(HOTEL.w + 1.6, 2, HOTEL.d + 1.6);
-  top.position.y = HOTEL.h + 1;
-  const sign = new Mesh(
-    k.box,
-    new MeshStandardMaterial({
-      color: owner ?? "#f1e6cf",
-      emissive: owner ?? "#f1e6cf",
-      emissiveIntensity: 0.25,
-      roughness: 0.4,
-    }),
-  );
-  sign.scale.set(HOTEL.w * 0.7, 5, 1.2);
-  sign.position.set(0, HOTEL.h + 5, HOTEL.d / 2 - 1);
-  for (const m of [body, top, sign]) {
-    m.castShadow = true;
-    m.receiveShadow = true;
-  }
-  g.add(body, top, sign);
-  g.userData.sign = sign;
-  return g;
-}
-interface Lot {
-  group: Group;
-  n: number;
-  owner: string | null;
-  parts: { obj: Group; born: number; dying: number }[];
-  bounce: number;
-  rent: boolean;
-}
-const rise = (t: number) => {
-  // up out of the board in 0.45 s, past its height, and back: an ease out with overshoot
-  if (t >= 1) return 1;
-  if (t <= 0) return 0;
-  const c = 2.2;
-  const u = t - 1;
-  return 1 + (c + 1) * u * u * u + c * u * u;
-};
-/** A puff of the board flying up round something that comes up out of it. */
-interface Puff {
-  bits: Mesh[];
-  vel: Vector3[];
-  born: number;
-}
-class Town {
-  lots = new Map<number, Lot>();
-  kits = buildingKits();
-  puffs: Puff[] = [];
-  dust = new MeshBasicMaterial({
-    color: "#f1e6cf",
-    transparent: true,
-    opacity: 0.9,
-    depthWrite: false,
-  });
-  constructor(public scene: Scene) {}
-  puff(lot: Lot, x: number, at: number) {
-    const bits: Mesh[] = [];
-    const vel: Vector3[] = [];
-    lot.group.updateMatrixWorld(true);
-    const base = new Vector3(x, 0, 0).applyMatrix4(lot.group.matrixWorld);
-    for (let i = 0; i < 10; i++) {
-      const m = new Mesh(this.kits.box, this.dust.clone());
-      const sz = 1.2 + Math.random() * 1.6;
-      m.scale.setScalar(sz);
-      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
-      m.position
-        .copy(base)
-        .add(new Vector3(Math.cos(a) * 8, 1, Math.sin(a) * 8));
-      bits.push(m);
-      vel.push(
-        new Vector3(
-          Math.cos(a) * (30 + Math.random() * 30),
-          55 + Math.random() * 45,
-          Math.sin(a) * (30 + Math.random() * 30),
-        ),
-      );
-      this.scene.add(m);
-    }
-    this.puffs.push({ bits, vel, born: at });
-  }
-  update(list: BuildingIn[], now: number, dt: number) {
-    // (the dust of what came up: flying out, falling, fading)
-    this.puffs = this.puffs.filter((p) => {
-      const age = (now - p.born) / 1000;
-      if (age < 0) {
-        p.bits.forEach((b) => (b.visible = false));
-        return true;
-      }
-      p.bits.forEach((b, i) => {
-        b.visible = true;
-        p.vel[i].y -= 260 * dt;
-        b.position.addScaledVector(p.vel[i], dt);
-        if (b.position.y < 0.5) b.position.y = 0.5;
-        (b.material as MeshBasicMaterial).opacity = Math.max(
-          0,
-          0.9 * (1 - age / 0.7),
-        );
-      });
-      if (age > 0.7) {
-        p.bits.forEach((b) => this.scene.remove(b));
-        return false;
-      }
-      return true;
-    });
-    const seen = new Set<number>();
-    for (const b of list) {
-      seen.add(b.at);
-      let lot = this.lots.get(b.at);
-      if (!lot) {
-        const group = new Group();
-        // (a little way out from the 2D drawing's spot, so they stand inside the city's band, at a size
-        // that reads from the table's height)
-        group.position.set(
-          b.x + Math.sin(b.angle) * LOT.out,
-          0,
-          b.y - Math.cos(b.angle) * LOT.out,
-        );
-        group.scale.setScalar(LOT.scale);
-        // (its front out to the table's edge)
-        group.rotation.y = Math.atan2(Math.sin(b.angle), -Math.cos(b.angle));
-        this.scene.add(group);
-        lot = {
-          group,
-          n: 0,
-          owner: b.owner,
-          parts: [],
-          bounce: -1,
-          rent: false,
-        };
-        this.lots.set(b.at, lot);
-      }
-      this.build(lot, b.n, b.owner, now);
-      if (b.rent && !lot.rent) lot.bounce = now;
-      lot.rent = b.rent;
-    }
-    for (const [at, lot] of this.lots)
-      if (!seen.has(at)) this.build(lot, 0, lot.owner, now);
-    this.first = false;
-    for (const [at, lot] of this.lots) {
-      lot.parts = lot.parts.filter((p) => {
-        if (p.dying && now - p.dying > 450) {
-          lot.group.remove(p.obj);
-          return false;
-        }
-        return true;
-      });
-      if (!lot.parts.length && lot.n === 0) {
-        this.scene.remove(lot.group);
-        this.lots.delete(at);
-        continue;
-      }
-      const jump =
-        lot.bounce >= 0 && now - lot.bounce < 420
-          ? Math.sin(((now - lot.bounce) / 420) * Math.PI)
-          : 0;
-      for (const p of lot.parts) {
-        const up = p.dying
-          ? 1 - Math.min(1, (now - p.dying) / 450)
-          : rise(Math.min(1, (now - p.born) / 450));
-        p.obj.scale.set(
-          1 + 0.08 * jump,
-          Math.max(0.001, up) * (1 + 0.18 * jump),
-          1 + 0.08 * jump,
-        );
-        p.obj.visible = up > 0.002;
-      }
+    if (tint.getW(i) !== Math.fround(strength)) {
+      tint.setW(i, strength);
+      tint.needsUpdate = true;
     }
   }
-  /** The first look at the board: what's already built is simply there. */
-  first = true;
-  private build(lot: Lot, n: number, owner: string | null, now: number) {
-    if (n === lot.n && owner === lot.owner) return;
-    const live = lot.parts.filter((p) => !p.dying);
-    const wasHotel = lot.n >= 5;
-    const isHotel = n >= 5;
-    if (wasHotel !== isHotel || n < lot.n || owner !== lot.owner) {
-      // (a hotel for four houses, or houses sold: what stood goes down; what stays is put up anew,
-      // already standing)
-      const keep =
-        !isHotel && !wasHotel && owner === lot.owner
-          ? Math.min(n, live.length)
-          : 0;
-      live.forEach((p, i) => {
-        if (i >= keep) p.dying = now;
-      });
-      live.length = keep;
-    }
-    if (isHotel) {
-      if (!live.length) {
-        const h = hotel(this.kits, owner);
-        lot.group.add(h);
-        lot.parts.push({ obj: h, born: this.first ? 0 : now, dying: 0 });
-        if (!this.first) this.puff(lot, 0, now);
-      }
-    } else {
-      const gap = n <= 3 ? 18.6 : 15;
-      const standing = lot.parts.filter((p) => !p.dying);
-      for (let i = standing.length; i < n; i++) {
-        const h = house(this.kits);
-        lot.group.add(h);
-        // (each new one a beat after the last)
-        const born = this.first ? 0 : now + (i - standing.length) * 140;
-        lot.parts.push({ obj: h, born, dying: 0 });
-        if (!this.first) this.puff(lot, (i - (n - 1) / 2) * gap, born);
-      }
-      lot.parts
-        .filter((p) => !p.dying)
-        .forEach((p, i) => (p.obj.position.x = (i - (n - 1) / 2) * gap));
-    }
-    lot.n = n;
-    lot.owner = owner;
-  }
+  return { mesh, place };
 }
 
+// ---------------------------------------------------------------- buildings
 export function mountWorld(o: WorldOptions): WorldApi {
   let renderer: WebGLRenderer;
   try {
@@ -907,6 +654,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  // (drawn again when the frame loop says so, not by itself every frame: `pace.ts`)
+  renderer.shadowMap.autoUpdate = false;
   const scene = new Scene();
   scene.environmentIntensity = 0.6;
   // Coming up without holding the page (warm.ts), where the browser builds drawing programs off to one
@@ -989,9 +738,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   catcher.receiveShadow = true;
   scene.add(catcher);
 
-  // The board as a thing on the table: its round edge going down to the table (the face is the page's,
-  // under the canvas: a disc that only fills the depth stands for it, so nothing under the board shows
-  // through it), a fine lit line along the top of the edge, and its soft shadow on the table round it.
+  // The face writes only depth while the page draws the board. A successful print
+  // puts the page's colours on this same disc, above the table and under the wash.
   const R = 498.6;
   const T = 15;
   const face = new Mesh(
@@ -1131,6 +879,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
     canonHipsY = Number(g.scene.children[0]?.userData?.hipsY) || 0.86;
   });
   const travelers = new Map<number, Traveler>();
+  const patches = travelerPatches(o.colors.shade);
+  scene.add(patches.mesh);
+  const paper = new Color(o.colors.die?.paper ?? "#1c2238");
   const pending = new Set<number>();
   let failed = false;
   const fail = (why: string) => {
@@ -1176,14 +927,28 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let raf = 0;
   let last = 0;
   let disposed = false;
+  let ink: BoardPrint | undefined;
+  let baking = !!o.print;
+  let inkWhy = "";
+  if (baking) {
+    bakePrint(o.paper, renderer, face, scene, () => disposed, (why) => {
+      inkWhy = why;
+    }).then((result) => {
+      ink = result;
+      baking = false;
+    });
+  }
   let ready = false;
   let shownW = 0;
   let shownH = 0;
   let maskShown = "";
   let dpr = Math.min(window.devicePixelRatio || 1, QUALITY[level].dpr);
+  /** Drawn frames since the shadow map was last drawn (starting, and after a change of quality: due). */
+  let shadowAge = SHADOW_REST;
   /** Draw at a step of `QUALITY`: its pixels (the size set again next frame), its shadows. */
   const quality = (n: number) => {
     level = n;
+    shadowAge = SHADOW_REST;
     const q = QUALITY[n];
     dpr = Math.min(window.devicePixelRatio || 1, q.dpr);
     shownW = -1;
@@ -1200,15 +965,21 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // (when nothing but breathing moves, 30 frames a second is plenty, and kinder to a phone's battery)
   let calm = 0;
   let camWas = "";
-  let skip = false;
   // (a probe asked for: how many frames it has waited for the camera to rest, -1: none asked; the
   // frames of it still to hold back; whether the last frame was drawn)
   let probeWait = -1;
   let hold = 0;
   let drew = false;
+  // (what the last frame took of the script's time, the reading included: told to the page with the next)
+  let spent = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const f = o.read(drew);
+    const began = performance.now();
+    step(now);
+    spent = performance.now() - began;
+  };
+  const step = (now: number) => {
+    const f = o.read(drew, spent);
     drew = false;
     if (f) {
       const camNow = `${f.cam.rot.toFixed(2)},${f.cam.z.toFixed(3)},${f.cam.tx.toFixed(1)},${f.cam.ty.toFixed(1)},${f.cam.tilt.toFixed(2)},${f.cam.mz ?? 1},${f.cam.mx ?? 0},${f.cam.my ?? 0},${f.m.toFixed(3)},${f.ox.toFixed(1)},${f.oy.toFixed(1)}`;
@@ -1242,10 +1013,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
         hold--;
         return;
       }
-      skip = calm > 30 && !skip;
-      if (skip) return;
+      // (at rest: about 30 frames a second, by the clock, `pace.ts`)
+      if (calm > CALM && last && !drawDue(calm, now - last)) return;
     }
     const dt = last ? Math.min(0.06, (now - last) / 1000) : 0;
+    // (by the wall's clock, for what has to keep up with a ride: a ride runs by it however slow the frames)
+    const wall = last ? Math.min(0.5, (now - last) / 1000) : 0;
     last = now;
     clock += dt * 1000;
     if (!f || f.cam.tilt < 0.05 || f.w < 2 || f.h < 2) {
@@ -1334,6 +1107,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
 
+    const away = -0.07 * scale / Math.max(1, Math.hypot(key.position.x, key.position.z));
+    patches.mesh.position.set(key.position.x * away, 0.15, key.position.z * away);
+    patches.mesh.count = 0;
     const seen = new Set<number>();
     for (const t of f.tokens) {
       seen.add(t.seat);
@@ -1341,22 +1117,48 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const tr = travelers.get(t.seat);
       if (!tr) continue;
       const ride = f.ride && f.ride.seat === t.seat ? f.ride : null;
-      const gx = ride ? ride.x : t.x;
-      const gz = ride ? ride.y : t.y;
-      // (where it should be: eased there, so a hand-over from the ride to the board never jumps)
+      let gx = ride ? ride.x : t.x;
+      let gz = ride ? ride.y : t.y;
+      const landed = ride?.landed;
+      let arrived = landed !== undefined && landed !== tr.landedRide;
+      if (arrived) tr.landedRide = landed;
+      tr.walk = ride?.walk ?? null;
+      // RoundBoard may run before or after this frame. Take the last step exactly once
+      // in either order, but never land a walk that the board cancelled part-way.
+      const line = ride ? undefined : f.walks.get(t.seat);
+      const previous = tr.line;
+      tr.line = undefined;
+      if (line) {
+        const { from, delta, start, per, fan, ring } = line;
+        const k = (now - start) / per, steps = Math.abs(delta), dir = Math.sign(delta);
+        const a = (f.angleOf(from + dir * stride(k, steps)) + fan) * Math.PI / 180;
+        gx = ring * Math.sin(a);
+        gz = -ring * Math.cos(a);
+        if (now < start + steps * per) {
+          tr.line = line;
+          if (k >= 0) tr.walk = { k, steps, from, dir };
+        }
+      }
+      if (!ride && previous && previous !== tr.line)
+        arrived = now >= previous.start + Math.abs(previous.delta) * previous.per;
+      const guided = ride || line || arrived;
+      // (where it should be: eased there, so a hand-over from the ride to the board never jumps; nor
+      // the one onto the ride, from where it stood on its space to the ride's line: it steps over in
+      // the ride's first moments, the dice still in the air, and is the ride's to the hair after that)
       const dx = gx - tr.pos.x;
       const dz = gz - tr.pos.z;
       const dist = Math.hypot(dx, dz);
-      const prev = tr.pos.clone();
-      const follow = ride ? 1 : 1 - Math.exp(-dt / 0.06);
-      if (dist > 400) tr.pos.set(gx, 0, gz);
+      tr.rode = guided ? tr.rode + wall : 0;
+      const onto = Math.min(1, tr.rode / RIDE_ONTO);
+      const follow = dist > 400 || onto >= 1 ? 1 : guided ? 1 - Math.exp(-wall / Math.max(1e-4, 0.07 * (1 - onto))) : 1 - Math.exp(-dt / 0.06);
+      if (follow === 1) tr.pos.set(gx, 0, gz);
       else tr.pos.set(tr.pos.x + dx * follow, 0, tr.pos.z + dz * follow);
-      const moved = dt > 0 ? prev.distanceTo(tr.pos) / dt : 0;
+      const moved = dt > 0 ? dist * follow / dt : 0;
       tr.speed += (moved - tr.speed) * (1 - Math.exp(-dt / 0.12));
       const mps = tr.speed / scale;
       let goal: number;
       if (mps > 0.25 && dist > 0.5) {
-        goal = Math.atan2(tr.pos.x - prev.x, tr.pos.z - prev.z);
+        goal = Math.atan2(dx, dz);
         if (mps > 2.2) tr.setBase("run", clamp(mps / RUN_MPS, 0.7, 1.7));
         else tr.setBase("walk", clamp(mps / WALK_MPS, 0.7, 1.6));
       } else {
@@ -1423,7 +1225,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
       tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt / 0.05));
       tr.root.position.y = tr.lift;
       tr.root.scale.setScalar(s);
-      tr.body.rotation.y = tr.heading;
+      if (arrived) {
+        tr.arrivals++;
+        tr.landedAt = now;
+        sparks.dust(tr.pos.x, tr.pos.z, s, paper);
+      }
+      tr.weight(mps / RUN_MPS, (mps - moved / scale) / 1.5, wall, now);
+      patches.place(tr, s);
       tr.root.visible = true;
       tr.mixer.update(dt);
       tr.holdUp();
@@ -1440,6 +1248,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
         travelers.delete(seat);
       }
     }
+    // Let models load alongside the print. Warm the actual face before showing anyone.
+    if (baking) return;
+    if (ink && f.print) ink.update(f.print, f.owners ?? [], f.cam.rot, now);
     // Coming up (above): nothing is drawn until what it's drawn with is built. A stage that takes too
     // long is given up on, and what isn't built by then is built as it's first used.
     if (stage !== "live") {
@@ -1537,6 +1348,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
     }
     const drawing = took.first ? 0 : performance.now();
+    // (the shadow map: again while something moves, now and then while only breathing does)
+    if (shadowDue(calm, shadowAge)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowAge = 0;
+    } else shadowAge++;
     renderer.render(scene, camera);
     if (drawing) {
       took.first = Math.max(1, Math.round(performance.now() - drawing));
@@ -1600,7 +1416,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
           ),
         mood: tr.mood,
         speed: +tr.speed.toFixed(1),
+        walk: tr.walk,
+        arrivals: tr.arrivals,
         head: +tr.heading.toFixed(2),
+        // (where it stands on the board, the table unturned)
+        pos: [+tr.pos.x.toFixed(2), +tr.pos.z.toFixed(2)],
         at: [
           Math.round(tr.root.position.x),
           Math.round(tr.root.position.y),
@@ -1643,7 +1463,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
       // (tests: how long the asking itself held the page, ms)
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dWarm?: number }).__w3dWarm = +took.asking.toFixed(1);
-      o.onReady();
+      o.onReady(!!ink, inkWhy);
     }
   };
   raf = requestAnimationFrame(frame);
@@ -1657,8 +1477,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
       disposed = true;
       cancelAnimationFrame(raf);
       o.canvas.removeEventListener("webglcontextlost", lost);
+      ink?.dispose();
       renderer.dispose();
-      renderer.forceContextLoss?.();
+      if (!o.print || !renderer.getContext().isContextLost()) renderer.forceContextLoss?.();
     },
     lighten() {
       if (level >= QUALITY.length - 1) return null;

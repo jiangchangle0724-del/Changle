@@ -27,7 +27,12 @@ import { LIMITS, Store } from "../../src/vault/sync";
 import { HttpRemote } from "../../src/web/remote";
 import { testVault } from "../vaulthelp";
 import { isAccount } from "../../src/server/request";
-import { MAIN, ORIGIN, plainJson, start, type Server } from "./run";
+import { MAIN, ORIGIN, plainJson, start as startServer, type Server } from "./run";
+import { CONSENT_ITEMS, CURRENT, HASHES } from "../../src/core/consent";
+import { SPENDING, RESEARCH_HASH, RESEARCH_VERSION, monthAt, shiftMonth, researchCsv, type ResearchReport } from "../../src/server/research-schema";
+
+// Parallel worktrees can run these checks on separate ports. CI keeps the existing defaults.
+const start: typeof startServer = (port, ...args) => startServer(port + Number(process.env.MONEYLENS_TEST_PORT_OFFSET ?? 0), ...args);
 
 /** Two people who are let in, and one who is not. */
 const [A, B, C] = ["utestaaaa1", "utestbbbb2", "utestcccc3"];
@@ -128,6 +133,46 @@ after(async () => {
   rmSync(server.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
+test("C57 on the platform: optional answers, replacement, deletion, isolation, invitations and owner-only totals", async () => {
+  const ids = ["utestsurvey1","utestsurvey2"];
+  const run = await start(8857, {GATE:"list",ALLOWED_ACCOUNTS:ids.join(",")});
+  try {
+    const owner=await signInAs(run,ids[0]!,{master:true}), user=await signInAs(run,ids[1]!);
+    const call=(action:string,jar:Jar,body:unknown={})=>send(run,"/api/"+action,JSON.stringify(body),jar);
+    for(const action of ["survey","survey/save","survey/delete","survey/invite"]){
+      assert.deepEqual(await said(await call(action,new Map())),[401,"signed-out"]);
+      assert.deepEqual(await said(await send(run,"/api/"+action,"{}",user.jar,{origin:"https://other.invalid"})),[403,"origin"]);
+    }
+    assert.equal((await beginVault(run,user.jar,newId())).status,200);
+    const readUser=async(imports=0)=>await(await call("survey",user.jar,{imports})).json() as {answers:object;day:string|null;invite:boolean};
+    assert.equal((await readUser(1)).invite,false);assert.equal((await readUser(2)).invite,true);
+    assert.equal((await call("survey/invite",user.jar,{choice:"later"})).status,200);
+    assert.equal((await readUser(2)).invite,false);
+    for(const choice of ["answer","never"]){assert.equal((await call("survey/invite",user.jar,{choice})).status,200);assert.equal((await readUser(100)).invite,false);}
+    assert.equal((await call("survey/save",user.jar,{answers:{age:"25-34",recommend:"10",wants:["ai","other"],other:"Invented platform request"}})).status,200);
+    assert.deepEqual((await readUser()).answers,{age:"25-34",wants:["ai","other"],recommend:"10",other:"Invented platform request"});
+    assert.deepEqual((await(await call("survey",owner.jar)).json() as {answers:object}).answers,{});
+    assert.equal((await call("owner",user.jar)).status,404);
+    type Totals={counts:{question:string;answer:string;n:number}[];answered:Record<string,number>;nps:number|null};
+    const totals=async()=> (await(await call("owner",owner.jar)).json() as {survey:Totals}).survey;
+    let view=await totals();assert.equal(view.answered.age,1);assert.equal(view.answered.gender,0);assert.equal(view.answered.wants,1);assert.equal(view.nps,null,"one answer: no NPS for the owner yet");assert.equal(view.counts.some(c=>c.question==="age"),false,"one answer: no option totals yet (SHOWN_FROM)");assert.ok(view.counts.some(c=>c.question==="other"));
+    assert.equal((await call("survey/save",user.jar,{answers:{age:"35-44",recommend:"3"}})).status,200);
+    view=await totals();assert.equal(view.nps,null);assert.equal(view.answered.recommend,1);assert.equal(view.answered.wants,0);assert.equal(view.counts.some(c=>c.question==="other"),false);
+    assert.equal((await call("survey/save",user.jar,{answers:{recommend:"11"}})).status,400);
+    assert.equal((await call("survey/delete",user.jar)).status,200);
+    assert.equal((await call("survey/delete",user.jar)).status,200);
+    assert.deepEqual((await readUser()).answers,{});assert.equal((await readUser()).day,null);
+    view=await totals();assert.equal(view.nps,null);assert.ok(Object.values(view.answered).every(n=>n===0));assert.deepEqual(view.counts,[]);
+    assert.equal((await call("survey/save",user.jar,{answers:{}})).status,200);assert.deepEqual((await totals()).counts,[]);
+    await call("usage",user.jar,{"survey-done":1});
+    const shown=await(await call("owner",owner.jar)).json() as {usage:{event:string;n:number}[]};
+    assert.equal(shown.usage.find(c=>c.event==="survey-done")?.n,1);
+    assert.equal((await call("survey/save",user.jar,{answers:{city:"burnaby",recommend:"9"}})).status,200);
+    assert.equal((await fetch(`${run.base}/test/gone?id=${ids[1]}`)).status,200);
+    assert.deepEqual((await totals()).counts,[],"account deletion subtracts the last contribution");
+  } finally {await run.stop();rmSync(run.kept,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
+});
+
 test("only the app's page, the security contact, /enter and POST /api answer, with the same headers on everything", async () => {
   const none: Jar = new Map();
   for (const path of ["/index.html", "/index", "/api", "/enterprise", "/enter/", "/.well-known/security.txt/", "/.well-known/", "/API/sessions", "/assets", "/assets/", "/assets/nothing.js", "/assets/fonts", "/assets/..%2findex.html", "/assets/..%2flicences.txt", "/assets//icon.svg", "/assets/icon.svg/", "/licences", "/Licences.txt", "//"])
@@ -169,7 +214,7 @@ test("only the app's page, the security contact, /enter and POST /api answer, wi
 
 test("a request whose Origin is not this origin gets nothing, sync included (T-22)", async () => {
   const { jar } = await signInAs(server, A);
-  const paths = ["session", "session/end", "sessions", "sessions/end", "vault", "vault/start", "sync/pull", "sync/push", "events", "nothing"];
+  const paths = ["session", "session/end", "sessions", "sessions/end", "vault", "vault/start", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "nothing"];
   for (const path of paths) {
     const body = path === "sync/push" ? new Uint8Array(8) : "{}";
     for (const origin of [null, "https://changle.ca", "https://evil.example", "http://money.changle.test", "https://money.changle.test.evil.example", "https://MONEY.changle.test", "null", `${ORIGIN}/`])
@@ -611,7 +656,7 @@ test("what is kept is still there after the server stops and starts", async () =
 // The app's pages
 // ---------------------------------------------------------------------------------------------
 
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const NOTHING_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 /** A page or a file of the app, asked for as a browser asks. What every answer carries (SEC-1) is checked; what differs between them is given back. */
@@ -636,24 +681,47 @@ test("the app's page: one page that may load its own files and talk to its own /
   // nothing written into the page to run or to style, and nothing from anywhere else
   assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>|<style|\son[a-z]+=|style=|javascript:/i.test(html), "the page carries script or style of its own");
   const loads = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!);
-  assert.equal(loads.length, 3);
-  for (const load of loads) assert.match(load, /^\/assets\/(icon\.svg|app-[0-9A-Z]{8}\.(js|css))$/, load);
+  const assets = loads.filter((path) => path !== "/manifest.webmanifest");
+  assert.equal(new Set(loads).size, loads.length);
+  assert.deepEqual(loads.filter((path) => !path.includes("/chunk-")), [
+    "/assets/icon.svg", "/manifest.webmanifest", "/assets/apple-touch-icon.png", "/assets/fonts/figtree.woff2",
+    loads.find((p) => /^\/assets\/app-[0-9A-Z]{8}\.css$/.test(p)),
+    loads.find((p) => /^\/assets\/app-[0-9A-Z]{8}\.js$/.test(p)),
+  ]);
+  const shared = loads.filter((path) => path.includes("/chunk-"));
+  assert.ok(shared.length > 0);
+  for (const path of shared) assert.match(path, /^\/assets\/chunk-[0-9A-Z]{8}\.js$/);
   // the same page whoever asks, and with whatever before or after the address
   assert.equal(text((await got(server, "/?x=1")).body), html);
   const head = await got(server, "/", "HEAD");
   assert.deepEqual([head.status, head.type, head.policy, head.body.length], [200, "text/html; charset=utf-8", PAGE_POLICY, 0]);
 
   // what it loads: kept for a year under a name that says what is in it, and each of the kind it says it is
-  const kinds: Record<string, RegExp> = { js: /^text\/javascript\b/, css: /^text\/css\b/, svg: /^image\/svg\+xml\b/, woff2: /^font\/woff2$/ };
+  const kinds: Record<string, RegExp> = { js: /^text\/javascript\b/, css: /^text\/css\b/, svg: /^image\/svg\+xml\b/, png: /^image\/png$/, woff2: /^font\/woff2$/ };
   const css = loads.find((load) => load.endsWith(".css"))!;
   const fonts = [...text((await got(server, css)).body).matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/["']/g, ""));
   assert.deepEqual(fonts.sort(), ["/assets/fonts/figtree.woff2", "/assets/fonts/unbounded.woff2"], "the styles load the two fonts, from here");
-  for (const path of [...loads, ...fonts]) {
+  for (const path of [...assets, ...fonts]) {
     const file = await got(server, path);
     assert.deepEqual([file.status, file.kept, file.policy], [200, "public, max-age=31536000, immutable", NOTHING_POLICY], path);
     assert.match(file.type ?? "", kinds[path.split(".").pop()!]!, path);
     assert.deepEqual(file.body, new Uint8Array(readFileSync(`dist/app${path}`)), path);
   }
+  const manifest = await got(server, "/manifest.webmanifest");
+  assert.deepEqual([manifest.status, manifest.type, manifest.kept, manifest.policy], [200, "application/manifest+json", "no-store, no-transform", NOTHING_POLICY]);
+  assert.equal(text(manifest.body), readFileSync("web/app/manifest.webmanifest", "utf8"));
+  const icons = JSON.parse(text(manifest.body)).icons;
+  for (const { src, sizes } of [...icons, { src: "/assets/apple-touch-icon.png", sizes: "180x180" }]) {
+    const icon = await got(server, src);
+    assert.deepEqual([icon.status, icon.type, icon.kept, icon.policy], [200, "image/png", "public, max-age=31536000, immutable", NOTHING_POLICY]);
+    const png = Buffer.from(icon.body);
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+  }
+  const version = await got(server, "/version");
+  assert.deepEqual([version.status, version.kept, version.policy], [200, "no-store, no-transform", NOTHING_POLICY]);
+  assert.equal(text(version.body), readFileSync("dist/app/version.txt", "utf8"));
+  assert.match(text(version.body), /^[a-z0-9]{1,12}$/i);
   // the licences of the fonts and the code in it: a page of text, not kept
   const licences = await got(server, "/licences.txt");
   assert.deepEqual([licences.status, licences.kept, licences.policy], [200, "no-store, no-transform", NOTHING_POLICY]);
@@ -669,7 +737,7 @@ test("the app's page: one page that may load its own files and talk to its own /
   for (const path of ["/index.html", "/nothing", "/assets"]) assert.deepEqual(await said(await send(server, path, "{}", new Map())), [404, "no-such-thing"], `POST ${path}`);
 
   // only to be read: anything else is turned away before the files are asked
-  for (const path of ["/", css, "/licences.txt"]) {
+  for (const path of ["/", css, "/licences.txt", "/version", "/manifest.webmanifest"]) {
     for (const method of ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
       const answer = await send(server, path, method === "OPTIONS" ? null : "{}", new Map(), { method });
       assert.deepEqual([answer.status, answer.headers.get("Allow"), ((await answer.json()) as { why: string }).why], [405, "GET, HEAD", "get-only"], `${method} ${path}`);
@@ -693,7 +761,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
     for (const path of demoLoads) {
       const file = await got(owners, path);
       assert.equal(file.status, 200, path);
-      assert.equal(file.kept, "public, max-age=31536000, immutable");
+      assert.equal(file.kept, path === "/manifest.webmanifest" ? "no-store, no-transform" : "public, max-age=31536000, immutable");
       assert.deepEqual(file.body, new Uint8Array(readFileSync(`dist/app${path}`)));
     }
     const head = await got(owners, "/demo", "HEAD");
@@ -716,7 +784,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
     const demo = await got(shut, "/demo"), home = await got(shut, "/");
     assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy, text(demo.body)], [403, home.type, "no-store, no-transform", NOTHING_POLICY, text(home.body)]);
     assert.ok(!/<script|<link|<img|<style|href=|src=/i.test(text(demo.body)));
-    for (const path of [...demoLoads, "/demo/", "/demo.html"]) assert.equal((await got(shut, path)).status, 404, path);
+    for (const path of [...demoLoads, "/demo/", "/demo.html", "/version"]) assert.equal((await got(shut, path)).status, 404, path);
   } finally {
     await shut.stop();
     rmSync(shut.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -908,4 +976,115 @@ test("D1′ on the platform: account isolation, encrypted storage, restart, eras
     await run.stop();
     rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
+});
+
+
+test("C56 on the platform: anonymous counts and feedback are session-bound and only the owner can read them", async () => {
+  const [ownerId, userId] = ["uteststats1", "uteststats2"];
+  const run = await start(8856, { GATE: "list", ALLOWED_ACCOUNTS: ownerId + "," + userId });
+  try {
+    const owner = await signInAs(run, ownerId, { master: true });
+    const user = await signInAs(run, userId);
+    assert.equal(owner.answer.status, 200);
+    assert.equal(user.answer.status, 200);
+    const call = (action: string, jar: Jar, body: unknown = {}) => send(run, "/api/" + action, JSON.stringify(body), jar);
+    assert.equal((await (await call("vault", owner.jar)).json() as { owner?: boolean }).owner, true);
+    assert.equal(Object.hasOwn(await (await call("vault", user.jar)).json() as object, "owner"), false);
+    assert.deepEqual(await said(await call("owner", user.jar)), await said(await call("unknown", user.jar)));
+    for (const action of ["usage", "feedback", "owner"]) {
+      assert.deepEqual(await said(await call(action, new Map())), [401, "signed-out"], action);
+      assert.deepEqual(await said(await send(run, "/api/" + action, "{}", owner.jar, { origin: "https://other.invalid" })), [403, "origin"], action);
+    }
+    const vault = newId();
+    assert.equal((await beginVault(run, user.jar, vault)).status, 200);
+    assert.equal((await call("usage", user.jar, { signup: 1, from: "qr", "vault-opened": 7, "made-up-name": 900 })).status, 200);
+    assert.equal((await call("usage", user.jar, { "vault-opened": 3 })).status, 200);
+    type Usage = { day: string; event: string; source: string; n: number };
+    type Feedback = { day: string; text: string; contact: string; lang: string; version: string };
+    type Owner = { ok: boolean; usage: Usage[]; feedback: Feedback[] };
+    const read = async (): Promise<Owner> => {
+      const answer = await call("owner", owner.jar);
+      assert.equal(answer.status, 200);
+      return await answer.json() as Owner;
+    };
+    let shown = await read();
+    assert.equal(shown.usage.filter((row) => row.event === "vault-opened").reduce((n, row) => n + row.n, 0), 10);
+    assert.equal(shown.usage.find((row) => row.event === "signup")?.source, "qr");
+    assert.equal(shown.usage.some((row) => row.event === "made-up-name"), false);
+    assert.equal((await call("usage", user.jar, { "lines-opened": 2000 })).status, 200);
+    shown = await read();
+    assert.equal(shown.usage.reduce((n, row) => n + row.n, 0), 1000, "all names share the session's daily cap");
+    await call("usage", user.jar, { "review-opened": 1, signup: 1, from: "poster" });
+    assert.deepEqual((await read()).usage, shown.usage, "over-cap and repeated signup do not add rows");
+    for (const body of [
+      { text: "", lang: "en", version: "0.1.0" },
+      { text: "x".repeat(1001), lang: "en", version: "0.1.0" },
+      { text: "Invented suggestion", contact: "x".repeat(101), lang: "en", version: "0.1.0" },
+    ]) assert.equal((await call("feedback", user.jar, body)).status, 400);
+    const firstText = "请".repeat(1000);
+    assert.equal((await call("feedback", user.jar, { text: firstText, contact: "invented@example.invalid", lang: "zh", version: "0.1.0" })).status, 200);
+    for (let n = 1; n < 5; n++) assert.equal((await call("feedback", user.jar, { text: "Invented suggestion " + n, lang: "en", version: "0.1.0" })).status, 200);
+    assert.equal((await call("feedback", user.jar, { text: "One too many", lang: "en", version: "0.1.0" })).status, 429);
+    shown = await read();
+    assert.equal(shown.feedback.length, 5);
+    assert.equal(shown.feedback.find((row) => row.text === firstText)?.contact, "invented@example.invalid");
+    assert.deepEqual(Object.keys(shown).sort(), ["feedback", "ok", "survey", "usage"]);
+    for (const row of shown.usage) {
+      assert.deepEqual(Object.keys(row).sort(), ["day", "event", "n", "source"]);
+      assert.match(row.day, /^\d{4}-\d{2}-\d{2}$/);
+    }
+    for (const row of shown.feedback) assert.deepEqual(Object.keys(row).sort(), ["contact", "day", "lang", "text", "version"]);
+    const serialized = JSON.stringify(shown);
+    for (const forbidden of [ownerId, userId, vault, "account", "session", "chunks", "key", "127.0.0.1"]) assert.equal(serialized.includes(forbidden), false, forbidden + " leaked in owner data");
+  } finally {
+    await run.stop();
+    rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test("C58 on the platform: separate consent, twenty contributors, private owner reports, withdrawal and account deletion",async()=>{
+  const ids=Array.from({length:21},(_,i)=>"utestresearch"+i),current=monthAt(Date.now());
+  const run=await start(8858,{GATE:"list",ALLOWED_ACCOUNTS:ids.join(",")});
+  try {
+    const owner=await signInAs(run,ids[0]!,{master:true});
+    const call=(action:string,jar:Jar,body:unknown={})=>send(run,"/api/"+action,JSON.stringify(body),jar);
+    const report=async()=>{const response=await call("owner/research",owner.jar,{dimensions:["age","work"],months:3});assert.equal(response.status,200);return (await response.json() as {report:ResearchReport}).report;};
+    const made:{jar:Jar;id:string}[]=[];
+    const payload=Array.from({length:12},(_,i)=>({month:shiftMonth(current,i-12),currency:"CAD",totals:Object.fromEntries(SPENDING.map(c=>[c,c==="groceries"?635:0]))}));
+    const consent=CONSENT_ITEMS.map(item=>({item,version:CURRENT[item],hash:HASHES[`${item}/${CURRENT[item]}/en`]!.at(-1)}));
+    for(let i=1;i<ids.length;i++) {
+      const user=await signInAs(run,ids[i]!);
+      assert.equal((await call("owner/research",user.jar,{dimensions:[],months:3})).status,404);
+      assert.equal((await call("research/join",user.jar)).status,423);
+      assert.equal((await beginVault(run,user.jar,newId())).status,200);
+      assert.equal((await call("research/send",user.jar,{id:newId(),rows:payload})).status,428,"required new legal agreement even with optional config off");
+      assert.equal((await call("consent",user.jar,{items:consent,lang:"en",app:"invented-platform"})).status,200);
+      assert.equal((await call("research/send",user.jar,{id:newId(),rows:payload})).status,403,"not joined");
+      assert.equal((await call("research/join",user.jar,{version:RESEARCH_VERSION,hash:RESEARCH_HASH.en,lang:"en",app:"invented-platform"})).status,200);
+      const own=await(await call("research",user.jar)).json() as {id:string;since:string};
+      assert.equal(typeof own.id,"string");
+      if(i===1) {
+        assert.equal((await call("research/send",user.jar,{id:newId(),rows:payload})).status,400);
+        assert.equal((await call("research/send",user.jar,{id:own.id,rows:[{...payload[0],merchant:"INVENTED"}]})).status,400);
+        assert.equal((await send(run,"/api/research/send",JSON.stringify({id:own.id,rows:payload}),user.jar,{origin:"https://foreign.invalid"})).status,403);
+      }
+      assert.equal((await call("research/send",user.jar,{id:own.id,rows:payload})).status,200);
+      made.push({jar:user.jar,id:own.id});
+    }
+    let view=await report();const released=new Date().getUTCDate()>=8;
+    if(released){assert.equal(view.releaseMonth,current);assert.equal(view.figures[0]!.peopleRounded,20);for(const f of view.figures){assert.equal(f.average%100,0);assert.equal(f.margin%100,0);assert.ok(f.margin>=100);}assert.match(researchCsv(view),/people_rounded/);}else{assert.equal(view.releaseMonth,null);assert.deepEqual(view.figures,[]);}
+    const original=view;
+    for(const user of made)assert.equal(JSON.stringify(view).includes(user.id),false);
+    const first=made[0]!;
+    assert.equal((await call("research/leave",first.jar)).status,200);
+    assert.equal((await call("research/leave",first.jar)).status,200);
+    assert.equal((await(await call("research",first.jar)).json() as {id?:string}).id,undefined);
+    assert.equal((await call("research/send",first.jar,{id:first.id,rows:payload})).status,403);
+    assert.deepEqual(await report(),original,"withdrawal deletes contributions without recomputing the monthly release");
+    // Delete all remaining accounts through the actual ARCH-10 notice, which invokes the sweep's same erase path.
+    for(let i=2;i<ids.length;i++)assert.equal((await fetch(`${run.base}/test/gone?id=${ids[i]}`)).status,200);
+    view=await report();assert.deepEqual(view,original,"account deletion also leaves this month’s figures unchanged");
+    assert.equal((await call("owner/research",new Map(),{dimensions:[],months:3})).status,401);
+    assert.equal((await call("owner/research",owner.jar,{dimensions:["age","work","home"],months:3})).status,400);
+  } finally {await run.stop();rmSync(run.kept,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
 });

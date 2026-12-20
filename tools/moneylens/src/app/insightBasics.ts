@@ -1,0 +1,42 @@
+import { summarize, type Entry } from "../core/analytics";
+import { addDays, addMonths, monthOf, type Day } from "../core/dates";
+import type { Store } from "../vault/sync";
+import { overviewData } from "./overview";
+
+export const MIN_LINES = 20, USUAL_MONTHS = 3;
+
+type ClassifiedMonth = ReturnType<typeof overviewData>;
+export function wholeMove(entry: Entry, kindOf: ClassifiedMonth["kindOf"]): boolean {
+  return !!entry.pair || (entry.splits?.length
+    ? entry.splits.every((part) => kindOf(part.category ?? "") === "transfer")
+    : kindOf(entry.category ?? "") === "transfer");
+}
+
+/** Reuse this month's classified lines. A transfer, a future posting or an
+ * excluded account must not reserve a row that the engine cannot fill. */
+export function hasActivity(data: ClassifiedMonth, today: Day, excluded: Set<string>): boolean {
+  const counts = new Map<string, number>();
+  const first = monthOf(today) + "-01";
+  for (const e of data.entries) {
+    if (e.posted < first || e.posted > today || excluded.has(e.account) || wholeMove(e, data.kindOf)) continue;
+    const count = (counts.get(e.currency) ?? 0) + 1;
+    if (count >= MIN_LINES) return true;
+    counts.set(e.currency, count);
+  }
+  return false;
+}
+
+/** Shared three-month average: refunds and moves retain summarize's meaning. */
+export function usualAmount(sum: number): number { return Math.round(sum / USUAL_MONTHS); }
+export type Usual = { category: string; currency: string; amount: number };
+/** The three complete calendar months before this one, including months with no lines. */
+export function usualOf(store: Store, today: Day): Usual[] {
+  const first = `${monthOf(today)}-01`;
+  const { entries, kindOf } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
+  const whole = summarize(entries, kindOf);
+  // (more refunds than spending, or a unit that rounds to nothing: no usual then, as no budget can be that amount)
+  return Object.entries(whole).flatMap(([currency, totals]) => Object.entries(totals.byCategory)
+    .filter(([category]) => kindOf(category) === "expense")
+    .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) }))
+    .filter((usual) => usual.amount > 0));
+}

@@ -1,0 +1,22 @@
+.budget-other { text-wrap: balance; padding-inline: var(--space-3); min-height: var(--tap-crowded); }
+/* a row: the category and, under it, its usual on the left; its amount for a month on the right */
+.budget-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); min-height: var(--tap-crowded); }
+.budget-row-amount { grid-column: 2; grid-row: 1 / span 2; text-align: end; font-variant-numeric: tabular-nums; }
+.budget-row-usual { grid-column: 1; }
+/* a category with no budget: pressing the row sets one, and its end says so */
+.budget-row-amount.is-unset { justify-self: end; padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); font-size: var(--text-sm); font-weight: 600; }
+
+/* a budget set: where it stands this month, under the row, as on the home */
+.budget-row > .budget-meter, .budget-row > .budget-row-words { grid-column: 1 / -1; }
+.budget-row > .budget-meter { margin-top: var(--space-2); }
+/* this month across the budgeted categories: a ring, and the same in words */
+.budget-summary { flex-direction: row; align-items: center; gap: var(--space-4); }
+.budget-summary .ring { width: 76px; height: 76px; }
+.budget-summary-words { display: grid; gap: var(--space-1); min-width: 0; }
+.budget-summary-words p { margin: 0; font-variant-numeric: tabular-nums; }
+.budget-editor { margin-block: var(--space-2) var(--space-4); }
+.budget-editor .btn, .budget-currencies .btn { min-height: var(--tap-crowded); white-space: normal; }
+.budget-currencies [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--color-text); }
+
+.budget-lines { flex: 1; flex-direction: column; align-items: start; gap: var(--space-1); }
+.budget-lines > span { font-size: var(--text-sm); font-weight: 400; }

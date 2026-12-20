@@ -18,10 +18,17 @@ import type { Lang } from "../i18n";
 import type { Ledger, Settlement } from "./core";
 import { money } from "./format";
 import { nameFor, planText, summaryLines } from "./lines";
+import { markOf, tonesOf } from "./people";
 import { say, W } from "./words";
 
+/** The picture can travel outside the group. Its code always opens the public start page. */
+const SITE = "changle.ca/split";
+export const POSTER_URL = `https://${SITE}?from=poster`;
+
+export type PictureFace = { name: string; mark: string; tone: number };
+
 /** A transfer on the picture: who pays whom, how much, and whether it has been paid. */
-export type PictureRow = { who: string; amount: string; status: string; paid: boolean };
+export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean };
 
 /** What the picture says, top to bottom. */
 export type Picture = {
@@ -39,6 +46,7 @@ export type Picture = {
   /** when it was made, and what to go by after that */
   asOf: string;
   /** where 两清 lives */
+  scan: string;
   site: string;
   /** all of it as text: what a screen reader says for the picture */
   text: string;
@@ -64,23 +72,31 @@ export function dayText(at: number, lang: Lang): string {
 
 /** The picture of a ledger's plan, made at `at`. */
 export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): Picture {
-  const name = (id: string) => nameFor(l, id, undefined, lang) || say(lang, "someone");
+  const tones = tonesOf(l.members);
+  const face = (id: string): PictureFace => {
+    const name = nameFor(l, id, undefined, lang) || say(lang, "someone");
+    return { name, mark: markOf(name), tone: tones[id] };
+  };
   const summary = summaryLines(l, undefined, lang);
+  const asOf = say(lang, "pictureAsOf", { when: dayText(at, lang) });
+  const scan = say(lang, "posterScan");
   return {
     mark: `${W.name.zh} · ${W.name.en}`,
     name: l.name,
     head: plan.clear ? say(lang, "allSquare") : plan.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: plan.steps.length }),
     clear: plan.clear,
     rows: plan.steps.map((s) => ({
-      who: say(lang, "pictureWho", { from: name(s.from), to: name(s.to) }),
+      from: face(s.from),
+      to: face(s.to),
       amount: money(s.amount, l.currency, lang),
       status: say(lang, s.paid ? "paid" : "notPaid"),
       paid: !!s.paid,
     })),
     summaryHead: say(lang, "summary"),
     summary,
-    asOf: say(lang, "pictureAsOf", { when: dayText(at, lang) }),
-    site: "changle.ca",
-    text: [planText(l, plan, lang), ...summary.map((x) => `${x.term} ${x.value} · ${x.more}`), say(lang, "pictureAsOf", { when: dayText(at, lang) })].join("\n"),
+    asOf,
+    scan,
+    site: SITE,
+    text: [planText(l, plan, lang), ...summary.map((x) => `${x.term} ${x.value} · ${x.more}`), asOf, scan, SITE].join("\n"),
   };
 }

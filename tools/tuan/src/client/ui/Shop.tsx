@@ -1,6 +1,8 @@
+import { seen } from "../pictures";
+import { track } from "../track";
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
 // Steve 2026-11-29: each of 温村好物's shops decorates its own): its cover across the top (or its
-// color), its logo on the cover's edge, its name, its line and buttons to reach it; then the parts it
+// color), its logo beside its name, its name, its line and buttons to reach it; then the parts it
 // shows, in its order (its own goods, its group buys taking orders, about it, its photos, its hours,
 // how to reach and pay it); then its earlier group buys. Its own goods go into the cart right here,
 // the same cart as on their page (kept on this phone), and the cart bar takes the buyer to checkout.
@@ -8,29 +10,75 @@
 // under its name, its goods by the parts of its list with its best sellers first, a row of the parts
 // that stays at the top, and past its name a slim bar with it.
 import { Fragment, type JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { ShopGood, ShopPage } from "../../api";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
-import { weighed } from "../../engine/types";
-import { ApiFail, booted, getShop, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
+import { pickupDays } from "../../engine/slots";
+import { vancouverDay } from "../../engine/time";
+import { weighed, type How } from "../../engine/types";
+import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { keptShopToo } from "./push";
-import { Good, tilesOf } from "./Good";
+import { tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
-import { HowChip, HowSheet } from "./Ways";
+import { HowChip, HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
-import { t, whenText } from "../i18n";
+import { getLang, t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
-import { Announce, brandStyle, Copyable, CopyButton, emailIn, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+
+/** A sharp copy behind the large picture, without a second accessible name. */
+export function SmallPicture({ id }: { id: string }) {
+  const src = photoUrl(id, true);
+  return seen(src) ? <img class="picture-small" src={src} alt="" decoding="sync" /> : null;
+}
+
+/** The cover shown by the shop and warmed on the way in. */
+export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
+  // the one that closes soonest first; the earlier ones, the latest first (as they come)
+  const open = offers.filter((offer) => offer.state === "open").sort((a, b) => a.closesAt - b.closesAt);
+  // 定时开团: the ones put up ahead, the soonest to open first, after the ones taking orders
+  const coming = offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  // no cover of its own: its goods' pictures, three at most, as one (the plan's 好看: the photos are
+  // the star): its own goods in its order, those still to be had first, then its group buys' firsts
+  const shots = look.cover
+    ? []
+    : [...new Set([...[...(store?.goods ?? [])].sort((a, b) => Number(b.left) - Number(a.left)).map((good) => good.photo), ...open.map((offer) => offer.photo), ...coming.map((offer) => offer.photo)].filter((photo): photo is string => Boolean(photo)))].slice(0, 3);
+  return { open, coming, shots };
+}
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
+
+/** Shared by the shop, its group buys and each good. */
+export function DemoBanner() {
+  return (
+    <div class="demo-banner">
+      <p>{t("demoBanner")}</p>
+      <a class="link-btn" href={`${BASE}/sell`}>
+        {t("demoOpenYours")}
+      </a>
+    </div>
+  );
+}
+
 /** Goods a shop's page needs before it offers its own search. */
 const SEARCH_FROM = 5;
+
+function shopChoices({ windows, shop, now }: ShopPage) {
+  const offers = Object.values(windows ?? {}).filter(entry => entry.shop === shop.slug);
+  const areas = [...new Set(offers.flatMap(entry => entry.areas))];
+  const methods: How[] = [];
+  if (areas.length) methods.push("pickup");
+  if (offers.some(entry => entry.delivery)) methods.push("delivery");
+  // No time plan accepts any day, but contributes no scheduled dates.
+  const free = new Set(offers.flatMap(entry => entry.times?.filter(slot => !slot.full).map(slot => vancouverDay(slot.at)) ?? []));
+  return { days: pickupDays(now).filter(day => free.has(day)), areas, methods };
+}
 
 /** Its goods as shelves: by the parts of its list, in its order; first its best sellers (src/engine/hot.ts) once there are a few to choose from, two or four so the rows are full. */
 function shelvesOf(tiles: Tile[]): { key: string; name: string; tiles: Tile[] }[] {
@@ -60,17 +108,45 @@ const IconAgainBuyer = () =>
     </>,
   );
 
-export function ShopView({ slug }: { slug: string }) {
+export function ShopView({ slug, previewing }: { slug: string; previewing: boolean }) {
   useLang();
-  const [page, setPage] = useState<ShopPage | null>(() => booted<ShopPage>(`/shops/${slug}`));
+  const pickup = usePickup();
+  const [preview, setPreview] = useState<(() => string) | null>(null);
+  useEffect(() => {
+    const token = session();
+    if (!token || !previewing) return;
+    let current = true;
+    getMy().then(async ({ shops }) => {
+      if (!shops.some((shop) => shop.slug === slug && shop.role === "full")) return;
+      const { previewLabel } = await import("../i18n-my");
+      if (current && session() === token) setPreview(() => previewLabel);
+    }).catch(() => {}); // If membership cannot be verified, show the ordinary buyer page.
+    return () => { current = false; };
+  }, [slug]);
+  const [page, setPage] = useState(() => {
+    const sent = booted<ShopPage>(`/shops/${slug}`);
+    return sent ? getShop.seed(sent, slug) : getShop.kept(slug);
+  });
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // a photo of its album, large
   const [seeing, setSeeing] = useState<number | null>(null);
   // the cart of its own goods: the one their page keeps on this phone
-  const [cart, setCart] = useState<Cart>({});
+  const [cart, setCart] = useState<Cart>(() => page?.store ? savedCart(page.store.id) : {});
   const [howOpen, setHowOpen] = useState(false);
+  // 店铺介绍: its about, photos, hours and ways to reach it, in a sheet from the first screen
+  const [introOpen, setIntroOpen] = useState(false);
   // what's typed in its own search: a name, an option, a part of its list
   const [find, setFind] = useState("");
+  const query = find.trim();
+  const [catalog, setCatalog] = useState<ShopGoods | null>(page?.store ?? null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const end = useRef<HTMLParagraphElement>(null);
+  const [prices, setPrices] = useState<ShopGood[]>(() => {
+    const ids = Object.keys(cart).join(",");
+    return ids ? getShopGoods.kept(slug, { ids })?.goods ?? [] : [];
+  });
+  const [priceFailed, setPriceFailed] = useState(false);
   // all of its reviews, a page at a time
   const [reviewing, setReviewing] = useState(false);
   // kept on this phone (收藏): home has it near the top
@@ -93,6 +169,54 @@ export function ShopView({ slug }: { slug: string }) {
       document.removeEventListener("visibilitychange", seen);
     };
   }, [storeId]);
+  // Keep prices independent of the visible shelves. Ignore replies for a previous cart.
+  useEffect(() => {
+    setPriceFailed(false);
+    const ids = Object.keys(cart);
+    if (!storeId || !ids.length) {
+      setPrices([]);
+      return;
+    }
+    let current = true;
+    getShopGoods(slug, { ids: ids.join(",") }).then(
+      result => { if (current) setPrices(result.goods); },
+      () => { if (current) setPriceFailed(true); },
+    );
+    return () => { current = false; };
+  }, [slug, cart, page, retry]);
+
+  // Restart from the embedded page when clearing search. Each observer requests one page.
+  useEffect(() => {
+    let current = true;
+    setFailed(false);
+    setCatalog(query ? null : page?.store ?? null);
+    if (!query || !storeId) return;
+    const timer = setTimeout(() => {
+      getShopGoods(slug, { q: query }).then(
+        result => { if (current) setCatalog(result); },
+        () => { if (current) setFailed(true); },
+      );
+    }, 180);
+    return () => { current = false; clearTimeout(timer); };
+  }, [slug, page, query, retry]);
+
+  useEffect(() => {
+    const after = catalog?.next;
+    if (!after || !end.current || failed) return;
+    let current = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      getShopGoods(slug, { after, q: query }).then(result => {
+        if (!current) return;
+        const unique = new Map([...catalog.goods, ...result.goods].map(good => [good.id, good]));
+        setCatalog({ goods: [...unique.values()], next: result.next });
+      }, () => { if (current) setFailed(true); });
+    }, { rootMargin: "400px" });
+    observer.observe(end.current);
+    return () => { current = false; observer.disconnect(); };
+  }, [slug, catalog, query, failed]);
+
   useEffect(() => {
     const name = nameRef.current;
     if (!name) return;
@@ -112,15 +236,15 @@ export function ShopView({ slug }: { slug: string }) {
     }
   }
   // (sent inside the page itself, it's drawn whole at once; else asked for)
-  useEffect(() => void (page ?? load()), []);
+  useLayoutEffect(() => void load(), []);
   // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
   useEffect(() => {
     const at = Date.now();
-    const next = Math.min(...(page?.store?.goods ?? []).flatMap((good) => (good.sale ? [good.sale.from > at ? good.sale.from : good.sale.until] : [])));
+    const next = Math.min(...[...(catalog?.goods ?? []), ...prices].flatMap((good) => (good.sale ? [good.sale.from > at ? good.sale.from : good.sale.until] : [])));
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(() => void load(), Math.min(Math.max(next - at + 1000, 2000), 2 ** 31 - 1));
     return () => clearTimeout(timer);
-  }, [page]);
+  }, [catalog, prices]);
 
   if (problem === "gone") {
     return (
@@ -155,21 +279,26 @@ export function ShopView({ slug }: { slug: string }) {
   }
 
   const { shop } = page;
+  const available = matchesFor(page.windows, pickup.filter, page.now);
+  const choices = shopChoices(page);
+  const offers = pickup.active ? page.offers.filter(one => available.offers.has(one.id)).map(one => ({ ...one, pickup: available.offers.get(one.id) })) : page.offers;
   const { look } = shop;
+  // the cover's pictures come from the whole shop, whatever the filter (and are warmed on the way in: shopWindow)
+  const { shots } = shopWindow(page);
   // the one that closes soonest first; the earlier ones, the latest first (as they come)
-  const open = page.offers.filter((offer) => offer.state === "open").sort((a, b) => a.closesAt - b.closesAt);
+  const open = offers.filter((offer) => offer.state === "open").sort((a, b) => a.closesAt - b.closesAt);
   // 定时开团: the ones put up ahead, the soonest to open first, after the ones taking orders
-  const coming = page.offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
-  const past = page.offers.filter((offer) => offer.state !== "open" && offer.state !== "soon");
-  const payee = emailIn(shop.pay);
-  const reach = look.wechat || look.instagram || look.phone;
-  const store = page.store;
+  const coming = offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  const past = offers.filter((offer) => offer.state !== "open" && offer.state !== "soon");
+  const store = pickup.active && page.store && !available.offers.has(page.store.id) ? null : page.store;
   /** A good's amount in the cart: kept at once, where their page will find it. */
   const put = (good: ShopGood, qty: number) => {
     if (!store) return;
     const next = { ...cart };
     if (qty > 0) next[good.id] = qty;
     else delete next[good.id];
+    if (qty > (cart[good.id] ?? 0)) track({ kind: "add", page: "shop", shop: slug, offer: store.id, item: good.id });
+    if (qty && !cart[good.id]) setPrices(previous => [...previous.filter(item => item.id !== good.id), good]);
     setCart(next);
     saveCart(store.id, next);
   };
@@ -184,47 +313,44 @@ export function ShopView({ slug }: { slug: string }) {
     const qty = (cart[good.id] ?? 0) - good.step;
     put(good, qty < good.least ? 0 : qty);
   };
-  const inCart = (store?.goods ?? []).filter((good) => (cart[good.id] ?? 0) > 0);
+  const inCart = prices.filter((good) => (cart[good.id] ?? 0) > 0);
   // (after the goods' 多件优惠, as checkout will have it)
   const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0) - centsOf(multiFor(inCart, (id) => cart[id] ?? 0));
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
-  const tiles = store ? tilesOf(store.goods) : [];
-  // no cover of its own: its goods' pictures, three at most, as one (the plan's 好看: the photos are
-  // the star): its own goods in its order, those still to be had first, then its group buys' firsts
-  const shots = look.cover
-    ? []
-    : [...new Set([...[...(store?.goods ?? [])].sort((a, b) => Number(b.left) - Number(a.left)).map((good) => good.photo), ...open.map((offer) => offer.photo), ...coming.map((offer) => offer.photo)].filter((photo): photo is string => Boolean(photo)))].slice(0, 3);
+  const tiles = tilesOf(catalog?.goods.filter(good => !pickup.active || good.left) ?? []);
   // searching: what's found, on one shelf
-  const words = find.normalize("NFKC").trim().toLowerCase();
-  const found = words ? tiles.filter(({ good, options }) => (options ?? [good]).some((one) => `${one.name} ${one.variant} ${one.section}`.normalize("NFKC").toLowerCase().includes(words))) : null;
-  const shelves = found ? [{ key: "found", name: "", tiles: found }] : shelvesOf(tiles);
+  const shelves = query ? [{ key: "found", name: "", tiles }] : shelvesOf(tiles);
 
   const parts: Record<Part, () => JSX.Element | null> = {
-    // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart from its corner
+    // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart below the price
     goods: store?.goods.length
       ? () => (
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
             {/* its own search, once there are a few to look through */}
-            {tiles.length >= SEARCH_FROM && (
+            {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
                 <IconSearch />
                 <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("shopFind")} placeholder={t("shopFind")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
               </label>
             )}
-            {found && <p class="hint">{found.length ? t("shopFound", { n: found.length }) : t("shopNoneFound")}</p>}
+            <PickupLine {...pickup} choices={choices} />
+            {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
             {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
             {shelves.map((shelf) => (
               <section key={shelf.key} id={`shelf-${shelf.key}`} class="shelf">
                 {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
                 <ul class="goods">
                   {shelf.tiles.map(({ good, options }) => (
-                    <Good key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
+                    <TimedGood filtered={pickup.active} pickup={good.left ? available.offers.get(store.id) : undefined} key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
                   ))}
                 </ul>
               </section>
             ))}
+            {failed || priceFailed ? (
+              <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
+            ) : (!catalog || catalog.next) && <p ref={end} class="hint">{t("loading")}</p>}
           </section>
         )
       : () => null,
@@ -291,76 +417,80 @@ export function ShopView({ slug }: { slug: string }) {
         )
       : () => null,
     contact:
-      shop.contact || shop.pay
+      shop.contact || shop.pay || shop.pays?.ways.length
         ? () => (
             <section class="shop-part" key="contact">
               <h2 class="shop-part-title">{t("shopReach")}</h2>
-              {shop.contact && (
-                <div class="fact">
-                  <h3>{t("contact")}</h3>
-                  <Copyable text={shop.contact} label={t("copyContact")} />
-                </div>
-              )}
-              {shop.pay && (
-                <div class="fact">
-                  <h3>{t("howToPay")}</h3>
-                  <Copyable text={shop.pay} copy={payee ?? shop.pay} label={t(payee ? "copyEmail" : "copyPay")} />
-                </div>
-              )}
+              <Reach contact={shop.contact} />
+              <PayHow shop={shop} />
             </section>
           )
         : () => null,
   };
   const shown = look.parts.map((part) => parts[part]()).filter((part): part is JSX.Element => part !== null);
+  // 店铺介绍 (Steve 2026-12-20: 相册、营业时间、关于我们、联系付款 sat below every good): what it tells of itself, on the
+  // first screen as a row, whole in a sheet; only when its order puts its about, photos or hours after its goods (ways
+  // to reach and pay alone don't push the goods down: they're in its head and at checkout)
+  const told = TOLD.filter((part) => look.parts.includes(part) && hasPart(part, shop, look));
+  const goodsAt = store?.goods.length ? look.parts.indexOf("goods") : -1;
+  const intro = goodsAt >= 0 && told.some((part) => part !== "contact" && look.parts.indexOf(part) > goodsAt) ? told : [];
 
   return (
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
+      <TopBar />
+      {preview && <div class="demo-banner" role="status">{preview()}</div>}
+      {shop.demo && <DemoBanner />}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
       <div class="cover" aria-hidden="true">
         {look.cover ? (
-          <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" />
+          <>
+            <SmallPicture id={look.cover} />
+            <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" />
+          </>
         ) : shots.length ? (
           <div class={shots.length === 3 ? "cover-shots cover-shots-3" : shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
             {shots.map((photo) => (
-              <img key={photo} src={photoUrl(photo, false)} alt="" decoding="async" />
+              <span key={photo} class="cover-shot">
+                <SmallPicture id={photo} />
+                <img src={photoUrl(photo, false)} alt="" decoding="async" />
+              </span>
             ))}
           </div>
         ) : (
           <span class="store-blank" />
         )}
       </div>
-      <TopBar />
       <div class={pastName ? "mini mini-on" : "mini"} aria-hidden="true">
         <span class="mini-title">{shop.name}</span>
       </div>
 
       <section class="shop-head">
-        <span class="shop-logo" aria-hidden="true">
-          {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
-        </span>
         <div class="shop-title">
+          <span class="shop-logo" aria-hidden="true">
+            {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+          </span>
           <h1 ref={nameRef}>{shop.name}</h1>
           <Keep
             name={shop.name}
             kept={kept}
             onKeep={(on) => {
+              if (on) track({ kind: "keep", page: "shop", shop: slug });
               setKept(keepShop(slug, on, { name: shop.name, kind: shop.kind, logo: look.logo, color: look.color }).includes(slug));
               // (上新提醒 on: this one joins it, or leaves)
               void keptShopToo(slug, on);
             }}
           />
         </div>
+        {/* Group buys and a shelf hidden by the remembered filter still need a way to clear it. */}
+        {(!store?.goods.length || !look.parts.includes("goods")) && <PickupLine {...pickup} choices={choices} />}
+        {pickup.active && !store && !open.length && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">
           <span class="shop-kind-chip">{kindWord(shop.kind)}</span>
           {open.length > 0 && t("homeShopOpen", { n: open.length })}
         </p>
         {/* (its permit on the first screen, whatever order its parts are in) */}
-        {shop.permit && (
-          <p class="hint">
-            {t("permit")} · {shop.permit}
-          </p>
-        )}
+        <PermitsLine shop={shop} heading={null} />
         {/* what buyers say, the way to their reviews */}
         {page.reviews.count > 0 && (
           <button type="button" class="how-chip" onClick={() => document.getElementById("reviews")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
@@ -381,25 +511,12 @@ export function ShopView({ slug }: { slug: string }) {
         <Announce notice={page.shop.notice} />
         {/* how its own goods get to the buyer, before the goods */}
         {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}
+        {intro.length > 0 && <IntroRow parts={intro} shop={shop} look={look} onOpen={() => setIntroOpen(true)} onPhoto={setSeeing} />}
         {store && <SpendTags deals={store.deals} />}
         <StampTag terms={page.shop.stamps} />
         <InviteTag terms={page.shop.invite} />
         {store && <Coupons offerId={store.id} coupons={store.coupons} />}
-        {reach && (
-          <div class="shop-reach">
-            {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}
-            {look.instagram && (
-              <a class="btn btn-quiet btn-sm" href={`https://instagram.com/${look.instagram}`} target="_blank" rel="noopener noreferrer">
-                {t("shopInstagram")}
-              </a>
-            )}
-            {look.phone && (
-              <a class="btn btn-quiet btn-sm" href={`tel:${look.phone}`}>
-                {t("shopCall")}
-              </a>
-            )}
-          </div>
-        )}
+        <Reach look={look} heading={null} />
       </section>
 
       {shown.length ? shown : <p class="hint center">{t("shopNoParts")}</p>}
@@ -441,7 +558,7 @@ export function ShopView({ slug }: { slug: string }) {
       )}
 
       <p class="foot">{t("footMoney")}</p>
-      <a class="link-btn foot-link" href={`${BASE}/my/apply`}>
+      <a class="link-btn foot-link" href={`${BASE}/sell`}>
         {t("footOpen")}
       </a>
 
@@ -456,13 +573,21 @@ export function ShopView({ slug }: { slug: string }) {
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
             </span>
           </a>
-          <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
-            {t("checkout")}
-          </a>
+          {shop.demo ? (
+            <button type="button" class="btn btn-primary" disabled>
+              {t("demoNoOrder")}
+            </button>
+          ) : (
+            <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
+              {t("checkout")}
+            </a>
+          )}
         </div>
       )}
 
+      <PickupSheet {...pickup} choices={choices} />
       {howOpen && store && <HowSheet points={store.points} rules={store.rules} onClose={() => setHowOpen(false)} />}
+      {introOpen && <IntroSheet parts={told} shop={shop} look={look} onClose={() => setIntroOpen(false)} onPhoto={setSeeing} />}
       {reviewing && <ReviewsSheet slug={slug} shop={shop.name} first={page.reviews.latest} count={page.reviews.count} shots={page.reviews.shots ?? 0} onClose={() => setReviewing(false)} />}
 
       {seeing !== null && look.gallery[seeing] && (
@@ -476,6 +601,97 @@ export function ShopView({ slug }: { slug: string }) {
   );
 }
 
+/** The parts a shop tells of itself (店铺介绍), as `look.parts` names them. */
+const TOLD = ["about", "gallery", "hours", "contact"] as const;
+type Told = (typeof TOLD)[number];
+type Look = ShopPage["shop"]["look"];
+
+function hasPart(part: Told, shop: ShopPage["shop"], look: Look): boolean {
+  if (part === "about") return !!shop.about.trim();
+  if (part === "gallery") return look.gallery.length > 0;
+  if (part === "hours") return !!look.hours.trim();
+  return !!(shop.contact || shop.pay || shop.pays?.ways.length);
+}
+
+/** Of a merchant's lines (often one in Chinese, one in English), the first in the reader's language, else the first. */
+export function lineIn(text: string, lang: "zh" | "en"): string {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const chinese = (line: string) => /[\u3400-\u9fff]/.test(line);
+  return lines.find((line) => chinese(line) === (lang === "zh")) ?? lines[0] ?? "";
+}
+
+/** 店铺介绍 on the first screen: its hours' line, the start of its about, a few of its photos (each opens at once). */
+function IntroRow({ parts, shop, look, onOpen, onPhoto }: { parts: Told[]; shop: ShopPage["shop"]; look: Look; onOpen: () => void; onPhoto: (at: number) => void }) {
+  const lang = getLang();
+  const hours = parts.includes("hours") ? lineIn(look.hours, lang) : "";
+  const about = parts.includes("about") ? lineIn(shop.about, lang) : "";
+  const pics = parts.includes("gallery") ? look.gallery.slice(0, 2) : [];
+  const more = look.gallery.length - pics.length;
+  const said = parts.map((part) => (part === "gallery" ? t("shopIntroPhotos", { n: look.gallery.length }) : t(part === "about" ? "shopAbout" : part === "hours" ? "shopHours" : "shopReach")));
+  return (
+    <div class="shop-intro">
+      {/* (its name is what it shows, with what's in it said first to a screen reader: a name that hid the words shown would fail them) */}
+      <button type="button" class="shop-intro-open" onClick={onOpen}>
+        <span class="hidden-words">{t("shopIntroLabel", { parts: said.join(t("homeAnd")) })}</span>
+        {hours ? <IconClock size={18} /> : null}
+        <span class="shop-intro-text">
+          <strong class="shop-intro-line">{hours || t("shopIntro")}</strong>
+          {about && <span class="shop-intro-about">{about}</span>}
+        </span>
+      </button>
+      {pics.length > 0 && (
+        <span class="shop-intro-pics">
+          {pics.map((photo, at) => (
+            <button key={photo} type="button" class="shop-intro-pic" aria-label={t("shopPhotoOf", { shop: shop.name, n: at + 1 })} onClick={() => onPhoto(at)}>
+              <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" />
+              {more > 0 && at === pics.length - 1 && <span class="shop-intro-more" aria-hidden="true">+{more}</span>}
+            </button>
+          ))}
+        </span>
+      )}
+      <IconNext size={16} />
+    </div>
+  );
+}
+
+/** 店铺介绍 whole: its parts in its own order, as at the bottom of its page (a photo opens over it). */
+function IntroSheet({ parts, shop, look, onClose, onPhoto }: { parts: Told[]; shop: ShopPage["shop"]; look: Look; onClose: () => void; onPhoto: (at: number) => void }) {
+  const ordered = look.parts.filter((part): part is Told => (parts as readonly string[]).includes(part));
+  return (
+    <Sheet title={t("shopIntro")} onClose={onClose}>
+      {ordered.map((part) => (
+        <div class="fact" key={part}>
+          <h3>{t(part === "about" ? "shopAbout" : part === "gallery" ? "shopGallery" : part === "hours" ? "shopHours" : "shopReach")}</h3>
+          {part === "about" && <Lines text={shop.about} class="shop-about-text" />}
+          {part === "gallery" && (
+            <ul class="shop-gallery">
+              {look.gallery.map((photo, at) => (
+                <li key={photo}>
+                  <button type="button" class="shop-pic" aria-label={t("shopPhotoOf", { shop: shop.name, n: at + 1 })} onClick={() => onPhoto(at)}>
+                    <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {part === "hours" && (
+            <div class="shop-hours">
+              <IconClock size={18} />
+              <Lines text={look.hours} />
+            </div>
+          )}
+          {part === "contact" && (
+            <>
+              <Reach contact={shop.contact} heading="h4" />
+              <PayHow shop={shop} heading="h4" />
+            </>
+          )}
+        </div>
+      ))}
+    </Sheet>
+  );
+}
+
 /** A group buy taking orders, as a card: its first picture, its title, when it closes, its first goods. */
 function Buy({ offer }: { offer: Offer }) {
   return (
@@ -484,6 +700,7 @@ function Buy({ offer }: { offer: Offer }) {
         <span class="buy-pic">{offer.photo ? <img src={photoUrl(offer.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}</span>
         <strong class="buy-title">{offer.title}</strong>
         {offer.opensAt !== null ? <span class="hint buy-soon">{t("opensAt", { when: whenText(offer.opensAt) })}</span> : <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>}
+        {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
         {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.join(t("homeAnd"))}</span>}
       </a>
     </li>

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HERE_AGAIN_MS, HERE_SHOWN_MS, hereFirst, hereRings, hereShut, waitingHere } from "../src/engine/here";
 import { hereMessage } from "../src/engine/push";
 import { sampleBook } from "./sample";
@@ -6,6 +6,17 @@ import type { Order } from "../src/engine/types";
 
 const now = Date.UTC(2026, 11, 12, 21, 0);
 const at = (minutes: number) => now - minutes * 60_000;
+
+describe("T45 pickup receipts", () => {
+  it("distinguishes telling the shop, opening the order and handover", async () => {
+    vi.doMock("../src/client/i18n", () => ({ t: (key: string) => key }));
+    vi.doMock("react/jsx-dev-runtime", () => ({}));
+    const { hereState } = await vi.importActual<{ hereState: (order: { picked: boolean; hereSeen: boolean }) => string }>("../src/client/ui/Here");
+    expect(hereState({ picked: false, hereSeen: false })).toBe("hereSaid");
+    expect(hereState({ picked: false, hereSeen: true })).toBe("hereSeen");
+    expect(hereState({ picked: true, hereSeen: true })).toBe("hereDone");
+  });
+});
 
 describe("我到了 (src/engine/here.ts)", () => {
   it("lets a pickup's buyer say it while it stands and isn't in their hands", () => {
@@ -46,10 +57,10 @@ describe("我到了 (src/engine/here.ts)", () => {
     expect(hereFirst([], now)).toEqual([]);
   });
 
-  it("tells the shop's phones who is here and how to find them, a tap from handing it over", () => {
+  it("shows the arriving order number and opens handover without revealing the buyer or note", () => {
     const book = sampleBook(now);
     const order = { code: "K7M2QX", seq: 8, name: "王小美", hereNote: "白色车 停在门口" } as Order;
-    expect(hereMessage("zh", book, order)).toEqual({ t: `顾客到了 · ${book.offer.title}`, b: "第 8 单 王小美 · 白色车 停在门口", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
-    expect(hereMessage("en", book, { ...order, hereNote: "" })).toEqual({ t: `A buyer is here · ${book.offer.title}`, b: "No. 8 王小美", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
+    expect(hereMessage("zh", book, order)).toEqual({ t: "顾客到了", b: "#8", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
+    expect(hereMessage("en", book, { ...order, hereNote: "" })).toEqual({ t: "A buyer is here", b: "#8", u: `/tuan/my/t/${book.offer.id}?pick=K7M2QX`, g: "here-K7M2QX" });
   });
 });

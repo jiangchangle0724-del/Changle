@@ -1,36 +1,57 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type Ask, type AccountDraft, type Entered } from "../../../src/app/door";
-import type { ConsentItem } from "../../../src/core/consent";
-import { Consent, LegalDoc } from "./Consent";
+import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
 import { WalletArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
-import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
-import { answerMove, mergeAccounts, sameAccounts, twice, type SharePick } from "../../../src/app/transactions";
+import { accounts, imports, sameAccounts, txns, unsureMoves } from "../../../src/app/ledger";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
-import { t, type Key } from "../i18n";
-import { amountText, IconOpen, Note, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
+import { t, type Key } from "../first-words";
+import { amountText, IconOpen, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
 import { dayText } from "./meters";
-import { More, Nav, type Place } from "./Nav";
-import { moveTo } from "./move";
+import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Wallet";
-import { Devices } from "./Devices";
-import { EraseNow } from "./Erase";
-import { ClosingNoNew, ClosingNotice } from "./Closing";
-import { Import } from "./Import";
-import { Ledger } from "./Ledger";
-import { Sort } from "./Sort";
-import { Review } from "./Review";
-import { Overview } from "./Overview";
-import { Privacy } from "./Privacy";
+import { ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
-import { Budgets, type BudgetPosition } from "./Budgets";
-import { Goals } from "./Goals";
-import { RulesNames } from "./RulesNames";
-import { Report } from "./Report";
+import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
+import { netWorth } from "../../../src/app/balances";
+import { WorthInfo } from "./Worth";
+import { onIPhone, standalone } from "./install";
+import { AppNotices } from "./AppNotices";
+import type { BudgetPosition } from "./Budgets";
+import type { ReportPosition } from "./Report";
+import { SurveyInvite } from "./HomeNotices";
+import { screen, useNavigation, warmTabs } from "./screen";
+
+// Transactions loads with its own script too (2026-12-20): search, swipes and running balances (C71)
+// outgrew the first download. It is warmed first among the tabs, so the tab opens at once.
+const Ledger = screen(() => import("./Ledger"), "Ledger", (m) => m.Ledger, "ledgerTitle");
+const Import = screen(() => import("./Import"), "Import", (m) => m.Import, "importTitle");
+const Budgets = screen(() => import("./Budgets"), "Budgets", (m) => m.Budgets, "budgetsTitle");
+const More = screen(() => import("./More"), "More", (m) => m.More, "navMore");
+const Sort = screen(() => import("./Sort"), "Sort", (m) => m.Sort, "sortTitle");
+const Goals = screen(() => import("./Goals"), "Goals", (m) => m.Goals, "goalsTitle");
+const RulesNames = screen(() => import("./RulesNames"), "RulesNames", (m) => m.RulesNames, "rulesTitle");
+const Report = screen(() => import("./Report"), "Report", (m) => m.Report, "reportTitle");
+const Overview = screen(() => import("./Overview"), "Overview", (m) => m.Overview, "overviewTitle");
+const Review = screen(() => import("./Review"), "Review", (m) => m.Review, "reviewTitle");
+const Privacy = screen(() => import("./Privacy"), "Privacy", (m) => m.Privacy, "privacyTitle");
+const Devices = screen(() => import("./Devices"), "Devices", (m) => m.Devices, "devices");
+const Feedback = screen(() => import("./Feedback"), "Feedback", (m) => m.Feedback, "feedbackTitle");
+const Survey = screen(() => import("./Survey"), "Survey", (m) => m.Survey, "surveyTitle");
+const Owner = screen(() => import("./Owner"), "Owner", (m) => m.Owner, "ownerTitle");
+const EraseNow = screen(() => import("./Erase"), "Erase", (m) => m.EraseNow, "eraseTitle");
+const LegalDoc = screen(() => import("./Consent"), "Consent", (m) => m.LegalDoc, "legalTitle");
+const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNoNew, "closingNewTitle");
+const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
+const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
+
+const Worth = screen(() => import("./WorthDetails"), "WorthDetails", (m) => m.Worth, null);
+
+const TABS = [Ledger, Import, Budgets, More, Worth];
 
 type View =
   | { at: "starting" }
@@ -71,7 +92,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], worth: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], feedback: ["open"], owner: ["open"], survey: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -92,9 +113,18 @@ const depthOf = (state: unknown): number => {
  * (`share`), the month an overview showed (`month`). No amounts, only which.
  */
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const shareIn = (state: unknown): SharePick | null => {
+const shareIn = (state: unknown): LedgerPick | null => {
   const kept = typeof state === "object" && state !== null ? (state as { share?: unknown }).share : undefined;
   if (typeof kept !== "object" || kept === null) return null;
+  if ("ask" in kept && typeof kept.ask === "string") return { ask: kept.ask };
+  const merchant = (kept as Record<string, unknown>).merchant;
+  if (merchant !== undefined) {
+    const currency = (kept as Record<string, unknown>).currency;
+    const month = (kept as Record<string, unknown>).month;
+    return typeof merchant === "string" && merchant.trim().length > 0 && merchant.length <= 200 && typeof currency === "string" && /^[A-Z]{3}$/.test(currency)
+      && (month === undefined || (typeof month === "string" && MONTH.test(month)))
+      ? { merchant, currency, ...(typeof month === "string" ? { month } : {}) } : null;
+  }
   const { month, currency, category, kind } = kept as Record<string, unknown>;
   return typeof month === "string" && MONTH.test(month) && typeof currency === "string" && /^[A-Z]{3}$/.test(currency) && (category === null || (typeof category === "string" && category.length <= 100))
     && (kind === undefined || kind === "income")
@@ -105,12 +135,36 @@ const monthIn = (state: unknown): string | undefined => {
   return typeof month === "string" && MONTH.test(month) ? month : undefined;
 };
 
+/** The report's place, kept on its own history step so Back survives a reloaded ledger too. */
+const reportIn = (state: unknown): ReportPosition | undefined => {
+  const kept = typeof state === "object" && state !== null ? (state as { report?: unknown }).report : undefined;
+  if (typeof kept !== "object" || kept === null) return undefined;
+  const { year, top, left } = kept as Record<string, unknown>;
+  const scroll = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+  if (typeof year !== "string" || !/^\d{4}$/.test(year) || !scroll(top) || typeof left !== "object" || left === null || Array.isArray(left)) return undefined;
+  const positions = Object.entries(left);
+  if (!positions.every(([currency, n]) => /^[A-Z]{3}$/.test(currency) && scroll(n))) return undefined;
+  return { year, top, left: Object.fromEntries(positions) as Record<string, number> };
+};
+
 /** The one way this page asks the server anything. Made once: a new one at every drawing would start the page over each time. */
 const SERVER = askOver();
 
-export function App({ ask = SERVER }: { ask?: Ask }) {
+export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
+  const [owner, setOwner] = useState(false);
+  const ask = useCallback<Ask>(async (action, body, parting) => {
+    const answer = await baseAsk(action, body, parting);
+    if (action === "vault") setOwner(answer?.status === 200 && answer.json.owner === true);
+    if (answer?.status === 401) setOwner(false);
+    return answer;
+  }, [baseAsk]);
+  useEffect(() => { rememberSource(); }, []);
   useLang();
   const [view, setView] = useState<View>({ at: "starting" });
+  useEffect(() => view.at === "open" ? warmTabs(TABS) : undefined, [view.at]);
+  const signedIn = view.at === "open" || view.at === "new" || view.at === "consent";
+  useEffect(() => signedIn ? beginUsage(ask) : undefined, [signedIn, ask]);
+  useEffect(() => { if (view.at === "open") countUsage("vault-opened"); }, [view.at]);
   /**
    * The consent screen's boxes, kept here so that a document read over it leaves them ticked (Consent.tsx), and emptied
    * whenever the page stands anywhere else: signed out, the next account meets them unticked (CON-1).
@@ -126,6 +180,14 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
     void arrive(ask, setClosing).then(setView);
   }, [ask]);
   useEffect(start, [start]);
+  // The trip to changle.ca can leave the installed window behind. Check its own session
+  // once on return. A missing cookie must never start another trip.
+  useEffect(() => {
+    if (view.at !== "signed-out" || !standalone()) return;
+    const returned = () => { if (document.visibilityState === "visible") start(); };
+    document.addEventListener("visibilitychange", returned);
+    return () => document.removeEventListener("visibilitychange", returned);
+  }, [view.at, start]);
   /** Asks again where things stand, for a screen whose vault the server says is gone or not the one held now: a vault gone is said to be. */
   const startOver = useCallback(() => {
     // Reopening must also leave the screen that discovered a stale vault/session. Unlike the old locked screen,
@@ -143,6 +205,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // the browser stands on is that step: so a page that is loaded again on it shows it again, and "back" never needs
   // pressing twice.
   const [laid, setLaid] = useState<Laid | null>(() => laidOf(history.state));
+  useEffect(() => { if (view.at === "open" && laid === "review") countUsage("review-opened"); else if (view.at === "open" && laid === "report") countUsage("report-opened"); }, [laid, view.at]);
   // which account the transactions screen shows first (none: all of them); not a step of its own, so a page loaded
   // again on that screen shows all of them
   const [ledgerAccount, setLedgerAccount] = useState<string | null>(null);
@@ -157,27 +220,44 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // (or the category of the overview's "where the money went" it was opened from, only its lines; and the month the
   // person chose on the overview, which it shows again when they come back to it from a screen laid over it)
   // (both kept with their step of the history too: `shareIn`, `monthIn`)
-  const [ledgerShare, setLedgerShare] = useState<SharePick | null>(() => laidOf(history.state) === "ledger" ? shareIn(history.state) : null);
+  const [ledgerShare, setLedgerShare] = useState<LedgerPick | null>(() => laidOf(history.state) === "ledger" ? shareIn(history.state) : null);
   const [overviewMonth, setOverviewMonth] = useState<string | undefined>(() => laidOf(history.state) === "overview" ? monthIn(history.state) : undefined);
   /** The month the overview shows, kept with its step of the history as well. */
   const keepMonth = (month: string): void => {
     setOverviewMonth(month);
     if (laidOf(history.state) === "overview") history.replaceState({ ...(history.state as object), month }, "");
   };
+  const [reportPosition, setReportPosition] = useState<ReportPosition | undefined>(() => reportIn(history.state));
+  const keepReport = (position: ReportPosition): void => {
+    setReportPosition(position);
+    if (laidOf(history.state) === "report") history.replaceState({ ...(history.state as object), report: position }, "");
+  };
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
-  const spent = (share: SharePick): void => moveTo(() => {
-    setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
-  });
-  const lay = useCallback((what: Laid, kept?: { share?: SharePick; month?: string }) => {
+  const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition | undefined>(() => ledgerPositionIn(history.state));
+  const keepLedger = (position: LedgerPosition): void => {
+    setLedgerPosition(position);
+    // (kept at every keystroke of a search: Safari refuses more than about 100 a short while with an error, and a kept
+    // place is worth less than the screen, so a refusal only leaves the step as it last was)
+    try {
+      if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), ledger: position }, "");
+    } catch { /* (the step keeps its last place) */ }
+  };
+  const overview = () => { setOverviewMonth(undefined); lay("overview"); };
+  const motion = useNavigation(view.at === "open" ? view.vault.id : null, depthOf(history.state), overview);
+  const spent = (share: LedgerPick): void => {
+    if (!("ask" in share)) countUsage("lines-opened");
+    setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
+  };
+  const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string }) => {
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
-    setLaid(what);
-  }, []);
+    motion.travel(what, depthOf(history.state), () => setLaid(what));
+  }, [motion]);
   /** A laid screen in place of the one laid now, on the same step: "back" from it goes where that one went back to. */
   const relay = useCallback(
     (what: Laid) => {
       if (!laidOf(history.state)) return lay(what);
       history.replaceState({ moneylens: what, depth: depthOf(history.state) }, "");
-      setLaid(what);
+      motion.travel(what, depthOf(history.state), () => setLaid(what));
     },
     [lay],
   );
@@ -190,28 +270,33 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
    * A place chosen in the navigation: the home is every laid step gone back over at once; another place takes the
    * place of the screen laid now, so that "back" from any of them is the home, whichever were visited on the way.
    */
-  const go = useCallback((place: Place | "erase") => {
+  const go = useCallback((place: Place | "erase", tab = false) => {
     const depth = depthOf(history.state);
     if (place === "home") {
-      if (depth > 0) history.go(-depth);
+      if (depth > 0) { motion.home(); history.go(-depth); }
       else setLaid(null);
       return;
     }
-    if (place === "ledger") (setLedgerAccount(null), setLedgerCard(null), setLedgerShare(null));
+    if (place === "ledger") (setLedgerPosition(undefined), setLedgerAccount(null), setLedgerCard(null), setLedgerShare(null));
     if (place === "overview") setOverviewMonth(undefined);
+    if (place === "report") setReportPosition(undefined);
     if (place === "budgets") setBudgetPosition(undefined);
     if (laidOf(history.state)) history.replaceState({ moneylens: place, depth }, "");
     else history.pushState({ moneylens: place, depth: 1 }, "");
-    setLaid(place);
-  }, []);
+    motion.travel(place, depthOf(history.state), () => setLaid(place), tab);
+  }, [motion]);
   useEffect(() => {
     // (back from that step closes it, and forward to it again opens it again)
     const moved = (event: PopStateEvent): void => {
+      if (lineSheetStep()) return; // (the line action sheet's own step: nothing on the screen changes)
       const laid = laidOf(event.state);
-      setLaid(laid);
-      if (laid === "ledger") setLedgerShare(shareIn(event.state));
-      const month = laid === "overview" ? monthIn(event.state) : undefined;
-      if (month !== undefined) setOverviewMonth(month);
+      motion.travel(laid, depthOf(event.state), () => {
+        setLaid(laid);
+        if (laid === "report") setReportPosition(reportIn(event.state));
+        if (laid === "ledger") { setLedgerShare(shareIn(event.state)); setLedgerPosition(ledgerPositionIn(event.state)); setLedgerAccount(null); setLedgerCard(null); }
+        const month = laid === "overview" ? monthIn(event.state) : undefined;
+        if (month !== undefined) setOverviewMonth(month);
+      }, false, true);
     };
     window.addEventListener("popstate", moved);
     return () => window.removeEventListener("popstate", moved);
@@ -230,7 +315,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
 
   const signedOut = (): void => {
     setView({ at: "signed-out" });
-    location.assign("/enter");
+    if (!standalone()) location.assign("/enter");
   };
   /** Ends the session on the server. Only when the server says it is over is this browser said to be signed out. */
   const signOut = useCallback(async (): Promise<boolean> => {
@@ -241,17 +326,18 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
   // (the quick sort files transactions: while it is shown, the transactions are the place it belongs to)
-  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : (over as Place);
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
     <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
-      <TopBar />
-      {at && <Nav at={at} go={(place) => moveTo(() => go(place))} signOut={leaving} />}
-      <main class="main" key={over ? "devices" : view.at}>
+      <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
+      {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
+      <main class="main" key={over && over !== "worth" ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
-        {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} all={() => {
+        {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} sort={() => relay("sort")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "ledger" && view.at === "open" && <Ledger key={JSON.stringify(ledgerShare)} at={ledgerPosition} remember={keepLedger} spent={spent} vault={view.vault} account={ledgerAccount} card={ledgerCard} share={ledgerShare} all={(position) => {
+          setLedgerPosition(position);
           // (all the lines again: a page loaded again on this step shows them all too)
           if (laidOf(history.state) === "ledger") history.replaceState({ ...(history.state as object), share: undefined }, "");
           setLedgerShare(null);
@@ -260,11 +346,14 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} at={budgetPosition} remember={setBudgetPosition} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => lay("report")} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "report" && view.at === "open" && <Report vault={view.vault} at={reportPosition} remember={keepReport} spent={spent} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => (setReportPosition(undefined), lay("report"))} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} picked={setReviewMonth} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} signOut={leaving} erase={() => go("erase")} />}
+        {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} survey={() => lay("survey")} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "more" && view.at === "open" && <More back={unlay} go={go} signOut={leaving} erase={() => go("erase")} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
+        {over === "feedback" && view.at === "open" && <Feedback ask={ask} back={unlay} signedOut={signedOut} />}
+        {over === "survey" && view.at === "open" && <Survey ask={ask} back={unlay} signedOut={signedOut} research={() => lay("privacy")} />}
+        {over === "owner" && view.at === "open" && owner && <Owner ask={ask} back={unlay} signedOut={signedOut} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={startOver} elsewhere={startOver} signedOut={() => signedOut()} />}
         {(over === "doc-terms" || over === "doc-privacy" || over === "doc-disclaimers") && <LegalDoc key={over} document={over === "doc-terms" ? "terms" : over === "doc-privacy" ? "privacy" : "disclaimers"} back={unlay} />}
         {!over && view.at === "starting" && <Starting />}
@@ -276,10 +365,14 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
         {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => setView({ at: "open", vault })} again={start} signedOut={signedOut} signOut={signOut} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
+        {(!over || over === "worth") && view.at === "open" && <Home ask={ask} worth={() => lay("worth")} balanceBack={over === "worth" ? unlay : undefined} survey={() => lay("survey")} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => over === "worth" ? lay("import") : go("import")} ledger={(account, card) => {
+          if (account !== null || card) countUsage("lines-opened");
+          if (over === "worth") { setLedgerPosition(undefined); setLedgerShare(null); lay("ledger"); } else go("ledger");
+          setLedgerAccount(account); setLedgerCard(card ?? null);
+        }} overview={overview} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
       </main>
       <footer class="foot">
-        <a href="/licences.txt">{t("licences")}</a>
+        <a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a>
       </footer>
     </div></SyncRecovery.Provider>
   );
@@ -341,6 +434,7 @@ function SignedOut({ note }: { note?: Key }) {
       <a class="btn btn-primary btn-lg btn-block" href="/enter">
         {t("signIn")}
       </a>
+      {standalone() && onIPhone() && <p class="hint">{t("signInSafari")}</p>}
       <p class="hint">{t("outBeta")}</p>
     </section>
   );
@@ -377,7 +471,7 @@ function NewVault({ ask, note, opened, again, signedOut, signOut }: { ask: Ask; 
       }
       const result = await keep(ask, made.current);
       if (!alive.current) return;
-      if (result === "ok") return ends.current.opened(made.current.vault);
+      if (result === "ok") { countUsage("signup"); return ends.current.opened(made.current.vault); }
       if (result === "signed-out") return ends.current.signedOut();
       if (result === "another" || result === "consent") return ends.current.again();
       setProblem(result === "offline" ? "offlineBody" : result === "busy" ? "busy" : "serverBody");
@@ -412,13 +506,13 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: SharePick) => void }) {
+function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
   ends.current = { locked, signedOut };
   const left = useRef(false);
-  /** After this screen changed the vault (cards merged into one): shown at once, kept on this device, and sent. */
+  /** After this screen changed the vault: shown at once, kept on this device, and sent. */
   const changed = async (): Promise<void> => {
     if (!store || !room) return;
     const { cache } = room;
@@ -453,6 +547,10 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
         const remote = new HttpRemote();
         const result = await store.sync(remote);
         if (over) return;
+        // Optional statistics never hold up the wallet. Ignore a late module if its room has closed.
+        if (result.ok) void import("../../../src/app/research")
+          .then(({ contributeResearch }) => over ? undefined : contributeResearch(store, ask))
+          .catch(() => undefined);
         if (remote.signedOut !== null) return ends.current.signedOut();
         if (remote.locked) return ends.current.locked();
         const { pending } = store.status();
@@ -478,12 +576,19 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
       </section>
     );
   const sync = room?.sync;
+  const balances = balanceBack && store ? netWorth(store, todayHere()) : null;
+  if (balanceBack) return <Shell back={balanceBack} heading="worthTitle" aside={balances && <WorthInfo data={balances} />}>
+    <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />
+    {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
+    {store && balances && <Worth data={balances} store={store} changed={() => void changed()} ledger={ledger} importing={importing} />}
+  </Shell>;
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
       <Title quiet>
         <IconOpen />
         {t("homeTitle")}
       </Title>
+      {store && <AppNotices store={store} sync={changed} />}
       {note && <Note tone="done">{t(note)}</Note>}
       {sync === undefined || sync === "syncing" ? (
         <SyncLine sync="working" />
@@ -499,17 +604,29 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
-      <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} />
+      {store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />}
+      <Dashboard vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} />
     </section>
   );
 }
 
-/**
- * Cards that look like one account kept several times (transactions.ts, `sameAccounts`): said over the wallet, and
- * merged at one press. Before a file's number alone was enough to find its account, each statement of one card became
- * a card of its own. Every line is kept; a day two of the statements both held then shows as copies, which the
- * transactions screen takes out.
- */
+// The prompts need only matches to render. Ledger warms the edits at idle.
+// A tap can get there first, but must never edit a room the person has left.
+function useLedgerAction() {
+  const [busy, setBusy] = useState(false);
+  const active = useRef(true);
+  useLayoutEffect(() => () => { active.current = false; }, []);
+  function run(act: (ledger: typeof import("../../../src/app/transactions")) => void, failed: () => void) {
+    if (busy) return;
+    setBusy(true);
+    void import("../../../src/app/transactions").then(
+      (ledger) => { if (active.current) { setBusy(false); act(ledger); } },
+      () => { if (active.current) { setBusy(false); failed(); } },
+    );
+  }
+  return { busy, run };
+}
+
 /**
  * Two lines that could be one move between the person's own accounts, but only one reads like one (`unsureMoves`): asked
  * one pair at a time. Same money: paired, neither income nor spending. Not the same: never asked again. Later: not on
@@ -517,6 +634,7 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
  */
 function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) {
   useLang();
+  const { busy, run } = useLedgerAction();
   const [later, setLater] = useState(false);
   const [failed, setFailed] = useState(false);
   if (later) return null;
@@ -526,11 +644,11 @@ function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) 
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const lines = new Map(txns(store).map((l) => [l.id, l]));
   const today = todayHere();
-  const answer = (same: boolean): void => {
+  const answer = (same: boolean) => run(({ answerMove }) => {
     const done = answerMove(store, first.out, first.in, same);
     setFailed(!done.ok);
     if (done.ok) changed();
-  };
+  }, () => setFailed(true));
   return (
     <section class="panel unsure-moves" aria-labelledby="unsure-moves">
       <h2 class="sub" id="unsure-moves">{t("moveTitle")}</h2>
@@ -550,19 +668,26 @@ function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) 
       {pairs.length > 1 && <p class="hint">{t("moveMore", { n: pairs.length - 1 })}</p>}
       {failed && <Note tone="error">{t("moveFailed")}</Note>}
       <div class="row">
-        <button type="button" class="btn btn-primary" onClick={() => answer(true)}>{t("moveYes")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => answer(false)}>{t("moveNo")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => setLater(true)}>{t("moveLater")}</button>
+        <button type="button" class="btn btn-primary" disabled={busy} onClick={() => answer(true)}>{t("moveYes")}</button>
+        <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => answer(false)}>{t("moveNo")}</button>
+        <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => setLater(true)}>{t("moveLater")}</button>
       </div>
     </section>
   );
 }
 
+/**
+ * Cards that look like one account kept several times (ledger.ts, `sameAccounts`): said over the wallet, and
+ * merged at one press. Before a file's number alone was enough to find its account, each statement of one card became
+ * a card of its own. Every line is kept; a day two of the statements both held then shows as copies, which the
+ * transactions screen takes out.
+ */
 function SameCards({ store, changed, ledger }: { store: Store; changed: () => void; ledger: () => void }) {
-  const [state, setState] = useState<"ask" | "done" | "failed" | "later">("ask");
+  const { busy, run } = useLedgerAction();
+  const [state, setState] = useState<"ask" | "failed" | "later" | { copies: () => number }>("ask");
   const groups = sameAccounts(store);
-  if (state === "done") {
-    const copies = twice(store).length;
+  if (typeof state === "object") {
+    const copies = state.copies();
     return (
       <section class="panel same-cards">
         <Note tone="done">{t("sameDone")}</Note>
@@ -572,12 +697,12 @@ function SameCards({ store, changed, ledger }: { store: Store; changed: () => vo
     );
   }
   if (groups.length === 0 || state === "later") return null;
-  const merge = (): void => {
+  const merge = () => run(({ mergeAccounts, twice, nearTwice }) => {
     // (each account's cards all at once or not at all; one that could not be merged leaves the others merged)
     const done = groups.map((group) => mergeAccounts(store, group[0]!.id, group.slice(1).map((a) => a.id)).ok);
-    setState(done.every(Boolean) ? "done" : "failed");
+    setState(done.every(Boolean) ? { copies: () => twice(store).length + nearTwice(store).length } : "failed");
     if (done.some(Boolean)) changed();
-  };
+  }, () => setState("failed"));
   return (
     <section class="panel same-cards" aria-labelledby="same-cards">
       <h2 class="sub" id="same-cards">{t("sameTitle")}</h2>
@@ -595,8 +720,8 @@ function SameCards({ store, changed, ledger }: { store: Store; changed: () => vo
       </ul>
       {state === "failed" && <Note tone="error">{t("sameFailed")}</Note>}
       <div class="row">
-        <button type="button" class="btn btn-primary" onClick={merge}>{t("sameMerge")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => setState("later")}>{t("sameLater")}</button>
+        <button type="button" class="btn btn-primary" disabled={busy} onClick={merge}>{t("sameMerge")}</button>
+        <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => setState("later")}>{t("sameLater")}</button>
       </div>
     </section>
   );

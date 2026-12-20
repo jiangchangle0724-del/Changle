@@ -36,6 +36,10 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 // the owner's edits to the site's words (lib/copy.ts), in a file of their own beside the first download
 void import("./lib/copy").then((m) => m.startCopy());
 
+// Capture the landing address before the router tidies it. Load the counter after paint.
+const landing = location.href;
+requestAnimationFrame(() => setTimeout(() => import("./lib/track").then((m) => m.visit(landing)).catch(() => {})));
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

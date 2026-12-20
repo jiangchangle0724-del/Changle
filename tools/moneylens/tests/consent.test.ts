@@ -82,7 +82,7 @@ test("what the documents say of themselves: drafts, English the authoritative te
 });
 
 test("none of PRIV-15's claims in the app's own words either", () => {
-  const words = readFileSync("web/app/i18n.ts", "utf8");
+  const words = readFileSync("web/app/first-words.ts", "utf8") + readFileSync("web/app/i18n.ts", "utf8");
   for (const claim of [/\bcompliant\b/i, /\bcertified\b/i, /bank-level/i, /100% secure/i, /guaranteed accurate/i, /lawyer-approved/i, /zero.knowledge/i, /银行级/, /百分之百安全/, /零知识/, /保证准确/, /律师批准/]) assert.doesNotMatch(words, claim, String(claim));
 });
 
@@ -111,8 +111,8 @@ test("a vault is not made before everything is agreed to; then it is, and the re
   assert.deepEqual(
     s.rows().map(({ item, lang, account, app, choice, version }) => [item, lang, account, app, choice, version]),
     [
-      ["terms", "en", A, "abc123def456", "agreed", 2],
-      ["privacy", "en", A, "abc123def456", "agreed", 3],
+      ["terms", "en", A, "abc123def456", "agreed", 3],
+      ["privacy", "en", A, "abc123def456", "agreed", 4],
       ["disclaimers", "zh", A, "abc123def456", "agreed", 1],
       ["import", "zh", A, "abc123def456", "agreed", 1],
       ["eligibility", "zh", A, "abc123def456", "agreed", 1],
@@ -126,8 +126,8 @@ test("a vault is not made before everything is agreed to; then it is, and the re
   assert.deepEqual(
     given.given.map(({ item, version, lang }) => [item, version, lang]),
     [
-      ["terms", 2, "en"],
-      ["privacy", 3, "en"],
+      ["terms", 3, "en"],
+      ["privacy", 4, "en"],
       ["disclaimers", 1, "zh"],
       ["import", 1, "zh"],
       ["eligibility", 1, "zh"],

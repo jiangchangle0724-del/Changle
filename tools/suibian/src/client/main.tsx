@@ -72,3 +72,4 @@ window.addEventListener("popstate", () => {
   if (location.pathname !== routed) route();
 });
 route();
+document.getElementById("boot")?.remove();

@@ -1,5 +1,6 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
+import type { MealLine } from "./engine/meal";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
 import type { InviteTerms } from "./engine/invite";
@@ -8,14 +9,16 @@ import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
-import type { Helper, HelperError, MemberRole } from "./engine/helpers";
+import type { Helper, HelperError, MemberRole, MerchantOrder, Right } from "./engine/helpers";
 import type { OfferError } from "./engine/offer";
-import type { RefusalCode } from "./engine/order";
+import type { Quote, RefusalCode } from "./engine/order";
 import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
+import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
@@ -27,11 +30,13 @@ import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, Order
 export const TAIL_HEADER = "x-tail";
 
 export type ApiErrorCode =
+  | "off" | "ai"
   | RefusalCode
   | OfferError
   | ShopError
   | ApplyError
   | HelperError
+  | "demo"
   | "notfound"
   | "signin" // not signed in (or the sign-in has run out)
   | "forbidden" // signed in, but this isn't theirs
@@ -62,7 +67,11 @@ export type ApiErrorCode =
   | "failed"; // something went wrong on the server
 
 export interface ApiError {
-  error: ApiErrorCode;
+  oldQuote?: Quote | null;
+  newQuote?: Quote;
+  current?: MyOfferDoc;
+  changes?: string[];
+  error: ApiErrorCode | "quote";
   /** soldout, perbuyer: the items, and how much of each can still be taken */
   items?: { id: string; left: number }[];
   /** min: the least goods for delivery there, in cents */
@@ -78,7 +87,8 @@ export interface ApiError {
 /** A group buy as anyone sees it: open, closed (by the clock or by the merchant), its shop isn't taking orders, or 定时开团: put up and still to open (src/engine/opens.ts). */
 export type OfferState = "open" | "closed" | "paused" | "soon";
 
-export interface ShopCard {
+export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
+  demo: boolean;
   slug: string;
   name: string;
   kind: ShopKind;
@@ -104,6 +114,7 @@ export interface PublicItem {
   name: string;
   /** one of the good's options, or "" (src/engine/types.ts fullName) */
   variant: string;
+  pack?: string;
   detail: string;
   photo: string | null;
   /** its other pictures, after `photo`: its details swipe through them all */
@@ -127,6 +138,8 @@ export interface PublicItem {
   case: number | null;
   held: number | null;
   allergens: string;
+  /** 套餐: what's in it (src/engine/meal.ts) */
+  meal?: MealLine[];
   /** 已售: the orders that stand at its shop that have had it, from any of its group buys (not how much of it went: that's the merchant's) */
   ordered?: number;
 }
@@ -164,6 +177,8 @@ export interface OfferPage {
 /** A shop's own page: who they are, and their group buys (not drafts), the one that closes last first. */
 /** A group buy open now (or put up and about to open), as the tool's home shows it: enough for a card, and to find it by what's in it. */
 export interface HomeOffer {
+  pickup?: PickupMatch;
+  demo?: boolean;
   id: string;
   title: string;
   closesAt: number;
@@ -191,6 +206,8 @@ export interface HomeOffer {
 
 /** A shop the home shows, dressed as its page is (its cover, logo and color), with how many group buys it has open. */
 export interface HomeShop {
+  pickup?: PickupMatch;
+  demo?: boolean;
   slug: string;
   /** when the shop was created, in milliseconds since 1970 */
   since: number;
@@ -213,21 +230,26 @@ export interface HomeShop {
 
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
 export interface HomePage {
+  windows?: Record<string, PickupWindow>;
   offers: HomeOffer[];
   shops: HomeShop[];
   /** goods from the shops' own (taking orders, shown on home), each with its shop and its group buy's id */
   goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
   /** 限时特价: goods on sale now at the shops shown on home (a group buy's, or a shop's own), the soonest to end first; a group buy's sale ends when it closes, if that's sooner */
-  sales: SearchPage["goods"];
+  sales: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
   now: number;
 }
 
 /** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details (and on its page, into the cart). */
 export interface ShopGood {
+  pickup?: PickupMatch;
   id: string;
   name: string;
   /** one of the good's options, or "": a shop's page and home show a good's options as one tile */
   variant: string;
+  pack?: string;
+  /** 套餐: what's in it (src/engine/meal.ts) */
+  meal?: MealLine[];
   /** the part of the list it's in ("" for none): a shop's page shows its goods by part */
   section: string;
   /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */
@@ -252,12 +274,19 @@ export interface ShopGood {
   ordered?: number;
 }
 
+export interface ShopGoods {
+  goods: ShopGood[];
+  /** Last item ID, only when another page follows. */
+  next?: string;
+}
+
 export interface ShopPage {
+  windows?: Record<string, PickupWindow>;
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
-  store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] } | null;
+  store: (ShopGoods & { id: string; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] }) | null;
   /** its group buys (no drafts); the ones taking orders (or about to: `opensAt`, 定时开团) with their first picture and the names of their first goods */
-  offers: { id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
+  offers: { pickup?: PickupMatch; id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
   reviews: { stars: number | null; count: number; shots: number; latest: PublicReview[] };
   /** 回头客: the share of its buyers with two orders or more, in percent, or null (too few buyers yet: src/engine/hot.ts) */
@@ -326,6 +355,9 @@ export interface Customer {
 
 /** 收款对账: one of a shop's recent orders, as matching a payment needs it (src/engine/reconcile.ts). */
 export interface PayOrder {
+  rev: number;
+  unweighed: boolean;
+  amountChanged: boolean;
   code: string;
   offerId: string;
   /** its group buy's title ("" for the shop's own goods) */
@@ -345,6 +377,37 @@ export interface PaymentsPage {
   now: number;
 }
 
+export interface SearchCounts {
+  helped: { q: string; devices: number }[];
+  missing: { q: string; devices: number }[];
+}
+
+export type AiBulkEvent = { event: "used"; item: string } | { event: "shown" | "yes" | "no" | "saved" };
+export interface AiBulkPeriod {
+  shown: number;
+  yes: number;
+  no: number;
+  used: number;
+  saved: number;
+  shops: string[];
+}
+
+export interface GrowthPage {
+  aiBulk: AiBulkPeriod[];
+  aiUses: number | null;
+  events: {
+    funnel: number[] | null;
+    directAdds: number | null;
+    sources: { source: Source; devices: number; orders: number }[];
+    /** Rolling 30 days, included just once on the latest period. */
+    searches?: SearchCounts;
+    shops: { shop: string; label: string | null; views: number; adds: number; orders: number }[];
+  }[];
+  growth: Growth;
+  sources: ReportSource[];
+  now: number;
+}
+
 /** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */
 export interface ReportPage {
   name: string;
@@ -358,6 +421,7 @@ export interface ReportPage {
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
 export interface ReportSource {
+  handed: number;
   source: Source | null;
   orders: number;
   sales: number;
@@ -464,6 +528,7 @@ export type BulkMove = "confirm" | "paid" | "picked";
 
 /** 订单批量操作: how many orders moved, and how many were passed by (as asked already, cancelled, or not the group buy's). */
 export interface BulkMoved {
+  changed?: AmountChange[];
   done: number;
   passed: number;
 }
@@ -512,9 +577,14 @@ export interface ForYouPage {
 
 /** Goods found by what's typed on home (GET /search?q=): taking orders now at the shops shown on home, the best matches first. */
 export interface SearchPage {
-  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
+  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } })[];
   /** more were found than are listed */
   more: boolean;
+}
+
+export interface AlsoPage {
+  terms: string[];
+  goods: SearchPage["goods"];
 }
 
 /** What's new at the shops this phone kept (POST /shops/news): the last week's, only shops with some, in the order asked. */
@@ -606,7 +676,7 @@ export interface MyShopPage {
   /** 店铺公告: the notice it hung, with its last day (one whose day has passed too, to hang again), or none */
   notice?: Announcement | null;
   /** 店员账号: its helpers, in the order they were added (src/engine/helpers.ts) */
-  helpers: Helper[];
+  helpers?: Helper[];
 }
 
 /** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */
@@ -616,6 +686,7 @@ export interface HelpersPage {
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */
 export interface OrderInput {
+  quote: Quote;
   /** made by the phone, one per order: sending it twice makes one order */
   key: string;
   name: string;
@@ -646,6 +717,8 @@ export interface OrderInput {
 
 /** An order as its buyer sees it. */
 export interface BuyerOrder {
+  receivedAt?: number | null;
+  hereSeen?: boolean;
   code: string;
   seq: number;
   name: string;
@@ -672,7 +745,7 @@ export interface BuyerOrder {
   updatedAt: number;
   lines: (OrderLine & { amount: number })[];
   /** 预约时间: the time booked, or null */
-  slot: { at: number; end: number } | null;
+  slot: { at: number; end: number; words?: { zh: string; en: string } } | null;
   /** 我到了 (src/engine/here.ts): when its buyer said they were at the pickup point, or null */
   here: number | null;
   /** 拼单: its public name, for the link that invites friends */
@@ -680,9 +753,13 @@ export interface BuyerOrder {
 }
 
 export interface OrderPage {
+  amountChanged?: boolean;
   order: BuyerOrder;
   offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
-  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "invite">;
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite"> & {
+    permit?: string;
+    look?: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram">;
+  };
   point: PickupPoint | null;
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */
@@ -723,19 +800,29 @@ export interface MyOffer {
   fresh: number;
   /** 订单有问题: its orders with a problem not settled yet */
   issues: number;
-  /** cents, as ordered: goods and delivery */
+  /** Net cents due across standing orders, estimated while weights are missing. */
   total: number;
+  unweighed: number;
+  /** Has a priced item in stock and a way to receive it. Check opening times separately. */
+  orderable: boolean;
 }
 
 export interface MyShop {
+  /** when the shop came (ms), for its first 30 days marked 新店 */
+  since: number;
+  /** whether the shop is shown on home */
+  listed: boolean;
   slug: string;
   name: string;
   kind: ShopKind;
   status: ShopStatus;
   /** 店员账号: this account's part in it. A helper gets its group buys and what waits to be done, and nothing of how it's doing (its numbers, reviews and questions come empty). */
   role: MemberRole;
+  rights: readonly Right[];
   /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
   dressed: boolean;
+  /** A merchant-uploaded cover that this shop can reuse on its goods. */
+  cover?: string;
   /** 卖出第一单: when its first order came in (null: none yet, a helper's view, or before this was kept) */
   firstAt: number | null;
   offers: MyOffer[];
@@ -766,7 +853,39 @@ export interface Application {
   sentAt: number;
 }
 
+export const contactHint = (text: string) => /@|https?:|www\.|微信|wechat|(?:\d[\s()+.\p{Pd}]*){7}/iu.test(text.normalize("NFKC"));
+
+export interface AiItem {
+  name: string;
+  detail: string;
+  section: string;
+}
+
+export interface AiXhs {
+  title: string;
+  body: string;
+}
+
+export interface OwnerTask {
+  kind: "application" | "issue" | "question" | "empty" | "confirmation";
+  slug: string;
+  name: string;
+  code: string | null;
+  good: string | null;
+  href: string;
+  since: number;
+  ageMs: number;
+}
+
+export interface OwnerTasks {
+  counts: Record<OwnerTask["kind"], number>;
+  oldest: OwnerTask[];
+  items: OwnerTask[];
+  next: string | null;
+}
+
 export interface MyHome {
+  ai: boolean;
   me: Me;
   shops: MyShop[];
   /** the site's owner alone: the applications waiting for an answer, then those sent back */
@@ -801,7 +920,7 @@ export interface PushActed {
 }
 
 /** One group buy with every order in it, cancelled ones too, and the sheets. Only for those who run the shop. */
-export interface MyOfferPage {
+export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   shop: Shop;
   offer: Offer;
   items: Item[];
@@ -809,7 +928,7 @@ export interface MyOfferPage {
   rules: DeliveryRule[];
   /** 满减 and codes */
   deals: Deal[];
-  orders: Order[];
+  orders: T[];
   /** by order code, how many orders its buyer (by phone) had placed at this shop before it, still standing: a buyer coming back (only those with one) */
   repeats: Record<string, number>;
   /** 顾客备注和标签: the shop's word about the numbers in it, by their last ten digits */
@@ -820,6 +939,7 @@ export interface MyOfferPage {
   reminders: number;
   /** 店员账号: this account's part in its shop (a helper confirms, marks paid and handed over, weighs and gives tracking numbers; the rest isn't theirs) */
   role: MemberRole;
+  rights: readonly Right[];
   summary: Summary;
   now: number;
 }
@@ -829,9 +949,10 @@ export interface MyOfferPage {
  * under its id. `used`: an order names the part, so it can change but not go.
  */
 export interface MyOfferDoc {
+  revision: number;
   shop: Pick<Shop, "slug" | "name">;
   offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
-  items: (Item & { used: boolean })[];
+  items: (Item & { used: boolean; pack?: string })[];
   points: (PickupPoint & { used: boolean })[];
   rules: (DeliveryRule & { used: boolean })[];
   /** 满减 and codes, and how many orders that stand have each code */
@@ -840,10 +961,21 @@ export interface MyOfferDoc {
   now: number;
 }
 
+// Additional persisted fields carried on the merchant's order.
+declare module "./engine/types" {
+  interface Order {
+    post?: boolean;
+    receivedAt?: number | null;
+    hereSeen?: boolean;
+  }
+}
+
 /** What a merchant does to an order. */
 export type OrderMove =
+  | { do: "received" }
+  | { do: "seen"; here: number }
   | { do: "confirm" }
-  | { do: "paid"; on: boolean }
+  | { do: "paid"; on: boolean; expectedRev: number; expectedDue: number }
   | { do: "picked"; on: boolean }
   /** its tracking number (and carrier), or "" to take it off: a delivery's only */
   | { do: "track"; track: string }
@@ -867,5 +999,20 @@ export interface Made {
 
 /** An order after a merchant's move, as the merchant sees it. */
 export interface Moved {
-  order: Order;
+  changed?: AmountChange;
+  order: MerchantOrder;
+}
+
+/** Snapshot checked on the phone. Rows sharing a transfer must move together. */
+export interface CheckedPayment {
+  code: string;
+  expectedRev: number;
+  expectedDue: number;
+  group?: number;
+}
+
+export interface AmountChange {
+  code: string;
+  expectedDue: number;
+  due: number;
 }

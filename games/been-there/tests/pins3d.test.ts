@@ -94,6 +94,34 @@ test("a pin put in while watching strikes the board once, as it gets there (spar
   assert.equal(pins.hits.length, 0, "sold back: pulled, nothing struck");
 });
 
+test("pins standing still aren't sent to the graphics card again: only while one moves, and once when who owns what changes", () => {
+  const pins = new Pins();
+  const a = [place(1, "#4a6683"), place(3, "#8a4fc4", true)];
+  pins.update(a, 0);
+  assert.equal(pins.sent, 1);
+  pass(pins, a, 2);
+  assert.equal(pins.sent, 1);
+  // bought: sent every frame while its pin comes down, then no more
+  const b = [...a, place(6, "#178a7a")];
+  pass(pins, b, 1);
+  const down = pins.sent;
+  assert.ok(down > 5 && down < 30, `${down}`);
+  assert.equal(pins.busy, false);
+  pass(pins, b, 2);
+  assert.equal(pins.sent, down);
+  assert.deepEqual(pins.debug()[2], { at: 6, color: "#178a7a", standing: true, flat: false });
+  // mortgaged, lifted, sold: each sets them moving again, and they come to rest
+  for (const next of [[a[0]!, a[1]!, place(6, "#178a7a", true)], b, a, []]) {
+    const before = pins.sent;
+    pass(pins, next, 3);
+    assert.ok(pins.sent > before, "sent again");
+    const rest: number = pins.sent;
+    pass(pins, next, 1);
+    assert.equal(pins.sent, rest);
+    assert.equal(pins.debug().length, next.length);
+  }
+});
+
 test("a spark is thrown, slows in the air and falls: up at first, never faster, down in the end", () => {
   const from = new Vector3(10, 30, -20);
   const vel = new Vector3(120, 400, -60);

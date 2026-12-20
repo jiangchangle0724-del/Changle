@@ -20,7 +20,7 @@ import { emotePicker } from '../emote-picker';
 import { AchvRound, type AchvId, type Award } from '../achievements';
 import { achvCount, loadAchvs, renderAchvList, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
 import { installReports, reportError, watchCanvas, type ReportContext } from '../report';
-import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
+import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
 import { clock, vancouverDay, type Board, type BoardEntry, type DailyAnswer, type DailyRun } from '../daily';
 import { decodeLevel, isCustom } from '../custom';
 import { FESTS, festNow, type FestId } from '../fest';
@@ -266,9 +266,9 @@ let roundWins: number[] = [];
 let goldPast = { time: 0, deaths: [] as number[] };
 /** 准时那颗星的秒数（A9b），倒数时算好；音乐快到时间了会催。 */
 let timeTarget: number | undefined;
-/** 这一关放哪首：按场景，困难和坐不住放小调版。 */
+/** 这一关放哪首：按场景和原规则档，不随大厅难度重排。 */
 function syncMusic(): void {
-  music.scene(themeFor(level, (tiered(mode) && tier === 2) || mode === 'last'), seedOf(level.id));
+  music.scene(themeFor(level, (tiered(mode) && ruleTierOfLevel(level) === 2) || mode === 'last'), seedOf(level.id));
 }
 sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / innerWidth) * 2 - 1)) * 0.6;
 langButton($<HTMLButtonElement>('langBtn'));
@@ -277,11 +277,12 @@ langButton($<HTMLButtonElement>('langBtn'));
 /** 比谁先分两队：按座位一个甜一个咸。 */
 const teamsFor = (n: number): number[] => Array.from({ length: n }, (_, i) => i % 2);
 /**
- * 手酸（A11，Steve 11-18）：分难度的玩法里，中等、困难才有；而且这关得是按手酸录过回放、验收过的
+ * 手酸（A11，Steve 11-18）：分难度的玩法里按原规则档开启；而且这关得是按手酸录过回放、验收过的
  * （`Level.stamina`），没录过的先不开，免得有的关根本过不去。
  */
 function staminaNow(): Rules['stamina'] {
-  return tiered(mode) && tier > 0 && level.stamina === true ? (tier === 2 ? 'hard' : 'medium') : undefined;
+  const ruleTier = ruleTierOfLevel(level);
+  return tiered(mode) && ruleTier > 0 && level.stamina === true ? (ruleTier === 2 ? 'hard' : 'medium') : undefined;
 }
 function rules(): Rules {
   const stamina = staminaNow();
@@ -1032,6 +1033,7 @@ function renderModes(): void {
   teams.innerHTML = '';
   for (const on of [false, true]) radioBtn(teams, on ? tr('甜队对咸队', 'Sweet vs Savory') : tr('各跑各的', 'Free for all'), on === teamsOn, () => setTeams(on), true);
   $('tierRow').hidden = !tiered(mode);
+  $('tierHint').hidden = !tiered(mode) || holidayOn || dailyOn || customOn;
   const tiers = $('tiers');
   tiers.innerHTML = '';
   for (const t of TIERS) radioBtn(tiers, tierName(t), !holidayOn && t === tier, () => setTier(t));

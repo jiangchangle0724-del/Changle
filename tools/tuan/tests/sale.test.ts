@@ -17,6 +17,22 @@ const onSaleBook = (one: Sale | null = sale()): OfferBook => {
 };
 const sent = (lines: unknown[]) => ({ name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: "west", lines });
 
+describe("T44 · price labels at both sale boundaries", () => {
+  it("keeps the quote unit separate from the quantity in both languages", async () => {
+    const { labelAt } = await import("../src/engine/label");
+    const deal = sale({ price: 300 });
+    for (const [unit, zh, en] of [["g", "100 克", "100 g"], ["kg", "公斤", "kg"], ["lb", "磅", "lb"], ["oz", "盎司", "oz"], ["each", "个", "each"], ["box", "盒", "box"]] as const) {
+      const good = { unit, sale: deal, price: 400 };
+      for (const [lang, per] of [["zh", zh], ["en", en]] as const) {
+        for (const time of [deal.from - 1, deal.until]) {
+          expect(labelAt(good, time, lang)).toMatchObject({ price: 400, per, was: null, until: null });
+        }
+        expect(labelAt(good, deal.from, lang)).toMatchObject({ price: 300, per, was: 400, until: deal.until });
+      }
+    }
+  });
+});
+
 describe("限时特价: a good's price for a while", () => {
   it("is read from the merchant's page: a price, a start and a later end, a month at most", () => {
     expect(readSale(undefined)).toBeNull();
@@ -71,9 +87,8 @@ describe("限时特价: a good's price for a while", () => {
   it("says so in the 接龙 text while it's on", () => {
     const words: ChainWords = {
       closes: "截单",
-      link: (link) => link,
       joined: (n) => `接龙（${n} 单）`,
-      none: "还没有人",
+      askTime: "取货时间问店家", stops: String,
       least: (n) => `${n} 起`,
       perBuyer: (n) => `每人限 ${n}`,
       caseSize: (n) => `整箱 ${n}`,
@@ -82,7 +97,7 @@ describe("限时特价: a good's price for a while", () => {
       and: "、",
       unit: { each: "个", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅" },
     };
-    const line = (now?: number) => chainText(onSaleBook(), "大米团", [], "https://changle.ca/tuan/t/x", words, now).split("\n").find((one) => one.includes("五常大米"));
+    const line = (now?: number) => chainText(onSaleBook(), "大米团", [], "https://changle.ca/tuan/t/x", words, now).split("\n").find((one) => one.startsWith("· 五常大米"));
     expect(line(NOW)).toBe("· 五常大米 10kg $29.80/袋（限时特价，原价 $38.00）");
     expect(line(NOW + 5 * HOUR)).toBe("· 五常大米 10kg $38.00/袋");
     expect(line()).toBe("· 五常大米 10kg $38.00/袋");
