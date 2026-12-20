@@ -2099,6 +2099,9 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-here:active {
   background: var(--color-raised);
 }
+.split-here-short {
+  display: none;
+}
 @media (max-width: 389px) {
   .split-add .split-bar:has(.split-here),
   .split-add .split-bar-right:has(.split-here) {
@@ -2111,6 +2114,21 @@ html[data-split-turn="down"]::view-transition-new(root) {
   .split-here {
     max-width: calc(var(--tap) + var(--space-8));
     font-size: var(--text-xs);
+  }
+  .split-here-long {
+    display: none;
+  }
+  .split-here-short {
+    display: inline;
+  }
+  /* on a narrow phone the offer takes the title's place (screen readers still hear the title) */
+  .split-add .split-bar:has(.split-here) .split-bar-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 /* Paid in another currency: under the amount, what it comes to in the ledger's. The line is too

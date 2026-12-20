@@ -614,6 +614,7 @@ export const W = {
   // paid in another currency
   currency: { zh: "货币", en: "Currency" },
   hereCurrency: { zh: "在{place}？用{currency}", en: "In {place}? Use {currency}" },
+  hereCurrencyShort: { zh: "用{currency}？", en: "Use {currency}?" },
   paidInTitle: { zh: "用什么货币付的", en: "Paid in" },
   paidInNote: { zh: "别的货币先按汇率折成{currency}，再分。", en: "Another currency is converted to {currency} at the rate, then shared." },
   comesTo: { zh: "折合 {amount}", en: "Comes to {amount}" },

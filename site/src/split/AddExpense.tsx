@@ -487,8 +487,10 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
           <>
             {/* what the amount is typed in; it opens the currencies */}
             {here && !away && ledger.locked === undefined && (
-              <button type="button" className="split-here" onClick={() => pickCurrency(here.currency)}>
-                {say(lang, "hereCurrency", { place: here.place[lang], currency: shortName(here.currency, lang) })}
+              <button type="button" className="split-here" aria-label={say(lang, "hereCurrency", { place: here.place[lang], currency: shortName(here.currency, lang) })} onClick={() => pickCurrency(here.currency)}>
+                {/* on a narrow phone only the short one shows, so the bar's title stays on one line */}
+                <span className="split-here-long">{say(lang, "hereCurrency", { place: here.place[lang], currency: shortName(here.currency, lang) })}</span>
+                <span className="split-here-short">{say(lang, "hereCurrencyShort", { currency: shortName(here.currency, lang) })}</span>
               </button>
             )}
             <span className={editing ? "split-currency" : "split-currency split-bar-inset"}>
