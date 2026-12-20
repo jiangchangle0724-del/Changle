@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438",
+    "postal-mime": "4.2.1",
     "preact": "10.29.8"
   }
 }

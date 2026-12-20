@@ -188,3 +188,17 @@ Assessment 0.47 / 1.31 supersedes the historical C58/C59 counsel-before-sale pro
 Research version 2 requires an affirmative choice. Version 1 pauses sending with 428 research-consent; Privacy presents the open full bilingual text, agree-again and leave/delete. It never deletes contributions just because text changed. The account consent history and durable version outbox retain the deletion link; the Registry stores only random id/version and excludes missing/old versions before selecting complete cohorts or calculating any caps, counts or figures. Outages and lost replies are retried hourly after restart and fail closed for release eligibility. Revoked ids cannot regain consent. Withdrawal/account deletion still delete raw rows and consent version before dropping the link; retention and C57/C58 profile behavior remain.
 
 A pre-C60 frozen release is tagged version 1 and withheld from reports/CSV until the next scheduled monthly replacement; it is never recomputed early. New releases remain fixed for the month even after re-consent or withdrawal. This can mean no figures until next month. Existing noise/composition/export/recovery limitations remain. Mandatory terms 3/privacy 4 use existing correction hashes, retaining all accepted hashes. The notice identifies Steve Jiang, jiangchangle0724@gmail.com for access/correction/complaints, names OIPC, and promises notification of a breach that could seriously harm users. Code still awaits Claude's independent SEC-9 review; AI legal review is not that review or legal advice.
+
+## Inbox update: statements sent by email or from the share sheet (20 December 2026)
+
+New purpose: letting the person send a statement to MoneyLens without saving and choosing the file (IMP-10, security
+assessment 1.33). It is optional and off until the person turns it on. New collection: the PDF, its file name, how it
+came and, for email, the sender's address, sealed on arrival to a key whose private half only the person's vault
+holds; the operator sees size and arrival time only. New flows: the person's email provider and Cloudflare Email
+Routing handle the message as email (Cloudflare may keep its own records of it); the Shortcut sends the file over HTTPS
+straight to the server. Retention: until imported or deleted, at most 30 days; turning it off, erasing the vault or
+deleting the account deletes it at once. Notice: the privacy notice, version 5, asked again of everyone (CON-4), and
+the Import screen's own explanation before turning it on. Residual risks: a leaked address lets others add (never
+read) files, limited to 30 waiting and 20 a day, and fixed by a new address; mail providers and Cloudflare handle the
+message in the clear before it is sealed; under A′ the operator could open the vault's inbox key as every record.
+Reviewed by Claude, an AI, not a lawyer; a non-author security review is recorded on the pull request (SEC-9).

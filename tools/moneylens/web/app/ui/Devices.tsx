@@ -39,6 +39,8 @@ const HAPPENED: Record<Kind, Key> = {
   "vault-erased": "evVaultErased",
   "exported-transactions": "evExportedTransactions",
   "exported-settings": "evExportedSettings",
+  "inbox-on": "evInboxOn",
+  "inbox-off": "evInboxOff",
   "passphrase-changed": "evPassphraseChanged",
   "recovery-changed": "evRecoveryChanged",
   "passkey-added": "evPasskeyAdded",
@@ -66,6 +68,8 @@ const MARKED: Record<Kind, string> = {
   "passkey-added": MARK.key,
   "passkey-removed": MARK.key,
   "consent-given": MARK.agreed,
+  "inbox-on": MARK.mail,
+  "inbox-off": MARK.mail,
   other: MARK.dot,
 };
 

@@ -30,7 +30,7 @@ test("optional text hashes match bytes; legal changes require agreement again",(
   for(const lang of ["en","zh"] as const) assert.equal(createHash("sha256").update(readFileSync(`legal/research.${lang}.md`)).digest("hex"),RESEARCH_HASH[lang]);
   const db=sqlite();recordConsent(db,"uinvented",CONSENT_ITEMS.map(item=>({item,version:item==="terms"?2:item==="privacy"?3:1,hash:HASHES[`${item}/${item==="terms"?2:item==="privacy"?3:1}/en`]![0]})),"en","invented",NOW);
   assert.deepEqual(consentNeeded(db),["terms","privacy"]);
-  assert.equal(CURRENT.terms,3);assert.equal(CURRENT.privacy,4);
+  assert.equal(CURRENT.terms,3);assert.equal(CURRENT.privacy,5);
 });
 
 test("consent starts absent, exact text required, joining idempotent; withdrawal disables before deletion",()=>{
