@@ -1,4 +1,5 @@
-import { GAME_BY_ID, GAMES } from '../../src/games/registry';
+import { GAMES } from '../../src/games/registry';
+import { FRAMES } from '../../src/games/rules/frames';
 import { expect, players, test } from './fixtures';
 
 const allAges = [
@@ -46,7 +47,8 @@ for (const lang of ['zh', 'en'] as const) {
     await expect(titles).toHaveText(familyBoard.filter(g => g.category === 'online').map(g => g.name[lang]));
 
     await page.goto('/g/draw-and-guess');
-    await expect(page.locator('.game-card-how')).toHaveText(GAME_BY_ID.draw.howCustom![lang]);
+    // the third rule frame's penalty version: words and a picture without a drink
+    await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => (f.custom ?? f).say[lang]));
     await page.goto('/g/truth-or-dare/play');
     await expect(page.locator('.heat-tab button')).toHaveText([zh ? '温和' : 'Mild']);
     await page.goto('/');
@@ -55,7 +57,7 @@ for (const lang of ['zh', 'en'] as const) {
     await expect(titles).toHaveText(board.map(g => g.name[lang]));
     await expect(badge).toHaveCount(0);
     await page.goto('/g/draw-and-guess');
-    await expect(page.locator('.game-card-how')).toHaveText(GAME_BY_ID.draw.how[lang]);
+    await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => f.say[lang]));
     await page.goto('/g/truth-or-dare/play');
     await expect(page.locator('.heat-tab button')).toHaveCount(3);
   });
