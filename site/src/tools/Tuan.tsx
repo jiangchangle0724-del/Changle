@@ -1,4 +1,5 @@
 import { ShoppingBasket } from "lucide-react";
+import { launchTile } from "../lib/launch";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 
@@ -28,14 +29,12 @@ export function Tuan() {
   return (
     <section className="tool-tuan" id="tool-tuan" aria-label={zh ? "温村好物" : "Van Finds"}>
       <Tile
-        name={{ zh: "温村好物", en: "Van Finds" }}
+        {...launchTile("tuan", { zh: "温村好物", en: "Van Finds" }, ShoppingBasket, () => handOff(lang))}
         lang={lang}
-        icon={ShoppingBasket}
         category="tool"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
         line={zh ? "大温小店的好东西，点开就能下单" : "Small shops nearby. Order without signing up."}
         href={TUAN}
-        onOpen={() => handOff(lang)}
       />
     </section>
   );

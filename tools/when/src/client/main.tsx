@@ -17,3 +17,4 @@ const path = location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, "");
 const moving = takeMoveKey();
 addEventListener("hashchange", () => location.hash.startsWith("#k=") && location.reload());
 render(CODE_RE.test(path) ? <EventPage code={path} moving={moving} /> : <Home />, document.getElementById("app")!);
+document.getElementById("boot")?.remove();

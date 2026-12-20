@@ -1,18 +1,25 @@
+import { useEffect } from "react";
 import { Clock3, Coins, Scale, type LucideIcon } from "lucide-react";
 import type { T } from "../i18n";
+import { launchTile, useToolTaps, warmTools } from "../lib/launch";
+import "../lib/launch.css";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 import { TOOLS, type ToolId } from "./ids";
 import { FinanceCard } from "./FinanceCard";
-import { Split } from "./Split";
+import { loadSplit, Split as SplitCard } from "./Split";
 import { Suibian } from "./Suibian";
 import { Tuan } from "./Tuan";
 import { WhatsOn } from "./WhatsOn";
-import { When, WHEN_ON_TAB } from "./When";
+import { When as WhenCard, WHEN_ON_TAB } from "./When";
 // the tools' styles come with the tab, not with the home page
 import "../styles/tools.css";
 // a tool's page comes in the same file as the tab (one download for both, and none on the home page)
 export { ToolPage } from "./ToolPage";
+
+// The home turntable imports URLs from these two cards. Bind the launcher here to keep it in the tab chunk.
+const When = () => <WhenCard launch={launchTile} />;
+const Split = () => <SplitCard launch={launchTile} />;
 
 /** The tools that open on a page of their own: their cards say what they do in one line. */
 const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T }[] = [
@@ -42,8 +49,10 @@ const ON_A_PAGE: { id: ToolId; icon: LucideIcon; line: T }[] = [
  */
 export function ToolsTab() {
   const { lang } = useStore();
+  useEffect(() => warmTools(loadSplit), []);
+  const taps = useToolTaps();
   return (
-    <div className="tools">
+    <div className="tools" {...taps}>
       {WHEN_ON_TAB && <When />}
       <WhatsOn />
       <Suibian />
@@ -51,7 +60,7 @@ export function ToolsTab() {
       <Split />
       <FinanceCard />
       {ON_A_PAGE.map((t) => (
-        <Tile key={t.id} name={TOOLS[t.id]} lang={lang} icon={t.icon} category="tool" line={t.line[lang]} href={`/tools/${t.id}`} onOpen={() => {}} />
+        <Tile key={t.id} {...launchTile(t.id, TOOLS[t.id], t.icon)} lang={lang} category="tool" line={t.line[lang]} href={`/tools/${t.id}`} />
       ))}
     </div>
   );
