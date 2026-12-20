@@ -1,15 +1,15 @@
-import { CalendarDays, Clock, CreditCard, Crown, FlaskConical, Infinity as Forever, Store, UserRound } from "lucide-react";
+import { CalendarDays, Clock, CreditCard, Crown, FlaskConical, Infinity as Forever, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { TopBar } from "../components/TopBar";
 import { api, ApiError } from "../lib/api";
 import { go as goTo } from "../router";
-import { COUNTED, FREE_USES, LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
+import { AI_LIVE, FREE_AI_A_DAY, LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { ToastProvider, useToast } from "../ui/Toast";
-import { cad, leftText, payWhy, renewText, tierName, TOOL_NAMES, TOOL_USE, untilText } from "./words";
+import { cad, leftText, payWhy, renewText, tierName, untilText } from "./words";
 import "./member.css";
 
 type Plan = "month" | "year" | "life";
@@ -167,18 +167,18 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
         <span className="member-hero-icon" aria-hidden="true">
           <Crown size={26} />
         </span>
-        <h1>{zh ? "开会员，工具不限次" : "Members use the tools without limit"}</h1>
+        <h1>{zh ? "游戏和工具，全部免费" : "Every game and tool is free"}</h1>
         <p>
           {zh
-            ? `${COUNTED.map((t) => TOOL_NAMES[t].zh).join("、")}每个账号各送 ${FREE_USES} 次；会员不限次，还能在跟一单开店。玩什么一直免费。`
-            : `Every account gets ${FREE_USES} free uses of each of ${COUNTED.map((t) => TOOL_NAMES[t].en).join(", ")}. Members use them without limit and can open a shop on 跟一单. What's On stays free.`}
+            ? `不限次数。会员是给想多用 AI 的人：AI 功能上线以后，每个账号每天送 ${FREE_AI_A_DAY} 次，会员不限次。`
+            : `Without limit. Membership is for people who want more AI: once AI features are out, every account gets ${FREE_AI_A_DAY} a day, and members use them without limit.`}
         </p>
       </header>
 
       <section className="member-you" aria-live="polite">
         {status === "loading" ? null : !me ? (
           <>
-            <p>{zh ? "登录以后，能看到自己还剩几次。" : "Sign in to see the free uses you have left."}</p>
+            <p>{AI_LIVE ? (zh ? "登录以后，能看到今天还剩几次。" : "Sign in to see the free uses you have left today.") : zh ? "登录以后就能开会员。" : "Sign in to become a member."}</p>
             <Button tone="quiet" size="sm" icon={UserRound} onClick={() => openSignIn()}>
               {zh ? "登录 / 注册" : "Sign in or sign up"}
             </Button>
@@ -196,13 +196,25 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
         ) : me.master ? (
           <>
             <p>
-              <strong>{zh ? "站长账号：工具不限次" : "The owner's account: tools without limit"}</strong>
+              <strong>{zh ? "站长账号：全部不限次" : "The owner's account: everything without limit"}</strong>
             </p>
             {manage}
           </>
         ) : (
           <>
-            <p>{sub?.status === "past_due" ? renewText(sub, lang) : standing ? leftText(standing.left, lang) : zh ? "正在看你还剩几次" : "Checking your free uses"}</p>
+            <p>
+              {sub?.status === "past_due"
+                ? renewText(sub, lang)
+                : !AI_LIVE
+                  ? zh
+                    ? "你用的是免费版：游戏和工具都不限次。"
+                    : "You're on the free plan: every game and tool without limit."
+                  : standing
+                    ? leftText(standing.left, lang)
+                    : zh
+                      ? "正在看你还剩几次"
+                      : "Checking your free uses"}
+            </p>
             {manage}
           </>
         )}
@@ -271,21 +283,17 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
       )}
 
       <section className="member-more">
-        <h2>{zh ? `免费的 ${FREE_USES} 次怎么算` : `How the ${FREE_USES} free uses count`}</h2>
+        <h2>{zh ? "免费的和会员的" : "Free, and for members"}</h2>
         <ul>
-          {COUNTED.map((t) => (
-            <li key={t}>
-              <strong>{zh ? TOOL_NAMES[t].zh : TOOL_NAMES[t].en}</strong>
-              {zh ? `：${TOOL_USE[t].zh}算一次` : `: ${TOOL_USE[t].en} is one use`}
-            </li>
-          ))}
+          <li>{zh ? "全部游戏和工具：免费，不限次。" : "Every game and tool: free, without limit."}</li>
+          <li>
+            {zh
+              ? `AI 功能（AI 主持人、战报卡，还在做）：每个账号每天送 ${FREE_AI_A_DAY} 次，会员不限次（正常使用）。`
+              : `AI features (an AI host and recap cards, on the way): ${FREE_AI_A_DAY} a day for every account; members without limit (fair use).`}
+          </li>
+          <li>{zh ? "跟一单开店：免费，不要会员（开店还是要站长审核）。" : "A shop on 跟一单: free, no membership needed (the owner still approves each shop)."}</li>
+          <li>{zh ? "会员的名字旁边有一个小皇冠。" : "Members get a little crown by their name."}</li>
         </ul>
-        <p>{zh ? "被拉进桌子、账本里的人不算次数，也不用登录。用完不再送。" : "People who join a table or a ledger are never counted and don't need to sign in. Used-up free uses don't come back."}</p>
-
-        <h2>
-          <Store size={18} aria-hidden="true" /> {zh ? "跟一单开店" : "A shop on 跟一单"}
-        </h2>
-        <p>{zh ? "在跟一单开店要会员，开店还是要站长审核。会员到期，店先暂停接单，续了就恢复，订单和资料都留着。" : "Opening a shop on 跟一单 needs a membership, and the owner still approves each shop. If a membership ends, the shop pauses new orders; renew and it opens again, with its orders and details kept."}</p>
 
         <h2>{zh ? "规则" : "The rules"}</h2>
         <ul>

@@ -1664,16 +1664,16 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     return true;
   }
 
-  /* ================= the Member door (member.ts): the tools ask before a counted step ================= */
+  /* ================= the Member door (member.ts): an AI feature asks before it runs ================= */
 
-  /** one use of a counted tool by an account: allowed and counted, or not (an unknown tool or account, a banned one: not) */
+  /** one use of a counted feature by an account: allowed and counted, or not (an unknown feature or account, a banned one: not) */
   async memberUse(uid: string, tool: string): Promise<UseResult> {
     const u = this.userById(uid);
     if (!u || u.banned || !isCounted(tool)) return { ok: false, member: false, left: null };
     return useTool(this.sql, u.id, tool, Date.now(), this.isMaster(u));
   }
 
-  /** an account's membership and free uses left; null for an unknown account */
+  /** an account's membership and free uses left today; null for an unknown account */
   async memberStatus(uid: string): Promise<Standing | null> {
     const u = this.userById(uid);
     return u ? standingOf(this.sql, u.id, Date.now(), this.isMaster(u)) : null;
