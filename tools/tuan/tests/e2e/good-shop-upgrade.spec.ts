@@ -232,6 +232,31 @@ test.describe("13 · the shop's first screen", () => {
       await expect(page.locator(".good-name")).toHaveText(["Maple"]);
     });
 
+    test(`${lang} · 320, long product names stay in two columns without horizontal scrolling`, async ({ page, request }) => {
+      const name = zh ? "云朵柠檬饼".repeat(12) : "CloudBiscuit".repeat(5);
+      const { slug } = await shopOnly(request);
+      await store(request, slug, { items: [{ ...box, name }, box] });
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.addInitScript(value => localStorage.setItem("tuan.lang", value), lang);
+      await page.goto(`/tuan/s/${slug}`);
+      const cells = page.locator(".goods .good-cell");
+      await expect(cells).toHaveCount(2);
+      await expect(cells.first().locator(".good-name")).toHaveText(name);
+      await page.evaluate(() => document.fonts.ready);
+      await fits(page, `320 ${lang} long product name`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      const [first, next] = await cells.evaluateAll(tiles => tiles.map(tile => {
+        const { top, left, right, width } = tile.getBoundingClientRect();
+        const { position, minWidth } = getComputedStyle(tile);
+        return { top, left, right, width, position, minWidth };
+      }));
+      expect(first.top).toBe(next.top);
+      expect(first.right).toBeLessThanOrEqual(next.left);
+      expect(first.width).toBeCloseTo(next.width, 0);
+      expect(next.right).toBeLessThanOrEqual(320);
+      for (const cell of [first, next]) expect(cell).toMatchObject({ position: "relative", minWidth: "0px" });
+    });
+
     test(`${lang} · 320, wrapped name, no photo, weighed good`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
       await page.addInitScript(value => localStorage.setItem("tuan.lang", value), lang);
