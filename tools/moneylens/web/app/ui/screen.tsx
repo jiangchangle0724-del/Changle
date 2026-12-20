@@ -4,6 +4,20 @@ import type { FunctionComponent } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { t, type Key } from "../i18n";
 import { Head, Title } from "./common";
+import { navigation, observeAmounts } from "./motion";
+
+// An open vault owns its in-memory presentation state. A new vault, a sign-out
+// or a remount discards the gesture listeners and any snapshots of the old one.
+export function useNavigation(vault: string | null, depth: number, overview: () => void) {
+  const [motion] = useState(navigation);
+  useLayoutEffect(() => {
+    if (!vault) return;
+    const stop = motion.listen(depth, overview);
+    const amounts = observeAmounts(document.getElementById("app")!);
+    return () => { stop(); amounts(); };
+  }, [vault]);
+  return motion;
+}
 
 // A failed module URL can stay failed in the browser's module map. Retry the
 // same build's file under a fresh URL, never a script from another build.
