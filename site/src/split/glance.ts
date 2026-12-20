@@ -26,7 +26,7 @@ export function rowPart(e: Entry, l: Ledger, me: string | undefined): RowPart | 
     if (!soundTransfer(e, roster)) return null;
     if (e.from === me) return { word: "rowSent", amount: e.amount };
     if (e.to === me) return { word: "rowGot", amount: e.amount };
-    return { word: "rowNone", amount: 0 };
+    return null; // between two others: the row says who and how much, and that's all
   }
   if (problem(e, roster)) return null;
   // As in balances(): use the recorded conversion and the receipt's actual portions, odd cents included.

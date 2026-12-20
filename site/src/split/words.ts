@@ -68,7 +68,7 @@ export const W = {
   rowLent: { zh: "借出 {amount}", en: "you lent {amount}" },
   rowBorrowed: { zh: "借入 {amount}", en: "you borrowed {amount}" },
   rowOwn: { zh: "自己的", en: "just you" },
-  rowNone: { zh: "没你的事", en: "not you" },
+  rowNone: { zh: "没算你", en: "not involved" },
   rowSent: { zh: "你转出", en: "you sent" },
   rowGot: { zh: "你收到", en: "you got" },
   rowTransfer: { zh: "{from} 转给 {to}", en: "{from} to {to}" },

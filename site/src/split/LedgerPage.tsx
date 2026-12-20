@@ -547,10 +547,13 @@ function Balance({ net, from, currency, lang }: { net: number; from: number | nu
   return (
     <>
       <p aria-hidden="true" className={shown ? "split-standing-words" : "split-standing-lead"}>{words}</p>
-      <p aria-hidden="true" className={`split-figure ${widest.length > 15 ? "is-wide" : sizeClass(widest)} ${tone}`}>
-        {current}
-      </p>
-      <span className="ui-visually-hidden" role="status" aria-atomic="true">{balanceLabel(net, lang).words} {amount}</span>
+      {/* square, there's no number to show: 你两清了 says it all (a count down to zero ends there) */}
+      {shown !== 0 && (
+        <p aria-hidden="true" className={`split-figure ${widest.length > 15 ? "is-wide" : sizeClass(widest)} ${tone}`}>
+          {current}
+        </p>
+      )}
+      <span className="ui-visually-hidden" role="status" aria-atomic="true">{net ? `${balanceLabel(net, lang).words} ${amount}` : balanceLabel(net, lang).words}</span>
     </>
   );
 }

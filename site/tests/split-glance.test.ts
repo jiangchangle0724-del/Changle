@@ -21,7 +21,7 @@ assert.deepEqual(rowPart({ ...meal, refund: true }, ledger, "a"), { word: "rowBo
 assert.deepEqual(rowPart({ ...meal, payers: { a: 701, b: 300 } }, ledger, "b"), { word: "rowBorrowed", amount: 201 });
 assert.deepEqual(rowPart(payment, ledger, "b"), { word: "rowSent", amount: 501 });
 assert.deepEqual(rowPart(payment, ledger, "a"), { word: "rowGot", amount: 501 });
-assert.deepEqual(rowPart(payment, ledger, "c"), { word: "rowNone", amount: 0 });
+assert.equal(rowPart(payment, ledger, "c"), null); // a payment between two others says nothing more
 for (const e of [meal, payment]) {
   assert.equal(rowPart(e, ledger, undefined), null);
   assert.equal(rowPart(e, ledger, "visitor"), null);
