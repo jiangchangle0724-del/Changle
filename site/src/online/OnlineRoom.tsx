@@ -1,5 +1,5 @@
 import { MotionConfig } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { TopBar } from "../components/TopBar";
 import { TablePenalty, useStore } from "../store";
 import { isCode, lastRoom, newCode, readIntent, savedName, setIntent } from "./config";
@@ -11,6 +11,7 @@ import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
 import { ScreenGuard } from "../components/ScreenGuard";
 import { siteNotice } from "../lib/api";
+import { takeJoinVia, track } from "../lib/track";
 import { navigate } from "../router";
 
 type Session = { name: string; create: boolean; n: number };
@@ -20,6 +21,8 @@ type Session = { name: string; create: boolean; n: number };
  * (it opened the table, or it was here a moment ago) or sees the place card first.
  */
 export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void }) {
+  const via = useRef<ReturnType<typeof takeJoinVia> | null>(null);
+  useEffect(() => { via.current ??= takeJoinVia(); }, []);
   const { ui } = useStore();
   const [session, setSession] = useState<Session | null>(() => {
     const intent = readIntent(code);
@@ -44,6 +47,7 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
       <Stage
         create={session.create}
         name={session.name}
+        onSeat={() => { if (via.current) track("join", via.current, "net"); via.current = null; }}
         onExit={onExit}
         onRejoin={() => setSession((s) => (s ? { ...s, create: false, n: s.n + 1 } : s))}
         onForget={() => setSession(null)}
@@ -52,10 +56,11 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
   );
 }
 
-function Stage({ create, name, onExit, onRejoin, onForget }: { create: boolean; name: string; onExit: () => void; onRejoin: () => void; onForget: () => void }) {
+function Stage({ create, name, onSeat, onExit, onRejoin, onForget }: { onSeat: () => void; create: boolean; name: string; onExit: () => void; onRejoin: () => void; onForget: () => void }) {
   const { room, stopped, status, code, leave } = useRoom();
   const { ui } = useStore();
   useTableSounds();
+  useEffect(() => { if (room) onSeat(); }, [!!room, onSeat]);
 
   // a fresh code that turned out to be taken: quietly try another
   useEffect(() => {
