@@ -11,6 +11,7 @@ import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import { ownNames, shownName } from "../../../src/app/names";
+import { MerchantName } from "./MerchantName";
 import { lineMerchant } from "../../../src/app/overview";
 import { fold } from "../../../src/core/text";
 import { repeatsName, tidyName } from "../../../src/core/tidyname";
@@ -253,7 +254,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       </section>}
       {only && <section class="panel ledger-only" aria-labelledby="ledger-only">
         <div class="info-head">
-          <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? <><span>{shownName(only.merchant, getLang(), own)}</span>{only.month && <span class="ledger-only-month">{monthText(only.month)}</span>}</> : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
+          <h2 class="sub ledger-only-head" id="ledger-only">{"merchant" in only ? <><span><MerchantName name={only.merchant} own={own} /></span>{only.month && <span class="ledger-only-month">{monthText(only.month)}</span>}</> : <><span class="chart-category"><Swatch category={only.category} />{categoryText(only.category)}</span><span class="ledger-only-month">{monthText(only.month)}</span></>}</h2>
           <Info topic="transactions" title={t("ledgerTitle")}>{t("ledgerShareHint")}</Info>
         </div>
         <p class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</p>
@@ -687,7 +688,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
         {/* (its category's sign, beside what it is; the amount at the end of the first line, money in in green) */}
         {txn.splits?.length ? <Sign d={SIGN.split} class="line-key" /> : <Swatch category={current} class="line-key" />}
         <span class="list-main">
-          <span>{name}</span>
+          <span>{classified.merchant !== undefined ? <MerchantName name={classified.merchant} own={own} /> : name}</span>
         </span>
         {(classified.merchant !== undefined || name !== txn.description) && (open || !repeatsName(txn.description, name)) && (
           <span class="list-sub line-words">{txn.description}</span>

@@ -8,7 +8,7 @@ import { overviewData, paceOf, type Flow, type Share } from "../../../src/app/ov
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { LedgerPick } from "./ledger-shared";
 import { findRecurring } from "../../../src/core/recurring";
-import { shownName } from "../../../src/app/names";
+import { MerchantName } from "./MerchantName";
 import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
@@ -241,7 +241,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
       {coming.length > 0 && <section class="panel dashboard-coming" aria-labelledby="dash-coming" inert={fanned}>
         <h2 class="sub" id="dash-coming">{t("dashComing")}</h2>
         <ul class="list">{coming.map((r) => {
-          const words = <span class="overview-share-words merchant-words"><span>{shownName(r.merchant, getLang(), own)}</span><span>{r.varies ? t("overviewAbout", { amount: amountText(r.typical, r.currency) }) : amountText(r.typical, r.currency)} · {dayText(r.next, today)}</span></span>;
+          const words = <span class="overview-share-words merchant-words"><span><MerchantName name={r.merchant} own={own} /></span><span>{r.varies ? t("overviewAbout", { amount: amountText(r.typical, r.currency) }) : amountText(r.typical, r.currency)} · {dayText(r.next, today)}</span></span>;
           return <li class="overview-share" key={`${r.currency}-${r.merchant}-${r.next}`}>
             {spent ? <button type="button" class="share-pick income-pick" aria-describedby="dash-coming-open" onClick={() => spent({ merchant: r.merchant, currency: r.currency })}>
               <span class="income-words">{words}</span>

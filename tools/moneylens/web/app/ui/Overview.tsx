@@ -1,7 +1,7 @@
 // A read-only view. Vault lifetime and sync follow Ledger; no figures or merchant words leave the device.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
-import { shownName } from "../../../src/app/names";
+import { MerchantName } from "./MerchantName";
 import { overviewOf, type CurrencyView, type Share } from "../../../src/app/overview";
 import { listed, type LinePick } from "../../../src/app/transactions";
 import { receivedFrom, spentOn } from "../../../src/core/analytics";
@@ -130,7 +130,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
         {c.merchants.length > 0 && <section class="panel overview-merchants" aria-labelledby={`merchants-${c.currency}`}>
           <h2 class="sub" id={`merchants-${c.currency}`}>{t("overviewMerchants")}</h2>
           <ul class="list">{c.merchants.map((m) => {
-            const words = <span class="overview-share-words merchant-words"><span>{shownName(m.merchant, getLang(), own)}</span><span>{amountText(m.amount, c.currency)} · {m.lines === 1 ? t("savedOneLine") : t("savedLines", { n: m.lines })}</span></span>;
+            const words = <span class="overview-share-words merchant-words"><span><MerchantName name={m.merchant} own={own} /></span><span>{amountText(m.amount, c.currency)} · {m.lines === 1 ? t("savedOneLine") : t("savedLines", { n: m.lines })}</span></span>;
             return <li class="overview-share" key={m.merchant}>
               {spent ? <button type="button" class="share-pick income-pick" aria-describedby={`merchants-open-${c.currency}`} onClick={() => (pin(), spent({ merchant: m.merchant, currency: c.currency, month: view.month! }))}>
                 <span class="income-words">{words}</span>
@@ -154,7 +154,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           {/* (a charge on two lines: its name and what it takes; under them how often and when next, and what a year of it comes to) */}
           {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => {
             const words = <>
-              <span class="recurring-line"><span class="list-main">{shownName(r.merchant, getLang(), own)}</span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
+              <span class="recurring-line"><span class="list-main"><MerchantName name={r.merchant} own={own} /></span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
               <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t("overviewNext", { day: dayText(r.next, today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
             </>;
             return <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
