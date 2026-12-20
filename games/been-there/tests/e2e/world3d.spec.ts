@@ -951,19 +951,61 @@ test("夜里棋盘亮灯：白天四十盏路灯都不亮；房间的灯亮起�
   const day = await room();
   expect(day.now!.lamp).toBe(0);
   expect(day.now!.lamps).toBe(0);
-  const spot = day.now!.beside.find(([x, y]) => x > 0.06 && x < 0.94 && y > 0.06 && y < 0.94);
-  expect(spot, "one of the three lamps is in the picture").toBeTruthy();
-  await p.page.evaluate((s) => ((window as unknown as { __w3dLook: number[][] }).__w3dLook = [s]), spot!);
-  await expect.poll(async () => (await room()).seen?.length ?? 0, { timeout: 10_000 }).toBe(1);
-  const before = (await room()).seen![0];
+  const inside = ([x, y]: number[]) => x > 0.06 && x < 0.94 && y > 0.06 && y < 0.94;
+  // (the board's place on the screen settles for a moment after the game comes up, as the action
+  // window rises: the lamp is chosen once it has)
+  await expect(p.page.locator(".stage .board-pan.moving")).toHaveCount(0, { timeout: 15_000 });
+  let was = "";
+  await expect
+    .poll(
+      async () => {
+        const at = JSON.stringify((await room()).now!.beside);
+        const still = at === was;
+        was = at;
+        return still;
+      },
+      { timeout: 20_000, intervals: [400] },
+    )
+    .toBe(true);
+  const which = (await room()).now!.beside.findIndex(inside);
+  expect(which, "one of the three lamps is in the picture").toBeGreaterThanOrEqual(0);
+  /** What is drawn beside that lamp now. Where that is on the screen is found again every time, and the
+   * colour taken from a frame drawn with the look on that very spot: read at a place on the screen
+   * fixed once, a picture that had moved a few pixels since (this failed so once on CI) gave the colour
+   * of the space next to the lamp, out of its light. */
+  const beside = async (): Promise<number[]> => {
+    let got: number[] | null = null;
+    await expect
+      .poll(
+        async () => {
+          got = await p.page.evaluate((k) => {
+            const w = window as unknown as { __w3dRoom?: Now; __w3dLook?: number[][]; __w3dSeen?: number[][] };
+            const spot = w.__w3dRoom?.beside?.[k];
+            if (!spot) return null;
+            const look = w.__w3dLook?.[0];
+            if (!look || Math.abs(look[0] - spot[0]) > 0.002 || Math.abs(look[1] - spot[1]) > 0.002) {
+              // (not looking there, or it has moved: look there, and wait for a frame drawn since)
+              w.__w3dLook = [spot];
+              w.__w3dSeen = undefined;
+              return null;
+            }
+            return w.__w3dSeen?.[0] ?? null;
+          }, which);
+          return got !== null;
+        },
+        { timeout: 20_000, intervals: [120] },
+      )
+      .toBe(true);
+    return got!;
+  };
+  const before = await beside();
   expect(before[3], "the board is drawn there").toBe(255);
 
   // Night: all forty lit (the wave round the ring takes two seconds), and that spot brighter and warmer.
   await at(0.7);
   await expect.poll(async () => (await room()).now?.lamps ?? 0, { timeout: 20_000 }).toBe(40);
-  const night = await room();
-  expect(night.now!.lamp).toBe(1);
-  const after = night.seen![0];
+  expect((await room()).now!.lamp).toBe(1);
+  const after = await beside();
   expect(light(after), `lit: ${after} against ${before} by day`).toBeGreaterThan(light(before) + 24);
   expect(warmth(after)).toBeGreaterThan(warmth(before) + 8);
 
@@ -972,7 +1014,7 @@ test("夜里棋盘亮灯：白天四十盏路灯都不亮；房间的灯亮起�
   await expect.poll(async () => (await room()).now?.lamps ?? 40, { timeout: 20_000 }).toBe(0);
   // (and back at the afternoon this started in, that spot is as it was: the morning's sun lies elsewhere)
   await at(0.1);
-  await expect.poll(async () => Math.abs(light((await room()).seen![0]) - light(before)), { timeout: 10_000 }).toBeLessThan(12);
+  await expect.poll(async () => Math.abs(light(await beside()) - light(before)), { timeout: 15_000 }).toBeLessThan(12);
 });
 
 test("钱在棋盘上过手：走到别队的城市付租金，金币从自己的旅行者一枚接一枚飞到对方的旅行者身上，落完就没了", async ({ browser }) => {
