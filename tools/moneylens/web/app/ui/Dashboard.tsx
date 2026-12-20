@@ -19,6 +19,7 @@ import { screen } from "./screen";
 import { reminderOf } from "../../../src/app/exports";
 import { unsorted } from "../../../src/app/unsorted";
 import { reviewDue } from "../../../src/app/reviewDue";
+import { statementsDue } from "../../../src/app/statements";
 import { Bars, Spend, monthName } from "./charts";
 import { accountMonth, PullSync, Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
 import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent, useSpendBars } from "./meters";
@@ -221,6 +222,31 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     const own = txns(store, a.id);
     return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: own.length, last, card: accountMonth(store, own, a.currency, first, today, shares) };
   });
+  // (Steve, 2026-12-20: which statements are ready to import, and when the next will be; src/app/statements.ts)
+  const statements = store && lines.length > 0 ? statementsDue(store, today) : [];
+  const statementsReady = statements.some((s) => s.missing.length > 0 || s.behind);
+  const days = (list: Day[]) => list.map((d) => dayText(d, today)).join(getLang() === "zh" ? "、" : ", ");
+  const statementCard = statements.length > 0 && <section class="panel dashboard-statements" aria-labelledby="dash-statements" inert={fanned}>
+    <div class="info-head">
+      <h2 class="sub" id="dash-statements">{t("dashStatements")}</h2>
+      <Info topic="statements" title={t("dashStatements")}>{t("dashStatementsHint")}</Info>
+    </div>
+    <ul class="list">{statements.map((s) => {
+      const said = s.behind ? t("dashStatementBehind", { date: dayText(s.last, today) })
+        : s.missing.length === 1 ? t("dashStatementReady", { dates: days(s.missing) })
+        : s.missing.length > 3 ? t("dashStatementsMany", { n: s.missing.length, date: dayText(s.missing[0]!, today) })
+        : s.missing.length > 1 ? t("dashStatementsReady", { n: s.missing.length, dates: days(s.missing) })
+        : t("dashStatementNext", { date: dayText(s.next!.end, today), ready: dayText(s.next!.ready, today) });
+      const words = <span class="overview-share-words"><span>{held.find((a) => a.id === s.account)?.name}</span><span>{said}</span></span>;
+      return <li class="overview-share" key={s.account}>
+        {s.missing.length > 0 || s.behind ? <button type="button" class="share-pick income-pick" aria-describedby="dash-statements-open" onClick={importing}>
+          <span class="income-words">{words}</span>
+          <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>
+        </button> : words}
+      </li>;
+    })}</ul>
+    {statementsReady && <span class="sr-only" id="dash-statements-open">{t("dashStatementsOpen")}</span>}
+  </section>;
   const root = useRef<HTMLDivElement>(null);
   useSpendBars(root);
   const [, redraw] = useState(0);
@@ -236,6 +262,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
     </div>}
     <div class="dash-main">
       {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} />}
+      {statementsReady && statementCard}
       {store && spent && <AskEntry store={store} vault={vault} spent={spent} inert={fanned} />}
       {store && <WorthCard store={store} today={today} open={worth} inert={fanned} />}
       {coming.length > 0 && <section class="panel dashboard-coming" aria-labelledby="dash-coming" inert={fanned}>
@@ -251,6 +278,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
         })}</ul>
         {spent && <span class="sr-only" id="dash-coming-open">{t("recurringOpenHint")}</span>}
       </section>}
+      {!statementsReady && statementCard}
       {due && review && <WayIn sign={MARK.month} said={t("reviewPrompt", { month: monthName(due) })} why={t("reviewPromptWhy")} go={() => review(due)} inert={fanned} />}
       {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} inert={fanned} />}
       {currencies.map((currency) => <section class="panel dashboard-spend" key={currency} aria-labelledby={`spend-${currency}`} inert={fanned}>
