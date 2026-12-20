@@ -2,7 +2,7 @@
 // good's page, GoodPage.tsx): its picture, its name and price, and its shop on home; the tile opens
 // the good's own page. A good with
 // options is one tile (tilesOf): its lowest price, "起" where they differ. On the shop's page it also
-// goes into the cart from its picture's corner: a paper button, then a pill of ink
+// goes into the cart from the button below the price, which becomes a stepper
 // with − and + (goods sold by weight, and goods with options: the + opens their details, where the
 // weight or the option is chosen).
 import type { ShopGood } from "../../api";

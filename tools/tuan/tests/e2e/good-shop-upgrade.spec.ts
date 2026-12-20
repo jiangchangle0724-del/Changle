@@ -210,6 +210,8 @@ test.describe("13 · the shop's first screen", () => {
       await expect(add).toHaveText(zh ? "加一盒" : "Add one box");
       await expect(add).toHaveAccessibleName(new RegExp(box.name));
       await fits(page, "shop before adding");
+      // The product link and the add button need distinct hit targets, including in WebKit.
+      await first.locator("a.good").click({ trial: true, timeout: 3000 });
       await add.click();
       await expect(first.locator(".step-n")).toHaveText("1");
       expect(await page.evaluate(() => scrollY)).toBe(0);

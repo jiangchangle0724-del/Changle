@@ -321,7 +321,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   const shelves = query ? [{ key: "found", name: "", tiles }] : shelvesOf(tiles);
 
   const parts: Record<Part, () => JSX.Element | null> = {
-    // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart from its corner
+    // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart below the price
     goods: store?.goods.length
       ? () => (
           <section class="shop-part" key="goods">

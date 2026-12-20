@@ -4425,7 +4425,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   object-fit: cover;
 }
 .shop-page .cover {
-  height: calc(var(--safe-top) + var(--bar-h) + var(--space-12) * 2);
+  height: calc(var(--safe-top) + var(--bar-h) + var(--space-8) * 2);
 }
 .shop-head {
   position: relative;
@@ -4973,37 +4973,24 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* on the shop's page, into the cart from the picture's corner, as on the goods' page: a paper circle,
-   then a pill of ink along the picture's foot, opening out from where the circle was */
 .goods-also > li:nth-child(2) { --at: 1; }
 .goods-also > li:nth-child(3) { --at: 2; }
 .goods-also > li:nth-child(4) { --at: 3; }
 .goods-also > li:nth-child(5) { --at: 4; }
 .goods-also > li:nth-child(6) { --at: 5; }
 .goods-also > li:nth-child(n+7) { --at: 6; }
-.good-cell {
-  position: relative;
-}
+/* Keep the whole picture and name tappable, even when the translated add button is wide. */
 .good-buy {
-  position: absolute;
-  inset: 0 0 auto;
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  aspect-ratio: 1;
-  padding: var(--space-2);
-  pointer-events: none;
-}
-.good-buy > * {
-  pointer-events: auto;
+  margin-block: var(--space-1);
 }
 .good-buy .add {
+  width: 100%;
   min-width: var(--tap);
   height: var(--tap);
-  padding: 0;
-  background: var(--color-paper);
-  box-shadow: var(--shadow-float);
-  color: var(--night);
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 .good-buy .add-has {
   padding: 0 var(--space-3);
@@ -5019,16 +5006,13 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 .good-buy .step,
 .good-buy .step-more {
-  width: var(--tap-crowded);
-  height: var(--tap-crowded);
+  width: var(--tap);
+  height: var(--tap);
   background: none;
   color: var(--on-press);
 }
 .good-buy .step-more:disabled {
   color: color-mix(in oklab, var(--on-press) 40%, transparent);
-}
-.good-buy button.add {
-  padding-inline: var(--space-3);
 }
 .good-buy .stepper-new {
   animation: fade var(--dur-enter) var(--ease-out);
