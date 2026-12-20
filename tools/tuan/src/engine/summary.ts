@@ -69,6 +69,15 @@ export function grossOf(order: OrderAmount): number {
 /** What an order comes to: that, less what its shop gave back for a problem with it (退款入账, src/engine/issue.ts). */
 export const dueOf = (order: OrderAmount & { refunded?: number }): number => Math.max(0, grossOf(order) - (order.refunded ?? 0));
 
+/** Compare the original checkout estimate with the current scale entries, even on a re-weigh. */
+export function weighPreview(order: Pick<Order, "goods" | "fee" | "off" | "refunded" | "lines">, weights: readonly Pick<OrderLine, "itemId" | "actual">[]) {
+  const checkout = dueOf({ goods: order.goods, fee: order.fee, off: order.off, final: null });
+  const readings = new Map(weights.map(({ itemId, actual }) => [itemId, actual]));
+  const lines = order.lines.map(line => readings.has(line.itemId) ? { ...line, actual: readings.get(line.itemId) ?? null } : line);
+  const due = dueOf({ ...order, lines, final: null });
+  return { checkout, due, delta: due - checkout, estimate: lines.some(line => weighed(line.unit) && line.actual === null) };
+}
+
 /** Lines added up item by item, listed in the group buy's own order (anything no longer listed comes last, as ordered). */
 function totals(lines: readonly { line: OrderLine }[], book: OfferBook): ItemTotal[] {
   const byItem = new Map<string, ItemTotal & { waiting: boolean }>();

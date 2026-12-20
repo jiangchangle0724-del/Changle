@@ -4,7 +4,7 @@ import { GAME_BY_ID, GAMES, isNewGame, SOON, type GameId, type GameMeta, type So
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { LIGHTS, reduced, setLight } from "../lib/motion";
-import { haptic, sfx } from "../lib/sfx";
+import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { nyeNow } from "../router";
 import { usePenaltyText, useStore } from "../store";
 import { Pill } from "../ui/Pill";

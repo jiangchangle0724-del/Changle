@@ -2767,6 +2767,51 @@ try {
     await demo.getByText(/每年 ·/).waitFor();
     await banner();
     await screen(demo, "demo-overview");
+    // C64: both halves share one scale, and each small band still has a full-size target at 390px.
+    const chart = demo.locator(".overview-money-flow");
+    for (const en of [false, true]) {
+      if (en) await demo.getByRole("button", { name: "English", exact: true }).click();
+      await chart.getByRole("heading", { name: en ? "Where the money went" : "钱的流向" }).waitFor();
+      const svg = chart.locator(".flow-svg");
+      assert.match((await svg.locator(":scope > title").textContent())!, /CAD/);
+      const numbers = chart.locator("summary");
+      assert.equal(await numbers.innerText(), en ? "See the numbers" : "看数字");
+      assert.equal(await chart.locator(".flow-label").count(), await svg.locator(".flow-band").count());
+      await demo.evaluate("Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))");
+      const rects = await chart.locator(".flow-label, summary").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().toJSON()));
+      for (const [i, a] of rects.entries()) {
+        assert.ok(a.width >= 48 && a.height >= 48 && a.left >= 0 && a.right <= 390, `flow target ${i} at 390px: ${JSON.stringify(a)}`);
+        for (const b of rects.slice(i + 1)) assert.ok(a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left, "flow labels overlap");
+      }
+      await numbers.click();
+      assert.deepEqual(await chart.locator("tbody tr:last-child td").allInnerTexts(), ["$4,902.35", "$4,902.35"]);
+      await screen(demo, en ? "flow-en" : "flow-zh");
+      await numbers.click();
+      // November's largest spending band opens the rent. Back keeps November in both languages.
+      await svg.locator(".flow-out path").first().click();
+      await title(demo, en ? "Transactions" : "流水").waitFor();
+      await demoOnly.getByRole("heading").getByText(en ? "Housing" : "住房", { exact: true }).waitFor();
+      assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$1,750.00");
+      assert.equal(await demo.locator(".line-head").count(), 1);
+      await demo.goBack();
+      await title(demo, en ? "Overview" : "看板").waitFor();
+      await svg.waitFor();
+      assert.equal(await demo.locator("#overview-month").inputValue(), "2026-11");
+      await chart.locator(".flow-label").filter({ hasText: en ? "Kept" : "存下" }).click();
+      await chart.locator(".flow-lines h3").waitFor();
+      assert.deepEqual(await chart.locator(".flow-open strong").allInnerTexts(), ["$4,900.00", "$2.35"]);
+      assert.equal(await chart.locator(".flow-line").count(), 3);
+      await chart.locator(".flow-label").filter({ hasText: en ? "Other" : "其他" }).click();
+      await chart.getByRole("heading", { name: en ? "Other" : "其他", exact: true }).waitFor();
+      assert.deepEqual(await chart.locator(".flow-open strong").allInnerTexts(), ["$18.50", "$12.75"]);
+      await chart.locator(".flow-open").first().click();
+      await demoOnly.getByRole("heading").getByText(en ? "Eating out" : "外食", { exact: true }).waitFor();
+      assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$18.50");
+      await demo.goBack();
+      await svg.waitFor();
+    }
+    await demo.getByRole("button", { name: "中文", exact: true }).click();
+
     // (and a merchant that charges again and again, every month of it; Back returns to the overview's month)
     await demo.locator(".recurring-pick").first().click();
     await title(demo, "流水").waitFor();
