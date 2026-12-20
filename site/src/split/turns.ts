@@ -107,6 +107,9 @@ export function turn(way: Way, change: () => void, later = false) {
       over();
     };
     t.finished.then(ended, ended);
+    // (a turn the browser gives up on, say the page hidden halfway, says so on ready: nobody waits on
+    // it, so it is caught here instead of showing as an error, 2026-12-20)
+    t.ready.catch(() => {});
   } catch {
     over();
     change();
