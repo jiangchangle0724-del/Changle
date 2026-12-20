@@ -2,6 +2,7 @@
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
 import type { ComponentChildren } from "preact";
 import { kept } from "../kept";
+import { pushStep } from "../step";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import type { PayWay } from "../../engine/pay";
@@ -435,7 +436,7 @@ const sheets: Open[] = [];
 let spare = 0;
 let stepsBack = 0;
 let listening = false;
-const step = () => history.pushState({ ...history.state, sheet: true }, "");
+const step = () => pushStep({ ...history.state, sheet: true });
 function stopListening() {
   if (sheets.length || stepsBack || spare) return;
   window.removeEventListener("popstate", onBack);

@@ -13,6 +13,7 @@ import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
 import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
 import { replaceAddress } from "../nav";
+import { pushStep } from "../step";
 import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
@@ -1343,21 +1344,21 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       // (still on its step: a sheet over it went)
       if (history.state?.wiz || at.current === 1) return;
       if (saving.current) {
-        history.pushState({ ...history.state, wiz: true }, "");
+        pushStep({ ...history.state, wiz: true });
         return;
       }
       const to = (at.current - 1) as Step;
       setStep(to);
       setSaid(null);
       scrollTo(0, 0);
-      if (to > 1) history.pushState({ ...history.state, wiz: true }, "");
+      if (to > 1) pushStep({ ...history.state, wiz: true });
     };
     window.addEventListener("popstate", onBack);
     return () => window.removeEventListener("popstate", onBack);
   }, []);
   /** To a step: its top, and nothing said about another (past the first, the page's history holds one step for the back button). */
   function go(to: Step) {
-    if (at.current === 1 && to > 1 && !history.state?.wiz) history.pushState({ ...history.state, wiz: true }, "");
+    if (at.current === 1 && to > 1 && !history.state?.wiz) pushStep({ ...history.state, wiz: true });
     if (to === 1 && at.current > 1 && history.state?.wiz) {
       leaving.current = true;
       history.back();
