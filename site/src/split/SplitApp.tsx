@@ -8,20 +8,29 @@
  * Starting one needs a changle.ca sign-in, and then the account keeps its ledgers; joining one
  * from an invitation doesn't. It has no card on the Tools tab yet: its address is the only way in.
  */
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { setLight } from "../lib/motion";
+import { back, go, mark } from "../router";
+import { useStore } from "../store";
+import { Button } from "../ui/Button";
 import "../ui/base.css";
 import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
-import { LedgerPage } from "./LedgerPage";
-import { Ledgers } from "./Ledgers";
+import { expensesOf, settlement } from "./core";
+import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
+import { Crew, ExpenseList, ExpenseSearch, LedgerPage, NextPayer, Standing, ViewTabs } from "./LedgerPage";
+import { Ledgers, useStartLedger } from "./Ledgers";
+import { Bar } from "./parts";
+import { SEARCH_FROM } from "./search";
+import { SettleView } from "./SettleView";
 import "./split.css";
 import { heldOf } from "./store";
 import { holdSheets } from "./sheetdrag";
 import { setAccount, startSyncing, syncMine } from "./syncing";
 import { Viewing } from "./ViewLink";
-import { arrive } from "./turns";
+import { arrive, turn } from "./turns";
+import { say } from "./words";
 
 export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   // a tool's light is amber: the room takes it while 两清 is open
@@ -51,8 +60,49 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   return (
     <ToastProvider>
       {/* (a ledger's page starts afresh for each ledger: which view it was on belongs to that ledger) */}
-      <div className="split ui-category-tool">{id ? <OneLedger key={id} id={id} /> : <Ledgers onBack={onBack} />}</div>
+      <div className="split ui-category-tool">
+        {id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : <Ledgers onBack={onBack} />}
+      </div>
     </ToastProvider>
+  );
+}
+
+/** Like a view link, but built locally. Never join, watch, poll or hold this ledger. */
+function SamplePage() {
+  const { lang } = useStore();
+  const { start, sheet } = useStartLedger(lang);
+  const [now] = useState(Date.now);
+  const ledger = useMemo(() => sampleLedger(lang, now), [lang, now]);
+  const plan = useMemo(() => settlement(ledger), [ledger]);
+  const [tab, setTab] = useState<"list" | "settle">("list");
+  const [query, setQuery] = useState("");
+  const graphPage = useRef({});
+  const fromSite = useRef(!!mark()?.inSite && !mark()?.sheet);
+  const toList = () => turn("back", () => (fromSite.current ? back() : go({ kind: "split" }, true)), true);
+
+  return (
+    <div className="split-page split-viewing">
+      <Bar lang={lang} title={ledger.name} onBack={toList} />
+      <div className="split-sample-band">
+        <span>{say(lang, "sampleBand")}</span>
+        <Button size="sm" onClick={start}>{say(lang, "sampleStart")}</Button>
+      </div>
+      <ViewTabs lang={lang} view={tab} onChange={setTab} />
+      {tab === "list" ? (
+        <section className="split-panel" id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
+          <Standing ledger={ledger} me={SAMPLE_ME} lang={lang} rollFrom={null} />
+          <Crew ledger={ledger} lang={lang} />
+          <NextPayer ledger={ledger} me={SAMPLE_ME} lang={lang} />
+          {expensesOf(ledger).length >= SEARCH_FROM && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
+          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} landed={null} onLanded={() => {}} query={query} />
+        </section>
+      ) : (
+        <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
+          <SettleView ledger={ledger} me={SAMPLE_ME} lang={lang} plan={plan} graphPage={graphPage.current} viewing />
+        </section>
+      )}
+      {sheet}
+    </div>
   );
 }
 

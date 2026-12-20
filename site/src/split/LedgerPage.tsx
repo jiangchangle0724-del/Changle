@@ -28,6 +28,7 @@ import { AddExpense } from "./AddExpense";
 import { ClaimSheet } from "./Claim";
 import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger } from "./core";
 import { localDay, money, signedMoney } from "./format";
+import { Checklist, useFirstSteps } from "./FirstTime";
 import { balanceLabel, rowPart } from "./glance";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
@@ -177,6 +178,8 @@ export function LedgerPage({ id }: { id: string }) {
   }, [made, account, id, lang]);
   // who pays whom: worked out again only when the ledger itself has changed
   const plan = useMemo(() => (ledger ? settlement(ledger) : null), [ledger]);
+  const hasExpenses = !!ledger && expensesOf(ledger).length > 0;
+  const steps = useFirstSteps(id, held, hasExpenses, view === "settle");
 
   // ‹ goes to the page before when that was this site's (the list of ledgers); a ledger opened
   // straight from its address goes to the list instead of leaving 两清. Which of the two it was is
@@ -319,9 +322,9 @@ export function LedgerPage({ id }: { id: string }) {
     );
   }
 
-  const hasExpenses = expensesOf(ledger).length > 0;
   // locked by its owner: everything on the page can be read, and nothing on it changes the ledger
   const locked = ledger.locked !== undefined;
+  const invite = () => setInviting("send");
   const line = syncLine({ made: held.made, waiting: held.waiting, locked, mine: !!held.owner }, sync, lang);
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
@@ -344,9 +347,16 @@ export function LedgerPage({ id }: { id: string }) {
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} onSignIn={sync.trouble === "signin" ? () => openSignIn() : undefined} />
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          {/* an empty ledger says so once, in the list's own empty state */}
           {(hasExpenses || transfersOf(ledger).length > 0) && <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} />}
-          <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : () => setInviting("send")} />
+          <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : invite} />
+          {steps.show && !locked && (
+            <Checklist
+              lang={lang}
+              expense={{ done: hasExpenses, act: () => openEntry(null) }}
+              invite={{ done: steps.invited, act: invite }}
+              settle={{ done: steps.settled, act: () => setView("settle") }}
+            />
+          )}
           <NextPayer ledger={ledger} me={me} lang={lang} onAdd={locked ? undefined : (who) => openEntry(null, who)} />
           {(expensesOf(ledger).length >= SEARCH_FROM || query) && (
             <ExpenseSearch value={query} onChange={(text) => { setLanded(null); setQuery(text); }} lang={lang} />
@@ -457,10 +467,11 @@ export function LedgerPage({ id }: { id: string }) {
           toList();
         }}
         inviting={inviting}
-        onInviting={setInviting}
+        onInviting={(how) => how === "send" ? invite() : setInviting(how)}
         people={people}
         onPeople={setPeople}
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
+        onInviteSent={steps.onSent}
       />
     </div>
   );
@@ -737,23 +748,8 @@ export function ExpenseList({
     landedRow.current?.scrollIntoView({ block: "nearest" });
     if (reduced() || !landedRow.current) onLanded();
   }, [landed, onLanded]);
-  if (!kept.size)
-    return (
-      <EmptyState
-        icon={ReceiptText}
-        title={say(lang, "noExpenses")}
-        body={
-          // two things a new ledger wants next, a line each (a locked one wants neither)
-          onOpen && (
-            <>
-              {say(lang, "noExpensesBody")}
-              <br />
-              {say(lang, "inviteHint")}
-            </>
-          )
-        }
-      />
-    );
+  // Editable ledgers have the checklist. Locked ledgers and view links have no actions.
+  if (!kept.size) return onOpen ? null : <EmptyState icon={ReceiptText} title={say(lang, "noExpenses")} />;
   const value = (e: Entry) => {
     const part = rowPart(e, ledger, me);
     const refund = e.kind === "expense" && e.refund;
@@ -851,7 +847,7 @@ export function ExpenseList({
  * changes (the tabs' own line jumps). It's put where the tab is once the page has its size, and
  * slides from then on; with less motion it's simply there.
  */
-function ViewTabs({ lang, view, onChange }: { lang: Lang; view: View; onChange: (v: View) => void }) {
+export function ViewTabs({ lang, view, onChange }: { lang: Lang; view: View; onChange: (v: View) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ink = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {

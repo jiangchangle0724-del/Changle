@@ -3,7 +3,7 @@
  * account's ledgers (the ones on this phone kept here only are among them until they reach the
  * account); signed out, the ones kept on this phone only. Starting one needs a sign-in.
  */
-import { CircleAlert, CloudOff, LogIn, Lock, Plus, ReceiptText, WifiOff } from "lucide-react";
+import { CircleAlert, CloudOff, LogIn, Lock, Plus, WifiOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
@@ -22,6 +22,8 @@ import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
 import { balances, expensesOf, MAX_MEMBERS, spent, transfersOf, type Ledger } from "./core";
 import { change, timings } from "./reveal";
+import { FirstTime } from "./FirstTime";
+import { SAMPLE } from "./sample";
 import { money, signedMoney } from "./format";
 import { balanceLabel, lastChange, ledgerHue } from "./glance";
 import { mine } from "./lines";
@@ -49,23 +51,11 @@ export const tellList = (word: Word) => {
   news = word;
 };
 
-// The list remounts on every trip back from a ledger. Only the first visit gets an entrance.
-let arrived = false;
-
-export function Ledgers({ onBack }: { onBack: () => void }) {
-  const { lang } = useStore();
-  const saved = useSaved();
+/** Both the list and the example start an entirely new ledger through the same sign-in. */
+export function useStartLedger(lang: Lang) {
   const { me: user, status, openSignIn, signInOpen } = useAccount();
   const account = status === "in" && user ? user.id : null;
   const [starting, setStarting] = useState(false);
-  const toast = useToast();
-  // each card says where you stand after what others recorded: the server is asked while the list is up
-  useEffect(() => browse(), []);
-  useEffect(() => {
-    if (!news) return;
-    toast(say(lang, news), { tone: "success" });
-    news = null;
-  }, [toast, lang]);
   // Signed out, the button signs in first, and once that is done the sheet it was pressed for opens.
   // Pressed while the page is still finding out who is signed in, it waits to know. The sign-in
   // closed without signing in, it was never pressed.
@@ -85,6 +75,25 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
     wants.current = status === "loading" ? "wait" : "signin";
     if (status !== "loading") openSignIn();
   };
+  const sheet = <StartLedger open={starting} onClose={() => setStarting(false)} lang={lang} />;
+  return { account, status, start, sheet };
+}
+
+// The list remounts on every trip back from a ledger. Only the first visit gets an entrance.
+let arrived = false;
+
+export function Ledgers({ onBack }: { onBack: () => void }) {
+  const { lang } = useStore();
+  const saved = useSaved();
+  const { account, status, start, sheet } = useStartLedger(lang);
+  const toast = useToast();
+  // each card says where you stand after what others recorded: the server is asked while the list is up
+  useEffect(() => browse(), []);
+  useEffect(() => {
+    if (!news) return;
+    toast(say(lang, news), { tone: "success" });
+    news = null;
+  }, [toast, lang]);
   const shown = saved.ledgers.flatMap((l, i) => (listed(saved.held[i], account) ? [{ ledger: l, held: saved.held[i] }] : []));
   // One clock for all the cards, refreshed on returning to the list after the phone slept.
   const [now, setNow] = useState(Date.now);
@@ -109,6 +118,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
   const mine = useMine();
   const finding = !shown.length && (status === "loading" || (!!account && (mine.account !== account || mine.state === "looking" || mine.state === "idle")));
   const unfound = !!account && !shown.length && mine.account === account && mine.state === "failed";
+  const empty = !finding && !unfound && !shown.length && !invitations.waiting.length;
   const cards = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     if (arrived || finding || unfound) return;
@@ -152,19 +162,25 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
           ))}
         </ul>
       ) : (
-        // (invitations waiting are something to show: the empty state is for a page with nothing)
-        !invitations.waiting.length && <EmptyState icon={ReceiptText} title={say(lang, "noLedgers")} body={say(lang, "noLedgersBody")} />
+        empty && <FirstTime lang={lang} />
       )}
-      <p className="split-fine" role={isKept() ? undefined : "alert"}>
-        {say(lang, isKept() ? "keptOnline" : "notKept")}
-      </p>
-      <div className="split-dock">
+      {(!empty || !isKept()) && (
+        <p className="split-fine" role={isKept() ? undefined : "alert"}>
+          {say(lang, isKept() ? "keptOnline" : "notKept")}
+        </p>
+      )}
+      <div className={empty ? "split-first-actions" : "split-dock"}>
         {/* (while the page is still finding out who is signed in, it says what it will do, and does it once it knows) */}
         <Button size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
           {say(lang, account || status === "loading" ? "start" : "startSignIn")}
         </Button>
+        {empty && (
+          <Button tone="quiet" block onClick={() => turn("next", () => go({ kind: "split", id: SAMPLE }), true)}>
+            {say(lang, "trySample")}
+          </Button>
+        )}
       </div>
-      <StartLedger open={starting} onClose={() => setStarting(false)} lang={lang} />
+      {sheet}
     </div>
   );
 }

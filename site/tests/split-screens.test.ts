@@ -44,6 +44,7 @@ import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
 import { GRAPH, graphOf } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
+import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
 import { DAYS_SHOWN, reviewOf } from "../src/split/review";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
@@ -194,6 +195,28 @@ const five: Ledger = startLedger("L", "惠斯勒周末", "CAD", [
 const roster = five.members.map((x) => x.id);
 /** The moment the drafts here are made at. */
 const NOW = Date.UTC(2026, 10, 13, 19, 0);
+{
+  eq(parse("/split/sample", ""), { kind: "split", id: "sample" }, "the example has its own address");
+  const now = new Date(2026, 2, 9, 0, 0).getTime();
+  const today = localDay(now);
+  for (const lang of ["zh", "en"] as const) {
+    const trip = sampleLedger(lang, now);
+    const expenses = expensesOf(trip);
+    const plan = settlement(trip);
+    eq(trip.name, lang === "zh" ? "惠斯勒周末" : "Whistler weekend", "the example weekend in this language");
+    eq(trip.members.map((m) => m.id), roster, "you and the same four friends");
+    if (lang === "zh") eq(trip.members, five.members, "the example uses the cast of the original weekend");
+    eq([...new Set(expenses.map((e) => e.category))].sort(), ["food", "fun", "groceries", "lodging", "transport"], "the five kinds of spending on the trip");
+    ok(trip.entries.every((e) => e.at <= now), "no entry is dated in the future");
+    eq(byDay(expenses).map(([day]) => day), [today, dayBefore(today), dayBefore(dayBefore(today))], "three local days, even at midnight after a clock change");
+    eq([expenses.length, spent(trip), balances(trip)[SAMPLE_ME]], [7, 118750, 4250], "seven expenses leave you owed the amount on the welcome card");
+    eq(expenses.filter((e) => e.payers).map((e) => e.payers), [{ w: 34000, s: 16000 }], "two people paid for the lodging");
+    eq(expenses.filter((e) => e.paidIn).map((e) => [e.paidIn, e.amount]), [[{ currency: "USD", amount: 2500, rate: "1.4" }, 3500]], "US dollars at the recorded rate");
+    eq([trip.entries.length, plan.steps.filter((s) => s.paid).length, plan.others.length, plan.clear], [8, 1, 0, false], "one real step marked paid, more to explore");
+    eq(sampleLedger(lang, now), trip, "the same trip for the same clock and language");
+    ok(sampleLedger(lang, now).entries !== trip.entries, "another visit gets independent entries");
+  }
+}
 {
   const blank = blankDraft(five, "s", NOW);
   eq([blank.payer, blank.how, blank.among, blank.text, blank.currency, blank.rate], ["s", "equal", roster, "", "CAD", ""], "a new expense starts paid by you, shared equally by everyone, in the ledger's currency");

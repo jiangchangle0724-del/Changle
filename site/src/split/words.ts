@@ -6,15 +6,27 @@
 import type { Category } from "./categories";
 import type { Lang, T } from "../i18n";
 
+// These two names in the example weekend have the same spelling in both languages.
+export const SAMPLE_NAMES = { s: "Steve", j: "Jason" };
+
 export const W = {
   name: { zh: "两清", en: "All Square" },
 
   // the page of ledgers
   noLedgers: { zh: "还没有账本", en: "No ledgers yet" },
-  noLedgersBody: {
-    zh: "一群人出去玩，谁付了什么，记一笔。最后告诉每个人该给谁多少钱。",
-    en: "A group goes out. Note who paid for what, and at the end everyone sees who to pay and how much.",
-  },
+  firstTitle: { zh: "一起出去玩，钱的事交给两清", en: "Out together? Leave the money to us" },
+  firstStep1: { zh: "边玩边记", en: "Note as you go" },
+  firstStep2: { zh: "朋友扫码加入", en: "Friends join by link" },
+  firstStep3: { zh: "最后转一次", en: "Settle in one go" },
+  trySample: { zh: "先看看示例", en: "See an example" },
+  sampleBand: { zh: "这是示例，随便点", en: "An example: tap around" },
+  sampleStart: { zh: "照这样开一个", en: "Start one like it" },
+  sampleWang: { zh: "小王", en: "Wang" },
+  sampleMei: { zh: "阿美", en: "Mei" },
+  sampleLi: { zh: "小李", en: "Li" },
+  sampleGas: { zh: "油费", en: "Gas" },
+  sampleLifts: { zh: "滑雪票", en: "Lift tickets" },
+  sampleCoffee: { zh: "山顶咖啡", en: "Summit coffee" },
   start: { zh: "开一个账本", en: "Start a ledger" },
   // signed out, the same button signs in first: starting a ledger needs a changle.ca account
   startSignIn: { zh: "登录，开一个账本", en: "Sign in to start a ledger" },
@@ -61,8 +73,10 @@ export const W = {
   settle: { zh: "结清", en: "Settle up" },
   views: { zh: "账目和结清", en: "Expenses and settling up" },
   noExpenses: { zh: "还没有账", en: "Nothing here yet" },
-  noExpensesBody: { zh: "点下面的「记一笔」，记下第一笔。", en: "Tap Add expense below to record the first one." },
-  inviteHint: { zh: "想和朋友一起记，点上面的「邀请」。", en: "To record together, tap Invite above." },
+  doFirst: { zh: "记第一笔", en: "Add the first expense" },
+  doInvite: { zh: "叫朋友进来", en: "Bring your friends in" },
+  doSettle: { zh: "最后看结清", en: "See who pays whom" },
+  stepDone: { zh: "已完成", en: "Completed" },
   addExpense: { zh: "记一笔", en: "Add expense" },
   paidByYou: { zh: "你付", en: "You paid" },
   rowLent: { zh: "借出 {amount}", en: "you lent {amount}" },

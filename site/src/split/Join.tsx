@@ -37,6 +37,8 @@ type InviteProps = {
   /** nothing has answered lately (so the new key is waiting for a signal) */
   away?: boolean;
   onRekey?: () => void;
+  /** the invitation really went out (copied, or shared and not cancelled): a new ledger's checklist ticks it */
+  onSent?: () => void;
 };
 
 /**
@@ -45,7 +47,7 @@ type InviteProps = {
  * asked about first (it shuts out everyone who came in by the old one until they have the new),
  * then the sheet waits for the server, and shows the new code and link, ready to send.
  */
-export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, change, changing, away, onRekey }: InviteProps) {
+export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, change, changing, away, onRekey, onSent }: InviteProps) {
   const link = inviteLink(window.location.origin, ledger.id, inviteKey);
   /** the ledger's key when the owner said yes to changing it, on this sheet: once the key is another one, it is done */
   const [was, setWas] = useState<string | null>(null);
@@ -71,13 +73,17 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
 
   const copy = async () => {
     const done = await copyText(inviteText(ledger.name, link, lang));
-    if (done) track("share", "split");
+    if (done) {
+      track("share", "split");
+      onSent?.();
+    }
     setCopied(done ? "done" : "failed");
   };
   const share = async () => {
     try {
       await navigator.share({ title: ledger.name, text: say(lang, "inviteLine", { name: ledger.name }), url: link });
       track("share", "split");
+      onSent?.();
     } catch {
       // the share sheet was closed
     }
