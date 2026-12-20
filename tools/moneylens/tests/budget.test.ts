@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { gzipSync } from "node:zlib";
+import type { Metafile } from "esbuild";
+import { checkBudget, firstScripts } from "../scripts/budget.mjs";
+
+type Output = Metafile["outputs"][string];
+function script(entryPoint: string | undefined, ...imports: Output["imports"]): Output {
+  return { entryPoint, imports, exports: [], inputs: {}, bytes: 0 };
+}
+const link = (path: string) => ({ path, kind: "import-statement" as const });
+const meta: Metafile = {
+  inputs: {},
+  outputs: {
+    "demo.js": script("web/demo/main.tsx", link("shared.js")),
+    "app.js": script("web/app/main.tsx", link("home.js"), link("common.js"), { kind: "dynamic-import", path: "later.js" }),
+    "home.js": script(undefined, link("shared.js")),
+    "common.js": script(undefined, link("shared.js")),
+    "shared.js": script(undefined, link("common.js")),
+    "later.js": script("web/app/ui/Report.tsx", link("shared.js")),
+  },
+};
+
+test("first download follows static imports once, even in cycles, excluding the demo and lazy entries", () => {
+  assert.deepEqual(firstScripts(meta), ["app.js", "home.js", "common.js", "shared.js"]);
+  assert.throws(() => firstScripts({ inputs: {}, outputs: {} }), /No script built/);
+  const outputs = { ...meta.outputs };
+  delete outputs["shared.js"];
+  assert.throws(() => firstScripts({ inputs: {}, outputs }), /Missing static script/);
+});
+
+test("the budget accepts the exact gzip size of separate responses and rejects one extra byte of JS or CSS", () => {
+  const read = (path: string) => Buffer.from(path.repeat(100));
+  const gz = (path: string) => gzipSync(read(path), { level: 9 }).length;
+  const js = gz("app.js") + gz("home.js") + gz("common.js") + gz("shared.js");
+  const css = gz("app.css");
+  const lines: string[] = [];
+  const check = (limits: { js: number; css: number }) => checkBudget(meta, "app.css", { limits, read, log: (line) => lines.push(line) });
+  check({ js, css });
+  assert.ok(lines[0]?.includes(`js: ${js} bytes gzip`));
+  assert.ok(lines[1]?.includes(`css: ${css} bytes gzip`));
+  assert.throws(() => check({ js: js - 1, css }), /over budget: js\./);
+  assert.throws(() => check({ js, css: css - 1 }), /over budget: css\./);
+});
