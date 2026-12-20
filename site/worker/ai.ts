@@ -110,8 +110,9 @@ type Answer = {
   usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number };
 };
 
+// Whole words, not single characters: 剪刀石头布 and 刀叉 are fine.
 const BLOCK = [
-  /色情|做爱|性爱|性行为|裸[体照露]|脱衣|毒品|吸毒|大麻|海洛因|可卡因|冰毒|自残|自伤|自杀|割腕|武器|枪|刀|炸弹|手榴弹/,
+  /色情|做爱|性爱|性行为|裸[体照露]|脱衣|毒品|吸毒|大麻|海洛因|可卡因|冰毒|自残|自伤|自杀|割腕|武器|枪支|手枪|步枪|开枪|刀子|菜刀|匕首|砍刀|炸弹|手榴弹/,
   /\b(sex(?:ual\w*)?|porn\w*|nud[ei]\w*|naked|strip(?:ping)?|drugs?|weed|cannabis|marijuana|heroin|cocaine|meth|self[- ]?harm\w*|suicid\w*|kill (?:your|my|him|her)self|weapons?|guns?|pistols?|rifles?|knife|knives|bombs?)\b/i,
 ];
 const FAMILY_BLOCK = [
