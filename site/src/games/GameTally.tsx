@@ -1,10 +1,11 @@
-import { Share2 } from "lucide-react";
+import { Share2, Sparkles } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { track } from "../lib/track";
 import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
+import { fillLine, useRecapLine } from "./recapAi";
 import type { GameId } from "./registry";
 
 /**
@@ -35,7 +36,7 @@ export function GameTally({
   onAgain?: () => void;
   onLeave: () => void;
 }) {
-  const { lang, players, ui } = useStore();
+  const { lang, players, ui, family } = useStore();
   const penalty = usePenaltyText();
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -45,6 +46,11 @@ export function GameTally({
   const zh = lang === "zh";
   const rows = players.map((p) => ({ p, n: Object.hasOwn(dots, p.name) ? dots[p.name] : 0 })).sort((a, b) => b.n - a.n);
   const top = rows[0]?.n ?? 0;
+  // the AI's line for the poster: slots in the same order as these rows, the names filled in here
+  const ai = useRecapLine(open && !!game && top > 0);
+  const names = rows.map((r) => r.p.name);
+  const quote = ai.line && { zh: fillLine(ai.line.zh, names), en: fillLine(ai.line.en, names) };
+  const canAsk = !!game && top > 0 && !!ai.status?.on && ai.status.left !== 0;
   const share = async () => {
     if (!game || sharing) return;
     setSharing(true);
@@ -53,7 +59,7 @@ export function GameTally({
       const { shareRecap } = await import("./recapPoster");
       // Without stamps the roster alone isn't a scoreboard. Never pass ids or the custom text.
       const scores = top > 0 ? rows.map(({ p, n }) => ({ name: p.name, count: n })) : [];
-      if (await shareRecap(game, lang, scores, penalty.isCustom)) track("share", game, "one");
+      if (await shareRecap(game, lang, scores, penalty.isCustom, scores.length ? quote ?? undefined : undefined)) track("share", game, "one");
     } catch {
       setFailed(true);
     } finally {
@@ -115,6 +121,39 @@ export function GameTally({
             </li>
           ))}
         </ul>
+      )}
+      {quote && (
+        <figure className="game-tally-ai">
+          <blockquote>{quote[lang]}</blockquote>
+          <figcaption>{zh ? "AI 点评，会印在战报上" : "AI's line, printed on the recap"}</figcaption>
+        </figure>
+      )}
+      {(canAsk || ai.off) && (
+        <div className="game-tally-ask">
+          {canAsk && (
+            <Button
+              tone="quiet"
+              icon={Sparkles}
+              busy={ai.busy}
+              onClick={() => game && ai.write(game, rows.map((r) => r.n), !penalty.isCustom, family)}
+            >
+              {quote ? (zh ? "换一句" : "Another line") : zh ? "让 AI 点评一句" : "Ask AI for a line"}
+            </Button>
+          )}
+          <span className="game-tally-ask-note" role="status">
+            {ai.off === "limit"
+              ? zh
+                ? "今天的免费次数用完了"
+                : "No free AI uses left today"
+              : ai.off
+                ? ui("tryAgain")
+                : ai.status?.left != null
+                  ? zh
+                    ? `今天还剩 ${ai.status.left} 次`
+                    : `${ai.status.left} left today`
+                  : ""}
+          </span>
+        </div>
       )}
       {recap}
     </Sheet>

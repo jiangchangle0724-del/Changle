@@ -64,6 +64,35 @@
   color: var(--color-text-2);
   font-weight: 700;
 }
+/* the AI's line for the poster (grow-C12), and the button that asks for it */
+.game-tally-ai {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: var(--space-1) solid var(--gel, var(--color-accent));
+  border-radius: var(--r-tile);
+  background: var(--color-raised);
+}
+.game-tally-ai blockquote {
+  margin: 0;
+  font: 800 var(--text-md) / var(--leading) var(--font-display);
+  overflow-wrap: anywhere;
+}
+.game-tally-ai figcaption {
+  margin-top: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.game-tally-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+.game-tally-ask-note {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
 .game-tally-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
