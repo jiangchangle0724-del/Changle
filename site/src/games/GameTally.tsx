@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
+import { Share2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { track } from "../lib/track";
 import { usePenaltyText, useStore } from "../store";
 import { Button } from "../ui/Button";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
+import type { GameId } from "./registry";
 
 /**
  * The end of a game (UI plan: 结束页): what ‹ or the phone's back opens once a game is under way.
@@ -11,6 +14,7 @@ import { Sheet } from "../ui/Sheet";
  */
 export function GameTally({
   open,
+  game,
   dots,
   gel,
   recap,
@@ -19,6 +23,7 @@ export function GameTally({
   onLeave,
 }: {
   open: boolean;
+  game?: GameId;
   /** penalties so far by name, as the shell counted them from the stamps */
   dots: Record<string, number>;
   /** the game's own light, for the main button */
@@ -30,11 +35,31 @@ export function GameTally({
   onAgain?: () => void;
   onLeave: () => void;
 }) {
-  const { lang, players } = useStore();
+  const { lang, players, ui } = useStore();
   const penalty = usePenaltyText();
+  const [sharing, setSharing] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (open) setFailed(false);
+  }, [open]);
   const zh = lang === "zh";
-  const rows = players.map((p) => ({ p, n: dots[p.name] ?? 0 })).sort((a, b) => b.n - a.n);
+  const rows = players.map((p) => ({ p, n: Object.hasOwn(dots, p.name) ? dots[p.name] : 0 })).sort((a, b) => b.n - a.n);
   const top = rows[0]?.n ?? 0;
+  const share = async () => {
+    if (!game || sharing) return;
+    setSharing(true);
+    setFailed(false);
+    try {
+      const { shareRecap } = await import("./recapPoster");
+      // Without stamps the roster alone isn't a scoreboard. Never pass ids or the custom text.
+      const scores = top > 0 ? rows.map(({ p, n }) => ({ name: p.name, count: n })) : [];
+      if (await shareRecap(game, lang, scores, penalty.isCustom)) track("share", game, "one");
+    } catch {
+      setFailed(true);
+    } finally {
+      setSharing(false);
+    }
+  };
   const leaders = top > 0 ? rows.filter((r) => r.n === top).map((r) => r.p.name) : [];
   const who = leaders.join(zh ? "、" : ", ");
   const headline = !leaders.length
@@ -58,6 +83,14 @@ export function GameTally({
       title={zh ? "这局小结" : "This game so far"}
       footer={
         <div className="game-tally-actions">
+          {game && (
+            <div style={{ gridColumn: "1 / -1" }}>
+              <Button tone="quiet" block icon={Share2} busy={sharing} onClick={share}>
+                {zh ? "分享战报" : "Share the recap"}
+                {failed && <span role="status">{ui("tryAgain")}</span>}
+              </Button>
+            </div>
+          )}
           <Button tone="quiet" onClick={onLeave}>
             {zh ? "换个游戏" : "Another game"}
           </Button>

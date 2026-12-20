@@ -108,6 +108,7 @@ jobs:
       - run: npm run build
       - run: npx playwright test
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai.test.ts --screenshots
+      - run: npx tsx tests/recap.test.ts --screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
