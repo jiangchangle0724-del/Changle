@@ -3,8 +3,9 @@
 // what the scale said), and the two sheets: what to get ready, and what goes where. Opening it
 // counts as having been told of its new orders (the server stops the mail for them).
 import type { JSX } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
+import { clearPacking, packingFor } from "../kept";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
@@ -19,7 +20,7 @@ import { lineAmount, WEIGHT_MAX } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey } from "../../engine/phone";
-import { amountChanged, dueOf, grossOf, summarize } from "../../engine/summary";
+import { amountChanged, dueOf, grossOf, summarize, stopQuantities, type PlaceTotal } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
@@ -36,11 +37,19 @@ import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
 import { offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow, useSoundReady } from "./ding";
-import { dingOn } from "../api";
-import { type MyOfferPage, orderPhone, amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
+import { dingOn, myShopHere } from "../api";
+import { type MyOfferPage, orderPhone, amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
+
+const PAGE_SIZE = 20;
+const slotKey = (slot: { at: number; end: number } | null) => slot ? `slot-${slot.at}-${slot.end}` : "none";
+type OrderView = { tools: boolean; filter: Filter | null; place: string; slot: string; find: string; byTime: boolean; limit: number };
+
+// nav restores scrollY on back. Restore the same rows before that happens. Search
+// text may be a phone number, so only a random marker goes into browser history.
+const views = new Map<string, OrderView>();
 
 /** Where an order goes, as "pickup:<point>" or "delivery:<area>": what the place filter chooses by. */
 const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup" ? order.pickupId : order.ruleId}`;
@@ -56,15 +65,32 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     return { ...response, ...kept, summary: summarize({ ...response, ...kept }, kept.orders) };
   }, [response]);
   const [tab, setTab] = useState<Tab>("orders");
-  const [filter, setFilter] = useState<Filter>(page?.offer.kind === "store" ? "unpicked" : "all");
-  const [place, setPlace] = useState("");
   useEffect(() => {
-    if (place && page && !page.summary.places.some((one) => `${one.how}:${one.id}` === place)) setPlace("");
-  }, [page, place]);
-  // 预约时间: the orders under the times they booked (the first time there are some), or in the order they came
-  const [byTime, setByTime] = useState<boolean | null>(null);
-  // what's typed in the search: a name, a phone's digits, an order's code
-  const [find, setFind] = useState("");
+    if (page) packingFor(page.shop.slug, page.offer, page.now);
+    else if (trouble === "stale" || trouble === "signin") clearPacking();
+  }, [page, trouble]);
+  const [entry] = useState<string>(() => history.state?.orderView ?? crypto.randomUUID());
+  const [view, setView] = useState<OrderView>(() => views.get(entry) ?? {
+    filter: null, tools: false,
+    place: "", slot: "", find: "", byTime: true, limit: PAGE_SIZE,
+  });
+  const { tools, place, slot, find, byTime, limit } = view;
+  // Derive the default from the first answer. A store needn't draw "all" before "unpicked".
+  const filter = view.filter ?? (page?.offer.kind === "store" ? "unpicked" : "all");
+  const change = (patch: Partial<OrderView>) => setView(was => ({ ...was, limit: PAGE_SIZE, ...patch }));
+  useLayoutEffect(() => {
+    if (history.state?.orderView !== entry) history.replaceState({ ...history.state, orderView: entry }, "");
+  }, [entry]);
+  useLayoutEffect(() => {
+    views.set(entry, view);
+    if (views.size > 20) views.delete(views.keys().next().value!);
+  }, [entry, view]);
+  const times = useMemo(() => page?.orders.some(o => o.slotAt != null) ? slotGroups(page.orders) : [], [page]);
+  useEffect(() => {
+    if (!page) return;
+    if (place && !page.summary.places.some(one => `${one.how}:${one.id}` === place)) change({ place: "" });
+    if (slot && !times.some(group => slotKey(group.slot) === slot)) change({ slot: "" });
+  }, [page, place, slot, times]);
   /** the order being changed right now (its code), or "offer" */
   const [busy, setBusy] = useState<string | null>(null);
   const [weighing, setWeighing] = useState<string | null>(null);
@@ -99,7 +125,6 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [answering, setAnswering] = useState<string | null>(null);
   const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
   // 订单批量操作: picking orders to move together, and those picked
-  const [tools, setTools] = useState(false);
   const [preview, setPreview] = useState<{ rows: CheckedPayment[]; done: number; review: number; sent: boolean } | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [continued, setContinued] = useState<ReadonlyMap<string, CheckedPayment> | null>(null);
@@ -108,12 +133,13 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [chosen, setChosen] = useState<ReadonlyMap<string, CheckedPayment>>(() => new Map());
   // A change of scope invalidates both the shortcut and individual selections.
   useEffect(() => {
+    if (!choosing && !preview) return;
     setPreview(null);
     setRetry(null);
     setContinued(null);
     setChosen(new Map());
     setChoosing(false);
-  }, [tab, filter, place, find, response?.rights.includes("handle")]);
+  }, [tab, filter, place, slot, find, response?.rights.includes("handle")]);
   const [conflicts, setConflicts] = useState(new Map<string, string>());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
@@ -134,12 +160,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       return setToast(t(why === "network" ? "netDown" : why === "down" ? "troubleDown" : "failed"));
     }
     skew.current = page.now - Date.now();
-    // a shop's own goods never close: its orders open on the ones still to hand over
-    if (!shown.current && page.offer.kind === "store") setFilter("unpicked");
     // 订单有问题: opened from a problem's notification: the orders with one, that order's card in sight
     if (!shown.current && asked.current && page.issues[asked.current]) {
       const code = asked.current;
-      setFilter(page.issues[code].closed ? "all" : "issue");
+      const target = page.orders.find(order => order.code === code);
+      if (target) change({
+        filter: !page.issues[code].closed ? "issue" : target.status === "cancelled" ? "cancelled" : "all",
+        find: `#${target.seq}`, place: "", slot: "",
+      });
       setTimeout(() => document.getElementById(`order-${code}`)?.scrollIntoView({ block: "center" }), 0);
     }
     asked.current = null;
@@ -227,7 +255,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     try {
       const issue = await answerIssue(code, said);
       // (settled while looking at the problems only: every order again, so its card stays in sight)
-      if (issue.closed && filter === "issue") setFilter("all");
+      if (issue.closed && filter === "issue") change({ filter: "all" });
       // (退款入账: what was given back is the order's too, so its card's sum and the page's follow at once)
       setPage((was) => {
         if (!was) return was;
@@ -441,21 +469,29 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
   const query = find.normalize("NFKC").trim();
   const passes = (order: Order): boolean =>
-    (query.startsWith("#") ? query === `#${order.seq}` : query === String(order.seq) || orderFound(query, order)) &&
+    (!query || (query.startsWith("#") ? query === `#${order.seq}` : query === String(order.seq) || orderFound(query, order))) &&
     (filter === "issue"
       ? page.issues[order.code]?.closed === false
       : filter === "cancelled"
         ? order.status === "cancelled"
         : order.status !== "cancelled" && (filter === "all" || (filter === "new" && order.status === "new") || (filter === "unpaid" && order.paidAt === null) || (filter === "unpicked" && order.pickedAt === null))) &&
-    (!place || placeKey(order) === place);
+    (!place || placeKey(order) === place) && (!slot || slotKey(slotOf(order)) === slot);
   // (我到了: buyers waiting at the pickup point first, who came first at the top)
   const listed = hereFirst(page.orders.filter(passes), now);
   const pending = listed.filter(order => order.status === "new");
-  const selected = standing.filter(order => chosen.has(order.code));
-  const scope = [place ? summary.places.find(one => one.how + ":" + one.id === place)?.name : t("allStops"), query].filter(Boolean).join(" · ");
-  // 预约时间: orders that booked a time, the list by time, and the next time still to come with orders to hand over
-  const timed = page.orders.some((order) => order.slotAt != null);
-  const grouped = timed && (byTime ?? true);
+  const selected = chosen.size ? standing.filter(order => chosen.has(order.code)) : [];
+  // Group the full match set before cutting pages. Each heading belongs to
+  // the first order in its slot, even when that slot spans several pages.
+  const timed = times.length > 0;
+  const grouped = timed && byTime;
+  const heads = new Map<string, { slot: ReturnType<typeof slotOf>; count: number }>();
+  const ordered = grouped ? slotGroups(listed).flatMap(group => {
+    const rows = hereFirst(group.orders, now);
+    heads.set(rows[0].code, { slot: group.slot, count: rows.length });
+    return rows;
+  }) : listed;
+  const drawn = Math.min(limit, ordered.length);
+  const selectable = bulk ? listed.filter(order => order.status !== "cancelled") : [];
   const next = timed && filter !== "cancelled" ? nextSlot(page.orders.filter((order) => !place || placeKey(order) === place), now) : null;
   const today = vancouverDay(now);
   /** A booked time as the list heads it: 今天 or 明天 and its hours, else its date and weekday too. */
@@ -465,12 +501,16 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     const time = `${clockOf(slot.at)}–${clockOf(slot.end)}`;
     return day === today || day === vancouverDay(now + 86_400_000) ? `${words.top} ${time}` : `${words.date} ${words.top} ${time}`;
   };
-  /** Bring a time's orders into view: the list by time, everything shown, then scrolled to its heading. */
-  const toSlot = ({ at, end }: { at: number; end: number }) => {
-    setByTime(true);
-    if (filter === "cancelled") setFilter("all");
-    setFind("");
-    requestAnimationFrame(() => document.getElementById(`slot-${at}-${end}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
+  const timeName = (time: ReturnType<typeof slotOf>) => time ? slotHead(time) : t("slotNoTime");
+  const selectedTime = times.find(group => slotKey(group.slot) === slot);
+  const scope = [
+    place ? summary.places.find(one => one.how + ":" + one.id === place)?.name : t("allStops"),
+    selectedTime && timeName(selectedTime.slot), query,
+  ].filter(Boolean).join(" · ");
+  const toSlot = (time: { at: number; end: number }) => {
+    const key = slotKey(time);
+    change({ byTime: true, filter: "all", find: "", slot: key });
+    requestAnimationFrame(() => document.getElementById(key)?.scrollIntoView({ block: "start" }));
   };
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
@@ -484,7 +524,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   // a shop's own goods (to order any day): paused rather than closed, and nothing arrives all at once;
   // their sheets count the orders still to hand over, not every one there has ever been
   const store = offer.kind === "store";
-  const sheet = store ? pendingOf(page) : page;
+  const sheet = store && tab !== "orders" ? pendingOf(page) : page;
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   return (
@@ -515,7 +555,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 {t("pickButton")}
               </button>
             )}
-            <button type="button" class="btn btn-quiet btn-sm" aria-expanded={tools} onClick={() => setTools(!tools)}>
+            <button type="button" class="btn btn-quiet btn-sm" aria-expanded={tools} onClick={() => setView({ ...view, tools: !tools })}>
               {t("moreTools")}
             </button>
           </div>
@@ -673,14 +713,17 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {working && (
             <label class="search">
               <IconSearch />
-              <input type="search" disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
+              <input type="search" disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => change({ find: event.currentTarget.value })} />
             </label>
           )}
           <div class="filters tabs" role="group" aria-label={t("tabOrders")}>
             {(["all", "new", "unpaid", "unpicked", "issue", "cancelled"] as const)
               .filter((one) => one === "all" || count[one] > 0 || filter === one)
               .map((one) => (
-                <button type="button" key={one} class="tab" disabled={busy === "bulk"} aria-pressed={filter === one} onClick={() => setFilter(one)}>
+                <button type="button" key={one} class="tab" disabled={busy === "bulk"} aria-pressed={filter === one} onClick={event => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  change({ filter: one });
+                }}>
                   {t(one === "all" ? "filterAll" : one === "new" ? "filterNew" : one === "unpaid" ? "filterUnpaid" : one === "unpicked" ? "filterUnpicked" : one === "issue" ? "filterIssue" : "filterCancelled", { n: count[one] })}
                 </button>
               ))}
@@ -690,11 +733,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <div class="row-between bulk-bar">
               {bulk ? (
                 <>
-                  <button type="button" class="link-btn" disabled={busy !== null} onClick={() => {
+                  <button type="button" class="link-btn" disabled={busy !== null || (!chosen.size && !selectable.length)} onClick={() => {
                     setRetry(null);
-                    setChosen(chosen.size ? new Map() : new Map(listed.filter((one) => one.status !== "cancelled").map((one) => [one.code, paymentCheck(one)])));
+                    setChosen(chosen.size ? new Map() : new Map(selectable.map((one) => [one.code, paymentCheck(one)])));
                   }}>
-                    {t(chosen.size ? "bulkNone" : "bulkAll")}
+                    {chosen.size ? t("bulkNone") : t("bulkMatches", { n: selectable.length })}
                   </button>
                   <button type="button" class="link-btn" disabled={busy !== null} onClick={() => {
                     setRetry(null);
@@ -723,12 +766,23 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {summary.places.length > 1 && (
             <label class="field">
               <span class="field-label">{t("placeLabel")}</span>
-              <select name="place" disabled={busy === "bulk"} value={place} onChange={(event) => setPlace(event.currentTarget.value)}>
+              <select name="place" disabled={busy === "bulk"} value={place} onChange={(event) => change({ place: event.currentTarget.value })}>
                 <option value="">{t("placeAll")}</option>
                 {summary.places.map((one) => (
                   <option key={`${one.how}:${one.id}`} value={`${one.how}:${one.id}`}>
                     {t(wayOf(page, one.how, one.id))} · {one.name} ({one.orders})
                   </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {(times.length > 1 || slot) && (
+            <label class="field">
+              <span class="field-label">{t("ordersSlot")}</span>
+              <select name="slot" disabled={busy === "bulk"} value={slot} onChange={event => change({ slot: event.currentTarget.value })}>
+                <option value="">{t("ordersAnySlot")}</option>
+                {times.map(group => (
+                  <option key={slotKey(group.slot)} value={slotKey(group.slot)}>{timeName(group.slot)} ({group.orders.length})</option>
                 ))}
               </select>
             </label>
@@ -742,10 +796,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {timed && (
             <div class="seg" role="group" aria-label={t("slotSort")}>
-              <button type="button" class="seg-btn" aria-pressed={!grouped} onClick={() => setByTime(false)}>
+              <button type="button" class="seg-btn" aria-pressed={!grouped} onClick={() => change({ byTime: false })}>
                 {t("slotByOrder")}
               </button>
-              <button type="button" class="seg-btn" aria-pressed={grouped} onClick={() => setByTime(true)}>
+              <button type="button" class="seg-btn" aria-pressed={grouped} onClick={() => change({ byTime: true })}>
                 {t("slotByTime")}
               </button>
             </div>
@@ -754,23 +808,31 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <p class="hint center">{t("noOrdersYet")}</p>
           ) : listed.length === 0 ? (
             <p class="hint center">{t("noneMatch")}</p>
-          ) : grouped ? (
-            <ul class="orders">
-              {slotGroups(listed).map((group) => [
-                <li key={`slot-${group.slot?.at ?? "none"}-${group.slot?.end}`} id={group.slot ? `slot-${group.slot.at}-${group.slot.end}` : undefined} class={`slot-head${group.slot && group.slot.end <= now ? " slot-head-past" : ""}`}>
-                  <h3>
-                    {group.slot && <IconClock size={16} />}
-                    {group.slot ? slotHead(group.slot) : t("slotNoTime")}
-                  </h3>
-                  <span class="home-count">{group.orders.length}</span>
-                </li>,
-                ...hereFirst(group.orders, now).map(order => cardOf(order)),
-              ])}
-            </ul>
           ) : (
-            <ul class="orders">
-              {listed.map(order => cardOf(order))}
-            </ul>
+            <>
+              <p class="hint order-range" role="status">{t("ordersShowing", { end: drawn, n: listed.length })}</p>
+              {Array.from({ length: Math.ceil(drawn / PAGE_SIZE) }, (_, part) => (
+                <ul class="orders" key={part}>
+                  {ordered.slice(part * PAGE_SIZE, (part + 1) * PAGE_SIZE).map(order => {
+                    const head = heads.get(order.code);
+                    if (!head) return cardOf(order);
+                    const key = slotKey(head.slot);
+                    return [
+                      <li key={key} id={key} class={`slot-head${head.slot && head.slot.end <= now ? " slot-head-past" : ""}`}>
+                        <h3>{head.slot && <IconClock size={16} />}{timeName(head.slot)}</h3>
+                        <span class="home-count">{head.count}</span>
+                      </li>,
+                      cardOf(order),
+                    ];
+                  })}
+                </ul>
+              ))}
+              {drawn < listed.length && (
+                <button type="button" class="btn btn-quiet btn-block" onClick={() => change({ limit: limit + PAGE_SIZE })}>
+                  {t("ordersMore", { n: Math.min(PAGE_SIZE, listed.length - drawn) })}
+                </button>
+              )}
+            </>
           )}
         </>
       )}
@@ -836,45 +898,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         (sheet.summary.orders === 0 ? (
           <p class="hint center">{t(store && summary.orders > 0 ? "sheetAllDone" : "sheetEmpty")}</p>
         ) : (
-          <>
-            {store && <p class="hint">{t("sheetPending", { n: sheet.summary.orders })}</p>}
-            {sheet.summary.places.map((one) => (
-              <section class="panel" key={`${one.how}:${one.id}`}>
-                <div class="row-between">
-                  <h2 class="panel-title">
-                    {t(wayOf(page, one.how, one.id))} · {one.name}
-                  </h2>
-                  <span class="hint">
-                    {t("placeOrders", { n: one.orders })} · {money(dueAll(ordersAt(sheet, one.how, one.id)))}
-                  </span>
-                </div>
-                <ul class="sum-lines">
-                  {one.items.map((item) => (
-                    <li key={`${item.itemId}:${item.name}`}>
-                      <span>{item.name}</span>
-                      <span>{amountOf(item.unit, item.qty)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <ol class="who">
-                  {ordersAt(sheet, one.how, one.id).map((order) => (
-                    <li key={order.code}>
-                      <span class="roster-n">{order.seq}</span>
-                      <div class="who-what">
-                        <strong>
-                          {order.name} <span class="hint">{orderPhone(order, true)}</span>
-                        </strong>
-                        <span>{order.lines.map((line) => `${line.name} × ${amountOf(line.unit, line.qty)}`).join("、")}</span>
-                        {order.address && <span class="hint">{order.address}</span>}
-                        {order.note && <span class="hint">{t("orderNote", { note: order.note })}</span>}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            ))}
-            <CopyButton text={placesText(sheet)} label={t("copySheet")} />
-          </>
+          <PackingList page={sheet} now={now} />
         ))}
 
       <p class="foot">{t("footMoney")}</p>
@@ -1050,11 +1074,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           if (opened?.hereAt && !opened.hereSeen) void moveOrder(opened.code, { do: "seen", here: opened.hereAt }).catch(() => {});
           setToast(null);
           setTab("orders");
-          // (the list as it is may not show it: then all of it)
-          if (code && !listed.some((order) => order.code === code)) {
-            setFilter("all");
-            setFind("");
-            setPlace("");
+          if (opened && !ordered.slice(0, drawn).some(order => order.code === code)) {
+            change({ filter: "all", find: `#${opened.seq}`, place: "", slot: "" });
           }
           requestAnimationFrame(() => document.getElementById(`order-${code}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }));
         }}
@@ -1280,6 +1301,114 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
         return drawPoster(offerParts(page, link));
       }}
     />
+  );
+}
+
+// The merchant home writes its shop selection in the same tab (no storage event).
+// A shop tab and the new-order toast both do this before the click bubbles.
+window.addEventListener("click", (event) => {
+  if (location.pathname === BASE + "/my" && event.target instanceof Element && event.target.closest(".shop-tabs button, .toast button")) {
+    const shop = myShopHere();
+    if (shop) clearPacking(shop);
+  }
+});
+window.addEventListener("storage", (event) => {
+  if (event.key === "changle.session" || event.key === null) clearPacking();
+  if (event.key === "tuan.myshop" && event.newValue) clearPacking(event.newValue);
+});
+
+const stopKey = (place: PlaceTotal) => place.how + ":" + place.id;
+
+function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
+  const { places } = page.summary;
+  const [chosen, choose] = useState("");
+  const place = places.find(p => stopKey(p) === chosen) ?? places[0];
+  const way = (p: PlaceTotal) => wayOf(page, p.how, p.id);
+  const label = (p: PlaceTotal) => {
+    const single = p.how === "delivery" && !places.some(other => other !== p && way(other) === way(p));
+    return `${single ? t(way(p)) : p.name} ${p.orders}`;
+  };
+  const orders = ordersAt(page, place.how, place.id);
+  const [packed, setPacked] = useState(() => packingFor(page.shop.slug, page.offer, now));
+  useEffect(() => {
+    setPacked(packingFor(page.shop.slug, page.offer, now));
+  }, [page]);
+  const done = (order: Order) => packed.ticks[order.code] === order.rev;
+  const count = orders.filter(done).length;
+  const cursor = useRef("");
+  function nextBag() {
+    const start = orders.findIndex(o => o.code === cursor.current) + 1;
+    const next = orders.slice(start).concat(orders.slice(0, start)).find(o => !done(o));
+    if (next) document.getElementById("pack-" + next.code)?.focus();
+  }
+  return (
+    <section class="panel">
+      {page.offer.kind === "store" && <p class="hint">{t("sheetPending", { n: page.summary.orders })}</p>}
+      <div class="pack-stops" role="group" aria-label={t("placeLabel")}>
+        {places.map(p => (
+          <button key={stopKey(p)} class="seg-btn" type="button" aria-pressed={p === place} onClick={() => choose(stopKey(p))}>
+            {label(p)}
+          </button>
+        ))}
+      </div>
+      <label class="field pack-select">
+        <span class="field-label">{t("placeLabel")}</span>
+        <select value={stopKey(place)} onChange={event => choose(event.currentTarget.value)}>
+          {places.map(p => <option key={stopKey(p)} value={stopKey(p)}>{label(p)}</option>)}
+        </select>
+      </label>
+      <div>
+        <div class="row-between">
+          <h2 class="panel-title">{t(way(place))} · {place.name}</h2>
+          <span class="hint">{t("placeOrders", { n: place.orders })} · {money(dueAll(orders))}</span>
+        </div>
+        <p class="hint" role="status">{t(packed.temporary ? "packVisit" : "packDevice")}</p>
+      </div>
+      <strong class="pack-total">
+        {stopQuantities(place).map(([unit, qty]) => {
+          if (qty <= 1000 || weighed(unit) || unit === "each") return amountOf(unit, qty);
+          return t(unit === "box" ? "packBoxes" : unit === "bag" ? "packBags" : "packUnits", { n: quantity(unit, qty), unit: unitName(unit) });
+        }).join(" · ")}
+      </strong>
+      <ul class="sum-lines">
+        {place.items.map(item => (
+          <li key={item.itemId + ":" + item.name}>
+            <span>{item.name}</span>
+            <span>{amountOf(item.unit, item.qty)}</span>
+          </li>
+        ))}
+      </ul>
+      <CopyButton key={stopKey(place)} text={placeText(page, place)} label={t("copySheet")} />
+      <ol class="who">
+        {orders.map(order => (
+          <li key={order.code} data-packed={done(order) || undefined}>
+            <div class="row-between">
+              <strong>#{order.seq}</strong>
+              <button type="button" class="btn btn-quiet btn-sm" id={"pack-" + order.code} aria-label={`${t("packDone")} #${order.seq}`}
+                aria-pressed={done(order)} disabled={packed.expired} onFocus={() => { cursor.current = order.code; }}
+                onClick={() => {
+                  cursor.current = order.code;
+                  setPacked(packingFor(page.shop.slug, page.offer, now, order));
+                }}>
+                {done(order) && <span aria-hidden="true">✓</span>}
+                {t("packDone")}
+              </button>
+            </div>
+            <div class="who-what">
+              <strong>{order.name} <span class="hint">{orderPhone(order, true)}</span></strong>
+              {order.lines.map(line => <span key={line.itemId}>{line.name} ×{amountOf(line.unit, line.qty)}</span>)}
+              {order.how === "delivery" && order.address && <span class="hint">{order.address}</span>}
+              {order.note && <span>{t("orderNote", { note: order.note })}</span>}
+              {!done(order) && packed.ticks[order.code] != null && <strong role="status">{t("packCheck")}</strong>}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div class="row-between pack-foot">
+        <div role="status"><strong key={count}>{t("packProgress", { done: count, total: orders.length })}</strong></div>
+        <button type="button" class="btn btn-primary btn-sm" disabled={count === orders.length} onClick={nextBag}>{t("packNext")}</button>
+      </div>
+    </section>
   );
 }
 

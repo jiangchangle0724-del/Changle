@@ -62,6 +62,11 @@ export function kept<T>(key: string): T | null {
 }
 
 export function forget(start: string) {
+  // prepareMerchant clears all cached answers on sign-out and on writes. Only
+  // a sign-out should cost a packer their ticks.
+  if (!start) {
+    try { if (!localStorage.getItem("changle.session")) clearPacking(); } catch { /* No storage. */ }
+  }
   for (const key of memory.keys()) if (key.startsWith(start)) memory.delete(key);
   const left = keys().filter((key) => {
     if (!key.startsWith(start)) return true;
@@ -73,4 +78,80 @@ export function forget(start: string) {
   } catch {
     // Memory only.
   }
+}
+
+// Packing ticks must outlive the tab but never contain a copy of a merchant answer.
+// A code's presence is its tick; its value is the revision the packer saw.
+declare const localStorage: typeof sessionStorage;
+const packingKey = "tuan.packed";
+const week = 7 * 86_400_000;
+type Ticks = Record<string, number>;
+type Packing = { signIn: string; shop: string; offers: Record<string, { expires: number; ticks: Ticks }> };
+let visit: Packing | null = null;
+
+function readPacking(): Packing | null {
+  if (visit) return visit;
+  try {
+    const saved = JSON.parse(localStorage.getItem(packingKey) ?? "null");
+    if (saved?.offers && typeof saved.offers === "object") return saved;
+  } catch {
+    // A damaged record or storage disabled.
+  }
+  return null;
+}
+
+export function clearPacking(unlessShop?: string) {
+  if (unlessShop && readPacking()?.shop === unlessShop) return;
+  visit = null;
+  try {
+    localStorage.removeItem(packingKey);
+  } catch {
+    // Storage disabled.
+  }
+}
+
+function savePacking(data: Packing) {
+  try {
+    if (data.signIn && Object.keys(data.offers).length) localStorage.setItem(packingKey, JSON.stringify(data));
+    else localStorage.removeItem(packingKey);
+    if (data.signIn) {
+      visit = null;
+      return;
+    }
+  } catch {
+    // A full phone must not bring stale ticks back on the next visit.
+    try { localStorage.removeItem(packingKey); } catch { /* Storage disabled. */ }
+  }
+  visit = data;
+}
+
+/** Use prepareMerchant's sign-in fingerprint, never the bearer token. */
+export function packingFor(shop: string, offer: { id: string; closesAt: number; kind: string; status: string }, now: number, toggle?: { code: string; rev: number }) {
+  let signIn = "";
+  try { signIn = sessionStorage.getItem("tuan.sign-in") ?? ""; } catch { /* Memory only. */ }
+  const saved = readPacking();
+  const data: Packing = saved?.shop === shop && saved.signIn === signIn ? saved : { signIn, shop, offers: {} };
+  let changed = saved !== null && data !== saved;
+  for (const [id, entry] of Object.entries(data.offers)) {
+    if (!entry?.ticks || !(entry.expires > now)) {
+      delete data.offers[id];
+      changed = true;
+    }
+  }
+  const prior = data.offers[offer.id];
+  // The API has no timestamp for an early close. Count from when we first saw it closed.
+  const expires = offer.status === "closed" && offer.kind === "group"
+    ? Math.min(prior?.expires ?? Infinity, Math.min(now, offer.closesAt) + week)
+    : offer.closesAt + week;
+  const ticks = { ...prior?.ticks };
+  if (toggle && expires > now) {
+    if (ticks[toggle.code] === toggle.rev) delete ticks[toggle.code];
+    else ticks[toggle.code] = toggle.rev;
+    changed = true;
+  }
+  if (prior?.expires !== expires && prior) changed = true;
+  if (expires > now && Object.keys(ticks).length) data.offers[offer.id] = { expires, ticks };
+  else delete data.offers[offer.id];
+  if (changed) savePacking(data);
+  return { ticks: data.offers[offer.id]?.ticks ?? {}, temporary: !!visit || !signIn, expired: expires <= now };
 }
