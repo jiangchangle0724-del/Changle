@@ -16,7 +16,7 @@ const paper = (shade: number) => ({
 // Match each app's first frame. MoneyLens itself stays on its own origin.
 export const colors = {
   when: night, go: night, eat: paper(5), tuan: paper(0),
-  split: night, finance: paper(4), currency: night, clock: night, price: night,
+  split: night, finance: night, currency: night, clock: night, price: night,
 };
 
 const workers = ["/eat", "/when", "/go", "/tuan/"];
