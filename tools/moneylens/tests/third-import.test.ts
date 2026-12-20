@@ -56,12 +56,13 @@ test("the page's policy: workers from the page's own origin and nothing else, an
   const policy = directives(page.headers.get("Content-Security-Policy")!);
   assert.deepEqual(policy.get("worker-src"), ["'self'"]);
   assert.deepEqual(policy.get("script-src"), ["'self'"]);
-  // every source of every directive is the page's own origin or nothing, and no directive is there that the page did not have before the import
+  assert.deepEqual(policy.get("manifest-src"), ["'self'"]);
+  // Every source is the page's own origin or nothing.
   const all = [...policy.values()].flat();
   assert.deepEqual([...new Set(all)].sort(), ["'none'", "'self'"]);
-  assert.deepEqual([...policy.keys()], ["default-src", "script-src", "style-src", "img-src", "font-src", "connect-src", "worker-src", "frame-ancestors", "base-uri", "form-action"]);
-  // what falls back to `default-src 'none'`: no object, no media, no manifest, no frames of its own
-  for (const name of ["object-src", "media-src", "frame-src", "child-src", "manifest-src", "prefetch-src"]) assert.equal(policy.has(name), false, name);
+  assert.deepEqual([...policy.keys()], ["default-src", "script-src", "style-src", "img-src", "font-src", "connect-src", "worker-src", "manifest-src", "frame-ancestors", "base-uri", "form-action"]);
+  // what falls back to `default-src 'none'`: no object, no media, no frames of its own
+  for (const name of ["object-src", "media-src", "frame-src", "child-src", "prefetch-src"]) assert.equal(policy.has(name), false, name);
   assert.deepEqual(policy.get("default-src"), ["'none'"]);
   assert.equal(page.headers.get("Cache-Control"), "no-store, no-transform");
 });
