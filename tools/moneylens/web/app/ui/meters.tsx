@@ -24,7 +24,7 @@ function reveal(target: Element, order: number) {
   const css = getComputedStyle(target);
   const delay = Math.min(order, 6) * milliseconds(css, "--dur-enter") / 5;
   const settle = delay + milliseconds(css, "--dur-exit");
-  const timing: KeyframeAnimationOptions = { duration: milliseconds(css, "--dur-emphasis"), easing: css.getPropertyValue("--ease-out").trim(), fill: "backwards" };
+  const timing: KeyframeAnimationOptions = { id: "meter-growth", duration: milliseconds(css, "--dur-emphasis"), easing: css.getPropertyValue("--ease-out").trim(), fill: "backwards" };
   const warning = target.closest(".budget-over, .ring-over");
   for (const ink of target.querySelectorAll(".spend-fill, .budget-bar rect, .ring-fill")) {
     const dash = ink.getAttribute("stroke-dasharray");
@@ -43,6 +43,13 @@ let observer: IntersectionObserver | undefined;
 function grow(items: Element[]) {
   if (!items.length || typeof IntersectionObserver !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (!observer) {
+    // CSS follows changes to reduced motion automatically. A running or
+    // staggered Web Animation needs cancelling to uncover its final value.
+    matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", ({ matches }) => {
+      if (matches) for (const animation of document.getAnimations()) {
+        if (animation.id === "meter-growth") animation.cancel();
+      }
+    });
     // The phone's fixed tabs can cover a whole row. Wait until the bar clears them.
     const bottom = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
     observer = new IntersectionObserver((entries, watch) => {

@@ -29,6 +29,21 @@ const TWICE_CSV = "Date,Description,Amount\n11/10/2026,BAKERY ON MAIN,6.75\n11/1
 const CARD_OFX = cardV2();
 const TWO_ACCOUNTS = bankV1().replace("</OFX>", `${CARD_OFX.slice(CARD_OFX.indexOf("<CREDITCARDMSGSRSV1>"), CARD_OFX.indexOf("</OFX>"))}</OFX>`);
 const file = (name: string, text: string) => ({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "text/csv", buffer: Buffer.from(text, "latin1") });
+// Chromium can acknowledge emulation before dispatching the media change.
+// Observe that same event as the app, without waiting for any animation to end.
+async function reduceMotion(page: Page) {
+  const preference = await page.evaluateHandle(() => ({
+    changed: new Promise<void>((done) => {
+      const query = matchMedia("(prefers-reduced-motion: reduce)");
+      if (query.matches) done();
+      else query.addEventListener("change", () => done(), { once: true });
+    }),
+  }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await preference.evaluate(({ changed }) => changed);
+  await preference.dispose();
+}
+
 /** A worker started from a blob, as a page's own script could: started, or refused (by the page's policy). */
 const BLOB_WORKER = `new Promise((resolve) => {
   try {
@@ -1277,7 +1292,7 @@ try {
   assert.equal(await homeSpend.getAttribute("aria-pressed"), null);
   assert.equal(await homeSpend.getAttribute("aria-describedby").then((id) => page.locator('[id="' + id + '"]').innerText()), "See this category's transactions for this month, and change their categories.");
   // Reduced motion must stay still throughout the change, not just on its last frame.
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await reduceMotion(page);
   await page.evaluate(`(() => {
     const seen = window.__motion = { shifted: false, faded: false };
     const sample = () => {
@@ -2940,7 +2955,21 @@ try {
     await home.locator('.pull-sync[data-phase="done"] .sync-state', { hasText: "已同步" }).waitFor();
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "pull settles back");
     assert.deepEqual(requests, [], "sync stays in the demo room");
-    await home.emulateMedia({ reducedMotion: "reduce" });
+    // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose
+    // the final bar on the first frame, even if that animation never finishes.
+    await home.locator(".spend-bar").first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await home.waitForFunction(() => {
+      const growth = document.querySelector(".spend-fill")?.getAnimations()[0];
+      if (!growth) return false;
+      growth.pause();
+      return true;
+    });
+    await reduceMotion(home);
+    const still = await home.evaluate(() => new Promise<boolean>((done) => requestAnimationFrame(() => {
+      const ink = document.querySelector(".spend-fill")!;
+      done(!ink.getAnimations().length && getComputedStyle(ink).transform === "none");
+    })));
+    assert.ok(still, "switching on reduced motion cancels a live meter on its first frame");
     await home.reload();
     await line.waitFor();
     assert.equal(await line.locator("svg").evaluate((el) => getComputedStyle(el).animationName), "none");
