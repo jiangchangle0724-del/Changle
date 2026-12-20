@@ -114,10 +114,12 @@ export function moneyFlow(view: Pick<CurrencyView, "currency" | "totals" | "inco
 
 /** The two stacks meet in a common pool. No one source is assigned to a particular bill.
  * Leave the same space for gaps on both sides so a cent has the same thickness everywhere.
- * Five fixed label slots in the 280-unit picture. Centres of bands at least one slot tall
- * must fall in distinct slots. The other labels go below, in normal document flow. */
+ * Every band has its label beside the picture, with its colour, so each colour says what it is
+ * (Steve, 2026-12-20: 「右边几个支出的颜色应该显示出来是什么分类」): the picture has a row per label, at least
+ * five, each a full target tall; a label takes the row nearest its band's middle that keeps the order. */
 export function flowLayout(sides: Record<Direction, FlowBand[]>) {
   const height = 280, gap = 4;
+  const rows = Math.max(5, sides.in.length, sides.out.length);
   const volume = sum(sides.in.map((b) => b.amount));
   const space = height - gap * (Math.max(sides.in.length, sides.out.length) - 1);
   const column = (bands: FlowBand[]) => {
@@ -131,12 +133,17 @@ export function flowLayout(sides: Record<Direction, FlowBand[]>) {
       // (the pool in the middle takes 84% of the height, so the ribbons narrow less on the way in: C74)
       const middle = height * (0.08 + start * 0.84);
       const end = middle + height * 0.84 * band.amount / volume;
-      const slot = thick >= height / 5 ? Math.floor((y + thick / 2) / (height / 5)) : null;
       const path = `M0 ${y} H6 C48 ${y} 52 ${middle} 100 ${middle} V${end} C52 ${end} 48 ${y + thick} 6 ${y + thick} H0 Z`;
-      return { ...band, y, thick, slot, path };
+      return { ...band, y, thick, path, slot: Math.min(rows - 1, Math.floor((y + thick / 2) / height * rows)) };
     });
   };
-  return { in: column(sides.in), out: column(sides.out), volume };
+  // (down, each below the one above; then up from the last row, each above the one below: every label has a row)
+  const rowed = (placed: ReturnType<typeof column>) => {
+    for (let i = 1; i < placed.length; i++) placed[i]!.slot = Math.max(placed[i]!.slot, placed[i - 1]!.slot + 1);
+    for (let i = placed.length - 1; i >= 0; i--) placed[i]!.slot = Math.min(placed[i]!.slot, i === placed.length - 1 ? rows - 1 : placed[i + 1]!.slot - 1);
+    return placed;
+  };
+  return { in: rowed(column(sides.in)), out: rowed(column(sides.out)), volume, rows };
 }
 
 type PlacedBand = ReturnType<typeof flowLayout>["in"][number];
@@ -159,18 +166,17 @@ export function MoneyFlow({ sides, month, currency, categoryText, open }: {
   const label = (b: PlacedBand, side: Direction) => {
     const text = name(b, side);
     const amount = amountText(b.amount, currency);
-    return <button type="button" class="flow-label" aria-label={`${directionText(side)} · ${text} · ${amount}`} onClick={() => open(b, side)}>
-      {b.slot === null && <span class={`chart-key ${bandClass(b)}`} aria-hidden="true" />}
-      <span>{text}</span><strong>{amount}</strong>
+    return <button type="button" key={b.slot} class="flow-label" aria-label={`${directionText(side)} · ${text} · ${amount}`} onClick={() => open(b, side)}>
+      <span><span class={`chart-key ${bandClass(b)}`} aria-hidden="true" />{text}</span><strong>{amount}</strong>
     </button>;
   };
   return <div class="chart-block">
     <div class="flow-head">{directions.map((side) => <span key={side}>{directionText(side)}</span>)}</div>
-    <div class="flow-picture">
+    <div class="flow-picture" data-rows={layout.rows}>
       {directions.map((side) => <div key={side} class={`flow-labels flow-${side}`}>
-        {Array.from({ length: 5 }, (_, slot) => {
+        {Array.from({ length: layout.rows }, (_, slot) => {
           const band = layout[side].find((b) => b.slot === slot);
-          return band ? label(band, side) : <span aria-hidden="true" />;
+          return band ? label(band, side) : <span key={slot} aria-hidden="true" />;
         })}
       </div>)}
       {/* The buttons give every ribbon a keyboard and screen reader equivalent, including hairline amounts. */}
@@ -185,13 +191,6 @@ export function MoneyFlow({ sides, month, currency, categoryText, open }: {
         </g>)}
       </svg>
     </div>
-    {directions.map((side) => {
-      const small = layout[side].filter((b) => b.slot === null);
-      return small.length > 0 && <div class="flow-small" key={side}>
-        <h3 class="hint">{directionText(side)}</h3>
-        {small.map((b) => label(b, side))}
-      </div>;
-    })}
     <details class="chart-details flow-details">
       <summary>{t("flowNumbers")}</summary>
       <table class="overview-flow">
