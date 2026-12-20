@@ -3,7 +3,7 @@
 //
 // It is the screen on which the owner of an account finds out that somebody else is in it, so it
 // is reachable from every screen a signed-in person has (with a vault or without, open or locked),
-// and wrong tries at the passphrase stand on it apart from everything else, at the top.
+// and the wrong tries that versions before the account key recorded stand apart from everything else, at the end.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
@@ -252,18 +252,6 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
       {top}
       <p class="lead">{t("devicesLead")}</p>
 
-      {(state.wrong > 0 || wrong.length > 0) && (
-        <section class="panel" aria-labelledby="wrong-title">
-          <h2 class="sub" id="wrong-title">
-            {t("wrongTitle")}
-          </h2>
-          {/* (said as a count, with its sign, and never by a color alone) */}
-          {state.wrong > 0 ? <Note tone="warn">{t("wrongToday", { n: state.wrong })}</Note> : <Note>{t("wrongNone")}</Note>}
-          <p class="hint">{t("wrongAdvice")}</p>
-          <Lines lines={wrong} devices={state.devices} />
-        </section>
-      )}
-
       {/* (said where another device has opened the vault, listed or signed out since: whether it is the person's own is theirs to know) */}
       {(opened.length > 0 || (vault && state.devices.some((device) => !device.here && (device.opened || device.before)))) && (
         <section class="panel" aria-labelledby="opened-title">
@@ -323,6 +311,19 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
         </h2>
         {rest.length > 0 ? <Lines lines={rest} devices={state.devices} /> : <p class="hint">{t("eventsEmpty")}</p>}
       </section>
+
+      {/* (only versions before the account key recorded wrong tries: kept as their record, after everything current) */}
+      {(state.wrong > 0 || wrong.length > 0) && (
+        <section class="panel" aria-labelledby="wrong-title">
+          <h2 class="sub" id="wrong-title">
+            {t("wrongTitle")}
+          </h2>
+          {/* (said as a count, with its sign, and never by a color alone) */}
+          {state.wrong > 0 ? <Note tone="warn">{t("wrongToday", { n: state.wrong })}</Note> : <Note>{t("wrongNone")}</Note>}
+          <p class="hint">{t("wrongAdvice")}</p>
+          <Lines lines={wrong} devices={state.devices} />
+        </section>
+      )}
     </section>
   );
 }

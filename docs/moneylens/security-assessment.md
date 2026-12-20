@@ -2752,11 +2752,12 @@ Written by Codex on 12 December 2026; merged on 20 December 2026 after Claude's 
 review on #1494 (SEC-9). C39 removed `vault/erase-later` on 12 December: there is no production
 caller of `askErase`, and a final unheld seven-day erasure could fall due on 19 December. Holds
 could have pushed a legacy deadline later, and no fixed date alone proves those rows are empty.
-The review accepted retiring any such held request: the owner confirmed on 13 December that no
-waiting erasure was shown (recorded on #1494); nothing can ask for one since C39; and a request
-left unread keeps the vault rather than erasing it early, while its owner can still erase at once
-from an open vault. No real account or financial data was read to implement, test or review this
-change.
+The review accepted retiring any such held request: the gate has admitted only the owner since
+money.changle.ca was deployed (`GATE: owner`, unchanged since 27 November), and the owner confirmed
+on 13 December that no waiting erasure was shown (recorded on #1494); nothing can ask for one since
+C39; and a request left unread keeps the vault rather than erasing it early, while its owner can
+still erase at once from an open vault. No real account or financial data was read to implement,
+test or review this change.
 
 Removed: asking, inspecting, holding, cancelling and settling waiting erasures, their alarm and
 request work, the cancellation action and its daily-count exception, the request letter and its
