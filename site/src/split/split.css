@@ -262,7 +262,6 @@
   line-height: var(--leading);
 }
 .split-fine:not([role="alert"]) {
-  color: var(--color-text-3);
   text-align: center;
 }
 
@@ -1207,7 +1206,7 @@
   color: var(--color-text-2);
   font-weight: 400;
 }
-.split-row-text > span {
+.split-row-text > span:not(:where(.split-row-title)) {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -1240,15 +1239,23 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .split-day .split-row-text strong,
-.split-day .split-row-text > span {
+.split-day .split-row-text > span:not(.split-row-title, .split-row-status) {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.split-day .split-row-text > span svg {
-  margin-inline-start: var(--space-1);
-  vertical-align: middle;
+.split-row-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.split-row-title > svg {
+  color: var(--color-text-2);
+}
+.split-day .split-row-text > .split-row-status {
+  font-size: var(--text-xs);
+  line-height: var(--leading);
 }
 .split-row-value {
   flex: none;
@@ -1270,7 +1277,7 @@
   .split-day .split-row {
     gap: calc(var(--space-3) / 2);
   }
-  .split-day .split-row-text > span {
+  .split-day .split-row-text > span:not(.split-row-title) {
     font-size: var(--text-xs);
   }
 }
@@ -1628,6 +1635,22 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-claim-whos .ui-pill-toggle {
   min-height: var(--tap-crowded);
   padding-inline-start: var(--space-2);
+}
+.split-note:has(+ .split-claim-strip) {
+  text-wrap: balance;
+}
+.split-claim-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.split-claim-strip > * {
+  flex: none;
+}
+.split-claim-strip .ui-pill-toggle {
+  min-width: var(--tap-crowded);
+  max-width: 100%;
 }
 /* each name with their face, smaller, ringed so it holds its own on the lit pill */
 .split-claim-whos .split-face {
@@ -2940,7 +2963,8 @@ label.split-field:focus-within {
   overflow-wrap: anywhere;
 }
 .split-storage-ledgers > li > span:first-child > small {
-  margin-inline-start: var(--space-2);
+  display: block;
+  margin: var(--space-1) 0 0;
   color: var(--color-text-2);
   font-size: var(--text-xs);
 }
@@ -3238,6 +3262,21 @@ label.split-field:focus-within {
 }
 .split-form .field input {
   caret-color: var(--gel);
+}
+@media (max-height: 660px) {
+  .split-start {
+    gap: var(--space-2);
+  }
+  .split-start .field-label {
+    margin-bottom: var(--space-1);
+  }
+  .split-start .field {
+    min-height: var(--tap-crowded);
+  }
+  .split-start .field input {
+    min-height: var(--tap);
+    padding-block: var(--space-2);
+  }
 }
 /* at the top of the ⋯ sheet, where the ledger stands with the server is its first line */
 .split-form > .split-sync {
@@ -3627,6 +3666,13 @@ a.split-send-link {
 .split-person-edit .split-note {
   margin: 0;
 }
+.split-person-edit .split-rename-note {
+  min-height: 0;
+  color: var(--color-text);
+}
+.split-person-edit .split-rename-note:not(:empty) {
+  margin-top: var(--space-1);
+}
 /* shares: one fewer, how many, one more, as one control */
 .split-stepper {
   display: flex;
@@ -3782,19 +3828,20 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
 .split-batch-what {
   display: grid;
   min-width: 0;
-  line-height: var(--leading-tight);
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+  line-height: var(--leading);
 }
-.split-batch-what > strong,
-.split-batch-what > small {
+.split-batch-what > strong:not(.is-quiet) {
+  line-height: var(--leading-tight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.split-batch-what > strong {
   font-weight: 700;
 }
 .split-batch-what > strong.is-quiet {
   color: var(--color-text-2);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 /* left out as one seen before: said in the page's own strong voice (as a sum that is off is), not in
@@ -3804,7 +3851,6 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   font-weight: 700;
 }
 .split-batch-what > small {
-  margin-top: var(--space-1);
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }

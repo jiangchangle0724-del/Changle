@@ -21,6 +21,7 @@ import { Rhythm } from "./pace";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
 import { Light } from "./Wallet";
+import { Info } from "./Info";
 
 /** The most categories named where the money went; the rest are said together. */
 const NAMED = 5;
@@ -197,9 +198,10 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
 
       {r.budgets.length > 0 && (
         <section class="panel review-part" aria-labelledby={id("budgets")}>
-          <h2 class="sub" id={id("budgets")}>
-            {t("budgetsTitle")}
-          </h2>
+          <div class="info-head">
+            <h2 class="sub" id={id("budgets")}>{t("budgetsTitle")}</h2>
+            <Info topic={"review-budgets-" + r.currency} title={t("budgetsTitle")}>{t("reviewBudgetsNow")}</Info>
+          </div>
           <p>{t("reviewBudgets", { kept: r.budgets.filter((p) => p.state !== "over").length, n: r.budgets.length })}</p>
           <ul class="list budget-progress">
             {r.budgets.map((p) => (
@@ -213,7 +215,6 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
               </li>
             ))}
           </ul>
-          <p class="hint">{t("reviewBudgetsNow")}</p>
         </section>
       )}
 

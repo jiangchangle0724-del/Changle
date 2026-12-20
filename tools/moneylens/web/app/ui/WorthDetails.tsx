@@ -1,12 +1,12 @@
 // The accounts and editing controls open from the home card.
 import { useEffect, useId, useRef, useState } from "preact/hooks";
-import { netWorth, type Holding } from "../../../src/app/balances";
+import type { Holding } from "../../../src/app/balances";
 import { setBalance, setExcluded } from "../../../src/app/ledger";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
 import { amountText, Note, todayHere, useLang } from "./common";
-import { arrow, Figures } from "./Worth";
+import { arrow, Figures, type WorthData } from "./Worth";
 
 type Actions = { store: Store; ledger: (id: string) => void; changed: () => void };
 
@@ -77,12 +77,10 @@ function AccountBalance({ holding, store, changed, ledger }: Actions & { holding
   </li>;
 }
 
-export function Worth({ importing, ...actions }: Actions & { importing: () => void }) {
+export function Worth({ importing, data, ...actions }: Actions & { importing: () => void; data: WorthData }) {
   useLang();
-  const data = netWorth(actions.store, todayHere());
   return <>
     <section class="panel worth-summary" aria-label={t("worthTitle")}>
-      <p class="hint">{t("worthExplain")}</p>
       <Figures data={data} />
       {data.totals.map((net) => <details key={net.currency} class="worth-history">
         <summary>{t("worthHistory")} · {net.currency}</summary>

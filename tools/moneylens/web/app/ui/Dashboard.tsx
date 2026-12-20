@@ -23,6 +23,7 @@ import { accountMonth, PullSync, Wallet, type AccountCard, type Lifted, type Mon
 import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent, useSpendBars } from "./meters";
 import { Rhythm } from "./pace";
 import { WorthCard } from "./Worth";
+import { Info } from "./Info";
 import { WalletArt } from "./art";
 import { MARK, Sign, Swatch } from "./glyphs";
 
@@ -251,7 +252,10 @@ export function Dashboard({ store, worth, importing, ledger, overview, privacy, 
         <Noticed store={store} today={today} own={own} categoryText={categoryText} many={many}
           open={(i) => i.kind === "copies" || !spent ? ledger(null) : spent(i.pick)} />}
       {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
-        <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
+        <div class="info-head">
+          <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
+          {progress.length > 0 && <Info topic="budget-bars" title={t("budgetsTitle")}>{t("budgetsTick")}</Info>}
+        </div>
         {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
           const amount = (n: number): string => amountText(n, p.currency);
           return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
@@ -262,7 +266,6 @@ export function Dashboard({ store, worth, importing, ledger, overview, privacy, 
             <p class="budget-words">{budgetBrief(p)}</p>
           </li>;
         })}</ul>}
-        {progress.length > 0 && <p class="hint budget-tick-hint">{t("budgetsTick")}</p>}
         {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
         <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
       </section>}
