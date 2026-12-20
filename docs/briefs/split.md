@@ -957,5 +957,5 @@
 - 2026-12-19 U2 聪明的记一笔（PR #1732，Codex 写的；第一次开头 Codex 的消息流出错，点了重试）：新文件 `smart.ts`、`tests/split-smart.test.ts`，`AddExpense.tsx`、`split.css`、`words.ts`。审的时候看了 Codex 的四张截图（空的时候的名称、边打边算、多一位数、刚记过）；走一遍里两处按新的样子改了：加起来那一行后面多了「· 每人 $16.30」；名称那一行可以横着滑，伸出屏幕的那几个不算太宽。`keys`、`kept`、`tick` 都过。
 - 2026-12-19 U6 一句话记账（PR #1739，Codex 写的）：语料一笔先交（e2c72eb1），读法改动后一笔（989f15fe）；抽看了四十来句的期望，都对（上周五是 5 天前、「我没去」就是除了我、小李不在账本里就什么都不填）。浏览器 `sentence` 过。
 - 2026-12-19 U4 动起来（PR #1741，Codex 写的）：新文件 `reveal.ts`，`SettleView.tsx`、`Ledgers.tsx`、`LedgerPage.tsx`、`parts.tsx`、`split.css`。合并前把 main（U2、U6）合进来又跑了一遍：走一遍两种尺寸、`motion`、`graph`、`moment`、`tick` 都过；打包后的 `speed` 最慢 152 毫秒（结清）。
-- 2026-12-20 小修（这一个 PR）：账目里转给你的那一行，英文写 to you 不写 to You。
+- 2026-12-19 小修（这一个 PR）：账目里转给你的那一行，英文写 to you 不写 to You。
 
