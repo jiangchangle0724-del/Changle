@@ -2,10 +2,9 @@
 // copies, a line that says what went wrong.
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
-import { partsOf } from "../../../src/app/devices";
 import type { AccountKind } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
-import { getLang, onLang, setLang, t, type Key } from "../i18n";
+import { getLang, onLang, setLang, t, type Key } from "../first-words";
 import type { Trouble } from "../../../src/vault/sync";
 
 /** Re-render when the language changes. */
@@ -96,14 +95,6 @@ export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 export function dateText(at: number): string {
   const date = new Date(at);
   return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
-}
-
-/** Translate recognized device labels and display any other label as received. */
-export function named(label: string): string {
-  const parts = partsOf(label);
-  if (!parts) return label;
-  if (parts.browser && parts.system) return t("deviceOn", { browser: parts.browser, system: parts.system });
-  return parts.browser ?? parts.system ?? t("deviceBrowser");
 }
 
 /** Sentences one after another, as the page's language writes them: in Chinese with nothing between, in English with a space. */

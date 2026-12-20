@@ -3,7 +3,7 @@
 // anyone's money). Locked, a frosted pane lies over the front card with a lock on it. It is a picture only, hidden
 // from screen readers; the first time it is drawn its cards fan out and the line draws itself, except with reduced
 // motion (styles.css, `.door-art`).
-import { t } from "../i18n";
+import { t } from "../first-words";
 import { categoryClass } from "./category";
 import { smoothPath } from "./pace";
 

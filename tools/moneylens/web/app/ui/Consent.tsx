@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { agree } from "../../../src/app/consent";
 import type { Ask } from "../../../src/app/door";
 import { CONSENT_ITEMS, CURRENT, type ConsentItem } from "../../../src/core/consent";
-import { getLang, t, type Key } from "../i18n";
+import { getLang, t, type Key } from "../first-words";
 import { TEXTS, appVersion, partsOf, type Document } from "../legal";
 import { Note, Shell, Title, useLang } from "./common";
 import { MARK, Sign } from "./glyphs";

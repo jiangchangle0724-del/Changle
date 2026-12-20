@@ -2,9 +2,9 @@
 // Share both the in-flight request and its result with idle tab warming.
 import type { FunctionComponent } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
-import { t, type Key } from "../i18n";
+import { t, type Key } from "../first-words";
 import { Head, Title } from "./common";
-import { navigation, observeAmounts } from "./motion";
+import { navigation } from "./motion";
 
 // An open vault owns its in-memory presentation state. A new vault, a sign-out
 // or a remount discards the gesture listeners and any snapshots of the old one.
@@ -12,9 +12,9 @@ export function useNavigation(vault: string | null, depth: number, overview: () 
   const [motion] = useState(navigation);
   useLayoutEffect(() => {
     if (!vault) return;
-    const stop = motion.listen(depth, overview);
-    const amounts = observeAmounts(document.getElementById("app")!);
-    return () => { stop(); amounts(); };
+    const session = motion.listen(depth, overview);
+    const cancel = warmTabs([session]);
+    return () => { cancel(); session.stop(); };
   }, [vault]);
   return motion;
 }
@@ -39,6 +39,7 @@ export function screen<M, P extends object>(
   file: string,
   pick: (module: M) => FunctionComponent<P>,
   heading: Key | ((props: P) => Key) | null,
+  DeferredPlaceholder?: FunctionComponent,
 ) {
   let ready: FunctionComponent<P> | undefined;
   let pending: Promise<void> | undefined;
@@ -63,7 +64,7 @@ export function screen<M, P extends object>(
     useLayoutEffect(() => {
       if (ready) return;
       let live = true;
-      void (async () => {
+      const start = async () => {
         const build = attempt ? await checkBuild() : "unknown";
         if (build === "changed") {
           if (live) location.reload();
@@ -80,12 +81,16 @@ export function screen<M, P extends object>(
           if (build === "same") location.reload();
           else setState("failed");
         }
-      })();
-      return () => { live = false; };
+      };
+      // Inline findings can wait for the first paint. Screens opened by a
+      // tap and explicit retries should start their requests immediately.
+      const cancel = DeferredPlaceholder && !attempt ? afterPaint(start, true) : void start();
+      return () => { live = false; cancel?.(); };
     }, [attempt]);
 
     const Loaded = ready;
     if (Loaded) return <Loaded {...props} />;
+    if (DeferredPlaceholder && state !== "failed") return <DeferredPlaceholder />;
     const retry = () => { setState("loading"); setAttempt(attempt + 1); };
     const body = state === "failed" ? (
       <div class="screen-failed" role="alert">
@@ -112,16 +117,22 @@ export function screen<M, P extends object>(
 // Don't compete with the first paint. Safari without requestIdleCallback
 // gets a short delay after the paint instead. A failed warm-up is silent.
 export function warmTabs(tabs: readonly { preload: () => Promise<void> }[]): () => void {
-  const warm = () => { for (const tab of tabs) void tab.preload().catch(() => {}); };
-  let cancel = () => {};
+  return afterPaint(() => { for (const tab of tabs) void tab.preload().catch(() => {}); });
+}
+
+// A visible placeholder must also resolve when idle callbacks never run.
+function afterPaint(start: () => void, visible = false): () => void {
+  let idle: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    cancelAnimationFrame(frame);
+    if (idle !== undefined) cancelIdleCallback(idle);
+    clearTimeout(timer);
+  };
+  const run = () => { cancel(); start(); };
   const frame = requestAnimationFrame(() => {
-    if (typeof requestIdleCallback === "function") {
-      const id = requestIdleCallback(warm);
-      cancel = () => cancelIdleCallback(id);
-    } else {
-      const id = setTimeout(warm, 300);
-      cancel = () => clearTimeout(id);
-    }
+    if (typeof requestIdleCallback === "function") idle = requestIdleCallback(run);
+    if (visible || idle === undefined) timer = setTimeout(run, 300);
   });
-  return () => { cancelAnimationFrame(frame); cancel(); };
+  return cancel;
 }

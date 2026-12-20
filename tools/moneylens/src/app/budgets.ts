@@ -12,7 +12,7 @@ import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf } from "./ledger";
 import type { Changed } from "./transactions";
 
-export { usualOf, type Usual } from "./insights";
+export { usualOf, type Usual } from "./insightBasics";
 
 export type Budget = { id: string; category: string; currency: string; amount: number; made: string };
 export type Progress = {

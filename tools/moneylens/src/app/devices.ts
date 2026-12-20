@@ -13,6 +13,8 @@
 import { isId } from "../core/ids";
 import type { Ask } from "./door";
 import { pendingOf, type Pending } from "./erase";
+import { troubleOf, type Trouble } from "./trouble";
+export { troubleOf, type Trouble } from "./trouble";
 
 /**
  * A device that is signed in, as its owner sees it. `here`: the one asking. `unlocked`: the server counts it as
@@ -33,7 +35,6 @@ export type Kind = (typeof KINDS)[number] | "other";
  */
 export type Line = { at: number; kind: Kind; here: boolean; session: string | null; label: string | null };
 
-export type Trouble = "signed-out" | "busy" | "offline" | "server";
 /** `vault`: the account holds one. `pending`: an erasing of it asked for (erase.ts). */
 export type Listing = { ok: true; devices: Device[]; lines: Line[]; wrong: number; vault: boolean; pending: Pending | null } | { ok: false; why: Trouble };
 
@@ -47,14 +48,6 @@ const LABEL_MOST = 120;
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
-
-/** Why an answer is not the one asked for. Not let in any more (401, 403) is "signed out": the screen behind this one says which. */
-export function troubleOf(answer: { status: number } | null): Trouble {
-  if (answer === null) return "offline";
-  if (answer.status === 401 || answer.status === 403) return "signed-out";
-  // (too many requests from this address in a minute: nothing is wrong with the server)
-  return answer.status === 429 ? "busy" : "server";
-}
 
 function readDevices(sent: unknown): Device[] | null {
   if (!Array.isArray(sent) || sent.length > DEVICES_MOST) return null;

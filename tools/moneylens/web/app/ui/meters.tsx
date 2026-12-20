@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Progress } from "../../../src/app/budgets";
 import type { GoalProgress } from "../../../src/app/goals";
 import type { Day } from "../../../src/core/dates";
-import { getLang, t } from "../i18n";
+import { getLang, t } from "../first-words";
 import { amountText } from "./common";
 import { goalShare } from "./shares";
 

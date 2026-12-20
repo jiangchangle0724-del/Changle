@@ -24,7 +24,8 @@ import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, groupOf, imports, madeAt, storedTxns, txns, unsureMoves } from "./ledger";
+import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns, unsureMoves } from "./ledger";
+export { sameAccounts } from "./ledger";
 
 /** A transaction as the screen shows it: with its account, and its category and where that came from. */
 export type Shown = { txn: Txn; account: Account; classified: Classified };
@@ -374,34 +375,6 @@ export function removeLine(store: Store, id: string): { ok: true; removed: Txn }
   if (!txn) return { ok: false, why: "unknown" };
   if (txn.importId !== undefined || !removal(store, [txn], []).ok) return { ok: false, why: "invalid" };
   return { ok: true, removed: txn };
-}
-
-/**
- * Accounts that look like one account kept more than once: open, of the same kind and currency, with the same last four
- * digits, and never two different banks named among them. In each group the one to keep comes first: the one with the
- * shortest name (a card made for a name already taken got a number after it), then the one imported into first, the
- * name, the id. (Before a file's number alone was enough to find its account, every statement of one card became a
- * card of its own: whose.ts.)
- */
-export function sameAccounts(store: Store): Account[][] {
-  const first = new Map<string, string>();
-  for (const r of imports(store)) if (!first.has(r.account) || r.at < first.get(r.account)!) first.set(r.account, r.at);
-  const groups = new Map<string, Account[]>();
-  for (const a of accounts(store)) {
-    if (a.closed || typeof a.last4 !== "string" || a.last4 === "") continue;
-    const key = JSON.stringify([a.kind, a.currency, a.last4]);
-    groups.set(key, [...(groups.get(key) ?? []), a]);
-  }
-  const order = (a: Account, b: Account): number => {
-    const at = first.get(a.id) ?? "\uffff", bt = first.get(b.id) ?? "\uffff";
-    return a.name.length - b.name.length || (at < bt ? -1 : at > bt ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  };
-  const out: Account[][] = [];
-  for (const group of groups.values()) {
-    const banks = new Set(group.map((a) => phraseOf(typeof a.institution === "string" ? a.institution : "")).filter((bank) => bank !== ""));
-    if (group.length > 1 && banks.size <= 1) out.push([...group].sort(order));
-  }
-  return out.sort((a, b) => order(a[0]!, b[0]!));
 }
 
 /**

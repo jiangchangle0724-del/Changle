@@ -1,6 +1,6 @@
 // What the app and other screens need from Transactions without loading it: the screen itself
 // loads lazily (2026-12-20), so its position in browser history and a day's name live here.
-import { getLang } from "../i18n";
+import { getLang } from "../first-words";
 import { todayHere } from "./common";
 import { dayText } from "./meters";
 

@@ -2031,8 +2031,12 @@ try {
   await unsure.getByText("-$41.07", { exact: false }).waitFor();
   await unsure.getByText("$41.07", { exact: false }).first().waitFor();
   await screen(page, "unsure-move");
+  const pushedBeforeMove = times("sync/push");
   await unsure.getByRole("button", { name: "是同一笔钱", exact: true }).click();
+  // Wait for the lazy edit itself before looking for the new sync, since the old status can still be visible.
+  await unsure.waitFor({ state: "detached" });
   await page.getByText("已同步", { exact: true }).waitFor();
+  assert.ok(times("sync/push") > pushedBeforeMove, "the move was not sent");
   assert.equal(await page.locator(".unsure-moves").count(), 0);
   await place(page, "看板");
   await overviewMonth.selectOption("2026-07");
@@ -2527,21 +2531,58 @@ try {
     const cold = await fresh.newPage();
     await standalone(cold);
     watch(cold);
+    await cold.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00")); // same month as the dismissal above
     await cold.addInitScript("window.requestIdleCallback = () => 1"); // no idle warming
+
+    // C78: on slow 3G (400 kbps, 400 ms), allow only the entry and its modulepreloads.
+    // Hold every other script until the synced figures have actually had a frame to paint.
+    const cdp = await fresh.newCDPSession(cold);
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false, latency: 400, downloadThroughput: 400_000 / 8, uploadThroughput: 400_000 / 8, connectionType: "cellular3g",
+    });
+    const html = readFileSync("dist/app/index.html", "utf8");
+    const first = new Set(Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g), (match) => match[1]!));
+    const gate = () => {
+      let release!: () => void;
+      const wait = new Promise<void>((resolve) => { release = resolve; });
+      return { wait, release };
+    };
+    const homePaint = gate(), firstTab = gate(), firstSwipe = gate();
     const loaded: string[] = [];
-    await cold.route("**/assets/*.js", (route) => {
-      loaded.push(new URL(route.request().url()).pathname);
+    await cold.route("**/assets/*.js", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      loaded.push(path);
+      if (!first.has(path)) await homePaint.wait;
+      if (path.startsWith("/assets/More-")) await firstTab.wait;
+      if (path.startsWith("/assets/edge-")) await firstSwipe.wait;
       return route.continue();
     });
-    await cold.goto(ORIGIN);
+    await cold.goto(ORIGIN, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await cold.getByText("Synced", { exact: true }).waitFor();
+    const placeholder = cold.locator('.dashboard-insights[aria-busy="true"] .skeleton').first();
+    await placeholder.waitFor();
+    await cold.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
+    const figures = cold.locator(".dashboard-amount + .figure-chars");
+    await figures.first().waitFor();
+    assert.deepEqual(await figures.allTextContents(), await page.locator(".dashboard-amount").allTextContents());
+    assert.ok(!loaded.some((path) => /\/(More|Ledger|edge|gestures)-/.test(path)), "no idle warming before the first tap");
+    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    const budgetTop = () => cold.locator(".dashboard-budgets").evaluate((el) => el.getBoundingClientRect().top);
+    const beforeInsights = await budgetTop();
+    homePaint.release();
+    const findings = cold.locator(".dashboard-insights:not([aria-busy]) .insight-cards .insight");
+    await findings.first().waitFor();
+    assert.equal(await placeholder.count(), 0);
+    assert.equal(await cold.locator(".insight-all").innerText(), `All ${beforeDismiss - 1}`);
+    assert.ok(loaded.some((path) => path.startsWith("/assets/Insights-") && !first.has(path)), "the findings arrived separately");
     const initial = new Set(loaded);
+    assert.ok(Math.abs(await budgetTop() - beforeInsights) < 1, "the budget below the findings stayed in place");
+    console.log("C78: slow 3G home painted with lazy scripts held, then the findings respected the prior dismissal without moving the budget");
 
     // Use the already synced phone before the cold screen reloads and retry probes.
     // The initial request set above stays frozen. Each cold reload below starts a new log.
     await cold.emulateMedia({ reducedMotion: "no-preference" });
     // C67: real touch input, so Chromium can take a vertical drag for scrolling.
-    const cdp = await fresh.newCDPSession(cold);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     const lift = async () => {
@@ -2553,7 +2594,10 @@ try {
       await until(cold, '!document.documentElement.className.includes("moving-")', "screen settled");
       await cold.evaluate("Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined)))");
     };
-    await cold.locator(".nav-more").click();
+    await cold.locator(".nav-more").tap();
+    await cold.locator(".screen-loading").waitFor();
+    assert.equal(await cold.evaluate("history.state?.moneylens"), "more");
+    firstTab.release();
     const sheet = cold.locator(".sheet");
     const headerBox = sheet.locator(".hero-head");
     await headerBox.waitFor();
@@ -2572,6 +2616,24 @@ try {
     await lift();
     await sheet.waitFor({ state: "detached" });
     await title(cold, "Your vault is open").waitFor();
+    // With the preview script still in flight the first edge gesture must complete
+    // a plain Back, leaving neither a translated page nor a detached preview.
+    await cold.locator(".nav-ledger").tap();
+    await cold.locator(".line-head").first().waitFor();
+    await settle();
+    await touch("touchStart", 18, 500);
+    await touch("touchMove", 70, 500);
+    await touch("touchMove", 190, 500);
+    await lift();
+    await title(cold, "Your vault is open").waitFor();
+    await settle();
+    assert.equal(await cold.evaluate("history.state?.moneylens ?? null"), null);
+    assert.equal(await cold.locator(".previous-screen, main.swiping").count(), 0);
+    assert.ok(loaded.some((path) => path.startsWith("/assets/edge-")), "standalone preview requested on demand");
+    const preview = cold.waitForResponse("**/assets/edge-*.js");
+    firstSwipe.release();
+    await (await preview).finished();
+    console.log("C78: first tab, sheet pull and standalone Back passed without idle warming");
     await cold.locator(".nav-ledger").click();
     await cold.locator(".line-head").first().waitFor();
     await settle();
@@ -2613,7 +2675,7 @@ try {
 
     const tabs = new Map<string, string>();
     const screens = [
-      ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"],
+      ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"], ["worth", "What you have"],
       ["devices", "Devices and activity"], ["erase", "Erase the vault"], ["sort", "Quick sort"],
       ["goals", "Goals"], ["rules", "Rules and merchant names"], ["review", "Month in review"],
       ["overview", "Overview"], ["report", "Year report"], ["privacy", "Privacy and data"],
@@ -2625,12 +2687,15 @@ try {
       loaded.length = 0;
       await cold.reload();
       await title(cold, heading).waitFor();
+      if (step === "worth") await cold.locator(".worth-summary").waitFor();
       if (step === "privacy") await cold.locator(".research-privacy").waitFor();
       if (step === "owner") await cold.locator(".research-owner").waitFor();
       if (step.startsWith("doc-")) await cold.locator("article.legal").waitFor();
       await cold.locator(".hero-head .back-btn").waitFor();
       await withinInsets(cold, step);
-      const chunk = loaded.find((path) => !initial.has(path));
+      // An edge preview or shared helper can arrive before the screen on a restored history step.
+      const name = step.startsWith("doc-") ? "consent" : step === "rules" ? "rulesnames" : step === "worth" ? "worthdetails" : step;
+      const chunk = loaded.find((path) => !initial.has(path) && path.toLowerCase().startsWith(`/assets/${name}-`));
       assert.ok(chunk, `${step} needed no new script beyond the first screen`);
       if (step === "import" || step === "budgets" || step === "more") tabs.set(step, chunk);
     }

@@ -2,7 +2,7 @@
 // computer, a rail down the side with all of them, and locking and signing out at its foot. One list, laid out by the
 // width (styles.css: `.nav`). Each place is the home or a screen laid over it (App.tsx, `LAID`; the demo's own list).
 import type { ComponentChildren } from "preact";
-import { t, type Key } from "../i18n";
+import { t, type Key } from "../first-words";
 import { useLang } from "./common";
 
 export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "rules" | "overview" | "report" | "privacy" | "devices" | "more";

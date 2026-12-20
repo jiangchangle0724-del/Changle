@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { Store } from "../../../src/vault/sync";
-import { t } from "../i18n";
+import { t } from "../first-words";
 import { Note, todayHere } from "./common";
 import { dismissInstall, install, installHint } from "./install";
 

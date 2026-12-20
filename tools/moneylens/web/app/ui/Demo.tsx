@@ -15,7 +15,7 @@ import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
 import { Report, type ReportPosition } from "./Report";
 import { Dashboard } from "./Dashboard";
-import { Worth } from "./Worth";
+import { Worth } from "./WorthDetails";
 import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";

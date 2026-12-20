@@ -4,7 +4,6 @@
 // (the Colour-Is-Data rule: the colour sits in the swatch, the name stays ink). A category of the person's own has the
 // tag; what is not sorted yet, the tray. The signs are pictures beside words that say the same, so they are hidden from
 // screen readers.
-import { partsOf } from "../../../src/app/devices";
 import { CARD_PAYMENT, TRANSFER } from "../../../src/core/classify";
 import { categoryClass } from "./category";
 
@@ -90,12 +89,6 @@ export const MARK = {
   // (a month told: Review.tsx, and its way in on the home)
   month: `${box(4, 5, 16, 15, 2.5)}M4 10h16M8.5 3v4M15.5 3v4M8 14h3M8 17h6`,
 } as const;
-
-/** A device's sign, from what it says of itself: a phone, a tablet, a computer, or only a browser (devices, passkeys). */
-export function deviceMark(label: string | null): string {
-  const system = label === null ? null : (partsOf(label)?.system ?? null);
-  return system === "iPhone" || system === "Android" ? MARK.phone : system === "iPad" ? MARK.tablet : system ? MARK.computer : MARK.browser;
-}
 
 /** A sign that is no category's, in ink on a quiet swatch. */
 export function Sign({ d, class: name = "" }: { d: string; class?: string }) {

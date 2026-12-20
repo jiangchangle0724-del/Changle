@@ -22,6 +22,7 @@ import { Glyph, Sign, SIGN, Swatch } from "./glyphs";
 import { categoryClass } from "./category";
 import { dayText } from "./meters";
 import { CardHead, type Lifted } from "./Wallet";
+import { attachSheet } from "./sheet";
 import { monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { SortPrompt } from "./Dashboard";
@@ -533,13 +534,14 @@ function LineMenu({ name, actions, done }: { name: string; actions: Action[]; do
   useLayoutEffect(() => {
     const sheet = dialog.current!;
     sheet.showModal();
+    const detach = attachSheet(sheet, () => choose());
     const back = () => { pushed.current = false; sheet.close(); done(); };
     try {
       history.pushState({ ...history.state, lineActions: true }, "");
       pushed.current = true;
       window.addEventListener("popstate", back);
     } catch { /* Safari may rate-limit history while typing. Escape and Cancel still work. */ }
-    return () => { window.removeEventListener("popstate", back); sheet.close(); };
+    return () => { detach(); window.removeEventListener("popstate", back); sheet.close(); };
   }, []);
   function choose(action?: Action) {
     dialog.current?.close();

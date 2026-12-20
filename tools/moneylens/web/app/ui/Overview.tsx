@@ -12,7 +12,8 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { Bars, moneyFlow, MoneyFlow, monthName, monthText, Ring, type FlowBand } from "./charts";
+import { Bars, monthName, monthText } from "./charts";
+import { moneyFlow, MoneyFlow, Ring, type FlowBand } from "./overview-charts";
 import { dayText } from "./meters";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 

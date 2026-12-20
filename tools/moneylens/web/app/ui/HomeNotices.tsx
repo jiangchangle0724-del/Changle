@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Failed } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import { erasing, keepVault, type Pending } from "../../../src/app/erase";
-import { t, type Key } from "../i18n";
+import { t, type Key } from "../first-words";
 import { Note, dateText, sentences, useLang } from "./common";
 
 export const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", server: "endServer" };

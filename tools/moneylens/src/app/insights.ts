@@ -8,31 +8,17 @@ import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { netWorth } from "./balances";
 import { budgetsOf } from "./budgets";
+import { MIN_LINES, USUAL_MONTHS, usualAmount, wholeMove } from "./insightBasics";
 import { accounts, BOOK, txns } from "./ledger";
 import { overviewData, paceOf } from "./overview";
 import { nearTwice, twice, type LinePick } from "./transactions";
 
-const MIN_LINES = 20, USUAL_MONTHS = 3, CHANGE_PERCENT = 30, CHANGE_DOLLARS = 50;
+const CHANGE_PERCENT = 30, CHANGE_DOLLARS = 50;
 const PRICE_PERCENT = 5, POSTING_DRIFT = 3, MISSED_DAYS = 10, BILL_DAYS = 7, FORECAST_DAY = 7;
 const FIRST_ANNUAL = 2, FIRST_REGULAR = 3, ACTIVE_PERIODS = 1.5;
 const PEAK_MONTHS = 6, PEAK_MULTIPLE = 2, RECAP_WEEKS = 8;
 // Enough to see two annual charges and the date a third would have been expected.
 const LOOKBACK = 26;
-
-/** Shared three-month average: refunds and moves retain summarize's meaning. */
-export function usualAmount(sum: number): number { return Math.round(sum / USUAL_MONTHS); }
-export type Usual = { category: string; currency: string; amount: number };
-/** The three complete calendar months before this one, including months with no lines. */
-export function usualOf(store: Store, today: Day): Usual[] {
-  const first = `${monthOf(today)}-01`;
-  const { entries, kindOf } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
-  const whole = summarize(entries, kindOf);
-  // (more refunds than spending, or a unit that rounds to nothing: no usual then, as no budget can be that amount)
-  return Object.entries(whole).flatMap(([currency, totals]) => Object.entries(totals.byCategory)
-    .filter(([category]) => kindOf(category) === "expense")
-    .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) }))
-    .filter((usual) => usual.amount > 0));
-}
 
 type Finding =
   | { kind: "over"; by: number }
@@ -281,7 +267,7 @@ function ledgers(store: Store, today: Day) {
   entries.forEach((entry, i) => {
     const { txn, currency } = eligible[i]!;
     const split = entry.splits?.length;
-    if (split ? entry.splits!.every((p) => kindOf(p.category ?? "") === "transfer") : kindOf(entry.category ?? "") === "transfer") return;
+    if (wholeMove(entry, kindOf)) return;
     if (!groups.has(currency)) groups.set(currency, { entries: [], byAccount: new Map(), current: new Map(), peaks: new Map() });
     const group = groups.get(currency)!;
     group.entries.push(entry);

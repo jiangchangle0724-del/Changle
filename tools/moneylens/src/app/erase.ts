@@ -2,7 +2,7 @@
  * Erase an open vault immediately, or inspect and cancel a pending erasure. Reject malformed dates.
  */
 import { isId } from "../core/ids";
-import { troubleOf, type Trouble } from "./devices";
+import { troubleOf, type Trouble } from "./trouble";
 import type { Ask } from "./door";
 
 /** An erasing asked for, as a session is shown it: when it was asked for, when it is due, and by which session (`here`: this one). */
