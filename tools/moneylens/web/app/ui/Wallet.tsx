@@ -53,30 +53,23 @@ const CARD_COLOURS = 6;
 /** The cards that move one by one when the stack fans out (styles.css names that many). */
 const NAMED = 8;
 
-/** Where the month's categories shine on the front card, the largest first: round its right side, clear of the figure. */
-const SPOTS: readonly (readonly [number, number])[] = [[94, 12], [68, -2], [104, 58], [82, 36]];
-
 /**
- * The front card's light: the month's largest categories, each a soft glow in its own ink, as large as its share, so
- * that the card takes the colour of where the money went. With nothing sorted yet, a plain cool light.
+ * The card's own light (C74): its periwinkle glow, and the month's largest category, faint, beside it. One soft hue
+ * and a hint of another, where there used to be a spot for each of the four largest.
  */
 export function Light({ shares }: { shares: Share[] }) {
   const id = useId();
-  const lit = shares.filter((s) => s.amount > 0 && s.category !== null).slice(0, SPOTS.length);
-  const whole = lit.reduce((sum, s) => sum + s.amount, 0);
+  const top = shares.filter((s) => s.amount > 0 && s.category !== null).sort((a, b) => b.amount - a.amount)[0];
   return (
     <svg class="wallet-light" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
         <filter id={id} x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="11" />
+          <feGaussianBlur stdDeviation="14" />
         </filter>
       </defs>
       <g filter={`url(#${id})`}>
-        {lit.length === 0 ? (
-          <circle class="wallet-light-plain" cx={88} cy={86} r={40} />
-        ) : (
-          lit.map((s, i) => <circle key={s.category} class={categoryClass(s.category)} cx={SPOTS[i]![0]} cy={SPOTS[i]![1]} r={10 + 38 * Math.sqrt(s.amount / whole)} />)
-        )}
+        <circle class="wallet-light-plain" cx={92} cy={6} r={42} />
+        {top && <circle class={`wallet-light-top ${categoryClass(top.category)}`} cx={108} cy={70} r={26} />}
       </g>
     </svg>
   );

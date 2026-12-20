@@ -123,7 +123,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
         })()}
         <section class="panel overview-where">
           <h2 class="sub">{t("overviewSpending")}</h2>
-          <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
+          <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} month={view.month ?? undefined} open={spent ? (category) => (pin(), spent({ month: view.month!, currency: c.currency, category })) : undefined} />
         </section>
         <FlowPanel key={view.month} month={view.month!} view={c} store={room.store} categoryText={categoryText}
           open={(pick) => { pin(); spent?.(pick); }} />

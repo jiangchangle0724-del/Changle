@@ -23,7 +23,7 @@ import { statementsDue } from "../../../src/app/statements";
 import { isLeft, leftToSpend } from "../../../src/app/left";
 import { Bars, Spend, monthName } from "./charts";
 import { accountMonth, PullSync, Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
-import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent, useSpendBars } from "./meters";
+import { BudgetMeter, budgetBrief, EmptyArt, GoalMeter, goalWords, dayText, percent, useSpendBars } from "./meters";
 import { Rhythm } from "./pace";
 import { WorthCard } from "./Worth";
 import { Info } from "./Info";
@@ -312,7 +312,8 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
           {progress.length > 0 && <Info topic="budget-bars" title={t("budgetsTitle")}>{t("budgetsTick")}</Info>}
         </div>
-        {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
+        {/* (C74: none yet, a small picture, what they are for, and the one next step) */}
+        {progress.length === 0 ? <div class="empty-small"><EmptyArt kind="budgets" /><p class="hint">{t("budgetsEmptyWhy")}</p></div> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
           const amount = (n: number): string => amountText(n, p.currency);
           return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
             <Swatch category={p.category} />
@@ -323,11 +324,11 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
           </li>;
         })}</ul>}
         {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
-        <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
+        <button type="button" class={progress.length ? "btn btn-quiet" : "btn btn-primary"} onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
       </section>}
       {lines.length > 0 && goalHeld.length > 0 && <section class="panel dashboard-goals" aria-labelledby="dashboard-goals">
         <h2 class="sub" id="dashboard-goals">{t("goalsTitle")}</h2>
-        {goalRows.length === 0 ? <p class="hint">{t("goalsEmpty")}</p> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
+        {goalRows.length === 0 ? <div class="empty-small"><EmptyArt kind="goals" /><p class="hint">{t("goalsEmptyWhy")}</p></div> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
           const amount = (n: number): string => amountText(n, p.currency);
           return <li class={"goal-progress-row goal-" + p.state} key={goal.id}>
             <p class="goal-progress-name">{goal.name}</p>
@@ -338,7 +339,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
             <p class="hint">{goalWords(p, today)}</p>
           </li>;
         })}</ul>}
-        <button type="button" class="btn btn-quiet" onClick={goals}>{t(goalRows.length ? "goalsChange" : "goalsSet")}</button>
+        <button type="button" class={goalRows.length ? "btn btn-quiet" : "btn btn-primary"} onClick={goals}>{t(goalRows.length ? "goalsChange" : "goalsSet")}</button>
       </section>}
       {currencies.map((currency) => {
         const rows: Flow[] = Object.entries(history).map(([month, values]) => ({ month, income: values[currency]?.income ?? 0, spending: values[currency]?.spending ?? 0, net: values[currency]?.net ?? 0 }));
