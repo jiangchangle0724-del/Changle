@@ -48,6 +48,7 @@ import { change, timings } from "./reveal";
 import { SettleView } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
+import { settleTime } from "./smart";
 import { turn } from "./turns";
 import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
@@ -346,6 +347,9 @@ export function LedgerPage({ id }: { id: string }) {
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           {/* an empty ledger says so once, in the list's own empty state */}
           {(hasExpenses || transfersOf(ledger).length > 0) && <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} />}
+          {!locked && hasExpenses && (
+            <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(null); setView("settle"); }} />
+          )}
           <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : () => setInviting("send")} />
           <NextPayer ledger={ledger} me={me} lang={lang} onAdd={locked ? undefined : (who) => openEntry(null, who)} />
           {(expensesOf(ledger).length >= SEARCH_FROM || query) && (
@@ -515,6 +519,43 @@ function SyncNote({ ledger, lost, line, lang, onSignIn }: { ledger: Ledger; lost
         {line?.text ?? ""}
       </span>
     </>
+  );
+}
+
+/** Only the editable list shows this, never the view link that shares Standing. */
+function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: boolean; lang: Lang; onSee: () => void }) {
+  const key = `changle.split.settle.${ledger.id}`;
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  });
+  const nudge = settleTime(ledger, Date.now(), clear);
+  const wait = nudge?.wait;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = window.setTimeout(() => refresh((n) => n + 1), Math.min(wait, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+  if (!nudge || wait || dismissed === String(nudge.expenses)) return null;
+  const dismiss = () => {
+    const mark = String(nudge.expenses);
+    setDismissed(mark);
+    try {
+      localStorage.setItem(key, mark);
+    } catch {
+      // This visit only, on a phone that can't keep it.
+    }
+  };
+  return (
+    <div className="split-settle-nudge">
+      <p>{say(lang, "settleTime")}</p>
+      <Button size="sm" tone="quiet" onClick={onSee}>{say(lang, "settleSee")}</Button>
+      <Button tone="icon" icon={X} label={say(lang, "close")} onClick={dismiss} />
+    </div>
   );
 }
 

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { fromMinor, portions, type Entry, type Expense, type Ledger } from "../src/split/core";
 import { blankDraft, draftOf } from "../src/split/draft";
 import { money } from "../src/split/format";
-import { looksOff, preview, suggestNames } from "../src/split/smart";
+import { localCurrency, looksOff, preview, settleTime, suggestNames } from "../src/split/smart";
+import { CURRENCY_PLACES, say } from "../src/split/words";
+import { CURRENCIES, isCode } from "../src/tools/money";
 import { randomLedger } from "./split/ledgers";
 
 const time = (hour: number, minute = 0) => new Date(2026, 5, 1, hour, minute).getTime();
@@ -20,6 +22,56 @@ const ignored: Entry[] = [
   bill("r", { refund: true, note: "Deposit" }),
   bill("g", { gone: 0, note: "Deleted" }),
 ];
+
+// Exercise every spelling, including the older ones a phone can still report.
+const zones = new Set<string>();
+for (const row of CURRENCY_PLACES) {
+  assert.ok(row.place.en && row.place.zh && row.place.en !== row.place.zh);
+  for (const zone of row.zones) {
+    assert.ok(!zones.has(zone), zone);
+    zones.add(zone);
+    assert.deepEqual(localCurrency(zone), { currency: row.currency, place: row.place }, zone);
+  }
+}
+const offered = CURRENCY_PLACES.map((row) => row.currency).filter(isCode);
+assert.deepEqual(new Set(offered), new Set(CURRENCIES.map((c) => c.code)));
+for (const [currency, places] of Object.entries({
+  CAD: ["America/Vancouver", "America/Toronto", "America/St_Johns", "America/Whitehorse", "America/Regina", "America/Coral_Harbour"],
+  USD: ["America/Los_Angeles", "America/New_York", "America/Indiana/Knox", "America/Anchorage", "Pacific/Honolulu"],
+  MXN: ["America/Mexico_City", "America/Tijuana"],
+  EUR: ["Europe/Paris", "Europe/Berlin", "Europe/Dublin", "Atlantic/Canary", "Asia/Nicosia"],
+  CNY: ["Asia/Shanghai", "Asia/Urumqi"], HKD: ["Asia/Hong_Kong"], TWD: ["Asia/Taipei"],
+  GBP: ["Europe/London"], KRW: ["Asia/Seoul"], SGD: ["Asia/Singapore"], AUD: ["Australia/Perth", "Australia/Sydney"],
+})) {
+  for (const zone of places) assert.equal(localCurrency(zone)?.currency, currency, zone);
+}
+for (const zone of ["", "UTC", "America/Sao_Paulo", "Europe/Zurich", "America/Unknown", "toString"]) assert.equal(localCurrency(zone), null);
+const tokyo = localCurrency("Asia/Tokyo")!;
+assert.deepEqual(tokyo, { currency: "JPY", place: { zh: "日本", en: "Japan" } });
+assert.equal(say("en", "hereCurrency", { place: tokyo.place.en, currency: tokyo.currency }), "In Japan? Use JPY");
+assert.equal(say("zh", "hereCurrency", { place: tokyo.place.zh, currency: "日元" }), "在日本？用日元");
+console.log(`ok   local currency: ${zones.size} zones, all picker currencies, Mexico, unknown zones and both languages`);
+
+const days = 48 * 60 * 60_000;
+const meal = bill("meal", { date: "2025-01-01", split: { how: "equal", among: ["a", "b"] } });
+const partial: Entry = { kind: "transfer", id: "p", from: "b", to: "a", amount: 10, at: now + 60_000 };
+const due = now + days;
+assert.deepEqual(settleTime(ledger(meal), due - 60_000), { wait: 60_000, expenses: 1 });
+assert.deepEqual(settleTime(ledger(meal), due - 1), { wait: 1, expenses: 1 });
+assert.deepEqual(settleTime(ledger(meal), due), { wait: 0, expenses: 1 });
+assert.equal(settleTime(ledger(), due), null);
+assert.equal(settleTime({ ...ledger(meal), locked: 0 }, due), null);
+assert.equal(settleTime(ledger(meal, { ...partial, amount: 50 }), due + days), null);
+assert.equal(settleTime(ledger(partial), due + days), null);
+assert.equal(settleTime(ledger({ ...meal, gone: now }, partial), due + days), null);
+assert.deepEqual(settleTime(ledger(partial, meal), due), { wait: 60_000, expenses: 1 });
+assert.deepEqual(settleTime(ledger(partial, meal), due + 60_000), { wait: 0, expenses: 1 });
+assert.equal(settleTime(ledger(meal, { ...partial, gone: due }), due)?.wait, days);
+const again = ledger(bill("new", { at: due }), meal);
+assert.deepEqual(settleTime(again, due), { wait: days, expenses: 2 });
+assert.deepEqual(settleTime(again, due + days), { wait: 0, expenses: 2 });
+assert.deepEqual(settleTime(ledger(meal, bill("late", { at: now - 1 })), due), { wait: 0, expenses: 2 });
+console.log("ok   settle: 47:59 and 48:00, recorded time, square, locked, transfers, deletions and new expenses");
 
 // Entry order need not be time order. The newest spelling and category win, but frequency comes first.
 const tea = bill("1", { note: "  Green   Tea ", merchant: "Cafe", at: now - 40, category: "groceries" });

@@ -1,11 +1,31 @@
-/** Suggestions, the split under the amount and the two checks before saving. All local to one ledger. */
+/** Suggestions for one ledger, all worked out on the phone. */
 import type { Lang } from "../i18n";
 import type { Category } from "./categories";
-import { expensesOf, itemPortions, portions, type Expense, type Ledger } from "./core";
+import { expensesOf, itemPortions, portions, settlement, type Expense, type Ledger } from "./core";
 import { amountOf, draftProblem, mostPaid, payersOf, splitOf, type Draft } from "./draft";
 import { decimalsOf } from "./format";
 import { categoryOf } from "./kinds";
-import { say } from "./words";
+import { CURRENCY_PLACES, say } from "./words";
+
+/** Use an exact zone, never an offset or a guess from the continent. */
+export function localCurrency(timeZone: string) {
+  const here = CURRENCY_PLACES.find((row) => row.zones.includes(timeZone));
+  return here ? { currency: here.currency, place: here.place } : null;
+}
+
+/** How long to wait before asking, and which round of expenses a dismissal belongs to.
+ * Entries can arrive out of order. Taking one out leaves it in the ledger, so the count
+ * changes only when another expense arrives, even if it has an older timestamp. */
+export function settleTime(ledger: Ledger, now: number, clear = settlement(ledger).clear) {
+  if (clear || ledger.locked !== undefined || !expensesOf(ledger).length) return null;
+  let last = -Infinity;
+  let expenses = 0;
+  for (const entry of ledger.entries) {
+    if (entry.kind === "expense") expenses++;
+    last = Math.max(last, entry.at, entry.gone ?? -Infinity);
+  }
+  return { wait: Math.max(0, last + 48 * 60 * 60_000 - now), expenses };
+}
 
 // The title in ExpenseList. Keep the spelling of the latest use, but count different cases together.
 const title = (e: Pick<Expense, "note" | "merchant">) => (e.note.trim() || e.merchant?.trim() || "").replace(/\s+/g, " ");

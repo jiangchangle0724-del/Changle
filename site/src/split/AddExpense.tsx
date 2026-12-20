@@ -15,7 +15,7 @@ import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
 import { useRates, type FxState } from "../tools/fx";
-import { CURRENCIES, sizeClass } from "../tools/money";
+import { CURRENCIES, isCode, sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { Sheet } from "../ui/Sheet";
@@ -39,7 +39,7 @@ import { newId } from "./store";
 import { ClaimList, ClaimNotes, ClaimTotal, WhoPicker } from "./Claim";
 import { linesOf, progressOf, withPortion } from "./items";
 import { nextPayer } from "./next";
-import { expenseHistory, looksOff, preview, suggestNames } from "./smart";
+import { expenseHistory, localCurrency, looksOff, preview, suggestNames } from "./smart";
 import { SentenceSheet } from "./Sentence";
 import { dropPhoto, readingOn, readItems, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, sameBill, saidOf, twinIn } from "./twins";
@@ -114,6 +114,19 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
   const rot = useMemo(() => editing?.rot ?? nextRot(ledger), [ledger, editing]);
   // Only an editable ledger opens AddExpense. Freeze the suggestions as it opens, even across a meal boundary.
   const [suggestions] = useState(() => (editing ? [] : suggestNames(ledger, Date.now(), lang)));
+  const [here, setHere] = useState(() => {
+    if (editing || away) return null;
+    const local = localCurrency(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return local && isCode(local.currency) && local.currency !== ledger.currency ? local : null;
+  });
+  // A sentence or a receipt can also change the currency. Don't suggest it again on switching back.
+  useEffect(() => {
+    if (away) setHere(null);
+  }, [away]);
+  const pickCurrency = (currency: string) => {
+    setHere(null);
+    setDraft((d) => payIn(d, currency, ledger, fx?.rates, Date.now()));
+  };
   const showNames = suggestions.length > 0 && !draft.note.trim() && !draft.merchant.trim();
   const next = useMemo(() => nextPayer(ledger)?.id, [ledger]);
   const [pickedPayer, setPickedPayer] = useState(false);
@@ -473,6 +486,11 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
         right={
           <>
             {/* what the amount is typed in; it opens the currencies */}
+            {here && !away && ledger.locked === undefined && (
+              <button type="button" className="split-here" onClick={() => pickCurrency(here.currency)}>
+                {say(lang, "hereCurrency", { place: here.place[lang], currency: shortName(here.currency, lang) })}
+              </button>
+            )}
             <span className={editing ? "split-currency" : "split-currency split-bar-inset"}>
               <Button tone="quiet" size="sm" onClick={() => setSheet("currency")}>
                 <span className="ui-visually-hidden">{say(lang, "currency")} </span>
@@ -679,7 +697,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
           setSheet(null);
         }}
       />
-      <CurrencySheet open={sheet === "currency"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} value={draft.currency} onPick={(currency) => setDraft((d) => payIn(d, currency, ledger, fx?.rates, Date.now()))} />
+      <CurrencySheet open={sheet === "currency"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} value={draft.currency} onPick={pickCurrency} />
       <RateSheet open={sheet === "rate" && away} onClose={() => setSheet(null)} ledger={ledger} lang={lang} draft={draft} fx={fx} onChange={setDraft} />
       <DetailsSheet
         open={sheet === "details"}
