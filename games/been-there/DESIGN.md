@@ -32,7 +32,12 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   phone the player picks how big the board is drawn (below, "The map's size").
 * **A board on a table**, as the original Monopoly is: seen from a chair, it leans back at rest, 26
   degrees on a phone or a laptop, at every size of its map, and 30 on the big screen (`boardLean` in
-  `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). A bigger map is
+  `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). With the 3D
+  board up, a phone's or a laptop's leans 38 (`LEAN.table3d`, since 12-20; it eases there as the 3D
+  picture comes up, and back if 3D is turned off): seen from lower down the travelers stand as
+  people, the houses and landmarks have sides, and the table and what's on it show beyond the
+  board's far edge. Seen from 26 it was a drawing with small figures on it. Two fingers still set
+  it anywhere from 12 to 50, and a phone that has set it keeps its own. A bigger map is
   that table seen closer: the map zooms and drags the board as it shows, leaning (`.board-pan` round
   `.board-view`), and follows a token where it shows (`place`, through `project`). The lean is the
   ride's camera at rest (`rest` in `ui/Ride.tsx`, one CSS transform on `.board-view`); `leanFit` finds

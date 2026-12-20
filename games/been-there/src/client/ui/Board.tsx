@@ -282,7 +282,7 @@ export function flightToFly(v: RoomView): Flight | null {
  * screen's a little more, a phone's or a laptop's at every size of its map (a bigger map is the same
  * table seen closer, dragged round as it shows: ui/mapView.ts).
  */
-export const LEAN = { tv: 30, table: 26 };
+export const LEAN = { tv: 30, table: 26, table3d: 38 };
 /**
  * How much bigger a phone's or a laptop's board is drawn than it shows, shrunk back by its own
  * transform (ui/Ride.tsx viewBoard): leaning back in perspective, a browser paints the board at one
@@ -520,15 +520,17 @@ export function Board({
   }, []);
   // (how far the board leans back: the layout's, or as this phone's two fingers last set it)
   const [tilt, setTilt] = useState<number | null>(() => (zoomable ? prefs.tilt : null));
-  const lean = tilt ?? boardLean(!!big);
-  // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
-  const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
-  /** Ends a game's opening shot, while one plays (below). */
-  const endOpening = useRef<(() => void) | null>(null);
   // Real travelers stand on the leaning board where the screen can draw them (ui/World3D.tsx); the 2D
   // tokens step aside while they show.
   const w3dWanted = world3dWanted();
   const [w3d, setW3d] = useState(false);
+  // (with the 3D board up, a phone looks at the table from lower down, `LEAN.table3d`: people stand
+  // on it, and the room shows beyond its far edge. It eases there as the 3D picture comes up.)
+  const lean = tilt ?? (w3d && !big ? LEAN.table3d : boardLean(!!big));
+  // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
+  const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
+  /** Ends a game's opening shot, while one plays (below). */
+  const endOpening = useRef<(() => void) | null>(null);
   // Real dice for every throw (world3d/dice.ts): the ones no ride here plays; and this phone's own,
   // in the hand from the tap until the server's answer (a throw by anyone since the tap) comes.
   const thrown = latestThrow(v);
