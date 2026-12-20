@@ -35,3 +35,13 @@ export function dayName(day: string): string {
   const weekday = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { weekday: zh ? "short" : "long", timeZone: "UTC" }).format(date);
   return zh ? `${dayText(day, todayHere())} ${weekday}` : `${weekday}, ${dayText(day, todayHere())}`;
 }
+
+/** A line's action sheet takes one Back step of its own (C71). While it is open, or while its own Back is on the
+ * way, the app's history handler must leave the screen, its account and its account card as they are: otherwise
+ * closing the sheet drops the card from the top of the account's lines and the rows jump (found by C73). */
+export const lineSheet = { open: false, backs: 0 };
+/** True (and the pending Back counted) when a history step belongs to the line action sheet. */
+export function lineSheetStep(): boolean {
+  if (lineSheet.backs > 0) return (lineSheet.backs -= 1), true;
+  return lineSheet.open;
+}

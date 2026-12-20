@@ -919,7 +919,9 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "ledger");
   const lines = page.locator("button.line-head");
-  assert.match(await lines.first().innerText(), /月费\nMONTHLY FEE/);
+  // C73: a closed line is its name, its category and its amount; the bank's own words wait for the open line.
+  assert.match(await lines.first().innerText(), /^月费\n手续费和利息/);
+  assert.doesNotMatch(await lines.first().innerText(), /MONTHLY FEE/);
   // C71: the last line of the statement agrees with its closing balance, and October 25's two
   // coffees keep their date and total in sight while the first one scrolls under the heading.
   const runningToggle = page.getByRole("button", { name: "逐笔余额", exact: true });

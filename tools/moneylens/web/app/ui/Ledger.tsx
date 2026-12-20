@@ -27,7 +27,7 @@ import { Info } from "./Info";
 import { monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { AskEntry, SortPrompt } from "./Dashboard";
-import { answerLines, dayName, ledgerPositionIn, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
+import { answerLines, dayName, ledgerPositionIn, lineSheet, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 
 // Sort and the demo still take these from here.
 export { dayName, ledgerPositionIn, type LedgerPosition };
@@ -550,6 +550,8 @@ function LineMenu({ name, actions, done }: { name: string; actions: Action[]; do
   const pressed = useRef(false);
   useLayoutEffect(() => {
     const sheet = dialog.current!;
+    lineSheet.open = true;
+    lineSheet.backs = 0;
     sheet.showModal();
     const detach = attachSheet(sheet, () => choose());
     const back = () => { pushed.current = false; sheet.close(); done(); };
@@ -558,13 +560,14 @@ function LineMenu({ name, actions, done }: { name: string; actions: Action[]; do
       pushed.current = true;
       window.addEventListener("popstate", back);
     } catch { /* Safari may rate-limit history while typing. Escape and Cancel still work. */ }
-    return () => { detach(); window.removeEventListener("popstate", back); sheet.close(); };
+    return () => { lineSheet.open = false; detach(); window.removeEventListener("popstate", back); sheet.close(); };
   }, []);
   function choose(action?: Action) {
     dialog.current?.close();
     // Wait for Back before opening a merchant's history on its own step.
     if (pushed.current && history.state?.lineActions) {
       if (action === "merchant") window.addEventListener("popstate", () => done(action), { once: true });
+      lineSheet.backs += 1;
       history.back();
       if (action === "merchant") return;
     }
