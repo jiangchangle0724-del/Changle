@@ -98,6 +98,7 @@ Always:
 | [C72](C72-visual-system.md) | Round 5, after round 4: a calmer look: no Tools link when installed, language in More, large titles that settle into the bar, a colour per category with red kept for warnings (Pay and Housing no longer share red), explanations behind ⓘ | `common.tsx`, `category.ts`, `styles.css`, `More.tsx`, screens' hints |
 | [C73](C73-dense-ledger.md) | Transactions that read like a good statement: rows grouped by day, about ten lines a screen, an account chip row with ⋯ | `Ledger.tsx` |
 | [C74](C74-home-charts-polish.md) | The home and charts polished: month and greeting instead of "vault open", net worth without hollow dots, donut and flow chart in the new colours with wider ribbons, a subtler wallet gradient, empty states | `Dashboard.tsx`, `Worth.tsx`, `charts.tsx`, `Wallet.tsx` |
+| [C75](C75-css-split.md) | Each screen brings its own styles: the first stylesheet keeps the home's and the shell's rules, every lazy screen loads its own with its script; the CSS budget re-set 10% above the result, screenshots unchanged | `styles.css`, new screen stylesheets, `screen.tsx`, `scripts/build-app.mjs`, `scripts/budget.mjs` |
 
 **Since 2026-11-25 the app is different.** After its update, a task in the app's Work tab cannot
 write to the old checkout of the repository, and its shell cannot reach the network (no
