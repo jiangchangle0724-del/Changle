@@ -155,6 +155,10 @@ noscript {
 .page-nav {
   padding-bottom: calc(var(--tabs-h) + var(--safe-bottom) + var(--space-8));
 }
+/* Keep focused fields clear of the notch and the fixed tabs when the phone scrolls them into view. */
+html[data-standalone] {
+  scroll-padding-block: var(--safe-top) var(--safe-bottom);
+}
 @media (max-width: 899px) {
   /* A control scrolled into view by keyboard or after saving must clear the fixed tabs. */
   html:has(.page-nav) { scroll-padding-bottom: calc(var(--tabs-h) + var(--safe-bottom) + var(--space-2)); }
@@ -176,6 +180,9 @@ noscript {
 }
 
 /* ---------- the bar at the top ---------- */
+html[data-standalone] :is(.bar, .hero-head, .hero > .sync-state, .foot) {
+  --tap: var(--tap-crowded);
+}
 .bar {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -262,6 +269,31 @@ noscript {
   background: var(--color-success);
 }
 .sync-state.is-syncing .sync-dot { background: var(--color-text-3); }
+.update-ready {
+  min-height: var(--tap-crowded);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.panel.install-hint {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.install-close {
+  width: var(--tap-crowded);
+  min-height: var(--tap-crowded);
+  align-self: start;
+  font-size: var(--text-xl);
+}
+.install-hint .btn {
+  justify-self: start;
+}
 .title {
   font-family: var(--font-display);
   font-size: var(--text-2xl);
@@ -1054,6 +1086,15 @@ label.btn {
   color: inherit;
   text-align: left;
 }
+.line-track { position: relative; overflow: hidden; }
+.line-head { position: relative; background: var(--color-sheet); touch-action: pan-y pinch-zoom; }
+.line-head:focus-visible { outline-offset: -2px; }
+.line-rail { position: absolute; inset: 0 0 0 auto; }
+.line-rail.right { inset: 0 auto 0 0; }
+.line-rail[aria-hidden="true"] { visibility: hidden; }
+.line-balance { text-align: end; }
+.line-menu { width: var(--page-max); margin: auto auto var(--space-4); border: 0; }
+
 /* the import's preview: its lines read as the transactions do */
 .preview-line {
   display: grid;
@@ -1079,7 +1120,7 @@ label.btn {
 .day :is(button, input, select, textarea) { scroll-margin-block-start: var(--tap-crowded); }
 .day-head {
   position: sticky;
-  top: 0;
+  top: var(--safe-top);
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -1175,6 +1216,8 @@ label.btn {
   flex: 1 1 12rem;
   min-width: 0;
 }
+.ledger-recent { flex-wrap: nowrap; overflow-x: auto; }
+.ledger-recent .btn { flex: none; }
 .ledger-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1489,6 +1532,64 @@ label.btn {
   background: currentColor;
 }
 .chart-category { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* Monthly flows. Only the ribbons stretch horizontally. The two columns of labels stay at text size. */
+.flow-head, .flow-open, .flow-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.flow-head { font-weight: 700; }
+.flow-picture {
+  display: grid;
+  grid-template-columns: minmax(0, min(28%, 10rem)) minmax(0, 1fr) minmax(0, min(28%, 10rem));
+  gap: var(--space-2);
+  height: var(--chart-max-h);
+}
+.flow-labels { display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); align-items: center; min-width: 0; }
+.flow-svg { grid-area: 1 / 2; width: 100%; height: 100%; }
+.flow-band { cursor: pointer; fill: currentColor; }
+.flow-band path { opacity: 0.36; }
+.flow-band:hover path { opacity: 0.6; }
+.flow-kept { color: var(--success-ink); }
+.flow-savings { color: var(--gel-ink); }
+.flow-other { color: var(--color-text-2); }
+.flow-svg { animation: flow-grow var(--dur-emphasis) var(--ease-out) both; }
+@keyframes flow-grow { from { transform: scaleY(0); } }
+.flow-label, .flow-open, .chart-details.flow-details summary, .flow-head button {
+  min-height: var(--tap-crowded);
+  min-width: var(--tap-crowded);
+}
+.flow-label {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  text-align: start;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+.flow-labels .flow-label { grid-template-columns: minmax(0, 1fr); }
+.flow-labels .flow-label > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-out .flow-label { text-align: end; }
+.flow-label:hover, .flow-open { color: var(--cobalt); }
+.flow-small h3, .flow-head h3 { margin: 0; }
+.flow-small .flow-label {
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: thin solid var(--color-line-soft);
+}
+.flow-small .flow-label strong { max-width: 44vw; }
+.flow-details .overview-flow :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.flow-details th[scope="rowgroup"] { color: var(--cobalt); padding-top: var(--space-4); }
+.flow-details tbody tr:last-child { font-weight: 700; }
+.flow-lines { display: grid; gap: var(--space-3); }
+.flow-lines h3 { font-size: var(--text-md); scroll-margin-block-start: var(--space-8); }
+.flow-line { align-items: baseline; font-size: var(--text-sm); }
+.flow-line > :last-child, .flow-open strong { flex: none; max-width: 50%; font-variant-numeric: tabular-nums; }
+
 .chart-income { fill: var(--success-ink); }
 .chart-spending { fill: var(--cobalt); }
 .chart-bar-slot { fill: transparent; cursor: pointer; transition: fill var(--dur-enter) var(--ease-out); }
@@ -2624,13 +2725,13 @@ html.moving-step::view-transition-new(first-steps) {
   background: none;
   box-shadow: none;
 }
-/* a place the navigation reaches has no back of its own: the bar or the rail says where it is (Nav.tsx); on a phone
-   the bar holds four of them, and on a computer the rail holds them all. */
-.page-nav:is([data-at="ledger"], [data-at="import"], [data-at="budgets"], [data-at="more"]) .main > .hero > .hero-head > .back-btn {
+/* In a browser the bar or rail is enough for its own places. An installed app still needs Back,
+   e.g. to return from a category's transactions to the month or budget that opened them. */
+html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"], [data-at="budgets"], [data-at="more"]) .main > .hero > .hero-head > .back-btn {
   display: none;
 }
 @media (min-width: 900px) {
-  .page-nav:is([data-at="goals"], [data-at="overview"], [data-at="report"], [data-at="privacy"], [data-at="devices"]) .main > .hero > .hero-head > .back-btn {
+  html:not([data-standalone]) .page-nav:is([data-at="goals"], [data-at="overview"], [data-at="report"], [data-at="privacy"], [data-at="devices"]) .main > .hero > .hero-head > .back-btn {
     display: none;
   }
 }
@@ -3678,6 +3779,7 @@ html.moving-sort::view-transition-new(sort-card) {
   .main {
     animation: none;
   }
+  .flow-svg,
   .ring-fill {
     animation: none;
   }
@@ -3768,7 +3870,7 @@ html.moving-sort::view-transition-new(sort-card) {
 }
 .rules-undo {
   position: sticky;
-  top: var(--bar-h);
+  top: calc(var(--safe-top) + var(--bar-h));
   z-index: 1;
 }
 

@@ -62,6 +62,14 @@ export interface DrawNow {
 }
 
 export const stage: {
+  /** Only while this board's own print is showing. A ride turns the camera past the
+   * table's drawn angle, standing up only the labels in its near window. */
+  print?: {
+    svg: SVGSVGElement;
+    drawn: number;
+    near?: { at: number; span: number };
+    presses: { at: number; last: boolean; start: number }[];
+  };
   /** The camera over the board, the board's width it was worked out for, and the element it moved. */
   cam: { c: Cam; size: number; el: Element } | null;
   ride: RideNow | null;

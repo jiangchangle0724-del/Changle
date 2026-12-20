@@ -1,0 +1,77 @@
+.collection {
+  padding-bottom: var(--space-4);
+}
+.collection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--bar-h);
+}
+.collection h1 {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font: 800 var(--text-2xl) / var(--leading-tight) var(--font-display);
+  text-wrap: balance;
+}
+.collection h1 small {
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--color-text-2);
+}
+.collection p {
+  max-width: var(--page-max);
+  margin-block: var(--space-4) var(--gap-section);
+  line-height: var(--leading);
+  text-wrap: pretty;
+}
+.collection .board {
+  gap: var(--space-3);
+}
+/* Keep long English names such as Superlatives together in the two-column grid. */
+@media (width < 720px) {
+  .collection .ui-tile:lang(en) {
+    padding-inline: var(--space-3);
+  }
+  .collection .ui-tile-title:lang(en) {
+    font-size: var(--text-md);
+  }
+}
+.collection nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--gap-section);
+}
+.collection h2 {
+  grid-column: 1 / -1;
+  font: 800 var(--text-lg) / var(--leading) var(--font-display);
+}
+.collection nav a {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap-crowded);
+  padding: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 700 var(--text-sm) / var(--leading) var(--font-text);
+  text-decoration: none;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.collection nav a:is(:hover, :focus-visible) {
+  background: var(--color-raised);
+}
+@media (min-width: 720px) {
+  .app:has(.collection) {
+    max-width: calc(var(--page-max) * 2);
+  }
+  .collection h1 {
+    font-size: var(--text-3xl);
+  }
+  .collection .board {
+    gap: var(--space-4);
+  }
+}

@@ -54,6 +54,7 @@ const SignInSheet = lazy(() => import("./account/SignIn").then((m) => ({ default
 const SplitApp = lazy(() => import("./split/SplitApp").then((m) => ({ default: m.SplitApp })));
 // a tool on its page (/tools/currency, /tools/clock, /tools/price): it and the tools' styles load when it opens
 const ToolPage = lazy(() => loadTools().then((m) => ({ default: m.ToolPage })));
+const CollectionPage = lazy(() => import("./collections/CollectionPage"));
 // 心里有数 · MoneyLens's page here (/tools/finance): the way in to money.changle.ca. Loads when it opens
 const Finance = lazy(() => import("./tools/Finance").then((m) => ({ default: m.Finance })));
 // Keep the front door light: the two seasonal pages load on their own routes.
@@ -197,6 +198,7 @@ function Shell() {
   else if (route.kind === "chat") screen = <ChatPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
   else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
+  else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
   else if (route.kind === "nye") screen = route.tv ? <NyeTv /> : <Nye />;
   else if (route.kind === "game") {

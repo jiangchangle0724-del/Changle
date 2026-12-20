@@ -600,6 +600,13 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
 
 ## The board in 3D: real travelers
 
+With `bt.w3d.print` set to `1` in local storage, `world3d/print.ts` takes the paper and bands
+from the board's own SVG once, before the travelers appear. The unlit face sits under the room's
+light and shadows. A separate sheet of outlines supplies the names, signs and owners' chips,
+turned upright by the camera, and the layer lights the spaces as people move. The hidden wedges
+still take taps. The page keeps the occasional stamps, news and celebrations. Without the flag
+or if the print fails, the page draws the board as usual under the transparent canvas.
+
 Each team's token is a real person standing on the board, in real light (`world3d/main.ts`, its own
 bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
 
@@ -631,7 +638,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   their feet never came above their hips (`fold` in the test readout).
 * **Buildings.** A city's houses and hotel stand on its space as little models facing out to the
   table's edge: green houses with a dark roof, a door and a lit window; a coral hotel of three lit
-  floors with its owner's colour on the sign. They come up out of the board as they're built
+  floors with its owner's colour on the sign. `world3d/town.ts` draws all houses in one instanced
+  mesh and all hotels in another, with one shared pool for building dust.
+  They come up out of the board as they're built
   (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
   paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
 * **Landmarks.** Each city's landmark stands on its space as a little model, past the end of its name

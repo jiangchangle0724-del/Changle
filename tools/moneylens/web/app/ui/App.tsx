@@ -20,6 +20,8 @@ import { openRoom } from "./room";
 import { contributeResearch } from "../../../src/app/research";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
+import { onIPhone, standalone } from "./install";
+import { AppNotices } from "./AppNotices";
 import { Worth } from "./Worth";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
@@ -174,6 +176,14 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     void arrive(ask, setClosing).then(setView);
   }, [ask]);
   useEffect(start, [start]);
+  // The trip to changle.ca can leave the installed window behind. Check its own session
+  // once on return. A missing cookie must never start another trip.
+  useEffect(() => {
+    if (view.at !== "signed-out" || !standalone()) return;
+    const returned = () => { if (document.visibilityState === "visible") start(); };
+    document.addEventListener("visibilitychange", returned);
+    return () => document.removeEventListener("visibilitychange", returned);
+  }, [view.at, start]);
   /** Asks again where things stand, for a screen whose vault the server says is gone or not the one held now: a vault gone is said to be. */
   const startOver = useCallback(() => {
     // Reopening must also leave the screen that discovered a stale vault/session. Unlike the old locked screen,
@@ -296,7 +306,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
 
   const signedOut = (): void => {
     setView({ at: "signed-out" });
-    location.assign("/enter");
+    if (!standalone()) location.assign("/enter");
   };
   /** Ends the session on the server. Only when the server says it is over is this browser said to be signed out. */
   const signOut = useCallback(async (): Promise<boolean> => {
@@ -349,7 +359,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {(!over || over === "worth") && view.at === "open" && <Home ask={ask} worth={() => lay("worth")} balanceBack={over === "worth" ? unlay : undefined} survey={() => lay("survey")} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => over === "worth" ? lay("import") : go("import")} ledger={(account, card) => moveTo(() => { if (account !== null || card) countUsage("lines-opened"); if (over === "worth") { setLedgerPosition(undefined); setLedgerShare(null); lay("ledger"); } else go("ledger"); setLedgerAccount(account); setLedgerCard(card ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
       </main>
       <footer class="foot">
-        <a href="/licences.txt">{t("licences")}</a>
+        <a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a>
       </footer>
     </div></SyncRecovery.Provider>
   );
@@ -411,6 +421,7 @@ function SignedOut({ note }: { note?: Key }) {
       <a class="btn btn-primary btn-lg btn-block" href="/enter">
         {t("signIn")}
       </a>
+      {standalone() && onIPhone() && <p class="hint">{t("signInSafari")}</p>}
       <p class="hint">{t("outBeta")}</p>
     </section>
   );
@@ -560,6 +571,7 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
         <IconOpen />
         {t("homeTitle")}
       </Title>
+      {store && <AppNotices store={store} sync={changed} />}
       {note && <Note tone="done">{t(note)}</Note>}
       <ErasingNotice ask={ask} vault={vault.id} signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (

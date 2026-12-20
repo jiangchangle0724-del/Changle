@@ -385,15 +385,126 @@ try {
   await noSecrets(page);
   await page.clock.resume();
 
+  // C62: only the home counts visits, by local date. Use separate browser storage and the
+  // invented account's existing session. A reload on day one is still just one day.
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const mobile = { locale: "zh-CN", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: iphone };
+  const safari = await browser.newContext(mobile);
+  try {
+    await safari.addCookies(await context.cookies());
+    const tab = await safari.newPage();
+    for (const day of [1, 1, 3, 7, 8]) {
+      await tab.clock.setFixedTime(new Date(Date.UTC(2026, 9, day, 12)));
+      await tab.goto(`${ORIGIN}/`);
+      await tab.getByText("已同步", { exact: true }).waitFor();
+      const hint = tab.locator(".install-hint");
+      if (day === 7) {
+        await hint.getByText("把心里有数加到主屏幕：点分享按钮，再点「添加到主屏幕」").waitFor();
+        await screen(tab, "install-safari");
+        await hint.getByRole("button", { name: "关闭安装提示" }).click();
+      }
+      assert.equal(await hint.count(), 0);
+    }
+    assert.equal(await tab.evaluate(() => localStorage.getItem("moneylens.install")), "closed");
+  } finally { await safari.close(); }
+
+  // Android needs a real installation opportunity, and a click before calling prompt().
+  const android = await browser.newContext({ ...mobile, userAgent: "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" });
+  try {
+    await android.addCookies(await context.cookies());
+    const tab = await android.newPage();
+    await tab.addInitScript(() => localStorage.setItem("moneylens.install", "ready"));
+    await tab.goto(ORIGIN);
+    await tab.getByText("已同步", { exact: true }).waitFor();
+    assert.equal(await tab.locator(".install-hint").count(), 0);
+    assert.equal(await tab.evaluate(`(() => {
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      Object.assign(event, { prompt: async () => { document.title = "prompted"; } });
+      return window.dispatchEvent(event);
+    })()`), false);
+    await tab.getByRole("button", { name: "安装", exact: true }).click();
+    assert.equal(await tab.title(), "prompted");
+    assert.equal(await tab.locator(".install-hint").count(), 0);
+  } finally { await android.close(); }
+
   // Another signed-in device opens automatically; devices and audit lines remain available, including after reload.
-  const phones = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
+  const phones = await browser.newContext(mobile);
   const phone = await phones.newPage();
+  const standalone = async (on: Page) => {
+    await on.addInitScript(() => {
+      const media = matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        const result = media(query);
+        if (query === "(display-mode: standalone)") Object.defineProperty(result, "matches", { value: true });
+        return result;
+      };
+      if (location.hostname === "money.changle.test") localStorage.setItem("moneylens.install", "ready");
+    });
+    const cdp = await on.context().newCDPSession(on);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34 } });
+  };
+  await standalone(phone);
   watch(phone);
   await phone.goto(`${ORIGIN}/`);
+  await phone.getByText("在 Safari 里登录后再打开").waitFor();
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
   await title(phone, "保险库打开了").waitFor().catch(async (error: unknown) => { console.error("second device:", await phone.locator("main").innerText()); throw error; });
   await phone.getByText("已同步", { exact: true }).waitFor();
   await noSecrets(phone);
+  assert.equal(await phone.locator(".install-hint").count(), 0);
+  const foreground = () => phone.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const withinInsets = async (on: Page, step = "home") => {
+    assert.ok((await on.locator(".bar").boundingBox())!.y >= 47);
+    // Erasing deliberately has no tabs. Its own Back button is the way out.
+    const home = on.locator(".nav-home");
+    if (step === "erase") assert.equal(await home.count(), 0);
+    else {
+      const tab = (await home.boundingBox())!;
+      assert.ok(tab.y + tab.height <= 844 - 34, step);
+    }
+    assert.ok(await on.evaluate(() => document.documentElement.scrollWidth <= innerWidth), step);
+  };
+  await screen(phone, "standalone-home");
+  await withinInsets(phone);
+  let checks = 0;
+  const current = readFileSync("dist/app/version.txt", "utf8");
+  await phone.route("**/version", (route) => route.fulfill({ contentType: "text/plain", body: ++checks === 1 ? current : "nextBuild" }));
+  const now = Date.now();
+  await phone.clock.setFixedTime(now);
+  const checked = phone.waitForResponse(`${ORIGIN}/version`);
+  await foreground();
+  await checked;
+  await phone.clock.setFixedTime(now + 599_999);
+  await foreground();
+  await phone.locator(".nav-more").click();
+  const goBack = phone.locator(".hero-head .back-btn");
+  await goBack.waitFor();
+  await screen(phone, "standalone-more");
+  await withinInsets(phone);
+  assert.ok((await goBack.boundingBox())!.height >= 48);
+  await phone.clock.setFixedTime(now + 600_000);
+  await foreground();
+  assert.equal(checks, 1, "no version request within ten minutes or on a sheet");
+  assert.equal(await phone.locator(".update-ready").count(), 0);
+
+  // Hold the next home sync open until the user taps. Only its completion may allow a reload.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await phone.route("**/api/sync/pull", async (route) => { await held; await route.continue(); }, { times: 1 });
+  const pulling = phone.waitForRequest(`${ORIGIN}/api/sync/pull`);
+  await goBack.click();
+  await pulling;
+  await phone.locator(".dashboard-empty").waitFor();
+  await foreground();
+  await phone.getByRole("button", { name: "有新版本 · 点一下更新" }).click();
+  await phone.getByText("同步完成后更新").waitFor();
+  assert.equal(checks, 2);
+  const reloaded = phone.waitForEvent("framenavigated", (frame) => frame === phone.mainFrame());
+  release();
+  await reloaded;
+  await phone.getByText("已同步", { exact: true }).waitFor();
+  assert.equal(await phone.locator(".update-ready, .install-hint").count(), 0);
+  console.log("C62: Safari and Android install prompts, standalone sign-in, safe areas, back, version throttle and reload after sync passed");
   await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   await page.locator("li.device").nth(1).waitFor();
@@ -404,6 +515,12 @@ try {
   await page.locator("li.device").filter({ hasNotText: "这台设备" }).getByRole("button", { name: "让它退出", exact: true }).click();
   await page.getByText("那台设备已经退出。", { exact: true }).waitFor();
   assert.equal((await standing(phone)).status, 401);
+  const entries = times("session");
+  await phone.reload();
+  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await foreground();
+  await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).waitFor();
+  assert.equal(times("session"), entries, "a missing standalone session never redirects on its own");
   await phones.close();
   await back(page);
   await title(page, "保险库打开了").waitFor();
@@ -752,18 +869,87 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "ledger");
   const lines = page.locator("button.line-head");
-  assert.match(await lines.first().innerText(), /MONTHLY FEE/);
-  // C29: on a Chinese page a dictionary line goes by its Chinese name, its words under it; the search finds that name
   assert.match(await lines.first().innerText(), /月费\nMONTHLY FEE/);
-  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("月费");
+  // C71: the last line of the statement agrees with its closing balance, and October 25's two
+  // coffees keep their date and total in sight while the first one scrolls under the heading.
+  const runningToggle = page.getByRole("button", { name: "逐笔余额", exact: true });
+  await runningToggle.click();
+  assert.equal(await runningToggle.getAttribute("aria-pressed"), "true");
+  assert.match(await lines.first().locator(".line-balance").innerText(), /\$1,234\.56/);
+  await runningToggle.click();
+  assert.equal(await lines.locator(".line-balance").count(), 0);
+  const coffeeDay = page.locator(".day").filter({ has: lines.filter({ hasText: "Tim Hortons" }) });
+  assert.match(await coffeeDay.locator(".day-head").innerText(), /\$9\.00/);
+  const phoneSize = page.viewportSize()!;
+  await page.setViewportSize({ ...phoneSize, height: 540 }); // leave room to scroll even with compact fonts
+  assert.ok(await coffeeDay.evaluate((day) => {
+    const head = day.querySelector(".day-head")!;
+    const inset = parseFloat(getComputedStyle(head).top);
+    window.scrollBy(0, day.getBoundingClientRect().top - inset + 48);
+    const rect = head.getBoundingClientRect();
+    return day.getBoundingClientRect().top < inset - 40 && Math.abs(rect.top - inset) < 1 &&
+      head.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  }), "the day heading followed its rows off screen or was covered");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.setViewportSize(phoneSize);
+  const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
+  const combined = "2026年10月 外食 小于 5";
+  const chips = page.locator(".ledger-chips button");
+  await searchBox.fill(combined);
+  await searchBox.press("Enter");
+  assert.equal(await chips.count(), 3);
+  assert.equal(await lines.count(), 2);
+  assert.match(await page.locator("#ledger-count").innerText(), /2 笔.*-\$9\.00/s);
+  await screen(page, "ledger-search");
+  // Removing just the category lets the fee back in. Replaying the original search drops it again.
+  await page.getByRole("button", { name: "移除筛选「外食」", exact: true }).click();
+  assert.equal(await chips.count(), 2);
+  assert.equal(await lines.count(), 3);
+  assert.match(await page.locator("#ledger-count").innerText(), /3 笔.*-\$13\.00/s);
+  await searchBox.fill("");
+  await page.locator(".ledger-recent button").filter({ hasText: combined }).click();
+  assert.equal(await searchBox.inputValue(), combined);
+  assert.equal(await lines.count(), 2);
+  // C29: on a Chinese page a dictionary line goes by its Chinese name, its words under it; the search finds that name
+  await searchBox.fill("月费");
   await lines.first().filter({ hasText: "MONTHLY FEE" }).waitFor();
   // an amount finds the line of that amount, money out as well as in (2026-12-12)
-  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("4.00");
+  await searchBox.fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
   assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
-  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("tim hortons");
+  await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
-  await lines.first().click();
+  // Send a finger through Chromium so pan/zoom, pointer capture and the trailing click all
+  // participate. Holding opens actions without expanding the row. Swipe to sort that very row.
+  const finger = await context.newCDPSession(page);
+  await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const touch = async (type: "touchStart" | "touchMove" | "touchEnd", dx = 0) => {
+    const box = (await lines.first().boundingBox())!;
+    await finger.send("Input.dispatchTouchEvent", {
+      type, touchPoints: type === "touchEnd" ? [] : [{ x: box.x + box.width * 0.8 + dx, y: box.y + box.height / 2 }],
+    });
+  };
+  await lines.first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await touch("touchStart");
+  const menu = page.getByRole("dialog");
+  await menu.getByRole("button", { name: "分类", exact: true }).waitFor();
+  await touch("touchEnd");
+  for (const action of ["分类", "修改商家名", "拆分", "备注", "看同一商家", "复制金额"]) {
+    assert.ok(await menu.getByRole("button", { name: action, exact: true }).isVisible(), action);
+  }
+  await screen(page, "ledger-menu");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  assert.equal(await lines.first().getAttribute("aria-expanded"), "false");
+  await touch("touchStart");
+  await touch("touchMove", -160);
+  await touch("touchEnd");
+  await finger.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await finger.detach();
+  const rail = page.locator(".line").first().locator(".line-rail");
+  await rail.getByRole("button", { name: "拆分", exact: true }).waitFor();
+  await rail.getByRole("button", { name: "分类", exact: true }).click();
+  await until(page, 'document.activeElement?.classList.contains("chip-category")', "swiping to sort focuses the categories");
   await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
   // Correct the dictionary's dining category, then turn that correction into a rule.
   await page.getByRole("button", { name: "购物", exact: true }).click();
@@ -794,6 +980,7 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   const keptNotes = (await page.evaluate(STORED)) as Stored;
   assert.ok(!keptNotes.text.includes("coffee with Sam") && !keptNotes.text.includes("TIM HORTONS"), "a note or a line's words are kept in the clear");
+  assert.ok(!keptNotes.text.includes(combined), "a recent search was kept in clear text in browser storage");
   // Split the searched line in its own currency, see both parts, and take the split away.
   await page.getByRole("button", { name: "拆分", exact: true }).click();
   const split = page.locator(".split-editor form");
@@ -831,7 +1018,6 @@ try {
   // ---- C27, C66: a repeated store name waits for the line to open. A different alias keeps both visible.
   // Named by the person, both get the name, a search finds them by it, and undo takes it back;
   // named again, then the name removed (so nothing later sees a name of the person's).
-  const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   const timLines = lines.filter({ hasText: "Tim Hortons" });
@@ -2231,11 +2417,12 @@ try {
   // C65: another phone with this invented session, but no open cache, module map or HTTP cache.
   // Start each screen on its own history step, as on a phone restoring a discarded tab.
   const fresh = await browser.newContext({
-    storageState: await context.storageState(), viewport: { width: 390, height: 844 },
+    ...mobile, storageState: await context.storageState(),
     locale: "en-CA", reducedMotion: "reduce", ignoreHTTPSErrors: true,
   });
   try {
     const cold = await fresh.newPage();
+    await standalone(cold);
     watch(cold);
     await cold.addInitScript("window.requestIdleCallback = () => 1"); // no idle warming
     const loaded: string[] = [];
@@ -2263,6 +2450,8 @@ try {
       if (step === "privacy") await cold.locator(".research-privacy").waitFor();
       if (step === "owner") await cold.locator(".research-owner").waitFor();
       if (step.startsWith("doc-")) await cold.locator("article.legal").waitFor();
+      await cold.locator(".hero-head .back-btn").waitFor();
+      await withinInsets(cold, step);
       const chunk = loaded.find((path) => !initial.has(path));
       assert.ok(chunk, `${step} needed no new script beyond the first screen`);
       if (step === "import" || step === "budgets" || step === "more") tabs.set(step, chunk);
@@ -2647,6 +2836,51 @@ try {
     await demo.getByText(/每年 ·/).waitFor();
     await banner();
     await screen(demo, "demo-overview");
+    // C64: both halves share one scale, and each small band still has a full-size target at 390px.
+    const chart = demo.locator(".overview-money-flow");
+    for (const en of [false, true]) {
+      if (en) await demo.getByRole("button", { name: "English", exact: true }).click();
+      await chart.getByRole("heading", { name: en ? "Where the money went" : "钱的流向" }).waitFor();
+      const svg = chart.locator(".flow-svg");
+      assert.match((await svg.locator(":scope > title").textContent())!, /CAD/);
+      const numbers = chart.locator("summary");
+      assert.equal(await numbers.innerText(), en ? "See the numbers" : "看数字");
+      assert.equal(await chart.locator(".flow-label").count(), await svg.locator(".flow-band").count());
+      await demo.evaluate("Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))");
+      const rects = await chart.locator(".flow-label, summary").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().toJSON()));
+      for (const [i, a] of rects.entries()) {
+        assert.ok(a.width >= 48 && a.height >= 48 && a.left >= 0 && a.right <= 390, `flow target ${i} at 390px: ${JSON.stringify(a)}`);
+        for (const b of rects.slice(i + 1)) assert.ok(a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left, "flow labels overlap");
+      }
+      await numbers.click();
+      assert.deepEqual(await chart.locator("tbody tr:last-child td").allInnerTexts(), ["$4,902.35", "$4,902.35"]);
+      await screen(demo, en ? "flow-en" : "flow-zh");
+      await numbers.click();
+      // November's largest spending band opens the rent. Back keeps November in both languages.
+      await svg.locator(".flow-out path").first().click();
+      await title(demo, en ? "Transactions" : "流水").waitFor();
+      await demoOnly.getByRole("heading").getByText(en ? "Housing" : "住房", { exact: true }).waitFor();
+      assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$1,750.00");
+      assert.equal(await demo.locator(".line-head").count(), 1);
+      await demo.goBack();
+      await title(demo, en ? "Overview" : "看板").waitFor();
+      await svg.waitFor();
+      assert.equal(await demo.locator("#overview-month").inputValue(), "2026-11");
+      await chart.locator(".flow-label").filter({ hasText: en ? "Kept" : "存下" }).click();
+      await chart.locator(".flow-lines h3").waitFor();
+      assert.deepEqual(await chart.locator(".flow-open strong").allInnerTexts(), ["$4,900.00", "$2.35"]);
+      assert.equal(await chart.locator(".flow-line").count(), 3);
+      await chart.locator(".flow-label").filter({ hasText: en ? "Other" : "其他" }).click();
+      await chart.getByRole("heading", { name: en ? "Other" : "其他", exact: true }).waitFor();
+      assert.deepEqual(await chart.locator(".flow-open strong").allInnerTexts(), ["$18.50", "$12.75"]);
+      await chart.locator(".flow-open").first().click();
+      await demoOnly.getByRole("heading").getByText(en ? "Eating out" : "外食", { exact: true }).waitFor();
+      assert.equal(await demoOnly.locator(".ledger-only-amount").innerText(), "$18.50");
+      await demo.goBack();
+      await svg.waitFor();
+    }
+    await demo.getByRole("button", { name: "中文", exact: true }).click();
+
     // (and a merchant that charges again and again, every month of it; Back returns to the overview's month)
     await demo.locator(".recurring-pick").first().click();
     await title(demo, "流水").waitFor();
