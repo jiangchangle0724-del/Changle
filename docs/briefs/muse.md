@@ -61,7 +61,7 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 
 - 2026-12-19（Steve）：这个对话专管 Muse 给 changle.ca 的建议；Muse、Claude、Codex 自动接力，全程不用他点头。Codex 用 GPT-6.3 Astra 的 Ultra 档。
 - 2026-12-19：给 Muse 的反馈走公开的 `docs/muse/log.md` 和 `docs/muse/README.md`，不回邮件。Steve 给了 Muse 一段设定，让它每次发信前读这两页。
-- 2026-12-20（Steve）：每天只跑一次，在这个对话里跑（定时提醒绑在他的电脑上，每次跑完约第二天的）；云端那个定时任务停用。这个对话批过 computer use（ChatGPT 应用和 WorkBuddy AI、剪贴板），所以交给 Codex 先用 ChatGPT 应用。
+- 2026-12-20（Steve）：每天只跑一次，在这个对话里跑（定时提醒绑在他的电脑上，每次跑完约第二天的）；云端那个定时任务停用。交给 Codex 先用 Claude 桌面应用自带的浏览器开 chatgpt.com/codex：那里按网站批一次就一直有效。computer use 的授权闲置 2 小时就过期，要 Steve 重新批，只在浏览器不行时用。
 
 ## 现在
 
