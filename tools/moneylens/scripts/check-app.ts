@@ -224,7 +224,7 @@ try {
   const account = async (page: Page, name: RegExp): Promise<void> => {
     const toggle = page.locator(".wallet-toggle");
     if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-    await page.getByRole("button", { name }).click();
+    await page.locator(".wallet-stack").getByRole("button", { name }).click();
   };
 
   const page = await context.newPage();
@@ -2615,6 +2615,98 @@ try {
   assert.deepEqual(errors.filter((line) => !expected.some((known) => known.test(line))), []);
 
 
+  // C68: real touch events on the invented demo. The chart and the deck share a surface,
+  // so both must own their whole gesture, including the release.
+  const living = await browser.newContext({ ...mobile, timezoneId: "America/Vancouver" });
+  try {
+    const home = await living.newPage();
+    const requests: string[] = [];
+    home.on("request", (r) => { if (r.url().includes("/api/")) requests.push(r.url()); });
+    await home.clock.install({ time: new Date("2026-11-28T11:00:00-08:00") });
+    await home.goto(ORIGIN + "/demo");
+    const rail = home.locator(".wallet-rail");
+    const dots = home.locator(".wallet-controls > div button");
+    const line = home.locator(".dashboard-month .month-line");
+    const amount = home.locator(".dashboard-amount");
+    await line.waitFor();
+    assert.equal(await home.locator(".pull-sync").count(), 0);
+    assert.equal(await line.locator("svg").evaluate((el) => getComputedStyle(el).animationName), "month-draw");
+    const touch = await living.newCDPSession(home);
+    const finger = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    const box = (await line.boundingBox())!;
+    const y = box.y - 76;
+    // Sample the production easing deterministically. A tap must not jump to the end, and touching
+    // the moving card must catch it where it is, even after its original animation would have ended.
+    await home.clock.pauseAt(new Date("2026-11-28T12:00:00-08:00"));
+    await dots.nth(1).evaluate((button) => (button as HTMLButtonElement).click());
+    await home.clock.runFor(48);
+    const offset = () => rail.evaluate((el) => el.scrollLeft);
+    const caught = await offset();
+    assert.ok(caught > 120 && caught < box.width, "48ms into the snap, both cards are on screen");
+    await finger("touchStart", 80, y);
+    await home.clock.runFor(300);
+    assert.equal(await offset(), caught);
+    await finger("touchMove", 196, y);
+    await home.clock.runFor(16);
+    assert.equal(await offset(), caught - 116);
+    await finger("touchMove", 358, y);
+    await finger("touchEnd");
+    await home.clock.runFor(300);
+    assert.equal(await offset(), 0);
+    await home.clock.resume();
+    await finger("touchStart", 300, y);
+    await finger("touchMove", 180, y);
+    await until(home, 'Math.abs(document.querySelector(".wallet-rail").scrollLeft - 120) <= 1', "the wallet follows a 120px drag");
+    await finger("touchMove", 48, y);
+    await finger("touchEnd");
+    await dots.nth(1).and(home.locator("[aria-current=true]")).waitFor();
+    assert.equal(await amount.innerText(), "$1,883.25");
+    assert.match(await line.getAttribute("aria-valuetext") ?? "", /\$1,883\.25.*\$1,874\.00/);
+    await home.getByRole("button", { name: "上一张卡片" }).press("Enter");
+    await until(home, 'document.querySelector(".wallet-rail").scrollLeft === 0', "back to the total");
+    await finger("touchStart", box.x + 22, box.y + 36);
+    await finger("touchMove", box.x + 14 + (box.width - 28) / 3, box.y + 36);
+    await home.locator('.month-line[aria-valuenow="10"].is-running').waitFor();
+    assert.equal(await amount.innerText(), "$2,143.88");
+    assert.equal(await home.locator(".dashboard-month .month-line-key-then").innerText(), "上个月 $2,012.54");
+    assert.equal(await home.locator(".dashboard-month .wallet-ahead").innerText(), "比上个月这时多花 $131.34");
+    assert.equal(await rail.evaluate((el) => el.scrollLeft), 0);
+    await finger("touchEnd");
+    await home.locator('.dashboard-month .month-line[aria-valuenow="28"]').waitFor();
+    assert.equal(await amount.innerText(), "$2,221.83");
+    await dots.last().click();
+    assert.equal(await amount.innerText(), "$4.25");
+    await dots.first().click();
+    for (const [bar, ink] of [[".spend-bar", ".spend-fill"], [".budget-over .budget-meter", ".budget-used"], [".goal-meter", ".goal-saved"]] as const) {
+      const meter = home.locator(bar).first();
+      await meter.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await until(home, `document.querySelector("${bar}").dataset.grow === "done" && getComputedStyle(document.querySelector("${ink}")).transform === "none"`, bar + " fills on entry");
+      assert.ok(await meter.locator(ink).evaluate((el) => el.getBoundingClientRect().width > 0));
+    }
+    await standalone(home);
+    await home.goto(ORIGIN + "/demo");
+    await line.waitFor();
+    await home.evaluate(() => window.scrollTo(0, 0));
+    const top = (await line.boundingBox())!.y - 72;
+    await finger("touchStart", 175, top);
+    await finger("touchMove", 152, top + 110);
+    await home.locator('.pull-sync[data-phase="ready"]').waitFor();
+    assert.equal(await rail.evaluate((el) => el.scrollLeft), 0, "a diagonal pull cannot also move the wallet");
+    await finger("touchEnd");
+    await home.locator('.pull-sync[data-phase="done"] .sync-state', { hasText: "已同步" }).waitFor();
+    await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "pull settles back");
+    assert.deepEqual(requests, [], "sync stays in the demo room");
+    await home.emulateMedia({ reducedMotion: "reduce" });
+    await home.reload();
+    await line.waitFor();
+    assert.equal(await line.locator("svg").evaluate((el) => getComputedStyle(el).animationName), "none");
+    assert.equal(await home.locator('[data-grow="waiting"]').count(), 0);
+    console.log("C68: mid-snap catch, 1:1 swipe, account totals, day 10 comparison, meter growth, standalone pull and reduced motion passed");
+  } finally {
+    await living.close();
+  }
+
   // ---- C20 demo, in a new browser context with no session and a fixed device day.
   // These are additional checks; all the real app's pictures and checks above stay as they were.
   const demoContext = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
@@ -2675,7 +2767,7 @@ try {
       assert.equal(await ring.filter({ hasText: english ? "Eating out" : "外食" }).count(), 0);
       assert.equal(await demo.locator(".chart-bars ~ details table tbody tr").count(), 6);
       // the front card's line is a slider over the days so far: its value says both months' figures by the day it stands on
-      const line = demo.locator(".wallet-front .month-line");
+      const line = demo.locator(".dashboard-month .month-line");
       assert.equal(await line.getAttribute("role"), "slider");
       assert.equal(await line.getAttribute("aria-valuetext"), english ? "November 28: $2,221.83 so far this month; $2,060.87 by the same day last month" : "11 月 28 日：这个月累计 $2,221.83，上个月同一天 $2,060.87");
       await demo.getByText(english ? "See daily amounts" : "查看每日金额", { exact: true }).click();
@@ -2707,18 +2799,18 @@ try {
     await dashboardDemo();
     // run along the line with the keys: the card says the day and what had gone out by it, against last month; Escape
     // and leaving it bring today back
-    const running = demo.locator(".wallet-front .month-line");
+    const running = demo.locator(".dashboard-month .month-line");
     await running.focus();
     await demo.keyboard.press("Home");
     assert.equal(await running.getAttribute("aria-valuenow"), "1");
-    assert.equal(await demo.locator(".wallet-front .wallet-label").innerText(), "到 11 月 1 日");
+    assert.equal(await demo.locator(".dashboard-month .wallet-label").innerText(), "到 11 月 1 日");
     assert.equal(await demo.locator(".dashboard-amount").innerText(), "$1,964.98");
-    assert.equal(await demo.locator(".wallet-front .wallet-ahead").innerText(), "比上个月这时候多花 $127.00");
+    assert.equal(await demo.locator(".dashboard-month .wallet-ahead").innerText(), "比上个月这时多花 $127.00");
     await demo.keyboard.press("ArrowRight");
     assert.equal(await running.getAttribute("aria-valuenow"), "2");
     await demo.keyboard.press("Escape");
     assert.equal(await demo.locator(".dashboard-amount").innerText(), "$2,221.83");
-    assert.equal(await demo.locator(".wallet-front .wallet-label").innerText(), "支出");
+    assert.equal(await demo.locator(".dashboard-month .wallet-label").innerText(), "支出");
     await running.blur();
     await screen(demo, "demo");
     // the wallet fanned out: the rest of the home set aside (inert) and still within the contrast rules; Escape folds it
