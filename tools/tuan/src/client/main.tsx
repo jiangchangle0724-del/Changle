@@ -4,14 +4,14 @@
 //   /tuan/o/<order code>         an order
 //   /tuan/s/<shop>               a shop: who they are, and their group buys
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
-// and a merchant's (/tuan/my…) in one of their own, src/client/my.tsx, loaded only for them; 开店
-// (/tuan/sell, for whoever might open a shop: ui/Sell.tsx, with its words and films) in another.
-import { render, type VNode } from "preact";
+// The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店
+// (/tuan/sell, ui/Sell.tsx) loads its own words and films on demand.
+import { render } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { address, navigate, partsOf } from "./nav";
 import { BASE } from "../base";
 import { ITEM_RE, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
-import { allCarts, getGood, getOffer, getOrderHere, getShop, noteEntry, photoUrl, restoreSession, tailOf } from "./api";
+import { allCarts, getGood, getOffer, getOrderHere, getShop, noteEntry, photoUrl, tailOf } from "./api";
 import { preload, remember, seen } from "./pictures";
 import { t } from "./i18n";
 import { track } from "./track";
@@ -191,31 +191,21 @@ if (parts[0] !== "my") noteEntry(parts.length === 0);
 if (parts[0] === "sell") track({ kind: "view", page: "sell" });
 
 const root = document.getElementById("app")!;
-/** A page in a script of its own (the merchant's, 开店): a word while it comes, and a way to try again if it can't. */
-function later(load: () => Promise<VNode>): void {
+function unavailable() {
   render(
     <div class="page">
-      <p class="loading">{t("loading")}</p>
+      <div class="empty">
+        <p>{t("netDown")}</p>
+        <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>{t("retry")}</button>
+      </div>
     </div>,
     root,
   );
-  load().then(
-    (page) => render(page, root),
-    () =>
-      render(
-        <div class="page">
-          <div class="empty">
-            <p>{t("netDown")}</p>
-            <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>
-              {t("retry")}
-            </button>
-          </div>
-        </div>,
-        root,
-      ),
-  );
 }
-// (a merchant's page: the sign-in the site keeps in its cookie, if this phone lost its own, comes back as it loads)
-if (parts[0] === "my") later(() => Promise.all([import("./my"), restoreSession()]).then(async ([{ MyApp, prepareMerchant }]) => { await prepareMerchant(); return <MyApp />; }));
-else if (parts.length === 1 && parts[0] === "sell") later(() => import("./ui/Sell").then(({ Sell }) => <Sell />));
-else render(<BuyerApp />, root);
+
+// An older service worker may fall back to the buyer shell for an offline merchant.
+if (parts[0] === "my") unavailable();
+else if (parts.length === 1 && parts[0] === "sell") {
+  render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
+  void import("./ui/Sell").then(({ Sell }) => render(<Sell />, root), unavailable);
+} else render(<BuyerApp />, root);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { SESSION } from "../accounts.ts";
 import type { ShopPage } from "../../src/api";
 import { ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
 
@@ -290,4 +291,160 @@ test("changing an order starts with its quantities and a slow refresh leaves edi
   await settled(page);
   await still(page);
   await expect(qty).toHaveText("2");
+});
+
+test.describe("T66 #14 merchant startup", () => {
+  test("cold and refreshed merchant shells preload hashed dependencies, never on buyer pages", async ({ browser, request }) => {
+    const { url, id } = await start(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const scripts = new Set<string>();
+    page.on("request", req => {
+      const path = new URL(req.url()).pathname;
+      if (path.endsWith(".js")) scripts.add(path);
+    });
+    await page.goto(url);
+    await expect(page.locator(".item").first()).toBeVisible();
+    const buyer = new Set(scripts);
+    const links = () => page.locator('head link[rel="modulepreload"], head script[type="module"][async][src]')
+      .evaluateAll(nodes => nodes.map(node => node.getAttribute("href") ?? node.getAttribute("src")!));
+    expect(await links()).not.toContainEqual(expect.stringMatching(/\/my-/));
+    scripts.clear();
+    await page.goto("/tuan/my");
+    await expect(page.locator(".panel-title").first()).toBeVisible();
+    const cold = await links();
+    expect(cold).toContainEqual(expect.stringMatching(/^\/tuan\/assets\/my-[A-Z0-9]+\.js$/));
+    for (const path of scripts) {
+      if (!path.includes("/assets/") || path.includes("/app-")) continue;
+      expect(cold).toContain(path);
+    }
+    expect([...buyer].some(path => path.includes("/my-"))).toBe(false);
+    expect((await page.reload())?.headers()["cache-control"]).toBe("no-store");
+    expect(await links()).toEqual(cold);
+    await page.goto("/tuan/my/t/" + id);
+    expect(await links()).toEqual(expect.arrayContaining(cold));
+  });
+
+  test("the service worker never keeps merchant HTML with the buyer shell", async ({ browser }) => {
+    const page = await phone(browser, { serviceWorkers: "allow", session: SESSION.owner });
+    await page.goto(home);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.goto("/tuan/my");
+    await expect(page.locator(".panel-title").first()).toBeVisible();
+    expect(await page.evaluate(async () => ({
+      controlled: !!navigator.serviceWorker.controller,
+      buyer: !!await caches.match("/tuan/"),
+      merchant: !!await caches.match("/tuan/my"),
+    }))).toEqual({ controlled: true, buyer: true, merchant: false });
+  });
+
+  test("an old cache and another account cannot flash the last shop while refreshing", async ({ browser, request }) => {
+    const { slug, name } = await shopOnly(request);
+    const page = await phone(browser);
+    await page.goto(home);
+    await page.evaluate(token => localStorage.setItem("changle.session", token), SESSION.leader);
+    await page.goto("/tuan/my?shop=" + slug);
+    await expect(page.getByText(name).first()).toBeVisible();
+    await page.evaluate(token => {
+      localStorage.setItem("changle.session", token);
+      // A legacy tab can have an answer with a missing/damaged index.
+      sessionStorage.removeItem("tuan.kept-keys");
+    }, SESSION.visitor);
+    let release!: () => void;
+    const gate = new Promise<void>(done => { release = done; });
+    await page.route("**/api/my", async route => { await gate; await route.continue(); });
+    await page.addInitScript(label => {
+      new MutationObserver(() => {
+        if (document.body?.textContent?.includes(label)) Reflect.set(window, "leaked", true);
+      }).observe(document, { childList: true, subtree: true });
+    }, name);
+    await page.reload();
+    try {
+      await expect(page.getByText("正在读订单")).toBeVisible();
+      await expect(page.getByText(name)).toHaveCount(0);
+    } finally { release(); }
+    await expect(page.getByText("正在读订单")).toBeHidden();
+    expect(await page.evaluate(() => Reflect.has(window, "leaked"))).toBe(false);
+  });
+
+  test("failed side chunk can be retried and order and item reads have steady labels", async ({ browser, request }) => {
+    const { id } = await start(request);
+    const page = await phone(browser, { session: SESSION.owner });
+    await page.goto("/tuan/my");
+    await expect(page.locator(".panel-title").first()).toBeVisible();
+    await page.route("**/assets/*.js", route => route.abort());
+    await page.locator('a[href="/tuan/my/owner/weekly"]').first().click();
+    await expect(page.getByRole("button", { name: "再试一次" })).toBeVisible();
+    await page.unroute("**/assets/*.js");
+    await page.getByRole("button", { name: "再试一次" }).click();
+    await expect(page.locator(".xhs-body")).toBeEditable();
+    for (const [suffix, label] of [["", "正在读订单"], ["/edit", "正在打开商品"]]) {
+      const endpoint = "**/api/my/offers/" + id + (suffix ? "/doc" : "");
+      let release!: () => void;
+      const gate = new Promise<void>(done => { release = done; });
+      await page.route(endpoint, async route => { await gate; await route.continue(); });
+      await page.goto("/tuan/my/t/" + id + suffix);
+      try { await expect(page.getByText(label)).toBeVisible(); }
+      finally { release(); }
+      await expect(page.getByText(label)).toBeHidden();
+      await expect(page.locator(suffix ? "input" : ".act").first()).toBeAttached();
+    }
+  });
+});
+
+test.describe("T66 #14 one-shot merchant links", () => {
+  test("a quick order read must not restore ?new when the share sheet closes", async ({ browser, request }) => {
+    const { id } = await start(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const path = "/tuan/my/t/" + id;
+    await page.goto(path);
+    await expect(page.locator(".act").first()).toBeVisible();
+    // A cached answer can open the sheet before the page removes its query.
+    await page.goto(path + "?new");
+    await expect(page.getByRole("dialog")).toContainText("开团了！发到群里吧");
+    await expect(page).toHaveURL(path);
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(path);
+  });
+});
+
+test.describe("T66 #14 merchant home without the orders module", () => {
+  test("a cold home clears the previous shop's packing ticks when switching shops", async ({ browser, request }) => {
+    const first = await shopOnly(request);
+    const second = await shopOnly(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto("/tuan/my?shop=" + first.slug);
+    await expect(page.getByRole("button", { name: first.name })).toHaveAttribute("aria-pressed", "true");
+    await page.evaluate(shop => {
+      localStorage.setItem("tuan.packed", JSON.stringify({
+        shop, signIn: sessionStorage.getItem("tuan.sign-in"),
+        offers: { pears: { expires: Date.now() + 60000, ticks: { PEAR23: 1 } } },
+      }));
+    }, first.slug);
+    const saved = () => page.evaluate(() => localStorage.getItem("tuan.packed"));
+    await page.getByRole("button", { name: first.name }).click();
+    expect(await saved()).toContain("PEAR23");
+    await page.getByRole("button", { name: second.name }).click();
+    expect(await saved()).toBeNull();
+  });
+});
+
+test.describe("T66 #14 merchant entry failure", () => {
+  test("a blocked first merchant script shows the network error and retries the same address", async ({ browser, request }) => {
+    const shop = await shopOnly(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js$/;
+    let blocked = 0;
+    await page.route(script, route => {
+      blocked++;
+      return route.abort();
+    });
+    await page.goto("/tuan/my");
+    await expect(page.locator(".empty p")).toHaveText("连不上，看看网络再试一次");
+    expect(blocked).toBeGreaterThan(0);
+    await page.unroute(script);
+    await page.getByRole("button", { name: "再试一次" }).click();
+    await expect(page.locator(".panel-title").filter({ hasText: shop.name })).toBeVisible();
+    await expect(page).toHaveURL("/tuan/my");
+  });
 });

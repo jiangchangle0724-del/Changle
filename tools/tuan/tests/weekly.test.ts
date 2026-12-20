@@ -40,7 +40,7 @@ describe("weeklyPicks", () => {
 });
 
 const words: WeeklyWords = {
-  title: (n) => `本周温村好物｜${n} 家店在开团`,
+  title: (shops, buys) => `本周温村好物｜${shops} 家店 · ${buys} 个团`,
   short: "本周温村好物",
   intro: "这周的团",
   buyLine: (shop, title, when, places) => `「${shop}」${title}，${when}` + (places ? `（${places}）` : ""),
@@ -74,7 +74,7 @@ const input: WeeklyInput = {
 describe("weeklyPost", () => {
   it("counts shops once, gives cities alone, and drops the last city tags first", () => {
     const post = weeklyPost(input, words);
-    expect(post.title).toBe(words.title(3));
+    expect(post.title).toBe(words.title(3, 2));
     expect(post.body).toBe([
       words.intro, "「小田」冬菜，截单 周一（North Vancouver、列治文、本拿比）", "「小田」红薯，周三 开团",
       "新开的店：「小麦」、「小厨」", words.find, "#农场 #烘焙 #温哥华美食 #NorthVancouver #列治文 #温哥华团购 #大温 #温村好物",
@@ -84,7 +84,7 @@ describe("weeklyPost", () => {
 
   it("counts distinct shops with identical names and kinds", () => {
     const post = weeklyPost({ ...input, buys: [], shops: ["小田", "小田"], kinds: ["farm", "farm"] }, words);
-    expect(post.title).toBe(words.title(2));
+    expect(post.title).toBe(words.title(2, 0));
   });
 
   it("uses the short title past twenty characters and keeps always tags even with many kinds", () => {
@@ -103,5 +103,24 @@ describe("weeklyPost", () => {
     expect(body).not.toContain("桃");
     expect(body).toContain("新开的店：「小麦」、「小厨」\n\n" + words.find);
     expect(body.endsWith("#温村好物")).toBe(true);
+  });
+});
+
+describe("T66 #13 public roundup", () => {
+  it("excludes demo buys and shops even before applying the cap, including an empty week", () => {
+    const sample = { ...offer("sample", now + day), demo: true };
+    const fake = { ...shop("sample", now), demo: true };
+    expect(weeklyPicks(home([sample], [fake, shop("old", now - 8 * day)]), now)).toEqual({ buys: [], shops: [] });
+    const real = shop("sprout", now - 1);
+    expect(weeklyPicks(home([], [fake, real]), now)).toEqual({ buys: [], shops: [real] });
+  });
+
+  it("passes independent shop and buy counts to the title, omitting the buy intro for new shops alone", () => {
+    const labels = { ...words, title: (shops: number, buys: number) => `${shops} shops · ${buys} buys` };
+    expect(weeklyPost(input, labels).title).toBe("3 shops · 2 buys");
+    const fresh = weeklyPost({ ...input, buys: [], kinds: ["farm", "farm"] }, labels);
+    expect(fresh.title).toBe("2 shops · 0 buys");
+    expect(fresh.body).not.toContain(words.intro);
+    expect(fresh.body).toContain("小麦");
   });
 });

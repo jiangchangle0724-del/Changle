@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { GrowthPage } from "../../api";
 import { vancouverDay, vancouverTime } from "../../engine/time";
 import { BASE } from "../../base";
@@ -45,6 +45,7 @@ function ratio(count: number | null, total: number) {
 
 function Follow({ page }: { page: GrowthPage }) {
   const { week, cohorts, repeat, ownerCreated } = page.growth.follow;
+  const progress = useRef<HTMLElement>(null);
   const complete = cohorts.filter(c => c.second !== null).at(-1);
   return (
     <>
@@ -52,10 +53,17 @@ function Follow({ page }: { page: GrowthPage }) {
         <h2 class="panel-title">{t("growthWeekly")}</h2>
         <p class="hint">{week.start} – {vancouverDay(page.now)} · {t("growthLocal")}</p>
         <ul class="rep-goods">
-          <li><span>{t("growthActive")}</span><strong>{week.shops} / {week.real}</strong></li>
+          <li><strong>{t("growthActive", { n: week.shops, of: week.real })}</strong></li>
           <li><span>{t("growthRetained")}</span><strong>{ratio(week.retained, week.shops)}</strong></li>
           <li><span>{t("growthPosted")}</span><strong>{week.posted}</strong></li>
         </ul>
+        <div class="stack">
+          <button type="button" class="btn btn-quiet" onClick={() => {
+            progress.current?.focus({ preventScroll: true });
+            progress.current?.scrollIntoView();
+          }}>{t("growthProgress")}</button>
+          <a class="btn btn-primary" href={`${BASE}/my/owner/weekly`}>{t("growthRoundup")}</a>
+        </div>
         <p class="hint">{t("growthScope")}</p>
       </section>
       <section class="panel">
@@ -64,7 +72,7 @@ function Follow({ page }: { page: GrowthPage }) {
         <p class="hint">{t("growthFirstDates")} {repeat.from} – {repeat.through}</p>
         <p class="hint">{t("growthRepeatHint")}</p>
       </section>
-      <section class="panel">
+      <section class="panel" tabIndex={-1} ref={progress}>
         <h2 class="panel-title">{t("growthCohorts")}</h2>
         <p class="hint">{t("growthWindows")}</p>
         {!cohorts.length && <p>{t("growthNoData")}</p>}
