@@ -2841,7 +2841,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
 
 /* ---------- quick sort (Sort.tsx): what nothing has filed, one line at a time ---------- */
 /* how many are left, said, and a line filled as far as the filing has come */
-.sort-progress {
+.sort-progress, .sort-guess {
   display: grid;
   gap: var(--space-2);
 }
@@ -2962,20 +2962,39 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   font-size: var(--text-sm);
   font-weight: 700;
 }
-/* a guess from the line's own words: what it suggests, the press that takes it, and under them the way to take every guess */
-.sort-guess {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
+/* Suggestions sit right below the charge. Keep the top pick distinct without relying on colour alone. */
+.sort-guess-take .chip-sign {
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
 }
-.sort-guess .hint { margin: 0; }
-.sort-guess-take {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.sort-guess .btn, .sort-choices .btn, .sort-review {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sort-confidence {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.sort-review {
+  justify-self: start;
+  color: var(--cobalt);
+}
+.sort-preview .list-item { gap: var(--space-3); }
+.sort-preview .amount { margin-left: auto; font-weight: 500; }
+.sort-example { flex-wrap: nowrap; }
+.sort-preview details .sort-example + .sort-example { margin-top: var(--space-3); }
+.sort-preview .sort-cancel { align-self: center; }
+.sort-preview summary {
   min-height: var(--tap-crowded);
+  padding-block: var(--space-3);
+  color: var(--cobalt);
+  font-weight: 700;
+  cursor: pointer;
 }
-.sort-guess-take .chip-sign { background: var(--color-sheet); }
 /* the categories, in groups by kind, the likeliest first */
 .sort-choices {
   display: grid;
@@ -3007,9 +3026,9 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
 }
 .sort-ways {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
-  margin-top: calc(-1 * var(--space-2));
 }
 .sort-ways:empty {
   display: none;
