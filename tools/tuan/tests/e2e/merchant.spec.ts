@@ -102,6 +102,7 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
 
   await page.goto(`/tuan/my/t/${id}`);
   await expect(page).toHaveTitle("本周大米团 · 周五到货 · 我的团 · 温村好物");
+  await page.getByRole("button", { name: "更多工具" }).click();
   const stats = page.locator(".stats dd");
   const due = page.locator(".stats + .hint");
   await expect(stats).toHaveText(["3", "3", "0/3", "0/3"]);
@@ -127,13 +128,13 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
   await card("王阿姨").getByRole("button", { name: "确认" }).click();
   await expect(card("王阿姨").locator(".chip")).toHaveText("已确认");
   await expect(card("王阿姨").getByRole("button", { name: "确认" })).toHaveCount(0);
-  await card("王阿姨").getByRole("button", { name: "已收款" }).click();
-  await expect(card("王阿姨").getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
+  await card("王阿姨").getByRole("button", { name: "记为已收 $89.50" }).click();
+  await expect(card("王阿姨").getByText("已收 $89.50")).toBeVisible();
   await expect(stats).toHaveText(["3", "2", "1/3", "0/3"]);
   await expect(due).toHaveText("应收（预估） $220.09 · 已收款 $89.50 · 待称重 1");
 
   // by what's still to do, and by where it goes
-  await page.getByRole("button", { name: "待确认 2" }).click();
+  await page.getByRole("button", { name: "新单 2" }).click();
   await expect(page.locator(".order .order-who strong")).toHaveText(["Leo", "陈太"]);
   await page.getByRole("button", { name: "未收款 2" }).click();
   await expect(page.locator(".order")).toHaveCount(2);
@@ -161,6 +162,7 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
   await expect(due).toHaveText("应收 $222.12 · 已收款 $89.50");
 
   // cancel: asked first; then it's out of the count and the sheets, and the buyer's page says so
+  await card("Leo").getByRole("button", { name: "更多", exact: true }).click();
   await card("Leo").getByRole("button", { name: "取消订单" }).click();
   const ask = page.getByRole("dialog", { name: "取消 Leo 的订单？" });
   await ask.getByRole("button", { name: "先不取消" }).click();
@@ -172,7 +174,8 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
   await expect(due).toHaveText("应收 $144.02 · 已收款 $89.50");
   await page.getByRole("button", { name: "已取消 1" }).click();
   await expect(card("Leo").locator(".chip")).toHaveText("已取消");
-  await expect(card("Leo").getByRole("button")).toHaveCount(2); // only the address's copy button and the way to its timeline (订单动态) are left
+  await expect(card("Leo").getByRole("button")).toHaveCount(2); // copy address and More
+  await card("Leo").getByRole("button", { name: "更多", exact: true }).click();
   await expect(card("Leo").getByRole("button", { name: "订单动态" })).toBeVisible();
   const theirs = await request.get(`/tuan/api/orders/${leo.order.code}`, { headers: { "x-tail": "0199" } });
   expect(((await theirs.json()) as typeof leo).order.status).toBe("cancelled");
@@ -213,6 +216,7 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
 
   // a reload shows the same: nothing was only on the screen
   await page.reload();
+  await page.getByRole("button", { name: "更多工具" }).click();
   await expect(stats).toHaveText(["2", "1", "1/2", "0/2"]);
   await expect(due).toHaveText("应收 $144.02 · 已收款 $89.50");
   expect(errors).toEqual([]);
@@ -431,6 +435,7 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await expect(top.locator(".order-here-note")).toHaveText("白色车，停在门口");
   await fits(merchant, "a buyer waiting at the pickup point");
   // its timeline says so
+  await top.getByRole("button", { name: "更多", exact: true }).click();
   await top.getByRole("button", { name: "订单动态" }).click();
   await expect(merchant.getByRole("dialog")).toContainText("顾客到了取货点：白色车，停在门口");
   await merchant.keyboard.press("Escape");
@@ -496,6 +501,7 @@ test("the goods are in: the merchant says so with a line, buyers see it on the g
   const merchant = await phone(browser, { session: SESSION.leader });
   await catchCopies(merchant);
   await merchant.goto(`/tuan/my/t/${id}`);
+  await merchant.getByRole("button", { name: "更多工具" }).click();
   await merchant.getByRole("button", { name: "货到了", exact: true }).click();
   const sheet = merchant.getByRole("dialog", { name: "告诉买家货到了" });
   await sheet.locator('textarea[name="arrived-note"]').fill("周六下午 2 点以后，到各自的自提点取");
@@ -556,18 +562,20 @@ test("picking up: the buyer's pickup code opens their order on the merchant's pa
   const sheet = merchant.getByRole("dialog", { name: "取货核销" });
   await expect(sheet.locator('input[name="pick"]')).toHaveValue(placed.order.code);
   await expect(merchant).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  await sheet.getByRole("button", { name: "更多", exact: true }).click();
   await expect(sheet.locator(".order")).toHaveCount(1);
   await expect(sheet.locator(".order")).toContainText("小林");
-  await sheet.getByRole("button", { name: "已取货" }).click();
-  await expect(sheet.getByRole("button", { name: "已取货" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "先交货，稍后收款" }).click();
+  await expect(sheet.getByText("已取货", { exact: true })).toBeVisible();
   await sheet.getByRole("button", { name: "关闭" }).click();
   await expect(merchant.locator(".sheet")).toHaveCount(0);
   await merchant.reload();
   await expect(merchant.locator(".sheet")).toHaveCount(0);
 
   // by the phone's last four digits, and nothing for a number that isn't there
-  await merchant.getByRole("button", { name: "取货核销" }).click();
+  await merchant.getByRole("button", { name: "查取货码" }).click();
   await sheet.locator('input[name="pick"]').fill("0123");
+  await sheet.getByRole("button", { name: "更多", exact: true }).click();
   await expect(sheet.locator(".order")).toHaveCount(1);
   await expect(sheet.locator(".order")).toContainText("老张");
   await sheet.locator('input[name="pick"]').fill("9999");
@@ -653,9 +661,10 @@ test("sending a group buy on: the 接龙 text for a group chat, and a poster wit
   const page = await phone(browser, { session: SESSION.leader });
   await catchCopies(page);
   await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "更多工具" }).click();
   await page.getByRole("button", { name: "复制接龙文案" }).click();
   const text = (await copied(page)) ?? "";
-  expect(text.split("\n").slice(0, 3)).toEqual(["【大米团（测试）】本周大米团 · 周五到货", expect.stringMatching(/^截单：\d+月\d+日 周. \d\d:\d\d$/), `下单：${baseURL}/tuan/t/${id}`]);
+  expect(text.split("\n").slice(0, 6)).toEqual(["五常大米 10kg · $38/袋", expect.stringMatching(/^\d+月\d+日 周. \d\d:\d\d 前下单$/), "3 个取货点，点链接选", `${baseURL}/tuan/t/${id}`, "", "【大米团（测试）】本周大米团 · 周五到货"]);
   expect(text).toContain("· 手切羊肉片 $16.99/磅（1 磅起）");
   expect(text).toContain("接龙（1 单）\n1. 王小美 五常大米 10kg×2、手切羊肉片 1.5 磅");
   expect(text).not.toMatch(/604/);
@@ -675,6 +684,7 @@ test("sending a group buy on: the 接龙 text for a group chat, and a poster wit
   // in WeChat: no button that can't work there, only the long press
   const wechat = await phone(browser, { session: SESSION.leader, userAgent: WECHAT });
   await wechat.goto(`/tuan/my/t/${id}`);
+  await wechat.getByRole("button", { name: "更多工具" }).click();
   await wechat.getByRole("button", { name: "生成海报" }).click();
   await expect(wechat.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
   await expect(wechat.getByRole("link", { name: "保存图片" })).toHaveCount(0);
@@ -1390,6 +1400,7 @@ test("new orders, said out loud: one placed while the merchant's page is open dr
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.clock.install();
   await merchant.goto(`/tuan/my/t/${at.id}`);
+  await merchant.getByRole("button", { name: "更多工具" }).click();
   const sound = merchant.getByRole("button", { name: "提醒音" });
   await expect(sound).toHaveAttribute("aria-pressed", "true");
   // with the phone locked too: an iPhone, once the app is on its home screen
@@ -1432,6 +1443,7 @@ test("new orders, said out loud: one placed while the merchant's page is open dr
   await sound.click();
   await expect(sound).toHaveAttribute("aria-pressed", "false");
   await merchant.reload();
+  await merchant.getByRole("button", { name: "更多工具" }).click();
   await expect(merchant.getByRole("button", { name: "提醒音" })).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -1613,6 +1625,7 @@ test("the orders download as a spreadsheet; in WeChat, which can't save files, t
   await order(request, id, { name: "=HYPERLINK(\"http://x\")", phone: "16045550177" }, [["土鸡蛋", 1000]], { note: "放门口, 谢谢" });
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "更多工具" }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "导出表格" }).click()]);
   // (some browsers save spaces in a file's name as underscores)
   expect(file.suggestedFilename()).toMatch(/^本周大米团[ _]·[ _]周五到货[ _]订单[ _]\d{4}-\d{2}-\d{2}\.csv$/);
@@ -1630,6 +1643,7 @@ test("the orders download as a spreadsheet; in WeChat, which can't save files, t
   // in English, the words are English
   await page.evaluate(() => localStorage.setItem("tuan.lang", "en"));
   await page.reload();
+  await page.getByRole("button", { name: "More tools" }).click();
   const [english] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export to a spreadsheet" }).click()]);
   expect(english.suggestedFilename()).toMatch(/[ _]orders[ _]\d{4}-\d{2}-\d{2}\.csv$/);
   expect((await readFile(await english.path(), "utf8")).split("\r\n")[1]).toMatch(/^1,[2-9A-HJKMNP-Z]{6},To confirm,王阿姨,604-555-0134,,Pickup,温哥华西区,,,五常大米 10kg,bag,38\.00,/);
@@ -1639,6 +1653,7 @@ test("the orders download as a spreadsheet; in WeChat, which can't save files, t
   let saved = false;
   wechat.on("download", () => void (saved = true));
   await wechat.goto(`/tuan/my/t/${id}`);
+  await wechat.getByRole("button", { name: "更多工具" }).click();
   await wechat.getByRole("button", { name: "导出表格" }).click();
   await expect(wechat.locator(".sheet h2")).toHaveText("到浏览器里导出");
   await expect(wechat.locator(".sheet")).toContainText("点右上角的「…」，选「在浏览器打开」");
@@ -1700,6 +1715,7 @@ test("on a small phone: the merchant's pages fit, and everything to tap is big e
   await page.locator(".order", { hasText: "陈太" }).getByRole("button", { name: "称重" }).click();
   await fits(page, "the scale");
   await page.getByRole("button", { name: "关闭" }).click();
+  await page.getByRole("button", { name: "更多工具" }).click();
   await page.getByRole("button", { name: "备货单" }).click();
   await expect(page.locator(".sheet-table")).toBeVisible();
   await fits(page, "what to get ready");
@@ -1884,6 +1900,7 @@ test("订单有问题: a buyer says what went wrong from the order's page; the m
   await expect(card.locator(".sums .sums-saved")).toContainText("已退回");
   await expect(card.locator(".sums .sums-saved")).toContainText("−$13.50");
   await expect(card.locator(".sums-total")).toContainText("$76.00");
+  await merchant.getByRole("button", { name: "更多工具" }).click();
   await expect(merchant.getByText("应收 $76.00 · 已收款 $0.00 · 已退回 $13.50")).toBeVisible();
   await merchant.goto("/tuan/my");
   await expect(merchant.locator(`a[href="/tuan/my/t/${at.id}"]`)).toContainText("1 单 · ");
@@ -1908,8 +1925,9 @@ test("订单动态: an order's card opens its timeline: what its buyer and its s
   const card = merchant.locator(`#order-${code}`);
   await card.getByRole("button", { name: "确认", exact: true }).click();
   await expect(card.locator(".chip-good")).toBeVisible();
-  await card.getByRole("button", { name: "已收款" }).click();
-  await expect(card.getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: "记为已收 $38" }).click();
+  await expect(card.getByText("已收 $38")).toBeVisible();
+  await card.getByRole("button", { name: "更多", exact: true }).click();
   await card.getByRole("button", { name: "订单动态" }).click();
   const sheet = merchant.getByRole("dialog", { name: "第 1 单的动态（王小美）" });
   await expect(sheet.locator(".timeline-step")).toHaveCount(3);
@@ -1925,6 +1943,7 @@ test("订单动态: an order's card opens its timeline: what its buyer and its s
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "cancel" } })).ok()).toBe(true);
   await merchant.reload();
   await merchant.getByRole("button", { name: /^已取消/ }).click();
+  await card.getByRole("button", { name: "更多", exact: true }).click();
   await merchant.locator(`#order-${code}`).getByRole("button", { name: "订单动态" }).click();
   await expect(merchant.getByRole("dialog").locator(".timeline-step").last()).toContainText("团长 取消了订单");
 });
@@ -2063,13 +2082,15 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   await expect(helper).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
 
   // the group buy's orders: confirming and marking paid are theirs; cancelling, changing the group buy and the export aren't
+  await helper.getByRole("button", { name: "更多工具" }).click();
   await expect(helper.locator(".hero")).toContainText("你是这家店的店员");
   const card = (who: string) => helper.locator(".order", { hasText: who });
   await expect(card("0134").getByRole("link")).toHaveCount(0);
   await card("0134").getByRole("button", { name: "确认" }).click();
   await expect(card("0134").locator(".chip").first()).toHaveText("已确认");
-  await card("0134").getByRole("button", { name: "已收款" }).click();
-  await expect(card("0134").getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
+  await card("0134").getByRole("button", { name: "记为已收 $76" }).click();
+  await expect(card("0134").getByText("已收 $76")).toBeVisible();
+  await card("0134").getByRole("button", { name: "更多", exact: true }).click();
   await expect(helper.getByRole("button", { name: "取消订单" })).toHaveCount(0);
   for (const tile of ["改这个团", "再开一团", "导出表格", "现在截单", "货到了"]) await expect(helper.locator(".acts").getByText(tile, { exact: true })).toHaveCount(0);
   await expect(helper.locator(".acts").getByText("复制链接", { exact: true })).toBeVisible();
@@ -2082,6 +2103,7 @@ test("店员账号: a shop's own people add a helper by their account's email; t
 
   // what the helper did shows for the one who runs the shop, with the helper's name on it
   await page.goto(`/tuan/my/t/${id}`);
+  await page.locator(".order", { hasText: "王阿姨" }).getByRole("button", { name: "更多", exact: true }).click();
   await page.locator(".order", { hasText: "王阿姨" }).getByRole("button", { name: "订单动态" }).click();
   await expect(page.locator(".sheet .timeline-step").filter({ hasText: "确认了订单" })).toContainText(`${browserName === "webkit" ? "小周" : "小陈"} 确认了订单`);
   await page.keyboard.press("Escape");
@@ -2219,7 +2241,7 @@ test.describe("T45 mailing", () => {
     await page.locator('input[name="track"]').fill("TEST-45");
     await page.getByRole("dialog").getByText("保存", { exact: true }).click();
     await expect(row).toContainText("TEST-45");
-    await expect(row.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "true");
+    await expect(row.getByText("已寄出", { exact: true })).toBeVisible();
     expect(writes).toEqual(["track"]);
     await row.getByRole("button", { name: "已签收" }).click();
     await expect(row.getByRole("button", { name: "已签收" })).toHaveAttribute("aria-pressed", "true");
@@ -2253,11 +2275,16 @@ test.describe("T34 – weighing and payment", () => {
     const orders = `/tuan/my/t/${id}`;
     await page.goto(orders);
     const card = page.locator(".order", { hasText: sample.name });
-    const paid = card.getByRole("button", { name: "已收款" });
+    const paid = card.getByRole("button", { name: /记为已收/ });
     const warning = "金额已变，待核对";
     await expect(card.locator(".sums-total")).toHaveText("应收（预估）$25.49");
-    await paid.click();
-    await expect(paid).toHaveAttribute("aria-pressed", "true");
+    await expect(paid).toHaveCount(0);
+    // Reproduce a previously paid estimate. The new pickup flow asks for weighing first.
+    const { rev } = (await (await request.get("/tuan/api/my/offers/" + id, { headers })).json()).orders[0];
+    const marked = await request.post("/tuan/api/my/orders/" + sample.code, { headers, data: { do: "paid", on: true, expectedRev: rev, expectedDue: 2549 } });
+    expect(marked.ok()).toBe(true);
+    await page.reload();
+    await expect(card.getByText("已收 $25.49")).toBeVisible();
     await expect(card).not.toContainText(warning);
 
     await card.getByRole("button", { name: "称重" }).click();
@@ -2282,7 +2309,7 @@ test.describe("T34 – weighing and payment", () => {
     await page.goto(orders);
     await expect(card).toContainText(warning);
     await paid.click();
-    await expect(paid).toHaveAttribute("aria-pressed", "true");
+    await expect(card.getByText("已收 $27.52")).toBeVisible();
     await expect(card).not.toContainText(warning);
     await match("27.52");
     await expect(page.locator(".pay-row")).toContainText("这单已经标过收款");
@@ -2388,6 +2415,7 @@ test.describe("T41 helper order details", () => {
         await find.fill(term);
         await expect(cards).toHaveCount(["Test Plum", "6045550104"].includes(term) ? 0 : 1);
       }
+      await page.getByRole("button", { name: "更多工具" }).click();
       for (const tab of ["备货单", "分拣单"]) {
         await page.getByRole("button", { name: tab }).click();
         await page.getByRole("button", { name: "复制这张表" }).click();
@@ -2784,7 +2812,7 @@ test.describe("T33 常开店过了 500 单", () => {
     const json = await response;
     console.log("501 orders, JSON bytes", (await json.body()).length, "encoded", (await json.request().sizes()).responseBodySize);
     await expect(page.locator(".order")).toHaveCount(501);
-    await page.getByRole("button", { name: "待确认 201" }).click();
+    await page.getByRole("button", { name: "新单 201" }).click();
     await page.getByRole("button", { name: "批量处理" }).click();
     await page.getByRole("button", { name: "全选" }).click();
     const dock = page.locator(".bulk-dock");

@@ -82,6 +82,8 @@ export type GameMeta = {
    * stage gel above stays the game's own light): drink 喝酒局, brain 动脑, body 动身体, online 线上
    */
   category: Exclude<Category, "tool">;
+  /** Explicit all-ages badge. Family mode also keeps other non-drinking games on the board. */
+  family?: true;
   /** how long a round usually takes, in minutes (on its card) */
   minutes: number;
   /** a drinking game at heart: a glass on its card, and the 不喝酒 filter leaves it out */
@@ -134,6 +136,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "trip",
+    family: true,
     slug: "been-there",
     name: t("到此一游", "Been There, Bought That"),
     blurb: t("环游世界，把城市买下来", "Travel the world. Buy the cities."),
@@ -185,6 +188,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "drama",
+    family: true,
     slug: "drama-queens",
     name: t("戏精大赏", "Drama Queens"),
     blurb: t("演一出狗血剧，揪出谁是小三", "Act out a soap opera. Find the culprit."),
@@ -205,6 +209,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "postit",
+    family: true,
     slug: "post-it",
     name: t("额头便利贴", "Post-it Note"),
     blurb: t("贴在额头上，猜我是谁", "Stuck to your forehead. Who am I?"),
@@ -222,6 +227,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "limbo",
+    family: true,
     slug: "limbo",
     name: t("林波舞", "Limbo"),
     blurb: t("音乐响起，横杆越来越低", "Music on, bar goes lower."),
@@ -255,6 +261,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "euchre",
+    family: true,
     slug: "euchre",
     name: t("尤克牌", "Euchre"),
     blurb: t("四人两队，抢五墩", "Two teams of two. Win the tricks."),
@@ -287,6 +294,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "freeze",
+    family: true,
     slug: "freeze-dance",
     name: t("木头人蹦迪", "Freeze Dance"),
     blurb: t("音乐一停，全场定住", "When the music stops, freeze."),
@@ -319,6 +327,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "undercover",
+    family: true,
     slug: "undercover",
     name: t("谁是卧底", "Undercover"),
     blurb: t("一个词不一样，找出那个人", "One word is different. Find the one."),
@@ -335,6 +344,7 @@ export const GAMES: GameMeta[] = [
     // 一本正经: new (2026-11-04), on the board since 2026-11-05. One phone passed round, or online with every
     // phone its own (rules on the rooms server: src/shared/engine/games/straightface.ts)
     id: "straightface",
+    family: true,
     slug: "in-all-seriousness",
     name: t("一本正经", "In All Seriousness"),
     blurb: t("一个冷门词，只有一个人知道真意思", "One obscure word. Only one of you knows what it means."),
@@ -358,6 +368,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "tune",
+    family: true,
     slug: "name-that-tune",
     name: t("猜歌名", "Name That Tune"),
     blurb: t("几个音就能猜出来吗", "Can you name it in a few notes?"),
@@ -394,6 +405,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "draw",
+    family: true,
     slug: "draw-and-guess",
     name: t("你画我猜", "Draw & Guess"),
     blurb: t("画出来，一分钟内猜", "Draw it, guess it in a minute."),
@@ -409,6 +421,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "dj",
+    family: true,
     slug: "dj-booth",
     name: t("打碟", "DJ Booth"),
     blurb: t("电视当音箱，大家用手机一起打碟", "The TV is the speaker. Everyone DJs from their phone."),
@@ -430,6 +443,7 @@ export const GAMES: GameMeta[] = [
   // fills the green gap between Limbo's lime and the mint, its card sits last so the board stays put
   {
     id: "hide",
+    family: true,
     slug: "hide-in-the-crowd",
     name: t("藏在人群里", "Hide in the Crowd"),
     blurb: t("混进人群，认出对手先出拳", "Blend into the crowd. Spot a rival, punch first."),
@@ -475,6 +489,7 @@ export const GAMES: GameMeta[] = [
   // scan in. It went live 11-05 from "coming soon"; its card sits last so the board stays put
   {
     id: "dance",
+    family: true,
     slug: "dance-along",
     name: t("一起跳", "Dance Along"),
     blurb: t("跟着电视一起跳，手机听拍子", "Dance with the TV. Your phone keeps the beat."),
@@ -503,6 +518,7 @@ export const GAMES: GameMeta[] = [
   // the board stays put
   {
     id: "hangon",
+    family: true,
     slug: "hang-on",
     name: t("抓紧了", "Hang On"),
     blurb: t("两只手轮流抓，全队一起爬到顶", "Grab with both hands and climb to the top together."),

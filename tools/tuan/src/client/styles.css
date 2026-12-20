@@ -1709,6 +1709,14 @@ a.shop-name {
 }
 
 /* ---------- checkout ---------- */
+.checkout-wait .ghost {
+  animation: none;
+  background: var(--color-surface);
+}
+form[data-direct] > .panel,
+form[data-direct] > .dock {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
 .seg {
   display: grid;
   grid-auto-flow: column;
@@ -5177,6 +5185,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--on-press);
 }
 .choices .row-between {
+  animation: fade var(--dur-exit) var(--ease-out);
   justify-content: space-between;
 }
 .choices .row-between strong {
@@ -6434,8 +6443,8 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--color-text);
   scroll-snap-align: start;
   transition:
-    background var(--dur-exit) var(--ease-out),
-    color var(--dur-exit) var(--ease-out);
+    background var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
 }
 .slot-day strong {
   font-size: var(--text-md);
@@ -6473,8 +6482,8 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   transition:
-    background var(--dur-exit) var(--ease-out),
-    color var(--dur-exit) var(--ease-out);
+    background var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
 }
 .slot[aria-pressed="true"] {
   background: var(--press);
@@ -6980,6 +6989,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .bulk-dock {
   flex-wrap: wrap;
+  animation: fade var(--dur-enter) var(--ease-out);
 }
 
 /* 订单有问题 (Issue.tsx, MyOffer.tsx): what a buyer said went wrong with an order, on their order's
@@ -7937,6 +7947,69 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .shop-save .btn {
   min-height: var(--tap-crowded);
+}
+
+/* Merchant order shortcuts and the fixed confirmation preview. */
+.hero-offer[data-working] {
+  padding: 0;
+}
+.hero-offer[data-working] h1 {
+  margin-top: var(--space-1);
+  font-size: var(--text-xl);
+}
+.order-shortcuts {
+  display: flex;
+  gap: var(--space-2);
+}
+.order-shortcuts .btn {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-crowded);
+  padding: var(--space-1);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.filters.tabs {
+  position: static;
+  flex-wrap: nowrap;
+  background: transparent;
+  padding-block: var(--space-1);
+}
+.page:has(.order-shortcuts) {
+  gap: var(--space-2);
+}
+.confirm-scope {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.pick-actions {
+  display: grid;
+  gap: var(--space-1);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pick-paid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  color: var(--success-ink);
+  font-weight: 700;
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.sheet:has(.pick-actions) .sheet-foot {
+  padding-block-start: var(--space-1);
+}
+.sheet:has(.pick-actions) .sheet-body {
+  gap: var(--space-2);
+}
+.copied-check {
+  display: inline-flex;
+  animation: fade var(--dur-enter) var(--ease-out);
 }
 
 /* Keep the same status below the heading while a merchant page reads its data. */
