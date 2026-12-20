@@ -4988,7 +4988,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .goods-also > li:nth-child(6) { --at: 5; }
 .goods-also > li:nth-child(n+7) { --at: 6; }
 .good-cell {
-  min-width: 0;
+  position: relative;
 }
 /* Keep the whole picture and name tappable, even when the translated add button is wide. */
 .good-buy {
