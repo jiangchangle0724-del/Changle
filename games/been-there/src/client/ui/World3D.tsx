@@ -4,7 +4,7 @@
 // back whenever it can't: no WebGL, motion reduced, the setting off, a flat board, a slow phone, or a
 // file that didn't load. The 2D tokens stay in the page either way: they're where the 3D layer reads
 // where everyone stands and how they feel.
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { RefObject } from "preact";
 import type {
   BuildingIn,
@@ -25,6 +25,9 @@ import { BASE } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
 import { stage } from "./stage3d";
+import { OWNER_PATH } from "../art/boardType";
+import { TEAM_COLORS, TEAM_LETTERS } from "./common";
+import { getLang } from "../i18n";
 import { FrameLog, TELL } from "./frames";
 import { reportFrames } from "../report";
 import { serverNow } from "../store";
@@ -180,6 +183,10 @@ export function World3D({
   scaleRef.current = scale;
   const shownRef = useRef(onShown);
   shownRef.current = onShown;
+  // Board also sets the wrapper's class (on-ride, zoom, globe) on a render.
+  useLayoutEffect(() => {
+    if (stage.print && stage.print.svg === rig.current?.svg) wrap.current?.classList.add("printed");
+  });
   useEffect(() => {
     const cv = canvas.current;
     const box = wrap.current;
@@ -188,6 +195,24 @@ export function World3D({
     let gone = false;
     let ready = false;
     let shown = false;
+    let print = false;
+    try {
+      print = localStorage.getItem("bt.w3d.print") === "1";
+    } catch {
+      // Storage unavailable: keep the page's face.
+    }
+    let printed = false;
+    let paperSvg: SVGSVGElement | undefined;
+    const aimStarts = new WeakMap<SVGPathElement, number>();
+    const unprint = () => {
+      if (!printed) return;
+      box.classList.remove("printed");
+      if (stage.print && stage.print.svg === paperSvg) {
+        delete stage.print;
+        const r = rig.current;
+        if (r && r.svg === paperSvg) r.turn(r.rotation());
+      }
+    };
     const size = { w: box.clientWidth, h: box.clientHeight };
     const keep = keepAnyway();
     const sized = new ResizeObserver(() => {
@@ -198,6 +223,11 @@ export function World3D({
     const show = (on: boolean) => {
       if (on === shown) return;
       shown = on;
+      if (on && printed && rig.current) {
+        paperSvg = rig.current.svg;
+        stage.print = { svg: paperSvg, drawn: rig.current.rotation(), presses: [] };
+        box.classList.add("printed");
+      } else if (!on) unprint();
       shownRef.current(on);
     };
     // (a slow phone: frame times watched once the travelers are up. Frames that followed a drawn frame
@@ -399,8 +429,24 @@ export function World3D({
       show(on);
       const gl = globeRef.current;
       const r = rig.current;
+      const ink = printed && stage.print;
+      // A turn can move the SVG between calls to viewBoard. The wrapper holds
+      // just the extra rotation (ride, opening shot or a two-finger twist).
+      const extra = ink ? Number(/rotate\(([-.\d]+)deg\)/.exec(view.current!.style.transform)?.[1] ?? 0) : 0;
       return {
-        cam: cam.c,
+        cam: ink ? { ...cam.c, rot: ink.drawn + extra } : cam.c,
+        print: ink ? {
+          drawn: ink.drawn, near: ink.near, presses: ink.presses, lang: getLang(),
+          active: Number(svg.querySelector<SVGGElement>(".sp.active")?.dataset.at ?? -1),
+          aims: Array.from(svg.querySelectorAll<SVGPathElement>(".sp > .aim-glow"), (el) => {
+            if (!aimStarts.has(el)) aimStarts.set(el, now);
+            return {
+              at: Number(el.parentElement!.dataset.at), main: el.classList.contains("main"),
+              flash: parseFloat(el.style.getPropertyValue("--flash")), start: aimStarts.get(el)!,
+            };
+          }),
+          globe: box.classList.contains("globe3d"),
+        } : undefined,
         size: cam.size,
         lens: CAM.lens,
         ay: CAM.ay,
@@ -446,11 +492,16 @@ export function World3D({
       stage.room = null;
       stage.diceAt = null;
     };
-    loadWorld()
+    const start = () => loadWorld()
       .then((mod) => {
         if (gone) return;
         api = mod.mountWorld({
           canvas: cv,
+          print,
+          paper: print && rig.current ? {
+            svg: rig.current.svg, lang: getLang(),
+            chips: TEAM_COLORS.map((color, i) => ({ color, path: OWNER_PATH[TEAM_LETTERS[i]] })),
+          } : undefined,
           assets: `${BASE}/3d/`,
           read,
           light: lightDevice(),
@@ -542,17 +593,32 @@ export function World3D({
               stage.room = { wall: now.wall, glow: now.glow, walls: true };
             },
           },
-          onReady: () => {
+          onReady: (done) => {
+            printed = !!done;
             ready = true;
           },
-          onFail: () => stop(),
+          onFail: (why) => {
+            stop();
+            if (print && why === "context lost") cv.addEventListener("webglcontextrestored", restore, { once: true });
+          },
         });
       })
       .catch(() => stop());
+    // A lost context takes the whole layer down. If it returns while mounted,
+    // use a new renderer and new print, keeping the page's board until ready.
+    const restore = () => {
+      gone = ready = printed = false;
+      lastT = 0;
+      cv.style.display = "";
+      start();
+    };
+    start();
     return () => {
       gone = true;
+      cv.removeEventListener("webglcontextrestored", restore);
       document.removeEventListener("visibilitychange", leaving);
       sized.disconnect();
+      unprint();
       api?.dispose();
       api = null;
       shownRef.current(false);

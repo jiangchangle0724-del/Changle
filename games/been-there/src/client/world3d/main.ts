@@ -59,6 +59,7 @@ import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Sparks } from "./sparks";
 import { Town } from "./town";
 import { Pins, type OwnerIn } from "./pins";
+import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
 import { askOnly, askScene, askShadows, built, open, pictures, sliceFor } from "./warm";
 
@@ -147,6 +148,7 @@ export interface FrameIn {
   cheer?: { key: string; colors: string[]; at: number } | null;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
+  print?: PrintIn;
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
    * with the board by that much, where otherwise it stays put on the screen as the board turns. */
   orbit?: number;
@@ -159,7 +161,9 @@ export interface WorldOptions {
    * holds a few back: `WorldApi.probe`). */
   /** `drew`: whether the frame before this one was drawn; `ms`: the script time it took, all told. */
   read(drew: boolean, ms: number): FrameIn | null;
-  onReady(): void;
+  print?: boolean;
+  paper?: Paper;
+  onReady(printed: boolean): void;
   /** The dice of a throw have been thrown onto the board: where they'll lie (board units), for the
    * page's sum to pop over them. */
   onDice?(key: number, x: number, y: number): void;
@@ -661,9 +665,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   catcher.receiveShadow = true;
   scene.add(catcher);
 
-  // The board as a thing on the table: its round edge going down to the table (the face is the page's,
-  // under the canvas: a disc that only fills the depth stands for it, so nothing under the board shows
-  // through it), a fine lit line along the top of the edge, and its soft shadow on the table round it.
+  // The face writes only depth while the page draws the board. A successful print
+  // puts the page's colours on this same disc, above the table and under the wash.
   const R = 498.6;
   const T = 15;
   const face = new Mesh(
@@ -848,6 +851,14 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let raf = 0;
   let last = 0;
   let disposed = false;
+  let ink: BoardPrint | undefined;
+  let baking = !!o.print;
+  if (baking) {
+    bakePrint(o.paper, renderer, face, scene, () => disposed).then((result) => {
+      ink = result;
+      baking = false;
+    });
+  }
   let ready = false;
   let shownW = 0;
   let shownH = 0;
@@ -1127,6 +1138,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
         travelers.delete(seat);
       }
     }
+    // Let models load alongside the print. Warm the actual face before showing anyone.
+    if (baking) return;
+    if (ink && f.print) ink.update(f.print, f.owners ?? [], f.cam.rot, now);
     // Coming up (above): nothing is drawn until what it's drawn with is built. A stage that takes too
     // long is given up on, and what isn't built by then is built as it's first used.
     if (stage !== "live") {
@@ -1337,7 +1351,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
       // (tests: how long the asking itself held the page, ms)
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dWarm?: number }).__w3dWarm = +took.asking.toFixed(1);
-      o.onReady();
+      o.onReady(!!ink);
     }
   };
   raf = requestAnimationFrame(frame);
@@ -1351,8 +1365,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
       disposed = true;
       cancelAnimationFrame(raf);
       o.canvas.removeEventListener("webglcontextlost", lost);
+      ink?.dispose();
       renderer.dispose();
-      renderer.forceContextLoss?.();
+      if (!o.print || !renderer.getContext().isContextLost()) renderer.forceContextLoss?.();
     },
     lighten() {
       if (level >= QUALITY.length - 1) return null;

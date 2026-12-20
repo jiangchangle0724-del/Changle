@@ -600,6 +600,13 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
 
 ## The board in 3D: real travelers
 
+With `bt.w3d.print` set to `1` in local storage, `world3d/print.ts` takes the paper and bands
+from the board's own SVG once, before the travelers appear. The unlit face sits under the room's
+light and shadows. A separate sheet of outlines supplies the names, signs and owners' chips,
+turned upright by the camera, and the layer lights the spaces as people move. The hidden wedges
+still take taps. The page keeps the occasional stamps, news and celebrations. Without the flag
+or if the print fails, the page draws the board as usual under the transparent canvas.
+
 Each team's token is a real person standing on the board, in real light (`world3d/main.ts`, its own
 bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
 
