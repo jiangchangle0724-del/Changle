@@ -951,19 +951,61 @@ test("夜里棋盘亮灯：白天四十盏路灯都不亮；房间的灯亮起�
   const day = await room();
   expect(day.now!.lamp).toBe(0);
   expect(day.now!.lamps).toBe(0);
-  const spot = day.now!.beside.find(([x, y]) => x > 0.06 && x < 0.94 && y > 0.06 && y < 0.94);
-  expect(spot, "one of the three lamps is in the picture").toBeTruthy();
-  await p.page.evaluate((s) => ((window as unknown as { __w3dLook: number[][] }).__w3dLook = [s]), spot!);
-  await expect.poll(async () => (await room()).seen?.length ?? 0, { timeout: 10_000 }).toBe(1);
-  const before = (await room()).seen![0];
+  const inside = ([x, y]: number[]) => x > 0.06 && x < 0.94 && y > 0.06 && y < 0.94;
+  // (the board's place on the screen settles for a moment after the game comes up, as the action
+  // window rises: the lamp is chosen once it has)
+  await expect(p.page.locator(".stage .board-pan.moving")).toHaveCount(0, { timeout: 15_000 });
+  let was = "";
+  await expect
+    .poll(
+      async () => {
+        const at = JSON.stringify((await room()).now!.beside);
+        const still = at === was;
+        was = at;
+        return still;
+      },
+      { timeout: 20_000, intervals: [400] },
+    )
+    .toBe(true);
+  const which = (await room()).now!.beside.findIndex(inside);
+  expect(which, "one of the three lamps is in the picture").toBeGreaterThanOrEqual(0);
+  /** What is drawn beside that lamp now. Where that is on the screen is found again every time, and the
+   * colour taken from a frame drawn with the look on that very spot: read at a place on the screen
+   * fixed once, a picture that had moved a few pixels since (this failed so once on CI) gave the colour
+   * of the space next to the lamp, out of its light. */
+  const beside = async (): Promise<number[]> => {
+    let got: number[] | null = null;
+    await expect
+      .poll(
+        async () => {
+          got = await p.page.evaluate((k) => {
+            const w = window as unknown as { __w3dRoom?: Now; __w3dLook?: number[][]; __w3dSeen?: number[][] };
+            const spot = w.__w3dRoom?.beside?.[k];
+            if (!spot) return null;
+            const look = w.__w3dLook?.[0];
+            if (!look || Math.abs(look[0] - spot[0]) > 0.002 || Math.abs(look[1] - spot[1]) > 0.002) {
+              // (not looking there, or it has moved: look there, and wait for a frame drawn since)
+              w.__w3dLook = [spot];
+              w.__w3dSeen = undefined;
+              return null;
+            }
+            return w.__w3dSeen?.[0] ?? null;
+          }, which);
+          return got !== null;
+        },
+        { timeout: 20_000, intervals: [120] },
+      )
+      .toBe(true);
+    return got!;
+  };
+  const before = await beside();
   expect(before[3], "the board is drawn there").toBe(255);
 
   // Night: all forty lit (the wave round the ring takes two seconds), and that spot brighter and warmer.
   await at(0.7);
   await expect.poll(async () => (await room()).now?.lamps ?? 0, { timeout: 20_000 }).toBe(40);
-  const night = await room();
-  expect(night.now!.lamp).toBe(1);
-  const after = night.seen![0];
+  expect((await room()).now!.lamp).toBe(1);
+  const after = await beside();
   expect(light(after), `lit: ${after} against ${before} by day`).toBeGreaterThan(light(before) + 24);
   expect(warmth(after)).toBeGreaterThan(warmth(before) + 8);
 
@@ -972,7 +1014,7 @@ test("夜里棋盘亮灯：白天四十盏路灯都不亮；房间的灯亮起�
   await expect.poll(async () => (await room()).now?.lamps ?? 40, { timeout: 20_000 }).toBe(0);
   // (and back at the afternoon this started in, that spot is as it was: the morning's sun lies elsewhere)
   await at(0.1);
-  await expect.poll(async () => Math.abs(light((await room()).seen![0]) - light(before)), { timeout: 10_000 }).toBeLessThan(12);
+  await expect.poll(async () => Math.abs(light(await beside()) - light(before)), { timeout: 15_000 }).toBeLessThan(12);
 });
 
 test("钱在棋盘上过手：走到别队的城市付租金，金币从自己的旅行者一枚接一枚飞到对方的旅行者身上，落完就没了", async ({ browser }) => {
@@ -1395,6 +1437,91 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   expect((await saw()).lean, "the move's camera comes down").toBeGreaterThan(held.rest + 8);
   expect(tv.errors).toEqual([]);
   expect(p.errors).toEqual([]);
+});
+
+test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱的，页面不再同时飞钞票，两头的金额照样冒出来；没开立体棋盘的大屏还是飞钞票", async ({ browser, request, contextOptions }) => {
+  test.setTimeout(270_000);
+  // Both teams' first throw is 3 + 5: the first buys Mexico City, the second lands there and pays its rent.
+  const code = await createRoom(request, { test: { inOrder: true, dice: [3, 5, 3, 5] } });
+  // Two big screens in the same room: one with the 3D board, one with the drawn board. Each notes the
+  // most banknotes it ever showed at once, and every amount that floated off.
+  const screen = async (name: string, w3d: boolean): Promise<Phone> => {
+    const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+    track(ctx);
+    await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [] };
+      setInterval(() => {
+        const m = window.__money;
+        m.notes = Math.max(m.notes, document.querySelectorAll(".money-fx .note").length);
+        for (const e of document.querySelectorAll(".money-fx .money-amount")) if (!m.amounts.includes(e.textContent)) m.amounts.push(e.textContent);
+      }, 40);
+      try { localStorage.setItem("bt.w3d", "${w3d ? 1 : 0}"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+    const tv: Phone = { name, ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
+    watch(tv, tv.page);
+    await tv.page.goto(`/trip/tv/${code}`);
+    await expect(tv.page.locator(".lobby-tv")).toBeVisible({ timeout: 20_000 });
+    return tv;
+  };
+  const real = await screen("立体大屏", true);
+  const gl = await real.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  const drawn = await screen("平面大屏", false);
+  const a = await newPhone(browser, "甲", contextOptions);
+  await joinWithTeam(a, code);
+  const b = await newPhone(browser, "乙", contextOptions);
+  await joinWithTeam(b, code);
+  await a.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(real.page.locator(".screen .boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(drawn.page.locator(".screen .boardwrap")).toBeVisible();
+  type Coins = { flying: number; landed: number; last: { from: number; to: number; n: number } | null };
+  type Money = { notes: number; amounts: string[] };
+  const seen = (tv: Phone) =>
+    tv.page.evaluate(() => {
+      const w = window as unknown as { __w3dCoins?: Coins; __money: Money };
+      return { coins: w.__w3dCoins ?? null, money: w.__money };
+    });
+  // Play on (each team answers what its screen asks, and throws once) until the rent has crossed the
+  // 3D board as coins, from the second team's traveler to the first's, and the drawn screen has
+  // floated its amounts off too.
+  const rolled = new Set<Phone>();
+  const paid = async () => {
+    const r = await seen(real);
+    const d = await seen(drawn);
+    return r.coins?.last?.from === 1 && r.coins.last.to === 0 && r.coins.flying === 0 && r.money.amounts.length >= 2 && d.money.amounts.length >= 2;
+  };
+  for (const end = Date.now() + 200_000; Date.now() < end; ) {
+    if (await paid()) break;
+    let acted = false;
+    for (const p of [a, b]) {
+      const kind = await tap(p, rolled.has(p) ? { skip: ["roll"] } : {});
+      if (kind === "roll") rolled.add(p);
+      if (kind) acted = true;
+    }
+    if (!acted) await a.page.waitForTimeout(150);
+  }
+  expect(await paid(), "the rent was paid on both screens").toBe(true);
+  // (each screen plays the payment after its own picture of the move has landed: a moment apart)
+  const same = async () => {
+    const [x, y] = [await seen(real), await seen(drawn)];
+    return JSON.stringify([...x.money.amounts].sort()) === JSON.stringify([...y.money.amounts].sort());
+  };
+  await expect.poll(same, { timeout: 20_000, intervals: [250] }).toBe(true);
+  const r = await seen(real);
+  const d = await seen(drawn);
+  // The 3D screen: coins (four at least, all landed), never a banknote, and the amounts at both ends.
+  expect(r.coins!.last!.n).toBeGreaterThanOrEqual(4);
+  expect(r.coins!.landed).toBeGreaterThanOrEqual(r.coins!.last!.n);
+  expect(r.money.notes, "no banknotes over the coins").toBe(0);
+  expect(r.money.amounts.some((t) => t.startsWith("−$"))).toBe(true);
+  expect(r.money.amounts.some((t) => t.startsWith("+$"))).toBe(true);
+  // The drawn screen, as ever: banknotes from token to token, and the same amounts.
+  expect(d.coins).toBeNull();
+  expect(d.money.notes).toBeGreaterThan(0);
+  expect([...d.money.amounts].sort()).toEqual([...r.money.amounts].sort());
+  expect(real.errors).toEqual([]);
+  expect(drawn.errors).toEqual([]);
 });
 
 test("开场不卡：浏览器能在一边建画图程序的时候，立体棋盘先把要用的都要来，等全建好才画第一帧，建好之前一个都不用；第一次掷骰也不再建", async ({ browser }) => {

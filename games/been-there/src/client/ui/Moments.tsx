@@ -13,7 +13,7 @@ import { reducedMotion } from "./Board";
 import { SeatChip, TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
 import { rideUrgent, type RidePlan } from "./ridePlan";
 import { DoublesCall, Police, doublesKind } from "./Doubles";
-import { notePays, realCards, realDice, stage, type DrawNow } from "./stage3d";
+import { notePays, realCards, realCoins, realDice, stage, type DrawNow } from "./stage3d";
 import { CARD_DRAW } from "../world3d/beats";
 import { notesFor } from "./notes";
 
@@ -424,7 +424,9 @@ export function moneyOf(e: GameEvent): { from: number; to: number; amount: numbe
 /** Banknotes fly from whoever pays to whoever is paid, token to token (the bank is the middle of the
  * board), once the token that moved has landed (`after`, server time: the move's stamp), in the bills
  * the sum is paid in (notesFor), fluttering as paper does, with a riffle: on the big screen, every
- * payment (a deal's both ways). On a phone (`phone`), the money in and out of its own team, the bank's too,
+ * payment (a deal's both ways). With the 3D board up the same payments cross the table as coins, from
+ * traveler to traveler (world3d/coins.ts), and the big screen's notes stay away: the amounts still
+ * float off at each end, and the till rings as the coins land. On a phone (`phone`), the money in and out of its own team, the bank's too,
  * flies into its wallet (the cash in the top bar) or out of it, to or from the token, the space (a
  * city bought, a building, the salary's corner) or the middle of the board; the cash counts as the
  * notes get there (`wallet`, Cash). */
@@ -492,11 +494,15 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
           const lot = document.querySelector(`.p-mine .lot[data-at="${end.at}"]`);
           return inView(mid(lot) ?? mid(board.querySelector(`.sp[data-at="${end.at}"] .wedge`)) ?? where(-1));
         };
+        // (coins on the board: no notes over them, token to token is the coins' own way)
+        const coins = realCoins();
         const add: Notes[] = moves.map((m) => {
           const [x0, y0] = where(m.from);
           const [x1, y1] = where(m.to);
-          return { id: m.id, x0, y0, x1, y1, bills: notesFor(m.amount), amount: m.amount, delay: 0, outLabel: true, inLabel: true };
+          return { id: m.id, x0, y0, x1, y1, bills: coins ? [] : notesFor(m.amount), amount: m.amount, delay: 0, outLabel: true, inLabel: true };
         });
+        // (the till, as the first coins land: world3d/coins.ts AIR_S)
+        if (coins && moves.length) timers.current.push(window.setTimeout(() => sfx.coin(), 600));
         const purse0 = purseOn ? mid(document.querySelector(".top .cash-tick")) : null;
         if (purse0)
           purse.forEach((m, i) => {
