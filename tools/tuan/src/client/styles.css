@@ -849,6 +849,107 @@ a.shop-name {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
+/* 店铺介绍 (Shop.tsx IntroRow; Steve 2026-12-20): the same card as how its goods reach you, a row taller: its
+   hours, the start of its about, two of its photos. The whole row opens the sheet (its button reaches over the
+   card); a photo, above that, opens itself. Under how its goods reach you, the two are one card. */
+.shop-intro {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.shop-intro svg {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+}
+.how-chip:has(+ .shop-intro) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.how-chip + .shop-intro {
+  margin-top: calc(var(--space-2) * -1);
+  border-top: 1px solid var(--line-soft);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.shop-intro-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.shop-intro-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.shop-intro-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.shop-intro-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shop-intro-about {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-text-2);
+  font-weight: 400;
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+}
+.shop-intro-pics {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+.shop-intro-pic {
+  position: relative;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+}
+.shop-intro-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shop-intro-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-scrim);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
 
 /* ---------- the goods ---------- */
 .tabs {
