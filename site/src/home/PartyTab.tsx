@@ -5,7 +5,7 @@ import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { LIGHTS, reduced, setLight } from "../lib/motion";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
-import { nyeNow } from "../router";
+import { homeSeason, nyeNow } from "../router";
 import { usePenaltyText, useStore } from "../store";
 import { Pill } from "../ui/Pill";
 import { Tile } from "../ui/Tile";
@@ -80,23 +80,15 @@ export function PartyTab({
   const { players, ui, lang, fillSeats, family, setFamily } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
-  const today = nyeNow();
-  const date = (today.getMonth() + 1) * 100 + today.getDate();
+  const season = homeSeason(nyeNow());
+  const cny = season === "cny";
   const n = players.length;
   // Load the roster editor on first use, then keep it for the closing slide and unfinished names.
   const [playersOpen, setPlayersOpen] = useState<boolean>();
   const [soonCard, setSoonCard] = useState<SoonMeta | null>(null);
-  const [online, setOnline] = useState<{ open: boolean; game?: GameId; join?: boolean }>({ open: false });
-  // (the online sheet downloads the first time it opens, and stays for its closing slide)
-  const [onlineUsed, setOnlineUsed] = useState(false);
-  useEffect(() => {
-    if (online.open) setOnlineUsed(true);
-  }, [online.open]);
-  const [scan, setScan] = useState(false);
-  const [scanUsed, setScanUsed] = useState(false);
-  useEffect(() => {
-    if (scan) setScanUsed(true);
-  }, [scan]);
+  // Like the roster, undefined means never opened. Keep each sheet mounted after it closes.
+  const [online, setOnline] = useState<{ open: boolean; game?: GameId; join?: boolean }>();
+  const [scan, setScan] = useState<boolean>();
   // (fetched while the page is idle, so the first tap opens it at once)
   useEffect(() => {
     const id = setTimeout(() => {
@@ -260,9 +252,10 @@ export function PartyTab({
   return (
     <div className="party">
       <div className="party-side">
-        {(date >= 1220 || date === 101) && (
-          <a href="/nye" className="btn btn-gold btn-block">
-            <Dices aria-hidden="true" />{zh ? "跨年夜" : "New Year's Eve"}
+        {season && (
+          <a href={"/" + season} className="btn btn-gold btn-block">
+            <Dices aria-hidden="true" />
+            {cny ? (zh ? "春节游戏包" : "Lunar New Year") : (zh ? "跨年夜" : "New Year's Eve")}
           </a>
         )}
         {/* Keep a working first pick even while the plate and its styles are on the way. */}
@@ -444,7 +437,7 @@ export function PartyTab({
 
       {/* the card steps aside while its online sheet is up; back closes that sheet and shows the card again */}
       <GameSheet
-        game={online.open ? null : sheet}
+        game={online?.open ? null : sheet}
         need={need}
         onClose={() => onCard(null)}
         onPlay={play}
@@ -458,12 +451,12 @@ export function PartyTab({
           <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
         </Suspense>
       )}
-      {onlineUsed && (
+      {online && (
         <Suspense fallback={null}>
           <OnlineSheet open={online.open} game={online.game} focusCode={online.join} onClose={() => setOnline({ open: false })} />
         </Suspense>
       )}
-      {scanUsed && (
+      {scan !== undefined && (
         <Suspense fallback={null}>
           <ScanSheet
             open={scan}
