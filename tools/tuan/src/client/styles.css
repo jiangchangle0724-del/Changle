@@ -8218,6 +8218,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .pickup-review,
 .sell-example,
 .sell-weights,
+.ai-bulk,
 .ai-review {
   animation: fade var(--dur-enter) var(--ease-out);
 }
@@ -8262,6 +8263,18 @@ html[data-step="back"]::view-transition-new(apply-step) {
   padding: var(--space-3);
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-flat);
+}
+.ai-bulk {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+  line-height: var(--leading);
+}
+.ai-bulk .btn {
+  flex: 1 0 auto;
+  min-height: var(--tap-crowded);
+  padding-inline: var(--space-3);
 }
 .ai-columns {
   overflow-wrap: anywhere;

@@ -11,7 +11,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
-import { contactHint, type AiItem, type MyOfferDoc } from "../../api";
+import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
@@ -22,7 +22,7 @@ import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
-import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, startOffer, writeItem } from "../api";
+import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
@@ -50,6 +50,8 @@ export function startOnce(slug: string, doc: object) {
 
 interface ItemDraft {
   id?: string;
+  /** Local identity until the item has a server id. Never sent in the offer. */
+  aiKey?: string;
   /** an order names it: it can't go, and how it's sold can't change */
   used?: boolean;
   sold?: number;
@@ -533,6 +535,20 @@ export function PhotoField({ slug, photo, onChange, cover, children, label = "ed
   );
 }
 
+// Best effort only. No merchant cache invalidation and no dependency on a successful save.
+async function bulkEvent(slug: string, input: AiBulkEvent): Promise<boolean> {
+  try {
+    const response = await fetch(`${BASE}/api/my/shops/${slug}/ai-bulk`, {
+      method: "POST", keepalive: true,
+      headers: { "content-type": "application/json", authorization: `Bearer ${session()}` },
+      body: JSON.stringify(input),
+    });
+    return response.ok && (await response.json()).ask === true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
@@ -591,9 +607,14 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
   const [writeProblem, setWriteProblem] = useState<Key | null>(null);
   const [suggestions, setSuggestions] = useState<AiItem | null>(null);
   const [undo, setUndo] = useState<Partial<AiItem> | null>(null);
+  const [interest, setInterest] = useState<"ask" | "noted" | null>(null);
+  const aiKey = useRef(item?.id ?? item?.aiKey);
+  const reported = useRef(false);
+  const fills = useRef(0);
   const request = useRef(0);
   useLayoutEffect(() => {
     setWriting(false);
+    setInterest(null);
     setSuggestions(null);
     setWriteProblem(null);
     setUndo(null);
@@ -605,6 +626,7 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
     if (contactHint(typed.name)) return setWriteProblem("editAiContact");
     const id = ++request.current;
     setWriting(true);
+    setInterest(null);
     setWriteProblem(null);
     setSuggestions(null);
     setUndo(null);
@@ -633,7 +655,23 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
     if (Object.keys(patch).length) {
       setUndo(before);
       set(patch);
+      fills.current++;
+      if (!reported.current) {
+        reported.current = true;
+        aiKey.current ??= newKey();
+        const id = request.current;
+        void bulkEvent(slug, { event: "used", item: aiKey.current }).then(ask => {
+          if (!ask || id !== request.current) return;
+          setInterest("ask");
+          void bulkEvent(slug, { event: "shown" });
+        });
+      }
     }
+  }
+
+  function answer(event: "yes" | "no") {
+    setInterest("noted");
+    void bulkEvent(slug, { event });
   }
 
   function undoFill() {
@@ -643,6 +681,7 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
       if (undo[key] !== undefined && typed[key] === suggestions[key]) patch[key] = undo[key];
     }
     set(patch);
+    fills.current--;
     setUndo(null);
   }
 
@@ -706,15 +745,20 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
     }
     return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
   }
+  function saveItem(one: ItemDraft, save: (item: ItemDraft) => void) {
+    if (!one.id && aiKey.current) one.aiKey = aiKey.current;
+    save(one);
+    if (fills.current > 0) void bulkEvent(slug, { event: "saved" });
+  }
   function done(save: (item: ItemDraft) => void) {
     const one = kept();
-    if (one) save(one);
+    if (one) saveItem(one, save);
   }
   function again() {
     const one = kept();
     if (!one) return;
     if (!one.variant) return setNoOption(true);
-    onAgain(one);
+    saveItem(one, onAgain);
   }
 
   return (
@@ -808,6 +852,16 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
               ))}
               <button type="button" class="btn btn-primary" disabled={!fields.some(key => suggestions[key] && !typed[key].trim())} onClick={() => fill()}>{t("editAiFill")}</button>
               {undo && <button type="button" class="btn btn-quiet" onClick={undoFill}>{t("editAiUndo")}</button>}
+              {interest === "ask" && (
+                <div class="ai-bulk">
+                  <p>{t("editBulkAsk")}</p>
+                  <div class="row">
+                    <button type="button" class="btn btn-primary" onClick={() => answer("yes")}>{t("editBulkYes")}</button>
+                    <button type="button" class="btn btn-quiet" onClick={() => answer("no")}>{t("editBulkNo")}</button>
+                  </div>
+                </div>
+              )}
+              {interest === "noted" && <p class="ai-bulk" role="status">{t("editBulkNoted")}</p>}
             </div>
           )}
           {writeProblem && <p class="problem" role="alert">{t(writeProblem)}</p>}
@@ -1436,7 +1490,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       opensAt,
       roster: draft.roster,
       open,
-      items: draft.items.map(({ used: _used, sold: _sold, ...item }) => item),
+      items: draft.items.map(({ used: _used, sold: _sold, aiKey: _aiKey, ...item }) => item),
       points: draft.points.map(({ used: _used, ...point }) => ({ ...point, name: point.name.trim(), address: point.address.trim(), hours: point.hours.trim() })),
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
       deals: draft.deals,

@@ -377,7 +377,18 @@ export interface SearchCounts {
   missing: { q: string; devices: number }[];
 }
 
+export type AiBulkEvent = { event: "used"; item: string } | { event: "shown" | "yes" | "no" | "saved" };
+export interface AiBulkPeriod {
+  shown: number;
+  yes: number;
+  no: number;
+  used: number;
+  saved: number;
+  shops: string[];
+}
+
 export interface GrowthPage {
+  aiBulk: AiBulkPeriod[];
   aiUses: number | null;
   events: {
     funnel: number[] | null;
