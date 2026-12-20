@@ -142,3 +142,10 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
 
 /** Set by the store when weighing invalidated the merchant's paid mark. */
 export const amountChanged = (order: Order & { amountChanged?: boolean }): boolean => order.amountChanged === true;
+
+/** A short packing total per unit. Individual goods and options stay separate in place.items. */
+export function stopQuantities(place: PlaceTotal): [Unit, number][] {
+  const quantities = new Map<Unit, number>();
+  for (const { unit, qty } of place.items) quantities.set(unit, (quantities.get(unit) ?? 0) + qty);
+  return [...quantities];
+}
