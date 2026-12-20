@@ -51,19 +51,19 @@ function Preview({ reviewed, nameOf }: { reviewed: Waiting[]; nameOf: (category:
     groups.get(id)!.push(row);
   }
   const example = ({ txn, account }: Shown) => (
-    <p class="sort-example" key={txn.id}>
+    <p class="row list-sub sort-example" key={txn.id}>
       <span>{tidyName(txn.description)}</span>
-      <span>{moneyText(txn.amount, account.currency)}</span>
+      <span class="amount">{moneyText(txn.amount, account.currency)}</span>
     </p>
   );
   return (
-    <ul>
+    <ul class="list">
       {[...groups].map(([id, rows]) => (
-        <li key={id}>
-          <p class="sort-summary">
+        <li class="list-item" key={id}>
+          <p class="list-main">
             <span class={`chip-sign ${categoryClass(id)}`} aria-hidden="true"><Glyph category={id} /></span>
             <span>{nameOf(id)}</span>
-            <span>{t("sortCount", { n: rows.length })}</span>
+            <span class="hint amount">{t("sortCount", { n: rows.length })}</span>
           </p>
           {rows.slice(0, 2).map(example)}
           {rows.length > 2 && (
@@ -76,7 +76,7 @@ function Preview({ reviewed, nameOf }: { reviewed: Waiting[]; nameOf: (category:
                 return next;
               });
             }}>
-              <summary>{t("sortRuleMore", { n: rows.length - 2 })}</summary>
+              <summary class="list-sub">{t("sortRuleMore", { n: rows.length - 2 })}</summary>
               {expanded.has(id) && rows.slice(2).map(example)}
             </details>
           )}
@@ -352,11 +352,11 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
                   </button>
                 ))}
               </div>
-              <p id="sort-reason" class="hint sort-reason">{explanation(guess, nameOf(guess.category))}</p>
+              <p id="sort-reason" class="list-sub sort-reason">{explanation(guess, nameOf(guess.category))}</p>
             </div>
           )}
           {sure.length > 0 && (
-            <button type="button" class="btn btn-small sort-review" ref={reviewButton} onClick={() => {
+            <button type="button" class="btn btn-small chip sort-review" ref={reviewButton} onClick={() => {
               focusOn.current = "line";
               setReview(sure);
             }}>

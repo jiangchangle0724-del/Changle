@@ -2830,7 +2830,7 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
 
 /* ---------- quick sort (Sort.tsx): what nothing has filed, one line at a time ---------- */
 /* how many are left, said, and a line filled as far as the filing has come */
-.sort-progress {
+.sort-progress, .sort-guess {
   display: grid;
   gap: var(--space-2);
 }
@@ -2952,11 +2952,6 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   font-weight: 700;
 }
 /* Suggestions sit right below the charge. Keep the top pick distinct without relying on colour alone. */
-.sort-guess {
-  display: grid;
-  gap: var(--space-2);
-}
-.sort-guess .hint { margin: 0; overflow-wrap: anywhere; }
 .sort-guess-take .chip-sign {
   width: var(--space-6);
   height: var(--space-6);
@@ -2969,48 +2964,23 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
   overflow-wrap: anywhere;
 }
 .sort-confidence {
-  align-self: center;
   margin-right: auto;
   font-size: var(--text-sm);
   font-weight: 700;
 }
 .sort-review {
   justify-self: start;
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-flat);
   color: var(--cobalt);
 }
-.sort-preview ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.sort-preview li + li { border-top: 1px solid var(--color-line-soft); }
-.sort-summary, .sort-example {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-block: var(--space-2);
-  overflow-wrap: anywhere;
-}
-.sort-summary { font-weight: 700; }
-.sort-example, .sort-summary > :last-child {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-.sort-summary > :last-child, .sort-example > :last-child {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  flex-shrink: 0;
-}
+.sort-preview .list-item { gap: var(--space-3); }
+.sort-preview .amount { margin-left: auto; font-weight: 500; }
+.sort-example { flex-wrap: nowrap; }
+.sort-preview details .sort-example + .sort-example { margin-top: var(--space-3); }
 .sort-preview .sort-cancel { align-self: center; }
 .sort-preview summary {
   min-height: var(--tap-crowded);
   padding-block: var(--space-3);
   color: var(--cobalt);
-  font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
 }
