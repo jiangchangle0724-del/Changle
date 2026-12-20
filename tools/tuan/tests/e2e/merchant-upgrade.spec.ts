@@ -188,7 +188,7 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       await expect(tasks).toContainText(en ? "All caught up" : "今天处理完了");
       await expect(tasks.getByRole("link").first()).toBeFocused();
       await expect(tasks.getByRole("link", { name: en ? "View growth" : "看增长" })).toHaveAttribute("href", "/tuan/my/owner/growth");
-      await expect(tasks.getByRole("link", { name: en ? "Make this week’s roundup" : "做本周合集" })).toHaveAttribute("href", "/tuan/my/owner/weekly");
+      await expect(tasks.getByRole("link", { name: en ? "Make this week's roundup" : "做本周合集" })).toHaveAttribute("href", "/tuan/my/owner/weekly");
       expect(attempts).toBe(2);
     });
   });

@@ -836,7 +836,7 @@ export const MY_STRINGS = {
   tasksNext: { zh: "先看这家 · 等了 {time}", en: "Review next · Waiting {time}" },
   tasksClear: { zh: "今天处理完了", en: "All caught up" },
   tasksGrowth: { zh: "看增长", en: "View growth" },
-  tasksWeekly: { zh: "做本周合集", en: "Make this week’s roundup" },
+  tasksWeekly: { zh: "做本周合集", en: "Make this week's roundup" },
   tasksDay: { zh: "{n} 天", en: "{n} day" },
   tasksDays: { zh: "{n} 天", en: "{n} days" },
   tasksHour: { zh: "{n} 小时", en: "{n} hour" },
