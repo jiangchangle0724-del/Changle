@@ -92,7 +92,8 @@ function Month({ plan, today, picked, pick, many }: { plan: Plan; today: Day; pi
         </button>;
       })}
     </div>
-    {withBalance.length > 1 && plan.account && <Balance plan={plan} money={money} />}
+    {/* (a line needs a few days to say anything: with the month nearly over, the day's own balance says it) */}
+    {withBalance.length >= 5 && plan.account && <Balance plan={plan} money={money} />}
     {plan.low.length > 0 && plan.account && <LowWords plan={plan} today={today} money={money} />}
     <div class="coming-picked" aria-live="polite">
       <h3 class="sub">{dayText(shown.day, today)}</h3>
