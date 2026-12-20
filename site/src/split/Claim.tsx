@@ -15,7 +15,7 @@
  */
 import { Minus, Pencil, Plus } from "lucide-react";
 import { haptic } from "../lib/sound";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
@@ -32,9 +32,26 @@ import { say } from "./words";
 const called = (l: Ledger, id: string, me: string | undefined, lang: Lang) => (id === me ? say(lang, "you") : (l.members.find((m) => m.id === id)?.name ?? ""));
 
 /** Whose taps they are: everyone on the roster with their face (the faces on the lines are theirs), one chosen (你 to start with). */
-export function WhoPicker({ ledger, me, who, onWho, lang }: { ledger: Ledger; me: string | undefined; who: string; onWho: (id: string) => void; lang: Lang }) {
+export function WhoPicker({ ledger, me, who, onWho, lang, wrap }: { ledger: Ledger; me: string | undefined; who: string; onWho: (id: string) => void; lang: Lang; wrap?: boolean }) {
+  const row = useRef<HTMLDivElement>(null);
+  // In the Items tab, reveal just the chosen pill without scrolling the sheet or its item list.
+  useLayoutEffect(() => {
+    const list = row.current;
+    const active = list?.querySelector('[aria-pressed="true"]');
+    if (wrap || !list || !active) return;
+    const reveal = () => {
+      const edge = list.getBoundingClientRect();
+      const pill = active.getBoundingClientRect();
+      if (pill.left < edge.left) list.scrollLeft += pill.left - edge.left;
+      else if (pill.right > edge.right) list.scrollLeft += pill.right - edge.right;
+    };
+    reveal();
+    const resize = new ResizeObserver(reveal);
+    resize.observe(list);
+    return () => resize.disconnect();
+  }, [who, wrap]);
   return (
-    <div className="split-claim-whos" role="group" aria-label={say(lang, "claimFor")}>
+    <div ref={row} className={wrap ? "split-claim-whos" : "split-claim-whos split-claim-strip"} role="group" aria-label={say(lang, "claimFor")}>
       <span className="split-claim-whos-label" aria-hidden="true">
         {say(lang, "claimFor")}
       </span>
@@ -195,7 +212,7 @@ export function ClaimSheet({ open, onClose, ledger, entry, me, lang, onEdit }: {
       }
     >
       <p className="split-note">{say(lang, "claimHow", { total: money(paidAmount(e), currency, lang) })}</p>
-      {!locked && <WhoPicker ledger={ledger} me={me} who={who} onWho={setWho} lang={lang} />}
+      {!locked && <WhoPicker wrap ledger={ledger} me={me} who={who} onWho={setWho} lang={lang} />}
       <ClaimList lines={e.items} ledger={ledger} who={who} me={me} currency={currency} lang={lang} onSet={locked ? undefined : (item, portion) => record(ledger.id, { do: "claim", entry: e.id, item, member: who, portion })} />
       <ClaimNotes lines={e.items} split={e.split} paid={paidAmount(e)} currency={currency} lang={lang} />
     </Sheet>

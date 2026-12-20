@@ -98,20 +98,24 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
       category="tool"
       title={say(lang, asking || changing ? "rekey" : "inviteTitle")}
       footer={
-        !ready || asking || changing ? undefined : canShare ? (
-          // a phone's own share sheet reaches the chat app in one step; copying is the other way
-          <div className="split-pair">
-            <Button tone="quiet" icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
-              {copyWord("copyLink")}
-            </Button>
-            <Button icon={Share2} onClick={() => void share()}>
-              {say(lang, "sendInvite")}
-            </Button>
-          </div>
-        ) : (
-          <Button size="lg" block icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
-            {copyWord("copyInvite")}
-          </Button>
+        ready && !asking && !changing && (
+          <>
+            <p className="split-invite-who">{say(lang, "inviteWho")}</p>
+            {canShare ? (
+              <div className="split-pair">
+                <Button tone="quiet" icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
+                  {copyWord("copyLink")}
+                </Button>
+                <Button icon={Share2} onClick={() => void share()}>
+                  {say(lang, "sendInvite")}
+                </Button>
+              </div>
+            ) : (
+              <Button size="lg" block icon={copied === "done" ? Check : Copy} onClick={() => void copy()}>
+                {copyWord("copyInvite")}
+              </Button>
+            )}
+          </>
         )
       }
     >
@@ -157,14 +161,11 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
                 <p>
                   <Sentences text={say(lang, "inviteHow")} lang={lang} />
                 </p>
-                {/* just changed: said in the place of the fine line, which the owner has read before */}
-                {changed ? (
+                {changed && (
                   <p className="split-invite-done" role="status">
                     <Check aria-hidden="true" />
                     {say(lang, "rekeyDone")}
                   </p>
-                ) : (
-                  <p className="split-invite-who">{say(lang, "inviteWho")}</p>
                 )}
                 {/* said aloud once; the button keeps a name of its own */}
                 <span className="ui-visually-hidden" role="status">

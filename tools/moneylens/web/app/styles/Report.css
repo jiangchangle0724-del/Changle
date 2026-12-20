@@ -20,7 +20,6 @@
 .glance-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
 .glance-facts { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 
-.report-about { margin: 0; }
 .report-currency { min-width: 0; }
 /* the widest table scrolls inside its panel, never the page */
 .report-wrap {

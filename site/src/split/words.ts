@@ -135,7 +135,7 @@ export const W = {
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
   readHint: { zh: "拍张小票", en: "Snap the receipt" },
   // 记一笔 closed unsaved and opened again soon: what was typed is back, said under the amount
-  draftBack: { zh: "接着刚才没记完的", en: "Picking up where you left off" },
+  draftBack: { zh: "已恢复草稿", en: "Draft restored" },
   draftFresh: { zh: "重新来", en: "Start over" },
   sentenceOpen: { zh: "一句话记一笔", en: "Say it in a line" },
   sentenceHow: { zh: "打字，或者按键盘上的麦克风说一句：多少钱，谁付的，分给谁。", en: "Type it, or tap the mic on your keyboard and say it: how much, who paid, who it's for." },
@@ -361,7 +361,7 @@ export const W = {
   itemsHint: { zh: "读出小票上的每一样，点谁吃了什么，没点的先大家平分。", en: "Read each item off the receipt and tap who had what; anything untapped is shared for now." },
   itemsPhotoFirst: { zh: "先在详情那一行拍一张小票。", en: "Take a photo of the receipt on the details line first." },
   itemNamed: { zh: "第 {n} 项", en: "Item {n}" },
-  itemsCount: { zh: "小票上有 {n} 样。点谁吃了什么，没点的先大家平分；记好以后，大家也能在自己的手机上点。", en: "{n} items. Tap who had what; anything untapped is shared for now, and once it's saved everyone can tap on their own phone." },
+  itemsCount: { zh: "共 {n} 样。点一下认领，没人认领的先平分。", en: "{n} items. Tap to claim. Unclaimed items are shared for now." },
   itemsLive: { zh: "小票上有 {n} 样。点谁吃了什么，马上发出去，大家的手机上都看得到。", en: "{n} items. Tap who had what: it goes out at once, and everyone's phone shows it." },
   itemsFirst: { zh: "先读小票上的每一样", en: "Read the receipt's items first" },
   itemsRefund: { zh: "退款不能按小票分", en: "A refund can't be split by items" },
@@ -581,7 +581,7 @@ export const W = {
   lastTwo: { zh: "至少要留两个人", en: "A ledger needs at least two people" },
 
   // 记一笔
-  editExpense: { zh: "改这一笔", en: "Edit" },
+  editExpense: { zh: "编辑", en: "Edit" },
   payer: { zh: "谁付的", en: "Paid by" },
   turnOf: { zh: "该{name}了", en: "{name}'s turn" },
   sharedBy: { zh: "分给谁", en: "Shared by" },

@@ -581,6 +581,7 @@ export function AddExpense({ ledger, me, editing, payer, like, lang, onClose, on
             </div>
           )}
         </div>
+        {/* On short screens this takes the place of the name suggestions immediately below. */}
         {pickedUp && (
           <div className="split-add-back">
             <span>{say(lang, "draftBack")}</span>
@@ -1078,9 +1079,15 @@ function PayerSheet({ open, onClose, ledger, me, next, lang, title, draft, onCha
       title={title}
       footer={
         several && (
-          <Button block onClick={onClose}>
-            {say(lang, "ok")}
-          </Button>
+          <>
+            <p className={`split-note split-amount-status${!amount || wrong?.what === "paidAbroad" ? "" : wrong ? " is-off" : " is-good"}`} role="status">
+              {amount && !wrong && <Check aria-hidden="true" />}
+              {status}
+            </p>
+            <Button block onClick={onClose}>
+              {say(lang, "ok")}
+            </Button>
+          </>
         )
       }
     >
@@ -1096,32 +1103,26 @@ function PayerSheet({ open, onClose, ledger, me, next, lang, title, draft, onCha
         ]}
       />
       {several ? (
-        <>
-          <ul className="split-people">
-            {ledger.members.map((m) => (
-              <li key={m.id} className={`split-person${toMinor(draft.payers?.[m.id] ?? "", decimals) ? "" : " is-out"}`}>
-                <Face name={m.name} ledger={ledger} id={m.id} />
-                {label(m)}
-                <span className="field split-person-field">
-                  <input
-                    inputMode={decimals ? "decimal" : "numeric"}
-                    value={draft.payers?.[m.id] ?? ""}
-                    onChange={(e) => onChange({ ...draft, payers: { ...draft.payers, [m.id]: asAmountText(e.target.value, decimals) } })}
-                    onKeyDown={doneLeaves}
-                    placeholder="0"
-                    aria-label={say(lang, "paidFor", { who: m.name })}
-                    autoComplete="off"
-                    enterKeyHint="done"
-                  />
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className={`split-note${!amount || wrong?.what === "paidAbroad" ? "" : wrong ? " is-off" : " is-good"}`} role="status">
-            {amount && !wrong && <Check aria-hidden="true" />}
-            {status}
-          </p>
-        </>
+        <ul className="split-people split-amounts">
+          {ledger.members.map((m) => (
+            <li key={m.id} className={`split-person${toMinor(draft.payers?.[m.id] ?? "", decimals) ? "" : " is-out"}`}>
+              <Face name={m.name} ledger={ledger} id={m.id} />
+              {label(m)}
+              <span className="field split-person-field">
+                <input
+                  inputMode={decimals ? "decimal" : "numeric"}
+                  value={draft.payers?.[m.id] ?? ""}
+                  onChange={(e) => onChange({ ...draft, payers: { ...draft.payers, [m.id]: asAmountText(e.target.value, decimals) } })}
+                  onKeyDown={doneLeaves}
+                  placeholder="0"
+                  aria-label={say(lang, "paidFor", { who: m.name })}
+                  autoComplete="off"
+                  enterKeyHint="done"
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="split-people" role="radiogroup" aria-label={title}>
           {ledger.members.map((m) => (
@@ -1240,6 +1241,12 @@ function ShareSheet({
       title={say(lang, "sharedBy")}
       footer={
         <>
+          {draft.how === "exact" && (
+            <p className={`split-note split-amount-status${!amount ? "" : wrong ? " is-off" : " is-good"}`} role="status">
+              {amount && !wrong && <Check aria-hidden="true" />}
+              {status}
+            </p>
+          )}
           {lines && !!amount && <ClaimTotal lines={lines} ledger={ledger} who={who} me={me} amount={amount} split={splitOf(draft, decimals)} rot={rot} lang={lang} />}
           <Button block onClick={onClose}>
             {say(lang, "ok")}
@@ -1314,32 +1321,26 @@ function ShareSheet({
         </>
       )}
       {draft.how === "exact" && (
-        <>
-          <ul className="split-people">
-            {ledger.members.map((m) => (
-              <li key={m.id} className={`split-person${taking.includes(m.id) ? "" : " is-out"}`}>
-                <Face name={m.name} ledger={ledger} id={m.id} />
-                {label(m)}
-                <span className="field split-person-field">
-                  <input
-                    inputMode={decimals ? "decimal" : "numeric"}
-                    value={draft.amounts[m.id] ?? ""}
-                    onChange={(e) => onChange({ ...draft, amounts: { ...draft.amounts, [m.id]: asAmountText(e.target.value, decimals) } })}
-                    onKeyDown={doneLeaves}
-                    placeholder="0"
-                    aria-label={say(lang, "amountFor", { who: m.name })}
-                    autoComplete="off"
-                    enterKeyHint="done"
-                  />
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className={`split-note${!amount ? "" : wrong ? " is-off" : " is-good"}`} role="status">
-            {amount && !wrong && <Check aria-hidden="true" />}
-            {status}
-          </p>
-        </>
+        <ul className="split-people split-amounts">
+          {ledger.members.map((m) => (
+            <li key={m.id} className={`split-person${taking.includes(m.id) ? "" : " is-out"}`}>
+              <Face name={m.name} ledger={ledger} id={m.id} />
+              {label(m)}
+              <span className="field split-person-field">
+                <input
+                  inputMode={decimals ? "decimal" : "numeric"}
+                  value={draft.amounts[m.id] ?? ""}
+                  onChange={(e) => onChange({ ...draft, amounts: { ...draft.amounts, [m.id]: asAmountText(e.target.value, decimals) } })}
+                  onKeyDown={doneLeaves}
+                  placeholder="0"
+                  aria-label={say(lang, "amountFor", { who: m.name })}
+                  autoComplete="off"
+                  enterKeyHint="done"
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       {draft.how === "items" &&
         (!lines ? (

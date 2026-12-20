@@ -209,3 +209,4 @@ else if (parts.length === 1 && parts[0] === "sell") {
   render(<div class="page"><p class="loading">{t("loading")}</p></div>, root);
   void import("./ui/Sell").then(({ Sell }) => render(<Sell />, root), unavailable);
 } else render(<BuyerApp />, root);
+document.getElementById("tuan-boot")?.remove();

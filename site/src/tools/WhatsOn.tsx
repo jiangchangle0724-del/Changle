@@ -1,4 +1,5 @@
 import { Ticket } from "lucide-react";
+import { launchTile } from "../lib/launch";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 
@@ -18,15 +19,13 @@ export function WhatsOn() {
   return (
     <section className="tool-go" id="tool-go" aria-label={zh ? "玩什么" : "What's On"}>
       <Tile
-        name={{ zh: "玩什么", en: "What's On" }}
+        {...launchTile("go", { zh: "玩什么", en: "What's On" }, Ticket)}
         lang={lang}
-        icon={Ticket}
         category="tool"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
         line={zh ? "大温这两周去哪玩，每天早上更新" : "What's on around Vancouver in the next two weeks, updated every morning."}
         // with the slash: changle.ca/go with a query string isn't routed to 玩什么's Worker, /go/?… is
         href={`${GO}/?lang=${lang}`}
-        onOpen={() => {}}
       />
     </section>
   );

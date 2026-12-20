@@ -262,7 +262,6 @@
   line-height: var(--leading);
 }
 .split-fine:not([role="alert"]) {
-  color: var(--color-text-3);
   text-align: center;
 }
 
@@ -508,6 +507,9 @@
   font-size: var(--text-sm);
   line-height: var(--leading);
 }
+.ui-sheet-footer > .split-invite-who {
+  margin-bottom: var(--space-2);
+}
 /* a sentence stays whole while there is room for it (parts.tsx, Sentences) */
 .split-sentence {
   display: inline-block;
@@ -517,7 +519,7 @@
 .split-page .ui-empty-body {
   text-wrap: balance;
 }
-/* the link has just been changed: said once, under what the new one lets someone do */
+/* the link has just been changed: said once, below the new code */
 .split-invite-done {
   display: flex;
   align-items: flex-start;
@@ -539,6 +541,14 @@
 .split-invite-all {
   display: grid;
   gap: var(--space-6);
+}
+@media (max-height: 600px) {
+  .split-invite-all {
+    gap: var(--space-3);
+  }
+  .ui-sheet-footer:has(> .split-invite-who) {
+    padding-top: var(--space-2);
+  }
 }
 .split-friends {
   display: grid;
@@ -1244,7 +1254,7 @@
   color: var(--color-text-2);
   font-weight: 400;
 }
-.split-row-text > span {
+.split-row-text > span:not(:where(.split-row-title)) {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -1277,15 +1287,23 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .split-day .split-row-text strong,
-.split-day .split-row-text > span {
+.split-day .split-row-text > span:not(.split-row-title, .split-row-status) {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.split-day .split-row-text > span svg {
-  margin-inline-start: var(--space-1);
-  vertical-align: middle;
+.split-row-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.split-row-title > svg {
+  color: var(--color-text-2);
+}
+.split-day .split-row-text > .split-row-status {
+  font-size: var(--text-xs);
+  line-height: var(--leading);
 }
 .split-row-value {
   flex: none;
@@ -1307,7 +1325,7 @@
   .split-day .split-row {
     gap: calc(var(--space-3) / 2);
   }
-  .split-day .split-row-text > span {
+  .split-day .split-row-text > span:not(.split-row-title) {
     font-size: var(--text-xs);
   }
 }
@@ -1665,6 +1683,22 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-claim-whos .ui-pill-toggle {
   min-height: var(--tap-crowded);
   padding-inline-start: var(--space-2);
+}
+.split-note:has(+ .split-claim-strip) {
+  text-wrap: balance;
+}
+.split-claim-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.split-claim-strip > * {
+  flex: none;
+}
+.split-claim-strip .ui-pill-toggle {
+  min-width: var(--tap-crowded);
+  max-width: 100%;
 }
 /* each name with their face, smaller, ringed so it holds its own on the lit pill */
 .split-claim-whos .split-face {
@@ -2237,7 +2271,7 @@ html[data-split-turn="down"]::view-transition-new(root) {
   justify-content: center;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
-  margin: calc(var(--space-2) * -1) 0 var(--space-2);
+  margin: var(--space-1) 0 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
@@ -2252,6 +2286,13 @@ html[data-split-turn="down"]::view-transition-new(root) {
    until the reading comes back. Then the read amount lights up once, and settles. */
 .split-add-amount > .split-figure {
   grid-area: 1 / 1;
+}
+/* Keep the keys still when a longer amount goes down a type size. Two captions have their own fit. */
+@media (height > 660px) {
+  .split-add-amount:not(:has(.split-add-sum.is-above)) > output.split-figure {
+    min-block-size: calc(var(--text-3xl) * var(--leading-tight));
+    line-height: calc(var(--text-3xl) * var(--leading-tight));
+  }
 }
 .split-add-amount.is-scanning > output {
   opacity: 0;
@@ -2981,7 +3022,8 @@ label.split-field:focus-within {
   overflow-wrap: anywhere;
 }
 .split-storage-ledgers > li > span:first-child > small {
-  margin-inline-start: var(--space-2);
+  display: block;
+  margin: var(--space-1) 0 0;
   color: var(--color-text-2);
   font-size: var(--text-xs);
 }
@@ -3198,6 +3240,9 @@ label.split-field:focus-within {
 }
 /* Leave room for the names and the warning even with the browser bars up. Keep the keypad intact. */
 @media (max-height: 740px) {
+  .split-add-back + .split-suggestions {
+    display: none;
+  }
   .split-add .split-bar {
     margin-bottom: 0;
   }
@@ -3276,6 +3321,21 @@ label.split-field:focus-within {
 }
 .split-form .field input {
   caret-color: var(--gel);
+}
+@media (max-height: 660px) {
+  .split-start {
+    gap: var(--space-2);
+  }
+  .split-start .field-label {
+    margin-bottom: var(--space-1);
+  }
+  .split-start .field {
+    min-height: var(--tap-crowded);
+  }
+  .split-start .field input {
+    min-height: var(--tap);
+    padding-block: var(--space-2);
+  }
 }
 /* at the top of the ⋯ sheet, where the ledger stands with the server is its first line */
 .split-form > .split-sync {
@@ -3665,6 +3725,13 @@ a.split-send-link {
 .split-person-edit .split-note {
   margin: 0;
 }
+.split-person-edit .split-rename-note {
+  min-height: 0;
+  color: var(--color-text);
+}
+.split-person-edit .split-rename-note:not(:empty) {
+  margin-top: var(--space-1);
+}
 /* shares: one fewer, how many, one more, as one control */
 .split-stepper {
   display: flex;
@@ -3680,14 +3747,40 @@ a.split-send-link {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-/* typed amounts: a narrow field at the end of each person's line */
+/* Keep the tabs above the scrolling people and the live balance just above Done. */
+.ui-sheet-body:has(> .split-amounts) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-2);
+}
+.split-amounts {
+  min-height: var(--tap-crowded);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.split-amount-status {
+  margin: 0 0 var(--space-2);
+}
+/* Five ordinary names fit above the total. Longer names still grow and scroll. */
+@media (max-height: 600px) {
+  .split-amounts {
+    margin-top: var(--space-2);
+  }
+  .split-amounts > .split-person {
+    min-height: var(--tap-crowded);
+    padding-block: calc(var(--space-1) / 2);
+  }
+}
+/* typed amounts: leave room for the last cent even after the field loses focus */
 .split-person-field {
   flex: none;
-  width: calc(var(--space-12) * 2 + var(--space-6));
+  width: calc(var(--space-12) * 3);
   min-height: var(--tap);
+  padding-inline: var(--space-2);
 }
 .split-person-field input {
-  padding-right: var(--space-3);
+  min-height: var(--tap-crowded);
+  padding-block: 0;
   font-variant-numeric: tabular-nums;
   text-align: end;
   caret-color: var(--gel);
@@ -3794,19 +3887,20 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
 .split-batch-what {
   display: grid;
   min-width: 0;
-  line-height: var(--leading-tight);
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+  line-height: var(--leading);
 }
-.split-batch-what > strong,
-.split-batch-what > small {
+.split-batch-what > strong:not(.is-quiet) {
+  line-height: var(--leading-tight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.split-batch-what > strong {
   font-weight: 700;
 }
 .split-batch-what > strong.is-quiet {
   color: var(--color-text-2);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 /* left out as one seen before: said in the page's own strong voice (as a sum that is off is), not in
@@ -3816,7 +3910,6 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   font-weight: 700;
 }
 .split-batch-what > small {
-  margin-top: var(--space-1);
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
@@ -3835,14 +3928,28 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   outline: 2px solid var(--gel);
 }
 .split-batch-amount > input {
-  width: calc(var(--tap) * 1.6);
+  /* Twelve tabular digits at the field's type size, with the currency sign outside. */
+  width: calc(var(--text-md) * 9);
+  min-height: var(--tap);
   padding: 0;
   border: 0;
   outline: 0;
   color: inherit;
   background: transparent;
   font: inherit;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
   text-align: end;
+}
+@media (max-width: 420px) {
+  .split-batch-row:has(.split-batch-amount) {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+  .split-batch-amount {
+    grid-column: 2;
+    justify-self: end;
+  }
 }
 
 /* ---------- 一句话记账 (Sentence.tsx): the sentence, then what it says, a pill a part ---------- */
@@ -3879,7 +3986,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   animation: split-pop var(--dur-enter) var(--ease-pop) both;
 }
 .split-sentence-none {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 @media (prefers-reduced-motion: reduce) {

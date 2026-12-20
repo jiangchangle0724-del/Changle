@@ -3,6 +3,18 @@
 import { getLang } from "../first-words";
 import { todayHere } from "./common";
 import { dayText } from "./meters";
+import type { LinePick } from "../../../src/app/transactions";
+import type { OpenVault } from "../../../src/vault/crypto";
+
+// An Ask drill-down keeps just an opaque reference on the history step. Only
+// the current open vault can resolve it, and a reload drops the whole selection.
+export type LedgerPick = LinePick | { ask: string };
+type AnswerLines = {
+  question: string;
+  ids: Set<string>;
+  parts?: Map<string, number>;
+};
+export const answerLines = new WeakMap<OpenVault, Map<string, AnswerLines>>();
 
 /** How many lines are drawn at first, and added at each "more". */
 export const PAGE = 100;

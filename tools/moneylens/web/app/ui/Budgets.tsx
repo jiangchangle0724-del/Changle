@@ -13,6 +13,7 @@ import { listed, type SharePick, type Changed } from "../../../src/app/transacti
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Swatch } from "./glyphs";
+import { Info } from "./Info";
 import { BudgetMeter, budgetWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -164,13 +165,13 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
             <input id={panel + "-amount"} ref={field} inputMode="decimal" autoComplete="off" value={value} maxLength={40} aria-invalid={invalid} aria-describedby={invalid ? panel + "-error" : undefined} onInput={(e) => { setValue(e.currentTarget.value); setInvalid(false); }} />
             {invalid && <p class="field-error" id={panel + "-error"} role="alert">{t("budgetsInvalid")}</p>}
           </div>
-          {spent && <>
+          {spent && <div class="info-head">
             <button type="button" class="btn btn-quiet budget-lines" onClick={() => {
               remember?.({ currency, category: c.id, value, other: expanded });
               spent(share);
             }}>{t("budgetsLines")}<span>{t("budgetsLinesNet", { amount: amountText(net, currency) })}</span></button>
-            {p && p.spent !== net && <p class="hint">{t("budgetsLinesDifference")}</p>}
-          </>}
+            {p && p.spent !== net && <Info topic="budget-net" title={t("budgetsLines")}>{t("budgetsLinesDifference")}</Info>}
+          </div>}
           {average !== undefined && <button type="button" class="btn btn-quiet" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
           {failed && <Note tone="error">{t("budgetsFailed")}</Note>}
           <div class="row"><button type="submit" class="btn btn-primary">{t("budgetsSave")}</button>
@@ -186,7 +187,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
         </form>}
       </li>;
     })}</ul>;
-  return <Shell back={back} heading="budgetsTitle">
+  return <Shell back={back} heading="budgetsTitle" aside={standing.length > 0 && <Info topic="budget-bars" title={t("budgetsTitle")}>{t("budgetsTick")}</Info>}>
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && typeof room === "object" && room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
     <p>{t("budgetsIntro")}</p>
@@ -201,7 +202,6 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
       </div>
     </section>}
     {first.length > 0 && list(first)}
-    {standing.length > 0 && <p class="hint budget-tick-hint">{t("budgetsTick")}</p>}
     {rest.length > 0 && <>
       <button type="button" class="btn btn-quiet btn-block budget-other" aria-expanded={expanded} aria-controls={expanded ? "budget-others" : undefined} onClick={() => setOther(!expanded)}>
         {t("budgetsOther", { n: rest.length })}<span aria-hidden="true">{expanded ? "▴" : "▾"}</span>

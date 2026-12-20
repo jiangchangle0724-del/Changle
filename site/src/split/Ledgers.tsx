@@ -119,6 +119,8 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
   const finding = !shown.length && (status === "loading" || (!!account && (mine.account !== account || mine.state === "looking" || mine.state === "idle")));
   const unfound = !!account && !shown.length && mine.account === account && mine.state === "failed";
   const empty = !finding && !unfound && !shown.length && !invitations.waiting.length;
+  const kept = isKept();
+  const loaded = !!account && mine.account === account && mine.state === "done";
   const cards = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     if (arrived || finding || unfound) return;
@@ -164,14 +166,14 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
       ) : (
         empty && <FirstTime lang={lang} />
       )}
-      {(!empty || !isKept()) && (
-        <p className="split-fine" role={isKept() ? undefined : "alert"}>
-          {say(lang, isKept() ? "keptOnline" : "notKept")}
+      {(!kept || (loaded && shown.length > 0)) && (
+        <p className="split-fine" role={kept ? undefined : "alert"}>
+          {say(lang, kept ? "keptOnline" : "notKept")}
         </p>
       )}
       <div className={empty ? "split-first-actions" : "split-dock"}>
         {/* (while the page is still finding out who is signed in, it says what it will do, and does it once it knows) */}
-        <Button size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
+        <Button tone={unfound ? "quiet" : "primary"} size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
           {say(lang, account || status === "loading" ? "start" : "startSignIn")}
         </Button>
         {empty && (
@@ -318,7 +320,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
         </Button>
       }
     >
-      <div className="split-form">
+      <div className="split-form split-start">
         <label>
           <span className="field-label">{say(lang, "ledgerName")}</span>
           <span className="field">

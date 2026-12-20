@@ -1,7 +1,8 @@
 // The parts every screen of the app uses: the bar at the top, a field for a secret, a button that
 // copies, a line that says what went wrong.
 import { createContext, type ComponentChildren } from "preact";
-import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { standalone } from "./install";
 import type { AccountKind } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../first-words";
@@ -53,14 +54,14 @@ export const IconWarn = () =>
   );
 
 /** An installed demo needs a way back to the app without going through the main site. */
-export function TopBar({ backToApp = false }: { backToApp?: boolean }) {
+export function TopBar({ backToApp = false, language = false }: { backToApp?: boolean; language?: boolean }) {
   const lang = useLang();
   return (
     <header class="bar">
-      <a class="bar-back" href={backToApp ? "/" : "https://changle.ca/tools"}>
+      {(backToApp || !standalone()) && <a class="bar-back" href={backToApp ? "/" : "https://changle.ca/tools"}>
         <IconBack />
         {t(backToApp ? "back" : "backToTools")}
-      </a>
+      </a>}
       <span class="bar-brand">
         <svg class="bar-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16" /><circle cx="28" cy="28" r="13" /><path d="M38 38l12 12" /></svg>
         <span class="bar-names">
@@ -68,20 +69,56 @@ export function TopBar({ backToApp = false }: { backToApp?: boolean }) {
           <span class="bar-name-other" lang={lang === "zh" ? "en" : "zh-CN"}>{t("brandOther")}</span>
         </span>
       </span>
-      <button type="button" class="bar-lang" lang={lang === "zh" ? "en" : "zh-CN"} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
+      <span class="bar-title" aria-hidden="true" />
+      {language && <button type="button" class="bar-lang" lang={lang === "zh" ? "en" : "zh-CN"} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
         {t("switchLang")}
-      </button>
+      </button>}
     </header>
   );
 }
 
-/** A screen's title, which takes the focus when the screen appears, so that a screen reader starts there and the keyboard too. */
-export function Title({ children, quiet = false }: { children: ComponentChildren; quiet?: boolean }) {
+/** Fit the real words, including after a font loads or the phone turns. At large text zoom
+ * allow a second line rather than losing the end of the heading. */
+function fitTitle(heading: HTMLElement, small: HTMLElement) {
+  for (const el of [heading, small]) {
+    delete el.dataset.fit;
+    for (const size of el === heading ? ["2xl", "xl", "lg", "md", "sm", "xs"] : ["md", "sm", "xs"]) {
+      if (el.scrollWidth <= el.clientWidth) break;
+      el.dataset.fit = size;
+    }
+  }
+}
+
+/** The heading keeps focus and is the only copy announced. The bar borrows its words only
+ * once the whole heading has passed under the bar, including on a restored history step. */
+export function Title({ children, quiet = false, large = false }: { children: ComponentChildren; quiet?: boolean; large?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
+  useLayoutEffect(() => {
+    const heading = ref.current!;
+    if (!large || typeof children !== "string") return;
+    const small = heading.closest(".page")!.querySelector<HTMLElement>(".bar-title")!;
+    const bar = small.parentElement!;
+    small.textContent = children;
+    const fit = () => fitTitle(heading, small);
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(heading);
+    resize.observe(small);
+    const observer = new IntersectionObserver(([entry]) => {
+      bar.toggleAttribute("data-settled", !!entry && !entry.isIntersecting && entry.boundingClientRect.bottom <= bar.getBoundingClientRect().bottom);
+    }, { rootMargin: `-${bar.getBoundingClientRect().bottom}px 0px 0px` });
+    observer.observe(heading);
+    return () => {
+      observer.disconnect();
+      resize.disconnect();
+      bar.removeAttribute("data-settled");
+      small.textContent = "";
+    };
+  }, [large, children]);
   // (quiet: a title that says where things stand, above a screen whose own content leads, as the home's wallet does)
   return (
-    <h1 class={quiet ? "title title-quiet" : "title"} tabIndex={-1} ref={ref}>
+    <h1 class={quiet ? "title title-quiet" : large ? "title title-large" : "title"} tabIndex={-1} ref={ref}>
       {children}
     </h1>
   );
@@ -196,10 +233,10 @@ export function SyncLine({ sync, recovery = false }: { sync: Sync; recovery?: bo
   </>;
 }
 
-export function Shell({ back, children, heading = "ledgerTitle" }: { back: () => void; children: ComponentChildren; heading?: Key }) {
+export function Shell({ back, children, heading = "ledgerTitle", aside }: { back: () => void; children: ComponentChildren; heading?: Key; aside?: ComponentChildren }) {
   return (
     <section class="hero">
-      <Head back={back}>{t(heading)}</Head>
+      <Head back={back} aside={aside}>{t(heading)}</Head>
       {children}
     </section>
   );
@@ -248,13 +285,14 @@ export function PeriodPick({ id, label, value, periods, text, choose, before, af
 }
 
 /** A screen's head: the way back, a round button level with the title, so that the screen's top is one line. */
-export function Head({ back, children }: { back: () => void; children: ComponentChildren }) {
+export function Head({ back, children, aside }: { back: () => void; children: string; aside?: ComponentChildren }) {
   return (
     <div class="hero-head">
       <button type="button" class="back-btn" onClick={back} aria-label={t("back")}>
         <IconBack />
       </button>
-      <Title>{children}</Title>
+      <Title large>{children}</Title>
+      {aside}
     </div>
   );
 }

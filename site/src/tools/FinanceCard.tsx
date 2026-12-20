@@ -1,4 +1,5 @@
 import { Wallet } from "lucide-react";
+import { launchTile } from "../lib/launch";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 
@@ -18,14 +19,12 @@ export function FinanceCard() {
   return (
     <section className="tool-finance" id="tool-finance" aria-label={zh ? "心里有数" : "MoneyLens"}>
       <Tile
-        name={{ zh: "心里有数", en: "MoneyLens" }}
+        {...launchTile("finance", { zh: "心里有数", en: "MoneyLens" }, Wallet)}
         lang={lang}
-        icon={Wallet}
         category="tool"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
         line={zh ? "把银行账单变成看得懂的账，加密存着；还在内测，先看演示" : "Bank statements, turned into a ledger you can read and kept encrypted. In a closed test: try the demo."}
         href={FINANCE}
-        onOpen={() => {}}
       />
     </section>
   );

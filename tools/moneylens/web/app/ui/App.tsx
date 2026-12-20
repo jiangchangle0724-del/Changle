@@ -4,7 +4,6 @@ import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
 import { WalletArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, sameAccounts, txns, unsureMoves } from "../../../src/app/ledger";
-import type { LinePick } from "../../../src/app/transactions";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
@@ -14,10 +13,12 @@ import { amountText, IconOpen, Note, Shell, SyncLine, SyncRecovery, Title, today
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Wallet";
-import { ledgerPositionIn, type LedgerPosition } from "./ledger-shared";
+import { ledgerPositionIn, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
+import { netWorth } from "../../../src/app/balances";
+import { WorthInfo } from "./Worth";
 import { onIPhone, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import type { BudgetPosition } from "./Budgets";
@@ -112,9 +113,10 @@ const depthOf = (state: unknown): number => {
  * (`share`), the month an overview showed (`month`). No amounts, only which.
  */
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const shareIn = (state: unknown): LinePick | null => {
+const shareIn = (state: unknown): LedgerPick | null => {
   const kept = typeof state === "object" && state !== null ? (state as { share?: unknown }).share : undefined;
   if (typeof kept !== "object" || kept === null) return null;
+  if ("ask" in kept && typeof kept.ask === "string") return { ask: kept.ask };
   const merchant = (kept as Record<string, unknown>).merchant;
   if (merchant !== undefined) {
     const currency = (kept as Record<string, unknown>).currency;
@@ -218,7 +220,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   // (or the category of the overview's "where the money went" it was opened from, only its lines; and the month the
   // person chose on the overview, which it shows again when they come back to it from a screen laid over it)
   // (both kept with their step of the history too: `shareIn`, `monthIn`)
-  const [ledgerShare, setLedgerShare] = useState<LinePick | null>(() => laidOf(history.state) === "ledger" ? shareIn(history.state) : null);
+  const [ledgerShare, setLedgerShare] = useState<LedgerPick | null>(() => laidOf(history.state) === "ledger" ? shareIn(history.state) : null);
   const [overviewMonth, setOverviewMonth] = useState<string | undefined>(() => laidOf(history.state) === "overview" ? monthIn(history.state) : undefined);
   /** The month the overview shows, kept with its step of the history as well. */
   const keepMonth = (month: string): void => {
@@ -242,11 +244,11 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   };
   const overview = () => { setOverviewMonth(undefined); lay("overview"); };
   const motion = useNavigation(view.at === "open" ? view.vault.id : null, depthOf(history.state), overview);
-  const spent = (share: LinePick): void => {
-    countUsage("lines-opened");
+  const spent = (share: LedgerPick): void => {
+    if (!("ask" in share)) countUsage("lines-opened");
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   };
-  const lay = useCallback((what: Laid, kept?: { share?: LinePick; month?: string }) => {
+  const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string }) => {
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
     motion.travel(what, depthOf(history.state), () => setLaid(what));
   }, [motion]);
@@ -327,7 +329,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
     <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
-      <TopBar />
+      <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
@@ -503,7 +505,7 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LinePick) => void }) {
+function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
@@ -573,10 +575,11 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
       </section>
     );
   const sync = room?.sync;
-  if (balanceBack) return <Shell back={balanceBack} heading="worthTitle">
+  const balances = balanceBack && store ? netWorth(store, todayHere()) : null;
+  if (balanceBack) return <Shell back={balanceBack} heading="worthTitle" aside={balances && <WorthInfo data={balances} />}>
     <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />
     {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    {store && <Worth store={store} changed={() => void changed()} ledger={ledger} importing={importing} />}
+    {store && balances && <Worth data={balances} store={store} changed={() => void changed()} ledger={ledger} importing={importing} />}
   </Shell>;
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
@@ -602,7 +605,7 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
       {store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />}
-      <Dashboard worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} />
+      <Dashboard vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} />
     </section>
   );
 }

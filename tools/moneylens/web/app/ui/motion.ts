@@ -106,7 +106,7 @@ export function navigation() {
     active = true;
     const previous = history.scrollRestoration;
     history.scrollRestoration = "manual";
-    if (standalone()) edge = edgeBack(() => steps.get(depth - 1)?.layer, () => depth > 0 && !history.state?.lineActions, () => finish());
+    if (standalone()) edge = edgeBack(() => steps.get(depth - 1)?.layer, () => depth > 0 && !document.querySelector("dialog[open]"), () => finish());
     const events = new AbortController();
     let amounts: Stop | undefined;
     const preload = async () => {

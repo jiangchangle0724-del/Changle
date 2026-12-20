@@ -51,6 +51,7 @@
   view-transition-name: sort-card;
 }
 .sort-light {
+  --category-base: var(--color-paper);
   position: absolute;
   inset: 0;
   z-index: -1;

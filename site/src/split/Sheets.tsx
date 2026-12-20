@@ -401,12 +401,27 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                   if (named && paid) setOpen(null);
                 }}
               >
-                <span className="field">
-                  <input value={open.name} onChange={(e) => setOpen({ ...open, name: e.target.value })} maxLength={NAME_MAX} aria-label={say(lang, "renamePerson")} enterKeyHint="done" autoComplete="off" autoFocus />
-                  <Button tone="quiet" size="sm" type="submit" disabled={!to || clash}>
-                    {say(lang, "save")}
-                  </Button>
-                </span>
+                <div>
+                  <span className="field">
+                    <input
+                      value={open.name}
+                      onChange={(e) => setOpen({ ...open, name: e.target.value })}
+                      maxLength={NAME_MAX}
+                      aria-label={say(lang, "renamePerson")}
+                      aria-describedby="split-rename-note"
+                      aria-invalid={clash}
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      autoFocus
+                    />
+                    <Button tone="quiet" size="sm" type="submit" disabled={!to || clash}>
+                      {say(lang, "save")}
+                    </Button>
+                  </span>
+                  <p id="split-rename-note" className="split-note split-rename-note" role="status">
+                    {clash && say(lang, "nameTaken")}
+                  </p>
+                </div>
                 {/* 收款方式: shown to whoever pays them; anyone in the ledger can put it right, as with a name */}
                 <label className="split-person-pay-field">
                   <span>{say(lang, "payLabel")}</span>
@@ -443,11 +458,7 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                     )}
                   </div>
                 )}
-                {(clash || stays) && (
-                  <p className="split-note" role="status">
-                    {clash ? say(lang, "nameTaken") : stays}
-                  </p>
-                )}
+                {stays && <p className="split-note">{stays}</p>}
               </form>
             </li>
           );

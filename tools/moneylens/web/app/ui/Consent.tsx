@@ -56,7 +56,7 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
   if (notFor)
     return (
       <section class="hero">
-        <Title>{t("consentNotForTitle")}</Title>
+        <Title large>{t("consentNotForTitle")}</Title>
         <p class="lead">{t("consentNotFor")}</p>
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setNotFor(false)}>
           {t("consentBack")}
@@ -70,7 +70,7 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
   const toggle = (item: ConsentItem, on: boolean): void => setTicked((was) => (on ? [...was.filter((one) => one !== item), item] : was.filter((one) => one !== item)));
   return (
     <form class="hero" onSubmit={submit} noValidate>
-      <Title>{t(first ? "consentTitle" : "consentTitleAgain")}</Title>
+      <Title large>{t(first ? "consentTitle" : "consentTitleAgain")}</Title>
       <p class="lead">{t(first ? "consentLead" : "consentLeadAgain")}</p>
       {first && (
         <ul class="consent-points">

@@ -5,6 +5,35 @@
  * the thing to press, the slots that are filling up, the time that was set.
  */
 
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: var(--dur-exit) var(--ease-out) both fade-out; }
+::view-transition-new(root) { animation: var(--dur-enter) var(--ease-out) both rise-in; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(var(--motion-shift)); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* The Worker allows only same-origin styles. The inline boot takes its colors from this page. */
+#boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:var(--space-3);padding:var(--gutter);text-align:center;background:var(--color-bg);color:var(--color-text);font-family:system-ui;font-weight:600;line-height:1.5}
+#boot svg:first-child{transform-origin:50% 90%;filter:drop-shadow(0 3px 5px color-mix(in srgb,var(--night) 20%,transparent))}
+#boot svg+svg{background:var(--type-tool);color:var(--color-on-accent);border-radius:var(--r-field);padding:10px;box-sizing:content-box}
+#boot div{position:relative;text-wrap:balance}
+#boot span{display:inline-block}
+#boot small{position:absolute;top:calc(100% + 30px);width:90vw;left:50%;transform:translateX(-50%);visibility:hidden;animation:boot-wait step-end calc(15 * var(--dur-enter)) forwards}
+#boot i{width:144px;height:3px;background:currentColor;border-radius:var(--r-pill);}
+@keyframes boot-wait{to{visibility:visible}}
+@media(scripting:none){#boot{display:none}}
+@media(prefers-reduced-motion:no-preference){
+  html:not(:active-view-transition) #boot{animation:boot-rise var(--dur-enter) var(--ease-out)}
+  @keyframes boot-rise{from{transform:translateY(var(--motion-shift))}}
+  #boot svg:first-child{animation:boot-hop calc(3.2 * var(--dur-enter)) ease-in-out infinite}
+  #boot i{background:color-mix(in srgb,var(--type-tool) 25%,transparent)}
+  #boot i:after{content:"";display:block;width:40%;height:100%;background:var(--type-tool);border-radius:inherit;animation:boot-run calc(3.2 * var(--dur-enter)) ease-in-out alternate infinite}
+}
+@keyframes boot-hop{10%{transform:scaleY(.92)}55%{transform:translateY(-10px)}}
+@keyframes boot-run{to{transform:translateX(150%)}}
+
 /* ---------- the page ---------- */
 *,
 *::before,
