@@ -10,3 +10,4 @@ build/
 
 worker/.dev.vars
 __pycache__/
+dist-xhs/
