@@ -29,7 +29,7 @@ import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18
 import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, Skeleton, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, Toast, TopBar, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
@@ -855,7 +855,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <tbody>
                 {sheet.summary.items.map((item) => (
                   <tr key={`${item.itemId}:${item.name}`}>
-                    <th scope="row">{item.name}</th>
+                    <th scope="row">
+                      {item.name}
+                      <MealNote meal={item.meal} />
+                    </th>
                     <td>
                       {amountOf(item.unit, item.qty)}
                       {weighed(item.unit) && item.actual !== null && <span class="hint actual">{t("weighed", { w: amountOf(item.unit, item.actual) })}</span>}
@@ -867,6 +870,20 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 ))}
               </tbody>
             </table>
+            {/* 套餐拆开: what the 套餐 hold, added up, with the same goods bought alone (src/engine/meal.ts) */}
+            {sheet.summary.meals.length > 0 && (
+              <div class="fact meal-totals">
+                <h3>{t("mealSplit")}</h3>
+                <ul class="meal-list">
+                  {sheet.summary.meals.map((one) => (
+                    <li key={one.name}>
+                      <span>{one.name}</span>
+                      <span class="meal-qty">{one.alone > 0 ? t("mealSplitBoth", { n: one.inMeals + one.alone, alone: one.alone, meals: one.inMeals }) : t("mealSplitOnly", { n: one.inMeals })}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <dl class="sums">
               <div>
                 <dt>{t("goodsAsOrdered")}</dt>
@@ -1235,7 +1252,12 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
           {warning.has(order.code) && <p role="alert" class="problem">{warning.get(order.code)}</p>}
           {amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
           <ul class="sum-lines">
-            {order.lines.map(line => <li key={line.itemId}>{line.name} × {amountOf(line.unit, line.actual ?? line.qty)}</li>)}
+            {order.lines.map(line => (
+              <li key={line.itemId}>
+                {line.name} × {amountOf(line.unit, line.actual ?? line.qty)}
+                <MealNote meal={line.meal} />
+              </li>
+            ))}
           </ul>
           <dl class="sums">
             <div class="sums-total"><dt>{t(order.final === null ? "dueEstimate" : "due")}</dt><dd>{money(dueOf(order))}</dd></div>
@@ -1376,7 +1398,10 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
       <ul class="sum-lines">
         {place.items.map(item => (
           <li key={item.itemId + ":" + item.name}>
-            <span>{item.name}</span>
+            <span>
+              {item.name}
+              <MealNote meal={item.meal} />
+            </span>
             <span>{amountOf(item.unit, item.qty)}</span>
           </li>
         ))}

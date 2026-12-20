@@ -14,6 +14,7 @@ import type { Color } from "../../engine/look";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
 import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
+import { mealText, type MealLine } from "../../engine/meal";
 
 const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", other: "kindOther" };
 /** What kind of shop it is, in words. */
@@ -890,6 +891,11 @@ export function Toast({ text, action, onAction }: { text: string | null; action?
 }
 
 /** Text a merchant wrote, line breaks kept. Always as text: nothing in it is ever markup. */
+/** 套餐: what's in it, small, under its name (src/engine/meal.ts); nothing for a plain good. */
+export function MealNote({ meal }: { meal?: readonly MealLine[] | null }) {
+  return meal?.length ? <span class="meal-note">{mealText(meal)}</span> : null;
+}
+
 export function Lines({ text, class: className }: { text: string; class?: string }) {
   return <p class={`lines${className ? ` ${className}` : ""}`}>{text}</p>;
 }

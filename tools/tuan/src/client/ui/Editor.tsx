@@ -19,6 +19,7 @@ import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, ty
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
+import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine } from "../../engine/meal";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
@@ -80,6 +81,8 @@ interface ItemDraft {
   perBuyer: number | null;
   case: number | null;
   allergens: string;
+  /** 套餐 (src/engine/meal.ts): what's in it; none or empty for a plain good */
+  meal?: MealLine[];
 }
 interface PointDraft {
   area?: string;
@@ -554,7 +557,7 @@ async function bulkEvent(slug: string, input: AiBulkEvent): Promise<boolean> {
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
  */
-function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
+function ItemSheet({ slug, ai, cover, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
   slug: string;
   ai?: boolean;
   cover?: string;
@@ -562,6 +565,8 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
   from?: ItemDraft;
   previous?: ItemDraft;
   sections: string[];
+  /** the offer's goods, to pick a 套餐's lines from */
+  goods: ItemDraft[];
   canUp: boolean;
   canDown: boolean;
   onSave: (item: ItemDraft) => void;
@@ -594,6 +599,9 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
     case: was?.case == null ? "" : quantity(was.unit, was.case),
     allergens: was?.allergens ?? "",
   }));
+  // 套餐: its lines as typed (the amounts as text while typed), shown once it's ticked
+  const [meal, setMeal] = useState(() => (was?.meal ?? []).map((line) => ({ name: line.name, qty: String(line.qty) })));
+  const [mealOn, setMealOn] = useState(() => !!was?.meal?.length);
   // asked for the next option while this one has none: it needs one first
   const [noOption, setNoOption] = useState(false);
   const [tried, setTried] = useState(false);
@@ -713,6 +721,13 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
   const perBuyer = typed.perBuyer.trim() ? readAmount(typed.perBuyer) : null;
   const size = typed.case.trim() ? readAmount(typed.case) : null;
   const inSteps = t(byWeight ? "editErrSteps" : "editErrWhole", { step: quantity(unit, step) });
+  // 套餐: at least one line, each named, each a whole 1–99
+  const mealLines: MealLine[] | null = (() => {
+    const lines = meal.map((line) => ({ name: line.name.trim(), qty: Number(line.qty.trim()) }));
+    return lines.length && lines.every((line) => line.name && Number.isInteger(line.qty) && line.qty >= 1 && line.qty <= MEAL_QTY_MAX) ? lines : null;
+  })();
+  // (单买共: the goods of this offer the lines name, priced as they are)
+  const alone = mealOn && mealLines ? aloneCents(mealLines, goods.filter((one) => one.id !== item?.id && !one.meal?.length).map((one) => ({ ...one, variant: one.variant ?? "" }))) : null;
   const wrong = {
     name: typed.name.trim() ? null : tried ? t("editErrName") : "",
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
@@ -723,13 +738,14 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
     stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: quantity(unit, sold) }) : null,
     perBuyer: !typed.perBuyer.trim() ? null : perBuyer === null || perBuyer > QTY_MAX || perBuyer % step !== 0 ? inSteps : least !== null && perBuyer < least ? t("editErrPerBuyerLow") : null,
     case: !typed.case.trim() ? null : size === null || size > STOCK_MAX || size % step !== 0 ? inSteps : size <= step ? t("editErrCaseSmall") : null,
+    meal: !mealOn || byWeight || mealLines !== null ? null : t("editErrMeal"),
   };
   const good = Object.values(wrong).every((one) => one === null);
 
   const options = useRef<HTMLDetailsElement>(null);
-  const hasOptions = !!(from || was?.variant || was?.sale || was?.compareAt || was?.multi ||
+  const hasOptions = !!(from || was?.variant || was?.sale || was?.compareAt || was?.multi || was?.meal?.length ||
     was?.stock != null || was?.case || was?.perBuyer || (was && was.least !== was.step));
-  const invalidOption = wrong.compareAt || wrong.salePrice || wrong.saleTimes || wrong.least || wrong.stock || wrong.perBuyer || wrong.case || (noOption && !typed.variant.trim());
+  const invalidOption = wrong.compareAt || wrong.salePrice || wrong.saleTimes || wrong.least || wrong.stock || wrong.perBuyer || wrong.case || wrong.meal || (noOption && !typed.variant.trim());
   useLayoutEffect(() => {
     if (invalidOption && options.current) options.current.open = true;
   }, [invalidOption]);
@@ -744,7 +760,7 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
       requestAnimationFrame(() => options.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [] };
   }
   function saveItem(one: ItemDraft, save: (item: ItemDraft) => void) {
     if (!one.id && aiKey.current) one.aiKey = aiKey.current;
@@ -941,6 +957,72 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, canUp, can
                 ))}
               </select>
             </Field>
+          )}
+          {/* 套餐: what's in it, each a name and how many; whole things only (src/engine/meal.ts) */}
+          {!byWeight && (
+            <div class="field meal-field">
+              <label class="choice">
+                <input type="checkbox" name="item-meal" checked={mealOn} onChange={(event) => {
+                  const on = event.currentTarget.checked;
+                  setMealOn(on);
+                  if (on && !meal.length) setMeal([{ name: "", qty: "1" }]);
+                }} />
+                <span class="tick" aria-hidden="true">
+                  <IconCheck size={14} />
+                </span>
+                <span class="choice-what">
+                  {t("editMeal")}
+                  <span class="hint">{t("editMealHint")}</span>
+                </span>
+              </label>
+              {mealOn && (
+                <>
+                  <ul class="meal-lines">
+                    {meal.map((line, at) => (
+                      <li key={at} class="meal-line">
+                        <input type="text" name={`meal-name-${at}`} maxLength={MEAL_NAME_MAX} autocomplete="off" aria-label={t("editMealName", { n: at + 1 })} placeholder={t("editMealName", { n: at + 1 })} value={line.name} aria-invalid={wrong.meal && !line.name.trim() ? "true" : undefined}
+                          onInput={(event) => setMeal(meal.map((one, i) => (i === at ? { ...one, name: event.currentTarget.value } : one)))} />
+                        <input type="text" class="meal-qty-field" name={`meal-qty-${at}`} inputMode="numeric" maxLength={2} autocomplete="off" aria-label={t("editMealQty", { name: line.name.trim() || t("editMealName", { n: at + 1 }) })} value={line.qty}
+                          onInput={(event) => setMeal(meal.map((one, i) => (i === at ? { ...one, qty: event.currentTarget.value } : one)))} />
+                        <button type="button" class="icon-btn" aria-label={t("editMealRemove", { name: line.name.trim() || t("editMealName", { n: at + 1 }) })} onClick={() => setMeal(meal.filter((_, i) => i !== at))}>
+                          <IconClose />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {wrong.meal && tried && <span class="problem">{wrong.meal}</span>}
+                  {meal.length < MEAL_LINES_MAX && (
+                    <div class="meal-add">
+                      <button type="button" class="btn btn-quiet" onClick={() => setMeal([...meal, { name: "", qty: "1" }])}>
+                        <IconPlus />
+                        {t("editMealAdd")}
+                      </button>
+                      {goods.some((one) => one.id !== item?.id && !one.meal?.length) && (
+                        <select name="meal-pick" aria-label={t("editMealPick")} value="" onChange={(event) => {
+                          const name = event.currentTarget.value;
+                          if (!name) return;
+                          const empty = meal.findIndex((one) => !one.name.trim());
+                          setMeal(empty >= 0 ? meal.map((one, i) => (i === empty ? { ...one, name } : one)) : [...meal, { name, qty: "1" }]);
+                        }}>
+                          <option value="">{t("editMealPick")}</option>
+                          {[...new Set(goods.filter((one) => one.id !== item?.id && !one.meal?.length).map((one) => fullName({ name: one.name, variant: one.variant ?? "" })))].map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
+                  {/* (单买共: offered as the 划线价, never filled in by itself) */}
+                  {alone !== null && price !== null && alone > price && cents(typed.compareAt) !== alone && (
+                    <button type="button" class="btn btn-quiet btn-block" onClick={() => set({ compareAt: centsText(alone) })}>
+                      {t("editMealAlone", { m: money(alone) })}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           )}
           {byWeight && (
             <Field label={t("editLeast", { unit })} problem={wrong.least} hint={t("editOptional")}>
@@ -1943,6 +2025,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               from={sheet.from}
               previous={sheet.after !== undefined && !sheet.from ? draft.items[sheet.after] : undefined}
               sections={sections}
+              goods={draft.items}
               canUp={sheet.at !== null && sheet.at > 0}
               canDown={sheet.at !== null && sheet.at < draft.items.length - 1}
               onSave={(item) => put("items", item)}

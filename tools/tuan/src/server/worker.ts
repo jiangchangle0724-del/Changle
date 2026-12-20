@@ -135,7 +135,7 @@ import {
   hasPhoto, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, pickupAvailability,
   insertApplication,
-  insertOffer, readPacks,
+  insertOffer, readMeals, readPacks,
   offerByKey,
   insertOrder,
   isMember,
@@ -1633,7 +1633,7 @@ async function startOffer(req: Request, db: D1Database, who: Who, slug: string, 
   const read = readOffer(input, now);
   if (!read.ok) return refuse(read.error, read.at === undefined ? {} : { at: read.at });
   if (!readAreas(input, read.offer.points)) return refuse("place");
-  if (!readPacks(input, read.offer.items)) return refuse("item");
+  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items)) return refuse("item");
   for (let tries = 0; tries < 3; tries++) {
     const id = makeCode(rand, OFFER_LENGTH, true);
     if (await insertOffer(db, shop.id, read.offer, id, () => makeCode(rand, 10, true), now, key ?? null)) return json({ id } satisfies Made, 201);
@@ -1697,7 +1697,7 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
   if (!readAreas(input, plan.edit.points)) return refuse("place");
-  if (!readPacks(input, plan.edit.items, book.items)) return refuse("item");
+  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items)) return refuse("item");
   const changes = changedFields(book, plan.edit);
   if (!legacy) changes.push("_versioned");
   if (!(await saveEdit(db, offerId, plan.edit, () => makeCode(rand, 10, true), now, revision, changes))) {

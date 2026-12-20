@@ -1,5 +1,6 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
+import type { MealLine } from "./meal";
 import { vancouverDay, vancouverTime } from "./time";
 import { slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
@@ -40,6 +41,8 @@ export interface PricedLine {
   unit: Unit;
   price: number;
   qty: number;
+  /** 套餐: its lines, kept with the order */
+  meal?: MealLine[];
 }
 
 /** The displayed cart uses current unit prices. Only checkout can add a code and a delivery fee. */
@@ -279,7 +282,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
 
   // listed in the group buy's own order, whatever order the phone sent them in
   // (an option is ordered by its whole name: the merchant's sheets and the buyer's order say which)
-  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: priceAt(item, now), qty: want(item) }));
+  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: priceAt(item, now), qty: want(item), ...(item.meal?.length ? { meal: item.meal } : {}) }));
   const goods = goodsOf(lines);
   const weighedGoods = finalGoods(lines.map((line) => ({ ...line, actual: null })));
 

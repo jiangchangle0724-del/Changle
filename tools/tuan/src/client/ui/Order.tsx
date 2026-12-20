@@ -24,7 +24,7 @@ import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewPanel } from "./Reviews";
-import { Copyable, Ghosts, IconCheck, IconCopy, IconClock, IconShare, Lines, money, PayHow, qtyText, Reach, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { Copyable, Ghosts, IconCheck, IconClock, IconCopy, IconShare, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -519,6 +519,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
                   {weighed(line.unit) ? "" : ` ${unitName(line.unit)}`}
                   {line.actual !== null && ` · ${t("weighed", { w: qtyText(line.unit, line.actual) })}`}
                 </span>
+                <MealNote meal={line.meal} />
               </span>
               <span>{money(line.amount)}</span>
             </li>

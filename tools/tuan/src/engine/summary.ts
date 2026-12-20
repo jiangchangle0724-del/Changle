@@ -2,6 +2,7 @@
 // up) and what goes where (the same, one pickup point or delivery area at a time). Orders that were
 // cancelled count for nothing.
 import { caseFill, type CaseFill } from "./cases";
+import { mealTotals, type MealLine, type MealTotal } from "./meal";
 import { lineAmount } from "./money";
 import { weighed, type How, type OfferBook, type Order, type OrderLine, type Unit } from "./types";
 
@@ -19,6 +20,8 @@ export interface ItemTotal {
   amount: number;
   /** an item that comes only by the case: how far the orders fill it (on the list of what to get ready only) */
   case: CaseFill | null;
+  /** 套餐: what's in one, as the orders have it */
+  meal?: MealLine[];
 }
 
 export interface PlaceTotal {
@@ -55,6 +58,8 @@ export interface Summary {
   unweighed: number;
   items: ItemTotal[];
   places: PlaceTotal[];
+  /** 套餐拆开: each 套餐 line's total across them, with the same-named good bought alone */
+  meals: MealTotal[];
 }
 
 type OrderAmount = Pick<Order, "goods" | "fee" | "final" | "off"> & { lines?: readonly OrderLine[] };
@@ -85,7 +90,7 @@ function totals(lines: readonly { line: OrderLine }[], book: OfferBook): ItemTot
     // The id survives edits. The line keeps the name and variant sold at the time.
     const key = `${line.itemId}:${line.name}`;
     let sum = byItem.get(key);
-    if (!sum) byItem.set(key, (sum = { itemId: line.itemId, name: line.name, unit: line.unit, qty: 0, actual: weighed(line.unit) ? 0 : null, orders: 0, amount: 0, case: null, waiting: false }));
+    if (!sum) byItem.set(key, (sum = { itemId: line.itemId, name: line.name, unit: line.unit, qty: 0, actual: weighed(line.unit) ? 0 : null, orders: 0, amount: 0, case: null, waiting: false, ...(line.meal?.length ? { meal: line.meal } : {}) }));
     sum.qty += line.qty;
     sum.orders += 1;
     sum.amount += lineAmount(line.price, line.qty);
@@ -137,6 +142,7 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
       return size === null ? sum : { ...sum, case: caseFill(size, sum.qty) };
     }),
     places,
+    meals: mealTotals(linesOf(standing).map(({ line }) => line)),
   };
 }
 

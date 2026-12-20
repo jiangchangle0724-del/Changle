@@ -230,6 +230,20 @@ export function GoodPage(props: GoodPageProps) {
         )}
       </section>
 
+      {/* 套餐: each of what's in it and how many, for the chosen option (src/engine/meal.ts) */}
+      {item.meal?.length ? (
+        <section class="panel">
+          <h2 class="panel-title">{t("mealTitle")}</h2>
+          <ul class="meal-list">
+            {item.meal.map((line, at) => (
+              <li key={`${at}:${line.name}`}>
+                <span>{line.name}</span>
+                <span class="meal-qty">×{line.qty}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {(item.detail || item.allergens) && (
         <section class="panel">
           <h2 class="panel-title">{t("goodAbout")}</h2>

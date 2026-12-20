@@ -48,6 +48,8 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       case: item.case,
       held: item.case === null ? null : item.sold,
       allergens: item.allergens,
+      // (套餐: what's in it, src/engine/meal.ts)
+      ...(item.meal?.length ? { meal: item.meal } : {}),
       // (已售: the orders at its shop that had a good of its name, from any group buy)
       ordered: sold.get(item.name) ?? 0,
     })),
