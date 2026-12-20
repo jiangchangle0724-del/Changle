@@ -1,0 +1,13 @@
+.owner-section { margin-block-start: var(--space-6); }
+.owner-section summary { min-height: var(--tap); padding-block: var(--space-3); cursor: pointer; }
+.owner-table th, .owner-table td { white-space: normal; text-wrap: balance; }
+.owner-table td:first-child, .owner-table th[scope="col"]:last-child,
+.research-owner .owner-table :is(th, td):lang(zh) { white-space: nowrap; }
+.owner-feedback { display: grid; gap: var(--space-4); padding: 0; list-style: none; }
+
+.survey-total-question { margin-block: var(--space-6); }
+
+/* Owner report controls share space on narrow screens. */
+.research-owner .btn, .research-owner select { min-height: var(--tap-crowded); }
+
+.research-owner td:last-child { white-space: nowrap; }

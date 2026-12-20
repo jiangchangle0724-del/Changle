@@ -18,8 +18,11 @@ import {
   Color,
   CylinderGeometry,
   DirectionalLight,
+  DynamicDrawUsage,
   Group,
   HemisphereLight,
+  InstancedBufferAttribute,
+  InstancedMesh,
   LoopOnce,
   LoopRepeat,
   Matrix4,
@@ -50,6 +53,8 @@ import {
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { stride, type Walk } from "../stride";
+import { bank, dip, patch, pitch, settle, swell } from "./gait";
 import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
 import { shareSkeletons } from "./skeletons";
 import { landmarkTown } from "./landmarks";
@@ -105,10 +110,14 @@ export interface BuildingIn {
   /** Rent being paid there: they bounce. */
   rent: boolean;
 }
+type WalkNow = { k: number; steps: number; from: number; dir: number };
 export interface RideIn {
   seat: number;
   x: number;
   y: number;
+  walk?: WalkNow;
+  /** Key of the throw once it reaches its final space. */
+  landed?: number;
 }
 export interface FrameIn {
   cam: CamIn;
@@ -125,6 +134,8 @@ export interface FrameIn {
   h: number;
   tokens: TokenIn[];
   ride: RideIn | null;
+  walks: ReadonlyMap<number, Walk>;
+  angleOf(at: number): number;
   buildings: BuildingIn[];
   /** How big the tokens are drawn (art/RoundBoard.tsx TOKEN_SCALE). */
   scale: number;
@@ -360,8 +371,13 @@ class Traveler {
   pos = new Vector3();
   heading = 0;
   speed = 0;
-  /** Seconds it has been on the ride that has it now (0: on none). */
+  /** Seconds on the line of a ride or a walk (0: on neither). */
   rode = 0;
+  line?: Walk;
+  walk: WalkNow | null = null;
+  landedRide?: number;
+  landedAt = -Infinity;
+  arrivals = 0;
   mood = "idle";
   now = false;
   seen = false;
@@ -509,6 +525,19 @@ class Traveler {
       this.gestures[name] = act;
     }
   }
+  /** Tilt and compress about the feet. The root (where the traveler stands) never leans. */
+  weight(speed: number, braking: number, dt: number, now: number) {
+    const rot = this.body.rotation;
+    const since = now - this.landedAt;
+    // On a one-space walk much of the braking happens on the very last frame.
+    const lean = this.walk || since < 50 ? pitch(speed, braking) : 0;
+    const roll = this.walk ? bank(speed, this.walk.dir) : 0;
+    rot.set(settle(rot.x, lean, dt), this.heading, settle(rot.z, roll, dt), "YXZ");
+    this.body.scale.y = 1 - dip(since);
+    const spread = swell(since);
+    this.disc.scale.set(spread, 1, spread);
+    this.ring.scale.setScalar(spread);
+  }
   gesture(name: string) {
     const a = this.gestures[name];
     if (!a) return;
@@ -559,6 +588,49 @@ class Traveler {
       this.playing = null;
     }
   }
+}
+
+/** One small quad per traveler in a single draw, including at the shadowless quality step.
+ * The lamp moves the whole batch. Only a change of position, size or lift needs an upload. */
+function travelerPatches(shade: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "white");
+  g.addColorStop(0.48, "rgba(255,255,255,0.6)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const geo = new PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2);
+  const tint = new InstancedBufferAttribute(new Float32Array(6 * 4).fill(1), 4);
+  geo.setAttribute("color", tint);
+  const mesh = new InstancedMesh(geo, new MeshBasicMaterial({
+    map: new CanvasTexture(canvas), color: shade, vertexColors: true,
+    transparent: true, depthWrite: false, opacity: 0.78,
+  }), 6);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  const matrix = new Matrix4();
+  const ground = patch(0);
+  function place(tr: Traveler, scale: number) {
+    const i = mesh.count++;
+    const { size, strength } = tr.lift > 0.01 ? patch(tr.lift) : ground;
+    const { x, z } = tr.pos;
+    const d = size * scale;
+    const a = mesh.instanceMatrix.array;
+    const j = 16 * i;
+    if (a[j] !== Math.fround(d) || a[j + 12] !== Math.fround(x) || a[j + 14] !== Math.fround(z)) {
+      mesh.setMatrixAt(i, matrix.makeScale(d, 1, d).setPosition(x, 0, z));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (tint.getW(i) !== Math.fround(strength)) {
+      tint.setW(i, strength);
+      tint.needsUpdate = true;
+    }
+  }
+  return { mesh, place };
 }
 
 // ---------------------------------------------------------------- buildings
@@ -807,6 +879,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
     canonHipsY = Number(g.scene.children[0]?.userData?.hipsY) || 0.86;
   });
   const travelers = new Map<number, Traveler>();
+  const patches = travelerPatches(o.colors.shade);
+  scene.add(patches.mesh);
+  const paper = new Color(o.colors.die?.paper ?? "#1c2238");
   const pending = new Set<number>();
   let failed = false;
   const fail = (why: string) => {
@@ -1032,6 +1107,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
 
+    const away = -0.07 * scale / Math.max(1, Math.hypot(key.position.x, key.position.z));
+    patches.mesh.position.set(key.position.x * away, 0.15, key.position.z * away);
+    patches.mesh.count = 0;
     const seen = new Set<number>();
     for (const t of f.tokens) {
       seen.add(t.seat);
@@ -1039,26 +1117,48 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const tr = travelers.get(t.seat);
       if (!tr) continue;
       const ride = f.ride && f.ride.seat === t.seat ? f.ride : null;
-      const gx = ride ? ride.x : t.x;
-      const gz = ride ? ride.y : t.y;
+      let gx = ride ? ride.x : t.x;
+      let gz = ride ? ride.y : t.y;
+      const landed = ride?.landed;
+      let arrived = landed !== undefined && landed !== tr.landedRide;
+      if (arrived) tr.landedRide = landed;
+      tr.walk = ride?.walk ?? null;
+      // RoundBoard may run before or after this frame. Take the last step exactly once
+      // in either order, but never land a walk that the board cancelled part-way.
+      const line = ride ? undefined : f.walks.get(t.seat);
+      const previous = tr.line;
+      tr.line = undefined;
+      if (line) {
+        const { from, delta, start, per, fan, ring } = line;
+        const k = (now - start) / per, steps = Math.abs(delta), dir = Math.sign(delta);
+        const a = (f.angleOf(from + dir * stride(k, steps)) + fan) * Math.PI / 180;
+        gx = ring * Math.sin(a);
+        gz = -ring * Math.cos(a);
+        if (now < start + steps * per) {
+          tr.line = line;
+          if (k >= 0) tr.walk = { k, steps, from, dir };
+        }
+      }
+      if (!ride && previous && previous !== tr.line)
+        arrived = now >= previous.start + Math.abs(previous.delta) * previous.per;
+      const guided = ride || line || arrived;
       // (where it should be: eased there, so a hand-over from the ride to the board never jumps; nor
       // the one onto the ride, from where it stood on its space to the ride's line: it steps over in
       // the ride's first moments, the dice still in the air, and is the ride's to the hair after that)
       const dx = gx - tr.pos.x;
       const dz = gz - tr.pos.z;
       const dist = Math.hypot(dx, dz);
-      const prev = tr.pos.clone();
-      tr.rode = ride ? tr.rode + wall : 0;
-      const onto = ride ? Math.min(1, tr.rode / RIDE_ONTO) : 0;
-      const follow = onto >= 1 ? 1 : ride ? 1 - Math.exp(-wall / Math.max(1e-4, 0.07 * (1 - onto))) : 1 - Math.exp(-dt / 0.06);
-      if (dist > 400) tr.pos.set(gx, 0, gz);
+      tr.rode = guided ? tr.rode + wall : 0;
+      const onto = Math.min(1, tr.rode / RIDE_ONTO);
+      const follow = dist > 400 || onto >= 1 ? 1 : guided ? 1 - Math.exp(-wall / Math.max(1e-4, 0.07 * (1 - onto))) : 1 - Math.exp(-dt / 0.06);
+      if (follow === 1) tr.pos.set(gx, 0, gz);
       else tr.pos.set(tr.pos.x + dx * follow, 0, tr.pos.z + dz * follow);
-      const moved = dt > 0 ? prev.distanceTo(tr.pos) / dt : 0;
+      const moved = dt > 0 ? dist * follow / dt : 0;
       tr.speed += (moved - tr.speed) * (1 - Math.exp(-dt / 0.12));
       const mps = tr.speed / scale;
       let goal: number;
       if (mps > 0.25 && dist > 0.5) {
-        goal = Math.atan2(tr.pos.x - prev.x, tr.pos.z - prev.z);
+        goal = Math.atan2(dx, dz);
         if (mps > 2.2) tr.setBase("run", clamp(mps / RUN_MPS, 0.7, 1.7));
         else tr.setBase("walk", clamp(mps / WALK_MPS, 0.7, 1.6));
       } else {
@@ -1125,7 +1225,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
       tr.lift += (lift - tr.lift) * (1 - Math.exp(-dt / 0.05));
       tr.root.position.y = tr.lift;
       tr.root.scale.setScalar(s);
-      tr.body.rotation.y = tr.heading;
+      if (arrived) {
+        tr.arrivals++;
+        tr.landedAt = now;
+        sparks.dust(tr.pos.x, tr.pos.z, s, paper);
+      }
+      tr.weight(mps / RUN_MPS, (mps - moved / scale) / 1.5, wall, now);
+      patches.place(tr, s);
       tr.root.visible = true;
       tr.mixer.update(dt);
       tr.holdUp();
@@ -1310,6 +1416,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
           ),
         mood: tr.mood,
         speed: +tr.speed.toFixed(1),
+        walk: tr.walk,
+        arrivals: tr.arrivals,
         head: +tr.heading.toFixed(2),
         // (where it stands on the board, the table unturned)
         pos: [+tr.pos.x.toFixed(2), +tr.pos.z.toFixed(2)],

@@ -2,6 +2,7 @@
 // way round each goes, how far, and when each beat of it plays, at which pace.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { stride } from "../src/client/stride";
 import type { GameEvent } from "../src/engine";
 import type { FeedItem, RoomView } from "../src/room/protocol";
 import {
@@ -14,7 +15,6 @@ import {
   planMove,
   planRide,
   rideUrgent,
-  stride,
   timesFor,
   walkOf,
   withTimes,

@@ -1,0 +1,33 @@
+/* one import: its account, then when and how many lines; its bin at the row's end, and the question under the words
+   once the bin is pressed */
+.privacy-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+.privacy-import > .list-main,
+.privacy-import > .list-sub { grid-column: 1; }
+.privacy-import > .list-sub { font-variant-numeric: tabular-nums; }
+.privacy-import > .list-sub > span { white-space: nowrap; }
+.privacy-import-delete {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--tap-crowded);
+  block-size: var(--tap-crowded);
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+.privacy-import-delete:active { background: var(--color-raised); color: var(--danger-ink); }
+@media (hover: hover) {
+  .privacy-import-delete:hover { background: var(--color-raised); color: var(--danger-ink); }
+}
+.privacy-import > .privacy-section { grid-column: 1 / -1; margin-block: var(--space-2) var(--space-1); }
+
+.survey-answers { display: grid; gap: var(--space-3); }
+.survey-answers dt { font-weight: 700; text-wrap: balance; }
+.survey-answers dd { margin: 0; color: var(--color-text-2); }

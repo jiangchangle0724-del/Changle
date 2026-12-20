@@ -266,6 +266,161 @@
   text-align: center;
 }
 
+/* An example of the card that will live here. The existing seal rests at its final angle;
+   reveal.ts stamps it once, or leaves it there from the start with reduced motion. */
+.split-first {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-8);
+  margin-block: auto;
+  padding-block: var(--space-6);
+  text-align: center;
+}
+.split-preview {
+  width: min(100%, calc(var(--space-12) * 7));
+  pointer-events: none;
+  text-align: start;
+}
+.split-first .split-ledger-card {
+  padding-block: var(--space-6);
+  box-shadow: var(--shadow-float);
+}
+.split-first .split-ledger-text {
+  gap: var(--space-3);
+}
+.split-first .split-ledger-text strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.split-first .split-ledger-standing {
+  padding-inline-end: calc(var(--space-12) + var(--space-2));
+  font-size: var(--text-xl);
+  text-wrap: balance;
+}
+@media (max-width: 359px) {
+  .split-first .split-ledger-standing {
+    font-size: var(--text-lg);
+  }
+}
+.split-first .split-ledger-card > .split-crew-pile {
+  inset-block-start: var(--space-6);
+}
+.split-first .split-ledger-seal {
+  width: calc(var(--space-12) + var(--space-2));
+  font-size: var(--text-md);
+}
+.split-first h2 {
+  margin: 0;
+  max-width: calc(var(--space-12) * 7);
+  font: 800 var(--text-2xl) / var(--leading-tight) var(--font-display);
+  text-wrap: balance;
+}
+.split-first ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.split-first li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.split-first li svg {
+  width: var(--space-8);
+  height: var(--space-8);
+  color: var(--type-tool);
+}
+.split-first-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+.split-first-actions .ui-button-quiet {
+  background: transparent;
+}
+.split-sample-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+.split-sample-band .ui-button {
+  flex-shrink: 0;
+  max-width: 55%;
+  padding-inline: var(--space-3);
+  font-size: var(--text-sm);
+}
+@media (max-height: 600px) {
+  .split-first {
+    gap: var(--space-6);
+    padding-block: var(--space-3);
+  }
+  .split-first h2 {
+    font-size: var(--text-xl);
+  }
+}
+
+/* First steps in a real ledger. Each whole row opens the corresponding existing control. */
+.split-checklist {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.split-checklist li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.split-checklist button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: var(--space-4) var(--space-2);
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-align: start;
+  line-height: var(--leading);
+}
+.split-checklist button:active {
+  background: var(--color-line-soft);
+}
+.split-step-number,
+.split-checklist svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-success);
+}
+.split-step-number {
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--type-tool);
+  font-size: var(--text-sm);
+}
+.split-checklist svg:last-child {
+  margin-inline-start: auto;
+  color: var(--color-text-2);
+}
+
 /* ---------- in step with the server ---------- */
 /* Nothing is said while it is. One line when what was recorded here hasn't gone up: quiet when it
    will by itself (no signal), in the page's strong voice with a mark when it can't. Never in the

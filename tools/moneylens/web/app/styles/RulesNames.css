@@ -1,0 +1,14 @@
+.rule-entry,
+.rules-undo {
+  overflow-wrap: anywhere;
+  gap: var(--space-2);
+}
+.rule-entry .btn,
+.rules-undo .btn {
+  min-height: var(--tap-crowded);
+}
+.rules-undo {
+  position: sticky;
+  top: calc(var(--safe-top) + var(--bar-h));
+  z-index: 1;
+}
