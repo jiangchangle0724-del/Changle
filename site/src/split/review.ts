@@ -110,7 +110,7 @@ export type ReviewPicture = {
   spent: string;
   each: string;
   /** what each of four things came to: where it went, the dearest day, the dearest thing, who paid most */
-  rows: { label: string; value: string }[];
+  rows: { label: string; value: string; parts?: string[] }[];
   /** how few transfers square it (or how many are still to make), and whether they are all made */
   end: string;
   square: boolean;
@@ -122,6 +122,9 @@ export type ReviewPicture = {
 /** The kinds named on the picture: the three it went on most. */
 const KINDS_PICTURED = 3;
 
+/** Where it went: each kind with its share, kept as pairs so the picture never cuts one in half (U8 #18). */
+const kindsRow = (parts: string[], lang: Lang) => ({ label: say(lang, "reviewKindsHead"), value: parts.join(" · "), parts });
+
 export function reviewPicture(l: Ledger, r: Review, lang: Lang, year: number): ReviewPicture {
   const sum = (n: number) => money(n, l.currency, lang);
   const day = (d: string, weekday = false) => dayName(d, lang, year, weekday);
@@ -129,7 +132,7 @@ export function reviewPicture(l: Ledger, r: Review, lang: Lang, year: number): R
   const allPaid = r.payers.reduce((n, p) => n + p.amount, 0);
   const left = r.transfers - r.done;
   const rows = [
-    ...(r.kinds.length ? [{ label: say(lang, "reviewKindsHead"), value: r.kinds.slice(0, KINDS_PICTURED).map((k) => `${say(lang, CATEGORY_WORD[k.kind])} ${percent(k.amount, allKinds, lang)}`).join(" · ") }] : []),
+    ...(r.kinds.length ? [kindsRow(r.kinds.slice(0, KINDS_PICTURED).map((k) => `${say(lang, CATEGORY_WORD[k.kind])} ${percent(k.amount, allKinds, lang)}`), lang)] : []),
     ...(r.days > 1 ? [{ label: say(lang, "reviewDaysHead"), value: say(lang, "reviewTopDay", { day: day(r.topDay.day, true), amount: sum(r.topDay.amount) }) }] : []),
     { label: say(lang, "reviewDearestHead"), value: `${r.dearest.note || r.dearest.merchant || say(lang, "noNote")} ${sum(r.dearest.amount)}` },
     ...(r.payers.length ? [{ label: say(lang, "reviewPayersHead"), value: say(lang, "reviewPayerTop", { who: nameFor(l, r.payers[0].id, undefined, lang), share: percent(r.payers[0].amount, allPaid, lang) }) }] : []),

@@ -104,7 +104,7 @@ export function PosterSheet({
       ) : made === null ? (
         <p className="split-note">{say(lang, failed)}</p>
       ) : (
-        <div className="split-picture">
+        <div className={made.height <= made.width * 1.3 ? "split-picture is-short" : "split-picture"}>
           {hint && <p className={hint === "pictureHold" ? "split-picture-hint is-loud" : "split-picture-hint"}>{say(lang, hint)}</p>}
           <img src={made.url} alt={made.text} width={made.width} height={made.height} />
         </div>

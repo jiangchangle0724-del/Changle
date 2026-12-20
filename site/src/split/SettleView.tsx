@@ -213,8 +213,9 @@ export function SettleView({
 
   return (
     <>
-      {/* the picture this phone last sent the group: out of date once who pays whom, or how much, has changed */}
-      {made && isStale(made, plan) && (
+      {/* the picture this phone last sent the group: out of date once who pays whom, or how much, has changed.
+          Once everyone is square there's no plan to send again: the seal comes first (U8 #15) */}
+      {!square && made && isStale(made, plan) && (
         <div className="split-stale">
           <p className="split-sync is-loud">
             <ImageOff aria-hidden="true" />
