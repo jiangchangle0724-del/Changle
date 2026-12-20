@@ -163,7 +163,8 @@ export interface WorldOptions {
   read(drew: boolean, ms: number): FrameIn | null;
   print?: boolean;
   paper?: Paper;
-  onReady(printed: boolean): void;
+  /** `printed`: the layer draws the board's face itself; `why`: if it was asked to and couldn't, the step that failed. */
+  onReady(printed: boolean, why?: string): void;
   /** The dice of a throw have been thrown onto the board: where they'll lie (board units), for the
    * page's sum to pop over them. */
   onDice?(key: number, x: number, y: number): void;
@@ -853,8 +854,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let disposed = false;
   let ink: BoardPrint | undefined;
   let baking = !!o.print;
+  let inkWhy = "";
   if (baking) {
-    bakePrint(o.paper, renderer, face, scene, () => disposed).then((result) => {
+    bakePrint(o.paper, renderer, face, scene, () => disposed, (why) => {
+      inkWhy = why;
+    }).then((result) => {
       ink = result;
       baking = false;
     });
@@ -1351,7 +1355,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
       // (tests: how long the asking itself held the page, ms)
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dWarm?: number }).__w3dWarm = +took.asking.toFixed(1);
-      o.onReady(!!ink);
+      o.onReady(!!ink, inkWhy);
     }
   };
   raf = requestAnimationFrame(frame);
