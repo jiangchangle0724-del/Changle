@@ -4586,8 +4586,11 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex: 1 1 auto;
   margin: 0;
 }
-.look-bar .btn {
+.look-bar-links {
+  display: flex;
   flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
 }
 .demo-note {
   margin: 0 0 var(--space-3);
