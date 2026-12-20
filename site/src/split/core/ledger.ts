@@ -7,7 +7,7 @@
  */
 import { itemPortions, soundItems } from "./items";
 import { isAmount, isRate } from "./money";
-import { settle } from "./settle";
+import { settle, settleThrough } from "./settle";
 import { isShares, oddUnits, portions, weightsOf } from "./split";
 import type { Expense, Ledger, Transfer } from "./types";
 
@@ -167,7 +167,9 @@ export type Settlement = {
  */
 export function settlement(l: Ledger): Settlement {
   const ids = rosterOf(l);
-  const plan = (nets: number[]): Step[] => settle(nets).map((m) => ({ from: ids[m.from], to: ids[m.to], amount: m.amount }));
+  // (都转给一个人: through the person the ledger says, while they are on its roster)
+  const hub = l.hub === undefined ? -1 : ids.indexOf(l.hub);
+  const plan = (nets: number[]): Step[] => (hub >= 0 ? settleThrough(nets, hub) : settle(nets)).map((m) => ({ from: ids[m.from], to: ids[m.to], amount: m.amount }));
   const made = transfersOf(l).sort((a, b) => a.at - b.at);
   const steps = plan(netsOf(l, false));
   let fits = true;

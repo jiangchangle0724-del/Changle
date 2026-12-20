@@ -80,19 +80,32 @@ export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: n
     walk(farthest(farthest(id)[0])[0]);
     blocks.push({ froms: order.filter((n) => paying.has(n)), tos: order.filter((n) => !paying.has(n)) });
   }
-  const rows = blocks.reduce((a, b) => a + Math.max(b.froms.length, b.tos.length), 0);
+  // 都转给一个人 (2026-12-20): someone who is paid and pays on (the one everyone settles with)
+  // stands in the middle, those who pay them on the left, those they pay on the right
+  // (only when every transfer is theirs: anything else keeps to the trees above)
+  const hub = steps.find((s) => paying.has(s.to))?.to;
+  const via = hub !== undefined && steps.every((s) => s.from === hub || s.to === hub) ? hub : undefined;
+  const rows = via
+    ? Math.max(steps.filter((s) => s.to === via).length, steps.filter((s) => s.from === via).length)
+    : blocks.reduce((a, b) => a + Math.max(b.froms.length, b.tos.length), 0);
   // (room under the lowest face for its name)
   const height = 2 * pad + (rows - 1) * row + 2 * r + 14;
   const nodes: GraphNode[] = [];
   let first = 0;
-  for (const b of blocks) {
-    const tall = Math.max(b.froms.length, b.tos.length);
-    // (the shorter side in the middle of the taller: two who pay one fan in to halfway between them)
-    const put = (ids: string[], side: "from" | "to", x: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: pad + r + (first + (tall - ids.length) / 2 + i) * row }));
-    put(b.froms, "from", pad + r);
-    put(b.tos, "to", width - pad - r);
-    first += tall;
-  }
+  const put = (ids: string[], side: "from" | "to", x: number, tall: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: pad + r + (first + (tall - ids.length) / 2 + i) * row }));
+  if (via) {
+    put(steps.filter((s) => s.to === via).map((s) => s.from), "from", pad + r, rows);
+    put([via], "to", width / 2, rows);
+    put(steps.filter((s) => s.from === via).map((s) => s.to), "to", width - pad - r, rows);
+  } else
+    for (const b of blocks) {
+      const tall = Math.max(b.froms.length, b.tos.length);
+      // (the shorter side in the middle of the taller: two who pay one fan in to halfway between them)
+      put(b.froms, "from", pad + r, tall);
+      put(b.tos, "to", width - pad - r, tall);
+      first += tall;
+    }
+  // (the one in the middle is found by either side: they are paid, and they pay)
   const node = (id: string, side: "from" | "to") => nodes.find((n) => n.id === id && n.side === side) ?? nodes.find((n) => n.id === id)!;
   const edges: GraphEdge[] = steps.map((s, i) => {
     const a = node(s.from, "from");

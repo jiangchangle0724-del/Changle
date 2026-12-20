@@ -175,6 +175,12 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         lines.push(line(say(lang, "historyTitle", { name: c.name })));
         break;
       }
+      case "hub": {
+        // (都转给一个人: through whom, or back to the fewest transfers)
+        const name = c.member === null ? "" : c.member === me ? say(lang, "youInList") : nameOf(c.member) || say(lang, "someone");
+        lines.push(line(c.member === null ? say(lang, "historyHubOff") : say(lang, "historyHub", { who: name })));
+        break;
+      }
       case "claim": {
         const e = entries.get(c.entry);
         const items = e?.kind === "expense" ? e.items : undefined;
