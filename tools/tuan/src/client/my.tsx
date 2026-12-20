@@ -10,11 +10,12 @@
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
+import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
 import { address, navigate, partsOf } from "./nav";
-import { getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session } from "./api";
-import { forget } from "./kept";
+import { getMy, getMyOffer, getMyDoc, myShopHere, prepareMerchant, restoreSession, session } from "./api";
+import { clearPacking, forget } from "./kept";
 import { t } from "./i18n";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
@@ -39,6 +40,9 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
     }
     case "orders": {
       const { MyOfferView } = await import("./ui/MyOffer");
+      // MyOffer now owns these listeners for the rest of this document.
+      removeEventListener("click", shopChanged);
+      removeEventListener("storage", packingChanged);
       return <MyOfferView offerId={id} />;
     }
     case "edit":
@@ -155,6 +159,21 @@ function MyApp() {
   useLayoutEffect(() => navigate(show), []);
   return <MyPage key={path} path={path} />;
 }
+
+// Until the orders module loads, a direct visit to the home still needs to
+// discard another shop's packing ticks. Same-tab writes don't fire storage.
+function shopChanged(event: MouseEvent) {
+  if (location.pathname !== BASE + "/my" || !(event.target instanceof Element)) return;
+  if (!event.target.closest(".shop-tabs button, .toast button")) return;
+  const shop = myShopHere();
+  if (shop) clearPacking(shop);
+}
+function packingChanged(event: StorageEvent) {
+  if (event.key === "changle.session" || event.key === null) clearPacking();
+  if (event.key === "tuan.myshop" && event.newValue) clearPacking(event.newValue);
+}
+addEventListener("click", shopChanged);
+addEventListener("storage", packingChanged);
 
 // A restored history entry can have missed the storage event while frozen.
 const root = document.getElementById("app")!;

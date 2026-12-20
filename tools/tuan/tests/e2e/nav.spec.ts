@@ -406,3 +406,24 @@ test.describe("T66 #14 one-shot merchant links", () => {
     await expect(page).toHaveURL(path);
   });
 });
+
+test.describe("T66 #14 merchant home without the orders module", () => {
+  test("a cold home clears the previous shop's packing ticks when switching shops", async ({ browser, request }) => {
+    const first = await shopOnly(request);
+    const second = await shopOnly(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    await page.goto("/tuan/my?shop=" + first.slug);
+    await expect(page.getByRole("button", { name: first.name })).toHaveAttribute("aria-pressed", "true");
+    await page.evaluate(shop => {
+      localStorage.setItem("tuan.packed", JSON.stringify({
+        shop, signIn: sessionStorage.getItem("tuan.sign-in"),
+        offers: { pears: { expires: Date.now() + 60000, ticks: { PEAR23: 1 } } },
+      }));
+    }, first.slug);
+    const saved = () => page.evaluate(() => localStorage.getItem("tuan.packed"));
+    await page.getByRole("button", { name: first.name }).click();
+    expect(await saved()).toContain("PEAR23");
+    await page.getByRole("button", { name: second.name }).click();
+    expect(await saved()).toBeNull();
+  });
+});
