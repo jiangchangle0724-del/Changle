@@ -1621,6 +1621,91 @@ html[data-split-turn="down"]::view-transition-new(root) {
   font-size: var(--text-sm);
   line-height: var(--leading);
 }
+/* 都转给一个人 (2026-12-20): the choice under the heading, then who everyone pays and 换人 */
+.split-hub {
+  display: grid;
+  gap: var(--space-2);
+}
+.split-hub-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading);
+}
+.split-hub-change {
+  flex: none;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--type-tool);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.split-hub-change:active {
+  background: var(--color-raised);
+}
+.split-hub-people {
+  display: grid;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.split-hub-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: calc(var(--tap) + var(--space-1));
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--r-field);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.split-hub-person:active,
+.split-hub-person.is-on {
+  background: var(--color-raised);
+}
+.split-hub-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.split-hub-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.split-hub-stands {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.split-hub-stands.is-personGets {
+  color: var(--color-success);
+}
+.split-hub-stands.is-personOwes {
+  color: var(--gel-coral);
+}
+.split-hub-check {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--type-tool);
+}
 .split-subhead {
   margin: var(--space-6) 0 var(--space-1);
   color: var(--color-text-2);
@@ -4042,9 +4127,11 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding-top: var(--space-4);
 }
-.split-plan.is-list-first .split-graph {
-  order: 1;
+/* (the heading in the plan, under the picture and the choice: the gap above is the plan's) */
+.split-plan > .split-plan-head {
+  padding: var(--space-2) 0 0;
 }
 .split-graph {
   display: block;

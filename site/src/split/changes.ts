@@ -41,7 +41,7 @@
  */
 import { isCategory } from "./categories";
 import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, type Expense, type Item, type Ledger, type Member, type Split, type Transfer } from "./core";
-import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setPay, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
+import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setPay, settleThroughMember, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
 export const MAX_ENTRIES = 2000;
@@ -83,7 +83,9 @@ export type Change =
   /** the ledger renamed */
   | { do: "title"; name: string }
   /** 一起认领: someone had this much of a line of an expense's receipt (0: none of it) */
-  | { do: "claim"; entry: string; item: string; member: string; portion: number };
+  | { do: "claim"; entry: string; item: string; member: string; portion: number }
+  /** 都转给一个人: everyone settles up through this member; null, the fewest transfers again */
+  | { do: "hub"; member: string | null };
 
 /**
  * A change as it travels: with an id of its own, so it counts once, and when the phone made it.
@@ -171,6 +173,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       return tidy(c.name, LEDGER_NAME_MAX) !== l.name ? moved(renameLedger(l, c.name)) : null;
     case "claim":
       return moved(claimLine(l, c.entry, c.item, c.member, c.portion));
+    case "hub":
+      return moved(settleThroughMember(l, c.member));
   }
 }
 
@@ -425,6 +429,8 @@ function asChange(x: Record<string, unknown>): Change | null {
       return isText(x.name) ? { do: "title", name: x.name } : null;
     case "claim":
       return isId(x.entry) && isItemId(x.item) && isId(x.member) && isTime(x.portion) ? { do: "claim", entry: x.entry, item: x.item, member: x.member, portion: x.portion } : null;
+    case "hub":
+      return x.member === null || isId(x.member) ? { do: "hub", member: x.member } : null;
     default:
       return null;
   }

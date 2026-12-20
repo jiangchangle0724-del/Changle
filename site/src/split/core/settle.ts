@@ -30,6 +30,21 @@ export function settle(nets: number[]): Move[] {
   return moves.sort((a, b) => a.from - b.from || a.to - b.to);
 }
 
+/**
+ * 都转给一个人 (Steve, 2026-12-20): everyone squares up with one person, `hub` (their place on the
+ * roster). Whoever owes pays them, and they pay whoever is owed, so each person deals with one other
+ * only, by as many transfers as there are people not at zero besides them. Ordered as settle()'s.
+ */
+export function settleThrough(nets: number[], hub: number): Move[] {
+  if (nets.reduce((a, v) => a + v, 0) !== 0) throw new Error("split: nets must add up to zero");
+  if (!Number.isInteger(hub) || hub < 0 || hub >= nets.length) throw new Error("split: no such person to settle through");
+  const moves: Move[] = [];
+  nets.forEach((v, i) => {
+    if (i !== hub && v !== 0) moves.push(v < 0 ? { from: i, to: hub, amount: -v } : { from: hub, to: i, amount: v });
+  });
+  return moves.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
 /** The roster split into groups that each add up to zero (people at zero are in none). */
 function groupsOf(nets: number[]): number[][] {
   const groups: number[][] = [];

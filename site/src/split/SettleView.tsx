@@ -33,6 +33,7 @@ import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { remindNet } from "./net";
 import { contactOf, isEmail, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref, type Contact } from "./remind";
 import { makeViewLink } from "./ViewLink";
+import { HubChoice } from "./Hub";
 import { localDay } from "./format";
 import { isStale, type Made } from "./picture";
 import { record } from "./syncing";
@@ -224,7 +225,7 @@ export function SettleView({
           <p className="split-stale-body">{say(lang, "pictureStaleBody", { when: whenText(made.at, Date.now(), lang) })}</p>
         </div>
       )}
-      {square ? (
+      {square && (
         <div className={`split-square${stamping ? " is-stamping" : ""}`}>
           <p className="split-seal" aria-hidden="true">
             <span lang="zh-CN">{W.name.zh}</span>
@@ -233,14 +234,18 @@ export function SettleView({
           <h2>{say(lang, "allSquare")}</h2>
           <p>{say(lang, "allSquareBody")}</p>
         </div>
-      ) : (
-        <header className="split-plan-head">
-          <h2>{shown.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: shown.steps.length })}</h2>
-          <p>{left < shown.steps.length ? say(lang, "remaining", { n: left }) : say(lang, "fewest")}</p>
-        </header>
       )}
+      {/* The picture at the very top of 结清 (Steve, 2026-12-20), then how to settle (都转给一个人, or the
+          fewest transfers: anyone in the ledger picks, for everyone), then the list it says */}
       <div className="split-plan" ref={area}>
         {!square && <SettleGraph graph={graph} ledger={ledger} plan={picture} me={me} lang={lang} />}
+        {!square && <HubChoice ledger={ledger} me={me} lang={lang} plan={plan} mayChange={mayChange} />}
+        {!square && (
+          <header className="split-plan-head">
+            <h2>{shown.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: shown.steps.length })}</h2>
+            <p>{left < shown.steps.length ? say(lang, "remaining", { n: left }) : say(lang, ledger.members.some((m) => m.id === ledger.hub) ? "followList" : "fewest")}</p>
+          </header>
+        )}
         {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
       </div>
       {shown.others.length > 0 && (
@@ -737,8 +742,8 @@ function withTicks(plan: Settlement, ticks: TickSlot[]): Settlement {
   return { ...plan, steps, others: plan.others.filter((t) => !slots.has(t.id)) };
 }
 
-/** Decide at the top of the page, even when returning to a scrolled tab. Keep the order through
- * payment and undo. The viewBox comes from graphOf, and the dock includes the phone's safe area. */
+/** The picture's footprint, from graphOf's viewBox, and its names a size up where it is drawn
+ * narrower than it was made. */
 function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<SVGSVGElement | null>, picture: Settlement, square: boolean) {
   const hasGraph = !square && picture.steps.length >= 2 && picture.steps.length <= GRAPH.most;
   useLayoutEffect(() => {
@@ -749,16 +754,8 @@ function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<
     // while the new curves fit themselves inside it, including when scrollY is already zero.
     const { width: units, height } = svg.viewBox.baseVal;
     svg.style.aspectRatio = `${units} / ${height}`;
-    const fit = () => {
-      const row = box.querySelector("li");
-      if (!row) return;
-      const dock = box.closest(".split-page")?.querySelector(".split-dock");
-      const bottom = dock?.getBoundingClientRect().top ?? window.innerHeight;
-      const width = svg.getBoundingClientRect().width;
-      const first = box.getBoundingClientRect().top + window.scrollY + width * height / units + parseFloat(getComputedStyle(box).rowGap) + row.getBoundingClientRect().height;
-      box.classList.toggle("is-list-first", first > bottom);
-      box.classList.toggle("is-narrow", width < GRAPH.width);
-    };
+    // (the picture stays first, even where the list then starts under the dock: Steve, 2026-12-20)
+    const fit = () => box.classList.toggle("is-narrow", svg.getBoundingClientRect().width < GRAPH.width);
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);

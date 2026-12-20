@@ -27,6 +27,7 @@ import {
   problem,
   settle,
   settlement,
+  settleThrough,
   soundTransfer,
   spent,
   toMinor,
@@ -334,6 +335,48 @@ eq(settle([1, 2, 3, -6, 5, 5, -10, 7, -3, -4]).length, 7, "ten people in three g
     if (settles(nets, moves) && moves.length === fewestByTrying(nets)) agree++;
   }
   eq(agree, total, "4,000 groups of 2 to 8: always the same count as trying every way");
+}
+{
+  // 都转给一个人 (Steve, 2026-12-20): everyone who owes pays one person, who pays everyone who is owed
+  const nets = [10850, 4250, 400, -7750, -7750];
+  const through = settleThrough(nets, 1);
+  eq(through, [{ from: 1, to: 0, amount: 10850 }, { from: 1, to: 2, amount: 400 }, { from: 3, to: 1, amount: 7750 }, { from: 4, to: 1, amount: 7750 }], "through 你: Jason and 小李 pay 你, 你 pays 小王 and 阿美");
+  ok(settles(nets, through) && through.every((m) => m.from === 1 || m.to === 1), "and everyone ends at zero, every transfer 你's");
+  eq(settleThrough([0, 500, -500], 0), [{ from: 0, to: 1, amount: 500 }, { from: 2, to: 0, amount: 500 }], "through someone already square: they take it in and pass it on");
+  eq(settleThrough([500, 0, -500], 0), [{ from: 2, to: 0, amount: 500 }], "the one owed collects: one transfer, nobody passes anything on");
+  eq(settleThrough([0, 0, 0], 2), [], "everyone square: nothing to do");
+  const r = rng(1220);
+  let fine = 0;
+  for (let i = 0; i < 3000; i++) {
+    const n = 2 + Math.floor(r() * 20);
+    const v = Array.from({ length: n - 1 }, () => Math.floor(r() * 20001) - 10000);
+    v.push(-sum(v));
+    const hub = Math.floor(r() * n);
+    const moves = settleThrough(v, hub);
+    if (settles(v, moves) && moves.length === v.filter((x, j) => j !== hub && x !== 0).length && moves.every((m) => (m.from === hub) !== (m.to === hub))) fine++;
+  }
+  eq(fine, 3000, "3,000 groups of 2 to 21, through anyone: always settled, one transfer for each of the others who isn't square, every one through them");
+  const refused = [() => settleThrough([100, -99], 0), () => settleThrough([100, -100], 2), () => settleThrough([100, -100], -1), () => settleThrough([100, -100], 0.5)].filter((go) => {
+    try {
+      go();
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  eq(refused.length, 4, "nets that don't add up, and someone who isn't there, are refused out loud");
+  // the ledger: the plan goes through them, is ticked off the same way, and follows what is still owed
+  const trip: Ledger = { id: "h", name: "惠斯勒周末", currency: "CAD", members: people, entries: [], hub: "p1" };
+  spend(trip, "p0", 18600, "晚饭");
+  spend(trip, "p1", 12000, "油费");
+  spend(trip, "p2", 8150, "早餐");
+  eq(said(trip), ["你 给 小王 108.50", "你 给 阿美 4.00", "Jason 给 你 77.50", "小李 给 你 77.50"], "都转给你: four transfers, each person makes one");
+  pay(trip, settlement(trip).steps[2]);
+  eq(said(trip), ["你 给 小王 108.50", "你 给 阿美 4.00", "Jason 给 你 77.50（已转）", "小李 给 你 77.50"], "Jason paid 你: his is ticked, nobody else's moves");
+  pay(trip, { from: "p4", to: "p0", amount: 7750 });
+  const after = settlement(trip);
+  eq([said(trip), after.others.length], [["你 给 小王 31.00", "你 给 阿美 4.00"], 2], "小李 paid 小王 instead: what is still owed, still through 你, both payments listed");
+  eq(said({ ...trip, entries: trip.entries.slice(0, 3), hub: "zz" }), ["Jason 给 小王 77.50", "小李 给 小王 31.00", "小李 给 你 42.50", "小李 给 阿美 4.00"], "someone not in the ledger: the fewest transfers, as before");
 }
 
 // ---------- 7. ten thousand made-up ledgers ----------
