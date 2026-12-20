@@ -25,7 +25,7 @@ import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewPanel } from "./Reviews";
-import { Copyable, Ghosts, IconCheck, IconClock, IconCopy, IconShare, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { Copyable, Ghosts, IconCheck, IconClock, IconCopy, IconShare, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -374,6 +374,9 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
     </div>
   );
   const totalLabel = t(waits ? "totalEstimate" : order.lines.some(line => weighed(line.unit)) ? "finalAmount" : "total");
+  // (税, T73: the shop's GST and PST numbers, where it charged either and gave its number)
+  const tax = shop.pays?.tax;
+  const taxNumbers = [order.gst && tax?.gstNo ? `GST ${tax.gstNo}` : "", order.pst && tax?.pstNo ? `PST ${tax.pstNo}` : ""].filter(Boolean).join(" · ");
   return (
     <div class="page page-grouped">
       <TopBar />
@@ -547,6 +550,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             </div>
           )}
           <DealLines deals={order.deals} />
+          {/* 税和小费 (T73): with the shop's numbers, where it gave them */}
+          <TaxLines gst={order.gst} pst={order.pst} tip={order.tip} rates={order.rates} />
           {/* 退款入账: what the shop gave back for a problem with it */}
           {order.refunded > 0 && (
             <div class="sums-saved">
@@ -556,6 +561,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           )}
         </dl>
         <p class="hint">{t("orderedAt", { when: whenText(order.createdAt) })}</p>
+        {taxNumbers && <p class="hint">{taxNumbers}</p>}
       </ReceiptPanel>
 
       {offer.state === "open" && (gone || !page.mayChange) && (

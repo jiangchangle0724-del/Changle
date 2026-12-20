@@ -9,7 +9,8 @@ import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, 
 import { BASE } from "../../base";
 import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI } from "../../engine/money";
-import { multiCents, multiKey, multiNeed } from "../../engine/multi";
+import { centsOf, multiCents, multiKey, multiNeed } from "../../engine/multi";
+import { ratesOf, taxesOf, tipOf, TIP_CHOICES, TIP_MAX } from "../../engine/tax";
 import { caseFill } from "../../engine/cases";
 import { quoteOf, type Quote, deliveryFee, LINES_MAX, ORDERS_PER_PHONE, priceCart } from "../../engine/order";
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
@@ -34,7 +35,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -1218,6 +1219,35 @@ const codeOf = (deals: readonly Applied[]): CodeCheck | null => {
   return had ? { code: had.code, off: had.off, percent: had.percent, min: had.min } : null;
 };
 
+/** 小费 (T73): none, a share of the goods after what comes off, or an amount of one's own; all of it goes to the shop. */
+function TipPick({ base, pick, own, onPick, onOwn }: { base: number; pick: number | "own"; own: string; onPick: (pick: number | "own") => void; onOwn: (typed: string) => void }) {
+  const choices: (number | "own")[] = [0, ...TIP_CHOICES, "own"];
+  return (
+    <fieldset class="tip-pick">
+      <legend class="field-label">{t("tipTitle")}</legend>
+      <div class="seg">
+        {choices.map((choice) => (
+          <button type="button" key={String(choice)} class="seg-btn tip-btn" aria-pressed={pick === choice} onClick={() => onPick(choice)}>
+            {choice === 0 ? t("tipNone") : choice === "own" ? t("tipOwn") : <>{choice}%<small>{money(tipOf(base, choice))}</small></>}
+          </button>
+        ))}
+      </div>
+      {pick === "own" && (
+        <label class="field">
+          <span class="field-label">{t("tipAmount")}</span>
+          <input type="text" name="tip" inputMode="decimal" autocomplete="off" placeholder="0.00" value={own} onInput={(event) => onOwn(event.currentTarget.value)} />
+        </label>
+      )}
+      <p class="hint">{t("tipHint")}</p>
+    </fieldset>
+  );
+}
+/** 小费: dollars as typed, in cents, no more than the goods; nothing for what isn't an amount. */
+function ownTip(typed: string, base: number): number {
+  const dollars = Number(typed.trim().replace(/^\$/, ""));
+  return Number.isFinite(dollars) && dollars > 0 ? Math.min(Math.round(dollars * 100), base, TIP_MAX) : 0;
+}
+
 /** What a buyer fills in at checkout. */
 /** How the goods come, as the buyer chooses: picked up, delivered to an area, or by post (sent as a delivery). */
 type Way = How | "post";
@@ -1236,6 +1266,9 @@ interface Typed {
   codeSet: boolean;
   /** 预约时间: the start of the time picked, or null */
   slot: number | null;
+  /** 小费 (T73): a share of the goods in percent, "own" for an amount typed in (`tipOwn`, dollars), 0 for none; absent in what older pages kept */
+  tip?: number | "own";
+  tipOwn?: string;
 }
 
 /**
@@ -1328,6 +1361,7 @@ function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
               ))}
               <DealLines deals={q.deals} />
               {q.rule && <div><dt>{t(q.rule.kind === "post" ? "postFee" : "fee")}</dt><dd>{money(q.fee)}</dd></div>}
+              <TaxLines gst={q.gst} pst={q.pst} tip={q.tip} />
               <div class="sums-total">
                 <dt>{t(estimate ? "totalEstimate" : "total")}</dt>
                 <dd>{money(q.total)}</dd>
@@ -1429,6 +1463,9 @@ function Checkout({
         code: was ? codeOf(was.deals) : null,
         codeSet: false,
         slot: was?.slot?.at ?? null,
+        // (an order being changed keeps its tip, as an amount)
+        tip: was?.tip ? "own" : 0,
+        tipOwn: was?.tip ? (was.tip / 100).toFixed(2) : "",
       },
   );
   const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
@@ -1541,9 +1578,16 @@ function Checkout({
   const discounts = basket.discounts(code ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
   const selected = page.slots?.flatMap((day) => day.slots).find((slot) => slot.at === form.slot);
   const slot = keeping ? kept : booking && selected ? { at: selected.at, end: selected.end } : null;
+  // 税和小费 (T73): as the server will reckon them, on the goods after what comes off
+  const shopTax = page.shop.pays?.tax;
+  const off = centsOf(discounts);
+  const taxes = taxesOf(lines.map(({ item, qty }) => ({ amount: lineAmount(item.price, qty), taxed: item.taxed ?? 0 })), off, fee, ratesOf(shopTax));
+  const tipBase = Math.max(0, goods - off);
+  const tipPick = shopTax?.tips ? form.tip ?? 0 : 0;
+  const tip = tipPick === "own" ? ownTip(form.tipOwn ?? "", tipBase) : tipOf(tipBase, tipPick);
   const quote = review?.after ?? quoteOf({
-    lines: lines.map(({ item, qty }) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: item.price, qty })),
-    deals: discounts, goods, fee, point, rule, slot,
+    lines: lines.map(({ item, qty }) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: item.price, qty, ...(item.meal?.length ? { meal: item.meal } : {}), ...(item.taxed ? { taxed: item.taxed } : {}) })),
+    deals: discounts, goods, fee, point, rule, slot, gst: taxes.gst, pst: taxes.pst, tip,
   });
   const { total } = quote;
   // what the goods' prices before come to over their prices (an estimate for what's weighed)
@@ -1575,6 +1619,7 @@ function Checkout({
       lines: quote.lines.map(({ itemId, qty, price }) => ({ itemId, qty, price, multi: multiKey(page.items.find((item) => item.id === itemId)?.multi ?? null) })),
       code: code?.code ?? "",
       ...(quote.slot ? { slot: quote.slot.at } : {}),
+      ...(quote.tip ? { tip: quote.tip } : {}),
       ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
       ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}),
       ...(from ? { from } : {}),
@@ -1808,6 +1853,7 @@ function Checkout({
         {/* a code, where the group buy has codes (or the order being changed has one) */}
         {(page.codes || code) && <CodeField offerId={page.offer.id} phone={was ? "" : phone} goods={left} applied={code} auto={auto !== null} problem={problems.code ?? null} onApplied={(check) => set({ code: check, codeSet: true })} />}
         <SpendNudge deals={page.deals} goods={left} />
+        {shopTax?.tips && <TipPick base={tipBase} pick={tipPick} own={form.tipOwn ?? ""} onPick={(pick) => set({ tip: pick })} onOwn={(typed) => set({ tip: "own", tipOwn: typed })} />}
         <dl class="sums">
           <div>
             <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
@@ -1827,6 +1873,7 @@ function Checkout({
               <dd>{fee ? money(fee) : t("free")}</dd>
             </div>
           )}
+          <TaxLines gst={quote.gst} pst={quote.pst} tip={quote.tip} rates={ratesOf(shopTax)} />
           <div class="sums-total">
             <dt>{t(estimate ? "totalEstimate" : "total")}</dt>
             <dd>{money(total)}</dd>

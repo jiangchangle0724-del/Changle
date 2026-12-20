@@ -1,6 +1,7 @@
 // The merchant's sheets, counted from the orders themselves: what to get ready (every item, added
 // up) and what goes where (the same, one pickup point or delivery area at a time). Orders that were
 // cancelled count for nothing.
+import { taxesOf, type Taxes } from "./tax";
 import { caseFill, type CaseFill } from "./cases";
 import { mealTotals, type MealLine, type MealTotal } from "./meal";
 import { lineAmount } from "./money";
@@ -62,24 +63,33 @@ export interface Summary {
   meals: MealTotal[];
 }
 
-type OrderAmount = Pick<Order, "goods" | "fee" | "final" | "off"> & { lines?: readonly OrderLine[] };
+type OrderAmount = Pick<Order, "goods" | "fee" | "final" | "off"> & Partial<Pick<Order, "gst" | "pst" | "tip">> & { lines?: readonly OrderLine[] };
 
-/** Keep goods as ordered and final unset until every weight is known. */
+/** Keep goods as ordered and final unset until every weight is known. Then its taxes and its tip (T73), as kept with it. */
 export function grossOf(order: OrderAmount): number {
-  if (order.final !== null) return Math.max(0, order.final - order.off);
+  const extra = (order.gst ?? 0) + (order.pst ?? 0) + (order.tip ?? 0);
+  if (order.final !== null) return Math.max(0, order.final - order.off) + extra;
   const estimate = order.lines?.reduce((sum, line) => sum + lineAmount(line.price, line.actual ?? line.qty), 0) ?? order.goods;
-  return Math.max(0, estimate + order.fee - order.off);
+  return Math.max(0, estimate + order.fee - order.off) + extra;
+}
+
+/** 税 (T73): an order's GST and PST on its lines as they stand (weighed or as ordered), at the rates it was charged. */
+export function taxesNow(order: Pick<Order, "off" | "fee" | "rates" | "lines">): Taxes {
+  if (!order.rates) return { gst: 0, pst: 0 };
+  return taxesOf(order.lines.map((line) => ({ amount: lineAmount(line.price, line.actual ?? line.qty), taxed: line.taxed ?? 0 })), order.off, order.fee, order.rates);
 }
 
 /** What an order comes to: that, less what its shop gave back for a problem with it (退款入账, src/engine/issue.ts). */
 export const dueOf = (order: OrderAmount & { refunded?: number }): number => Math.max(0, grossOf(order) - (order.refunded ?? 0));
 
 /** Compare the original checkout estimate with the current scale entries, even on a re-weigh. */
-export function weighPreview(order: Pick<Order, "goods" | "fee" | "off" | "refunded" | "lines">, weights: readonly Pick<OrderLine, "itemId" | "actual">[]) {
-  const checkout = dueOf({ goods: order.goods, fee: order.fee, off: order.off, final: null });
+export function weighPreview(order: Pick<Order, "goods" | "fee" | "off" | "refunded" | "lines" | "gst" | "pst" | "tip" | "rates">, weights: readonly Pick<OrderLine, "itemId" | "actual">[]) {
+  const asOrdered = order.lines.map((line) => ({ ...line, actual: null }));
+  const checkout = dueOf({ goods: order.goods, fee: order.fee, off: order.off, final: null, tip: order.tip, ...taxesNow({ ...order, lines: asOrdered }) });
   const readings = new Map(weights.map(({ itemId, actual }) => [itemId, actual]));
   const lines = order.lines.map(line => readings.has(line.itemId) ? { ...line, actual: readings.get(line.itemId) ?? null } : line);
-  const due = dueOf({ ...order, lines, final: null });
+  // (税: on what the scale says, T73)
+  const due = dueOf({ ...order, lines, final: null, ...(order.rates ? taxesNow({ ...order, lines }) : {}) });
   return { checkout, due, delta: due - checkout, estimate: lines.some(line => weighed(line.unit) && line.actual === null) };
 }
 

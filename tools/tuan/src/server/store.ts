@@ -1,6 +1,6 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
-import { dueOf } from "../engine/summary";
+import { dueOf, taxesNow } from "../engine/summary";
 import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
 import { sha256 } from "./gate";
 import { BASE } from "../base";
@@ -115,6 +115,7 @@ const saleOf = (r: Row): Sale | null => (r.sale_price === null || r.sale_price =
 const itemOf = (r: Row): Item & { pack?: string } => ({
   ...(r.pack ? { pack: text(r.pack) } : {}),
   ...(r.meal ? { meal: mealOf(r.meal) } : {}),
+  ...(r.taxed !== null && r.taxed !== undefined ? { taxed: num(r.taxed) } : {}),
   id: text(r.id),
   section: text(r.section),
   name: text(r.name),
@@ -149,7 +150,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
         `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
-    db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
+    db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal, taxed FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
     db.prepare(POINTS_SQL).bind(offerId),
     db.prepare(RULES_SQL).bind(offerId),
   ]);
@@ -255,10 +256,10 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 // The last unpaid step distinguishes a scale correction from an intentional unmark.
 // Both are recorded in the same transaction as the mark itself.
 const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
-const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
-const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual, meal";
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
+const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual, meal, taxed";
 
-const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual), ...(r.meal ? { meal: mealOf(r.meal) } : {}) });
+const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual), ...(r.meal ? { meal: mealOf(r.meal) } : {}), ...(num(r.taxed ?? 0) ? { taxed: num(r.taxed) } : {}) });
 const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   code: text(r.code),
   offerId: text(r.offer_id),
@@ -299,6 +300,10 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   receivedAt: numOrNull(r.received_at),
   post: num(r.is_post) === 1,
   ...(num(r.sample ?? 0) === 1 ? { sample: true } : {}),
+  // (税和小费, T73: only where there are any)
+  ...(num(r.gst ?? 0) || num(r.pst ?? 0) || num(r.tip ?? 0) || num(r.gst_rate ?? 0) || num(r.pst_rate ?? 0)
+    ? { gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), rates: { gst: num(r.gst_rate), pst: num(r.pst_rate) } }
+    : {}),
   hereNote: text(r.here_note ?? ""),
 });
 
@@ -481,7 +486,7 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
   const { results } = await db
     .prepare(
       `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, o.rev, o.final,
-              CASE WHEN o.paid_at IS NULL THEN ${recheck("o.code")} END AS recheck, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS due, o.created_at
+              CASE WHEN o.paid_at IS NULL THEN ${recheck("o.code")} END AS recheck, MAX(0, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off) + o.gst + o.pst + o.tip - o.refunded) AS due, o.created_at
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
     )
     .bind(shopId, since, limit)
@@ -898,7 +903,7 @@ function pricingInputs(book: OfferBook, taken: Taken) {
     offer: [offer.kind, offer.closesAt, offer.opensAt, JSON.stringify(book.deals), offer.slots ? JSON.stringify(offer.slots) : ""],
     items: book.items.filter((i) => wanted.has(i.id)).map((i) => [
       i.id, i.name, i.variant, i.unit, i.price, i.sale?.price, i.sale?.from, i.sale?.until,
-      i.multi?.n, i.multi?.pct, i.step, i.least, i.perBuyer,
+      i.multi?.n, i.multi?.pct, i.step, i.least, i.perBuyer, i.taxed ?? null,
     ]),
     point: p ? [p.id, p.name, p.address, p.hours] : null,
     rule: r ? [r.id, r.kind, r.label, r.hours, r.min, r.fee, r.freeFrom] : null,
@@ -916,7 +921,7 @@ const stillPriced = (offer: string, inputs: string) => `EXISTS (
       SELECT 1 FROM json_each(${inputs}, '$.items') j
       LEFT JOIN items i ON i.id = json_extract(j.value, '$[0]') AND i.offer_id = f.id
       WHERE json_array(i.id, i.name, i.variant, COALESCE(i.weight_unit, i.unit), i.price, i.sale_price, i.sale_from, i.sale_until,
-        i.multi_n, i.multi_pct, i.step, i.least, i.per_buyer) != j.value)
+        i.multi_n, i.multi_pct, i.step, i.least, i.per_buyer, i.taxed) != j.value)
     AND (json_extract(${inputs}, '$.point') IS NULL OR EXISTS (
       SELECT 1 FROM pickup_points p WHERE p.offer_id = f.id
         AND json_array(p.id, p.name, p.address, p.hours) = json_extract(${inputs}, '$.point')))
@@ -928,7 +933,7 @@ const stillPriced = (offer: string, inputs: string) => `EXISTS (
 /** The lines of an order as one JSON value, for the statements below. */
 const linesJson = (taken: Taken): string => JSON.stringify(taken.lines);
 const INSERT_LINES =
-  "INSERT INTO order_items (order_code, item_id, pos, name, unit, price, qty, meal) SELECT ?1, json_extract(j.value, '$.itemId'), j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.price'), json_extract(j.value, '$.qty'), COALESCE(json_extract(j.value, '$.meal'), '') FROM json_each(?2) AS j";
+  "INSERT INTO order_items (order_code, item_id, pos, name, unit, price, qty, meal, taxed) SELECT ?1, json_extract(j.value, '$.itemId'), j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.price'), json_extract(j.value, '$.qty'), COALESCE(json_extract(j.value, '$.meal'), ''), COALESCE(json_extract(j.value, '$.taxed'), 0) FROM json_each(?2) AS j";
 /** Stock follows the order's lines: `+` takes what they hold off the shelf, `-` puts it back. */
 const moveStock = (sign: "+" | "-") =>
   `UPDATE items SET sold = sold ${sign} (SELECT oi.qty FROM order_items oi WHERE oi.order_code = ?1 AND oi.item_id = items.id) WHERE id IN (SELECT item_id FROM order_items WHERE order_code = ?1)`;
@@ -974,8 +979,8 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
     const done = await db.batch([
       db
         .prepare(
-          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample)
-           SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37 FROM orders WHERE offer_id = ?2
+          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate)
+           SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42 FROM orders WHERE offer_id = ?2
            HAVING (?18 IS NULL OR COALESCE(MAX(seq), 0) < ?18)
              AND ${withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
              AND ${stillPriced("?2", "?36")}
@@ -984,7 +989,7 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
              AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
              AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken), sample ? 1 : 0),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst),
       // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
       // before another order can arrive. Shops with older sales keep their null timestamp.
       db.prepare(
@@ -1028,12 +1033,12 @@ export async function replaceOrder(db: D1Database, order: Order, taken: Taken, l
       db
         .prepare(
           `UPDATE orders SET name = ?3, wechat = ?4, how = ?5, pickup_id = ?6, rule_id = ?7, address = ?8, note = ?9, status = 'new', goods = ?10, fee = ?11, final = ?12, pieces = ?13, off = ?15, deals = ?16, deal_code = ?17, slot_at = ?18, slot_end = ?19, gift_id = ?21, rev = rev + 1, updated_at = ?14,
-             agreement = COALESCE(?28, agreement),
+             agreement = COALESCE(?28, agreement), gst = ?29, pst = ?30, tip = ?31, gst_rate = ?32, pst_rate = ?33,
              rebooked_at = CASE WHEN ?28 IS NULL THEN rebooked_at ELSE ?14 END,
              slot_told = CASE WHEN ?28 IS NULL THEN slot_told END
            WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND ${roomAt("?18", "?20")} AND ${guard(22)}`,
         )
-        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode, slot, taken.slot?.end ?? null, slotCap, giftId, ...args, taken.kept ? null : agreementOf(taken)),
+        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode, slot, taken.slot?.end ?? null, slotCap, giftId, ...args, taken.kept ? null : agreementOf(taken), taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst),
     ]);
     return done[4].meta.changes === 1;
   } catch (e) {
@@ -1062,10 +1067,10 @@ export async function markPayments(db: D1Database, shopId: string, offerId: stri
     ), checked AS MATERIALIZED (
       SELECT w.code, w.payment, o.code IS NOT NULL AS ok FROM wanted w
       LEFT JOIN orders o ON o.code = w.code AND o.status != 'cancelled' AND o.rev = w.rev
-        AND MAX(0, COALESCE(o.final, o.fee + (
+        AND MAX(0, MAX(0, COALESCE(o.final, o.fee + (
           SELECT SUM((l.price * COALESCE(l.actual, l.qty) + 500) / 1000)
           FROM order_items l WHERE l.order_code = o.code
-        )) - o.off - o.refunded) = w.due
+        )) - o.off) + o.gst + o.pst + o.tip - o.refunded) = w.due
         AND (o.paid_at IS NULL) = ?2
         AND ((?3 IS NULL AND o.final IS NOT NULL) OR o.offer_id = ?3)
         AND o.offer_id IN (SELECT id FROM offers WHERE shop_id = ?4)
@@ -1104,7 +1109,9 @@ export async function markHere(db: D1Database, code: string, note: string, now: 
 
 /** What the scale said for some of an order's lines, and what the order comes to now (null while something still waits). False when the order changed in the meantime. */
 export async function weighOrder(db: D1Database, order: Order, weights: { itemId: string; actual: number | null }[], next: Pick<Order, "lines" | "final">, now: number, by: string): Promise<boolean> {
-  const changed = order.paidAt !== null && dueOf(order) !== dueOf({ ...order, ...next });
+  // (税, T73: on what the scale said)
+  const taxes = order.rates ? taxesNow({ ...order, lines: next.lines }) : { gst: 0, pst: 0 };
+  const changed = order.paidAt !== null && dueOf(order) !== dueOf({ ...order, ...next, ...taxes });
   const done = await db.batch([
     db.prepare(`INSERT INTO order_steps (order_code, at, kind, who, name, note)
       SELECT ?1, ?3, 'unpaid', 'shop', ?4, 'weighed' WHERE ?5 AND ${AS_READ}`)
@@ -1115,7 +1122,7 @@ export async function weighOrder(db: D1Database, order: Order, weights: { itemId
          WHERE order_code = ?1 AND item_id IN (SELECT json_extract(j.value, '$.itemId') FROM json_each(?3) AS j) AND ${AS_READ}`,
       )
       .bind(order.code, order.rev, JSON.stringify(weights)),
-    db.prepare("UPDATE orders SET final = ?3, paid_at = CASE WHEN ?5 THEN NULL ELSE paid_at END, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, next.final, now, changed ? 1 : 0),
+    db.prepare("UPDATE orders SET final = ?3, gst = ?6, pst = ?7, paid_at = CASE WHEN ?5 THEN NULL ELSE paid_at END, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, next.final, now, changed ? 1 : 0, taxes.gst, taxes.pst),
   ]);
   return done[2].meta.changes === 1;
 }
@@ -1817,6 +1824,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
       ...(can(rights, "goods") && shop.own_cover ? { cover: text(shop.own_cover) } : {}),
       dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
       firstAt: can(rights, "page") ? numOrNull(shop.first_order_at) : null,
+      // (税和小费, T73: what it charges, for a new group buy's goods)
+      ...(shopFacts(shop).pays?.tax ? { tax: shopFacts(shop).pays!.tax } : {}),
       offers: offers[at].results.map(myOfferOf).filter((offer) => offer.status !== "draft" || can(rights, "goods")),
       pulse: can(rights, "numbers") ? pulses[at] : { days: [], week: { sales: 0, orders: 0 }, todo: pulses[at].todo, best: [], low: [] },
       reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(talk ? said.get(text(shop.id)) : undefined),
@@ -2147,6 +2156,23 @@ export function readMeals(input: Record<string, unknown> | null, items: (NewOffe
   });
 }
 
+/** 税 (T73, src/engine/tax.ts), matched by position as packs are: a save without them keeps each good's by id;
+ * null gives a good back to the shop's own way. Bits: GST 1, PST 2. */
+export function readTaxed(input: Record<string, unknown> | null, items: (NewOffer["items"][number] & { id?: string | null; taxed?: number | null })[],
+  existing: (Item & { taxed?: number | null })[] = []): boolean {
+  const raw = input?.items;
+  if (!Array.isArray(raw)) return false;
+  const previous = new Map(existing.map(item => [item.id, item.taxed ?? null]));
+  return items.every((item, index) => {
+    const sent: unknown = raw[index]?.taxed;
+    const taxed = sent === undefined ? (item.id ? previous.get(item.id) ?? null : null) : sent;
+    if (taxed !== null && (typeof taxed !== "number" || !Number.isInteger(taxed) || taxed < 0 || taxed > 3)) return false;
+    if (taxed === null) delete item.taxed;
+    else item.taxed = taxed;
+    return true;
+  });
+}
+
 /** The original unit CHECK accepts only lb for weights. Order lines keep their real unit. */
 function storedItem<T extends { unit: Unit }>(item: T) {
   const weightUnit = weighed(item.unit) && item.unit !== "lb" ? item.unit : null;
@@ -2167,9 +2193,9 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
         .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, opensForNew(offer.opensAt, now), offer.roster, JSON.stringify(offer.deals), offer.slots ? JSON.stringify(offer.slots) : "", now, key),
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, pack, meal, created_at)
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, pack, meal, taxed, created_at)
            SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'), json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'),
-             json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), COALESCE(json_extract(j.value, '$.pack'), ''), COALESCE(json_extract(j.value, '$.meal'), ''), ?3
+             json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), COALESCE(json_extract(j.value, '$.pack'), ''), COALESCE(json_extract(j.value, '$.meal'), ''), json_extract(j.value, '$.taxed'), ?3
            FROM json_each(?2) AS j`,
         )
         .bind(id, withIds(offer.items.map(storedItem)), now),
@@ -2234,12 +2260,12 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
       // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's. A picture stays as it is: the document has none.)
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, pack, meal, created_at)
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, pack, meal, taxed, created_at)
            SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'),
-             json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), COALESCE(json_extract(j.value, '$.pack'), ''), COALESCE(json_extract(j.value, '$.meal'), ''), ?3
+             json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.weightUnit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), COALESCE(json_extract(j.value, '$.pack'), ''), COALESCE(json_extract(j.value, '$.meal'), ''), json_extract(j.value, '$.taxed'), ?3
            FROM json_each(?2) AS j WHERE true
            ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, variant = excluded.variant, detail = excluded.detail, photo = excluded.photo, more_photos = excluded.more_photos, price = excluded.price, compare_at = excluded.compare_at, sale_price = excluded.sale_price, sale_from = excluded.sale_from, sale_until = excluded.sale_until, multi_n = excluded.multi_n, multi_pct = excluded.multi_pct, unit = excluded.unit, weight_unit = excluded.weight_unit,
-             step = excluded.step, least = excluded.least, stock = excluded.stock, per_buyer = excluded.per_buyer, case_qty = excluded.case_qty, allergens = excluded.allergens, pack = excluded.pack, meal = excluded.meal
+             step = excluded.step, least = excluded.least, stock = excluded.stock, per_buyer = excluded.per_buyer, case_qty = excluded.case_qty, allergens = excluded.allergens, pack = excluded.pack, meal = excluded.meal, taxed = excluded.taxed
            WHERE items.offer_id = ?1`,
         )
         .bind(offerId, withIds(edit.items.map(storedItem)), now),

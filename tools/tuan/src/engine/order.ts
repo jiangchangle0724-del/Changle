@@ -11,6 +11,7 @@ import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
 import { cleanLine, cleanLines } from "./text";
+import { goodTaxes, ratesOf, readTip, taxesOf, type Rates } from "./tax";
 import { fullName, weighed, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
 
 export const NAME_MAX = 30;
@@ -43,6 +44,8 @@ export interface PricedLine {
   qty: number;
   /** 套餐: its lines, kept with the order */
   meal?: MealLine[];
+  /** 税 (T73): the taxes it's charged, GST 1, PST 2 (src/engine/tax.ts); absent: none */
+  taxed?: number;
 }
 
 /** The displayed cart uses current unit prices. Only checkout can add a code and a delivery fee. */
@@ -92,17 +95,30 @@ export interface Taken {
   pieces: number;
   /** 预约时间: the time booked, or none (no plan, or mailed) */
   slot: { at: number; end: number } | null;
+  /** 税和小费 (T73, src/engine/tax.ts): cents of GST and PST on it, the tip, and the rates charged */
+  gst: number;
+  pst: number;
+  tip: number;
+  rates: Rates;
 }
 
-type Breakdown = Pick<Taken, "lines" | "deals" | "goods" | "fee" | "point" | "rule" | "slot">;
+type Breakdown = Pick<Taken, "lines" | "deals" | "goods" | "fee" | "point" | "rule" | "slot"> & Partial<Pick<Taken, "gst" | "pst" | "tip">>;
 export interface Quote extends Breakdown {
   version: 1;
   total: number;
 }
 
-/** Construct from the displayed amounts on the phone, independently from repriced lines on the server. */
-export function quoteOf({ lines, deals, goods, fee, point, rule, slot }: Breakdown): Quote {
-  return { version: 1, lines, deals, goods, fee, point, rule, slot, total: goods + fee - centsOf(deals) };
+/**
+ * Construct from the displayed amounts on the phone, independently from repriced lines on the server.
+ * (税和小费, T73: in it only where there are any, so a shop that charges none quotes as before.)
+ */
+export function quoteOf({ lines, deals, goods, fee, point, rule, slot, gst = 0, pst = 0, tip = 0 }: Breakdown): Quote {
+  return {
+    version: 1, lines, deals, goods, fee, point, rule, slot,
+    ...(gst || pst ? { gst, pst } : {}),
+    ...(tip ? { tip } : {}),
+    total: goods + fee - centsOf(deals) + gst + pst + tip,
+  };
 }
 
 /** Compare JSON by the server's shape. Object key order is immaterial and untrusted nesting is bounded by that shape. */
@@ -282,7 +298,12 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
 
   // listed in the group buy's own order, whatever order the phone sent them in
   // (an option is ordered by its whole name: the merchant's sheets and the buyer's order say which)
-  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: priceAt(item, now), qty: want(item), ...(item.meal?.length ? { meal: item.meal } : {}) }));
+  // (税, T73: each good's taxes, as the merchant ticked them or as the shop's way has it)
+  const tax = book.shop.pays?.tax;
+  const lines: PricedLine[] = ordered.map((item) => {
+    const taxed = goodTaxes(item.taxed, tax, book.shop.kind);
+    return { itemId: item.id, name: fullName(item), unit: item.unit, price: priceAt(item, now), qty: want(item), ...(item.meal?.length ? { meal: item.meal } : {}), ...(taxed ? { taxed } : {}) };
+  });
   const goods = goodsOf(lines);
   const weighedGoods = finalGoods(lines.map((line) => ({ ...line, actual: null })));
 
@@ -311,6 +332,11 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     && (raw.how === "pickup" ? raw.pickupId === previous.pickupId : raw.ruleId === previous.ruleId)
     && (raw.slot === undefined || raw.slot === (previous.slotAt ?? null));
   const taken = { kept, ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  // 小费 (T73): whole cents, at a shop that takes them, no more than the goods after what comes off
+  const tip = readTip(raw.tip, tax, goods - taken.off);
+  if (tip === "bad") return refuse("bad");
+  const rates = ratesOf(tax);
+  const charged = (fee: number) => ({ ...taxesOf(lines.map((line) => ({ amount: lineAmount(line.price, line.qty), taxed: line.taxed ?? 0 })), taken.off, fee, rates), tip, rates });
   const when = (mailed: boolean): { at: number; end: number } | null | Refused => {
     if (kept) return slotOf(previous);
     const plan = book.offer.slots;
@@ -323,7 +349,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     if (!point) return refuse("how");
     const slot = when(false);
     if (slot && "error" in slot) return slot;
-    return { ...taken, point, rule: null, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods, slot };
+    return { ...taken, point, rule: null, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods, slot, ...charged(0) };
   }
   if (raw.how === "delivery") {
     const current = book.rules.find((r) => r.id === raw.ruleId);
@@ -340,7 +366,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     const slot = when(rule.kind === "post");
     if (slot && "error" in slot) return slot;
     const fee = deliveryFee(rule, goods);
-    return { ...taken, rule, point: null, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee, slot };
+    return { ...taken, rule, point: null, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee, slot, ...charged(fee) };
   }
   return refuse("how");
 }

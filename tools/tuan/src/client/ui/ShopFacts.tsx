@@ -4,6 +4,7 @@ import { useState } from "preact/hooks";
 import type { ShopKind } from "../../engine/types";
 import type { ShopCard } from "../../api";
 import { NO_PAY, PAY_WAYS, readPayWays, type PayWays } from "../../engine/pay";
+import { NO_TAX, type ShopTax } from "../../engine/tax";
 import { PERMIT_GROUPS, permitChoices, readPermits, type Permit } from "../../engine/permits";
 import { cleanLine } from "../../engine/text";
 import { t } from "../i18n";
@@ -82,11 +83,50 @@ export function PayFields({ typed, onChange, applying }: Props & { applying?: bo
           </Fragment>
         );
       })}
+      {/* 税和小费 (T73): in the shop's settings, once it's open */}
+      {!applying && <TaxFields tax={pays.tax ?? NO_TAX} onTax={(tax) => set({ tax })} />}
       <label class="field">
         <span class="field-label">{t("shopPayNote")} {applying && <PublicTag />}</span>
         <textarea name="pay" rows={2} maxLength={600} value={typed.pay} onInput={(event) => onChange({ pay: event.currentTarget.value })} />
         <span class="hint">{t("shopPayNoteHint")}</span>
       </label>
+    </div>
+  );
+}
+
+/**
+ * 税和小费 (T73, src/engine/tax.ts): GST and PST, each with its number if the shop wants it on orders, and tips.
+ * Prices stay as they are; the taxes come at checkout. Which goods charge which is set in the group buy's editor.
+ */
+function TaxFields({ tax, onTax }: { tax: ShopTax; onTax: (tax: ShopTax) => void }) {
+  const tick = (name: string, on: boolean, words: string, change: (on: boolean) => void) => (
+    <label class="choice choice-tick">
+      <input type="checkbox" name={name} checked={on} onChange={() => change(!on)} />
+      <span class="tick" aria-hidden="true">
+        <IconCheck size={14} />
+      </span>
+      <span class="choice-what">{words}</span>
+    </label>
+  );
+  return (
+    <div class="field" role="group" aria-label={t("shopTaxTitle")}>
+      <span class="field-label">{t("shopTaxTitle")}</span>
+      {tick("tax-gst", tax.gst, t("shopTaxGst"), (on) => onTax({ ...tax, gst: on }))}
+      {tax.gst && (
+        <label class="field">
+          <span class="field-label">{t("shopTaxGstNo")}</span>
+          <input type="text" name="gst-no" autocomplete="off" maxLength={24} placeholder="123456789RT0001" value={tax.gstNo} onInput={(event) => onTax({ ...tax, gstNo: event.currentTarget.value })} />
+        </label>
+      )}
+      {tick("tax-pst", tax.pst, t("shopTaxPst"), (on) => onTax({ ...tax, pst: on }))}
+      {tax.pst && (
+        <label class="field">
+          <span class="field-label">{t("shopTaxPstNo")}</span>
+          <input type="text" name="pst-no" autocomplete="off" maxLength={24} placeholder="PST-1234-5678" value={tax.pstNo} onInput={(event) => onTax({ ...tax, pstNo: event.currentTarget.value })} />
+        </label>
+      )}
+      {tick("tax-tips", tax.tips, t("shopTaxTips"), (on) => onTax({ ...tax, tips: on }))}
+      <span class="hint">{t("shopTaxHint")}</span>
     </div>
   );
 }

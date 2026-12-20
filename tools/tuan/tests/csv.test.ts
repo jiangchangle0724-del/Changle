@@ -58,7 +58,9 @@ function readCsv(csv: string): string[][] {
   expect(quoted).toBe(false);
   expect(row).toEqual([]);
   expect(value).toBe("");
-  for (const record of rows) expect(record).toHaveLength(25);
+  // (every record as long as its header: 25 columns, 28 with taxes and tips)
+  for (const record of rows) expect(record).toHaveLength(rows[0].length);
+  expect([25, 28]).toContain(rows[0].length);
   expect(csv.endsWith("\r\n")).toBe(true);
   return rows;
 }
@@ -165,6 +167,18 @@ describe("orders CSV", () => {
     const rows = readCsv(ordersCsv(book, [back, order(book, 2)], words)).slice(1);
     // (goods 76.00 + 13.50, less 5.00 off, less 13.50 given back; on the order's first line only)
     expect(rows.map((row) => row.slice(17, 21))).toEqual([["5.00", "13.50", "71.00", "是"], ["", "", "", ""], ["", "", "38.00", ""]]);
+  });
+
+  it("税和小费 (T73): GST, PST and tip columns before what's to collect, only when an order has any", () => {
+    const book = sampleBook(NOW);
+    const withTaxes = { ...words, taxes: ["GST", "PST", "Tip"] };
+    const taxed = order(book, 1, [line(book, "rice", 1000), line(book, "eggs")], { gst: 190, pst: 0, tip: 300, rates: { gst: 500, pst: 700 } });
+    const rows = readCsv(ordersCsv(book, [taxed, order(book, 2)], withTaxes));
+    expect(rows[0].slice(18, 23)).toEqual(["Given back", "GST", "PST", "Tip", "To collect"]);
+    // (38.00 + 13.50 of goods, $1.90 of GST and a $3 tip on the first line; none on the second order)
+    expect(rows.slice(1).map((row) => row.slice(19, 23))).toEqual([["1.90", "", "3.00", "56.40"], ["", "", "", ""], ["", "", "", "38.00"]]);
+    // no order with any: the columns as they were
+    expect(readCsv(ordersCsv(book, [order(book, 2)], withTaxes))[0]).toEqual(words.headers);
   });
 
   it("writes the time booked (预约时间) on the order's first line, from when to when", () => {
