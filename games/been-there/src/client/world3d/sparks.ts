@@ -132,6 +132,21 @@ export class Sparks {
     this.from.needsUpdate = this.vel.needsUpdate = this.how.needsUpdate = this.tint.needsUpdate = true;
   }
 
+  /** A short, low ring off the rim of a traveler's base. No flicker. */
+  dust(x: number, z: number, scale: number, paper: Color) {
+    const r = this.r;
+    for (let i = 0; i < 12; i++) {
+      const a = (i + r() * 0.4) * Math.PI / 6;
+      const dx = Math.cos(a) * scale, dz = Math.sin(a) * scale;
+      const out = 0.9 + r() * 0.7;
+      this.put(x + dx * 0.32, 2, z + dz * 0.32, dx * out, 110 + r() * 50, dz * out,
+        0.35 + r() * 0.15, scale * (0.12 + r() * 0.08), 0, paper);
+    }
+    // Travelers land after update() has set the clock for this frame.
+    this.points.visible = true;
+    this.wrote();
+  }
+
   /** Off a pin put in at (x, z) on the board: a handful thrown up and out, in its colour and gold. */
   pin(x: number, z: number, color: Color) {
     const r = this.r;

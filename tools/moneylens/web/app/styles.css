@@ -335,56 +335,6 @@ html[data-standalone] :is(.bar, .hero-head, .hero > .sync-state, .foot) {
 @media (max-width: 420px) {
   :lang(zh):is(p, .check span, .note span, .field-label, .sub, .consent-points li > span) { text-wrap: balance; }
 }
-/* Shared step bar: the import screen keeps its three steps (StepBar in common.tsx). */
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.step {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: var(--leading-tight);
-}
-.step::before {
-  content: "";
-  flex: 0 0 100%;
-  height: var(--space-1);
-  margin-bottom: var(--space-1);
-  border-radius: var(--r-pill);
-  background: var(--color-line);
-}
-.step.is-done::before,
-.step.is-now::before {
-  background: var(--cobalt);
-}
-.step.is-now::before {
-  transform-origin: 0 50%;
-  animation: step-fill var(--dur-emphasis) var(--ease-out) var(--dur-exit) both;
-}
-.step.is-now {
-  color: var(--color-text);
-  font-weight: 800;
-}
-.step svg {
-  flex: none;
-  width: var(--space-3);
-  height: var(--space-3);
-  color: var(--cobalt);
-}
-@keyframes step-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
 /* what to know, or what went wrong: a sign and a line, never a color alone */
 .note {
   display: flex;
@@ -642,58 +592,14 @@ ul {
   overflow-wrap: anywhere;
 }
 /* several short facts in one line (when, on which device): a fact that does not fit moves to the next line whole */
-/* where the lines will go, and the way to send them elsewhere, on one line while there is room */
-.import-destination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.import-destination > p {
-  flex: 1 1 12rem;
-  margin: 0;
-  font-weight: 600;
-}
-.import-destination .btn {
-  min-height: var(--tap-crowded);
-}
-.import-account-editor,
-.import-account-editor .check span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
 }
-/* where a line's category came from (yours, your rule, a known merchant…), and a line entered by hand: small quiet
-   tags beside the category, so the category itself reads first */
-.facts .line-source {
-  padding: 0 var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: var(--leading-tight);
-  white-space: nowrap;
-}
 .facts time {
   white-space: nowrap;
-}
-/* which device is this one: said in words, on the tools' own color */
-.badge {
-  padding: 0 var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--gel);
-  color: var(--on-gel);
-  font-size: var(--text-xs);
-  font-weight: 700;
 }
 /* a button inside a line of the list: smaller than the screen's own, and still a whole thumb */
 .btn-small {
@@ -783,10 +689,6 @@ ul {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-/* MoneyLens closing (ADM-5): above the screen it is shown on, apart from it */
-.closing {
-  margin-block-end: var(--space-4);
 }
 /* how long is left to call an erasing off: a mark for each of its days, those gone by in warning, and the words */
 .erase-days {
@@ -902,51 +804,6 @@ ul {
   pointer-events: none;
 }
 
-/* the demo's note: one slim line over the screen, its tag, what it is, and the way to read more */
-.demo-notice {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-  border-radius: var(--r-field);
-  background: color-mix(in oklab, var(--cobalt) 8%, var(--color-paper));
-  font-size: var(--text-sm);
-  line-height: var(--leading-tight);
-}
-.demo-tag {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--cobalt);
-  color: var(--color-paper);
-  font-size: var(--text-xs);
-  font-weight: 800;
-  white-space: nowrap;
-}
-.demo-notice p { margin: 0; color: var(--color-text-2); }
-.demo-notice a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding-inline: var(--space-2);
-  border-radius: var(--r-pill);
-  color: var(--cobalt);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.demo-notice svg {
-  inline-size: 20px;
-  block-size: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 /* words a phone leaves to a button's sign alone, which stay its name for whoever hears the page */
 @media (max-width: 639px) {
   .wide-only {
@@ -959,7 +816,7 @@ ul {
   }
 }
 
-/* ---------- importing a statement ---------- */
+/* Choices, fields and sample tables shared by several screens. */
 /* a group of choices: a legend over radios, without the browser's own frame */
 .choices {
   display: flex;
@@ -1002,22 +859,6 @@ ul {
   color: var(--color-text);
   font-size: var(--text-md);
 }
-/* the file field itself is out of sight; its label is the button, and shows where the focus is */
-.file {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.file:focus-visible + .btn {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-label.btn {
-  cursor: pointer;
-}
 /* the first rows of a table the reader could not settle, as the file has them */
 .table-wrap {
   overflow-x: auto;
@@ -1052,16 +893,6 @@ label.btn {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* lines the account holds already are shown, quieter */
-.line-exact .list-main {
-  color: var(--color-text-2);
-  font-weight: 400;
-}
-/* lines that may repeat one the account holds: marked at their edge, for the person to say */
-.line-likely {
-  background: color-mix(in oklab, var(--gel-amber) 12%, var(--color-paper));
-  box-shadow: inset 0 0 0 1px var(--ring-warn);
-}
 /* a choice that is a list's line */
 .pick {
   width: 100%;
@@ -1069,111 +900,14 @@ label.btn {
   text-align: left;
   cursor: pointer;
 }
-/* the transactions screen: a month's lines under its heading */
-.month {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-/* a line that opens: the whole line is the button. Its category's dot, what it is, and its amount at the end of the
-   first line; under them the bank's own words, the facts and the note */
-.line-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-3);
-  row-gap: 0;
-  color: inherit;
-  text-align: left;
-}
-.line-track { position: relative; overflow: hidden; }
-.line-head { position: relative; background: var(--color-sheet); touch-action: pan-y pinch-zoom; }
-.line-head:focus-visible { outline-offset: -2px; }
-.line-rail { position: absolute; inset: 0 0 0 auto; }
-.line-rail.right { inset: 0 auto 0 0; }
-.line-rail[aria-hidden="true"] { visibility: hidden; }
-.line-balance { text-align: end; }
-.line-menu { width: var(--page-max); margin: auto auto var(--space-4); border: 0; }
-@media (max-width: 899px) {
-  .line-menu strong {
-    position: relative;
-    margin-top: calc(-1 * var(--space-4));
-    padding-top: var(--space-4);
-    touch-action: pinch-zoom;
-    cursor: grab;
-  }
-  .line-menu strong::before {
-    content: "";
-    position: absolute;
-    top: var(--space-1);
-    left: 50%;
-    width: var(--space-8);
-    margin-left: calc(-1 * var(--space-4));
-    height: var(--space-1);
-    border-radius: var(--r-pill);
-    background: var(--color-text-3);
-  }
-}
 
-/* the import's preview: its lines read as the transactions do */
-.preview-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-3);
-  row-gap: 0;
-}
 /* the category's sign beside the first two lines (what it is, and the facts or the bank's words) */
 :is(.line-head, .preview-line) > .line-key { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
 :is(.line-head, .preview-line) > .list-main { grid-column: 2; grid-row: 1; min-width: 0; font-weight: 600; }
 :is(.line-head, .preview-line) > .line-amount { grid-column: 3; grid-row: 1; font-weight: 700; text-align: end; }
 :is(.line-head, .preview-line) > :is(.list-sub, .check) { grid-column: 2 / -1; }
 :is(.line-head, .preview-line) > .list-sub { margin-top: calc(var(--space-1) / 2); }
-/* a month's days: each day once, over its lines, staying in sight while they scroll by, and what went out on it */
-.day {
-  display: grid;
-  gap: var(--space-1);
-}
-.day + .day {
-  margin-top: var(--space-2);
-}
-.day :is(button, input, select, textarea) { scroll-margin-block-start: var(--tap-crowded); }
-.day-head {
-  position: sticky;
-  top: var(--safe-top);
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--space-3);
-  margin: 0 calc(var(--space-1) * -1);
-  padding: var(--space-2) var(--space-1);
-  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
-  -webkit-backdrop-filter: var(--blur-glass);
-  backdrop-filter: var(--blur-glass);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  line-height: var(--leading-tight);
-}
-.day-out {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
 .line-amount.is-in { color: var(--success-ink); }
-/* a month's lines: its name, and how many */
-.month-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.month-count { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
-/* what can be done with a line, under it */
-.editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line-soft);
-}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1209,122 +943,11 @@ label.btn {
 .chip[aria-pressed="true"] .chip-sign {
   color: var(--on-press);
 }
-/* a button with a sign before its words */
-.btn-with-sign {
-  gap: var(--space-2);
-}
-.btn-sign {
-  flex: none;
-  width: var(--space-4);
-  height: var(--space-4);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-}
-/* the transactions' account and search, side by side where there is room; the search with its sign inside */
-/* the account and the search in one toolbar row: their names are read out, not shown (the field says what it holds) */
-/* on a phone the account and the way to add a line share a row, and the search has the next to itself; from 640px
-   all three are one row */
-/* renaming the account chosen in the transactions, or putting it into another (Ledger.tsx, AccountTools) */
-.account-tools {
-  display: grid;
-  gap: var(--space-3);
-}
-.account-tools-row > input,
-.account-tools-row > select {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-.ledger-recent { flex-wrap: nowrap; overflow-x: auto; }
-.ledger-recent .btn { flex: none; }
-.ledger-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
-}
-.ledger-filters > .ledger-find {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
-@media (min-width: 640px) {
-  .ledger-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: var(--space-3); }
-  .ledger-filters > .ledger-find { grid-column: auto; grid-row: auto; }
-}
-/* entering a line by hand: at the end of the filters, white as the fields are and as tall; on a phone its sign alone,
-   and dark while its form is open */
-.ledger-add {
-  min-width: 50px;
-  min-height: 50px;
-  padding: 0 var(--space-4);
-  border-radius: var(--r-field);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-flat);
-}
-.ledger-add[aria-expanded="true"] {
-  background: var(--press);
-  color: var(--on-press);
-}
-@media (max-width: 639px) {
-  .ledger-add { padding: 0; }
-}
-.search-box {
-  position: relative;
-  display: block;
-}
-.search-sign {
-  position: absolute;
-  top: 50%;
-  left: var(--space-4);
-  width: calc(var(--space-4) + var(--space-1));
-  height: calc(var(--space-4) + var(--space-1));
-  fill: none;
-  stroke: var(--color-text-2);
-  stroke-width: 2;
-  stroke-linecap: round;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.search-box input {
-  width: 100%;
-  padding-left: calc(var(--space-4) + var(--space-6) + var(--space-1));
-}
-@media (max-width: 390px) {
-  .search-box:lang(en) input { padding-right: var(--space-2); }
-  .search-box:lang(en) input::placeholder { font-size: var(--text-sm); }
-}
-
-.split-editor,
-.split-part {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.split-editor .panel {
-  margin-top: var(--space-3);
-}
-.split-part + .split-part {
-  padding-top: var(--space-3);
-}
 .panel input,
 .panel select {
   min-height: var(--tap-crowded);
 }
 
-/* ---------- the read-only overview ---------- */
-.overview-links > .btn {
-  flex: 1;
-  min-height: var(--tap-crowded);
-}
-.overview-currency {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-section);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .overview-totals {
   margin: 0;
 }
@@ -1355,14 +978,6 @@ label.btn {
   gap: var(--space-1) var(--space-3);
   font-variant-numeric: tabular-nums;
 }
-.overview-bar {
-  display: block;
-  width: 100%;
-  height: var(--space-2);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
-  fill: var(--gel-ink);
-}
 .overview-flow {
   width: 100%;
   border-collapse: collapse;
@@ -1390,87 +1005,6 @@ label.btn {
 .overview-flow thead {
   color: var(--color-text-2);
 }
-
-
-/* ---------- privacy and data ---------- */
-.privacy-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.privacy-section p {
-  margin: 0;
-  line-height: var(--leading);
-}
-.privacy-section .btn {
-  min-height: var(--tap-crowded);
-  white-space: normal;
-}
-/* what the vault holds, as tiles: the number large over what it counts (the page keeps term before number) */
-.privacy-counts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-}
-.privacy-counts > div {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-3);
-  border-radius: var(--r-field);
-  background: var(--color-raised);
-}
-.privacy-counts dt {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-tight);
-  overflow-wrap: break-word;
-}
-/* (on a phone, two to a row: each name on its line, never broken inside a word) */
-@media (max-width: 479px) {
-  .privacy-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.privacy-counts dd {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 700;
-  line-height: var(--leading-tight);
-  font-variant-numeric: tabular-nums;
-}
-/* one import: its account, then when and how many lines; its bin at the row's end, and the question under the words
-   once the bin is pressed */
-.privacy-import {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  min-width: 0;
-}
-.privacy-import > .list-main,
-.privacy-import > .list-sub { grid-column: 1; }
-.privacy-import > .list-sub { font-variant-numeric: tabular-nums; }
-.privacy-import > .list-sub > span { white-space: nowrap; }
-.privacy-import-delete {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  display: inline-grid;
-  place-items: center;
-  inline-size: var(--tap-crowded);
-  block-size: var(--tap-crowded);
-  border-radius: var(--r-pill);
-  color: var(--color-text-2);
-  cursor: pointer;
-}
-.privacy-import-delete:active { background: var(--color-raised); color: var(--danger-ink); }
-@media (hover: hover) {
-  .privacy-import-delete:hover { background: var(--color-raised); color: var(--danger-ink); }
-}
-.privacy-import > .privacy-section { grid-column: 1 / -1; margin-block: var(--space-2) var(--space-1); }
 
 /* ---------- the shared dashboard and its charts ---------- */
 .dashboard, .dashboard-insights, .chart-block {
@@ -1508,9 +1042,6 @@ label.btn {
   .dashboard-coming .merchant-words { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); }
   .dashboard-coming .merchant-words > :last-child { text-align: start; }
 }
-/* (the bank's own download, step by step, under the picker) */
-.drop-help { margin-top: var(--space-3); text-align: start; }
-.drop-help-steps { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding-inline-start: var(--space-6); line-height: var(--leading); }
 .dashboard-demo { margin-top: var(--space-2); }
 .export-reminder {
   display: flex;
@@ -1530,39 +1061,16 @@ label.btn {
   min-height: var(--tap-crowded);
 }
 .chart-svg { display: block; width: 100%; max-height: var(--chart-max-h); overflow: visible; }
-.chart-ring-shell { display: grid; place-items: center; min-width: 0; width: 100%; max-width: calc(var(--tap) * 6); justify-self: center; }
-.chart-ring-shell > .chart-ring, .chart-ring-shell > .chart-ring-total { grid-area: 1 / 1; }
-.chart-ring { max-width: calc(var(--tap) * 6); }
-.chart-ring-total {
-  display: flex;
-  flex-direction: column;
-  text-align: center;
-  max-width: 62%;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.chart-ring-total strong { font-size: var(--text-xl); }
-.chart-ring-total span { color: var(--color-text-2); font-size: var(--text-sm); }
-.chart-segment { stroke: currentColor; stroke-width: 20; cursor: pointer; transition: opacity var(--dur-enter) var(--ease-out), stroke-width var(--dur-enter) var(--ease-out); }
-/* a category brought forward: its part thicker, the rest faint, its line of the list marked */
-.chart-segment.is-at { stroke-width: 26; }
-.chart-segment.is-dim { opacity: 0.28; }
 .overview-share { transition: background-color var(--dur-enter) var(--ease-out); }
-.chart-list .overview-share.is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
 /* (a row's whole line is the button that lights its part of the ring: it looks like the row, and is as tall as a tap) */
 .share-pick { display: block; width: 100%; min-height: var(--tap); padding: 0; border-radius: var(--r-field); background: none; color: inherit; font: inherit; text-align: start; }
-.chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
 /* (a line that opens its category's transactions when pressed again: a chevron at its end, shown once it is forward,
    in a place every line keeps, so that the amounts stay in one column) */
 .income-pick { display: flex; align-items: center; gap: var(--space-2); }
 .income-words { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--space-2); }
 .income-pick > .share-go { opacity: 1; }
-.share-pick-go { display: flex; align-items: center; gap: var(--space-2); }
-.share-pick-go > .overview-share-words { flex: 1; min-width: 0; }
 .share-go { display: inline-grid; flex: none; color: var(--color-text-2); opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }
 .share-go svg { width: var(--space-4); height: var(--space-4); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.overview-share.is-at .share-go { opacity: 1; }
-.chart-track { stroke: var(--color-raised); stroke-width: 20; }
 .chart-key {
   display: inline-block;
   flex-shrink: 0;
@@ -1572,63 +1080,6 @@ label.btn {
   background: currentColor;
 }
 .chart-category { display: inline-flex; align-items: center; gap: var(--space-2); }
-/* Monthly flows. Only the ribbons stretch horizontally. The two columns of labels stay at text size. */
-.flow-head, .flow-open, .flow-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.flow-head { font-weight: 700; }
-.flow-picture {
-  display: grid;
-  grid-template-columns: minmax(0, min(28%, 10rem)) minmax(0, 1fr) minmax(0, min(28%, 10rem));
-  gap: var(--space-2);
-  height: var(--chart-max-h);
-}
-.flow-labels { display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); align-items: center; min-width: 0; }
-.flow-svg { grid-area: 1 / 2; width: 100%; height: 100%; }
-.flow-band { cursor: pointer; fill: currentColor; }
-.flow-band path { opacity: 0.36; }
-.flow-band:hover path { opacity: 0.6; }
-.flow-kept { color: var(--success-ink); }
-.flow-savings { color: var(--gel-ink); }
-.flow-other { color: var(--color-text-2); }
-.flow-svg { animation: flow-grow var(--dur-emphasis) var(--ease-out) both; }
-@keyframes flow-grow { from { transform: scaleY(0); } }
-.flow-label, .flow-open, .chart-details.flow-details summary, .flow-head button {
-  min-height: var(--tap-crowded);
-  min-width: var(--tap-crowded);
-}
-.flow-label {
-  display: grid;
-  align-content: center;
-  gap: var(--space-1);
-  text-align: start;
-  font-size: var(--text-sm);
-  line-height: var(--leading-tight);
-  font-variant-numeric: tabular-nums;
-}
-.flow-labels .flow-label { grid-template-columns: minmax(0, 1fr); }
-.flow-labels .flow-label > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.flow-out .flow-label { text-align: end; }
-.flow-label:hover, .flow-open { color: var(--cobalt); }
-.flow-small h3, .flow-head h3 { margin: 0; }
-.flow-small .flow-label {
-  width: 100%;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2);
-  border-bottom: thin solid var(--color-line-soft);
-}
-.flow-small .flow-label strong { max-width: 44vw; }
-.flow-details .overview-flow :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
-.flow-details th[scope="rowgroup"] { color: var(--cobalt); padding-top: var(--space-4); }
-.flow-details tbody tr:last-child { font-weight: 700; }
-.flow-lines { display: grid; gap: var(--space-3); }
-.flow-lines h3 { font-size: var(--text-md); scroll-margin-block-start: var(--space-8); }
-.flow-line { align-items: baseline; font-size: var(--text-sm); }
-.flow-line > :last-child, .flow-open strong { flex: none; max-width: 50%; font-variant-numeric: tabular-nums; }
 
 .chart-income { fill: var(--success-ink); }
 .chart-spending { fill: var(--cobalt); }
@@ -1685,25 +1136,7 @@ label.btn {
 
 /* ---------- monthly budgets ---------- */
 .budget-rows, .budget-editor, .budget-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
-.budget-other { text-wrap: balance; padding-inline: var(--space-3); min-height: var(--tap-crowded); }
-/* a row: the category and, under it, its usual on the left; its amount for a month on the right */
-.budget-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); min-height: var(--tap-crowded); }
-.budget-row-amount { grid-column: 2; grid-row: 1 / span 2; text-align: end; font-variant-numeric: tabular-nums; }
-.budget-row-usual { grid-column: 1; }
-/* a category with no budget: pressing the row sets one, and its end says so */
-.budget-row-amount.is-unset { justify-self: end; padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); font-size: var(--text-sm); font-weight: 600; }
 .budget-tick-hint { margin: 0; }
-/* a budget set: where it stands this month, under the row, as on the home */
-.budget-row > .budget-meter, .budget-row > .budget-row-words { grid-column: 1 / -1; }
-.budget-row > .budget-meter { margin-top: var(--space-2); }
-/* this month across the budgeted categories: a ring, and the same in words */
-.budget-summary { flex-direction: row; align-items: center; gap: var(--space-4); }
-.budget-summary .ring { width: 76px; height: 76px; }
-.budget-summary-words { display: grid; gap: var(--space-1); min-width: 0; }
-.budget-summary-words p { margin: 0; font-variant-numeric: tabular-nums; }
-.budget-editor { margin-block: var(--space-2) var(--space-4); }
-.budget-editor .btn, .budget-currencies .btn { min-height: var(--tap-crowded); white-space: normal; }
-.budget-currencies [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--color-text); }
 /* on the home: the category's key, its name, and where it stands at the end; how much of how much under the name; the bar */
 .budget-progress-row {
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1736,113 +1169,12 @@ label.btn {
 .budget-edge { stroke: var(--color-paper); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .budget-expected { stroke: var(--color-text); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
-/* ---------- the import's file (Import.tsx, FilePicker): a place to drop it, or a button to choose it ---------- */
-.drop {
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
-  outline: 2px dashed color-mix(in oklab, var(--cobalt) 30%, var(--color-sheet));
-  outline-offset: calc(var(--space-2) * -1);
-  transition: outline-color var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out);
-}
-.drop.is-over {
-  outline-color: var(--cobalt);
-  background: color-mix(in oklab, var(--cobalt) 6%, var(--color-sheet));
-}
-.drop-icon {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--cobalt) 12%, var(--color-sheet));
-  color: var(--cobalt);
-  transition: transform var(--dur-enter) var(--ease-out);
-}
-.drop-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-reduced-motion: no-preference) {
-  .drop.is-over .drop-icon { transform: translateY(calc(var(--space-1) * -1)); }
-}
-.drop-title { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); }
-.drop-or { margin: 0; color: var(--color-text-2); }
-/* (no file can be dragged on a phone: only the button is offered there) */
-@media (hover: none) { .drop-or { display: none; } }
-.drop-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.drop-kinds li { padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); font-size: var(--text-xs); font-weight: 700; }
-.drop > .btn { align-self: stretch; }
-.drop-private { margin: 0; text-align: left; }
-
-/* ---------- a year at a glance (Report.tsx): its totals, its months as bars, and the facts in words ---------- */
-.glance { display: grid; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-line); }
-.glance-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
-/* with room, money in and out sit side by side under what was left, and the year's three facts beside its bars */
-@media (min-width: 720px) {
-  .glance { grid-template-columns: minmax(0, calc(var(--tap) * 10)) minmax(0, 1fr); column-gap: var(--space-12); align-items: center; }
-  .glance-totals { grid-column: 1 / -1; grid-template-columns: repeat(2, max-content); column-gap: var(--space-12); }
-}
-/* what was left over in the year first and large, across the top; money in and out under it (the words keep their order) */
-.glance-totals .glance-net { grid-column: 1 / -1; grid-row: 1; }
-.glance-totals .glance-net dd { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: var(--leading-tight); }
-.glance-totals div { display: grid; gap: var(--space-1); min-width: 0; }
-.glance-totals dt { color: var(--color-text-2); font-size: var(--text-sm); }
-.glance-totals dd { margin: 0; font-size: var(--text-md); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.glance-chart { display: grid; gap: var(--space-1); width: 100%; max-width: calc(var(--tap) * 10); }
-.glance-bars { display: block; width: 100%; height: auto; }
-.glance-slot { fill: var(--color-raised); }
-.glance-bar { fill: color-mix(in oklab, var(--cobalt) 55%, var(--color-sheet)); }
-.glance-bar.is-most { fill: var(--cobalt); }
-.glance-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
-.glance-facts { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
-/* ---------- the overview's month (Overview.tsx): stepped through, and its spending first ---------- */
-/* the month and the ways on from it: one row while there is room */
+/* The month and the ways on from it: one row while there is room. */
 .overview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .overview-head > .period { flex: 1 1 18rem; }
-.overview-hero { gap: var(--space-1); }
-.overview-hero-amount { margin: 0; font-size: var(--text-3xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
-.overview-hero .overview-totals { margin-top: var(--space-3); }
-
-/* the transactions screen opened from a line of "where the money went": that category, its month and what it comes to */
-.ledger-only { display: grid; gap: var(--space-2); justify-items: start; }
-.ledger-only-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); width: 100%; margin: 0; }
-.ledger-only-month { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
-.ledger-only-amount { margin: 0; font-size: var(--text-2xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
-.ledger-only .hint { margin: 0; }
-
-/* the overview's months: in a sheet under their heading; the table under the chart keeps its caption for screen
-   readers, which the heading already says on the screen */
-.overview-flow-panel .chart-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* a charge that comes back: its name and, at the row's end, what it takes; under them how often and when next, and
-   what a year of it comes to */
-.recurring-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); min-width: 0; }
-.recurring-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.recurring-line.list-sub { flex-wrap: wrap; row-gap: var(--space-1); }
-.recurring-amount, .recurring-year { flex: none; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
-.recurring-amount { font-weight: 700; }
 
 /* ---------- savings goals ---------- */
 .goal-rows, .goal-editor, .goal-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
-/* a row: how far it has come as a ring; beside it the name, how much of how much, the account and day, and the words */
-.goal-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-4); min-height: var(--tap-crowded); padding-block: var(--space-3); }
-.goal-row .ring { width: 64px; height: 64px; }
-/* how far a goal has come, as the level its row fills to from the bottom */
-.goal-row { position: relative; isolation: isolate; overflow: hidden; }
-/* (the level runs to the sheet's edges, and the sheet's corners round it) */
-.goal-rows { overflow: hidden; }
-.list .list-item.goal-row { width: calc(100% + var(--space-4) * 2); margin-inline: calc(var(--space-4) * -1); padding: var(--space-4); }
-.goal-level { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; animation: goal-rise calc(var(--dur-emphasis) * 2) var(--ease-out) both; }
-.goal-level path { fill: color-mix(in oklab, var(--gel-mint) 13%, var(--color-sheet)); }
-/* (its surface, a line a little deeper than the water) */
-.goal-level .goal-crest { fill: none; stroke: color-mix(in oklab, var(--gel-mint) 34%, var(--color-sheet)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-@keyframes goal-rise { from { transform: translateY(100%); } }
-.goal-row-main { display: grid; gap: var(--space-1); min-width: 0; }
-.goal-row-main .list-main { overflow-wrap: break-word; }
-.goal-row-account { text-wrap: balance; }
-.goal-row-amount { font-variant-numeric: tabular-nums; }
-.goal-editor { margin-block: var(--space-2) var(--space-4); }
-.goal-editor .btn, .goal-new { min-height: var(--tap-crowded); white-space: normal; }
-.goal-editor .hint { margin: 0; }
 /* a name may run long (up to 60), so it has its own line: then how much of how much, the bar, and the words */
 .goal-progress-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-1); padding-block: var(--space-3); font-variant-numeric: tabular-nums; }
 .goal-progress-row p { margin: 0; }
@@ -1877,135 +1209,8 @@ label.btn {
   }
 }
 
-/* ---------- a year's report (C31) ---------- */
+/* The ways between the overview and the report. */
 .overview-report, .report-export { white-space: normal; }
-.report-about { margin: 0; }
-.report-currency { min-width: 0; }
-/* the widest table scrolls inside its panel, never the page */
-.report-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-  border-radius: var(--r-field);
-  /* (a shade at the right edge while there is more to the right: covered once the table is scrolled to its end) */
-  background:
-    linear-gradient(to left, var(--color-sheet) 40%, transparent) right / var(--space-8) 100% no-repeat local,
-    radial-gradient(farthest-side at 100% 50%, color-mix(in oklab, var(--night) 16%, transparent), transparent) right / var(--space-3) 100% no-repeat scroll;
-}
-.report-table {
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-.report-table caption {
-  padding-bottom: var(--space-3);
-  text-align: left;
-}
-.report-table th,
-.report-table td {
-  padding: var(--space-2) var(--space-2);
-  border-bottom: thin solid var(--color-line-soft);
-  text-align: right;
-  white-space: nowrap;
-}
-.report-table thead { color: var(--color-text-2); }
-.report-month {
-  min-height: var(--tap-crowded);
-  min-width: var(--tap-crowded);
-  font-variant-numeric: tabular-nums;
-  padding: 0 var(--space-1);
-  color: var(--cobalt);
-  font-weight: inherit;
-  text-decoration: underline;
-  text-underline-offset: var(--space-1);
-}
-.report-month-print { display: none; }
-/* (a figure that opens its lines: in the table's own ink with a faint underline, cobalt only when pointed at, so that a
-   year of them reads as figures and not as a page of links; cobalt stays the one accent) */
-.report-cell { color: inherit; text-decoration-color: var(--color-line); font-variant-numeric: tabular-nums; }
-@media (hover: hover) { .report-cell:hover { color: var(--cobalt); text-decoration-color: currentColor; } }
-/* the category stays in sight as the months scroll by */
-.report-table th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  min-width: 7.5rem;
-  max-width: 11rem;
-  background: var(--color-surface);
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: break-word;
-}
-/* Fit whole columns between the sticky names and the card edge, even at the last scroll stop.
-   Align the right edges so neither the name column nor a fade covers the first digit. */
-@media screen {
-  .report-currency { container-type: inline-size; }
-  .report-wrap {
-    --names: min(7.5rem, 40cqi);
-    --columns: 2;
-    scroll-padding-inline-start: var(--names);
-    scroll-snap-type: x mandatory;
-  }
-  @container (min-width: 30rem) { .report-wrap { --columns: 4; } }
-  @container (min-width: 42rem) { .report-wrap { --columns: 6; } }
-  @container (min-width: 54rem) { .report-wrap { --columns: 8; } }
-  .report-table {
-    --amount: calc((100cqi - var(--names)) / var(--columns));
-    table-layout: fixed;
-    width: calc(var(--names) + 13 * var(--amount));
-  }
-  .report-wide .report-table { --amount: calc((100cqi - var(--names)) * 2 / var(--columns)); }
-  @container (max-width: 18rem) {
-    .report-currency .report-table { --amount: calc(100cqi - var(--names)); }
-  }
-  @container (max-width: 24rem) {
-    .report-wide .glance-totals { grid-template-columns: minmax(0, 1fr); }
-  }
-  .report-table caption { position: sticky; left: 0; width: 100cqi; }
-  .report-table th:first-child:not([colspan]) {
-    width: var(--names);
-    min-width: 0;
-    overflow-wrap: anywhere;
-    text-wrap: balance;
-  }
-  .report-table thead th:not(:first-child) { scroll-snap-align: none end; }
-  .report-table td, .report-table thead th { padding-inline: var(--space-1); }
-  .report-table td, .report-cell { white-space: normal; overflow-wrap: anywhere; }
-  .report-cell { max-width: 100%; padding-inline: 0; }
-}
-/* a month with nothing: the amount is still there to be read out, and a dash is what is seen */
-.report-table .report-zero { position: relative; color: transparent; }
-.report-table .report-zero::after { content: "–"; position: absolute; inset-inline-end: var(--space-2); color: var(--color-text-2); font-weight: 400; }
-@media (forced-colors: active) {
-  .report-table .report-zero::after { content: none; }
-}
-.report-table .report-total { font-weight: 700; }
-.report-sums th, .report-sums td { font-weight: 700; }
-.report-net th, .report-net td { border-bottom: thin solid var(--color-line); }
-.report-table .report-group th {
-  padding-top: var(--space-4);
-  color: var(--color-text-2);
-  font-weight: 600;
-}
-/* (a group's name runs the table's width: its words stay at the left edge while the months scroll under them) */
-.report-table .report-group th { max-width: none; background: none; }
-.report-group span, .report-none span { position: sticky; left: var(--space-2); display: inline-block; }
-.report-table .report-none { color: var(--color-text-2); text-align: left; }
-
-/* printed, the report is its tables alone, in the words the page shows */
-@media print {
-  @page { size: landscape; margin: 12mm; }
-  .page:has(.report-currency) > :not(.main),
-  .hero:has(.report-currency) > :not(.report-currency),
-  .report-currency > :not(.report-wrap) { display: none; }
-  .page:has(.report-currency) { max-width: none; padding: 0; }
-  .report-currency { padding: 0; box-shadow: none; break-inside: avoid; }
-  .report-wrap { overflow: visible; }
-  .report-table { font-size: var(--text-xs); }
-  .report-table th:first-child { position: static; }
-  .report-month { display: none; }
-  .report-month-print { display: inline; }
-}
-
 
 /* ---------- the shell: the ways around an open vault (Nav.tsx) ---------- */
 /* on a phone, a bar along the bottom: four places and "more" */
@@ -2072,72 +1277,6 @@ label.btn {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* the rest, on a phone: a sheet of rows */
-@media (max-width: 899px) {
-  .sheet-handle,
-  .sheet .hero-head { touch-action: pinch-zoom; cursor: grab; }
-  .sheet-handle { position: absolute; top: 0; color: var(--color-text-3); }
-}
-.more-list {
-  display: grid;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-panel);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-sheet);
-  list-style: none;
-}
-.more-list li + li {
-  border-top: 1px solid var(--color-line-soft);
-}
-/* each place behind "more": its sign on a quiet swatch, its name and what it is for, and a sign that it leads on */
-.more-list .nav-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--tap-crowded);
-  padding-block: var(--space-3);
-  color: var(--color-text);
-  font-weight: 600;
-  text-align: left;
-}
-.more-list .nav-icon {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: calc(var(--space-8) + var(--space-1));
-  height: calc(var(--space-8) + var(--space-1));
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  color: var(--color-text);
-}
-.nav-text {
-  display: grid;
-  flex: 1;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.nav-about {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  line-height: var(--leading-tight);
-}
-.nav-on {
-  display: inline-grid;
-  flex: none;
-  color: var(--color-text-2);
-}
-.nav-on svg {
-  width: var(--space-4);
-  height: var(--space-4);
-}
-.more-ways {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
 }
 
 /* on a computer, a rail down the side with every place, and locking and signing out at its foot */
@@ -2512,12 +1651,6 @@ label.btn {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-/* lifted out of the wallet: the account's card at the head of its transactions */
-.ledger-card .wallet-card-face {
-  min-height: 96px;
-  justify-content: flex-end;
-  box-shadow: var(--shadow-lift);
-}
 /* each account's own colour: deep enough for white words */
 .acct-0 { --card: color-mix(in oklab, var(--gel-blue) 52%, var(--night)); }
 .acct-1 { --card: color-mix(in oklab, var(--gel-jade) 42%, var(--night)); }
@@ -2684,8 +1817,6 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   padding: var(--space-3) 0;
 }
 .spend-pick > .share-go { grid-area: go; opacity: 1; }
-.budget-lines { flex-direction: column; align-items: start; gap: var(--space-1); }
-.budget-lines > span { font-size: var(--text-sm); font-weight: 400; }
 .spend-track {
   fill: var(--color-raised);
 }
@@ -2696,33 +1827,6 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   .dashboard {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
     align-items: start;
-  }
-  /* the overview on a wide screen: the month's spending across the top, where it went beside where it came from,
-     then the months and the regular payments across again */
-  .overview-currency {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
-  }
-  .overview-currency > * {
-    grid-column: 1 / -1;
-  }
-  .overview-currency > :is(.overview-where, .overview-shares) {
-    grid-column: auto;
-  }
-  .overview-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
-    column-gap: var(--space-8);
-  }
-  .overview-hero > * {
-    grid-column: 1;
-  }
-  .overview-hero > .overview-totals {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-    align-self: center;
-    margin-top: 0;
   }
 }
 .insight-list {
@@ -2795,9 +1899,6 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
 }
 .dash-fold[open] > summary::after { transform: rotate(-135deg); }
 .dash-fold[open] > summary { margin-bottom: var(--space-3); }
-.chart-list .overview-share + .overview-share {
-  border-top: 1px solid var(--color-line-soft);
-}
 
 /* ---------- words for screen readers alone (a figure's moving copy is hidden from them: figure.tsx) ---------- */
 .sr-only {
@@ -2830,11 +1931,6 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
 .figure-chars > span {
   display: inline-block;
 }
-/* (drawn the first time, a figure is simply there: only a character that comes in place of another moves, and on
-   arriving, everything does) */
-.review-cover .figure-chars > .is-new {
-  animation: arrive var(--dur-emphasis) var(--ease-out) both;
-}
 @keyframes figure-rise {
   from { opacity: 0; transform: translateY(0.42em); filter: blur(2px); }
 }
@@ -2844,250 +1940,6 @@ html:not([data-standalone]) .page-nav:is([data-at="ledger"], [data-at="import"],
 .count-frame::before { content: attr(data-whole); }
 .count-frame::after { content: attr(data-minor); }
 
-/* ---------- a line of a list with a sign beside it (the devices and the records): the sign beside its first lines ---------- */
-.list-item.has-sign {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  column-gap: var(--space-3);
-  row-gap: var(--space-1);
-}
-.list-item.has-sign > .swatch {
-  grid-row: 1 / span 2;
-}
-.list-item.has-sign > :not(.swatch) {
-  grid-column: 2;
-}
-.list-item.has-sign > .btn {
-  justify-self: start;
-}
-.swatch-plain.is-danger {
-  color: var(--danger-ink);
-  background: color-mix(in oklab, var(--danger-ink) 10%, var(--color-paper));
-}
-
-/* ---------- quick sort (Sort.tsx): what nothing has filed, one line at a time ---------- */
-/* how many are left, said, and a line filled as far as the filing has come */
-.sort-progress, .sort-guess {
-  display: grid;
-  gap: var(--space-2);
-}
-.sort-status {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-}
-.sort-status > span:first-child:not(:last-child) {
-  color: var(--color-text);
-  font-weight: 600;
-}
-.sort-bar {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: var(--space-1);
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: var(--color-line);
-  color: var(--cobalt);
-}
-.sort-bar::-webkit-progress-bar {
-  border-radius: var(--r-pill);
-  background: var(--color-line);
-}
-.sort-bar::-webkit-progress-value {
-  border-radius: var(--r-pill);
-  background: var(--cobalt);
-}
-.sort-bar::-moz-progress-bar {
-  border-radius: var(--r-pill);
-  background: var(--cobalt);
-}
-/* the line, on a card of its own with the wallet's soft light: neutral, then its category's gel once it is filed */
-.sort-card {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  gap: var(--space-1);
-  overflow: hidden;
-  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
-  border-radius: var(--r-tile);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-card);
-  view-transition-name: sort-card;
-}
-.sort-light {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  opacity: 0.42;
-  filter: blur(var(--space-6));
-  pointer-events: none;
-}
-.sort-light circle {
-  fill: currentColor;
-}
-.sort-light .is-plain {
-  color: var(--gel-periwinkle);
-}
-.sort-when {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.sort-what {
-  margin-top: var(--space-3);
-  font-size: var(--text-xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-.sort-what:focus {
-  outline: none;
-}
-.sort-words {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-}
-.sort-amount {
-  margin-top: var(--space-3);
-  font-size: var(--text-2xl);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: var(--leading-tight);
-}
-.sort-amount.is-in {
-  color: var(--success-ink);
-}
-/* (how many more of its merchant's lines one choice files: a quiet line under the amount) */
-.sort-alike {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.sort-chosen {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-/* Suggestions sit right below the charge. Keep the top pick distinct without relying on colour alone. */
-.sort-guess-take .chip-sign {
-  width: var(--space-6);
-  height: var(--space-6);
-  padding: var(--space-1);
-  border-radius: var(--r-pill);
-  background: var(--color-sheet);
-}
-.sort-guess .btn, .sort-choices .btn, .sort-review {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.sort-confidence {
-  margin-right: auto;
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.sort-review {
-  justify-self: start;
-  color: var(--cobalt);
-}
-.sort-preview .list-item { gap: var(--space-3); }
-.sort-preview .amount { margin-left: auto; font-weight: 500; }
-.sort-example { flex-wrap: nowrap; }
-.sort-preview details .sort-example + .sort-example { margin-top: var(--space-3); }
-.sort-preview .sort-cancel { align-self: center; }
-.sort-preview summary {
-  min-height: var(--tap-crowded);
-  padding-block: var(--space-3);
-  color: var(--cobalt);
-  font-weight: 700;
-  cursor: pointer;
-}
-/* the categories, in groups by kind, the likeliest first */
-.sort-choices {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.sort-choices > legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-}
-.sort-group {
-  display: grid;
-  gap: var(--space-2);
-}
-.sort-group-name {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-.sort-changes {
-  display: grid;
-  gap: var(--space-1);
-  padding: 0;
-  list-style: none;
-  overflow-wrap: anywhere;
-}
-.sort-ways {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-}
-.sort-ways:empty {
-  display: none;
-}
-.sort-done {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-}
-.sort-done .sub:focus,
-.sort-rule .sub:focus {
-  outline: none;
-}
-/* from one line to the next: this card leaves to the left, the next comes in from the right */
-html.moving-sort::view-transition-old(sort-card) {
-  animation: sort-leave var(--dur-enter) var(--ease-out) both;
-}
-html.moving-sort::view-transition-new(sort-card) {
-  animation: sort-enter var(--dur-enter) var(--ease-out) both;
-}
-@keyframes sort-leave {
-  to {
-    opacity: 0;
-    transform: translateX(calc(-1 * var(--space-8)));
-  }
-}
-@keyframes sort-enter {
-  from {
-    opacity: 0;
-    transform: translateX(var(--space-8));
-  }
-}
 /* on the home and in the transactions: how many nothing has filed yet, a way into the quick sort */
 .sort-prompt {
   display: flex;
@@ -3131,89 +1983,6 @@ html.moving-sort::view-transition-new(sort-card) {
   stroke-linejoin: round;
 }
 
-/* ---------- a month gone by, told (Review.tsx) ---------- */
-.review {
-  display: grid;
-  gap: var(--space-4);
-}
-/* the cover: the wallet's own card, its light the month's categories, the month's spending as the home's figure */
-.review-cover {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  align-content: start;
-  gap: var(--space-1);
-  overflow: hidden;
-  min-height: 200px;
-  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
-  border-radius: var(--r-tile);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-card);
-  animation: arrive-rise var(--dur-push) var(--ease-out) both;
-}
-.review-cover .wallet-light {
-  animation: arrive-fade calc(var(--dur-emphasis) * 3) var(--ease-out) both;
-}
-.review-month {
-  margin-bottom: var(--space-3);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.review-cover .wallet-ahead {
-  justify-self: start;
-}
-.review-flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-6);
-  margin: var(--space-3) 0 0;
-}
-.review-flow > div {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.review-flow dt {
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-}
-.review-flow dd {
-  margin: 0;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-/* each part after the cover: a sheet, coming in a moment after it */
-.review-part {
-  display: grid;
-  gap: var(--space-3);
-  animation: arrive var(--dur-enter) var(--ease-out) var(--dur-exit) both;
-}
-.review-changes {
-  display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.review-changes > li.insight {
-  display: grid;
-  gap: var(--space-3);
-}
-.review-changes > li + li {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-line);
-}
-.review-facts {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.review-done {
-  align-self: flex-start;
-}
 .overview-ways {
   flex-wrap: wrap;
 }
@@ -3471,7 +2240,6 @@ html.moving-sort::view-transition-new(sort-card) {
 }
 .insight-list > li.insight:has(.insight-pick) { padding: 0; }
 .insight-pick { display: grid; gap: var(--space-3); min-height: var(--tap); padding: var(--space-4); height: 100%; }
-.review-changes .insight-pick { padding: 0; }
 .insight-pick > .share-go { justify-self: end; opacity: 1; }
 .insight p {
   margin: 0;
@@ -3781,64 +2549,18 @@ html.moving-sort::view-transition-new(sort-card) {
   stroke-dasharray: 1;
   animation: arrive-draw var(--dur-emphasis) var(--ease-out) calc(var(--dur-push) * 0.7) both;
 }
-.saved-parts {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.saved-part {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "key name amount" "key lines amount";
-  align-items: center;
-  column-gap: var(--space-3);
-  padding-block: var(--space-2);
-  font-variant-numeric: tabular-nums;
-}
-.saved-part + .saved-part {
-  border-top: 1px solid var(--color-line-soft);
-}
-.saved-part > .swatch { grid-area: key; }
-.saved-part-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
-.saved-part-lines { grid-area: lines; color: var(--color-text-2); font-size: var(--text-sm); }
-.saved-part-amount { grid-area: amount; font-weight: 700; }
-.saved-part-amount.is-in { color: var(--success-ink); }
 
-/* Feedback and anonymous daily totals (C56). */
-.feedback-form { display: grid; gap: var(--space-5); }
-.feedback-form textarea { width: 100%; min-height: calc(var(--tap) * 4); padding: var(--space-4); border: 0; border-radius: var(--r-field); color: var(--color-text); background: var(--color-sheet); box-shadow: var(--shadow-flat); font: inherit; resize: vertical; }
-.feedback-form textarea:focus { outline: var(--space-1) solid var(--color-accent); }
-.owner-section { margin-block-start: var(--space-6); }
-.owner-section summary { min-height: var(--tap); padding-block: var(--space-3); cursor: pointer; }
-.owner-table th, .owner-table td { white-space: normal; text-wrap: balance; }
-.owner-table td:first-child, .owner-table th[scope="col"]:last-child,
-.research-owner .owner-table :is(th, td):lang(zh) { white-space: nowrap; }
-.owner-feedback { display: grid; gap: var(--space-4); padding: 0; list-style: none; }
+/* Survey and research controls shared by Privacy, Survey and Owner. */
 .feedback-words { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* C57 optional questions and totals. */
-.survey-form { display: grid; gap: var(--space-6); margin-top: var(--space-6); }
-.survey-question { min-width: 0; border: 0; padding: 0; margin: 0; }
-.survey-question legend { font-weight: 700; margin-bottom: var(--space-3); }
-.survey-question select { min-height: var(--tap-crowded); width: 100%; }
-.survey-choices { display: grid; gap: var(--space-2); }
 .survey-choice { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap-crowded); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--r-field); }
 .survey-choice input { flex: 0 0 auto; }
-.survey-answers { display: grid; gap: var(--space-3); }
-.survey-answers dt { font-weight: 700; text-wrap: balance; }
-.survey-answers dd { margin: 0; color: var(--color-text-2); }
 .survey-privacy, .survey-invite { display: grid; gap: var(--space-3); margin-block: var(--space-4); }
-.survey-total-question { margin-block: var(--space-6); }
 
 @media (prefers-reduced-motion: reduce) {
   .page:not(.page-nav) .main {
     animation: none;
   }
-  .flow-svg {
-    animation: none;
-  }
-  .review-cover .figure-chars > .is-new,
   .dash-arrive .wallet-front,
   .dash-arrive .wallet-light,
   .dash-arrive .wallet-amount .figure-chars > span,
@@ -3850,7 +2572,6 @@ html.moving-sort::view-transition-new(sort-card) {
   .saved-tick {
     stroke-dasharray: none;
   }
-  .goal-level,
   .saved-ring,
   .saved-tick,
   .door-card,
@@ -3864,14 +2585,11 @@ html.moving-sort::view-transition-new(sort-card) {
   }
   .chart-bar-slot,
   .chart-bar-month :is(.chart-income, .chart-spending),
-  .chart-segment,
   .overview-share,
   .share-go {
     transition: none;
   }
   .nav-icon,
-  .drop,
-  .drop-icon,
   .wallet[data-open] .wallet-card-face,
   .dash-main > :not(.wallet),
   .dash-side,
@@ -3881,13 +2599,7 @@ html.moving-sort::view-transition-new(sort-card) {
   }
   ::view-transition-group(*),
   ::view-transition-old(*),
-  ::view-transition-new(*),
-  html.moving-sort::view-transition-old(sort-card),
-  html.moving-sort::view-transition-new(sort-card),
-  .review-cover,
-  .review-cover .wallet-light,
-  .review-part,
-  .step.is-now::before {
+  ::view-transition-new(*) {
     animation: none;
   }
   :where(button, summary, label.btn, .wallet-front) {
@@ -3900,32 +2612,3 @@ html.moving-sort::view-transition-new(sort-card) {
     animation-duration: var(--dur-tab);
   }
 }
-
-/* C27: a line shown by its merchant's name keeps its own words under it; the name's fields sit together */
-.line-words { overflow-wrap: anywhere; }
-.name-line { display: grid; gap: var(--space-3); }
-.line-head .list-main > span:last-child { overflow-wrap: anywhere; } /* (a long name of the person's) */
-
-.rule-entry,
-.rules-undo {
-  overflow-wrap: anywhere;
-  gap: var(--space-2);
-}
-.rule-entry .btn,
-.rules-undo .btn {
-  min-height: var(--tap-crowded);
-}
-.rules-undo {
-  position: sticky;
-  top: calc(var(--safe-top) + var(--bar-h));
-  z-index: 1;
-}
-
-/* Owner report controls share space on narrow screens. */
-.research-owner .btn, .research-owner select { min-height: var(--tap-crowded); }
-
-.research-owner td:last-child { white-space: nowrap; }
-
-/* C61: a near-copy pair, its two wordings and its two answers. */
-.near-pair { display: grid; gap: var(--space-1); }
-.near-pair p { margin: 0; }

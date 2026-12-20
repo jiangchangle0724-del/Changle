@@ -2,13 +2,12 @@
 // Keep these fixed between builds. Explain any increase in the PR.
 // C78, 2026-12-20: 110,642 bytes of initial JS after deferring findings, gesture
 // effects and screen-specific words and helpers. Round 10% headroom up to a byte.
-// CSS re-measured 2026-12-20 after round 3 (C62 to C66: 16,798 bytes, the install notices,
-// net worth, polish and the money flow), so round 4's motion and gestures have room; C75
-// moves the screens' own rules into files loaded with their screens.
+// C75, 2026-12-20: first CSS after the screen split, including C69 home insights,
+// measured 12,262 bytes gzip. Round the 10% headroom up to the next byte.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET = { js: 121_707, css: 18_478 };
+const BUDGET = { js: 121_707, css: 13_489 };
 
 // esbuild names both entry points and lazy screens as entries. Start at the app
 // and follow only static imports, counting a chunk shared by several files once.

@@ -570,14 +570,16 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   22 board units, stretched a little in the air while its shadow stays on the board and shrinks
   under it, a quick push off each space on the way and a squash onto its feet as it lands. Its own
   hop on the spot waits while it walks.
-* **A traveler on foot doesn't hop** (the 3D board's, on a move: `stride` in `ui/ridePlan.ts`). The
-  2D token eases into every space; a person done that way stopped and started nearly seven times a
-  second, which looked like the picture stuttering however many frames there were. On foot a walk
-  is one stride: off over the first space's time at most, an even pace (a fifth quicker than the
-  hops on six spaces), slowing into the last, leaving and arriving when the hops do, the footsteps'
-  ticks where they were. Taken by a ride, the traveler is the ride's from the first frame (the board
-  already has the token on the space it's going to) and steps over from where it stood on its space
-  to the ride's line in 0.45 s, the dice still in the air.
+* **A traveler on foot doesn't hop**. Every team takes one stride per walk (`src/client/stride.ts`),
+  speeding up over the first space's time at most, keeping an even pace through the middle and
+  slowing into the last. The 2D hops and ticks keep their timing. A ride takes the traveler from
+  the first frame, stepping onto its line in 0.45 s while the dice are in the air. For everyone
+  else `RoundBoard` shares the walk's clock and slot in `stage.walks`. Once sent flying, the
+  traveler follows its token across the board. On foot it leans forward into a run (up to 7°),
+  banks inward (4°) and leans back under braking (4°). At the last space it dips 5% in 90 ms and
+  rises in 220 ms with a small rebound. Its base spreads 12% and returns in 300 ms, kicking up
+  a dozen specks of paper that fade within half a second. A soft patch under each base shrinks
+  and fades with lift, drawn for all teams together even with shadows off (`world3d/gait.ts`).
 * **Each space answers a token**, as a tile does in the phone games (`pressSpace` in
   `art/RoundBoard.tsx`). On a move's walk (`ui/Ride.tsx`) each space the token comes down on lights
   up for 0.4 s and ticks (`sfx.step`; the departures board's flap is for its rows); where the move

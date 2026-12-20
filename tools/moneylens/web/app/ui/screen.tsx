@@ -3,6 +3,7 @@
 import type { FunctionComponent } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { t, type Key } from "../first-words";
+import { screenStyles, stylesheet } from "../screenStyles";
 import { Head, Title } from "./common";
 import { navigation } from "./motion";
 
@@ -26,9 +27,11 @@ async function checkBuild(): Promise<"changed" | "same" | "unknown"> {
     const response = await fetch(location.pathname, { cache: "no-store" });
     if (!response.ok) return "unknown";
     const latest = new DOMParser().parseFromString(await response.text(), "text/html");
-    const script = (doc: Document) => doc.querySelector('script[type="module"]')?.getAttribute("src");
+    const script = (doc: Document) => doc.querySelector<HTMLScriptElement>('script[type="module"]');
     const next = script(latest);
-    return !next ? "unknown" : next === script(document) ? "same" : "changed";
+    const current = script(document);
+    if (!next?.src) return "unknown";
+    return next.src === current?.src && next.dataset.screens === current.dataset.screens ? "same" : "changed";
   } catch {
     return "unknown";
   }
@@ -47,10 +50,16 @@ export function screen<M, P extends object>(
   const preload = async (): Promise<void> => {
     if (ready) return;
     if (pending) return pending;
-    const files = document.querySelector<HTMLScriptElement>("script[data-screens]")?.dataset.screens;
-    const retry = failures && files?.split(" ").find((path) => path.startsWith(file + "-"));
+    const files = document.querySelector<HTMLScriptElement>("script[data-screens]")?.dataset.screens?.split(" ") ?? [];
+    const asset = (name: string, ext: string) => files.find((path) =>
+      path === name + ext || (path.startsWith(name + "-") && path.endsWith(ext)));
+    const retry = failures && asset(file, ".js");
     const request = retry ? import(`/assets/${retry}?retry=${failures}`) : load();
-    pending = request.then((module) => { ready = pick(module); }, (error) => {
+    const styles = screenStyles(file).map((name) => {
+      const path = asset(name, ".css");
+      return path ? stylesheet(path) : Promise.reject(new Error("Missing stylesheet: " + name));
+    });
+    pending = Promise.all([request, ...styles]).then(([module]) => { ready = pick(module); }, (error) => {
       failures++;
       pending = undefined;
       throw error;

@@ -10,9 +10,11 @@ import test from "node:test";
 const here = (path: string) => new URL(path, import.meta.url);
 const read = (path: string): string => readFileSync(here(path), "utf8");
 const dictionaries = ["../web/app/first-words.ts", "../web/app/i18n.ts"].map((path) => ({ path, text: read(path) }));
-const styles = read("../web/app/styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
+const sheets = ["styles.css", ...readdirSync(here("../web/app/styles")).map(name => `styles/${name}`)]
+  .map(name => read(`../web/app/${name}`).replace(/\/\*[\s\S]*?\*\//g, ""));
+const styles = sheets.join("\n");
 const siteTokens = here("../../../site/src/styles/tokens.css");
-const screens = ["../web/app/main.tsx", ...readdirSync(here("../web/app/ui")).map((name) => `../web/app/ui/${name}`)].map((path) => ({ path, text: read(path) }));
+const screens = ["../web/app/main.tsx", "../web/app/screenStyles.ts", ...readdirSync(here("../web/app/ui")).map((name) => `../web/app/ui/${name}`)].map((path) => ({ path, text: read(path) }));
 
 test("the site's tokens are unchanged, followed only by MoneyLens navigation tokens", { skip: !existsSync(siteTokens) && "the site isn't beside this tool" }, () => {
   const [shared, motion, ...extra] = read("../web/app/tokens.css").split("\n/* MoneyLens navigation */\n");
@@ -69,11 +71,13 @@ test("nothing but a field can be selected, pressing and holding brings up no men
 });
 
 test("with reduced motion, nothing slides or shrinks", () => {
-  const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(styles);
-  assert.ok(reduced, "the stylesheet ends with what changes under reduced motion");
-  const moving = [...styles.matchAll(/([^{}]+)\{[^{}]*\b(?:animation|transition):/g)].map((m) => m[1]!.trim().split(/\s*,\s*/)).flat();
-  assert.ok(moving.length >= 2);
-  for (const selector of moving) assert.ok(reduced[1]!.includes(`${selector} {`) || reduced[1]!.includes(`${selector},`), `${selector} still moves under reduced motion`);
+  for (const sheet of sheets) {
+    const moving = [...sheet.matchAll(/([^{}]+)\{[^{}]*\b(?:animation|transition):/g)].flatMap(m => m[1]!.trim().split(/\s*,\s*/));
+    if (!moving.length) continue;
+    const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(sheet);
+    assert.ok(reduced, "each moving sheet ends with its own reduced-motion overrides");
+    for (const selector of moving) assert.ok(reduced[1]!.includes(`${selector} {`) || reduced[1]!.includes(`${selector},`), `${selector} still moves under reduced motion`);
+  }
 });
 
 test("every word a person reads is there in both languages", () => {
@@ -119,7 +123,7 @@ test("the screens write nothing into the page to run or to style: the page's pol
 });
 
 test("the fonts and the styles load from this origin and nowhere else", () => {
-  const css = [read("../web/app/fonts/fonts.css"), read("../web/app/tokens.css"), read("../web/app/styles.css")].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = [read("../web/app/fonts/fonts.css"), read("../web/app/tokens.css"), styles].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.deepEqual([...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/["']/g, "")).sort(), ["/assets/fonts/figtree.woff2", "/assets/fonts/unbounded.woff2"]);
   assert.ok(!/@import/.test(css));
   const faces = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];

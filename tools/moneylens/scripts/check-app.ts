@@ -722,6 +722,8 @@ try {
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
   await page.getByText("存进：Maple 支票（按文件格式认出来的）", { exact: true }).waitFor();
   await page.getByText("新的 0 笔，账户里已经有的 3 笔，可能重复的 0 笔。").waitFor();
+  assert.equal(await page.locator(".line-exact .list-main").first().evaluate(el => getComputedStyle(el).fontWeight),
+    "600", "the deferred import styles preserve the shared preview weight");
   await page.getByText("没有新的交易要存。").waitFor();
   await page.getByRole("button", { name: "不存了" }).click();
   await title(page, "保险库打开了").waitFor();
@@ -2593,6 +2595,7 @@ try {
     const initial = new Set(loaded);
     assert.ok(Math.abs(await budgetTop() - beforeInsights) < 1, "the budget below the findings stayed in place");
     console.log("C78: slow 3G home painted with lazy scripts held, then the findings respected the prior dismissal without moving the budget");
+    assert.equal(await cold.locator('link[rel="stylesheet"]').count(), 1, "only the first stylesheet on a cold home");
 
     // Use the already synced phone before the cold screen reloads and retry probes.
     // The initial request set above stays frozen. Each cold reload below starts a new log.
@@ -2631,6 +2634,30 @@ try {
     await lift();
     await sheet.waitFor({ state: "detached" });
     await title(cold, "Your vault is open").waitFor();
+    // Throttle just the cold stylesheet: even if the module wins by several frames,
+    // the first frame with a real day heading must already have its Ledger type size.
+    const ledgerCss = "**/assets/Ledger-*.css";
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => { release = resolve; });
+    await cold.route(ledgerCss, async (route) => { await slow; await route.continue(); }, { times: 1 });
+    const firstHeading = cold.evaluate<string>(`new Promise(resolve => {
+      requestAnimationFrame(function sample() {
+        const heading = document.querySelector("main h3.day-head");
+        if (heading) resolve(getComputedStyle(heading).fontSize);
+        else requestAnimationFrame(sample);
+      });
+    })`);
+    try {
+      await Promise.all([
+        cold.waitForRequest(ledgerCss), cold.waitForResponse("**/assets/Ledger-*.js"),
+        cold.locator(".nav-ledger").click(),
+      ]);
+      await cold.locator(".screen-loading").waitFor();
+      await cold.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+      assert.equal(await cold.locator(".day-head").count(), 0, "wait for CSS before rendering the ledger");
+    } finally {
+      release();
+    }
     // With the preview script still in flight the first edge gesture must complete
     // a plain Back, leaving neither a translated page nor a detached preview.
     await cold.locator(".nav-ledger").tap();
@@ -2652,6 +2679,10 @@ try {
     await cold.locator(".nav-ledger").click();
     await cold.locator(".line-head").first().waitFor();
     await settle();
+    const finalHeading = await cold.locator("main h3.day-head").first().evaluate(el => getComputedStyle(el).fontSize);
+    assert.equal(finalHeading, "14px"); // --text-sm
+    assert.equal(await firstHeading, finalHeading, "the first frame already has the final heading size");
+    console.log("C75: throttled Ledger stylesheet, day heading on first paint", finalHeading);
     await touch("touchStart", 18, 500);
     await touch("touchMove", 20, 460);
     await touch("touchMove", 23, 350);
@@ -2738,6 +2769,14 @@ try {
     assert.equal(await cold.evaluate("history.state?.moneylens"), "import");
     assert.equal((await header.boundingBox())?.y, top?.y, "the loading header moved");
 
+    // Failing just the stylesheet must also leave a retryable screen, with no broken link cached.
+    await cold.route("**/assets/Import-*.css", (route) => route.abort(), { times: 1 });
+    await cold.reload();
+    await retry.waitFor();
+    await retry.click();
+    await cold.locator("#statement-file").waitFor({ state: "attached" });
+    assert.equal(await cold.locator('link[href*="/assets/Import-"]').count(), 1);
+
     // A newer entry script on the server requires a whole new document. The actual navigation
     // gets the real test build, still at Import.
     await cold.route(isImport, (route) => route.abort(), { times: 1 });
@@ -2751,11 +2790,16 @@ try {
     await cold.locator("#statement-file").waitFor({ state: "attached" });
     await cold.close();
 
-    // With normal idle time, the home asks for those same three scripts without a tap.
+    // With normal idle time, the home asks for tab scripts and their styles without a tap.
     const warm = await fresh.newPage();
     watch(warm);
     await warm.route("**/assets/*.js", (route) => route.continue());
-    await Promise.all([...Array.from(tabs.values(), (path) => warm.waitForResponse(`${ORIGIN}${path}`)), warm.goto(ORIGIN)]);
+    const styles = ["Ledger", "Import", "Budgets", "More"].map(name => warm.waitForResponse(`**/assets/${name}-*.css`));
+    await Promise.all([...Array.from(tabs.values(), (path) => warm.waitForResponse(`${ORIGIN}${path}`)), ...styles, warm.goto(ORIGIN)]);
+    for (const response of await Promise.all(styles)) {
+      assert.equal(response.status(), 200);
+      assert.match(response.headers()["cache-control"] ?? "", /immutable/);
+    }
     await title(warm, "Your vault is open").waitFor();
     console.log(`按需加载与重试通过 / ${screens.length} cold screens, retry, new build and idle tabs passed`);
   } finally {

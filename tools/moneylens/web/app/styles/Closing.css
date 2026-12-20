@@ -1,0 +1,4 @@
+/* MoneyLens closing (ADM-5): above the screen it is shown on, apart from it */
+.closing {
+  margin-block-end: var(--space-4);
+}
