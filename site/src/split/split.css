@@ -508,6 +508,9 @@
   font-size: var(--text-sm);
   line-height: var(--leading);
 }
+.ui-sheet-footer > .split-invite-who {
+  margin-bottom: var(--space-2);
+}
 /* a sentence stays whole while there is room for it (parts.tsx, Sentences) */
 .split-sentence {
   display: inline-block;
@@ -517,7 +520,7 @@
 .split-page .ui-empty-body {
   text-wrap: balance;
 }
-/* the link has just been changed: said once, under what the new one lets someone do */
+/* the link has just been changed: said once, below the new code */
 .split-invite-done {
   display: flex;
   align-items: flex-start;
@@ -539,6 +542,14 @@
 .split-invite-all {
   display: grid;
   gap: var(--space-6);
+}
+@media (max-height: 600px) {
+  .split-invite-all {
+    gap: var(--space-3);
+  }
+  .ui-sheet-footer:has(> .split-invite-who) {
+    padding-top: var(--space-2);
+  }
 }
 .split-friends {
   display: grid;
@@ -2178,7 +2189,7 @@ html[data-split-turn="down"]::view-transition-new(root) {
   justify-content: center;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
-  margin: calc(var(--space-2) * -1) 0 var(--space-2);
+  margin: var(--space-1) 0 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
@@ -2193,6 +2204,13 @@ html[data-split-turn="down"]::view-transition-new(root) {
    until the reading comes back. Then the read amount lights up once, and settles. */
 .split-add-amount > .split-figure {
   grid-area: 1 / 1;
+}
+/* Keep the keys still when a longer amount goes down a type size. Two captions have their own fit. */
+@media (height > 660px) {
+  .split-add-amount:not(:has(.split-add-sum.is-above)) > output.split-figure {
+    min-block-size: calc(var(--text-3xl) * var(--leading-tight));
+    line-height: calc(var(--text-3xl) * var(--leading-tight));
+  }
 }
 .split-add-amount.is-scanning > output {
   opacity: 0;
@@ -3139,6 +3157,9 @@ label.split-field:focus-within {
 }
 /* Leave room for the names and the warning even with the browser bars up. Keep the keypad intact. */
 @media (max-height: 740px) {
+  .split-add-back + .split-suggestions {
+    display: none;
+  }
   .split-add .split-bar {
     margin-bottom: 0;
   }
@@ -3621,14 +3642,40 @@ a.split-send-link {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-/* typed amounts: a narrow field at the end of each person's line */
+/* Keep the tabs above the scrolling people and the live balance just above Done. */
+.ui-sheet-body:has(> .split-amounts) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-2);
+}
+.split-amounts {
+  min-height: var(--tap-crowded);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.split-amount-status {
+  margin: 0 0 var(--space-2);
+}
+/* Five ordinary names fit above the total. Longer names still grow and scroll. */
+@media (max-height: 600px) {
+  .split-amounts {
+    margin-top: var(--space-2);
+  }
+  .split-amounts > .split-person {
+    min-height: var(--tap-crowded);
+    padding-block: calc(var(--space-1) / 2);
+  }
+}
+/* typed amounts: leave room for the last cent even after the field loses focus */
 .split-person-field {
   flex: none;
-  width: calc(var(--space-12) * 2 + var(--space-6));
+  width: calc(var(--space-12) * 3);
   min-height: var(--tap);
+  padding-inline: var(--space-2);
 }
 .split-person-field input {
-  padding-right: var(--space-3);
+  min-height: var(--tap-crowded);
+  padding-block: 0;
   font-variant-numeric: tabular-nums;
   text-align: end;
   caret-color: var(--gel);
@@ -3776,14 +3823,28 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   outline: 2px solid var(--gel);
 }
 .split-batch-amount > input {
-  width: calc(var(--tap) * 1.6);
+  /* Twelve tabular digits at the field's type size, with the currency sign outside. */
+  width: calc(var(--text-md) * 9);
+  min-height: var(--tap);
   padding: 0;
   border: 0;
   outline: 0;
   color: inherit;
   background: transparent;
   font: inherit;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
   text-align: end;
+}
+@media (max-width: 420px) {
+  .split-batch-row:has(.split-batch-amount) {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+  .split-batch-amount {
+    grid-column: 2;
+    justify-self: end;
+  }
 }
 
 /* ---------- 一句话记账 (Sentence.tsx): the sentence, then what it says, a pill a part ---------- */
@@ -3820,7 +3881,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   animation: split-pop var(--dur-enter) var(--ease-pop) both;
 }
 .split-sentence-none {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   font-size: var(--text-sm);
 }
 @media (prefers-reduced-motion: reduce) {
