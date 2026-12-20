@@ -79,8 +79,17 @@
 }
 
 /* ---------- the page of ledgers ---------- */
+/* Scoped to the card or icon, never the page's tool buttons. */
+:is(.split-ledger, .split-kind-mark, .split-kind-choice).is-tangerine { --gel: var(--gel-tangerine); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice).is-lime { --gel: var(--gel-lime); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice).is-blue { --gel: var(--gel-blue); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice).is-violet { --gel: var(--gel-violet); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice).is-pink { --gel: var(--gel-pink); }
+:is(.split-ledger, .split-kind-mark, .split-kind-choice).is-cyan { --gel: var(--gel-cyan); }
+.split-kind-choice.is-neutral { --gel: var(--color-text-3); }
 .split-ledgers {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -94,24 +103,28 @@
   padding: var(--pad-card);
   border-radius: var(--r-panel);
   color: var(--color-text);
-  background: var(--color-surface);
+  background: radial-gradient(ellipse 60% 120% at top left, color-mix(in oklab, var(--gel) 14%, transparent), transparent) var(--color-surface);
   box-shadow: var(--shadow-flat);
   text-decoration: none;
   transition:
-    background var(--dur-exit) var(--ease-out),
+    background-color var(--dur-exit) var(--ease-out),
     transform var(--dur-exit) var(--ease-out);
 }
 /* pressed, it gives a little, as a card would */
 .split-ledger:active {
-  background: var(--color-raised);
+  background-color: var(--color-raised);
   transform: scale(0.985);
 }
 /* who is in it, at its end beside its name (the faces on its own surface, not the page's) */
 .split-ledger > .split-crew-pile {
-  flex: none;
-  align-self: flex-start;
+  position: absolute;
+  inset-block-start: var(--pad-card);
+  inset-inline-end: var(--pad-card);
 }
 .split-ledger > .split-crew-pile > .split-face {
+  width: var(--space-6);
+  height: var(--space-6);
+  font-size: var(--text-xs);
   box-shadow: 0 0 0 2px var(--color-surface);
 }
 /* squared: 两清 in red ink stamped over its lower corner, small and askew, as on its settle page */
@@ -137,19 +150,36 @@
   min-width: 0;
 }
 .split-ledger-text strong {
-  font: 700 var(--text-lg) / var(--leading-tight) var(--font-display);
-  overflow-wrap: anywhere;
+  /* leave the faces just the end of this line, so the details can use the card's whole width */
+  padding-inline-end: calc(var(--space-8) * 2);
+  font: 700 var(--text-md) / var(--space-6) var(--font-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.split-ledger-text span {
+.split-ledger-text > span {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
+.split-ledger-time {
+  white-space: nowrap;
+}
+.split-ledger.is-square :is(.split-ledger-standing, .split-ledger-flag) {
+  padding-inline-end: calc(var(--space-12) + var(--space-2));
+}
 .split-ledger-text .split-ledger-standing {
   margin-top: var(--space-1);
   color: var(--color-text);
-  font-size: var(--text-md);
-  font-weight: 700;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 359px) {
+  .split-ledger-text .split-ledger-meta {
+    font-size: var(--text-xs);
+  }
 }
 .split-ledger > svg {
   flex: none;
@@ -222,10 +252,14 @@
   margin-top: var(--space-2);
 }
 .split-fine {
-  margin: var(--space-6) 0 0;
+  margin: var(--space-4) 0 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading);
+}
+.split-fine:not([role="alert"]) {
+  color: var(--color-text-3);
+  text-align: center;
 }
 
 /* ---------- in step with the server ---------- */
@@ -503,6 +537,23 @@
 .split-standing {
   padding: var(--space-6) 0 var(--space-4);
 }
+.split-standing .split-figure {
+  color: var(--color-text);
+  line-height: calc(var(--text-3xl) * var(--leading-tight));
+}
+.split-standing .split-figure.is-wide {
+  font-size: var(--text-md);
+}
+.split-standing .split-figure.is-owed,
+.split-ledger-text .split-ledger-standing.is-owed,
+.split-row-part.is-owed {
+  color: var(--color-success);
+}
+.split-standing .split-figure.is-owing,
+.split-ledger-text .split-ledger-standing.is-owing,
+.split-row-part.is-owing {
+  color: var(--gel-coral);
+}
 /* "你该收" and the amount are one sentence over two lines, in one voice: the words are not a label
    over a number */
 .split-standing-words {
@@ -513,11 +564,38 @@
   margin: 0;
   font: 800 var(--text-2xl) / var(--leading-tight) var(--font-display);
 }
+.split-standing .split-standing-lead:has(+ .split-figure) {
+  font-size: var(--text-xl);
+  margin-bottom: var(--space-1);
+}
 .split-standing-sub {
   margin: var(--space-2) 0 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+}
+/* On a short phone keep the first expense above the sticky dock. A long total can take its own line. */
+@media (max-height: 640px) {
+  .split-standing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: var(--space-2);
+    padding-block: var(--space-3);
+  }
+  .split-standing .split-figure {
+    order: 1;
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .split-standing-sub {
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+  .split-panel > .split-day:first-of-type .split-day-head {
+    margin-top: var(--space-1);
+  }
 }
 
 /* who is in it, as faces that open the people, and 邀请 beside them: under where you stand, over the
@@ -860,6 +938,9 @@
 .split-rows > li + li {
   border-top: 1px solid var(--color-line-soft);
 }
+.split-day .split-rows > li {
+  scroll-margin-block-end: calc(var(--tap-crowded) + var(--space-12) + var(--safe-bottom));
+}
 .split-row {
   display: flex;
   align-items: center;
@@ -933,6 +1014,44 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
+}
+.split-day .split-row-text {
+  grid-template-columns: minmax(0, 1fr);
+}
+.split-day .split-row-text strong,
+.split-day .split-row-text > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.split-day .split-row-text > span svg {
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+}
+.split-row-value {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.split-row-part {
+  color: var(--color-text-2);
+  font: 600 var(--text-xs) / var(--leading-tight) var(--font-text);
+  font-variant-numeric: tabular-nums;
+}
+.split-row-part.is-quiet {
+  color: var(--color-text-3);
+}
+@media (max-width: 359px) {
+  .split-day .split-row {
+    gap: calc(var(--space-3) / 2);
+  }
+  .split-day .split-row-text > span {
+    font-size: var(--text-xs);
+  }
 }
 /* 标成已转 from the row (SettleView; the touch round, T3 report C1): a ring at a transfer's start,
    ticked with one tap; the row after it still opens the transfer. The ring reaches into the list's
@@ -1167,7 +1286,7 @@ html[data-split-turn="down"]::view-transition-new(root) {
   animation: split-land var(--dur-emphasis) var(--ease-out) both;
 }
 .split-rows > .is-landing .split-row {
-  animation: split-lit calc(var(--dur-emphasis) * 3) var(--ease-out) both;
+  animation: split-lit calc(var(--dur-emphasis) * 2) var(--ease-out) both;
 }
 @keyframes split-land {
   from {
@@ -1177,8 +1296,9 @@ html[data-split-turn="down"]::view-transition-new(root) {
 }
 @keyframes split-lit {
   from {
-    background: color-mix(in oklab, var(--gel) 22%, transparent);
+    background: color-mix(in oklab, var(--gel-amber) 14%, transparent);
   }
+  to { background: transparent; }
 }
 
 /* ---------- settling ---------- */
@@ -1243,10 +1363,14 @@ html[data-split-turn="down"]::view-transition-new(root) {
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--space-8);
-  height: var(--space-8);
-  border-radius: var(--r-pill);
-  color: var(--color-text-2);
+  width: calc(var(--space-8) + var(--space-2));
+  height: calc(var(--space-8) + var(--space-2));
+  border-radius: var(--r-field);
+  color: var(--gel);
+  background: color-mix(in oklab, var(--gel) 16%, transparent);
+}
+.split-kind-mark.is-neutral {
+  color: var(--color-text-3);
   background: var(--color-raised);
 }
 .split-kind-mark svg {
@@ -1256,6 +1380,12 @@ html[data-split-turn="down"]::view-transition-new(root) {
 /* picking one in 详情: seven pills side by side, each a crowded target's height */
 .split-kinds .ui-pill-toggle {
   min-height: var(--tap-crowded);
+}
+.split-kind-choice .ui-pill-toggle[aria-pressed="false"] svg {
+  color: var(--gel);
+}
+.split-kind-choice:not(.is-neutral) .ui-pill-toggle[aria-pressed="true"] {
+  background: var(--gel);
 }
 .split-kinds .split-note {
   margin: var(--space-2) 0 0;
@@ -3124,6 +3254,9 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
 /* with less motion asked for, nothing drops or turns: the seal and the new row are simply there */
 @media (prefers-reduced-motion: reduce) {
   .split-rows > .is-landing,
+  .split-rows > .is-landing .split-row {
+    animation: none;
+  }
   .split-square.is-stamping .split-seal {
     animation: split-appear var(--dur-enter) var(--ease-out) both;
   }
