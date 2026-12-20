@@ -118,6 +118,24 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 /** How fast a team's moves go by now: its turn number this game, and whether this is a throw after doubles. */
 export const paceOf = (turn: number, again: boolean) => Math.min(turn <= 3 ? 1 : turn <= 10 ? 0.85 : 0.7, again ? 0.85 : 1);
 
+/**
+ * How far along a walk of `steps` spaces a traveler on foot is, `k` spaces' time into it (both in
+ * spaces). The 2D token hops from space to space, easing into each one; a person walking doesn't stop
+ * at every space, and done that way stopped and started nearly seven times a second. This is one
+ * stride for the whole walk: speeding up over the first space's time at most, an even pace, slowing
+ * into the last. It leaves and arrives when the hops do.
+ */
+export function stride(k: number, steps: number): number {
+  if (!(steps > 0)) return 0;
+  const x = clamp(k, 0, steps);
+  // (the time, in spaces, it speeds up for and slows down for; a walk of one space is all of both)
+  const a = Math.min(1, steps / 2);
+  const v = steps / (steps - a);
+  if (x < a) return (v * x * x) / (2 * a);
+  if (x > steps - a) return steps - (v * (steps - x) * (steps - x)) / (2 * a);
+  return v * (x - a / 2);
+}
+
 /** ms a space for a throw's own walk. */
 export const perSpace = (steps: number, pace: number) => Math.max(BEAT.quick, clamp(BEAT.walk / Math.max(1, steps), BEAT.quick, BEAT.slow) * pace);
 
