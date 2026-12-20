@@ -403,8 +403,8 @@ export function ReviewPanel({ page, code, tail, asked = false, onPage }: { page:
   }, [mine?.ref]);
   if (mine) {
     return (
-      <section class="panel">
-        <h2 class="panel-title">{t("reviewMine")}</h2>
+      <section class="panel review-saved">
+        <h2 class="panel-title" aria-live="polite">{t("reviewThanks")}</h2>
         <ul class="reviews">
           <ReviewItem review={{ ...mine, name: page.order.name, goods: "", ref: mine.ref ?? "", helpful: mine.helpful ?? 0 }} helpful="count" />
         </ul>

@@ -10,7 +10,10 @@
 import { slotText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
 import { unitNames } from "../engine/label";
-import type { Unit } from "../engine/types";
+import { weighed, type OrderStatus, type Unit } from "../engine/types";
+import { dollars } from "../engine/money";
+import type { BuyerOrder } from "../api";
+import type { InviteTerms } from "../engine/invite";
 import type { MY_STRINGS } from "./i18n-my";
 import type { SELL_STRINGS } from "./i18n-sell";
 
@@ -43,7 +46,7 @@ const STRINGS = {
   close: { zh: "关闭", en: "Close" },
   loading: { zh: "正在打开", en: "Opening" },
   retry: { zh: "再试一次", en: "Try again" },
-  copyCode: { zh: "复制订单号", en: "Copy the code" },
+  copyCode: { zh: "复制订单号", en: "Copy order number" },
   copyEmail: { zh: "复制收款邮箱", en: "Copy the email" },
   copyPay: { zh: "复制付款方式", en: "Copy this" },
   payCash: { zh: "现金", en: "Cash" },
@@ -177,6 +180,16 @@ const STRINGS = {
   caseFull: { zh: "刚好凑满 {n} 箱", en: "Exactly {n} full case(s)" },
   caseYou: { zh: "算上你的", en: "With yours" },
   arrivedTitle: { zh: "货到了", en: "The goods are in" },
+  showPickup: { zh: "看取货码", en: "Show pickup code" },
+  showAtPickup: { zh: "取货时出示", en: "Show at pickup" },
+  orderCopied: { zh: "已复制", en: "Copied" },
+  stageConfirmed: { zh: "已确认，等到货", en: "Confirmed. Waiting for items" },
+  stagePaid: { zh: "已付款", en: "Paid" },
+  inviteShop: { zh: "邀请朋友逛这家店", en: "Invite a friend to this shop" },
+  inviteShopNone: { zh: "把这家店发给朋友，从你的链接下的单会显示在这里", en: "Share this shop with friends. Orders from your link show here." },
+  inviteValid: { zh: "领券后 {n} 天内有效", en: "Valid for {n} days after issue" },
+  savedHere: { zh: "只存在这台手机上", en: "Saved on this device" },
+  removeGood: { zh: "取消收藏：{name}", en: "Remove from saved items: {name}" },
   pickupCodeTitle: { zh: "取货码", en: "Pickup code" },
   hereTitle: { zh: "到了取货点？", en: "At the pickup point?" },
   hereLine: { zh: "点一下「我到了」，店家看过后这里会显示。", en: "Tap to let the shop know. You’ll see here when they’ve seen it." },
@@ -325,8 +338,7 @@ const STRINGS = {
   reviewsMore: { zh: "再看一些", en: "More" },
   reviewBought: { zh: "买了：{goods}", en: "Bought: {goods}" },
   reviewReply: { zh: "商家回复", en: "The shop replied" },
-  reviewMine: { zh: "你的评价", en: "Your review" },
-  reviewAsk: { zh: "这一单怎么样？", en: "How was this order?" },
+  reviewAsk: { zh: "这一单怎么样？", en: "How was your order?" },
   reviewStars: { zh: "给几颗星", en: "How many stars" },
   reviewWords: { zh: "说说这一单（选填）", en: "A few words (optional)" },
   reviewPhotos: { zh: "照片（最多 3 张，可不加）", en: "Photos (up to 3, if you like)" },
@@ -341,10 +353,10 @@ const STRINGS = {
   reviewsEvery: { zh: "全部 {n}", en: "All {n}" },
   reviewsShots: { zh: "有图 {n}", en: "With photos {n}" },
   reviewPhotosOf: { zh: "{name} 的照片", en: "Photos from {name}" },
-  reviewSend: { zh: "发表评价", en: "Post the review" },
+  reviewSend: { zh: "发表评价", en: "Post review" },
   reviewNeedStars: { zh: "先选几颗星", en: "Pick the stars first" },
   reviewDone: { zh: "这一单已经评价过了", en: "This order has its review already" },
-  reviewThanks: { zh: "谢谢你的评价！", en: "Thanks for the review!" },
+  reviewThanks: { zh: "谢谢你的评价", en: "Thanks for your review" },
   tabHome: { zh: "首页", en: "Home" },
   tabCart: { zh: "购物车", en: "Cart" },
   tabMe: { zh: "我的", en: "Me" },
@@ -356,7 +368,6 @@ const STRINGS = {
   meGoing: { zh: "进行中 {n}", en: "Under way {n}" },
   meToReview: { zh: "待评价 {n}", en: "To review {n}" },
   stateNew: { zh: "待确认", en: "To be confirmed" },
-  statePickup: { zh: "待取货", en: "To pick up" },
   stateDelivery: { zh: "待送达", en: "On its way" },
   statePost: { zh: "待寄出", en: "To be sent" },
   stateReview: { zh: "待评价", en: "To review" },
@@ -383,7 +394,7 @@ const STRINGS = {
   meNewOffers: { zh: "新开团 {n} 个", en: "{n} new group buy(s)" },
   meNewOffer: { zh: "新开团", en: "New" },
   meBack: { zh: "到货了", en: "Back in stock" },
-  meGoods: { zh: "收藏的商品", en: "Saved items" },
+  meGoods: { zh: "收藏的商品 · {n}", en: "Saved items · {n}" },
   meGoodsGone: { zh: "有 {n} 样收藏的商品已经下架了。", en: "{n} saved item(s) are gone." },
   meGoodsClear: { zh: "清掉", en: "Clear them" },
   homeKept: { zh: "收藏的店", en: "Saved shops" },
@@ -447,7 +458,7 @@ const STRINGS = {
   reviewsNewest: { zh: "最新", en: "Newest" },
   reviewsHelpful: { zh: "最有用", en: "Most helpful" },
   // 拼单: an order's own link, sent to friends; and a group buy opened from one
-  inviteTitle: { zh: "邀朋友一起拼", en: "Invite friends" },
+  inviteTitle: { zh: "邀请朋友参团", en: "Invite a friend to this group buy" },
   inviteNone: { zh: "把这个团发给朋友，从你的链接下的单会显示在这里", en: "Send this group buy to friends. Orders from your link show here." },
   invitedSome: { zh: "{names} 跟你一起拼了", en: "{names} joined you" },
   invitedMore: { zh: "{names} 等 {n} 位朋友跟你一起拼了", en: "{n} friends joined you, including {names}" },
@@ -461,10 +472,8 @@ const STRINGS = {
   inviteFirst: { zh: "你下单后，会显示在 TA 的订单里", en: "Your order will show on theirs" },
   // 邀请有礼: a shop's reward for a new friend, on its pages, an order's and the coupon's
   inviteTag: { zh: "邀请有礼", en: "Invite reward" },
-  inviteEvery: { zh: "邀来新朋友送 {off} 券", en: "{off} coupon for each new friend" },
-  inviteEveryMin: { zh: "邀来新朋友送 {off} 券（满 {min} 可用）", en: "{off} coupon for each new friend (from {min})" },
-  inviteReward: { zh: "朋友第一次在这家店下单，拿到货后你得一张 {off} 券", en: "When a friend's first order here is in their hands, you get a {off} coupon" },
-  inviteRewardMin: { zh: "朋友第一次在这家店下单，拿到货后你得一张 {off} 券（满 {min} 可用）", en: "When a friend's first order here is in their hands, you get a {off} coupon (from {min})" },
+  inviteReward: { zh: "朋友首单拿到货，你得 {off} 券", en: "Get a {off} coupon after a friend receives their first order here." },
+  inviteRewardMin: { zh: "朋友首单拿到货，你得 {off} 券 · 满 {min} 可用", en: "Get a {off} coupon after a friend receives their first order here. Use on {min}+" },
   inviteRewarded: { zh: "朋友帮你赢了 {n} 张券，在「我的券」里", en: "Friends earned you {n} coupon(s): see My coupons" },
   giftInviteNote: { zh: "谢谢你邀请朋友来下单", en: "Thanks for bringing a friend" },
   // 商品问答 (问大家): a good's questions and answers; asking; answering from an order
@@ -495,7 +504,7 @@ const STRINGS = {
   answerCount: { zh: "已有 {n} 个回答", en: "{n} answer(s) so far" },
   answerThanks: { zh: "谢谢你的回答！", en: "Thanks for answering!" },
   // 订单有问题 (src/engine/issue.ts): on a buyer's order page, and what both sides read of it
-  issueAsk: { zh: "这一单有问题？", en: "Something wrong with this order?" },
+  issueAsk: { zh: "这一单有问题？", en: "Problem with this order?" },
   issueTitle: { zh: "这一单哪里不对？", en: "What went wrong?" },
   issueLead: { zh: "告诉商家，商家会在这一页回复你。着急的话直接打电话更快。", en: "Tell the shop here and it answers on this page. If it's urgent, calling is quicker." },
   issueKindLabel: { zh: "是什么问题", en: "What's the problem" },
@@ -615,21 +624,20 @@ const STRINGS = {
   trackPicked: { zh: "取货", en: "Picked up" },
   trackDelivered: { zh: "送达", en: "Delivered" },
   // where an order is, at the top of its page (Order.tsx stageOf), and what changed while it was open
-  stageWaitConfirm: { zh: "等商家确认", en: "Waiting for the merchant" },
+  stageWaitConfirm: { zh: "等商家确认", en: "Waiting for the shop" },
   stageWaitConfirmLine: { zh: "确认以后，这里会自己更新。", en: "This updates by itself once they confirm." },
   stageWaitWeight: { zh: "先别转账，等店家称好", en: "Wait for the final weight before paying" },
   stageWeightReady: { zh: "称好了，请核对金额", en: "Weighed, check the amount" },
   checkWeightPayment: { zh: "商家在核对金额", en: "The shop is checking the amount" },
   trackChecking: { zh: "核对中", en: "Checking" },
   orderAmount: { zh: "订单金额", en: "Order amount" },
-  stagePay: { zh: "商家确认了，请付款", en: "Confirmed: time to pay" },
-  stagePayLine: { zh: "付款时在备注里写订单号 {code}。", en: "Put the order code {code} in the payment note." },
+  stagePay: { zh: "商家已确认，按店家说明付款", en: "Confirmed. Follow the shop’s payment instructions" },
   stageWaitGoods: { zh: "已付款，等到货", en: "Paid: waiting for the goods" },
   stageWaitGoodsLine: { zh: "到货了，这里会告诉你。", en: "This says so when they're in." },
-  stageArrivedPickup: { zh: "到货了，可以去取了", en: "In: ready to pick up" },
+  stageArrivedPickup: { zh: "可以取货了", en: "Ready for pickup" },
   stageArrivedDelivery: { zh: "到货了，按约好的时间送", en: "In: coming as arranged" },
   stageArrivedPost: { zh: "到货了，就要寄出", en: "In: about to be posted" },
-  stagePicked: { zh: "取到了", en: "Picked up" },
+  stagePicked: { zh: "已交付", en: "Picked up" },
   stageDelivered: { zh: "送到了", en: "Delivered" },
   stageSent: { zh: "已寄出", en: "Sent" },
   pushMe: { zh: "通知我", en: "Notify me" },
@@ -675,7 +683,7 @@ const STRINGS = {
   tailWrong: { zh: "订单号或电话后四位不对。", en: "The code or the last four digits don't match." },
   tailLocked: { zh: "试错太多次，这一单今天打不开了。明天再试，或者联系商家。", en: "Too many wrong tries: this order stays shut today. Try tomorrow, or ask the merchant." },
   payTitle: { zh: "付款", en: "Paying" },
-  payMemo: { zh: "付款时在备注里写订单号", en: "Put the order code in the payment note" },
+  payMemo: { zh: "如果转账，请备注订单号", en: "For transfers, include your order number" },
   payWait: { zh: "有按重量卖的商品：等商家称重后告诉你实际金额再付。", en: "Something here is sold by weight: wait for the merchant to weigh it and tell you the amount." },
   finalAmount: { zh: "实际金额", en: "Final amount" },
   weighed: { zh: "实称 {w}", en: "weighed {w}" },
@@ -689,7 +697,7 @@ const STRINGS = {
   cancelYes: { zh: "取消订单", en: "Cancel the order" },
   cancelNo: { zh: "先不取消", en: "Keep it" },
   cancelled: { zh: "取消了", en: "Cancelled" },
-  noChange: { zh: "团已截单，或者这一单已经付款：要改请联系商家。", en: "The group buy has closed, or this order is paid for: ask the merchant to change it." },
+  noChange: { zh: "要改请联系商家。", en: "Contact the shop to request a change." },
   toOffer: { zh: "回到这个团", en: "Back to the group buy" },
   orderedAt: { zh: "下单时间 {when}", en: "Ordered {when}" },
 
@@ -742,6 +750,26 @@ export function t(key: Key, vars: Record<string, string | number> = {}): string 
   // (a merchant's word on a buyer's page would show as its key: tests/design.test.mjs makes sure none is asked for there)
   return (lines[key]?.[lang] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? "")).replace(/\(s\)/g, vars.n === 1 ? "" : "s");
 }
+
+/** Pickup progress is separate from payment, including on the orders list. */
+export function pickupStage(status: OrderStatus, arrived: boolean): Key {
+  return arrived ? "stageArrivedPickup" : status === "confirmed" ? "stageConfirmed" : "stageWaitConfirm";
+}
+
+export function paymentHint(order: Pick<BuyerOrder, "status" | "paid" | "final" | "lines">, changed = false): string {
+  if (changed) return t("checkWeightPayment");
+  if (order.paid) return t("stagePaid");
+  if (order.status !== "confirmed") return t("stageWaitConfirmLine");
+  if (order.final === null) return t("stageWaitWeight");
+  return t(order.lines.some(line => weighed(line.unit)) ? "stageWeightReady" : "stagePay");
+}
+
+export function inviteRewardText({ off, min }: Pick<InviteTerms, "off" | "min">): string {
+  const amount = (cents: number) => dollars(cents).replace(/\.00$/, "");
+  return t(min ? "inviteRewardMin" : "inviteReward", { off: amount(off), min: amount(min) });
+}
+
+export const inviteValidity = (days?: number) => days && days > 0 ? t("inviteValid", { n: days }) : "";
 
 /** "袋", "lb" */
 export const unitName = (unit: Unit): string => unitNames[unit][lang];
