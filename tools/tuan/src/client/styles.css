@@ -1696,6 +1696,14 @@ a.shop-name {
 }
 
 /* ---------- checkout ---------- */
+.checkout-wait .ghost {
+  animation: none;
+  background: var(--color-surface);
+}
+form[data-direct] > .panel,
+form[data-direct] > .dock {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
 .seg {
   display: grid;
   grid-auto-flow: column;
@@ -5225,6 +5233,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--on-press);
 }
 .choices .row-between {
+  animation: fade var(--dur-exit) var(--ease-out);
   justify-content: space-between;
 }
 .choices .row-between strong {
@@ -6535,8 +6544,8 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--color-text);
   scroll-snap-align: start;
   transition:
-    background var(--dur-exit) var(--ease-out),
-    color var(--dur-exit) var(--ease-out);
+    background var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
 }
 .slot-day strong {
   font-size: var(--text-md);
@@ -6574,8 +6583,8 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   transition:
-    background var(--dur-exit) var(--ease-out),
-    color var(--dur-exit) var(--ease-out);
+    background var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
 }
 .slot[aria-pressed="true"] {
   background: var(--press);

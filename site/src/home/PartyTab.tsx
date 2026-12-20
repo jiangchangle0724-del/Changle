@@ -6,6 +6,7 @@ import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { LIGHTS, reduced, setLight } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
+import { nyeNow } from "../router";
 import { usePenaltyText, useStore } from "../store";
 import { Pill } from "../ui/Pill";
 import { Tile } from "../ui/Tile";
@@ -82,6 +83,8 @@ export function PartyTab({
   const { players, ui, lang, fillSeats } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
+  const today = nyeNow();
+  const date = (today.getMonth() + 1) * 100 + today.getDate();
   const n = players.length;
   const [playersOpen, setPlayersOpen] = useState(false);
   const [soonCard, setSoonCard] = useState<SoonMeta | null>(null);
@@ -238,6 +241,11 @@ export function PartyTab({
   return (
     <div className="party">
       <div className="party-side">
+        {(date >= 1220 || date === 101) && (
+          <a href="/nye" className="btn btn-gold btn-block">
+            <Dices aria-hidden="true" />{zh ? "跨年夜" : "New Year's Eve"}
+          </a>
+        )}
         <section className="tonight" aria-label={ui("tonight")}>
           <div className="tonight-head">
             <h2 className="section-title">{ui("tonight")}</h2>
