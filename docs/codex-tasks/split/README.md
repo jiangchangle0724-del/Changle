@@ -33,6 +33,8 @@ Always:
 | [U4](U4-motion.md) | The settle picture draws itself; what changes while you look says so; nothing waits | `SettleView.tsx`, `Ledgers.tsx`, `LedgerPage.tsx`, `parts.tsx`, `split.css` |
 | [U5](U5-first-time.md) | 第一次来: the empty page says what it is, a sample ledger to play with, a new ledger's three steps | `Ledgers.tsx`, `LedgerPage.tsx`, `SplitApp.tsx`, `sample.ts` (new), `FirstTime.tsx` (new) |
 | [U6](U6-sentences.md) | 一句话记账 reads how people really say it: a corpus first, then the parser | `site/tests/split/sentences.ts` (new), `sentence.ts`, `SENTENCE_SAYS` |
+| [U7](U7-nudges.md) | 两清 notices for you: the currency where you are, and when it's time to settle | `smart.ts`, `AddExpense.tsx`, `LedgerPage.tsx` |
+| [U8](U8-look-audit.md) | Every screen looked at as the best designer would: a ranked report with screenshots, no code | `docs/codex-tasks/split/U8-look-audit-report.md` (new) |
 
 The U cards are the upgrade round of 2026-12-19 (Steve: beat every app like it, and be smarter), done with Codex's newest model. The T cards are the touch round of 2026-12-12. They stand on `site/src/split/gesture.ts` (the
 arithmetic of a drag: speed, rubber band, where a thrown thing rests, the spring home) and
