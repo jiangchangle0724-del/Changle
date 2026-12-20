@@ -344,6 +344,7 @@ const STRINGS = {
   brandOther: { zh: "MoneyLens", en: "心里有数" },
   backToTools: { zh: "工具", en: "Tools" },
   switchLang: { zh: "English", en: "中文" },
+  screenFailed: { zh: "这一页没打开，可能是网络或刚更新", en: "This page didn't open: the network, or a new version" },
   retry: { zh: "再试一次", en: "Try again" },
   working: { zh: "稍等", en: "One moment" },
   licences: { zh: "字体和代码的许可", en: "Font and code licences" },

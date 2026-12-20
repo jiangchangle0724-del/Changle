@@ -388,6 +388,18 @@ noscript {
 .skeleton-short {
   width: 60%;
 }
+/* Keep the header in its final position and the footer below the fold on a slow tab. */
+.screen-loading {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.hero > .screen-loading {
+  min-height: calc(100vh - var(--tabs-h) - var(--tap-crowded) * 2);
+}
+.screen-failed {
+  color: var(--color-text-2);
+}
 
 .foot {
   margin-top: var(--space-8);

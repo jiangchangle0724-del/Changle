@@ -3,6 +3,7 @@
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { partsOf } from "../../../src/app/devices";
+import type { AccountKind } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../i18n";
 import type { Trouble } from "../../../src/vault/sync";
@@ -86,6 +87,10 @@ export function Title({ children, quiet = false }: { children: ComponentChildren
     </h1>
   );
 }
+
+const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: "kindSavings", credit: "kindCredit" };
+/** The kind of an account, in words. */
+export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 
 /** A moment, in the page's language and this device's own time: the day and the time, and the year when it is not this one. */
 export function dateText(at: number): string {

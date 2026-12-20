@@ -3,6 +3,8 @@
 //   index.html                  the app's page
 //   demo.html                   the separate demo page
 //   assets/demo-<hash>.js       the demo entry and invented vault (never loaded by the app)
+//   assets/chunk-<hash>.js      shared modules (the page preloads only its static dependencies)
+//   assets/<screen>-<hash>.js   on-demand screens (App.tsx)
 //   assets/app-<hash>.js|css    the script and the styles (the fonts, changle.ca's tokens, the app's own)
 //   assets/pdf-<hash>.js        PDF.js, loaded only when a PDF is chosen (src/web/pdfload.ts)
 //   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
@@ -17,6 +19,7 @@
 // page's content security policy allows neither.
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
+import { checkBudget, firstScripts } from "./budget.mjs";
 import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -37,9 +40,21 @@ await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party f
 
 const css = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
-async function page(js, cssName, name = "index.html") {
+async function page(metafile, cssName, demo = false) {
   const html = await readFile("web/app/index.html", "utf8");
-  await writeFile(`${out}/${name}`, html.replace("__JS__", js).replace("__CSS__", cssName));
+  const filename = (path) => path.split("/").pop();
+  const [js, ...shared] = firstScripts(metafile, demo ? "web/demo/main.tsx" : "web/app/main.tsx").map(filename);
+  // Discover static dependencies with the entry, without preloading lazy screens.
+  const links = shared.map((file) => '<link rel="modulepreload" href="/assets/' + file + '" />');
+  // esbuild rewrites literal imports. Keep those same filenames for a retry
+  // under a fresh URL, without fetching a second manifest on startup.
+  const screens = Object.entries(metafile.outputs)
+    .filter(([, output]) => output.entryPoint?.startsWith("web/app/ui/"))
+    .map(([path]) => filename(path));
+  const text = html.replace("__JS__", js).replace("__CSS__", cssName)
+    .replace("<!-- modulepreload -->", links.join("\n    "))
+    .replace("__SCREENS__", demo ? "" : screens.join(" "));
+  await writeFile(out + (demo ? "/demo.html" : "/index.html"), text);
 }
 
 // PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
@@ -70,12 +85,15 @@ const commit = () => {
 const appVersion = (process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || commit() || "dev").replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "dev";
 
 const options = {
-  entryPoints: { app: "web/app/main.tsx", demo: "web/demo/main.tsx" },
+  entryPoints: { app: "web/app/main.tsx" },
   define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), APP_VERSION: JSON.stringify(appVersion) },
   // (the documents a person agrees to, legal/*.md, taken in as their text: web/app/legal.ts)
   loader: { ".md": "text" },
   outdir: `${out}/assets`,
-  format: "iife",
+  format: "esm",
+  splitting: true,
+  chunkNames: "[name]-[hash]",
+  metafile: true,
   bundle: true,
   target: ["es2019", "chrome80", "safari14.1"],
   jsx: "automatic",
@@ -84,26 +102,29 @@ const options = {
   logLevel: "warning",
 };
 
+// Building the demo separately keeps its in-memory server out of the app,
+// and its static imports from turning a lazy tab into a re-export stub.
+const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx" }, splitting: false };
+
 if (watch) {
-  const styles = async () => writeFile(`${out}/assets/app.css`, await css());
-  await styles();
-  await page("app.js", "app.css");
-  await page("demo.js", "app.css", "demo.html");
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "styles", setup: (build) => build.onEnd(styles) }] });
-  await ctx.watch();
+  const pages = async ({ metafile }) => {
+    if (!metafile) return;
+    await writeFile(`${out}/assets/app.css`, await css());
+    await page(metafile, "app.css");
+  };
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "pages", setup: (build) => build.onEnd(pages) }] });
+  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [{ name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", true)) }] });
+  await Promise.all([ctx.watch(), demo.watch()]);
   console.log("watching…");
 } else {
-  const built = await esbuild.build({ ...options, minify: true, entryNames: "[name]-[hash]", metafile: true });
-  const js = Object.keys(built.metafile.outputs)
-    .find((file) => /\/app-[^/]+\.js$/.test(file))
-    .split("/")
-    .pop();
+  const bundle = (entry) => esbuild.build({ ...entry, minify: true, entryNames: "[name]-[hash]" });
+  const [built, demo] = await Promise.all([bundle(options), bundle(demoOptions)]);
   const { code } = await esbuild.transform(await css(), { loader: "css", minify: true, target: options.target });
   const cssName = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
   await writeFile(`${out}/assets/${cssName}`, code);
-  await page(js, cssName);
-  const demoJs = Object.keys(built.metafile.outputs).find((file) => /\/demo-[^/]+\.js$/.test(file)).split("/").pop();
-  await page(demoJs, cssName, "demo.html");
-  const size = Object.values(built.metafile.outputs).reduce((sum, file) => sum + file.bytes, 0);
-  console.log(`dist/app: scripts (app and demo) ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
+  await page(built.metafile, cssName);
+  await page(demo.metafile, cssName, true);
+  if (process.argv.includes("--budget")) checkBudget(built.metafile, `${out}/assets/${cssName}`);
+  const size = Object.values({ ...built.metafile.outputs, ...demo.metafile.outputs }).reduce((sum, file) => sum + file.bytes, 0);
+  console.log(`dist/app: scripts (app, demo and all screens) ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
 }
