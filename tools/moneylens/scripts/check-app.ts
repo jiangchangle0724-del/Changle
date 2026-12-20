@@ -1190,8 +1190,7 @@ try {
   const dashboardLive = async (english = false): Promise<void> => {
     assert.equal(await page.locator(".dashboard-amount").innerText(), "$139.10");
     assert.deepEqual(await page.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$0.00", "-$139.10"]);
-    await page.locator(".dashboard-insights").getByText(english ? "This month, spending exceeded money in by $139.10." : "这个月花的比进的多 $139.10。", { exact: true }).waitFor();
-    assert.ok(await page.locator(".dashboard-insights li").count() <= 4);
+    assert.equal(await page.locator(".dashboard-insights .insight").count(), 0, "five lines are too few for an insight");
     // (the wallet: the pace and the six months are pictures with words; where the money went is bars under their words)
     assert.equal(await page.locator(".chart-svg[role=img][aria-label]").count(), 2);
     const ring = page.locator(".spend-list .spend-row");
@@ -2198,9 +2197,21 @@ try {
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
 
+  // C69: enough activity in both months for the C53 changes below. One invented file, after the fixed-count checks.
+  const activity = ["202610", "202611"].flatMap((month) => Array.from({ length: 20 }, (_, i) => {
+    const date = month + String(i + 1).padStart(2, "0");
+    return `<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>${date}<TRNAMT>-1.${i + 10}<FITID>notice-${date}<NAME>INVENTED BOOKMARK</STMTTRN>`;
+  }));
+  await place(page, "Import");
+  await page.setInputFiles("#statement-file", file("activity.ofx", bankV1({ lines: activity.join("\n") }).replaceAll("20261031", "20261128")));
+  await page.getByRole("button", { name: "Save into the vault (40)", exact: true }).click();
+  await page.getByText("Sent to the server: your other devices will have it too.").waitFor();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await title(page, "Your vault is open").waitFor();
+
   // C53: invented category changes open the described month, with a visible chevron and description.
   await place(page, "Transactions");
-  for (const [day, amount] of [["2026-08-03", "10"], ["2026-09-03", "10"], ["2026-10-03", "400"], ["2026-11-03", "600"]]) {
+  for (const [day, amount] of [["2026-07-03", "10"], ["2026-08-03", "10"], ["2026-09-03", "10"], ["2026-10-03", "400"], ["2026-11-03", "600"]]) {
     await page.getByRole("button", { name: "Enter a line", exact: true }).click();
     await page.locator("#entry-day").fill(day!);
     await page.locator("#entry-direction").selectOption("out");
@@ -2212,8 +2223,15 @@ try {
   }
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
-  const homeChange = page.locator(".dashboard-insights .insight-pick").filter({ hasText: "Eating out" });
-  assert.ok((await homeChange.boundingBox())!.height >= 44);
+  const allInsights = async (on: Page): Promise<void> => {
+    const full = on.locator(".dashboard-insights .insight-full");
+    if (!await full.isVisible()) await on.locator(".dashboard-insights .insight-all").click();
+    await full.waitFor();
+  };
+  await allInsights(page);
+  const diningRise = page.locator(".dashboard-insights .insight-rise").filter({ hasText: "Eating out" });
+  const homeChange = diningRise.locator(".insight-pick");
+  assert.ok((await homeChange.boundingBox())!.height >= 48);
   assert.equal(await homeChange.locator(".share-go").evaluate((el) => getComputedStyle(el).opacity), "1");
   assert.ok(await homeChange.getAttribute("aria-describedby"));
   await homeChange.scrollIntoViewIfNeeded();
@@ -2226,6 +2244,20 @@ try {
   await screen(page, "home-change-lines-en");
   await page.goBack();
   await title(page, "Your vault is open").waitFor();
+  // The demo forgets all edits on reload. Check that a real vault remembers the monthly dismissal.
+  await page.getByText("Synced", { exact: true }).waitFor();
+  await allInsights(page);
+  const beforeDismiss = await page.locator(".insight-full .insight").count();
+  const noticeSaved = page.waitForResponse((r) => r.url() === ORIGIN + "/api/sync/push" && r.request().method() === "POST");
+  await diningRise.locator(".insight-dismiss").click();
+  await diningRise.waitFor({ state: "detached" });
+  assert.equal((await noticeSaved).status(), 200);
+  await page.reload();
+  await title(page, "Your vault is open").waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  await allInsights(page);
+  assert.equal(await diningRise.count(), 0);
+  assert.equal(await page.locator(".insight-full .insight").count(), beforeDismiss - 1);
   await place(page, "Overview");
   await page.getByLabel("Month", { exact: true }).selectOption("2026-10");
   await page.getByRole("button", { name: "See October in review", exact: true }).click();
@@ -2755,8 +2787,40 @@ try {
     const dashboardDemo = async (english = false): Promise<void> => {
       assert.equal(await demo.locator(".dashboard-amount").innerText(), "$2,221.83");
       assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$2,680.52"]);
-      await demo.locator(".dashboard-insights").getByText(english ? "This month, money in exceeded spending by $2,680.52." : "这个月进的比花的多 $2,680.52。", { exact: true }).waitFor();
-      assert.ok(await demo.locator(".dashboard-insights li").count() <= 4);
+      const noticed = demo.locator(".dashboard-insights");
+      await noticed.getByRole("heading", { name: english ? "MoneyLens noticed" : "心里有数发现了", exact: true }).waitFor();
+      const cards = noticed.locator(".insight-cards > .insight");
+      await cards.nth(1).waitFor();
+      assert.ok(await cards.count() <= 3);
+      assert.equal(await cards.first().locator(".insight-dismiss").innerText(), english ? "Got it" : "知道了");
+      assert.equal(await cards.first().locator(".insight-mute").innerText(), english ? "Don't show this kind" : "不再提醒这类");
+      for (const selector of [".insight-pick", ".insight-dismiss", ".insight-mute", ".insight-all"]) {
+        const box = await noticed.locator(selector).first().boundingBox();
+        assert.ok(box && box.height >= 48 && box.width >= 48, selector);
+      }
+      const allText = await noticed.locator(".insight-all").innerText();
+      await allInsights(demo);
+      const n = await noticed.locator(".insight-full .insight").count();
+      assert.ok(n > 3);
+      assert.equal(allText, english ? `All ${n}` : `全部 ${n} 条`);
+      await noticed.getByText(english ? "This month, money in exceeded spending by $2,680.52." : "这个月进的比花的多 $2,680.52。", { exact: true }).waitFor();
+      await screen(demo, english ? "demo-insights-en" : "demo-insights-zh");
+      if (english) {
+        // Hide every price change together, then bring them all back from the bottom of the list.
+        const prices = noticed.locator(".insight-price");
+        const count = await prices.count();
+        assert.ok(count > 0);
+        await prices.first().locator(".insight-mute").click();
+        const restore = noticed.locator(".insight-restore");
+        await restore.waitFor();
+        assert.equal(await prices.count(), 0);
+        assert.ok((await restore.boundingBox())!.height >= 48);
+        await restore.click();
+        await restore.waitFor({ state: "detached" });
+        assert.equal(await prices.count(), count);
+      }
+      await noticed.locator(".insight-all").click();
+      await cards.nth(1).waitFor();
       assert.equal(await demo.locator(".chart-svg[role=img][aria-label]").count(), 2);
       // (the home shows the six that took the most; the overview, every one)
       const ring = demo.locator(".spend-list .spend-row");
@@ -2825,6 +2889,14 @@ try {
     await banner(true);
     await dashboardDemo(true);
     await screen(demo, "demo-en");
+    // The estimate opens this month's biggest contributor, with its actual amount.
+    const forecast = demo.locator(".dashboard-insights .insight-forecast");
+    await forecast.locator(".insight-pick").click();
+    await title(demo, "Transactions").waitFor();
+    await demo.locator(".ledger-only").getByText("Housing", { exact: true }).waitFor();
+    assert.equal(await demo.locator(".ledger-only-amount").innerText(), "$1,750.00");
+    await demo.goBack();
+    await title(demo, "Your vault is open").waitFor();
     // C63. The same signed amounts and coverage in both languages, including the card owed.
     const checkWorth = async (english: boolean): Promise<void> => {
       const heading = english ? "What you have" : "你有多少";
@@ -2995,7 +3067,7 @@ try {
     await demo.goBack();
     await title(demo, "看板").waitFor();
     await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "the demo overview's month kept after a merchant");
-    // C53: the demo's home also opens a category change (the invented fixtures have a fall).
+    // C53: the demo's home also opens a category change.
     await place(demo, "首页");
     await title(demo, "保险库打开了").waitFor();
     // C55: the next 7 days of recurring charges on the demo's home (its rent, phone, transit and two subscriptions fall
@@ -3009,16 +3081,33 @@ try {
     await demoOnly.getByRole("heading").getByText(/月窝房租/).waitFor();
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
-    const demoChange = demo.locator(".dashboard-insights .insight-pick").first();
+    await allInsights(demo);
+    const demoChange = demo.locator(".dashboard-insights .insight-rise .insight-pick").filter({ hasText: "订阅" });
     await demoChange.waitFor();
     await demoChange.scrollIntoViewIfNeeded();
     await screen(demo, "demo-home-change-zh");
     await demoChange.click();
     await title(demo, "流水").waitFor();
+    await demoOnly.getByRole("heading").getByText("订阅", { exact: true }).waitFor();
     await demoOnly.getByText("2026年11月", { exact: true }).waitFor();
     await screen(demo, "demo-home-change-lines-zh");
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
+    // C69: a dismissal survives loading Home again within this in-memory demo, including after
+    // opening the copy warning. It points straight at the Transactions banner, with no filter.
+    await forecast.locator(".insight-dismiss").click();
+    await forecast.waitFor({ state: "detached" });
+    await allInsights(demo);
+    assert.equal(await forecast.count(), 0);
+    await demo.locator(".insight-copies .insight-pick").click();
+    await title(demo, "流水").waitFor();
+    await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
+    assert.equal(await demoOnly.count(), 0);
+    await demo.goBack();
+    await title(demo, "保险库打开了").waitFor();
+    await allInsights(demo);
+    await demo.locator(".insight-copies").waitFor();
+    assert.equal(await forecast.count(), 0);
     await place(demo, "看板");
     await place(demo, "流水");
     await demo.getByRole("button", { name: "手记一笔", exact: true }).click();
@@ -3211,6 +3300,7 @@ try {
     await demo.getByRole("button", { name: "中文", exact: true }).click();
     await demo.reload();
     await title(demo, "保险库打开了").waitFor();
+    await forecast.waitFor(); // a fresh demo forgets dismissals just like all the other edits
     assert.deepEqual(await homeAccounts.allTextContents(), initialAccounts);
     await demo.getByRole("button", { name: "流水", exact: true }).click();
     await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
