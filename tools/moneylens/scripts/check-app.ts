@@ -869,18 +869,87 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "ledger");
   const lines = page.locator("button.line-head");
-  assert.match(await lines.first().innerText(), /MONTHLY FEE/);
-  // C29: on a Chinese page a dictionary line goes by its Chinese name, its words under it; the search finds that name
   assert.match(await lines.first().innerText(), /月费\nMONTHLY FEE/);
-  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("月费");
+  // C71: the last line of the statement agrees with its closing balance, and October 25's two
+  // coffees keep their date and total in sight while the first one scrolls under the heading.
+  const runningToggle = page.getByRole("button", { name: "逐笔余额", exact: true });
+  await runningToggle.click();
+  assert.equal(await runningToggle.getAttribute("aria-pressed"), "true");
+  assert.match(await lines.first().locator(".line-balance").innerText(), /\$1,234\.56/);
+  await runningToggle.click();
+  assert.equal(await lines.locator(".line-balance").count(), 0);
+  const coffeeDay = page.locator(".day").filter({ has: lines.filter({ hasText: "Tim Hortons" }) });
+  assert.match(await coffeeDay.locator(".day-head").innerText(), /\$9\.00/);
+  const phoneSize = page.viewportSize()!;
+  await page.setViewportSize({ ...phoneSize, height: 540 }); // leave room to scroll even with compact fonts
+  assert.ok(await coffeeDay.evaluate((day) => {
+    const head = day.querySelector(".day-head")!;
+    const inset = parseFloat(getComputedStyle(head).top);
+    window.scrollBy(0, day.getBoundingClientRect().top - inset + 48);
+    const rect = head.getBoundingClientRect();
+    return day.getBoundingClientRect().top < inset - 40 && Math.abs(rect.top - inset) < 1 &&
+      head.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  }), "the day heading followed its rows off screen or was covered");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.setViewportSize(phoneSize);
+  const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
+  const combined = "2026年10月 外食 小于 5";
+  const chips = page.locator(".ledger-chips button");
+  await searchBox.fill(combined);
+  await searchBox.press("Enter");
+  assert.equal(await chips.count(), 3);
+  assert.equal(await lines.count(), 2);
+  assert.match(await page.locator("#ledger-count").innerText(), /2 笔.*-\$9\.00/s);
+  await screen(page, "ledger-search");
+  // Removing just the category lets the fee back in. Replaying the original search drops it again.
+  await page.getByRole("button", { name: "移除筛选「外食」", exact: true }).click();
+  assert.equal(await chips.count(), 2);
+  assert.equal(await lines.count(), 3);
+  assert.match(await page.locator("#ledger-count").innerText(), /3 笔.*-\$13\.00/s);
+  await searchBox.fill("");
+  await page.locator(".ledger-recent button").filter({ hasText: combined }).click();
+  assert.equal(await searchBox.inputValue(), combined);
+  assert.equal(await lines.count(), 2);
+  // C29: on a Chinese page a dictionary line goes by its Chinese name, its words under it; the search finds that name
+  await searchBox.fill("月费");
   await lines.first().filter({ hasText: "MONTHLY FEE" }).waitFor();
   // an amount finds the line of that amount, money out as well as in (2026-12-12)
-  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("4.00");
+  await searchBox.fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
   assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
-  await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("tim hortons");
+  await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
-  await lines.first().click();
+  // Send a finger through Chromium so pan/zoom, pointer capture and the trailing click all
+  // participate. Holding opens actions without expanding the row. Swipe to sort that very row.
+  const finger = await context.newCDPSession(page);
+  await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const touch = async (type: "touchStart" | "touchMove" | "touchEnd", dx = 0) => {
+    const box = (await lines.first().boundingBox())!;
+    await finger.send("Input.dispatchTouchEvent", {
+      type, touchPoints: type === "touchEnd" ? [] : [{ x: box.x + box.width * 0.8 + dx, y: box.y + box.height / 2 }],
+    });
+  };
+  await lines.first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await touch("touchStart");
+  const menu = page.getByRole("dialog");
+  await menu.getByRole("button", { name: "分类", exact: true }).waitFor();
+  await touch("touchEnd");
+  for (const action of ["分类", "修改商家名", "拆分", "备注", "看同一商家", "复制金额"]) {
+    assert.ok(await menu.getByRole("button", { name: action, exact: true }).isVisible(), action);
+  }
+  await screen(page, "ledger-menu");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  assert.equal(await lines.first().getAttribute("aria-expanded"), "false");
+  await touch("touchStart");
+  await touch("touchMove", -160);
+  await touch("touchEnd");
+  await finger.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await finger.detach();
+  const rail = page.locator(".line").first().locator(".line-rail");
+  await rail.getByRole("button", { name: "拆分", exact: true }).waitFor();
+  await rail.getByRole("button", { name: "分类", exact: true }).click();
+  await until(page, 'document.activeElement?.classList.contains("chip-category")', "swiping to sort focuses the categories");
   await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
   // Correct the dictionary's dining category, then turn that correction into a rule.
   await page.getByRole("button", { name: "购物", exact: true }).click();
@@ -911,6 +980,7 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   const keptNotes = (await page.evaluate(STORED)) as Stored;
   assert.ok(!keptNotes.text.includes("coffee with Sam") && !keptNotes.text.includes("TIM HORTONS"), "a note or a line's words are kept in the clear");
+  assert.ok(!keptNotes.text.includes(combined), "a recent search was kept in clear text in browser storage");
   // Split the searched line in its own currency, see both parts, and take the split away.
   await page.getByRole("button", { name: "拆分", exact: true }).click();
   const split = page.locator(".split-editor form");
@@ -948,7 +1018,6 @@ try {
   // ---- C27, C66: a repeated store name waits for the line to open. A different alias keeps both visible.
   // Named by the person, both get the name, a search finds them by it, and undo takes it back;
   // named again, then the name removed (so nothing later sees a name of the person's).
-  const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   const timLines = lines.filter({ hasText: "Tim Hortons" });
