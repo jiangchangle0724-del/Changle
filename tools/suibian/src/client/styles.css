@@ -2257,6 +2257,12 @@ a.badge {
 }
 
 
+@view-transition { navigation: auto; }
+html:not([data-nav])::view-transition-old(root) { animation: var(--dur-exit) var(--ease-out) both fade-out; }
+html:not([data-nav])::view-transition-new(root) { animation: var(--dur-enter) var(--ease-out) both rise-in; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(var(--motion-shift)); } }
+
 /* A new phase pushes in from the right as on an iPhone, back slides it away; the bar and the dock stay
    (store.ts sets html[data-nav]). */
 ::view-transition-old(root),
@@ -2544,7 +2550,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
   .toast, .poster-sheet { animation: fade var(--dur-enter) var(--ease-out) backwards; }
   .steps .now .dot { animation: none; }
   .poster-sheet.settling { transition: opacity var(--dur-enter) var(--ease-out); }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .wheel-in, .wheel-out, .wheel-drum.turning { animation: none; }
   .wheel-out, .spark-burst { display: none; }
   .place .head h3::after { transform: none; opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }

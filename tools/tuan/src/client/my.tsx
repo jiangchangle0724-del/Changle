@@ -200,3 +200,4 @@ document.addEventListener("load", event => {
 }, true);
 if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
 render(<MyApp />, root);
+document.getElementById("tuan-boot")?.remove();

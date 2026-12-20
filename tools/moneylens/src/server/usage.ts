@@ -2,7 +2,7 @@
 import type { Db } from "./chunks";
 import type { ResearchRow, ResearchQuery } from "./research-schema";
 
-export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup", "survey-done", "research-joined", "research-left"] as const;
+export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines-opened", "ask", "budget-set", "goal-set", "review-opened", "report-opened", "export-done", "feedback-sent", "signup", "survey-done", "research-joined", "research-left"] as const;
 export type UsageEvent = typeof USAGE_EVENTS[number];
 export type Usage = { day: string; event: UsageEvent; source: string; n: number };
 export type Feedback = { day: string; text: string; contact: string; lang: "zh" | "en"; version: string };

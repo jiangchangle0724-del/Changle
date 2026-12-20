@@ -1,0 +1,99 @@
+/* The launch sits outside the routed screen and keeps the same layout as the four HTML boots. */
+.tool-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: var(--gutter);
+  text-align: center;
+  font: 600 var(--text-md)/1.5 system-ui, sans-serif;
+}
+.launch-center {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-wrap: balance;
+}
+.launch-center span {
+  display: inline-block;
+}
+.launch-center .mascot {
+  position: static;
+  fill: var(--color-text);
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 var(--space-1) var(--space-2) color-mix(in srgb, var(--color-bg) 20%, transparent));
+}
+/* A direct /tools visit doesn't load the turntable's mascot colors. */
+.launch-center .m-pip { fill: var(--gel-pink); }
+.launch-center .m-eye { fill: var(--color-bg); }
+.launch-center .m-cheek { fill: var(--gel-rose); }
+.launch-center .m-mouth,
+.launch-center .m-arm {
+  fill: none;
+  stroke-linecap: round;
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+.launch-center .m-arm {
+  stroke: var(--color-text);
+  stroke-width: 4;
+  animation: none;
+}
+.launch-center .lucide {
+  box-sizing: content-box;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  padding: calc((var(--tap) - var(--icon-sm)) / 2);
+  border-radius: var(--r-field);
+  background: var(--type-tool);
+  color: var(--color-on-accent);
+}
+.launch-bar {
+  width: calc(3 * var(--space-12));
+  height: calc(var(--space-1) * .75);
+  border-radius: var(--r-pill);
+  background: currentColor;
+}
+.launch-slow {
+  position: absolute;
+  top: calc(100% + var(--space-4));
+  width: calc(100vw - 2 * var(--gutter));
+  font-size: var(--text-sm);
+  visibility: hidden;
+  animation: launch-wait 0s 3s forwards;
+}
+@keyframes launch-wait { to { visibility: visible; } }
+@media (prefers-reduced-motion: no-preference) {
+  .launch-center .mascot {
+    animation: launch-hop 640ms ease-in-out infinite;
+  }
+  .launch-bar {
+    background: color-mix(in srgb, var(--type-tool) 25%, transparent);
+  }
+  .launch-bar::after {
+    content: "";
+    display: block;
+    width: 40%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--type-tool);
+    animation: launch-run 640ms ease-in-out infinite alternate;
+  }
+}
+@keyframes launch-hop {
+  10% { transform: scaleY(.92); }
+  55% { transform: translateY(-10px); }
+}
+@keyframes launch-run { to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) {
+  /* Only this opacity fade survives the global near-zero duration. */
+  .tool-launch { animation: launch-in var(--dur-enter) var(--ease-out) both !important; }
+  .tool-launch.launch-done { animation: fade-out var(--dur-exit) var(--ease-out) forwards !important; }
+}
+@keyframes launch-in { from { opacity: 0; } }
+.tool-launch.launch-done {
+  pointer-events: none;
+  animation: fade-out var(--dur-exit) var(--ease-out) forwards;
+}

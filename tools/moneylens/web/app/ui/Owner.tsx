@@ -10,7 +10,7 @@ import type { SurveyTotals } from "../../../src/server/survey-schema";
 type Usage = { day: string; event: UsageEvent; source: string; n: number };
 type Line = { day: string; text: string; contact: string; lang: string; version: string };
 const EVENT_LABEL: Record<UsageEvent, Key> = {
-  "vault-opened": "usageVault", "import-saved": "usageImport", "sort-done": "usageSort", "lines-opened": "usageLines",
+  "vault-opened": "usageVault", "import-saved": "usageImport", "sort-done": "usageSort", "lines-opened": "usageLines", ask: "usageAsk",
   "budget-set": "usageBudget", "goal-set": "usageGoal", "review-opened": "usageReview", "report-opened": "usageReport",
   "export-done": "usageExport", "feedback-sent": "usageFeedback", signup: "usageSignup", "survey-done": "usageSurvey", "research-joined":"usageResearchJoined", "research-left":"usageResearchLeft",
 };

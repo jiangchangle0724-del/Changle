@@ -66,13 +66,16 @@ const sheetNames = (metafile) => Object.keys(metafile.outputs).filter((path) => 
 async function page(metafile, cssName, styles, demo = false) {
   const html = await readFile("web/app/index.html", "utf8");
   const filename = (path) => path.split("/").pop();
-  const [js, ...shared] = firstScripts(metafile, demo ? "web/demo/main.tsx" : "web/app/main.tsx").map(filename);
+  const initial = firstScripts(metafile, demo ? "web/demo/main.tsx" : "web/app/main.tsx");
+  const [js, ...shared] = initial.map(filename);
+  const inputs = new Set(initial.flatMap((path) => Object.keys(metafile.outputs[path].inputs)));
+  if (inputs.has("src/app/ask.ts") || inputs.has("web/app/ui/Ask.tsx")) throw new Error("Ask must load with its sheet");
   // Discover static dependencies with the entry, without preloading lazy screens.
   const links = shared.map((file) => '<link rel="modulepreload" href="/assets/' + file + '" />');
-  // Demo.tsx imports its screens directly, without screen(). Link their styles at first paint.
+  // Link only the demo's static screens. Its Ask sheet uses the app's on-demand loader too.
   if (demo) for (const file of styles) {
     const name = file.split(/[-.]/)[0];
-    if (name === "Stored" || metafile.inputs[`web/app/ui/${name}.tsx`]) {
+    if (name === "Stored" || inputs.has(`web/app/ui/${name}.tsx`)) {
       links.push('<link rel="stylesheet" href="/assets/' + file + '" />');
     }
   }
@@ -83,7 +86,7 @@ async function page(metafile, cssName, styles, demo = false) {
     .map(([path]) => filename(path)).sort();
   const text = html.replace("__JS__", js).replace("__CSS__", cssName)
     .replace("<!-- modulepreload -->", links.join("\n    "))
-    .replace("__SCREENS__", demo ? "" : [...screens, ...styles.filter((file) => !file.startsWith("Demo"))].join(" "));
+    .replace("__SCREENS__", [...screens, ...styles.filter((file) => !file.startsWith("Demo"))].join(" "));
   await writeFile(out + (demo ? "/demo.html" : "/index.html"), text);
 }
 
@@ -135,7 +138,7 @@ const options = {
 
 // Building the demo separately keeps its in-memory server out of the app,
 // and its static imports from turning a lazy tab into a re-export stub.
-const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx" }, splitting: false };
+const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx", Ask: "web/app/ui/Ask.tsx" }, chunkNames: "demo-[name]-[hash]" };
 
 if (watch) {
   const pages = async ({ metafile }) => {
