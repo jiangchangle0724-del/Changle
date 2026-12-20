@@ -91,7 +91,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
         const { order: { code } } = await buy(request, id);
         await change(request, "orders/" + code, { do: "confirm" });
         await open(page, code);
-        await expect(page.locator(".stage-line")).toHaveText(zh ? "商家已确认，按店家说明付款" : "Confirmed. Follow the shop’s payment instructions");
+        await expect(page.locator(".stage-line")).toHaveText(zh ? "商家已确认，按店家说明付款" : "Confirmed. Follow the shop's payment instructions");
         await expect(page.locator(".pay-how")).toContainText(pay);
         await expect(page.locator(".sums-total")).toContainText("$38.00");
         const memo = page.getByText(zh ? "如果转账，请备注订单号" : "For transfers, include your order number");

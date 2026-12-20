@@ -639,7 +639,7 @@ const STRINGS = {
   checkWeightPayment: { zh: "商家在核对金额", en: "The shop is checking the amount" },
   trackChecking: { zh: "核对中", en: "Checking" },
   orderAmount: { zh: "订单金额", en: "Order amount" },
-  stagePay: { zh: "商家已确认，按店家说明付款", en: "Confirmed. Follow the shop’s payment instructions" },
+  stagePay: { zh: "商家已确认，按店家说明付款", en: "Confirmed. Follow the shop's payment instructions" },
   stageWaitGoods: { zh: "已付款，等到货", en: "Paid: waiting for the goods" },
   stageWaitGoodsLine: { zh: "到货了，这里会告诉你。", en: "This says so when they're in." },
   stageArrivedPickup: { zh: "可以取货了", en: "Ready for pickup" },
