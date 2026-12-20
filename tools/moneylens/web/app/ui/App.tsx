@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type Ask, type AccountDraft, type Entered } from "../../../src/app/door";
-import type { ConsentItem } from "../../../src/core/consent";
-import { Consent, LegalDoc } from "./Consent";
+import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
 import { WalletArt } from "./art";
-import { listing } from "../../../src/app/devices";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
 import { answerMove, mergeAccounts, nearTwice, sameAccounts, twice, type LinePick } from "../../../src/app/transactions";
@@ -14,28 +12,40 @@ import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
 import { amountText, IconOpen, Note, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
 import { dayText } from "./meters";
-import { More, Nav, type Place } from "./Nav";
+import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
-import { Devices } from "./Devices";
-import { EraseNow, ErasingNotice } from "./Erase";
-import { ClosingNoNew, ClosingNotice } from "./Closing";
-import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
-import { Sort } from "./Sort";
-import { Review } from "./Review";
-import { Overview } from "./Overview";
-import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
 import { contributeResearch } from "../../../src/app/research";
-import { Budgets, type BudgetPosition } from "./Budgets";
-import { Goals } from "./Goals";
-import { RulesNames } from "./RulesNames";
-import { Report, type ReportPosition } from "./Report";
-import { Feedback, Owner } from "./Feedback";
-import { Survey, SurveyInvite } from "./Survey";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
+import type { BudgetPosition } from "./Budgets";
+import type { ReportPosition } from "./Report";
+import { ErasingNotice, SurveyInvite } from "./HomeNotices";
+import { screen, warmTabs } from "./screen";
+
+const Import = screen(() => import("./Import"), "Import", (m) => m.Import, "importTitle");
+const Budgets = screen(() => import("./Budgets"), "Budgets", (m) => m.Budgets, "budgetsTitle");
+const More = screen(() => import("./More"), "More", (m) => m.More, "navMore");
+const Sort = screen(() => import("./Sort"), "Sort", (m) => m.Sort, "sortTitle");
+const Goals = screen(() => import("./Goals"), "Goals", (m) => m.Goals, "goalsTitle");
+const RulesNames = screen(() => import("./RulesNames"), "RulesNames", (m) => m.RulesNames, "rulesTitle");
+const Report = screen(() => import("./Report"), "Report", (m) => m.Report, "reportTitle");
+const Overview = screen(() => import("./Overview"), "Overview", (m) => m.Overview, "overviewTitle");
+const Review = screen(() => import("./Review"), "Review", (m) => m.Review, "reviewTitle");
+const Privacy = screen(() => import("./Privacy"), "Privacy", (m) => m.Privacy, "privacyTitle");
+const Devices = screen(() => import("./Devices"), "Devices", (m) => m.Devices, "devices");
+const Feedback = screen(() => import("./Feedback"), "Feedback", (m) => m.Feedback, "feedbackTitle");
+const Survey = screen(() => import("./Survey"), "Survey", (m) => m.Survey, "surveyTitle");
+const Owner = screen(() => import("./Owner"), "Owner", (m) => m.Owner, "ownerTitle");
+const EraseNow = screen(() => import("./Erase"), "Erase", (m) => m.EraseNow, "eraseTitle");
+const LegalDoc = screen(() => import("./Consent"), "Consent", (m) => m.LegalDoc, "legalTitle");
+const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNoNew, "closingNewTitle");
+const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
+const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
+
+const TABS = [Import, Budgets, More];
 
 type View =
   | { at: "starting" }
@@ -144,6 +154,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   useEffect(() => { rememberSource(); }, []);
   useLang();
   const [view, setView] = useState<View>({ at: "starting" });
+  useEffect(() => view.at === "open" ? warmTabs(TABS) : undefined, [view.at]);
   const signedIn = view.at === "open" || view.at === "new" || view.at === "consent";
   useEffect(() => signedIn ? beginUsage(ask) : undefined, [signedIn, ask]);
   useEffect(() => { if (view.at === "open") countUsage("vault-opened"); }, [view.at]);

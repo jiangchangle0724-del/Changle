@@ -8,11 +8,13 @@
     <meta name="robots" content="noindex" />
     <title>心里有数 · MoneyLens</title>
     <link rel="icon" href="/assets/icon.svg" />
+    <link rel="preload" as="font" href="/assets/fonts/figtree.woff2" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/assets/__CSS__" />
+    <!-- modulepreload -->
   </head>
   <body>
     <div id="app"></div>
     <noscript>请打开 JavaScript / Please turn on JavaScript</noscript>
-    <script src="/assets/__JS__" defer></script>
+    <script type="module" src="/assets/__JS__" data-screens="__SCREENS__"></script>
   </body>
 </html>

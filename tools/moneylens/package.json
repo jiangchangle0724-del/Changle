@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/server/tsconfig.json",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts && node scripts/build-app.mjs --budget",
     "build": "node scripts/build-check.mjs && node scripts/build-app.mjs",
     "test:page": "npm run build && tsx scripts/check-page.ts && tsx scripts/check-cache.ts",
     "test:server": "tsx --test tests/platform/server.test.ts",
