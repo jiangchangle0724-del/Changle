@@ -18,7 +18,7 @@ import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession,
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
-import { aiCards, aiReport, aiSchema, flagCard, type AiEnv } from "./ai";
+import { aiCards, aiLine, aiReport, aiSchema, flagCard, type AiEnv } from "./ai";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
@@ -329,6 +329,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/flag" && m === "POST") return flagCard(this.sql, c.device, b, Date.now());
     if (path === "/ai/status" && m === "GET") return aiCards(this.sql, this.env, me?.id, master, c.device, null, Date.now());
     if (path === "/ai/cards" && m === "POST") return aiCards(this.sql, this.env, me?.id, master, c.device, b, Date.now());
+    if (path === "/ai/line" && m === "POST") return aiLine(this.sql, this.env, me?.id, master, c.device, b, Date.now());
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
