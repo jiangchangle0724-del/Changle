@@ -1,7 +1,7 @@
 import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
-import { getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
+import { getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
 import { kept } from "./kept";
 
 const merchant = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
@@ -128,6 +128,16 @@ export function navigate(
   drawable: (url: URL) => boolean = merchantDrawable,
 ) {
   const buyer = inApp !== merchant;
+  // These entries start on the form. The usual offer warm-up also fetches the catalog pictures.
+  function warmPage(url: URL) {
+    const parts = partsOf(url.pathname);
+    const entry = url.searchParams.get("go");
+    if (buyer && parts.length === 2 && parts[0] === "t" && OFFER_RE.test(parts[1]) &&
+        (entry === "checkout" || entry === "again") && !url.searchParams.has("change") && !url.searchParams.has("item")) {
+      return getOffer.warm(parts[1]);
+    }
+    return warm(url);
+  }
   shown = drawn = address();
   let step = 0;
   let stopWaiting: (() => void) | undefined;
@@ -154,7 +164,7 @@ export function navigate(
     // The page underneath stays, live, until the next one's answer is in (it's usually on its way since
     // pointer down), so what slides in is the page and never its placeholder. A view transition is only
     // started once there's nothing left to wait for: WebKit paints the page while its update runs.
-    const ready = back || uaDidIt || drawable(url) ? null : Promise.race([warm(url).catch(() => {}), new Promise((done) => setTimeout(done, WAIT))]);
+    const ready = back || uaDidIt || drawable(url) ? null : Promise.race([warmPage(url).catch(() => {}), new Promise((done) => setTimeout(done, WAIT))]);
     if (ready && link) {
       busy = link;
       link.setAttribute("aria-busy", "true");
@@ -240,7 +250,7 @@ export function navigate(
   }
   function down(e: PointerEvent) {
     const a = target(e);
-    if (a && !(buyer && a.matches('.tabbar-tab[aria-current="page"]'))) void warm(new URL(a.href)).catch(() => {});
+    if (a && !(buyer && a.matches('.tabbar-tab[aria-current="page"]'))) void warmPage(new URL(a.href)).catch(() => {});
   }
   function open(url: URL, replace: boolean, link?: HTMLAnchorElement) {
     if (url.origin !== location.origin || !inApp(url.pathname)) {
