@@ -5,6 +5,7 @@
  */
 import type { Category } from "./categories";
 import type { Lang, T } from "../i18n";
+import type { Code } from "../tools/money";
 
 // These two names in the example weekend have the same spelling in both languages.
 export const SAMPLE_NAMES = { s: "Steve", j: "Jason" };
@@ -71,6 +72,8 @@ export const W = {
   // a ledger
   expenses: { zh: "账目", en: "Expenses" },
   settle: { zh: "结清", en: "Settle up" },
+  settleTime: { zh: "两天没记账了，要结了吗？", en: "Nothing new for two days. Time to settle?" },
+  settleSee: { zh: "看怎么结", en: "See how" },
   views: { zh: "账目和结清", en: "Expenses and settling up" },
   noExpenses: { zh: "还没有账", en: "Nothing here yet" },
   doFirst: { zh: "记第一笔", en: "Add the first expense" },
@@ -610,6 +613,8 @@ export const W = {
 
   // paid in another currency
   currency: { zh: "货币", en: "Currency" },
+  hereCurrency: { zh: "在{place}？用{currency}", en: "In {place}? Use {currency}" },
+  hereCurrencyShort: { zh: "用{currency}？", en: "Use {currency}?" },
   paidInTitle: { zh: "用什么货币付的", en: "Paid in" },
   paidInNote: { zh: "别的货币先按汇率折成{currency}，再分。", en: "Another currency is converted to {currency} at the rate, then shared." },
   comesTo: { zh: "折合 {amount}", en: "Comes to {amount}" },
@@ -847,6 +852,122 @@ export function say(lang: Lang, key: Word, fill?: Record<string, string | number
   if (fill) for (const [k, v] of Object.entries(fill)) s = s.split(`{${k}}`).join(String(v));
   return s;
 }
+
+/** Country names for hereCurrency, with the zone names phones use (including older spellings).
+ * Mexico has a currency of its own even though the picker doesn't offer it yet. */
+export const CURRENCY_PLACES: { currency: Code | "MXN"; place: T; zones: string[] }[] = [
+  {
+    currency: "CAD", place: { zh: "加拿大", en: "Canada" },
+    zones: [
+      "America/Atikokan", "America/Blanc-Sablon", "America/Cambridge_Bay", "America/Coral_Harbour", "America/Creston",
+      "America/Dawson", "America/Dawson_Creek", "America/Edmonton", "America/Fort_Nelson", "America/Glace_Bay", "America/Goose_Bay",
+      "America/Halifax", "America/Inuvik", "America/Iqaluit", "America/Moncton", "America/Montreal", "America/Nipigon",
+      "America/Pangnirtung", "America/Rainy_River", "America/Rankin_Inlet", "America/Regina", "America/Resolute", "America/St_Johns",
+      "America/Swift_Current", "America/Thunder_Bay", "America/Toronto", "America/Vancouver", "America/Whitehorse",
+      "America/Winnipeg", "America/Yellowknife", "Canada/Atlantic", "Canada/Central", "Canada/Eastern", "Canada/Mountain",
+      "Canada/Newfoundland", "Canada/Pacific", "Canada/Saskatchewan", "Canada/Yukon",
+    ],
+  },
+  {
+    currency: "USD", place: { zh: "美国", en: "the US" },
+    zones: [
+      "America/Adak", "America/Anchorage", "America/Atka", "America/Boise", "America/Chicago", "America/Denver", "America/Detroit",
+      "America/Fort_Wayne", "America/Indiana/Indianapolis", "America/Indiana/Knox", "America/Indiana/Marengo",
+      "America/Indiana/Petersburg", "America/Indiana/Tell_City", "America/Indiana/Vevay", "America/Indiana/Vincennes",
+      "America/Indiana/Winamac", "America/Indianapolis", "America/Juneau", "America/Kentucky/Louisville",
+      "America/Kentucky/Monticello", "America/Knox_IN", "America/Los_Angeles", "America/Louisville", "America/Menominee",
+      "America/Metlakatla", "America/New_York", "America/Nome", "America/North_Dakota/Beulah", "America/North_Dakota/Center",
+      "America/North_Dakota/New_Salem", "America/Phoenix", "America/Shiprock", "America/Sitka", "America/Yakutat",
+      "America/Puerto_Rico", "America/St_Thomas", "Pacific/Guam", "Pacific/Honolulu", "Pacific/Johnston", "Pacific/Midway",
+      "Pacific/Pago_Pago", "Pacific/Saipan", "Pacific/Wake", "US/Alaska", "US/Aleutian", "US/Arizona", "US/Central",
+      "US/East-Indiana", "US/Eastern", "US/Hawaii", "US/Indiana-Starke", "US/Michigan", "US/Mountain", "US/Pacific", "US/Samoa",
+    ],
+  },
+  {
+    currency: "MXN", place: { zh: "墨西哥", en: "Mexico" },
+    zones: [
+      "America/Bahia_Banderas", "America/Cancun", "America/Chihuahua", "America/Ciudad_Juarez", "America/Ensenada",
+      "America/Hermosillo", "America/Matamoros", "America/Mazatlan", "America/Merida", "America/Mexico_City", "America/Monterrey",
+      "America/Ojinaga", "America/Santa_Isabel", "America/Tijuana", "Mexico/BajaNorte", "Mexico/BajaSur", "Mexico/General",
+    ],
+  },
+  { currency: "JPY", place: { zh: "日本", en: "Japan" }, zones: ["Asia/Tokyo", "Japan"] },
+  {
+    currency: "CNY", place: { zh: "中国", en: "China" },
+    zones: [
+      "Asia/Shanghai", "Asia/Urumqi", "Asia/Chongqing", "Asia/Chungking", "Asia/Harbin", "Asia/Kashgar", "PRC",
+    ],
+  },
+  { currency: "HKD", place: { zh: "香港", en: "Hong Kong" }, zones: ["Asia/Hong_Kong", "Hongkong"] },
+  { currency: "TWD", place: { zh: "台湾", en: "Taiwan" }, zones: ["Asia/Taipei", "ROC"] },
+  { currency: "KRW", place: { zh: "韩国", en: "South Korea" }, zones: ["Asia/Seoul", "ROK"] },
+  { currency: "SGD", place: { zh: "新加坡", en: "Singapore" }, zones: ["Asia/Singapore", "Singapore"] },
+  {
+    currency: "GBP", place: { zh: "英国", en: "the UK" },
+    zones: [
+      "Europe/London", "Europe/Belfast", "Europe/Guernsey", "Europe/Isle_of_Man", "Europe/Jersey", "GB", "GB-Eire",
+    ],
+  },
+  {
+    currency: "AUD", place: { zh: "澳大利亚", en: "Australia" },
+    zones: [
+      "Australia/Adelaide", "Australia/Brisbane", "Australia/Broken_Hill", "Australia/Darwin", "Australia/Eucla", "Australia/Hobart",
+      "Australia/Lindeman", "Australia/Lord_Howe", "Australia/Melbourne", "Australia/Perth", "Australia/Sydney", "Australia/ACT",
+      "Australia/Canberra", "Australia/Currie", "Australia/LHI", "Australia/NSW", "Australia/North", "Australia/Queensland",
+      "Australia/South", "Australia/Tasmania", "Australia/Victoria", "Australia/West", "Australia/Yancowinna", "Indian/Christmas",
+      "Indian/Cocos", "Pacific/Norfolk",
+    ],
+  },
+  { currency: "EUR", place: { zh: "安道尔", en: "Andorra" }, zones: ["Europe/Andorra"] },
+  { currency: "EUR", place: { zh: "奥地利", en: "Austria" }, zones: ["Europe/Vienna"] },
+  { currency: "EUR", place: { zh: "比利时", en: "Belgium" }, zones: ["Europe/Brussels"] },
+  { currency: "EUR", place: { zh: "保加利亚", en: "Bulgaria" }, zones: ["Europe/Sofia"] },
+  { currency: "EUR", place: { zh: "克罗地亚", en: "Croatia" }, zones: ["Europe/Zagreb"] },
+  { currency: "EUR", place: { zh: "塞浦路斯", en: "Cyprus" }, zones: ["Asia/Nicosia", "Europe/Nicosia"] },
+  { currency: "EUR", place: { zh: "爱沙尼亚", en: "Estonia" }, zones: ["Europe/Tallinn"] },
+  { currency: "EUR", place: { zh: "芬兰", en: "Finland" }, zones: ["Europe/Helsinki", "Europe/Mariehamn"] },
+  {
+    currency: "EUR", place: { zh: "法国", en: "France" },
+    zones: [
+      "Europe/Paris", "America/Cayenne", "America/Guadeloupe", "America/Marigot", "America/Martinique", "America/Miquelon",
+      "America/St_Barthelemy", "Indian/Mayotte", "Indian/Reunion",
+    ],
+  },
+  { currency: "EUR", place: { zh: "德国", en: "Germany" }, zones: ["Europe/Berlin", "Europe/Busingen"] },
+  { currency: "EUR", place: { zh: "希腊", en: "Greece" }, zones: ["Europe/Athens"] },
+  { currency: "EUR", place: { zh: "爱尔兰", en: "Ireland" }, zones: ["Europe/Dublin", "Eire"] },
+  { currency: "EUR", place: { zh: "意大利", en: "Italy" }, zones: ["Europe/Rome"] },
+  { currency: "EUR", place: { zh: "拉脱维亚", en: "Latvia" }, zones: ["Europe/Riga"] },
+  { currency: "EUR", place: { zh: "立陶宛", en: "Lithuania" }, zones: ["Europe/Vilnius"] },
+  { currency: "EUR", place: { zh: "卢森堡", en: "Luxembourg" }, zones: ["Europe/Luxembourg"] },
+  { currency: "EUR", place: { zh: "马耳他", en: "Malta" }, zones: ["Europe/Malta"] },
+  { currency: "EUR", place: { zh: "摩纳哥", en: "Monaco" }, zones: ["Europe/Monaco"] },
+  { currency: "EUR", place: { zh: "黑山", en: "Montenegro" }, zones: ["Europe/Podgorica"] },
+  { currency: "EUR", place: { zh: "荷兰", en: "the Netherlands" }, zones: ["Europe/Amsterdam"] },
+  { currency: "EUR", place: { zh: "葡萄牙", en: "Portugal" }, zones: ["Europe/Lisbon", "Atlantic/Azores", "Atlantic/Madeira", "Portugal"] },
+  { currency: "EUR", place: { zh: "圣马力诺", en: "San Marino" }, zones: ["Europe/San_Marino"] },
+  { currency: "EUR", place: { zh: "斯洛伐克", en: "Slovakia" }, zones: ["Europe/Bratislava"] },
+  { currency: "EUR", place: { zh: "斯洛文尼亚", en: "Slovenia" }, zones: ["Europe/Ljubljana"] },
+  { currency: "EUR", place: { zh: "西班牙", en: "Spain" }, zones: ["Europe/Madrid", "Africa/Ceuta", "Atlantic/Canary"] },
+  { currency: "EUR", place: { zh: "梵蒂冈", en: "the Vatican" }, zones: ["Europe/Vatican"] },
+  { currency: "USD", place: { zh: "厄瓜多尔", en: "Ecuador" }, zones: ["America/Guayaquil", "Pacific/Galapagos"] },
+  { currency: "USD", place: { zh: "萨尔瓦多", en: "El Salvador" }, zones: ["America/El_Salvador"] },
+  { currency: "USD", place: { zh: "巴拿马", en: "Panama" }, zones: ["America/Panama"] },
+  { currency: "USD", place: { zh: "东帝汶", en: "Timor-Leste" }, zones: ["Asia/Dili"] },
+  { currency: "USD", place: { zh: "帕劳", en: "Palau" }, zones: ["Pacific/Palau"] },
+  {
+    currency: "USD", place: { zh: "密克罗尼西亚", en: "Micronesia" },
+    zones: [
+      "Pacific/Kosrae", "Pacific/Pohnpei", "Pacific/Ponape", "Pacific/Chuuk", "Pacific/Truk",
+    ],
+  },
+  { currency: "USD", place: { zh: "马绍尔群岛", en: "the Marshall Islands" }, zones: ["Pacific/Kwajalein", "Pacific/Majuro"] },
+  { currency: "USD", place: { zh: "英属维尔京群岛", en: "the British Virgin Islands" }, zones: ["America/Tortola"] },
+  { currency: "USD", place: { zh: "荷属加勒比区", en: "the Caribbean Netherlands" }, zones: ["America/Kralendijk"] },
+  { currency: "AUD", place: { zh: "基里巴斯", en: "Kiribati" }, zones: ["Pacific/Tarawa", "Pacific/Kanton", "Pacific/Enderbury", "Pacific/Kiritimati"] },
+  { currency: "AUD", place: { zh: "瑙鲁", en: "Nauru" }, zones: ["Pacific/Nauru"] },
+  { currency: "AUD", place: { zh: "图瓦卢", en: "Tuvalu" }, zones: ["Pacific/Funafuti"] },
+];
 
 /**
  * Not lines to show: the words a note or a business's name uses for each kind of spending

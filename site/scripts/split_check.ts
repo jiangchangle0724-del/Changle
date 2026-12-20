@@ -214,6 +214,8 @@ const phone = async (width: number, height: number, lang: Lang, motion: "reduce"
     locale: lang === "zh" ? "zh-CN" : "en-CA",
     reducedMotion: motion,
     serviceWorkers: "block",
+    // (TZ_ID=Asia/Tokyo walks it as a phone in Tokyo would: 记一笔 then offers yen)
+    ...(process.env.TZ_ID ? { timezoneId: process.env.TZ_ID } : {}),
     // (filmed at the screen's own size: a film is made of the page as CSS draws it, not of the phone's pixels)
     ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
   });

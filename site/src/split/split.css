@@ -772,6 +772,37 @@
   }
 }
 
+/* A quiet invitation under the balance. The words can wrap, the two taps stay separate. */
+.split-settle-nudge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+}
+.split-settle-nudge p {
+  flex: 1;
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+.split-settle-nudge .ui-button-quiet {
+  padding-inline: var(--space-2);
+  background: transparent;
+  color: var(--type-tool);
+  font-size: var(--text-sm);
+}
+.split-settle-nudge .ui-button-icon {
+  color: var(--color-text-2);
+}
+.split-settle-nudge .ui-button:active {
+  background: var(--color-raised);
+}
+
 /* who is in it, as faces that open the people, and 邀请 beside them: under where you stand, over the
    rows (or over the empty state). Quiet: the light is for the one button at the thumb */
 .split-crew {
@@ -2045,6 +2076,61 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-currency .ui-button-content {
   gap: var(--space-1);
 }
+/* Fit the suggestion in the bar, without taking any height from the keypad. */
+.split-add .split-bar:has(.split-here) .split-bar-title {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.split-here {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  max-width: calc(2 * var(--tap) + var(--space-8));
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--type-tool);
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.split-here:active {
+  background: var(--color-raised);
+}
+.split-here-short {
+  display: none;
+}
+@media (max-width: 389px) {
+  .split-add .split-bar:has(.split-here),
+  .split-add .split-bar-right:has(.split-here) {
+    gap: var(--space-1);
+  }
+  .split-bar-right:has(.split-here) .split-currency .ui-button {
+    padding-inline: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .split-here {
+    max-width: calc(var(--tap) + var(--space-8));
+    font-size: var(--text-xs);
+  }
+  .split-here-long {
+    display: none;
+  }
+  .split-here-short {
+    display: inline;
+  }
+  /* on a narrow phone the offer takes the title's place (screen readers still hear the title) */
+  .split-add .split-bar:has(.split-here) .split-bar-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* Paid in another currency: under the amount, what it comes to in the ledger's. The line is too
    thin a thing to press, so the button is the whole block: it lies over the amount, which shows
    through it, and the line is at its foot. */
@@ -2428,6 +2514,8 @@ html[data-split-turn="down"]::view-transition-new(root) {
   height: var(--text-sm);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .split-here,
+  .split-settle-nudge,
   .split-suggestions,
   .split-turn,
   .split-caution {
