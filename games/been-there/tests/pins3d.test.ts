@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
-import { Pins, type OwnerIn } from "../src/client/world3d/pins";
+import { Pins, headGlow, type OwnerIn } from "../src/client/world3d/pins";
 import { Sparks } from "../src/client/world3d/sparks";
 
 const place = (at: number, color: string, down = false): OwnerIn => ({ at, x: 400 * Math.cos(at), y: 400 * Math.sin(at), angle: at, color, down });
@@ -143,4 +143,24 @@ test("a spark is thrown, slows in the air and falls: up at first, never faster, 
   // (the air has all but stopped it across: it never gets further than its throw allows)
   assert.ok(Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(vel.x, vel.z) / 2.4 + 1e-6);
   assert.ok(Sparks.at(from, vel, 0, p).distanceTo(from) < 1e-9);
+});
+
+test("at night a pin's head glows with a third of its owner's colour; by day not at all, and a mortgaged pin, lying flat, never", () => {
+  const pins = new Pins();
+  const list = [place(1, "#4a6683"), place(3, "#8a4fc4", true)];
+  pins.update(list, 0);
+  assert.deepEqual(pins.glows(), [0, 0], "by day");
+  const sent = pins.sent;
+  pins.night(1);
+  assert.deepEqual(pins.glows(), [1 / 3, 0]);
+  pins.night(0.6);
+  assert.ok(Math.abs(pins.glows()[0] - 0.2) < 1e-9);
+  pass(pins, list, 1);
+  assert.equal(pins.sent, sent, "the night is one number: no pin is sent again for it");
+  // Paid off at night: the pin stands up again and its glow comes back with it.
+  const back = [list[0], place(3, "#8a4fc4")];
+  pins.night(1);
+  pass(pins, back, 1);
+  assert.deepEqual(pins.glows(), [1 / 3, 1 / 3]);
+  assert.equal(headGlow(1, 0.5), 1 / 6);
 });

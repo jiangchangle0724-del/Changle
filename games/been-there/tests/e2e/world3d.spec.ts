@@ -821,6 +821,61 @@ test("调色：画面四角暗一点，夜里更暗；太阳低的时候窗户�
   expect(p.errors).toEqual([]);
 });
 
+test("夜里棋盘亮灯：白天四十盏路灯都不亮；房间的灯亮起来，路灯一盏接一盏亮满一圈，灯下的棋盘比白天亮、也更暖；天亮了又都灭掉", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "夜灯", { ...iphone, locale: "zh-CN" });
+  // (the room's day held at an early afternoon, as the room's own test does)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true; window.__w3dDay = 0.1;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d.printed")).toBeVisible({ timeout: 60_000 });
+  type Now = { lamp: number; lamps: number; beside: number[][] };
+  const room = () =>
+    p.page.evaluate(() => {
+      const w = window as unknown as { __w3dRoom?: Now; __w3dSeen?: number[][] };
+      return { now: w.__w3dRoom ?? null, seen: w.__w3dSeen ?? null };
+    });
+  const at = (day: number) => p.page.evaluate((d) => ((window as unknown as { __w3dDay: number }).__w3dDay = d), day);
+  const light = (px: number[]) => px[0] + px[1] + px[2];
+  const warmth = (px: number[]) => px[0] - px[2];
+
+  // By day: no lamp lit. The picture is read at a spot on the board beside one of them (world3d/night.ts:
+  // its pool of light reaches there), whichever of three is inside this phone's view.
+  await expect.poll(async () => (await room()).now?.beside?.length ?? 0, { timeout: 20_000 }).toBe(3);
+  const day = await room();
+  expect(day.now!.lamp).toBe(0);
+  expect(day.now!.lamps).toBe(0);
+  const spot = day.now!.beside.find(([x, y]) => x > 0.06 && x < 0.94 && y > 0.06 && y < 0.94);
+  expect(spot, "one of the three lamps is in the picture").toBeTruthy();
+  await p.page.evaluate((s) => ((window as unknown as { __w3dLook: number[][] }).__w3dLook = [s]), spot!);
+  await expect.poll(async () => (await room()).seen?.length ?? 0, { timeout: 10_000 }).toBe(1);
+  const before = (await room()).seen![0];
+  expect(before[3], "the board is drawn there").toBe(255);
+
+  // Night: all forty lit (the wave round the ring takes two seconds), and that spot brighter and warmer.
+  await at(0.7);
+  await expect.poll(async () => (await room()).now?.lamps ?? 0, { timeout: 20_000 }).toBe(40);
+  const night = await room();
+  expect(night.now!.lamp).toBe(1);
+  const after = night.seen![0];
+  expect(light(after), `lit: ${after} against ${before} by day`).toBeGreaterThan(light(before) + 24);
+  expect(warmth(after)).toBeGreaterThan(warmth(before) + 8);
+
+  // Morning: they go out again.
+  await at(0.97);
+  await expect.poll(async () => (await room()).now?.lamps ?? 40, { timeout: 20_000 }).toBe(0);
+  // (and back at the afternoon this started in, that spot is as it was: the morning's sun lies elsewhere)
+  await at(0.1);
+  await expect.poll(async () => Math.abs(light((await room()).seen![0]) - light(before)), { timeout: 10_000 }).toBeLessThan(12);
+});
+
 test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁边，朝上的就是掷出来的点数；总数在骰子上方弹出来，画的那对骰子不再出现；走完以后骰子收走", async ({ browser }) => {
   test.setTimeout(150_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];

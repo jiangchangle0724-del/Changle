@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Color, Matrix4, Scene, Vector3 } from "three";
-import { Town } from "../src/client/world3d/town";
+import { Town, glowAt } from "../src/client/world3d/town";
 
 const lot = (n: number, at = 1) => ({
   at,
@@ -130,4 +130,31 @@ test("simultaneous puffs reuse one fixed dust pool, even after it empties", () =
     assert.equal(town.dust.mesh.instanceMatrix, buffer);
     assert.equal(scene.children.length, 3);
   }
+});
+
+test("windows are dark by day and glow at night, each building at its own moment across the dusk, a hotel's windows after its sign", () => {
+  // By day nothing glows, wherever it stands; at full night everything does.
+  for (const u of [0, 0.3, 0.99]) {
+    assert.equal(glowAt(0, u), 0);
+    assert.equal(glowAt(0, u, true), 0);
+    assert.equal(glowAt(1, u), 1);
+    assert.equal(glowAt(1, u, true), 1);
+  }
+  // Across the dusk the street lights up along itself: nearer the Departure space, sooner.
+  const dusk = 0.4;
+  assert.equal(glowAt(dusk, 0.1), 1);
+  assert.ok(glowAt(dusk, 0.5) > 0 && glowAt(dusk, 0.5) < 1);
+  assert.equal(glowAt(dusk, 0.9), 0);
+  for (let u = 0; u < 0.95; u += 0.05) assert.ok(glowAt(dusk, u) >= glowAt(dusk, u + 0.05));
+  // A hotel's sign is on before its windows.
+  assert.ok(glowAt(0.2, 0.1) > glowAt(0.2, 0.1, true));
+  // The night reaches the buildings as one number: nothing is uploaded for it.
+  const town = new Town(new Scene());
+  town.update([lot(3)], 0, 0);
+  for (let t = 0; t < 2; t += 1 / 30) town.update([lot(3)], t, 1 / 30);
+  const sent = town.sent;
+  town.night(0.7);
+  town.update([lot(3)], 3, 1 / 30);
+  assert.equal(town.lamp, 0.7);
+  assert.equal(town.sent, sent);
 });

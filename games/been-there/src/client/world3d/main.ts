@@ -63,6 +63,7 @@ import { Dice3D, type DiceIn } from "./dice";
 import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Sparks } from "./sparks";
 import { Town } from "./town";
+import { Lamps, lampAt } from "./night";
 import { Pins, type OwnerIn } from "./pins";
 import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
@@ -817,8 +818,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
     kc.updateProjectionMatrix();
   }
   let look = "";
+  const spot = new Vector3();
 
   const town = new Town(scene);
+  // (the street lamps round the ring, lit when the room's lamp is: night.ts)
+  const lamps = new Lamps(scene);
   // (each city's landmark on its space: static, built once)
   if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
   const globe = o.globe
@@ -1060,6 +1064,10 @@ export function mountWorld(o: WorldOptions): WorldApi {
     if (room) {
       // (the room's own light for this moment of its day: the sun through the window, or the lamp)
       const r = room.update(f.day ?? 0, yaw, key, hemi, eye, clock / 1000);
+      // (the board's own lights answer the room's: its street lamps, its windows, its pins' heads)
+      lamps.update(r.lamp, dt);
+      town.night(r.lamp);
+      pins.night(r.lamp);
       rim.intensity = 1.5 * (0.35 + 0.65 * Math.min(1, r.sun / 2));
       scene.environmentIntensity = 0.25 + 0.4 * hemi.intensity;
       renderer.toneMappingExposure = r.exposure;
@@ -1070,7 +1078,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         o.room!.onLook(r);
       }
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
-        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0, dark: +r.dark.toFixed(3), leak: +r.leak.toFixed(3) };
+        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0, dark: +r.dark.toFixed(3), leak: +r.leak.toFixed(3), lamps: lamps.wave.count, beside: [10, 20, 30].map((i) => { const b = lampAt(i + 0.2); spot.set(b.x, 1, b.y).project(camera); return [+(spot.x / 2 + 0.5).toFixed(4), +(0.5 - spot.y / 2).toFixed(4)]; }) };
     }
     globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)

@@ -662,6 +662,24 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   They come up out of the board as they're built
   (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
   paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
+* **The board at night.** The room goes from afternoon to night to morning over a game
+  (`world3d/room.ts`: `lamp` is 0 by day and 1 under the lamp at night), and the board answers it with
+  its own lights. Forty street lamps stand round the ring (`world3d/night.ts`), one on each line
+  between two spaces, 336 from the middle: just inside the spaces' inner edge, clear of the ring the
+  travelers walk. A brass post and a glass head, no taller than a house, unlit by day. When the
+  room's lamp is 0.35 on they light one after another from the Departure space round, the whole ring
+  in two seconds; back under 0.25 they go out the same way (between the two marks nothing changes,
+  so a dusk that wavers doesn't flicker them), and a game joined at night finds them on. Lit, a head
+  glows in the room lamp's colour and lays a soft pool on the board, 46 wide of the middle, half as
+  strong as the print under it at most, so the names stay readable. The houses' windows (one on
+  every wall, so a lit one shows from anywhere round the table) and the hotels' floors are dark by
+  day and glow at night, each building at its own moment across the dusk, from its place round the
+  ring (`glowAt` in `world3d/town.ts`: a street lights up along itself, a hotel's windows a little
+  after its sign). A pin's head glows with a third of its owner's colour at full night, less as it
+  is laid flat and not at all lying there (`headGlow` in `world3d/pins.ts`). All of it is glow, none
+  of it a light: no light source, no shadow caster, no pass over the picture. The lamps are two
+  instanced draws (one by day: the pools aren't drawn), the night reaches the windows and the pins
+  as one number each, and nothing is uploaded after the start but two numbers while a wave runs.
 * **Landmarks.** Each city's landmark stands on its space as a little model, past the end of its name
   and just in from its set's sign (`world3d/landmarks.ts`, all 22 merged into a few meshes): the
   pyramids, Table Mountain, the Obelisk, the Pyramid of the Sun, Christ the Redeemer, Hagia Sophia, the
