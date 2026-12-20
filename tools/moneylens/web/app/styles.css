@@ -2861,20 +2861,61 @@ html.moving-step::view-transition-new(first-steps) {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-/* a guess from the line's own words: what it suggests, the press that takes it, and under them the way to take every guess */
+/* Suggestions sit right below the charge. Keep the top pick distinct without relying on colour alone. */
 .sort-guess {
   display: grid;
-  justify-items: start;
   gap: var(--space-2);
 }
 .sort-guess .hint { margin: 0; }
-.sort-guess-take {
-  display: inline-flex;
+.sort-guess-take .chip-sign {
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+}
+.sort-guess .btn, .sort-choices .btn, .sort-review {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sort-confidence {
+  align-self: center;
+  margin-right: auto;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.sort-review {
+  justify-self: start;
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--cobalt);
+}
+.sort-preview ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sort-preview li + li { border-top: 1px solid var(--color-line-soft); }
+.sort-summary, .sort-example {
+  display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap-crowded);
+  overflow-wrap: anywhere;
 }
-.sort-guess-take .chip-sign { background: var(--color-sheet); }
+.sort-summary { font-weight: 700; }
+.sort-example, .sort-summary > :last-child {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.sort-summary > :last-child, .sort-example > :last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  flex-shrink: 0;
+}
+.sort-preview .sort-cancel { align-self: center; }
 /* the categories, in groups by kind, the likeliest first */
 .sort-choices {
   display: grid;
@@ -2906,6 +2947,7 @@ html.moving-step::view-transition-new(first-steps) {
 }
 .sort-ways {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   margin-top: calc(-1 * var(--space-2));

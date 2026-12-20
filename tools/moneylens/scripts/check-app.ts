@@ -2787,7 +2787,8 @@ try {
     const firstSorted = await demo.locator("#sort-what").innerText();
     // (both are today's: money in has income's categories first, money out spending's)
     assert.equal(await demo.locator(".sort-group-name").first().innerText(), firstSorted.includes("退款") ? "进来的" : "花出去的");
-    await demo.getByRole("button", { name: "购物", exact: true }).click();
+    const shopping = demo.locator(".sort-choices").getByRole("button", { name: "购物", exact: true });
+    await shopping.click();
     await demo.getByText(/^分到了「购物」。记住了：以后「.*LANTERNSEED.*」都这样分。$/).waitFor();
     await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
     assert.notEqual(await demo.locator("#sort-what").innerText(), firstSorted);
@@ -2800,9 +2801,9 @@ try {
     await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
     assert.equal(await demo.locator("#sort-what").innerText(), firstSorted);
     assert.equal(await demo.getByRole("button", { name: "撤销", exact: true }).count(), 0);
-    await demo.getByRole("button", { name: "购物", exact: true }).click();
+    await shopping.click();
     await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
-    await demo.getByRole("button", { name: "购物", exact: true }).click();
+    await shopping.click();
     await demo.getByRole("heading", { name: "都分好了", exact: true }).waitFor();
     await demo.getByText("这次分了 2 笔，记了 2 条规则。", { exact: true }).waitFor();
     await banner();
@@ -2813,7 +2814,68 @@ try {
     await place(demo, "隐私和数据");
     await demoCount("交易").getByText(String(beforeSample + 2), { exact: true }).waitFor();
     await demo.goBack();
+    // C70: the demo has six months of Velvetspoon meals and Paperrail fares. Wispfog has just two
+    // conflicting choices and a hint, so it must stay in the queue when the sure ones are filed.
+    await title(demo, "保险库打开了").waitFor();
+    await place(demo, "流水");
+    for (const [day, description, category] of [
+      ["20", "WISPFOG GALLERY", "entertainment"], ["23", "WISPFOG OUTFITTERS", "shopping"],
+      ["26", "WISPFOG PARKING", ""], ["27", "PAPERRAIL GREEN", ""], ["28", "VELVETSPOON HARBOUR", ""],
+    ] as const) {
+      await demo.getByRole("button", { name: "手记一笔", exact: true }).click();
+      await demo.locator("#entry-day").fill("2026-11-" + day);
+      await demo.locator("#entry-amount").fill(day + ".50");
+      await demo.locator("#entry-description").fill(description);
+      if (category) await demo.locator("#entry-category").selectOption(category);
+      await demo.getByRole("button", { name: "存这一笔", exact: true }).click();
+      await demo.locator("#entry-description").waitFor({ state: "detached" });
+    }
+    await demo.getByRole("button", { name: "有 3 笔还没分类", exact: true }).click();
+    const primary = demo.locator(".sort-guess-take");
+    const review = demo.locator(".sort-review");
+    const undoSort = demo.locator(".sort-undo");
+    const threeLeft = demo.getByText("还剩 3 笔没分", { exact: true });
+    await threeLeft.waitFor();
+    assert.match(await demo.locator(".sort-reason").innerText(), /Velvetspoon/i);
+    assert.match(await primary.innerText(), /外食/);
+    assert.ok((await primary.boundingBox())!.height >= 48);
+    await screen(demo, "demo-sort-reason-zh");
+    await primary.click();
+    await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
+    assert.match(await demo.locator("#sort-what").innerText(), /Paperrail/i);
+    await undoSort.click();
+    await threeLeft.waitFor();
+    await review.click();
+    const groups = demo.locator(".sort-preview li");
+    await groups.first().waitFor();
+    assert.equal(await groups.count(), 2);
+    assert.equal(await groups.filter({ hasText: "外食" }).count(), 1);
+    assert.equal(await groups.filter({ hasText: "交通" }).count(), 1);
+    await screen(demo, "demo-sort-preview-zh");
+    await demo.locator(".sort-cancel").click();
+    await threeLeft.waitFor();
+    assert.equal(await undoSort.count(), 0);
+    await review.click();
+    await demo.locator(".sort-confirm").click();
+    await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+    assert.match(await demo.locator("#sort-what").innerText(), /Wispfog Parking/i);
+    assert.equal(await review.count(), 0);
+    const guesses = demo.locator(".sort-guess .chip-category");
+    assert.equal(await guesses.count(), 3);
+    for (const chip of await guesses.all()) assert.ok((await chip.boundingBox())!.height >= 48);
+    await screen(demo, "demo-sort-chips-zh");
     await demo.getByRole("button", { name: "English", exact: true }).click();
+    for (const category of ["Transport", "Shopping", "Entertainment"]) await guesses.filter({ hasText: category }).waitFor();
+    await screen(demo, "demo-sort-chips-en");
+    await undoSort.click();
+    await demo.getByText("3 left to file", { exact: true }).waitFor();
+    assert.equal(await undoSort.count(), 0);
+    await review.click();
+    await groups.filter({ hasText: "Eating out" }).waitFor();
+    await groups.filter({ hasText: "Transport" }).waitFor();
+    await screen(demo, "demo-sort-preview-en");
+    await demo.locator(".sort-cancel").click();
+    await place(demo, "Home");
     await title(demo, "Your vault is open").waitFor();
     await banner(true);
     await place(demo, "Overview");
