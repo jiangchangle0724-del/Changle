@@ -110,7 +110,7 @@ test("the screens write nothing into the page to run or to style: the page's pol
   const page = read("../web/app/index.html");
   assert.ok(!/<style|\sstyle=|\son[a-z]+=/i.test(page));
   assert.deepEqual([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0]), ['<script type="module" src="/assets/__JS__" data-screens="__SCREENS__">']);
-  assert.deepEqual([...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ["/assets/icon.svg", "/assets/fonts/figtree.woff2", "/assets/__CSS__", "/assets/__JS__"]);
+  assert.deepEqual([...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]), ["/assets/icon.svg", "/manifest.webmanifest", "/assets/apple-touch-icon.png", "/assets/fonts/figtree.woff2", "/assets/__CSS__", "/assets/__JS__"]);
 });
 
 test("the fonts and the styles load from this origin and nowhere else", () => {
@@ -126,10 +126,10 @@ test("the fonts and the styles load from this origin and nowhere else", () => {
   assert.deepEqual([...new Set(outside)].sort(), ["https://changle.ca/tools", "https://changle.ca/tools/finance"]);
 });
 
-test("browser storage holds only language, encrypted cache and the visit source", () => {
-  // Language, encrypted cache (T-24), and C56 visit source only; event counts remain in memory.
+test("browser storage holds only language, install preference, encrypted cache and the visit source", () => {
   const keeps = screens.concat([{ path: "../web/app/i18n.ts", text: read("../web/app/i18n.ts") }]).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
-  assert.deepEqual([...new Set(keeps)].sort(), ["i18n.ts: localStorage", "usage.ts: sessionStorage"]);
+  assert.deepEqual([...new Set(keeps)].sort(), ["i18n.ts: localStorage", "install.ts: localStorage", "usage.ts: sessionStorage"]);
+  assert.deepEqual([...new Set(read("../web/app/ui/install.ts").match(/localStorage\.\w+\("[^"]+"/g))].sort(), ['localStorage.getItem("moneylens.install"', 'localStorage.setItem("moneylens.install"']);
   assert.deepEqual([...new Set(read("../web/app/ui/usage.ts").match(/sessionStorage\.\w+\("[^\"]+"/g))].sort(), ['sessionStorage.getItem("moneylens.from"', 'sessionStorage.setItem("moneylens.from"']);
   assert.deepEqual([...new Set(read("../web/app/i18n.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);
 });
