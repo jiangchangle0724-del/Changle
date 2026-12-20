@@ -259,6 +259,15 @@ export const FIRST = {
   overviewNoPercent: { zh: "算不出占比", en: "No share to show" },
   overviewFlow: { zh: "这几个月", en: "Month by month" },
   dashComing: { zh: "接下来 7 天", en: "The next 7 days" },
+  // which statements are ready to import, and when the next will be (src/app/statements.ts; Steve, 2026-12-20)
+  dashStatements: { zh: "账单", en: "Statements" },
+  dashStatementsHint: { zh: "按你导入过的账单推算：同一个账户的账单通常每月同一天结束，几天后能在网银下载。只是推算，以银行为准。", en: "Worked out from the statements you've imported: an account's statement usually ends on the same day each month and can be downloaded a few days later. An estimate: your bank's dates come first." },
+  dashStatementReady: { zh: "{dates} 的账单可以导入了", en: "Ready to import: the statement ending {dates}" },
+  dashStatementsReady: { zh: "{dates} 的 {n} 份账单可以导入了", en: "Ready to import: {n} statements, ending {dates}" },
+  dashStatementsMany: { zh: "{n} 份账单可以导入了，最早的到 {date}", en: "{n} statements ready to import, the first ending {date}" },
+  dashStatementBehind: { zh: "上次导入到 {date}，之后的还没导入", en: "Imported up to {date}, nothing since" },
+  dashStatementNext: { zh: "下一份 {date} 结束，{ready} 前后可以导入", en: "The next ends {date}, ready around {ready}" },
+  dashStatementsOpen: { zh: "打开导入账单", en: "Opens Import" },
   overviewAbout: { zh: "约 {amount}", en: "About {amount}" },
   // a year's report (Report.tsx, C31)
   reportTitle: { zh: "年度报告", en: "Year report" },
