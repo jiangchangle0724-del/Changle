@@ -25,8 +25,10 @@ Always:
 | --- | --- | --- |
 | [T1](T1-board-print.md) | The 3D layer draws the board's face itself (done, #1702; on by default since #1722) | `src/client/world3d/print.ts` (new), `main.ts`, `ui/World3D.tsx`, styles |
 | [T2](T2-town-instances.md) | Houses and hotels as instances, one dust pool (done, #1695) | `src/client/world3d/town.ts` (new), `main.ts` |
-| [T3](T3-walks-with-weight.md) | Every walk a stride (other teams' too), a traveler with weight | `src/client/stride.ts`, `world3d/gait.ts` (new), `main.ts`, `RoundBoard.tsx` |
-| [T4](T4-ride-camera.md) | The move's camera looks ahead and feels the landing | `ui/Ride.tsx`, `ui/rideCam.ts` (new) |
+| [T3](T3-walks-with-weight.md) | Every walk a stride (other teams' too), a traveler with weight (done, #1738) | `src/client/stride.ts`, `world3d/gait.ts`, `main.ts`, `RoundBoard.tsx` |
+| [T4](T4-ride-camera.md) | The move's camera looks ahead and feels the landing (done, #1734) | `ui/Ride.tsx`, `ui/rideCam.ts` |
+| [T5](T5-board-at-night.md) | The board at night: street lamps round the ring, lit windows, glowing pins | `world3d/night.ts` (new), `town.ts`, `pins.ts`, `main.ts` |
+| [T6](T6-money-on-the-board.md) | Money changes hands on the board: coins fly from payer to receiver | `world3d/coins.ts` (new), `main.ts`, `World3D.tsx`, `Moments.tsx` |
 
 What to send Codex, one card at a time:
 

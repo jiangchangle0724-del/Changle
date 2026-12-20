@@ -12,6 +12,7 @@ Steve 2026-12-19 定的：Muse、Claude、Codex 自动接力，全程不用他�
 - `docs/muse/README.md`：写给 Muse 看的：站点现状、要什么样的建议、不要什么、邮件格式。Muse 每次发信前读它，要改 Muse 的找法就改这页
 - `docs/muse/log.md`：每条建议的决定，新的在上面。公开的，Muse 也读
 - `docs/codex-tasks/muse/`：这个对话写的 Codex 卡（M1、M2……）
+- 小红书小工具（12-20 起）：`site/xhs/<工具>/`（入口页、图标）、`site/src/xhs/`（代码）、`site/xhs.vite.config.ts`、`site/scripts/xhs-pack.mjs`。`cd site && npm run xhs` 打出 `site/dist-xhs/price.zip`，打包时按小红书容器的规矩查一遍（入口在 ZIP 根目录，只用包里的普通脚本，不联网、不内联脚本、不用 localStorage，规矩见 miniapp-sandbox.xiaohongshu.com/minitool/doc）。在创作服务平台 Builder Hub 的「小工具」里传包，审核过了再发一篇笔记挂上它，别人才看得到
 
 建议落在哪个游戏或工具上，代码就改在那一块里。那块仍归它自己的对话：改之前看它的档案和开着的 PR，改完在它的档案里记一笔。
 
@@ -61,6 +62,7 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 
 - 2026-12-19（Steve）：这个对话专管 Muse 给 changle.ca 的建议；Muse、Claude、Codex 自动接力，全程不用他点头。Codex 用 GPT-6.3 Astra 的 Ultra 档。
 - 2026-12-19：给 Muse 的反馈走公开的 `docs/muse/log.md` 和 `docs/muse/README.md`，不回邮件。Steve 给了 Muse 一段设定，让它每次发信前读这两页。
+- 2026-12-20（Steve）：每天只跑一次，在这个对话里跑（定时提醒绑在他的电脑上，每次跑完约第二天的）；云端那个定时任务停用。交给 Codex 先用 Claude 桌面应用自带的浏览器开 chatgpt.com/codex：那里按网站批一次就一直有效。computer use 的授权闲置 2 小时就过期，要 Steve 重新批，只在浏览器不行时用。
 
 ## 现在
 
@@ -68,14 +70,15 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 
 ## 还剩什么
 
-- M1：每个游戏自动试玩一局（借 OpenGame 的 QA 思路，见 log.md 12-17）。卡还没写：先看 `site/` 现有的 Playwright 测试和 `site/scripts/*_check.py`，别和 CI 的截图对比重了，再写卡发给 Codex。
+- M1：每个一部手机的游戏在 CI 里自动玩几轮（借 OpenGame 的 QA 思路，见 log.md 12-17）。卡写好了（`docs/codex-tasks/muse/M1-playthrough.md`），Codex 额度 12-26 恢复后发。
 
 ## 交给别的对话
 
-（暂无）
+- 工具 · 单位换算：小红书版「哪个更划算」（`site/src/xhs/price.tsx`）直接用 `PackCompare`。改它的参数或存的键，`npx tsc --noEmit` 会提醒；改完告诉这个对话重新打包上传。
 
 ## 最近的改动
 
+- 2026-12-20：第一次每日跑：Muse 新格式的第一封（两条，见 log.md）；写了 M1 卡。Steve 同意试小红书小工具：做了「哪个更划算」的离线包。
 - 2026-12-19：建档案、状态、给 Muse 的说明和决定记录；排好每天的任务；处理了积压的两条建议。
 
 ## 记录
