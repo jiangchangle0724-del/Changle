@@ -728,6 +728,7 @@ export const W = {
   viewGoneBody: { zh: "链接可能不完整，或者换过了，\n也可能账本已经删了。\n请账本里的人再发一个。", en: "The link may be incomplete or changed,\nor the ledger was deleted.\nAsk someone in it to send a new one." },
   picture: { zh: "结清图", en: "The plan" },
   pictureWho: { zh: "{from} 给 {to}", en: "{from} pays {to}" },
+  posterScan: { zh: "扫码，下回一起记", en: "Scan to split the next one" },
   pictureAsOf: { zh: "{when} 的方案。之后又记了账的话，以两清里的为准。", en: "The plan as of {when}; if more has been recorded since, All Square has the latest." },
   pictureShare: { zh: "发给朋友", en: "Share" },
   pictureSave: { zh: "存图片", en: "Save the picture" },

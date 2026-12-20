@@ -39,7 +39,8 @@ import { addExpense, addMember, addTransfer, editExpense, inAnyEntry, LEDGER_NAM
 import { asRateText, lastPaidIn, paidInOf, rateText, RECENT, settled, startingRate, todaysRate } from "../src/split/rates";
 import { SESSION_KEY } from "../src/split/net";
 import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/history";
-import { dayText, isStale, pictureOf, stepsPrint, type Made } from "../src/split/picture";
+import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
+import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
 import { GRAPH, graphOf } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
@@ -690,24 +691,28 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   const key = newKey();
   const link = inviteLink("https://changle.ca", id, key);
   // (said with ok, not eq: eq writes what it compared into the log, and a key, even a made-up one, has no place there)
-  ok(link === `https://changle.ca/split/${id}#k=${key}`, "the link: the ledger's address, and its key after the #");
-  const url = new URL(link);
-  eq(parse(url.pathname, url.search), { kind: "split", id }, "it opens the ledger's page");
-  ok(keyFrom(url.hash) === key && !url.pathname.includes(key) && !url.search.includes(key), "the key is read back from it, and is in no part of it that is sent to a server");
-  ok(fromLegacyHash(url.hash) === null, "and it isn't mistaken for one of the site's old #/ links");
+  const scan = inviteLink("https://changle.ca", id, key, "qr");
+  const address = `https://changle.ca/split/${id}`;
+  ok(link === `${address}?from=friend#k=${key}` && scan === `${address}?from=qr#k=${key}`, "a friend and a scan have different sources before the #");
+  for (const invitation of [link, scan, `${address}#k=${key}`]) {
+    const url = new URL(invitation);
+    eq(parse(url.pathname, url.search), { kind: "split", id }, "old and new invitations open the ledger's page");
+    ok(keyFrom(url.hash) === key && !url.pathname.includes(key) && !url.search.includes(key), "only the fragment contains the key");
+    ok(fromLegacyHash(url.hash) === null, "and it isn't mistaken for one of the site's old #/ links");
+  }
   ok([`#k=${key}&from=singlemessage`, `#from=timeline&k=${key}`, `#a=1&k=${key}&b=2`].every((hash) => keyFrom(hash) === key), "whatever else an app adds after the #, before or behind, the key is still found");
   ok([".", ")", "。", "%EF%BC%8C%E5%BF%AB%E6%9D%A5", "/", "?x=1"].every((tail) => keyFrom(`#k=${key}${tail}`) === key), "and so is one with the end of a sentence stuck to it (a full stop, a bracket, the next words)");
   for (const [what, hash] of [["no # part", ""], ["an empty one", "#"], ["no key", "#k="], ["a key too short", "#k=abc"], ["a key too long", `#k=${"a".repeat(129)}`], ["one with something that isn't in a key", `#k=${key.slice(0, 20)}+${key.slice(21)}`], ["another name", `#key=${key}`], ["a name that only ends in k", `#ok=${key}`], ["an old site link", "#/g/truth"]] as [string, string][])
     ok(keyFrom(hash) === null, `${what} is no invitation`);
   const made = Array.from({ length: 300 }, () => inviteLink("https://changle.ca", newId(), newKey()));
-  ok(made.every((l) => /[A-Za-z0-9]$/.test(l) && !/\s/.test(l) && l.length < 100), "300 links: each ends in a letter or digit, has no spaces, and is under 100 characters");
+  ok(made.every((l) => /[A-Za-z0-9]$/.test(l) && !/\s/.test(l) && l.length === 105), "300 tagged links: each ends in a letter or digit, has no spaces, and is 105 characters long");
 
   ok(inviteText("惠斯勒周末", link, "zh") === `来「惠斯勒周末」一起记账：\n${link}`, "what is pasted into the group chat: what this is, then the link on a line of its own");
   ok(inviteText("Whistler", link, "en") === `Join the ledger "Whistler" on All Square:\n${link}`, "and in English");
 
   // the code to scan: every dark square the library worked out is in the drawing, and nothing else is
-  const qr = qrPath(link);
-  const want = QRCode.create(link, { errorCorrectionLevel: "M" }).modules;
+  const qr = qrPath(scan);
+  const want = QRCode.create(scan, { errorCorrectionLevel: "M" }).modules;
   const drawn = new Uint8Array(want.size * want.size);
   let whole = !!qr;
   for (const m of (qr?.d ?? "").matchAll(/M(\d+) (\d+)h(\d+)v1h-(\d+)z/g)) {
@@ -732,10 +737,12 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   ok(new Set([view, ...others]).size === 51, "and another key makes another one (50 of them, none the same)");
   ok(!view.includes(key.slice(0, 8)) && !key.includes(view.slice(0, 8)), "nothing of the ledger's key shows in it");
   const link = viewLink("https://changle.ca", id, view);
-  ok(link === `https://changle.ca/split/${id}#v=${view}`, "the link: the ledger's address, and its own key after the # as v=");
-  const url = new URL(link);
-  eq(parse(url.pathname, url.search), { kind: "split", id }, "it opens the ledger's address");
-  ok(viewKeyFrom(url.hash) === view && keyFrom(url.hash) === null, "its key is read back from it, and it is no invitation");
+  ok(link === `https://changle.ca/split/${id}?from=friend#v=${view}`, "the shared view link puts its source before the # and its key after");
+  for (const address of [link, `https://changle.ca/split/${id}#v=${view}`]) {
+    const url = new URL(address);
+    eq(parse(url.pathname, url.search), { kind: "split", id }, "old and new view links open the ledger's address");
+    ok(viewKeyFrom(url.hash) === view && keyFrom(url.hash) === null && !url.search.includes(view), "the fragment opens a view and cannot be used to join");
+  }
   ok(viewKeyFrom(`#k=${key}`) === null, "nor is an invitation a 查看链接");
   ok([`#v=${view}&from=singlemessage`, `#from=timeline&v=${view}`].every((hash) => viewKeyFrom(hash) === view) && viewKeyFrom(`#v=${view}。`) === view, "whatever an app adds around it, or a full stop stuck to it, the key is still found");
   for (const [what, hash] of [["no # part", ""], ["no key", "#v="], ["a key too short", "#v=abc"], ["another name", `#view=${view}`], ["a name that only ends in v", `#dev=${view}`]] as [string, string][])
@@ -1090,13 +1097,20 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const l = spend(spend(spend(five, "e1", "w", 18600), "e2", "s", 12000), "e3", "m", 8150);
   const plan = settlement(l);
   const p = pictureOf(l, plan, "zh", at);
-  eq([p.mark, p.name, p.head, p.clear, p.site], ["两清 · All Square", "惠斯勒周末", "4 笔转账，全部两清", false, "changle.ca"], "the picture's top: the mark, the ledger, how many transfers settle it");
-  eq(p.rows.map((r) => [r.who, r.amount, r.status, r.paid]), [["Jason 给 小王", "$77.50", "还没转", false], ["小李 给 Steve", "$42.50", "还没转", false], ["小李 给 小王", "$31.00", "还没转", false], ["小李 给 阿美", "$4.00", "还没转", false]], "each transfer by name, never 你: the whole group reads it");
+  eq([p.mark, p.name, p.head, p.clear], ["两清 · All Square", "惠斯勒周末", "4 笔转账，全部两清", false], "the picture's top: the mark, the ledger, how many transfers settle it");
+  eq([p.scan, p.site, POSTER_URL], ["扫码，下回一起记", "changle.ca/split", "https://changle.ca/split?from=poster"], "the poster sends strangers to the start page with no ledger id or key");
+  ok(qrPath(POSTER_URL) !== null, "the public address fits in a code");
+  const palette = [...read("src/split/split.css").matchAll(/\.split-face\.is-tone-(\d+),[^{]+\{\s*background: var\(--gel-([a-z]+)\)/g)];
+  eq(palette.map((m) => [Number(m[1]), m[2]]), FACE_GELS.map((gel, i) => [i, gel]), "the poster uses the ledger's face palette in the same order");
+  eq(FACE_GELS.length, TONES, "every ledger tone is covered");
+  eq(p.rows.map((r) => [r.from.name, r.to.name, r.amount, r.status, r.paid]), [["Jason", "小王", "$77.50", "还没转", false], ["小李", "Steve", "$42.50", "还没转", false], ["小李", "小王", "$31.00", "还没转", false], ["小李", "阿美", "$4.00", "还没转", false]], "each transfer by name, never 你: the whole group reads it");
+  const tones = tonesOf(l.members);
+  eq(p.rows.map((r) => [r.from.mark, r.from.tone, r.to.mark, r.to.tone]), plan.steps.map((s) => [markOf(nameFor(l, s.from, undefined, "zh")), tones[s.from], markOf(nameFor(l, s.to, undefined, "zh")), tones[s.to]]), "both faces use the ledger's initials and roster colours");
   eq(p.asOf, "11月14日 10:12 的方案。之后又记了账的话，以两清里的为准。", "when it was made, as a date (it is read later), and what to go by after that");
   eq(p.summary, [{ term: "一共花了", value: "$387.50", more: "3 笔" }, { term: "付得最多", value: "小王", more: "$186.00" }, { term: "花得最多", value: "一样多", more: "每人 $77.50" }], "总结 under the plan, by name (no tips or tax recorded: no lines for them; everything shared by all five: 一样多)");
-  eq(p.text, [planText(l, plan, "zh"), "一共花了 $387.50 · 3 笔", "付得最多 小王 · $186.00", "花得最多 一样多 · 每人 $77.50", p.asOf].join("\n"), "and all of it as text, for a screen reader: the plan as it is copied, the summary, and when");
+  eq(p.text, [planText(l, plan, "zh"), "一共花了 $387.50 · 3 笔", "付得最多 小王 · $186.00", "花得最多 一样多 · 每人 $77.50", p.asOf, p.scan, p.site].join("\n"), "a screen reader gets the plan, summary, date and public address");
   const en = pictureOf(l, plan, "en", at);
-  eq([en.head, en.rows[1].who, en.rows[1].status, en.asOf.replace(/\s/g, " ")], ["4 transfers and everyone is square", "小李 pays Steve", "Not yet", "The plan as of Nov 14, 10:12 a.m.; if more has been recorded since, All Square has the latest."], "in English");
+  eq([en.head, en.rows[1].from, en.rows[1].to, en.rows[1].status, en.asOf.replace(/\s/g, " "), en.scan], ["4 transfers and everyone is square", p.rows[1].from, p.rows[1].to, "Not yet", "The plan as of Nov 14, 10:12 a.m.; if more has been recorded since, All Square has the latest.", "Scan to split the next one"], "in English, with the same faces");
   const jan = new Date(2026, 0, 3, 21, 5).getTime();
   eq([dayText(at, "zh"), dayText(at, "en"), dayText(jan, "zh"), dayText(jan, "en")].map((x) => x.replace(/\s/g, " ")), ["11月14日 10:12", "Nov 14, 10:12 a.m.", "1月3日 21:05", "Jan 3, 9:05 p.m."], "the day and time, in either language");
 
