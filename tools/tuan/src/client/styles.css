@@ -8227,6 +8227,71 @@ html[data-step="back"]::view-transition-new(apply-step) {
   animation: fade var(--dur-enter) var(--ease-out);
 }
 
+/* Publishing and item editing use the same quiet fade with reduced motion. */
+.pickup-review,
+.sell-example,
+.sell-weights,
+.ai-review {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.pickup-review {
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+.item-intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.item-intro .row {
+  grid-column: 1 / -1;
+}
+.sell-modes,
+.sell-weights,
+.ai-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.sell-modes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sell-modes .btn,
+.sell-weights .choice {
+  min-height: var(--tap-crowded);
+  padding-inline: var(--space-2);
+}
+.sell-modes [aria-pressed="true"] {
+  background: var(--press);
+  color: var(--color-paper);
+}
+.sell-options summary {
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) 0;
+  cursor: pointer;
+}
+.ai-review {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-flat);
+}
+.ai-columns {
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.pack-line,
+.good-unit {
+  overflow-wrap: anywhere;
+}
+.pack-line {
+  animation: pack-highlight var(--dur-enter) var(--ease-out);
+}
+@keyframes pack-highlight {
+  from { background: var(--color-raised); }
+}
+
 /* Place a shop's two ways to sell, or a review's two routine actions, side by side. */
 .merchant-pair {
   display: grid;
