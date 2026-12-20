@@ -42,13 +42,6 @@
   --gel-vermilion: #ff8a6b;
   --gel-honey: #ffcf6b;
 
-  /* Lunar New Year · paper cuts and lacquer */
-  --cny-red: #b52f24;
-  --cny-red-deep: #8e2219;
-  --cny-gold: #f0c05a;
-  --cny-ink: #13182d;
-  --cny-paper: #f6ecd9;
-
   /* signals (same values as global.css) */
   --go: var(--gel-mint);
   --stop: #ff4d6d;
@@ -159,13 +152,6 @@
   --dock-h: 72px; /* a game's bottom actions, plus the bottom safe area */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-/* Only the seasonal invitation is visible before the Lunar New Year page's CSS loads. */
-.party-side .btn[href="/cny"] {
-  background: var(--cny-red);
-  color: var(--cny-paper);
-  border: 1px solid var(--cny-gold);
 }
 
 /* the language switch sets <html lang> (store.tsx); English pages read at the English line height */

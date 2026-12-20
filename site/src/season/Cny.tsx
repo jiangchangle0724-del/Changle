@@ -7,7 +7,7 @@ import { back, go } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { GameHeader } from "../ui/GameHeader";
-import { Cloud, Countdown, dinner, Lantern, lanternCuts } from "./CnyTv";
+import CnyTv, { Cloud, Countdown, dinner, Lantern, lanternCuts } from "./CnyTv";
 import { cny, cnyLink } from "./cnyText";
 import { nye } from "./nyeText";
 import { posterCanvas, posterFile, Share } from "./shared";
@@ -111,7 +111,12 @@ async function makePoster(lang: Lang) {
   return posterFile(canvas, "changle-cny-2027.png");
 }
 
-export default function Cny() {
+// Both views use the same clock, artwork and menu. One route chunk for the two screens.
+export default function Cny({ tv }: { tv?: boolean }) {
+  return tv ? <CnyTv /> : <CnyPhone />;
+}
+
+function CnyPhone() {
   const { lang, tr, setLang } = useStore();
   useEffect(() => {
     setLight(getComputedStyle(document.documentElement).getPropertyValue("--cny-red").trim());

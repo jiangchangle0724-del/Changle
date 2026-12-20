@@ -1,7 +1,18 @@
 /* The same cut paper and type on the phone, the dinner table and the exported poster. */
 :root {
+  --cny-red: #b52f24;
+  --cny-red-deep: #8e2219;
+  --cny-gold: #f0c05a;
+  --cny-ink: #13182d;
+  --cny-paper: #f6ecd9;
   --cny-serif: "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
 }
+.party-side .btn[href="/cny"] {
+  background: var(--cny-red);
+  color: var(--cny-paper);
+  border: 1px solid var(--cny-gold);
+}
+
 html:has(.cny), body:has(.cny), .room-light:has(~ .app .cny),
 .tv-fit:has(.cny-tv) { background: var(--cny-ink); }
 .cny, .cny-tv {

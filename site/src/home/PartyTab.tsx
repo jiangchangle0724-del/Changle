@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { GAME_BY_ID, GAMES, isNewGame, SOON, type GameId, type GameMeta, type SoonMeta } from "../games/registry";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
-import { LIGHTS, reduced, setLight } from "../lib/motion";
+import { EASE, LIGHTS, reduced, setLight } from "../lib/motion";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { homeSeason, nyeNow } from "../router";
 import { usePenaltyText, useStore } from "../store";
@@ -63,7 +63,7 @@ function suggestions(n: number, played: GameId[], ready: GameMeta[]): GameMeta[]
 const BOUNCE =
   typeof CSS !== "undefined" && CSS.supports("animation-timing-function", "linear(0, 1)")
     ? "linear(0, 0.53 7%, 1.07 14%, 1.18 19%, 1.09 26%, 0.97 33%, 0.96 39%, 1.01 50%, 1.005 62%, 1)"
-    : "cubic-bezier(0.34, 1.56, 0.64, 1)";
+    : EASE.pop;
 
 export function PartyTab({
   card,
@@ -82,6 +82,10 @@ export function PartyTab({
   const zh = lang === "zh";
   const season = homeSeason(nyeNow());
   const cny = season === "cny";
+  // Shared tokens have exact copies in other apps. Only this invitation needs the lacquer palette.
+  useEffect(() => {
+    if (cny) void import("../season/cny.css");
+  }, [cny]);
   const n = players.length;
   // Load the roster editor on first use, then keep it for the closing slide and unfinished names.
   const [playersOpen, setPlayersOpen] = useState<boolean>();
@@ -143,7 +147,7 @@ export function PartyTab({
       el.animate([{ transform: "translateY(26px) scale(0.94)", opacity: 0 }, { transform: "none", opacity: 1 }], {
         duration: 600,
         delay: 250 + k * 35,
-        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        easing: EASE.settle,
         fill: "backwards",
       }),
     );

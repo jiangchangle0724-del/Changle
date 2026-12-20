@@ -61,7 +61,6 @@ const Finance = lazy(() => import("./tools/Finance").then((m) => ({ default: m.F
 const Nye = lazy(() => import("./season/Nye"));
 const NyeTv = lazy(() => import("./season/NyeTv"));
 const Cny = lazy(() => import("./season/Cny"));
-const CnyTv = lazy(() => import("./season/CnyTv"));
 // Only signed-in accounts receive wish rewards. Guests don't need that sheet on the first download.
 const PerkNews = lazy(() => import("./account/PerkNews").then((m) => ({ default: m.PerkNews })));
 
@@ -203,7 +202,7 @@ function Shell() {
   else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
   else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
-  else if (route.kind === "cny") screen = route.tv ? <CnyTv /> : <Cny />;
+  else if (route.kind === "cny") screen = <Cny tv={route.tv} />;
   else if (route.kind === "nye") screen = route.tv ? <NyeTv /> : <Nye />;
   else if (route.kind === "game") {
     switch (route.id) {
