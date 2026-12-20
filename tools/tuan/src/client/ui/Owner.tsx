@@ -4,8 +4,7 @@
 // server checks who's asking either way.
 // A file can fill the forms in: a group buy's document, or { "shop": {…}, "offer": {…} } for a
 // shop and a group buy in it at once (a merchant's catalogue made ready somewhere else).
-import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyHome, OwnerTask, OwnerTasks } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
@@ -67,12 +66,14 @@ const labels = {
 
 function age(ms: number) {
   const hours = Math.floor(ms / 3_600_000);
-  if (hours >= 24) return t("tasksDays", { n: Math.floor(hours / 24) });
-  if (hours) return t("tasksHours", { n: hours });
-  return t("tasksMinutes", { n: Math.floor(ms / 60_000) });
+  const minutes = Math.floor(ms / 60_000);
+  if (hours >= 24) return t(hours < 48 ? "tasksDay" : "tasksDays", { n: Math.floor(hours / 24) });
+  if (hours) return t(hours === 1 ? "tasksHour" : "tasksHours", { n: hours });
+  return t(minutes === 1 ? "tasksMinute" : "tasksMinutes", { n: minutes });
 }
 
-function FirstThings({ home, loading }: { home: MyHome; loading: boolean }) {
+export function FirstThings({ home, loading, focusNext }: { home: MyHome; loading: boolean; focusNext: { current: boolean } }) {
+  const panel = useRef<HTMLElement>(null);
   const [tasks, setTasks] = useState<OwnerTasks | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -89,26 +90,20 @@ function FirstThings({ home, loading }: { home: MyHome; loading: boolean }) {
     return () => { active = false; };
   }, [home.now, loading, retry]);
 
-  // Review renders one article per application in home order. Give each a stable
-  // fragment so following a link never presses a decision button.
   useLayoutEffect(() => {
-    const reviews = document.querySelectorAll("[aria-labelledby=review-title] article");
-    home.applications?.forEach(({ shop }, i) => {
-      if (reviews[i]) reviews[i].id = `review-${shop.slug}`;
-    });
-  }, [home.applications]);
+    if (!focusNext.current || !tasks) return;
+    focusNext.current = false;
+    panel.current?.querySelector("a")?.focus();
+  }, [tasks]);
 
-  // The owner panel itself follows the shops. Keep the summary in reading order
-  // immediately after the signed-in heading, before Review and the shop picker.
-  const hero = document.querySelector(".page-grouped .hero");
-  if (!hero) return null;
-  function taskLink({ kind, name, slug, code, good, ageMs, href }: OwnerTask) {
+  function taskLink({ kind, name, slug, code, good, ageMs, href }: OwnerTask, indexInQueue: number) {
+    const first = indexInQueue === 0;
     const index = home.shops.findIndex((shop) => shop.slug === slug);
     // The picker and new-offer editor only know the newest 50 shops. For an
     // older shop, go directly to its contact details so the owner can follow up.
     const contact = index < 0 && (kind === "question" || kind === "empty");
     return (
-      <a class="setup-step" href={contact ? `${BASE}/my/s/${slug}` : href}
+      <a class="setup-step" key={href} data-next={first ? "" : undefined} href={contact ? `${BASE}/my/s/${slug}` : href}
         target={kind === "application" ? "_self" : undefined}
         onClick={(event) => {
           if (kind !== "question" || contact || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -117,19 +112,20 @@ function FirstThings({ home, loading }: { home: MyHome; loading: boolean }) {
           requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ask-chip")?.click());
         }}>
         <span class="setup-words">
+          {first && <strong>{t("tasksNext", { time: age(ageMs) })}</strong>}
           <strong>{name}</strong>
           <span class="hint">{t(labels[kind])}{code ? " · " + t("orderTitle", { code }) : good ? " · " + good : ""}</span>
           {contact && <span class="hint">{t("tasksContact")}</span>}
         </span>
-        <span>{age(ageMs)}</span>
+        {!first && <span class="hint">{age(ageMs)}</span>}
         <IconNext size={16} />
       </a>
     );
   }
 
   const kinds = Object.keys(labels) as OwnerTask["kind"][];
-  return createPortal(
-    <section class="panel" aria-labelledby="tasks-title">
+  return (
+    <section ref={panel} class="panel" aria-labelledby="tasks-title">
       <h2 class="panel-title" id="tasks-title">{t("tasksTitle")}</h2>
       {failed ? (
         <div class="row-between" role="alert">
@@ -138,18 +134,26 @@ function FirstThings({ home, loading }: { home: MyHome; loading: boolean }) {
         </div>
       ) : !tasks ? <p class="hint">{t("loading")}</p> : (
         <>
+          {tasks.oldest.length === 0 ? (
+            <>
+              <strong>{t("tasksClear")}</strong>
+              <div class="merchant-pair">
+                <a class="btn btn-primary" href={`${BASE}/my/owner/growth`}>{t("tasksGrowth")}</a>
+                <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("tasksWeekly")}</a>
+              </div>
+            </>
+          ) : taskLink(tasks.oldest[0], 0)}
           <div class="row">
             {kinds.map((kind) => <span key={kind} class={tasks.counts[kind] ? "chip" : "hint"}>{t(labels[kind])} {tasks.counts[kind]}</span>)}
           </div>
-          {tasks.oldest.length === 0 ? <p class="hint">{t("tasksClear")}</p> : (
-            <div>{tasks.oldest.map(taskLink)}</div>
-          )}
+          {tasks.oldest.length > 1 && <div>{tasks.oldest.slice(1).map((task, at) => taskLink(task, at + 1))}</div>}
         </>
       )}
-    </section>, hero);
+    </section>
+  );
 }
 
-export function OwnerPanel({ home, loading, onChange }: { home: MyHome; loading: boolean; onChange: () => void }) {
+export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => void }) {
   const [shop, setShop] = useState({ slug: "", name: "", kind: "leader", about: "", contact: "", pay: "", members: home.me.email });
   const [imported, setImported] = useState<{ demo?: unknown; status?: unknown }>({});
   const [editing, setEditing] = useState(false);
@@ -266,7 +270,6 @@ export function OwnerPanel({ home, loading, onChange }: { home: MyHome; loading:
 
   return (
     <section class="panel">
-      <FirstThings home={home} loading={loading} />
       <h2 class="panel-title">{t("ownerTitle")}</h2>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>

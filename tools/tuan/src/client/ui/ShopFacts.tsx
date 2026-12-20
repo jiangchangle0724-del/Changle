@@ -1,11 +1,13 @@
 // The ways to pay and permits, shared by shop settings and the application.
 import { Fragment } from "preact";
+import { useState } from "preact/hooks";
+import type { ShopKind } from "../../engine/types";
 import type { ShopCard } from "../../api";
 import { NO_PAY, PAY_WAYS, readPayWays, type PayWays } from "../../engine/pay";
-import { PERMIT_GROUPS, readPermits, type Permit } from "../../engine/permits";
+import { PERMIT_GROUPS, permitChoices, readPermits, type Permit } from "../../engine/permits";
 import { cleanLine } from "../../engine/text";
 import { t } from "../i18n";
-import { IconCheck, payLabels, permitLabels } from "./common";
+import { IconCheck, IconNext, payLabels, permitLabels } from "./common";
 import { cents } from "./Editor";
 
 export interface Facts {
@@ -43,7 +45,11 @@ export function needsVouch(typed: Facts, saved?: ShopCard) {
 
 type Props = { typed: Facts; onChange: (more: Partial<Facts>) => void };
 
-export function PayFields({ typed, onChange }: Props) {
+export function PublicTag() {
+  return <span class="apply-tag">{t("applyVisible")}</span>;
+}
+
+export function PayFields({ typed, onChange, applying }: Props & { applying?: boolean }) {
   const { pays } = typed;
   const set = (more: Partial<Facts["pays"]>) => onChange({ pays: { ...pays, ...more } });
   return (
@@ -62,13 +68,13 @@ export function PayFields({ typed, onChange }: Props) {
             </label>
             {on && way === "etransfer" && (
               <label class="field">
-                <span class="field-label">{t("shopPayEmail")}</span>
+                <span class="field-label">{t("shopPayEmail")} {applying && <PublicTag />}</span>
                 <input type="email" name="pay-email" required autocomplete="off" value={pays.email} onInput={(event) => set({ email: event.currentTarget.value })} />
               </label>
             )}
             {on && way === "card" && (
               <label class="field">
-                <span class="field-label">{t("shopPayCardFee")}</span>
+                <span class="field-label">{t("shopPayCardFee")} {applying && <PublicTag />}</span>
                 <input type="text" name="card-fee" inputMode="decimal" autocomplete="off" placeholder="0–10" value={pays.cardFee} onInput={(event) => set({ cardFee: event.currentTarget.value })} />
                 <span class="hint">{t("shopPayCardFeeHint")}</span>
               </label>
@@ -77,7 +83,7 @@ export function PayFields({ typed, onChange }: Props) {
         );
       })}
       <label class="field">
-        <span class="field-label">{t("shopPayNote")}</span>
+        <span class="field-label">{t("shopPayNote")} {applying && <PublicTag />}</span>
         <textarea name="pay" rows={2} maxLength={600} value={typed.pay} onInput={(event) => onChange({ pay: event.currentTarget.value })} />
         <span class="hint">{t("shopPayNoteHint")}</span>
       </label>
@@ -87,30 +93,62 @@ export function PayFields({ typed, onChange }: Props) {
 
 const headings = { food: "permitGroupFood", farm: "permitGroupFarm", other: "permitGroupOther" } as const;
 
-export function PermitFields({ typed, onChange, required, foodHint }: Props & { required: boolean; foodHint?: boolean }) {
+function PermitChoices({ kind, typed, onChange }: Props & { kind?: ShopKind }) {
+  const [expanded, setExpanded] = useState(false);
   const { permits } = typed;
-  return (
-    <div class="field" role="group" aria-label={t("shopPermitField")}>
-      <span class="field-label">{t("shopPermits")}</span>
-      <span class="hint">{t("shopPermitsHint")}</span>
-      {(Object.keys(headings) as (keyof typeof headings)[]).map((group) => (
+  function options(kinds: readonly Permit[]) {
+    return (
+      <div class="cust-tag-row permit-options">
+        {kinds.map(permit => {
+          const on = permits.includes(permit);
+          const toggle = () => onChange({ permits: on ? permits.filter(one => one !== permit) : [...permits, permit], vouch: false });
+          return <button type="button" key={permit} class="tab" aria-pressed={on} onClick={toggle}>{t(permitLabels[permit])}</button>;
+        })}
+      </div>
+    );
+  }
+  if (!kind) return (
+    <>
+      {(Object.keys(headings) as (keyof typeof headings)[]).map(group => (
         <div key={group} class="field">
           <strong class="hint">{t(headings[group])}</strong>
-          <div class="cust-tag-row permit-options">
-            {PERMIT_GROUPS[group].map((kind) => {
-              const on = permits.includes(kind);
-              const toggle = () => onChange({ permits: on ? permits.filter((one) => one !== kind) : [...permits, kind], vouch: false });
-              return (
-                <button type="button" key={kind} class="tab" aria-pressed={on} onClick={toggle}>
-                  {t(permitLabels[kind])}
-                </button>
-              );
-            })}
-          </div>
+          {options(PERMIT_GROUPS[group])}
         </div>
       ))}
+    </>
+  );
+  const { group, visible, more } = permitChoices(kind, permits);
+  // Keep the focused buttons in place during multi-selection. When collapsed,
+  // selections outside the primary group stay alongside the primary choices.
+  const all = permitChoices(kind, []);
+  return (
+    <>
+      <div class="field-label">
+        <strong>{t(group === "food" ? "applyFoodPermits" : group === "farm" ? "applyFarmPermits" : "applyPermits")}</strong>
+        <PublicTag />
+      </div>
+      <span class="hint">{t("shopPermitsHint")}</span>
+      {options(expanded ? all.visible : visible)}
+      {(expanded || more.length > 0) && (
+        <button class="link-btn permit-more" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {t("applyOtherPermits", { n: more.length })}<IconNext />
+        </button>
+      )}
+      {expanded && <div class="permit-extra">{options(all.more)}</div>}
+    </>
+  );
+}
+
+export function PermitFields({ typed, onChange, required, foodHint, kind }: Props & { required: boolean; foodHint?: boolean; kind?: ShopKind }) {
+  return (
+    <div class="field" role="group" aria-label={t("shopPermitField")}>
+      {!kind && <>
+        <span class="field-label">{t("shopPermits")}</span>
+        <span class="hint">{t("shopPermitsHint")}</span>
+      </>}
+      <PermitChoices kind={kind} typed={typed} onChange={onChange} />
       <label class="field">
-        <span class="field-label">{t("shopPermitNumbers")}</span>
+        <span class="field-label">{t("shopPermitNumbers")} {kind && <PublicTag />}</span>
         <input type="text" name="permit" maxLength={200} autocomplete="off" value={typed.permit} onInput={(event) => onChange({ permit: event.currentTarget.value, vouch: false })} />
         <span class="hint">{t("shopPermitNumbersHint")}</span>
         {foodHint && <span class="hint">{t("shopPermitHint")}</span>}

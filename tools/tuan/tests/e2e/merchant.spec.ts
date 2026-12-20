@@ -58,7 +58,7 @@ test("who gets in: signed out, a sign-in that's no good, an account with no shop
   const mine = page.locator(`a[href="/tuan/my/t/${id}"]`);
   await expect(mine).toContainText("本周大米团 · 周五到货");
   await expect(mine).toContainText("接单中");
-  await expect(mine).toContainText("2 单 · $65.00 · 2 单待确认");
+  await expect(mine).toContainText("2 单 · 应收 $65.00 · 2 单待确认");
   await expect(page.locator("form.stack"), "the owner's panel is the owner's").toHaveCount(0);
   await mine.click();
   await expect(page.locator(".hero h1")).toHaveText("本周大米团 · 周五到货");
@@ -1180,7 +1180,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.getByRole("button", { name: "提交申请" }).click();
   await expect(asker.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
   await expect(asker.getByText(`站长看过以后，结果会发到 ${email}。`)).toBeVisible();
-  await expect(asker.getByRole("link", { name: "先准备第一个团" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
+  await expect(asker.getByRole("link", { name: "先写草稿" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
   expect(await asker.evaluate(() => localStorage.getItem("tuan.apply")), "sent: nothing kept").toBeNull();
   expect(await draft()).toBeNull();
   await asker.getByRole("link", { name: "我的团" }).click();
@@ -1191,7 +1191,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(panel.locator(".asked-track")).toContainText(`结果会发到 ${email}`);
   await expect(panel.getByRole("link", { name: "修改申请" })).toHaveAttribute("href", "/tuan/my/apply");
   await expect(panel.getByRole("link", { name: "看店铺主页" })).toHaveCount(0);
-  await expect(panel.getByRole("link", { name: "开一个团" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "先写草稿" })).toBeVisible();
   expect((await asker.goto(`/tuan/s/${slug}`))?.status()).toBe(404);
   await expect(asker.getByText("没有这家店")).toBeVisible();
 
@@ -1202,11 +1202,11 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(asking).toContainText(email);
   await expect(asking).toContainText("在三个群里接龙");
   await fits(owner, "the owner's list of applications");
-  await asking.getByRole("button", { name: "退回", exact: true }).click();
-  await asking.getByRole("button", { name: "退回", exact: true }).click();
+  await asking.getByRole("button", { name: "请店主补资料", exact: true }).click();
+  await asking.getByRole("button", { name: "请店主补资料", exact: true }).click();
   await expect(asking.getByRole("alert")).toHaveText("退回要写一句要改什么。");
   await asking.locator('[name="reply"]').fill("请写上许可号和发证的卫生局。");
-  await asking.getByRole("button", { name: "退回", exact: true }).click();
+  await asking.getByRole("button", { name: "请店主补资料", exact: true }).click();
   await expect(asking.getByText("已退回，等对方修改")).toBeVisible();
 
   // the merchant: told what to change, then the asking as it was sent, at its last step
@@ -1251,6 +1251,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(panel.locator(".chip")).toHaveCount(0);
   await expect.poll(cheer).toBe("waiting");
+  await panel.getByText("装修和更多工具").click();
   await panel.getByRole("link", { name: "看店铺主页" }).click();
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
   await expect(asker.getByText("Vancouver Coastal Health FP-1234")).toBeVisible();
@@ -2342,9 +2343,9 @@ test.describe("T43 first sale", () => {
     await page.context().route("**/api/shops/jam-test", route => route.fulfill({ json: storefront }));
     await page.goto("/tuan/my");
     const setup = page.locator(".setup");
-    await expect(setup.getByRole("link", { name: "这次开团" })).toHaveAttribute("href", "/tuan/my/new/jam-test");
+    await expect(setup.getByRole("link", { name: "周末卖一批" })).toHaveAttribute("href", "/tuan/my/new/jam-test");
     await expect(setup).toContainText("开店和接单免费，不抽成");
-    await setup.getByRole("button", { name: "平时都卖" }).click();
+    await setup.getByRole("button", { name: "每天都卖" }).click();
     await expect(page.locator(".hero h1")).toHaveText("店里的商品");
     await expect(page.locator('[name="closes"]')).toHaveCount(0);
     await page.getByRole("button", { name: "加商品" }).click();

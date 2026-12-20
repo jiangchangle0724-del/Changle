@@ -1,3 +1,5 @@
+import type { ShopKind } from "./types";
+
 export const PERMITS = ["health", "market", "foodsafe", "sfc", "farmgate", "smalllot", "bees", "organic", "business", "cosmetic", "other"] as const;
 export type Permit = (typeof PERMITS)[number];
 export const PERMIT_GROUPS = {
@@ -5,6 +7,18 @@ export const PERMIT_GROUPS = {
   farm: ["farmgate", "smalllot", "bees", "organic"],
   other: ["business", "cosmetic", "other"],
 } as const satisfies Record<string, readonly Permit[]>;
+
+/** Presentation only. The submitted kinds and their validation are independent of shop type. */
+export function permitChoices(kind: ShopKind, chosen: readonly Permit[]) {
+  const group = kind === "kitchen" || kind === "bakery" ? "food" : kind === "farm" ? "farm" : "other";
+  const primary: readonly Permit[] = PERMIT_GROUPS[group];
+  const rest = PERMITS.filter(permit => !primary.includes(permit));
+  return {
+    group,
+    visible: [...primary, ...rest.filter(permit => chosen.includes(permit))],
+    more: rest.filter(permit => !chosen.includes(permit)),
+  };
+}
 
 export interface Permits {
   kinds: Permit[];

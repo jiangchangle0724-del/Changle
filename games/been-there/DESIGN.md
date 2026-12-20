@@ -631,7 +631,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   their feet never came above their hips (`fold` in the test readout).
 * **Buildings.** A city's houses and hotel stand on its space as little models facing out to the
   table's edge: green houses with a dark roof, a door and a lit window; a coral hotel of three lit
-  floors with its owner's colour on the sign. They come up out of the board as they're built
+  floors with its owner's colour on the sign. `world3d/town.ts` draws all houses in one instanced
+  mesh and all hotels in another, with one shared pool for building dust.
+  They come up out of the board as they're built
   (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
   paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
 * **Landmarks.** Each city's landmark stands on its space as a little model, past the end of its name

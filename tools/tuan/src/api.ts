@@ -782,8 +782,11 @@ export interface MyOffer {
   fresh: number;
   /** 订单有问题: its orders with a problem not settled yet */
   issues: number;
-  /** cents, as ordered: goods and delivery */
+  /** Net cents due across standing orders, estimated while weights are missing. */
   total: number;
+  unweighed: number;
+  /** Has a priced item in stock and a way to receive it. Check opening times separately. */
+  orderable: boolean;
 }
 
 export interface MyShop {

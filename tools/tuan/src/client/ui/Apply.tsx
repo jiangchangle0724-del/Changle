@@ -28,7 +28,7 @@ import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, M
 import { confetti } from "./confetti";
 import { IconLink } from "./icons-my";
 import { SignInForm } from "./SignIn";
-import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, type Facts } from "./ShopFacts";
+import { factsOf, needsVouch, PayFields, paymentOf, payProblem, PermitFields, PublicTag, type Facts } from "./ShopFacts";
 
 interface Typed extends Facts {
   name: string;
@@ -490,6 +490,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
           </h1>
           {email && <p class="apply-line">{t("applyDoneLine", { email })}</p>}
           <Track email={null} />
+          <p class="hint">{t("firstFree")}</p>
           <div class="apply-done-do">
             {!start && (
               <a class="btn btn-primary btn-block btn-lg" href={`${BASE}/my/new/${sent}`}>
@@ -569,7 +570,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
             {card(false)}
             <div class="apply-fields">
               <label class="field field-big">
-                <span class="field-label">{t("ownerName")}</span>
+                <span class="field-label">{t("ownerName")} <PublicTag /></span>
                 <input
                   type="text"
                   name="shopname"
@@ -586,7 +587,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
                 {said("name")}
               </label>
               <label class="field">
-                <span class="field-label">{t("applySlug")}</span>
+                <span class="field-label">{t("applySlug")} <PublicTag /></span>
                 <span class="slug-field" data-bad={problem?.field === "slug" ? "" : undefined}>
                   <span class="slug-pre">changle.ca/tuan/s/</span>
                   <input
@@ -617,26 +618,26 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
               <p class="hint">{t("applyReachLine")}</p>
               <div class="apply-fields">
                 <label class="field">
-                  <span class="field-label">{t("lookWechat")}</span>
+                  <span class="field-label">{t("lookWechat")} <PublicTag /></span>
                   <input type="text" name="wechat" maxLength={40} autocomplete="off" autocapitalize="off" value={typed.reach.wechat} onInput={(event) => reach({ wechat: event.currentTarget.value })} />
                 </label>
                 <label class="field">
-                  <span class="field-label">{t("lookPhone")}</span>
+                  <span class="field-label">{t("lookPhone")} <PublicTag /></span>
                   <input type="tel" name="phone" maxLength={20} autocomplete="off" value={typed.reach.phone} onInput={(event) => reach({ phone: event.currentTarget.value })} />
                 </label>
                 <label class="field">
-                  <span class="field-label">{t("lookEmail")}</span>
+                  <span class="field-label">{t("lookEmail")} <PublicTag /></span>
                   <input type="email" name="email" maxLength={80} autocomplete="off" value={typed.reach.email} onInput={(event) => reach({ email: event.currentTarget.value })} />
                 </label>
                 {oldContact && (
                   <label class="field">
-                    <span class="field-label">{t("applyContact")}</span>
+                    <span class="field-label">{t("applyContact")} <PublicTag /></span>
                     <textarea name="contact" rows={2} maxLength={300} placeholder={t("applyContactHint")} value={typed.contact} onInput={(event) => set({ contact: event.currentTarget.value })} />
                   </label>
                 )}
-                <PayFields typed={typed} onChange={set} />
+                <PayFields applying typed={typed} onChange={set} />
                 <label class="field">
-                  <span class="field-label">{t("applyAbout")}</span>
+                  <span class="field-label">{t("applyAbout")} <PublicTag /></span>
                   <textarea name="about" rows={3} maxLength={600} placeholder={t("applyAboutHint")} value={typed.about} onInput={(event) => set({ about: event.currentTarget.value })} />
                 </label>
               </div>
@@ -655,7 +656,7 @@ function Flow({ start, draftKey = "", again = false, email, resume, onIn }: {
             )}
             {card(true)}
             <div class="apply-fields">
-              <PermitFields typed={typed} onChange={set} required={mustVouch} foodHint={typed.kind === "kitchen" || typed.kind === "farm"} />
+              <PermitFields kind={typed.kind || undefined} typed={typed} onChange={set} required={mustVouch} foodHint={typed.kind === "kitchen" || typed.kind === "farm"} />
               <label class="field">
                 <span class="field-label">
                   {t("applyNote")} <span class="apply-tag">{t("applyNoteTag")}</span>
