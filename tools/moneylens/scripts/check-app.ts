@@ -229,6 +229,18 @@ try {
     if (!(await button.isVisible())) await page.getByRole("button", { name: /^(更多|More)$/ }).click();
     await button.click();
   };
+  // C72: keep drafts, drill-downs and confirmations in place during the bilingual checks.
+  // The wide layout has both language choices in the rail, without leaving the current screen.
+  const railLanguage = async (on: Page, name: "中文" | "English") => {
+    const size = on.viewportSize()!;
+    await on.setViewportSize({ ...size, width: 1024 });
+    try {
+      await on.locator(".nav .language").getByRole("button", { name, exact: true }).click();
+      await on.locator(name === "中文" ? 'html[lang="zh-CN"]' : 'html[lang="en"]').waitFor();
+    } finally {
+      await on.setViewportSize(size);
+    }
+  };
   /** Back from a screen: its own "返回", or, on a place the navigation reaches (which has none: Nav.tsx), the home in the bar. */
   const back = async (page: Page): Promise<void> => {
     const own = page.getByRole("button", { name: "返回", exact: true });
@@ -249,6 +261,7 @@ try {
   await page.goto(`${ORIGIN}/`);
   await title(page, "把账单变成一本看得懂的账").waitFor();
   assert.equal(await page.evaluate("document.documentElement.lang"), "zh-CN");
+  assert.equal(await page.getByRole("link", { name: "工具", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
   await screen(page, "signed-out");
   // in English too, and the page remembers which
@@ -320,6 +333,7 @@ try {
   await allBox.check();
   await allBox.uncheck();
   for (const box of await boxes.all()) assert.equal(await box.isChecked(), false, "agree to all unticks each");
+  await page.locator(".bar").getByRole("button", { name: "English", exact: true }).waitFor();
   await screen(page, "consent");
   // (a box ticked, then a document read: back, the box is still ticked)
   await boxes.first().check();
@@ -462,6 +476,7 @@ try {
   watch(phone);
   await phone.goto(`${ORIGIN}/`);
   await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  assert.equal(await phone.locator(".bar a[href='https://changle.ca/tools']").count(), 0);
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
   await title(phone, "保险库打开了").waitFor().catch(async (error: unknown) => { console.error("second device:", await phone.locator("main").innerText()); throw error; });
   await phone.getByText("已同步", { exact: true }).waitFor();
@@ -469,7 +484,10 @@ try {
   assert.equal(await phone.locator(".install-hint").count(), 0);
   const foreground = () => phone.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   const withinInsets = async (on: Page, step = "home") => {
-    assert.ok((await on.locator(".bar").boundingBox())!.y >= 47);
+    const bar = (await on.locator(".bar").boundingBox())!;
+    assert.ok(bar.y >= 47 && bar.y + bar.height <= 47 + 44, "the bar fits below the inset in one 44px row");
+    assert.equal(await on.locator(".bar a[href='https://changle.ca/tools'], .bar-lang").count(), 0);
+    assert.ok(await on.locator(".bar-mark").isVisible());
     // Erasing deliberately has no tabs. Its own Back button is the way out.
     const home = on.locator(".nav-home");
     if (step === "erase") assert.equal(await home.count(), 0);
@@ -497,6 +515,20 @@ try {
   await screen(phone, "standalone-more");
   await withinInsets(phone);
   assert.ok((await goBack.boundingBox())!.height >= 48);
+  // The phone's two-way switch lives in More. Both the selection and the page follow it.
+  for (const [name, row, heading, lang] of [
+    ["English", "语言", "More", "en"],
+    ["中文", "Language", "更多", "zh-CN"],
+  ] as const) {
+    const group = phone.locator(".sheet").getByRole("group", { name: row, exact: true });
+    const choice = group.getByRole("button", { name, exact: true, pressed: false });
+    const target = (await choice.boundingBox())!;
+    assert.ok(target.width >= 48 && target.height >= 48);
+    await choice.click();
+    await title(phone, heading).waitFor();
+    assert.equal(await phone.locator("html").getAttribute("lang"), lang);
+    assert.equal(await phone.locator('.sheet .language button[aria-pressed="true"]').innerText(), name);
+  }
   await phone.clock.setFixedTime(now + 600_000);
   await foreground();
   assert.equal(checks, 1, "no version request within ten minutes or on a sheet");
@@ -667,9 +699,9 @@ try {
   assert.match(shownLines, /CAFE MAPLE\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /2026-10-01/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await page.getByText("Into: new account “支票账户 1”", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   // One quiet change, after the preview: name the new account without saving anything yet.
   await page.getByRole("button", { name: "换一个账户", exact: true }).click();
   assert.ok(await page.getByRole("radio", { name: "一个新账户" }).isChecked());
@@ -899,6 +931,11 @@ try {
   assert.match(await coffeeDay.locator(".day-head").innerText(), /\$9\.00/);
   const phoneSize = page.viewportSize()!;
   await page.setViewportSize({ ...phoneSize, height: 540 }); // leave room to scroll even with compact fonts
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const compact = page.locator(".bar .bar-title");
+  const large = title(page, "流水");
+  const collapsed = 'document.querySelector(".bar-title")';
+  await until(page, `!${collapsed} || getComputedStyle(${collapsed}).opacity === "0"`, "large title alone at the top");
   assert.ok(await coffeeDay.evaluate((day) => {
     const head = day.querySelector(".day-head")!;
     const inset = parseFloat(getComputedStyle(head).top);
@@ -907,7 +944,17 @@ try {
     return day.getBoundingClientRect().top < inset - 40 && Math.abs(rect.top - inset) < 1 &&
       head.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
   }), "the day heading followed its rows off screen or was covered");
+  await until(page, `${collapsed} && getComputedStyle(${collapsed}).opacity === "1"`, "the title settled in the bar");
+  assert.equal(await compact.innerText(), "流水");
+  assert.equal(await compact.getAttribute("aria-hidden"), "true");
+  const compactBox = (await compact.boundingBox())!;
+  assert.ok(Math.abs(compactBox.x + compactBox.width / 2 - phoneSize.width / 2) < 1, "centred title");
+  assert.ok(compactBox.y >= 0 && compactBox.y + compactBox.height <= 44, "title stays in view");
+  assert.ok(await large.evaluate((el) => el.getBoundingClientRect().bottom <= 0));
+  assert.ok(await large.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)) >
+    await compact.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)));
   await page.evaluate(() => window.scrollTo(0, 0));
+  await until(page, `!${collapsed} || getComputedStyle(${collapsed}).opacity === "0"`, "large title returns");
   await page.setViewportSize(phoneSize);
   const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
   const combined = "2026年10月 外食 小于 5";
@@ -1105,7 +1152,7 @@ try {
   await page.getByText("按这条规则分类的有 1 笔").waitFor();
   await page.getByText(`用这个名字的有 ${namedTim} 笔`).waitFor();
   await screen(page, "rules-names-zh");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await title(page, "Rules and merchant names").waitFor();
   await screen(page, "rules-names-en");
   const ruleCategory = page.locator(".rule-entry select");
@@ -1118,7 +1165,7 @@ try {
   await page.getByText(/^No names yet/).waitFor();
   await page.getByRole("button", { name: "Remove rule", exact: true }).click();
   await page.getByText(/^No rules yet/).waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await page.getByText("已同步", { exact: true }).waitFor();
   // back: no step of the history left; every account's lines from the open vault
   await back(page);
@@ -1237,10 +1284,10 @@ try {
   };
   await dashboardLive();
   await screen(page, "home-dashboard");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await dashboardLive(true);
   await screen(page, "home-dashboard-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   // C48: the home's one press opens November's five unsorted lines, with the exact figure on the row.
   // A statement may already contain later dates of this month: the category row and ledger both count them.
   await page.clock.setFixedTime(new Date("2026-11-10T12:00:00-08:00"));
@@ -1254,6 +1301,10 @@ try {
   // C67: record even a transition that starts and finishes between two Playwright polls.
   // Check the source before it disappears, and the live heading once the lazy screen has drawn.
   await until(page, '!document.documentElement.className.includes("moving-")', "home at rest");
+  // The fixed rail can leave us partway down the page. Take keyboard control
+  // from Back's scroll restoration before centring the category for this push.
+  await page.keyboard.press("Home");
+  await until(page, "scrollY === 0", "keyboard reached the top of the home screen");
   const spendTop = await homeSpend.evaluate((el) => {
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: "center" });
@@ -1290,7 +1341,7 @@ try {
   await until(page, `Math.abs(scrollY - ${spendTop}) < 1`, `Back restored the category row's position to ${spendTop}`);
   await page.evaluate("__motion.stop(); delete window.__motion");
   // The English name and description expose the same action and the same total/count.
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   assert.equal(await homeSpend.getAttribute("aria-pressed"), null);
   assert.equal(await homeSpend.getAttribute("aria-describedby").then((id) => page.locator('[id="' + id + '"]').innerText()), "See this category's transactions for this month, and change their categories.");
   // Reduced motion must stay still throughout the change, not just on its last frame.
@@ -1319,7 +1370,7 @@ try {
   await page.goBack();
   await title(page, "Your vault is open").waitFor();
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
   // ---- C24: budgets. None yet: the dashboard says so and offers to set them.
   const budgetSection = page.locator(".dashboard-budgets");
@@ -1363,10 +1414,10 @@ try {
   assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "2.75");
   await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
   await page.getByLabel("手续费和利息每月预算", { exact: true }).fill("2.50");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await page.getByRole("button", { name: /^See this month's transactions/ }).waitFor();
   await screen(page, "budget-edit-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await page.getByRole("button", { name: "用平均值 $1.33", exact: true }).click();
   await screen(page, "budget-edit");
   await page.getByRole("button", { name: "保存", exact: true }).click();
@@ -1425,13 +1476,13 @@ try {
   await feesRow.getByText("定预算", { exact: true }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "budgets");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await title(page, "Budgets").waitFor();
   await page.getByRole("button", { name: /^\d+ more with no spending in three months$/ }).waitFor();
   await page.locator(".budget-row").filter({ hasText: "Eating out" }).getByText("$300.00 a month", { exact: true }).waitFor();
   await page.locator(".budget-row").filter({ hasText: "Fees and interest" }).getByText("3-month average $1.33", { exact: true }).waitFor();
   await screen(page, "budgets-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   // On the dashboard: nothing eaten out in November ($139.10 is all uncategorized), all of it left.
@@ -1509,11 +1560,11 @@ try {
   assert.equal(await page.locator(".goal-row").count(), 1);
   await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "goals");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await title(page, "Goals").waitFor();
   await page.locator(".goal-row").filter({ hasText: "旅行基金" }).getByText("Cedar 支票 · by March 31, 2027", { exact: true }).waitFor();
   await page.getByRole("button", { name: "New goal", exact: true }).waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   // On the dashboard: $1,234.56 of $2,000.00 as of October 31; $765.44 over the five month-ends to March 31 is $153.09 a month (rounded up).
@@ -1531,9 +1582,9 @@ try {
   };
   await goalWordsOn();
   await screen(page, "home-goals");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await goalWordsOn(true);
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   // ---- C26: nothing exported yet, with lines in the vault: one quiet line under the month's panel, and a button to the
   // Privacy page; in English too
   const exportReminder = page.locator(".export-reminder");
@@ -1542,10 +1593,10 @@ try {
   assert.equal(await exportReminder.getByRole("button", { name: "导出", exact: true }).count(), 1);
   assert.ok((await exportReminder.getByRole("button", { name: "导出", exact: true }).boundingBox())!.height >= 44);
   assert.ok(await exportReminder.evaluate((el) => el.parentElement?.classList.contains("dash-main") === true && el.parentElement.lastElementChild === el), "one line under what the month says, not before it (C54)");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await exportReminder.getByText("You have not exported yet. Keep an export somewhere of your own, so you have your own copy.", { exact: true }).waitFor();
   await exportReminder.getByRole("button", { name: "Export", exact: true }).waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await screen(page, "home-export-reminder");
   // the button goes to the Privacy page
   await exportReminder.getByRole("button", { name: "导出", exact: true }).click();
@@ -1583,10 +1634,10 @@ try {
   await flow.waitFor();
   await flow.getByRole("rowheader", { name: "2026年10月", exact: true }).waitFor();
   // Language changes keep the selected month; UTC month formatting cannot shift it to the previous day locally.
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   assert.equal(await page.getByLabel("Month", { exact: true }).locator("option:checked").innerText(), "October 2026");
   await page.getByRole("table", { name: "Month by month", exact: true }).waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await screen(page, "overview"); // also runs axe and the 390px overflow check
   assert.equal(times("sync/push"), beforeOverview, "viewing the overview must not change any records");
   // Keep the mouse off the ring while testing two key presses. A resize can move a slice under it.
@@ -1667,7 +1718,7 @@ try {
   await page.goBack();
   await title(page, "看板").waitFor();
   assert.equal(await overviewMonth.inputValue(), "2026-10");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   const incomeEnglish = page.locator(".overview-shares .income-pick").first();
   assert.equal(await page.locator("#" + await incomeEnglish.getAttribute("aria-describedby")).innerText(), "See this category's transactions for this month, and change their categories.");
   await incomeEnglish.focus();
@@ -1678,7 +1729,7 @@ try {
   assert.equal(await page.locator("#ledger-count").innerText(), incomeCount === 1 ? "1 transaction" : incomeCount + " transactions");
   await page.goBack();
   await title(page, "Overview").waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   assert.equal(await overviewMonth.inputValue(), "2026-10");
   // (filed and put back: the same records, sent again; reading what follows must send nothing more)
   beforeOverview = times("sync/push");
@@ -1767,8 +1818,27 @@ try {
   const mostMonth = yearOut.slice(0, 12).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
   await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1}月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
   await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
-  await page.locator(".report-about summary").getByText("这张表怎么算", { exact: true }).click(); // (the method is folded under its question)
-  await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).waitFor(); // words that describe, and no advice
+  // C72: the explanation is optional. Neither Escape nor browser Back should leave the year.
+  const aboutReport = page.locator(".hero-head .info-button");
+  const aboutBox = (await aboutReport.boundingBox())!;
+  assert.ok(aboutBox.width >= 48 && aboutBox.height >= 48);
+  const method = page.getByRole("dialog", { name: "这张表怎么算", exact: true });
+  for (const close of ["Escape", "Back"]) {
+    assert.equal(await aboutReport.getAttribute("aria-expanded"), "false");
+    await aboutReport.press("Enter");
+    await method.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).waitFor();
+    assert.equal(await aboutReport.getAttribute("aria-expanded"), "true");
+    assert.ok(await method.evaluate((el) => el.contains(document.activeElement)));
+    if (close === "Escape") {
+      await screen(page, "report-help");
+      await page.keyboard.press("Escape");
+    } else await page.goBack();
+    await method.waitFor({ state: "hidden" });
+    await until(page, 'document.activeElement?.matches(".hero-head .info-button[aria-expanded=false]")', "help returns focus");
+    assert.equal(await page.evaluate("history.state?.moneylens"), "report");
+    assert.equal(await reportYear.inputValue(), "2026");
+  }
+  console.log("C72: compact standalone bar, both languages in More, scrolling title, and help via keyboard and Back passed");
   // the table is wider than the phone: it scrolls in its panel (screen() checks the page does not)
   assert.ok(await page.locator(".report-wrap").first().evaluate((el) => el.scrollWidth > el.clientWidth), "the table scrolls inside its panel");
   // C52: nonzero category cells open that month; sum rows, zero cells and yearly totals stay plain.
@@ -1843,7 +1913,7 @@ try {
     await new Promise((done) => setTimeout(done, 50));
   }
   await page.getByText("已同步", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await title(page, "Year report").waitFor();
   const yearTableEn = page.getByRole("table", { name: "2026 · CAD", exact: true });
   await yearTableEn.getByRole("button", { name: "See Oct in review", exact: true }).waitFor();
@@ -1856,7 +1926,7 @@ try {
   await page.getByRole("button", { name: "Export this year (CSV)", exact: true }).click();
   const reportEnRows = readReportCsv(await readReport((await (await reportEnComing).path())!, "utf8"));
   assert.deepEqual([reportEnRows[0]![0], reportEnRows[0]![15], reportEnRows[1]![2]], ["Currency", "Year", "Money in"]);
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await page.getByText("已同步", { exact: true }).waitFor();
   await page.goBack();
   await title(page, "看板").waitFor();
@@ -1938,11 +2008,11 @@ try {
   assert.equal(await privacyCount("导入记录").innerText(), "9");
   await cedarImport.getByText("11 笔交易", { exact: true }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await title(page, "Privacy and data").waitFor();
   await page.getByText("AI: off. MoneyLens does not send any of your data to an AI.", { exact: true }).waitFor();
   assert.equal(await privacyCount("Transactions").innerText(), "34");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await screen(page, "privacy"); // axe, 390px overflow and screenshot, as for every screen
   // C30: both exports on Privacy put their lines on Devices and activity, in zh and en
   await back(page);
@@ -1952,11 +2022,11 @@ try {
   await page.getByText("导出了交易（CSV）", { exact: true }).first().waitFor();
   await page.getByText("导出了分类、规则、预算和目标（JSON）", { exact: true }).first().waitFor();
   await screen(page, "devices-exported");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await title(page, "Devices and activity").waitFor();
   await page.getByText("Exported the transactions (CSV)", { exact: true }).first().waitFor();
   await page.getByText("Exported categories, rules, budgets and goals (JSON)", { exact: true }).first().waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await back(page);
   await title(page, "保险库打开了").waitFor();
   await place(page, "隐私和数据");
@@ -2062,7 +2132,7 @@ try {
   await title(page, "保险库打开了").waitFor();
 
   // English automatically reopens the same records too.
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await page.reload();
   await title(page, "Your vault is open").waitFor();
   await page.getByText("Synced", { exact: true }).waitFor();
@@ -2219,7 +2289,7 @@ try {
   await only.getByRole("heading", { name: "Netflix", exact: true }).waitFor();
   assert.equal(await only.locator(".ledger-only-amount").innerText(), "$42.00");
   await screen(page, "recurring-lines-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await only.getByRole("heading", { name: "网飞", exact: true }).waitFor();
   await only.getByText(/5 笔/).waitFor();
   await screen(page, "recurring-lines-zh");
@@ -2285,7 +2355,7 @@ try {
   await until(page, `Math.abs(window.scrollY - ${reportPosition.top}) < 2`, "report vertical scroll restored");
   assert.ok(Math.abs(await page.locator(".report-wrap").first().evaluate((el) => el.scrollLeft) - reportPosition.left) < 2);
   await screen(page, "report-return-2025");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
 
@@ -2367,14 +2437,14 @@ try {
   assert.equal(await only.locator(".ledger-only-amount").innerText(), "$404.50");
   await page.goBack();
   await title(page, "Month in review").waitFor();
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await screen(page, "review-change-zh");
   await page.locator(".review-changes .insight-pick").filter({ hasText: "外食" }).click();
   await only.getByRole("heading").getByText("外食", { exact: true }).waitFor();
   await only.getByText("2026年10月", { exact: true }).waitFor();
   await page.goBack();
   await title(page, "月度小结").waitFor();
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
 
@@ -2387,9 +2457,9 @@ try {
   assert.equal(await page.locator("#survey-age").inputValue(),"");
   assert.equal(await page.locator('input[name="wants"]:checked').count(),0);
   await screen(page,"survey-en");
-  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await railLanguage(page, "中文");
   await screen(page,"survey-zh");
-  await page.getByRole("button",{name:"English",exact:true}).click();
+  await railLanguage(page, "English");
   await page.locator("#survey-age").selectOption("25-34");
   await page.locator("#survey-city").selectOption("vancouver");
   await page.locator("#survey-recommend").selectOption("10");
@@ -2405,9 +2475,9 @@ try {
   await page.locator(".survey-privacy").getByText("25–34",{exact:true}).waitFor();
   await page.locator(".survey-privacy").getByText("Invented C57 request: clearer help",{exact:true}).waitFor();
   await screen(page,"survey-privacy-en");
-  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await railLanguage(page, "中文");
   await screen(page,"survey-privacy-zh");
-  await page.getByRole("button",{name:"English",exact:true}).click();
+  await railLanguage(page, "English");
   await page.getByRole("button",{name:"Change survey answers",exact:true}).click();
   await title(page,"Help us improve").waitFor();
   await page.waitForFunction(()=>document.querySelector<HTMLSelectElement>("#survey-age")?.value === "25-34");
@@ -2422,17 +2492,17 @@ try {
   assert.equal(await page.getByText("NPS (percentage of promoters minus percentage of detractors): 100",{exact:true}).count(),0);
   await page.getByText("Invented C57 request: clearer help",{exact:true}).waitFor();
   await screen(page,"survey-owner-en");
-  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await railLanguage(page, "中文");
   await screen(page,"survey-owner-zh");
-  await page.getByRole("button",{name:"English",exact:true}).click();
+  await railLanguage(page, "English");
   await place(page,"Privacy and data");
   // C60: new joiners see version 2; C59 still serves fixed noisy figures.
   const researchSwitch=page.getByRole("switch",{name:"Join spending statistics (group averages only)",exact:true});
   assert.equal(await researchSwitch.isChecked(),false);
   await page.locator(".research-privacy summary").click();
   await screen(page,"research-consent-en");
-  await page.getByRole("button",{name:"中文",exact:true}).click();await screen(page,"research-consent-zh");
-  await page.getByRole("button",{name:"English",exact:true}).click();
+  await railLanguage(page, "中文");await screen(page,"research-consent-zh");
+  await railLanguage(page, "English");
   await researchSwitch.click();assert.equal(await researchSwitch.isChecked(),false,"confirmation before joining");
   await page.getByRole("button",{name:"Confirm joining",exact:true}).click();
   await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
@@ -2451,10 +2521,10 @@ try {
   assert.equal(await page.locator(".research-privacy details").getAttribute("open"),"");
   await page.getByRole("button",{name:"Agree to version 2 and stay in",exact:true}).waitFor();
   await screen(page,"research-again-en");
-  await page.getByRole("button",{name:"中文",exact:true}).click();
+  await railLanguage(page, "中文");
   await page.getByRole("button",{name:"同意第 2 版，继续参加",exact:true}).waitFor();
   await screen(page,"research-again-zh");
-  await page.getByRole("button",{name:"English",exact:true}).click();
+  await railLanguage(page, "English");
   await page.unroute("**/api/research",legacyResearch);
   await page.getByRole("button",{name:"Agree to version 2 and stay in",exact:true}).click();
   await page.getByText("Joined. Only ended months’ category totals and your demographic choices are sent.",{exact:true}).waitFor();
@@ -2463,8 +2533,8 @@ try {
   if(new Date().getUTCDate()>=8){await reportSection.locator("tbody tr").first().waitFor();assert.ok((await reportSection.locator("tbody").innerText()).includes("±"));await reportSection.locator("#research-dimension-0").selectOption("age");await reportSection.locator("tbody tr").first().waitFor();await reportSection.locator("#research-period").selectOption("12");await reportSection.locator("tbody tr").first().waitFor();}
   else await reportSection.getByText("The first figures come out on the 8th.",{exact:true}).waitFor();
   await screen(page,"research-owner-en");
-  await page.getByRole("button",{name:"中文",exact:true}).click();await screen(page,"research-owner-zh");
-  await page.getByRole("button",{name:"English",exact:true}).click();
+  await railLanguage(page, "中文");await screen(page,"research-owner-zh");
+  await railLanguage(page, "English");
   await page.route("**/api/research",legacyResearch);
   await place(page,"Privacy and data");
   await page.getByRole("button",{name:"Leave and delete my contributions",exact:true}).waitFor();
@@ -2502,10 +2572,10 @@ try {
   await place(page, "Send feedback");
   await title(page, "Send feedback").waitFor();
   await screen(page, "feedback-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await title(page, "提意见").waitFor();
   await screen(page, "feedback-zh");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   const inventedFeedback = "Invented C56 suggestion: make the help easier to find.";
   await page.locator("textarea").fill(inventedFeedback);
   await page.getByLabel("How to reach you (optional)", { exact: true }).fill("invented@example.invalid");
@@ -2531,10 +2601,10 @@ try {
   await title(page, "Owner").waitFor();
   await page.getByText(inventedFeedback, { exact: true }).waitFor();
   await screen(page, "owner-en");
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await title(page, "后台").waitFor();
   await screen(page, "owner-zh");
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await place(page, "Home");
   await title(page, "Your vault is open").waitFor();
 
@@ -2859,7 +2929,7 @@ try {
   assert.equal(recoveryWrites, 0, "确认前不发送 / no writes before confirmation");
   await recovery.getByRole("button", { name: "Cancel and keep things as they are", exact: true }).click();
   assert.deepEqual(rollback.snapshot(), rollbackEmpty);
-  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await railLanguage(page, "中文");
   await recovery.getByRole("button", { name: "把这台设备的账送回服务器", exact: true }).click();
   await screen(page, "server-older-put-confirm-zh");
   await recovery.getByRole("button", { name: "确定合并并送回", exact: true }).click();
@@ -2885,7 +2955,7 @@ try {
   assert.ok((await page.evaluate(STORED) as Stored).entries > 1, "确认前缓存仍在 / cache remains before confirmation");
   await recovery.getByRole("button", { name: "改用服务器的账", exact: true }).click();
   await recovery.getByRole("button", { name: "已提供导出，继续确认", exact: true }).click();
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await railLanguage(page, "English");
   await screen(page, "server-older-take-confirm-en");
   await recovery.getByRole("button", { name: "Confirm clear cache and fetch again", exact: true }).click();
   await page.getByText("Synced", { exact: true }).waitFor();
@@ -3169,7 +3239,7 @@ try {
     await until(demo, 'document.querySelector(".wallet-toggle")?.getAttribute("aria-expanded") === "false"', "the wallet folds on Escape");
     // (folded, only the stack's own cards are out of reach: the rest of the home is back)
     assert.equal(await demo.locator(".dash-side[inert], .dash-main > [inert]").count(), 0);
-    await demo.getByRole("button", { name: "English", exact: true }).click();
+    await railLanguage(demo, "English");
     await banner(true);
     await dashboardDemo(true);
     await screen(demo, "demo-en");
@@ -3225,7 +3295,7 @@ try {
       await card.getByText("$31,959.22", { exact: true }).waitFor();
     };
     await checkWorth(true);
-    await demo.getByRole("button", { name: "中文", exact: true }).click();
+    await railLanguage(demo, "中文");
     await checkWorth(false);
     // C28: the demo's goals screen, a layer of its own that the phone's Back closes
     await demo.locator(".dashboard-goals").getByRole("button", { name: "改目标", exact: true }).click();
@@ -3262,7 +3332,7 @@ try {
     const demoSourceCount = await demo.locator(".line-head").count();
     await demo.getByRole("button", { name: /^「.+」的每一笔$/ }).click();
     await title(demo, "流水").waitFor();
-    await demoOnly.locator(".hint").getByText(/^\d+ 笔 · /).waitFor();
+    await demoOnly.locator(".hint").getByText(/^\d+ 笔$/).waitFor();
     assert.equal(await demoOnly.locator(".ledger-only-month").count(), 0);
     assert.ok(await demo.locator(".line-head").count() > demoSourceCount);
     await screen(demo, "demo-merchant-lines-zh");
@@ -3287,7 +3357,7 @@ try {
     // C64: both halves share one scale, and each small band still has a full-size target at 390px.
     const chart = demo.locator(".overview-money-flow");
     for (const en of [false, true]) {
-      if (en) await demo.getByRole("button", { name: "English", exact: true }).click();
+      if (en) await railLanguage(demo, "English");
       await chart.getByRole("heading", { name: en ? "Where the money went" : "钱的流向" }).waitFor();
       const svg = chart.locator(".flow-svg");
       assert.match((await svg.locator(":scope > title").textContent())!, /CAD/);
@@ -3327,12 +3397,12 @@ try {
       await demo.goBack();
       await svg.waitFor();
     }
-    await demo.getByRole("button", { name: "中文", exact: true }).click();
+    await railLanguage(demo, "中文");
 
     // (and a merchant that charges again and again, every month of it; Back returns to the overview's month)
     await demo.locator(".recurring-pick").first().click();
     await title(demo, "流水").waitFor();
-    await demo.locator(".ledger-only .hint").getByText(/^\d+ 笔 · /).waitFor();
+    await demo.locator(".ledger-only .hint").getByText(/^\d+ 笔$/).waitFor();
     await demo.goBack();
     await title(demo, "看板").waitFor();
     await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "the demo overview's month kept");
@@ -3563,7 +3633,7 @@ try {
     assert.equal(await guesses.count(), 3);
     for (const chip of await guesses.all()) assert.ok((await chip.boundingBox())!.height >= 48);
     await screen(demo, "demo-sort-chips-zh");
-    await demo.getByRole("button", { name: "English", exact: true }).click();
+    await railLanguage(demo, "English");
     for (const category of ["Transport", "Shopping", "Entertainment"]) await guesses.filter({ hasText: category }).waitFor();
     await screen(demo, "demo-sort-chips-en");
     await undoSort.click();
@@ -3581,7 +3651,7 @@ try {
     await demo.getByText(/Yearly ·/).waitFor();
     await banner(true);
     await demo.goBack();
-    await demo.getByRole("button", { name: "中文", exact: true }).click();
+    await railLanguage(demo, "中文");
     await demo.reload();
     await title(demo, "保险库打开了").waitFor();
     await forecast.waitFor(); // a fresh demo forgets dismissals just like all the other edits

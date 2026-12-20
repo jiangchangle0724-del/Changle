@@ -12,9 +12,10 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { Bars, monthName, monthText } from "./charts";
+import { Bars, categoryClass, monthName, monthText } from "./charts";
 import { moneyFlow, MoneyFlow, Ring, type FlowBand } from "./overview-charts";
 import { dayText } from "./meters";
+import { Info } from "./Info";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
 /** The month before `month` (YYYY-MM). */
@@ -146,8 +147,10 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
           <Bars rows={c.flow} currency={c.currency} />
         </section>
         <section class="panel">
-          <h2 class="sub">{t("overviewRecurring")}</h2>
-          <p class="hint">{t("overviewPattern")}</p>
+          <div class="info-head">
+            <h2 class="sub">{t("overviewRecurring")}</h2>
+            <Info topic={"recurring-" + c.currency} title={t("overviewRecurring")}>{t("overviewPattern")}</Info>
+          </div>
           {/* (a charge on two lines: its name and what it takes; under them how often and when next, and what a year of it comes to) */}
           {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => {
             const words = <>
@@ -237,7 +240,7 @@ function Shares({ heading, rows, currency, categoryText, open }: { heading: Key;
       const percent = pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
       const words = <>
         <div class="overview-share-words"><span>{categoryText(r.category)}</span><span>{r.amount > 0 ? `${amountText(r.amount, currency)} · ${percent}` : moneyText(r.amount, currency)}</span></div>
-        {r.amount > 0 && <svg class="overview-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width={r.amount / largest * 100} height={1} /></svg>}
+        {r.amount > 0 && <svg class={`overview-bar ${categoryClass(r.category)}`} viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width={r.amount / largest * 100} height={1} /></svg>}
       </>;
       return <li class="overview-share" key={r.category ?? "unsorted"}>
         {open ? <button type="button" class="share-pick income-pick" aria-describedby={"income-open-" + currency} onClick={() => open(r.category)}>

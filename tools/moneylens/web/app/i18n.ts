@@ -257,7 +257,6 @@ const STRINGS = {
   insightKind_unusual: { zh: "单笔支出较高", en: "Larger purchases" },
   insightKind_copies: { zh: "可能重复的流水", en: "Possible copies" },
   insightKind_weekly: { zh: "上周回顾", en: "Weekly recap" },
-  worthExplain: { zh: "把账户余额加起来，扣掉欠款。不同币种分开算。", en: "Balances minus what you owe, shown separately by currency." },
   worthHistory: { zh: "过去 12 个月的月末净值", en: "Month-end totals for the last 12 months" },
   worthCash: { zh: "现金和储蓄", en: "Cash and savings" },
   worthCredit: { zh: "信用卡和贷款", en: "Credit and loans" },

@@ -7,6 +7,7 @@ import type { GoalProgress } from "../../../src/app/goals";
 import type { Day } from "../../../src/core/dates";
 import { getLang, t } from "../first-words";
 import { amountText } from "./common";
+import { categoryClass } from "./category";
 import { goalShare } from "./shares";
 
 export { goalShare, percent } from "./shares";
@@ -31,7 +32,7 @@ function reveal(target: Element, order: number) {
     if (dash) ink.animate({ strokeDasharray: ["0 100", dash] }, { ...timing, delay });
     else ink.animate({ transform: ["scaleX(0)", "scaleX(1)"] }, { ...timing, delay: ink.matches(".budget-past") ? settle : delay });
     if (warning && !ink.matches(".budget-past")) {
-      const colour = [css.getPropertyValue("--cobalt").trim(), css.getPropertyValue("--color-warning").trim()];
+      const colour = [dash ? css.getPropertyValue("--cobalt").trim() : css.color, css.getPropertyValue("--color-danger").trim()];
       ink.animate(dash ? { stroke: colour } : { fill: colour }, { ...timing, delay: settle, duration: milliseconds(css, "--dur-enter") });
     }
   }
@@ -120,7 +121,7 @@ export function BudgetMeter({ p }: { p: Progress }) {
   const marker = Math.min(100, (p.expected / scale) * 100);
   const past = p.spent > p.amount;
   return (
-    <span class="budget-meter" ref={useMeter<HTMLSpanElement>()} aria-hidden="true">
+    <span class={`budget-meter ${categoryClass(p.category)}`} ref={useMeter<HTMLSpanElement>()} aria-hidden="true">
       <svg class="budget-bar" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
         <rect class="budget-used" x={0} y={0} width={used} height={8} />
         {past && <rect class="budget-past" x={budget} y={0} width={100 - budget} height={8} />}

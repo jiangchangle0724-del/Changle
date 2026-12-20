@@ -2,7 +2,8 @@
 import { netWorth, type Net } from "../../../src/app/balances";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../first-words";
-import { amountText, moneyText } from "./common";
+import { amountText, moneyText, sentences } from "./common";
+import { Info } from "./Info";
 import { smoothPath } from "./pace";
 
 export const arrow = <span class="share-go" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6 15.5 12l-6 6" /></svg></span>;
@@ -31,7 +32,14 @@ function Trend({ net }: { net: Net }) {
   </span>;
 }
 
-type WorthData = ReturnType<typeof netWorth>;
+export type WorthData = ReturnType<typeof netWorth>;
+
+export function WorthInfo({ data }: { data: WorthData }) {
+  const gaps = data.totals.some((net) => net.months.some((m) => m.amount === null) && (net.today !== null || net.months.some((m) => m.amount !== null)));
+  return <Info topic="worth" title={t("worthTitle")}>
+    {gaps ? sentences(t("worthExplain"), t("worthGaps")) : t("worthExplain")}
+  </Info>;
+}
 
 export function Figures({ data }: { data: WorthData }) {
   const { totals, holdings } = data;
@@ -47,14 +55,16 @@ export function Figures({ data }: { data: WorthData }) {
       {net.today !== null && <span class="hint">{net.asOf ? t("worthAsOfAll", { day: net.asOf }) : net.change === null ? t("worthNoChange") : t("worthChange", { change: moneyText(net.change, net.currency) })}</span>}
       <Trend net={net} />
     </span>)}
-    {totals.some((net) => net.months.some((m) => m.amount === null) && (net.today !== null || net.months.some((m) => m.amount !== null))) &&
-      <span class="hint">{t("worthGaps")}</span>}
   </>;
 }
 
 export function WorthCard({ store, today, open, inert }: { store: Store; today: string; open: () => void; inert: boolean }) {
-  return <button type="button" class="panel worth-card" onClick={open} inert={inert}>
-    <span class="worth-between sub"><span>{t("worthTitle")}</span>{arrow}</span>
-    <span class="worth-summary"><Figures data={netWorth(store, today)} /></span>
-  </button>;
+  const data = netWorth(store, today);
+  return <div class="worth-card" inert={inert}>
+    <button type="button" class="panel" onClick={open}>
+      <span class="worth-between sub"><span>{t("worthTitle")}</span>{arrow}</span>
+      <span class="worth-summary"><Figures data={data} /></span>
+    </button>
+    <WorthInfo data={data} />
+  </div>;
 }
