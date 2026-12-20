@@ -359,7 +359,10 @@ export function insightsOf(store: Store, today: Day): Insight[] {
         amount, now.spending <= 0 && largestDue ? largestDue.pick : pick);
     }
   }
-  return found.sort((a, b) => priority[a.severity] - priority[b.severity] || b.rank - a.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // One charge, one finding: a new or repriced recurring charge already explains its own high (C69 review).
+  const explained = new Set(found.flatMap((f) => f.kind === "new" || f.kind === "price" ? [f.currency + "|" + fold(f.merchant)] : []));
+  return found.filter((f) => f.kind !== "unusual" || !explained.has(f.currency + "|" + fold(f.merchant)))
+    .sort((a, b) => priority[a.severity] - priority[b.severity] || b.rank - a.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 // The vault keeps only a choice, never the finding's figures or text. Different devices

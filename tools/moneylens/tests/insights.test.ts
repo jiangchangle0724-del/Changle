@@ -309,6 +309,15 @@ test("the forecast counts each weekly bill, including today's until it posts", a
   assert.equal(ofKind(store, "recurring", "2026-11-18")[0]?.count, 1, "one day late after a price change");
 });
 
+test("one charge, one finding: a repriced subscription is not also an unusual charge", async () => {
+  const { store, line } = await fixture();
+  const description = "Invented Stream";
+  for (const month of ["05", "06", "07", "08", "09", "10"]) line(`2026-${month}-03`, -1000, { category: "subscriptions", description });
+  line("2026-11-03", -2500, { category: "subscriptions", description });
+  assert.deepEqual(ofKind(store, "price").map((i) => [i.usual, i.amount]), [[1000, 2500]]);
+  assert.deepEqual(ofKind(store, "unusual"), []);
+});
+
 test("an unusual charge must both double the usual monthly high and be the largest in six months", async () => {
   const { store, line } = await fixture();
   for (const month of ["05", "06", "07", "08", "09", "10"]) {
