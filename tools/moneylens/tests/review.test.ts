@@ -53,9 +53,8 @@ test("a month's review: what was spent and came in against the month before, whe
   // spent on four days (pay day spends nothing); the longest still run is the month's last ten days
   assert.equal(review.still, 26);
   assert.deepEqual(review.run, { from: "2026-11-21", days: 10 });
-  // unlike the three months before (only October's 100.00, so a usual of a third of it): groceries rose; dining's few
-  // dollars are too small a change to be said
-  assert.deepEqual(review.changes, [{ kind: "rise", category: "groceries", currency: "CAD", now: 15000, usual: 3333 }]);
+  // C69: even a large apparent grocery increase stays quiet with only five November lines.
+  assert.deepEqual(review.changes, []);
   assert.equal(review.recurring, null);
   assert.deepEqual(review.budgets, []);
 });
