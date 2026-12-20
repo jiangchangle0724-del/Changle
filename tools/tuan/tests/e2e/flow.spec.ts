@@ -122,7 +122,7 @@ test("示例店: marked on home and linked from 开店, with a cart that checks 
   const deal = page.locator(`a.deal-link[href="${url}"]`);
   await expect(deal.getByText("示例店", { exact: true })).toBeVisible();
   await deal.click();
-  await expect(page.getByText("这是示例店：可以下单试试，订单只是演示，不会收款，也不会发货。")).toBeVisible();
+  await expect(page.getByText("示例店：可以下单试试，只是演示，不收款也不发货。")).toBeVisible();
   await expect(page.locator(".demo-banner").getByRole("link", { name: "看看商家后台" })).toHaveAttribute("href", `/tuan/my?look=${slug}`);
   await add(page, "五常大米 10kg");
   // (T72: an example shop takes orders, only as a demo, said again at checkout)

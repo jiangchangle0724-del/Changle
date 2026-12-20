@@ -126,7 +126,7 @@ export function GoodPage(props: GoodPageProps) {
   return (
     <div class={dock ? "page page-cover page-good page-with-dock" : "page page-cover page-good"}>
       <TopBar />
-      {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
+      {page.shop.demo && <DemoBanner slug={page.shop.slug} short />}
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
         {pictures.length ? (

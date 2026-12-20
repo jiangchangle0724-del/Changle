@@ -59,7 +59,7 @@ type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
  * Shared by the shop, its group buys and each good. 示例店 (T72): anyone may order there to see how it goes,
  * and look at its back office (only look: src/client/look.ts).
  */
-export function DemoBanner({ slug }: { slug: string }) {
+export function DemoBanner({ slug, short = false }: { slug: string; short?: boolean }) {
   return (
     <div class="demo-banner">
       <p>{t("demoBanner")}</p>
@@ -67,9 +67,12 @@ export function DemoBanner({ slug }: { slug: string }) {
         <a class="link-btn" href={lookHref(slug)}>
           {t("demoLook")}
         </a>
-        <a class="link-btn" href={`${BASE}/sell`}>
-          {t("demoOpenYours")}
-        </a>
+        {/* (a good's page has the least room: the shop's own page has the way to open one) */}
+        {!short && (
+          <a class="link-btn" href={`${BASE}/sell`}>
+            {t("demoOpenYours")}
+          </a>
+        )}
       </div>
     </div>
   );
