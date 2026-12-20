@@ -10,7 +10,7 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { amountText, IconOpen, Note, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
+import { amountText, IconOpen, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
@@ -20,6 +20,7 @@ import { openRoom } from "./room";
 import { contributeResearch } from "../../../src/app/research";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
+import { Worth } from "./Worth";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
 import { ErasingNotice, SurveyInvite } from "./HomeNotices";
@@ -86,7 +87,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], feedback: ["open"], owner: ["open"], survey: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], worth: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], feedback: ["open"], owner: ["open"], survey: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -306,13 +307,13 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
   // (the quick sort files transactions: while it is shown, the transactions are the place it belongs to)
-  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
     <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar />
       {at && <Nav at={at} go={(place) => moveTo(() => go(place))} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
-      <main class="main" key={over ? "devices" : view.at}>
+      <main class="main" key={over && over !== "worth" ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={ask} back={unlay} signedOut={() => signedOut()} />}
         {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} sort={() => relay("sort")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
@@ -345,7 +346,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
         {!over && view.at === "new" && closing === null && <NewVault ask={ask} note={view.note} opened={(vault) => setView({ at: "open", vault })} again={start} signedOut={signedOut} signOut={signOut} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} survey={() => lay("survey")} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => { if (account !== null || card) countUsage("lines-opened"); go("ledger"); setLedgerAccount(account); setLedgerCard(card ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
+        {(!over || over === "worth") && view.at === "open" && <Home ask={ask} worth={() => lay("worth")} balanceBack={over === "worth" ? unlay : undefined} survey={() => lay("survey")} vault={view.vault} note={view.note} locked={startOver} gone={startOver} signedOut={() => signedOut()} importing={() => over === "worth" ? lay("import") : go("import")} ledger={(account, card) => moveTo(() => { if (account !== null || card) countUsage("lines-opened"); if (over === "worth") { setLedgerPosition(undefined); setLedgerShare(null); lay("ledger"); } else go("ledger"); setLedgerAccount(account); setLedgerCard(card ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
@@ -481,13 +482,13 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LinePick) => void }) {
+function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LinePick) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
   ends.current = { locked, signedOut };
   const left = useRef(false);
-  /** After this screen changed the vault (cards merged into one): shown at once, kept on this device, and sent. */
+  /** After this screen changed the vault: shown at once, kept on this device, and sent. */
   const changed = async (): Promise<void> => {
     if (!store || !room) return;
     const { cache } = room;
@@ -548,6 +549,11 @@ function Home({ ask, survey, vault, note, locked, gone, signedOut, importing, le
       </section>
     );
   const sync = room?.sync;
+  if (balanceBack) return <Shell back={balanceBack} heading="worthTitle">
+    <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />
+    {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
+    {store && <Worth store={store} changed={() => void changed()} ledger={ledger} importing={importing} />}
+  </Shell>;
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
       <Title quiet>
@@ -571,7 +577,7 @@ function Home({ ask, survey, vault, note, locked, gone, signedOut, importing, le
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
       {store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />}
-      <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} />
+      <Dashboard worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} />
     </section>
   );
 }
