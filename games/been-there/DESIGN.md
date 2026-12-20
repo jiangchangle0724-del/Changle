@@ -560,6 +560,14 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   22 board units, stretched a little in the air while its shadow stays on the board and shrinks
   under it, a quick push off each space on the way and a squash onto its feet as it lands. Its own
   hop on the spot waits while it walks.
+* **A traveler on foot doesn't hop** (the 3D board's, on a move: `stride` in `ui/ridePlan.ts`). The
+  2D token eases into every space; a person done that way stopped and started nearly seven times a
+  second, which looked like the picture stuttering however many frames there were. On foot a walk
+  is one stride: off over the first space's time at most, an even pace (a fifth quicker than the
+  hops on six spaces), slowing into the last, leaving and arriving when the hops do, the footsteps'
+  ticks where they were. Taken by a ride, the traveler is the ride's from the first frame (the board
+  already has the token on the space it's going to) and steps over from where it stood on its space
+  to the ride's line in 0.45 s, the dice still in the air.
 * **Each space answers a token**, as a tile does in the phone games (`pressSpace` in
   `art/RoundBoard.tsx`). On a move's walk (`ui/Ride.tsx`) each space the token comes down on lights
   up for 0.4 s and ticks (`sfx.step`; the departures board's flap is for its rows); where the move
@@ -725,7 +733,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   window's light falls through it (the same panes as on the table), twinkling as it turns, gone
   with the sun. And the tea is hot: three wisps of steam rise off the cup, widening and fading,
   seen best against the dark of the room at night. Neither keeps the scene from resting (it still
-  draws every other frame when nothing else moves).
+  draws 30 frames a second when nothing else moves).
 * **A pin in every place a team owns** (`world3d/pins.ts`), as a traveler marks a map: a ball-headed
   pin in the owner's colour stuck in at the rim of the space (479 from the middle, three tenths of
   the space's width to one side of its landmark and its set's sign), leaning outward a little, each
@@ -854,7 +862,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   screen's, then one and a half and a smaller shadow map, then one and no shadows; a light phone
   starts a step down), the step kept for the visit (`bt.w3d.q`); still more than 48 ms with nothing
   left to give up, it gives way to the 2D tokens for the visit. Only when the drawing is what's slow:
-  the frames that follow one the layer didn't draw (a calm scene draws every other frame; a busy one
+  the frames that follow one the layer didn't draw (a calm scene holds frames back on a screen quicker than 30 a second; a busy one
   is asked to hold six back when the camera next rests, or after thirty frames anyway, `probe`) say what a frame takes on this page
   without it, and frames as slow as those (within a quarter) are the browser's doing, not the
   drawing's, and nothing is given up for them: a phone saving its battery draws 30 a second
@@ -868,6 +876,25 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
+* **What a frame does** (`world3d/pace.ts`). Every frame draws while something moves. With only
+  breathing left, a frame is drawn no sooner than 28 ms after the last: every other frame of a
+  screen at 60 a second, every fourth at 120, and every frame of a phone held to 30 (saving its
+  battery), which used to get every other one, 15 a second. The lamp's shadow map, the scene drawn
+  a second time (144 of a frame's 285 draw calls with four teams), is drawn again once in four of
+  those frames, and every frame as soon as anything moves (`renderer.shadowMap.autoUpdate` is off:
+  the frame loop asks). A traveler's six parts (body, eyes, eyebrows, hair, clothes, shoes) share
+  one skeleton (`world3d/skeletons.ts`): the file gives each part its own, the same 52 joints with
+  that part's unpacking folded into the rest pose, so each figure worked its bones out six times a
+  frame and sent six bone textures (24 a frame with four teams, now 4). The pins go to the graphics
+  card when one moves or who owns what changes, not every frame.
+* **How it runs on real phones** (`ui/frames.ts`). Nobody can measure a player's phone from here.
+  The layer counts how long each frame took to come after a drawn one (on a move, and otherwise),
+  after one it held back (the browser's own pace) and the script's share, and tells the server once
+  a visit has seen a couple of moves, and again on leaving if it played on: a line with its
+  numbers rounded to a few steps, so phones that run alike say the same ("3D 60Hz q0: ride 17/33
+  ms, late 10%; else 17/17 ms, late 0%; script 6 ms": the screen's pace, the quality step, the
+  middle and the 95th-percentile wait for a frame, the share that came over a frame and a half
+  late), and the counts behind it. `npm run reports` lists them. Not from a test robot's browser.
 * **Nothing made in the middle of play.** The browser makes a drawing program (a shader) the first
   time something using it is drawn, and the page waits for it: 0.9 s in all for the 44 made as the
   board came up, on a Windows computer with built-in graphics (measured), while the drawn board is

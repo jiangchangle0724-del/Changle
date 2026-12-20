@@ -144,9 +144,13 @@ export function askShadows(renderer: WebGLRenderer, scene: Scene, camera: Camera
       const one = { traverse: (visit: (o: Object3D) => void) => visit(twin), traverseVisible: () => {} } as unknown as Object3D;
       renderer.compile(one, cam, scene);
     };
+    // (the map is drawn when the frame loop asks, `pace.ts`: asked here, or the pass does nothing)
+    renderer.shadowMap.needsUpdate = true;
     renderer.shadowMap.render(casting, scene, camera);
   } finally {
     renderer.renderBufferDirect = real;
+    // (that pass drew nothing into the map: the next frame draws it for real)
+    renderer.shadowMap.needsUpdate = true;
     for (const o of hidden) o.visible = false;
     for (const o of culled) o.frustumCulled = true;
   }
