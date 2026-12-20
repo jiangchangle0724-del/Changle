@@ -102,7 +102,7 @@ export function TruthDare({ onBack }: { onBack: () => void }) {
 }
 
 function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, ui, tr, lang, sound, music } = useStore();
+  const { players, ui, tr, lang, sound, music, family } = useStore();
   const zh = lang === "zh";
   const [heat, setHeat] = useState<Heat>(saved?.heat ?? 1);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "spin");
@@ -459,13 +459,17 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                   <button aria-pressed={heat === 1} onClick={() => setHeat(1)}>
                     {ui("mild")}
                   </button>
-                  <button aria-pressed={heat === 2} onClick={() => setHeat(2)} className="heat-spicy">
-                    {ui("spicy")}
-                  </button>
-                  <button aria-pressed={heat === 3} onClick={() => setHeat(3)} className="heat-extreme">
-                    <Flame aria-hidden="true" />
-                    {zh ? "特辣" : "Extreme"}
-                  </button>
+                  {!family && (
+                    <>
+                      <button aria-pressed={heat === 2} onClick={() => setHeat(2)} className="heat-spicy">
+                        {ui("spicy")}
+                      </button>
+                      <button aria-pressed={heat === 3} onClick={() => setHeat(3)} className="heat-extreme">
+                        <Flame aria-hidden="true" />
+                        {zh ? "特辣" : "Extreme"}
+                      </button>
+                    </>
+                  )}
                 </span>
               </span>
               <button

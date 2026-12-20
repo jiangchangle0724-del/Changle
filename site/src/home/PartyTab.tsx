@@ -1,6 +1,5 @@
 import { Dices, KeyRound, RadioTower, ScanQrCode, UserPlus, Users } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { PlayersSheet } from "../components/PlayersSheet";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { GAME_BY_ID, GAMES, isNewGame, SOON, type GameId, type GameMeta, type SoonMeta } from "../games/registry";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
@@ -13,6 +12,7 @@ import "../ui/base.css";
 import { GameSheet, quickSeats } from "./GameSheet";
 import { runSweep } from "../lib/sweep";
 
+const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
 // scan a table's QR code to join it: the camera and the decoder download when it first opens
 const ScanSheet = lazy(() => import("../online/ScanSheet").then((m) => ({ default: m.ScanSheet })));
@@ -55,8 +55,8 @@ function rememberPlayed(id: GameId) {
   }
 }
 /** Games to suggest for this many people (0: nobody added yet), freshest first. */
-function suggestions(n: number, played: GameId[]): GameMeta[] {
-  const pool = STARTERS.map((id) => GAME_BY_ID[id]).filter((g) => g && g.ready && !g.hidden && !g.speaker && !g.stage && (n < 2 || fits(g, n)));
+function suggestions(n: number, played: GameId[], ready: GameMeta[]): GameMeta[] {
+  const pool = STARTERS.map((id) => GAME_BY_ID[id]).filter((g) => ready.includes(g) && !g.speaker && !g.stage && (n < 2 || fits(g, n)));
   const recent = played.slice(0, 2);
   return [...pool.filter((g) => !recent.includes(g.id)), ...pool.filter((g) => recent.includes(g.id))];
 }
@@ -79,11 +79,12 @@ export function PartyTab({
   onPlay: (id: GameId) => void;
   onWishlist: () => void;
 }) {
-  const { players, ui, lang, fillSeats } = useStore();
+  const { players, ui, lang, fillSeats, family, setFamily } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
   const n = players.length;
-  const [playersOpen, setPlayersOpen] = useState(false);
+  // Load the roster editor on first use, then keep it for the closing slide and unfinished names.
+  const [playersOpen, setPlayersOpen] = useState<boolean>();
   const [soonCard, setSoonCard] = useState<SoonMeta | null>(null);
   const [online, setOnline] = useState<{ open: boolean; game?: GameId; join?: boolean }>({ open: false });
   // (the online sheet downloads the first time it opens, and stays for its closing slide)
@@ -98,7 +99,10 @@ export function PartyTab({
   }, [scan]);
   // (fetched while the page is idle, so the first tap opens it at once)
   useEffect(() => {
-    const id = setTimeout(() => void import("../online/OnlineSheet"), 2500);
+    const id = setTimeout(() => {
+      void import("../components/PlayersSheet");
+      void import("../online/OnlineSheet");
+    }, 2500);
     return () => clearTimeout(id);
   }, []);
   const sheet: GameMeta | null = card ? GAME_BY_ID[card] : null;
@@ -113,9 +117,16 @@ export function PartyTab({
   }, [card]);
   // the card that opens after the light lands: not if this tab has gone by then
   const landing = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(landing.current), []);
   const grid = useRef<HTMLDivElement>(null);
   const tl = useRef<ReturnType<typeof runSweep> | null>(null);
+  // A switch in either the settings or the board invalidates an in-flight spin and its landing.
+  useEffect(() => {
+    setSpinning(false);
+    return () => {
+      tl.current?.kill();
+      window.clearTimeout(landing.current);
+    };
+  }, [family]);
 
   const [entrance] = useState(() => {
     try {
@@ -131,9 +142,6 @@ export function PartyTab({
       /* fine */
     }
     setLight(LIGHTS.party);
-    return () => {
-      tl.current?.kill();
-    };
   }, []);
 
   // first visit of the session: the lights come up across the board
@@ -157,15 +165,18 @@ export function PartyTab({
   const useFit = fit && n >= 2;
 
   // (a hidden game has only its own address, not a tile, even as coming soon)
-  const ready = GAMES.map((g, i) => (g.ready && !g.hidden ? i : -1)).filter((i) => i >= 0);
-  const shown = ready.filter((i) => passes(GAMES[i], activeFilter) && (!useFit || fits(GAMES[i], n)));
-  const soon = GAMES.map((g, i) => (g.ready || g.hidden ? -1 : i)).filter((i) => i >= 0);
+  const allowed = (g: GameMeta | SoonMeta) => !family || g.category !== "drink";
+  const board = GAMES.filter((g) => !g.hidden && allowed(g));
+  const ready = board.filter((g) => g.ready);
+  const shown = ready.filter((g) => passes(g, activeFilter) && (!useFit || fits(g, n))).map((g) => GAMES.indexOf(g));
+  const soon = board.filter((g) => !g.ready).map((g) => GAMES.indexOf(g));
+  const upcoming = SOON.filter(allowed);
 
   // 现在玩这个: one game for this many people, and another on request
   const [played, setPlayed] = useState(readPlayed);
-  const picks = useMemo(() => suggestions(n, played), [n, played]);
+  const picks = suggestions(n, played, ready);
   const [pickAt, setPickAt] = useState(0);
-  useEffect(() => setPickAt(0), [n]);
+  useEffect(() => setPickAt(0), [n, family]);
   const pick = picks.length ? picks[pickAt % picks.length] : null;
   const play = (id: GameId) => {
     rememberPlayed(id);
@@ -217,7 +228,7 @@ export function PartyTab({
 
   const tile = (i: number, size?: "hero") => {
     const g = GAMES[i];
-    return (
+    const card = (
       <Tile
         name={g.name}
         lang={lang}
@@ -232,6 +243,15 @@ export function PartyTab({
         size={size}
         onOpen={() => open(g, i)}
       />
+    );
+    if (!family || !g.family) return card;
+    return (
+      <div style={{ display: "grid", position: "relative", minWidth: 0 }}>
+        {card}
+        <span style={{ position: "absolute", top: "var(--pad-card)", right: "var(--pad-card)", pointerEvents: "none" }}>
+          <Pill tone="success">{ui("allAges")}</Pill>
+        </span>
+      </div>
     );
   };
 
@@ -316,6 +336,9 @@ export function PartyTab({
 
       <div className="party-main">
         <div className="filters" role="group" aria-label={zh ? "筛选游戏" : "Filter games"}>
+          <Pill kind="toggle" tone="success" selected={family} onToggle={setFamily}>
+            {ui("family")} · {ui(family ? "soundOn" : "soundOff")}
+          </Pill>
           {filters.map((f) => (
             <Pill
               key={f.key}
@@ -351,10 +374,10 @@ export function PartyTab({
             ))}
           </div>
         ) : (
-          <p className="hint board-empty">{zh ? "没有合适的游戏，换个筛选试试。" : "Nothing fits. Try another filter."}</p>
+          <p className="hint board-empty" role="status">{ui("noGames")}</p>
         )}
 
-        {soon.length + SOON.length > 0 && (
+        {soon.length + upcoming.length > 0 && (
           <>
             <div className="board-head board-head-soon">
               <h2 className="section-title">{ui("soon")}</h2>
@@ -369,7 +392,7 @@ export function PartyTab({
                 </div>
               ))}
               {/* still being built, with no table game yet (一起跳): its card only says what it is */}
-              {SOON.map((s) => (
+              {upcoming.map((s) => (
                 <div key={s.key} className="board-cell">
                   <Tile
                     name={s.name}
@@ -392,11 +415,13 @@ export function PartyTab({
         )}
         <SoonCard item={soonCard} onClose={() => setSoonCard(null)} />
 
-        <p className="board-foot hint">
-          <Users size={14} /> {ui("adultsOnly")}
-          {lang === "zh" ? "。" : ". "}
-          {ui("responsible")}
-        </p>
+        {!family && (
+          <p className="board-foot hint">
+            <Users size={14} /> {ui("adultsOnly")}
+            {lang === "zh" ? "。" : ". "}
+            {ui("responsible")}
+          </p>
+        )}
       </div>
 
       {/* the card steps aside while its online sheet is up; back closes that sheet and shows the card again */}
@@ -413,7 +438,11 @@ export function PartyTab({
         onOnline={(id) => setOnline({ open: true, game: id })}
         onWishlist={onWishlist}
       />
-      <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
+      {playersOpen !== undefined && (
+        <Suspense fallback={null}>
+          <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
+        </Suspense>
+      )}
       {onlineUsed && (
         <Suspense fallback={null}>
           <OnlineSheet open={online.open} game={online.game} focusCode={online.join} onClose={() => setOnline({ open: false })} />
