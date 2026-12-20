@@ -3,8 +3,9 @@
 // the rules; a rule made from one, shown first for what it would change, and taken back (UX-6); a note. What it does
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { accounts, bookOf, txns } from "../../../src/app/ledger";
-import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
+import { isUnsorted, queryIndex, queryLines, ledgerTotals, runningBalances, recentSearches } from "../../../src/app/query";
+import { accounts, bookOf, imports, storedTxns, txns } from "../../../src/app/ledger";
+import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -24,7 +25,11 @@ import { CardHead, type Lifted } from "./Wallet";
 import { monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { SortPrompt } from "./Dashboard";
-import { unsorted } from "../../../src/app/sorting";
+
+// Recents last only for this open vault on this device, across trips out of the ledger.
+// They never become a record in the book, a URL or a browser storage key.
+const searches = new WeakMap<OpenVault, string[]>();
+const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value]) => amountText(value, currency)).join(" · ");
 
 /** How many lines are drawn at first, and added at each "more". */
 const PAGE = 100;
@@ -65,6 +70,19 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   /** the name of the account the last one was put into (`AccountTools`), said until the person does something else */
   const [joined, setJoined] = useState<string | null>(null);
   const [search, setSearch] = useState(at?.search ?? "");
+  const [recent, setRecent] = useState(() => searches.get(vault) ?? []);
+  const [running, setRunning] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const saveSearch = (text: string) => {
+    const updated = recentSearches(recent, text);
+    searches.set(vault, updated);
+    setRecent(updated);
+  };
+  const find = (text: string) => {
+    // Matching rows retain their editor and any unfinished note as the query narrows.
+    setSearch(text);
+    setMost(PAGE);
+  };
   const [most, setMost] = useState(at?.most ?? PAGE);
   const [open, setOpen] = useState<string | null>(at?.open ?? null);
   const [entered, setEntered] = useState<string | null>(at?.entered ?? null);
@@ -134,7 +152,25 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const duplicates = useMemo(() => room && typeof room === "object" ? twice(room.store, filter || undefined) : [], [room, filter, version]);
   // (the same charge from two kinds of statement, worded a little differently: C61)
   const nearly = useMemo(() => room && typeof room === "object" ? nearTwice(room.store, filter || undefined) : [], [room, filter, version]);
-  const unfiled = useMemo(() => (room && typeof room === "object" && sort ? unsorted(room.store).length : 0), [room, version, sort]);
+
+  const ready = room && typeof room === "object" ? room.store : null;
+  const today = todayHere();
+  const index = useMemo(() => ready ? queryIndex(ready) : undefined, [ready, version]);
+  const unfiled = useMemo(() => sort && index ? index.rows.filter((r) => !r.account.closed && isUnsorted(r)).length : 0, [sort, index]);
+  const result = useMemo(() => {
+    if (!ready || !index) return null;
+    const found = queryLines(ready, { index, today, search, account: filter || undefined,
+      share: only ?? undefined, keep: moved, copies: duplicates, near: nearly });
+    const count = found.rows.length;
+    return { ...found, total: count, sums: ledgerTotals(found.rows),
+      rows: count - most <= SPILL ? found.rows : found.rows.slice(0, most) };
+  }, [ready, index, today, search, filter, only, moved, duplicates, nearly, most]);
+  const balances = useMemo(() => {
+    if (!ready || !running || !result?.account) return null;
+    const account = accounts(ready).find((a) => a.id === result.account);
+    return account && runningBalances(account, imports(ready).filter((r) => r.account === account.id),
+      storedTxns(ready, account.id), result.rows.map((r) => r.txn));
+  }, [ready, running, result]);
 
   // (opened from its card in the wallet: that card at the head, from the first moment, while the lines are read)
   const head = card && filter === card.id ? <CardHead card={card} /> : null;
@@ -145,7 +181,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         <Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note>
       </Shell>
     );
-  if (room === null)
+  if (room === null || !result)
     return (
       <Shell back={back}>
         {head}
@@ -159,17 +195,15 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   // (the names the person gave are shown as written; the dictionary's in the page's language)
   const own = new Set(book.aliases.map((a) => a.name));
   const held = accounts(store);
-  const asked = { ...(filter ? { account: filter } : {}), search, ...(only ? { share: only, keep: moved } : {}) };
-  const first = listed(store, { ...asked, most });
-  const shown = first.total > most && first.total - most <= SPILL ? listed(store, { ...asked, most: first.total }) : first;
-  const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search, r.account.currency)) : duplicates;
-  const near = nearly.length ? nearly.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search, r.account.currency)) : nearly;
+  const shown = result;
+  const copies = duplicates.filter(shown.matches);
+  const near = nearly.filter(shown.matches);
   const dropNear = (ids: string[]) => {
     const result = removeNearTwice(store, ids);
     if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
   };
   const enteredRow = entered && !shown.rows.some((r) => r.txn.id === entered) ? shownOf(store, entered) : null;
-  const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search, enteredRow.account.currency) ? enteredRow : null;
+  const extra = enteredRow && shown.matches(enteredRow) ? enteredRow : null;
   const categoryText = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
@@ -204,13 +238,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       !(only && "merchant" in only && only.month === undefined && fold(only.merchant) === fold(merchant) && only.currency === row.account.currency)
       ? () => spent({ merchant, currency: row.account.currency }) : undefined;
   };
-  // what went out on a day: its lines that took money out, moves between the person's own accounts left out, when they are all in one currency
-  const outOn = (rows: Shown[]): string | null => {
-    const currencies = new Set(rows.map((r) => r.account.currency));
-    if (currencies.size !== 1) return null;
-    const out = rows.filter((r) => r.txn.amount < 0 && kindOf.get(r.classified.category ?? "") !== "transfer").reduce((sum, r) => sum - r.txn.amount, 0);
-    return out > 0 ? t("ledgerDayOut", { amount: amountText(out, [...currencies][0]!) }) : null;
-  };
+
 
   return (
     <Shell back={back}>
@@ -244,7 +272,14 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         </label>
         <span class="search-box">
           <svg class="search-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 20 20" /></svg>
-          <input id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" placeholder={t("ledgerFindHint")} onInput={(e) => (setSearch((e.currentTarget as HTMLInputElement).value), setMost(PAGE))} aria-describedby="ledger-count" />
+          <input ref={field} id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" enterKeyHint="search" placeholder={t("ledgerFindHint")}
+            onInput={(e) => {
+              const text = e.currentTarget.value;
+              if (!text && shown.total && search.trim().length > 1) saveSearch(search);
+              find(text);
+            }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) e.currentTarget.blur(); }}
+            onBlur={() => { if (shown.total && search.trim()) saveSearch(search); }} aria-describedby="ledger-count" />
         </span>
       </div>
       <button type="button" class="btn btn-quiet btn-with-sign ledger-add" aria-expanded={entering} onClick={() => setEntering(!entering)}>
@@ -252,6 +287,15 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         <span class="wide-only">{t("ledgerEnter")}</span>
       </button>
       </div>
+      {shown.chips.length > 0 && <div class="chips ledger-chips">
+        {shown.chips.map(({ text, without }, i) =>
+          <button type="button" key={i} class="btn chip btn-small list-main" aria-label={t("ledgerRemoveFilter", { text })}
+            onClick={() => { find(without); field.current?.focus(); }}>{text}<span aria-hidden="true">×</span></button>)}
+      </div>}
+      {!search && recent.length > 0 && <div class="chips ledger-recent" role="group" aria-label={t("ledgerRecent")}>
+        {recent.map((text) => <button type="button" key={text} class="btn btn-small chip" onClick={() => { saveSearch(text); find(text); }}>{text}</button>)}
+        <button type="button" class="btn btn-small" onClick={() => { searches.delete(vault); setRecent([]); field.current?.focus(); }}>{t("ledgerClearRecent")}</button>
+      </div>}
       {(() => {
         const chosen = held.find((a) => a.id === filter && !a.closed);
         return chosen ? <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {
@@ -262,10 +306,15 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
         setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
-      <p class="hint" id="ledger-count" role="status">
-        {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "merchant" in only ? "ledgerMerchantNone" : "ledgerShareNone" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
-      </p>
-      {!only && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
+      <div class="overview-head ledger-summary">
+        <p class="hint" id="ledger-count" role="status" aria-atomic="true">
+          {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "merchant" in only ? "ledgerMerchantNone" : "ledgerShareNone" : "ledgerNone") :
+            <><span>{t("ledgerCount", { n: shown.total })}</span>{(!only || search) && <> · <strong>{t("ledgerTotal", { amount: totalText(shown.sums.all) })}</strong></>}</>}
+        </p>
+        {shown.account && shown.total > 0 && <button type="button" id="ledger-running" class="btn btn-small chip"
+          aria-pressed={running} onClick={() => setRunning(!running)}>{t("ledgerRunning")}</button>}
+      </div>
+      {!only && !search.trim() && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {undo && (
         <div class="row">
@@ -322,7 +371,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           </div>
         </li>)}</ul>}
       </div>}
-      {extra && <ul class="list lines"><Line row={extra} merchantLines={merchantLines(extra)} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={made} /></ul>}
+      {extra && <ul class="list lines"><Line row={extra} balance={balances ? balances.get(extra.txn.id) ?? null : undefined} merchantLines={merchantLines(extra)} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={made} /></ul>}
       {months.map(({ month, days, count }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub month-head" id={`month-${month}`}>
@@ -330,19 +379,20 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
             <span class="month-count">{t("ledgerMonthLines", { n: count })}</span>
           </h2>
           {days.map(({ day, rows }) => {
-            const out = outOn(rows);
+            const net = totalText(shown.sums.days.get(day)!);
             return (
               <div class="day" key={day}>
-                {/* (the day once, over its lines, and what went out on it) */}
+                {/* Include matches on the next page when a day straddles the page break. */}
                 <h3 class="day-head">
                   <span>{dayName(day)}</span>
-                  {out && <span class="day-out">{out}</span>}
+                  <span class="day-out">{net}</span>
                 </h3>
                 <ul class="list lines">
                   {rows.map((row) => (
                     <Line
                       key={row.txn.id}
                       row={row}
+                      balance={balances ? balances.get(row.txn.id) ?? null : undefined}
                       merchantLines={merchantLines(row)}
                       all={!filter}
                       open={open === row.txn.id}
@@ -378,9 +428,164 @@ export function dayName(day: string): string {
   return zh ? `${dayText(day, todayHere())} ${weekday}` : `${weekday}, ${dayText(day, todayHere())}`;
 }
 
+const actionLabel = {
+  sort: "ledgerSort", rename: "ledgerRename", split: "ledgerSplit", note: "ledgerNote",
+  merchant: "ledgerSame", copy: "ledgerCopy",
+} as const;
+type Action = keyof typeof actionLabel;
+type Side = "left" | "right";
+
+/** Only the finger in play listens outside its row. Safari owns vertical pans and pinch zoom.
+ * Scrub a paused animation rather than writing inline styles or redrawing the list per move. */
+function useLinePress(menu: () => void, toggle: () => void) {
+  const [side, setSide] = useState<Side | null>(null);
+  const reset = useRef<(() => void) | null>(null);
+  const suppress = useRef(false);
+  useLayoutEffect(() => () => reset.current?.(), []);
+  const close = () => reset.current?.();
+  function start(event: PointerEvent) {
+    if (!event.isPrimary || event.button !== 0) return;
+    const head = event.currentTarget as HTMLButtonElement;
+    const { pointerId, clientX, clientY } = event;
+    suppress.current = false;
+    // Leave the screen edge to the phone's back gesture.
+    if (event.pointerType === "touch" && clientX < 24) return;
+    suppress.current = !!reset.current;
+    if (reset.current) return close();
+    const wrap = head.parentElement!;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const duration = parseFloat(getComputedStyle(head).getPropertyValue("--dur-exit"));
+    let slide: Animation | undefined;
+    let direction: Side | null = null;
+    let progress = 0, width = 0;
+    const timer = window.setTimeout(() => {
+      suppress.current = true;
+      close();
+      menu();
+    }, 500);
+    const outside = (e: PointerEvent) => {
+      if (!e.isPrimary || !wrap.contains(e.target as Node)) close();
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      head.removeEventListener("pointermove", move);
+      head.removeEventListener("pointerup", finish);
+      head.removeEventListener("pointercancel", close);
+      head.removeEventListener("lostpointercapture", close);
+    };
+    const dismiss = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    reset.current = () => {
+      reset.current = null;
+      stop();
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("scroll", close, true);
+      document.removeEventListener("keydown", dismiss);
+      window.removeEventListener("blur", close);
+      slide?.cancel();
+      setSide(null);
+    };
+    function move(e: PointerEvent) {
+      if (e.pointerId !== pointerId) return;
+      const dx = e.clientX - clientX;
+      const dy = e.clientY - clientY;
+      if (!direction) {
+        if (Math.hypot(dx, dy) < 9) return;
+        suppress.current = true;
+        clearTimeout(timer);
+        if (Math.abs(dx) < Math.abs(dy) * 1.3) return close();
+        direction = dx < 0 ? "left" : "right";
+        const rail = wrap.querySelector<HTMLElement>(`.line-rail.${direction}`);
+        if (!rail) return close();
+        width = rail.offsetWidth;
+        setSide(direction);
+        slide = head.animate([{ transform: "none" }, { transform: `translateX(${Math.sign(dx) * width}px)` }], { duration, fill: "both" });
+        slide.pause();
+      }
+      progress = Math.max(0, Math.min(1, (direction === "left" ? -dx : dx) / width));
+      slide!.currentTime = progress * duration;
+    }
+    function finish(e: PointerEvent) {
+      if (e.pointerId !== pointerId) return;
+      stop();
+      if (!slide) return close();
+      if (progress <= 1 / 3) {
+        if (reduce) return close();
+        slide.onfinish = close;
+        slide.reverse();
+      } else if (reduce) slide.finish();
+      else slide.play();
+    }
+    head.setPointerCapture(pointerId);
+    head.addEventListener("pointermove", move);
+    head.addEventListener("pointerup", finish);
+    head.addEventListener("pointercancel", close);
+    head.addEventListener("lostpointercapture", close);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("scroll", close, true);
+    document.addEventListener("keydown", dismiss);
+    window.addEventListener("blur", close);
+  }
+  return { side, close, events: {
+    onPointerDown: start,
+    onClick: (e: MouseEvent) => { if (!e.detail || !suppress.current) toggle(); },
+    onContextMenu: (e: MouseEvent) => { e.preventDefault(); if (e.button === 2) { close(); menu(); } },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); close(); menu(); }
+    },
+  } };
+}
+
+/** A modal action sheet takes one Back step. Keep the ledger state on both sides
+ * so the app's own popstate handler can restore the same account and search. */
+function LineMenu({ name, actions, done }: { name: string; actions: Action[]; done: (action?: Action) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pushed = useRef(false);
+  // Lifting the finger that opened the sheet can click whatever is now underneath it.
+  // Only accept a pointer click that also started inside this dialog. Keyboard clicks have no detail.
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    const sheet = dialog.current!;
+    sheet.showModal();
+    const back = () => { pushed.current = false; sheet.close(); done(); };
+    try {
+      history.pushState({ ...history.state, lineActions: true }, "");
+      pushed.current = true;
+      window.addEventListener("popstate", back);
+    } catch { /* Safari may rate-limit history while typing. Escape and Cancel still work. */ }
+    return () => { window.removeEventListener("popstate", back); sheet.close(); };
+  }, []);
+  function choose(action?: Action) {
+    dialog.current?.close();
+    // Wait for Back before opening a merchant's history on its own step.
+    if (pushed.current && history.state?.lineActions) {
+      if (action === "merchant") window.addEventListener("popstate", () => done(action), { once: true });
+      history.back();
+      if (action === "merchant") return;
+    }
+    done(action);
+  }
+  return <dialog class="line-menu panel" ref={dialog} aria-label={name}
+    onPointerDown={() => { pressed.current = true; }}
+    onClickCapture={(e) => {
+      if (e.detail && !pressed.current) { e.preventDefault(); e.stopPropagation(); }
+      pressed.current = false;
+    }}
+    onCancel={(e) => { e.preventDefault(); choose(); }}
+    onClick={(e) => { if (e.target === e.currentTarget) choose(); }}>
+    <div>
+      <strong class="list-main">{name}</strong>
+      <div class="list">
+        {actions.map((action) => <button type="button" key={action} class="pick list-item" onClick={() => choose(action)}>{t(actionLabel[action])}</button>)}
+      </div>
+      <button type="button" class="btn btn-block btn-quiet" onClick={() => choose()}>{t("ledgerRuleCancel")}</button>
+    </div>
+  </dialog>;
+}
+
 /** One transaction: a line that opens to what can be done with it. */
-function Line({ row, merchantLines, all, open, toggle, categoryText, categories, store, own, did, made }: {
+function Line({ row, balance, merchantLines, all, open, toggle, categoryText, categories, store, own, did, made }: {
   row: Shown;
+  balance?: number | null;
   merchantLines?: () => void;
   all: boolean;
   open: boolean;
@@ -400,6 +605,59 @@ function Line({ row, merchantLines, all, open, toggle, categoryText, categories,
   const [noWords, setNoWords] = useState(false);
   const panel = `line-${txn.id}`;
   const current = classified.category;
+  const [menu, setMenu] = useState(false);
+  const [action, setAction] = useState<Action | null>(null);
+  const [copied, setCopied] = useState<Key | null>(null);
+  const head = useRef<HTMLButtonElement>(null);
+  const editor = useRef<HTMLDivElement>(null);
+  const press = useLinePress(() => setMenu(true), toggle);
+  const actions = (Object.keys(actionLabel) as Action[]).filter((a) =>
+    a === "sort" ? !txn.splits?.length : a === "split" ? !txn.pair : a === "merchant" ? !!merchantLines : true);
+  const run = (next?: Action) => {
+    press.close();
+    setMenu(false);
+    head.current?.focus({ preventScroll: true });
+    if (!next) return;
+    if (next === "merchant") return merchantLines?.();
+    if (next === "copy") {
+      void (async () => {
+        try {
+          await navigator.clipboard.writeText(toDecimalString(txn.amount, account.currency));
+          setCopied("ledgerCopied");
+        } catch { setCopied("ledgerCopyFailed"); }
+      })();
+      return;
+    }
+    setAction(next);
+    if (!open) toggle();
+  };
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 3000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  useLayoutEffect(() => {
+    if (!action || !open) return;
+    const form = editor.current!;
+    if (action === "split" && !form.querySelector(".split-part")) {
+      form.querySelector<HTMLButtonElement>(".split-editor button")?.click();
+    }
+    const target = action === "sort" ? ".chip-category" : action === "rename" ? ".name-line input" :
+      action === "note" ? ".line-note" : ".split-part input";
+    requestAnimationFrame(() => {
+      const control = form.querySelector<HTMLElement>(target);
+      control?.focus({ preventScroll: true });
+      control?.scrollIntoView({ block: "center" });
+    });
+    setAction(null);
+  }, [action, open]);
+  function rail(side: Side, items: Action[]) {
+    const buttons = items.filter((a) => actions.includes(a));
+    if (!buttons.length) return null;
+    return <div class={`line-rail row ${side}`} aria-hidden={press.side !== side}>
+      {buttons.map((a) => <button type="button" key={a} class={a === "split" ? "btn btn-quiet" : "btn btn-primary"} tabIndex={press.side === side ? 0 : -1} onClick={() => run(a)}>{t(actionLabel[a])}</button>)}
+    </div>;
+  }
   const pick = (category: string | null): void => {
     const was = txn.category ?? null;
     // (filed, and learned for its merchant where that moves nothing: the lines like it, and a later statement's, follow)
@@ -412,7 +670,10 @@ function Line({ row, merchantLines, all, open, toggle, categoryText, categories,
   };
   return (
     <li class="list-item line">
-      <button type="button" class="pick line-head" aria-expanded={open} aria-controls={panel} onClick={toggle}>
+      <div class="line-track">
+      {rail("right", ["merchant"])}
+      {rail("left", ["sort", "split"])}
+      <button type="button" class="pick line-head" ref={head} aria-expanded={open} aria-controls={panel} {...press.events}>
         {/* (its category's sign, beside what it is; the amount at the end of the first line, money in in green) */}
         {txn.splits?.length ? <Sign d={SIGN.split} class="line-key" /> : <Swatch category={current} class="line-key" />}
         <span class="list-main">
@@ -428,10 +689,15 @@ function Line({ row, merchantLines, all, open, toggle, categoryText, categories,
           {all && <span>{account.name}</span>}
         </span>
         {txn.note && <span class="list-sub">{txn.note}</span>}
+        {balance !== undefined && <span class="list-sub line-balance">{balance === null ? t("worthUnknown") : t("ledgerBalance", { amount: amountText(balance, account.currency) })}</span>}
         <span class={txn.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(txn.amount, account.currency)}</span>
       </button>
+      </div>
+      {menu && <LineMenu name={name} actions={actions} done={run} />}
+      {copied && <Note tone={copied === "ledgerCopied" ? "done" : "error"}>{t(copied)}</Note>}
       {open && (
-        <div class="editor" id={panel}>
+        <div class="editor" ref={editor} id={panel}>
+          <button type="button" class="btn btn-small btn-quiet" aria-haspopup="dialog" onClick={() => setMenu(true)}>{t("ledgerActions")}</button>
           {txn.importId === undefined && <p class="hint">{t("whyEntered")}</p>}
           <p class="hint">{txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store)}</p>
           {merchantLines && <button type="button" class="btn btn-quiet btn-small" onClick={merchantLines}>{t("ledgerMerchantLines", { merchant: shownName(lineMerchant(txn, classified), getLang(), own) })}</button>}
@@ -514,7 +780,7 @@ function Line({ row, merchantLines, all, open, toggle, categoryText, categories,
             <label class="field-label" for={`${panel}-note`}>
               {t("ledgerNote")}
             </label>
-            <input id={`${panel}-note`} value={note} maxLength={NOTE_MAX} autoComplete="off" onInput={(e) => setNote((e.currentTarget as HTMLInputElement).value)} />
+            <input class="line-note" id={`${panel}-note`} value={note} maxLength={NOTE_MAX} autoComplete="off" onInput={(e) => setNote((e.currentTarget as HTMLInputElement).value)} />
             <button type="button" class="btn btn-quiet btn-small" onClick={() => did(noteOn(store, txn.id, note))} disabled={note === (txn.note ?? "")}>
               {t("ledgerNoteSave")}
             </button>
