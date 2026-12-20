@@ -1583,8 +1583,8 @@ test.describe("T42 · this week's pickups", () => {
     await sheet.locator(".row-btn").last().click({ trial: true, timeout: 4000 });
     await sheet.getByRole("button", { name: "今天" }).click();
     const tile = page.locator(".goods > .good-cell", { hasText: name });
-    await expect(tile).toContainText("时间问店家");
-    await expect(tile).not.toContainText(/截单|前下单/);
+    await expect(tile).toContainText("取货时间问店家");
+    await expect(tile).not.toContainText(/下单截止|截单|前下单/);
     await page.getByRole("button", { name: "清除", exact: true }).click();
     await expect(day).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("button", { name: "清除", exact: true })).toHaveCount(0);
@@ -1650,12 +1650,12 @@ test.describe("T42 · this week's pickups", () => {
     const found = page.locator(".goods > li.good-cell", { hasText: name });
     await expect(found).toHaveCount(1);
     await expect(found.locator("ul")).toHaveCount(0);
-    await expect(found).toContainText("Sat 11:00 · 2 left");
+    await expect(found).toContainText("Sat 11:00 pickup · 2 slots left");
     await expect(found).toContainText("Order by");
     await expect(found).not.toContainText("11:30");
     await found.locator(`a[href^="${match.url}/"]`).click();
     await expect(page.locator(".detail-info")).toContainText("11:00–11:30");
-    await expect(page.locator(".detail-info")).toContainText("2 spots left");
+    await expect(page.locator(".detail-info")).toContainText("2 slots left");
     await dock(page).getByRole("button", { name: "Buy now" }).click();
     // On Saturday both today and next Saturday can be offered.
     await page.locator(".slot-day").last().click();

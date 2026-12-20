@@ -2,12 +2,13 @@
 // good's page, GoodPage.tsx): its picture, its name and price, and its shop on home; the tile opens
 // the good's own page. A good with
 // options is one tile (tilesOf): its lowest price, "起" where they differ. On the shop's page it also
-// goes into the cart from its picture's corner, as on the goods' page: a paper +, then a pill of ink
+// goes into the cart from the button below the price, which becomes a stepper
 // with − and + (goods sold by weight, and goods with options: the + opens their details, where the
 // weight or the option is chosen).
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
+import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
 import { priceUnit, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
@@ -52,6 +53,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
+  const addUnit = onMore && !options && !weighed(good.unit) && good.unit !== "each" && good.least === MILLI ? t("addUnit", { unit: unitName(good.unit) }) : null;
   const canMore = Math.max(good.least, qty + good.step) <= good.most;
   const all = options ?? [good];
   const available = all.filter(one => one.left);
@@ -99,8 +101,8 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
             // (the number alone: the tile is narrow, and its price says what it's counted in)
             <Stepper text={qtyText(good.unit, qty)} lessLabel={t("less", { name: good.name })} moreLabel={t("more", { name: good.name })} onLess={onLess} onMore={() => onMore(null)} canMore={canMore} arrives={drawn.current} />
           ) : (
-            <button type="button" class="add" aria-label={t("add", { name: good.name })} onClick={(event) => onMore(event.currentTarget)}>
-              <IconPlus />
+            <button type="button" class="add" aria-label={addUnit ? `${addUnit} ${good.name}` : t("add", { name: good.name })} onClick={(event) => onMore(event.currentTarget)}>
+              {addUnit ?? <IconPlus />}
             </button>
           )}
         </div>

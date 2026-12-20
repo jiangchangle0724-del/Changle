@@ -27,9 +27,12 @@ import { LIMITS, Store } from "../../src/vault/sync";
 import { HttpRemote } from "../../src/web/remote";
 import { testVault } from "../vaulthelp";
 import { isAccount } from "../../src/server/request";
-import { MAIN, ORIGIN, plainJson, start, type Server } from "./run";
+import { MAIN, ORIGIN, plainJson, start as startServer, type Server } from "./run";
 import { CONSENT_ITEMS, CURRENT, HASHES } from "../../src/core/consent";
 import { SPENDING, RESEARCH_HASH, RESEARCH_VERSION, monthAt, shiftMonth, researchCsv, type ResearchReport } from "../../src/server/research-schema";
+
+// Parallel worktrees can run these checks on separate ports. CI keeps the existing defaults.
+const start: typeof startServer = (port, ...args) => startServer(port + Number(process.env.MONEYLENS_TEST_PORT_OFFSET ?? 0), ...args);
 
 /** Two people who are let in, and one who is not. */
 const [A, B, C] = ["utestaaaa1", "utestbbbb2", "utestcccc3"];
@@ -650,7 +653,7 @@ test("what is kept is still there after the server stops and starts", async () =
 // The app's pages
 // ---------------------------------------------------------------------------------------------
 
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const NOTHING_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 /** A page or a file of the app, asked for as a browser asks. What every answer carries (SEC-1) is checked; what differs between them is given back. */
@@ -675,9 +678,10 @@ test("the app's page: one page that may load its own files and talk to its own /
   // nothing written into the page to run or to style, and nothing from anywhere else
   assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>|<style|\son[a-z]+=|style=|javascript:/i.test(html), "the page carries script or style of its own");
   const loads = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!);
+  const assets = loads.filter((path) => path !== "/manifest.webmanifest");
   assert.equal(new Set(loads).size, loads.length);
   assert.deepEqual(loads.filter((path) => !path.includes("/chunk-")), [
-    "/assets/icon.svg", "/assets/fonts/figtree.woff2",
+    "/assets/icon.svg", "/manifest.webmanifest", "/assets/apple-touch-icon.png", "/assets/fonts/figtree.woff2",
     loads.find((p) => /^\/assets\/app-[0-9A-Z]{8}\.css$/.test(p)),
     loads.find((p) => /^\/assets\/app-[0-9A-Z]{8}\.js$/.test(p)),
   ]);
@@ -690,16 +694,31 @@ test("the app's page: one page that may load its own files and talk to its own /
   assert.deepEqual([head.status, head.type, head.policy, head.body.length], [200, "text/html; charset=utf-8", PAGE_POLICY, 0]);
 
   // what it loads: kept for a year under a name that says what is in it, and each of the kind it says it is
-  const kinds: Record<string, RegExp> = { js: /^text\/javascript\b/, css: /^text\/css\b/, svg: /^image\/svg\+xml\b/, woff2: /^font\/woff2$/ };
+  const kinds: Record<string, RegExp> = { js: /^text\/javascript\b/, css: /^text\/css\b/, svg: /^image\/svg\+xml\b/, png: /^image\/png$/, woff2: /^font\/woff2$/ };
   const css = loads.find((load) => load.endsWith(".css"))!;
   const fonts = [...text((await got(server, css)).body).matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/["']/g, ""));
   assert.deepEqual(fonts.sort(), ["/assets/fonts/figtree.woff2", "/assets/fonts/unbounded.woff2"], "the styles load the two fonts, from here");
-  for (const path of [...loads, ...fonts]) {
+  for (const path of [...assets, ...fonts]) {
     const file = await got(server, path);
     assert.deepEqual([file.status, file.kept, file.policy], [200, "public, max-age=31536000, immutable", NOTHING_POLICY], path);
     assert.match(file.type ?? "", kinds[path.split(".").pop()!]!, path);
     assert.deepEqual(file.body, new Uint8Array(readFileSync(`dist/app${path}`)), path);
   }
+  const manifest = await got(server, "/manifest.webmanifest");
+  assert.deepEqual([manifest.status, manifest.type, manifest.kept, manifest.policy], [200, "application/manifest+json", "no-store, no-transform", NOTHING_POLICY]);
+  assert.equal(text(manifest.body), readFileSync("web/app/manifest.webmanifest", "utf8"));
+  const icons = JSON.parse(text(manifest.body)).icons;
+  for (const { src, sizes } of [...icons, { src: "/assets/apple-touch-icon.png", sizes: "180x180" }]) {
+    const icon = await got(server, src);
+    assert.deepEqual([icon.status, icon.type, icon.kept, icon.policy], [200, "image/png", "public, max-age=31536000, immutable", NOTHING_POLICY]);
+    const png = Buffer.from(icon.body);
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+  }
+  const version = await got(server, "/version");
+  assert.deepEqual([version.status, version.kept, version.policy], [200, "no-store, no-transform", NOTHING_POLICY]);
+  assert.equal(text(version.body), readFileSync("dist/app/version.txt", "utf8"));
+  assert.match(text(version.body), /^[a-z0-9]{1,12}$/i);
   // the licences of the fonts and the code in it: a page of text, not kept
   const licences = await got(server, "/licences.txt");
   assert.deepEqual([licences.status, licences.kept, licences.policy], [200, "no-store, no-transform", NOTHING_POLICY]);
@@ -715,7 +734,7 @@ test("the app's page: one page that may load its own files and talk to its own /
   for (const path of ["/index.html", "/nothing", "/assets"]) assert.deepEqual(await said(await send(server, path, "{}", new Map())), [404, "no-such-thing"], `POST ${path}`);
 
   // only to be read: anything else is turned away before the files are asked
-  for (const path of ["/", css, "/licences.txt"]) {
+  for (const path of ["/", css, "/licences.txt", "/version", "/manifest.webmanifest"]) {
     for (const method of ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
       const answer = await send(server, path, method === "OPTIONS" ? null : "{}", new Map(), { method });
       assert.deepEqual([answer.status, answer.headers.get("Allow"), ((await answer.json()) as { why: string }).why], [405, "GET, HEAD", "get-only"], `${method} ${path}`);
@@ -739,7 +758,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
     for (const path of demoLoads) {
       const file = await got(owners, path);
       assert.equal(file.status, 200, path);
-      assert.equal(file.kept, "public, max-age=31536000, immutable");
+      assert.equal(file.kept, path === "/manifest.webmanifest" ? "no-store, no-transform" : "public, max-age=31536000, immutable");
       assert.deepEqual(file.body, new Uint8Array(readFileSync(`dist/app${path}`)));
     }
     const head = await got(owners, "/demo", "HEAD");
@@ -762,7 +781,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
     const demo = await got(shut, "/demo"), home = await got(shut, "/");
     assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy, text(demo.body)], [403, home.type, "no-store, no-transform", NOTHING_POLICY, text(home.body)]);
     assert.ok(!/<script|<link|<img|<style|href=|src=/i.test(text(demo.body)));
-    for (const path of [...demoLoads, "/demo/", "/demo.html"]) assert.equal((await got(shut, path)).status, 404, path);
+    for (const path of [...demoLoads, "/demo/", "/demo.html", "/version"]) assert.equal((await got(shut, path)).status, 404, path);
   } finally {
     await shut.stop();
     rmSync(shut.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
