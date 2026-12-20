@@ -1590,6 +1590,16 @@ ul {
   padding-left: var(--space-3);
 }
 .wallet-ahead[aria-hidden="true"] { visibility: hidden; }
+/* C77: what is left to spend, a quiet strip with its ⓘ; over, in danger ink */
+.wallet-left { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-2); padding-left: var(--space-3); border-radius: var(--r-field); background: color-mix(in oklab, var(--success-ink) 9%, var(--color-paper)); }
+.wallet-left.is-over { background: color-mix(in oklab, var(--danger-ink) 9%, var(--color-paper)); color: var(--danger-ink); }
+.wallet-left-words { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); min-width: 0; margin: 0; font-variant-numeric: tabular-nums; }
+.wallet-left-words small { color: var(--color-text-2); font-size: var(--text-sm); }
+.info-body { display: grid; gap: var(--space-2); }
+.info-body p { margin: 0; }
+.left-sum { display: grid; gap: var(--space-1); }
+.left-sum .is-total { padding-top: var(--space-2); border-top: 1px solid var(--color-line); font-weight: 700; }
+.left-sum dd { margin-inline-start: auto; }
 .wallet-ahead-sign {
   flex: none;
   width: var(--space-4);
