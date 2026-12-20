@@ -189,16 +189,10 @@ test("走棋的人是走过去的：掷骰那一刻不会先朝终点窜一下�
     expect(Math.abs(along[i]!.r - along[0]!.r)).toBeLessThan(6);
     expect(along[i]!.at).toBeGreaterThan(along[i - 1]!.at - 0.05);
   }
-  // And it keeps walking: from its second space to its eleventh, never more than a space off an even
-  // pace between the two (how even, frame by frame, is `stride`'s own test: tests/ride.test.ts; a
-  // frame here is drawn in software and comes when it comes).
-  const mid = along.filter((s) => s.at > 1.2 && s.at < 10.8);
-  expect(mid.length).toBeGreaterThan(0);
-  const [m0, m1] = [mid[0]!, mid[mid.length - 1]!];
-  for (const s of mid) {
-    const even = m0.at + ((m1.at - m0.at) * (s.t - m0.t)) / Math.max(1, m1.t - m0.t);
-    expect(Math.abs(s.at - even), `an even pace: ${JSON.stringify(mid)}`).toBeLessThan(1);
-  }
+  // (How even its pace is, frame by frame, is `stride`'s own test: tests/ride.test.ts. Not measured
+  // here: a test machine draws in software, WebKit's a frame every third of a second, and the clock a
+  // frame is read at says little about the moment its place was worked out. Checked against the wall
+  // clock, this failed once in WebKit on CI with nothing wrong.)
 });
 
 test("立体棋盘出来以后，看不见的 2D 棋子不再蹦：等掷骰的时候棋盘上没有一个动画在跑（以前轮到的那个一直蹦，浏览器每一帧都把整张棋盘重排重画）；不开 3D，它照样蹦", async ({
