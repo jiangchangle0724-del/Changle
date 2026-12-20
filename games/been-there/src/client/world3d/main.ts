@@ -1266,6 +1266,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if (calm > CALM && last && !drawDue(calm, now - last)) return;
     }
     const dt = last ? Math.min(0.06, (now - last) / 1000) : 0;
+    // (by the wall's clock, for what has to keep up with a ride: a ride runs by it however slow the frames)
+    const wall = last ? Math.min(0.5, (now - last) / 1000) : 0;
     last = now;
     clock += dt * 1000;
     if (!f || f.cam.tilt < 0.05 || f.w < 2 || f.h < 2) {
@@ -1370,9 +1372,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const dz = gz - tr.pos.z;
       const dist = Math.hypot(dx, dz);
       const prev = tr.pos.clone();
-      tr.rode = ride ? tr.rode + dt : 0;
+      tr.rode = ride ? tr.rode + wall : 0;
       const onto = ride ? Math.min(1, tr.rode / RIDE_ONTO) : 0;
-      const follow = onto >= 1 ? 1 : 1 - Math.exp(-dt / (ride ? Math.max(1e-4, 0.07 * (1 - onto)) : 0.06));
+      const follow = onto >= 1 ? 1 : ride ? 1 - Math.exp(-wall / Math.max(1e-4, 0.07 * (1 - onto))) : 1 - Math.exp(-dt / 0.06);
       if (dist > 400) tr.pos.set(gx, 0, gz);
       else tr.pos.set(tr.pos.x + dx * follow, 0, tr.pos.z + dz * follow);
       const moved = dt > 0 ? prev.distanceTo(tr.pos) / dt : 0;
