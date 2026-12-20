@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && tsx scripts/postbuild.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "xhs": "vite build --config xhs.vite.config.ts && node scripts/xhs-pack.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "5.3.0",

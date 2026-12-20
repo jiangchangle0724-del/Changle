@@ -1,0 +1,33 @@
+/* 哪个更划算, the 小红书 mini-tool build (src/xhs/price.tsx): the tool page, opened, on its own */
+.xhs-price {
+  min-height: 100dvh;
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
+}
+.xhs-price .tool-head {
+  align-items: center;
+}
+.xhs-price .xhs-lang {
+  margin-inline-start: auto;
+}
+.xhs-price .xhs-lead {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--haze);
+  line-height: var(--leading);
+}
+.xhs-price .xhs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+/* the comparison is the whole page here, so it stays open */
+.xhs-price .pack-toggle {
+  display: none;
+}
+.xhs-price .xhs-foot {
+  margin-top: var(--space-6);
+  text-align: center;
+  color: var(--fog);
+  font-size: var(--text-sm);
+}
