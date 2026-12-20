@@ -70,12 +70,13 @@ test("the server keeps sealed files in pieces, lists them, hands one out and del
   big.set(PDF);
   const one = await keep(db, mine.public, 10), two = await keep(db, mine.public, 20, big);
   assert.deepEqual(listDrops(db, 30).map((d) => [d.id, d.size]), [[one, PDF.length], [two, big.length]]);
-  const opened = await openDrop(mine.privateKey, mine.public, two, getDrop(db, two)!);
+  const opened = await openDrop(mine.privateKey, mine.public, two, getDrop(db, two, 30)!);
   assert.deepEqual([...opened!.file], [...big], "three pieces, put back together");
-  assert.equal(getDrop(db, "not an id"), null);
+  assert.equal(getDrop(db, "not an id", 30), null);
   assert.equal(deleteDrops(db, [one, one, "x"]), 1);
   assert.deepEqual(listDrops(db, 30).map((d) => d.id), [two]);
-  assert.equal(getDrop(db, one), null);
+  assert.equal(getDrop(db, one, 30), null);
+  assert.equal(getDrop(db, two, 20 + INBOX.keepDays * 86_400_000), null, "past its 30 days, even with the alarm late");
 });
 
 test("what is not taken: another secret, too big, a full inbox, too many in a day; and what goes after 30 days", async () => {
@@ -113,22 +114,37 @@ test("a new secret keeps what waits; a new key pair, or turning off, deletes it"
   assert.equal(listDrops(db, 50).length, 0, "nothing sealed to the old key is kept");
   assert.equal(stopInbox(db), next);
   assert.equal(inboxKey(db), null);
+  // (turned off and on again, the day's arrivals still count: the review of #1794, finding 6)
+  assert.deepEqual(startInbox(db, fresh.public, next, 45), { ok: true, old: null });
+  for (let n = 0; n < INBOX.perDay - 1; n++) await keep(db, fresh.public, 46 + n);
+  stopInbox(db);
+  startInbox(db, fresh.public, next, 70);
+  assert.equal(canTake(db, next, PDF.length, 71), "too-many");
+  stopInbox(db);
   assert.deepEqual(startInbox(db, new Uint8Array(65), next, 60), { ok: false }, "not a P-256 public key");
   assert.deepEqual(startInbox(db, fresh.public, "short", 60), { ok: false });
 });
 
-test("the registry finds whose a secret is: one per account", async () => {
+test("the registry finds whose a secret is: one per account, never another's, never one given up", async () => {
   const db = sqlite();
   registryTables(db);
-  const [one, two] = [(await inboxHash(newInboxToken()))!, (await inboxHash(newInboxToken()))!];
+  const [one, two, three] = [(await inboxHash(newInboxToken()))!, (await inboxHash(newInboxToken()))!, (await inboxHash(newInboxToken()))!];
   assert.ok(inboxSet(db, one, "uinvented1"));
+  assert.equal(inboxFind(db, one), "uinvented1");
+  assert.ok(inboxSet(db, one, "uinvented1"), "its own again: nothing changes");
+  // (someone else who learned the address, or its hash, cannot take it over: the review of #1794, finding 1)
+  assert.ok(!inboxSet(db, one, "uinvented2"));
   assert.equal(inboxFind(db, one), "uinvented1");
   assert.ok(inboxSet(db, two, "uinvented1"));
   assert.equal(inboxFind(db, one), null, "the older secret goes");
   assert.equal(inboxFind(db, two), "uinvented1");
+  assert.ok(!inboxSet(db, one, "uinvented2"), "and is nobody's again, not even another account's");
+  assert.ok(!inboxSet(db, one, "uinvented1"), "nor its own account's");
   assert.ok(!inboxSet(db, "nope", "uinvented1"));
   inboxForget(db, "uinvented1");
   assert.equal(inboxFind(db, two), null);
+  assert.ok(!inboxSet(db, two, "uinvented2"), "turned off: retired");
+  assert.ok(inboxSet(db, three, "uinvented2"));
 });
 
 test("a message: the PDFs attached, by their bytes, and who it is from", async () => {

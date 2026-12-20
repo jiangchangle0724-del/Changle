@@ -59,13 +59,15 @@ export function startInbox(db: Db, publicKey: Uint8Array, hash: string, now: num
   return { ok: true, old: was && was.hash !== hash ? was.hash : null };
 }
 
-/** Turns the inbox off: its key and everything waiting go. The hash it had, for the registry to forget. */
+/**
+ * Turns the inbox off: its key and everything waiting go. The hash it had, for the registry to forget. The day's arrivals
+ * stay counted (times only), so that turning it off and on again does not start a new day (the review of #1794, finding 6).
+ */
 export function stopInbox(db: Db): string | null {
   const was = inboxKey(db);
   db.atomically(() => {
     forgetDrops(db);
     db.sql.exec(`DELETE FROM inbox_key`);
-    db.sql.exec(`DELETE FROM inbox_came`);
   });
   return was?.hash ?? null;
 }
@@ -103,10 +105,10 @@ export function listDrops(db: Db, now: number): Drop[] {
     .map((row) => ({ id: row.id as string, at: row.at as number, size: row.size as number }));
 }
 
-/** A waiting file, sealed, as it was kept; null when there is none. */
-export function getDrop(db: Db, id: unknown): Uint8Array | null {
+/** A waiting file, sealed, as it was kept; null when there is none (or it is past its days, the alarm late). */
+export function getDrop(db: Db, id: unknown, now: number): Uint8Array | null {
   if (!isId(id)) return null;
-  inboxTables(db);
+  expireDrops(db, now);
   const row = db.sql.exec(`SELECT pieces FROM inbox WHERE id = ?`, id).toArray()[0];
   if (!row || typeof row.pieces !== "number") return null;
   const pieces = db.sql.exec(`SELECT bytes FROM inbox_pieces WHERE drop_id = ? ORDER BY n`, id).toArray().map((p) => p.bytes);

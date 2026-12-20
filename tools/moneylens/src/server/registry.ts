@@ -37,6 +37,9 @@ export function registryTables(db: Db): void {
   // (the inbox: whose a secret is, by its hash, so that a statement sent with it finds its database; that database is
   // what decides whether it is taken: inbox.ts, assessment 1.33)
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox (hash TEXT PRIMARY KEY, account TEXT NOT NULL)`);
+  // (a secret given up, by a new one, turning the inbox off or the account going, is never anyone's again: whoever knew
+  // it cannot take its address over and so receive statements still sent to it; the review of #1794, finding 1)
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_retired (hash TEXT PRIMARY KEY)`);
 }
 
 /** The stamp as it stands. Empty until the first one is set. */
@@ -72,7 +75,7 @@ export function forgetAccount(db: Db, id: unknown): void {
   if (!isAccount(id)) return;
   db.sql.exec(`DELETE FROM accounts WHERE id = ?`, id);
   db.sql.exec(`DELETE FROM missing WHERE id = ?`, id);
-  db.sql.exec(`DELETE FROM inbox WHERE account = ?`, id);
+  retire(db, id);
 }
 
 /** Up to `n` noted accounts after `after` ("" for the first), in the order of their ids: the sweep's pages. */
@@ -133,14 +136,28 @@ export function serverKey(db: Db): Uint8Array<ArrayBuffer> {
   });
 }
 
-/** The inbox secret of `account` is now the one hashed as `hash`: one for each account, so an older one goes. */
+/**
+ * The inbox secret of `account` is now the one hashed as `hash`: one for each account, so an older one goes, and is
+ * retired. False, and nothing changed, for a hash that is another account's or was ever given up: a secret is made
+ * from 160 random bits on a device, so a hash met again is one somebody copied (the review of #1794, finding 1).
+ */
 export function inboxSet(db: Db, hash: unknown, account: unknown): boolean {
   if (!isInboxHash(hash) || !isAccount(account)) return false;
-  db.atomically(() => {
-    db.sql.exec(`DELETE FROM inbox WHERE account = ? OR hash = ?`, account, hash);
+  return db.atomically(() => {
+    const holder = db.sql.exec(`SELECT account FROM inbox WHERE hash = ?`, hash).toArray()[0]?.account;
+    if (holder !== undefined) return holder === account;
+    if (db.sql.exec(`SELECT 1 AS there FROM inbox_retired WHERE hash = ?`, hash).toArray().length) return false;
+    retire(db, account);
     db.sql.exec(`INSERT INTO inbox (hash, account) VALUES (?, ?)`, hash, account);
+    return true;
   });
-  return true;
+}
+
+/** The account's secret, if it has one, is given up for good. */
+function retire(db: Db, account: string): void {
+  for (const row of db.sql.exec(`SELECT hash FROM inbox WHERE account = ?`, account).toArray())
+    if (typeof row.hash === "string") db.sql.exec(`INSERT INTO inbox_retired (hash) VALUES (?) ON CONFLICT (hash) DO NOTHING`, row.hash);
+  db.sql.exec(`DELETE FROM inbox WHERE account = ?`, account);
 }
 
 /** Whose inbox secret is hashed as `hash`, or null. */
@@ -152,5 +169,5 @@ export function inboxFind(db: Db, hash: unknown): string | null {
 
 /** The account's inbox is off, or its data gone: its secret finds nothing any more. */
 export function inboxForget(db: Db, account: unknown): void {
-  if (isAccount(account)) db.sql.exec(`DELETE FROM inbox WHERE account = ?`, account);
+  if (isAccount(account)) db.atomically(() => retire(db, account));
 }

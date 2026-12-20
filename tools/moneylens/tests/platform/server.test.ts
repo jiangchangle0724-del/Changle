@@ -1103,6 +1103,11 @@ test("the inbox on the platform: a secret lets a PDF in, sealed at once; only it
     const token = newInboxToken();
     assert.deepEqual(await said(await call("inbox/start", owner.jar, { key: "short", hash: await inboxHash(token) })), [400, "bad-request"]);
     assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })).status, 200);
+    // another person who learned the address cannot take it over to receive what is sent to it (the review of #1794, finding 1)
+    const otherVault = newId();
+    assert.equal((await beginVault(run, other.jar, otherVault)).status, 200);
+    assert.equal((await unlockAs(run, other.jar, otherVault)).status, 200);
+    assert.deepEqual(await said(await call("inbox/start", other.jar, { key: base64url(pub), hash: await inboxHash(token) })), [409, "address-taken"]);
     // (from a phone's share sheet: no cookie, no Origin; the secret is what lets a PDF in)
     const pdf = new TextEncoder().encode(`%PDF-1.4\n${MARKER}\n%%EOF\n`);
     const post = (headers: Record<string, string>, body: Uint8Array = pdf) => send(run, "/inbox", body, new Map(), { origin: null, headers: { "Content-Type": "application/pdf", ...headers } });
@@ -1118,8 +1123,8 @@ test("the inbox on the platform: a secret lets a PDF in, sealed at once; only it
     assert.equal(listed.on, true);
     assert.deepEqual(listed.drops.map((d) => d.size), [pdf.length]);
     const id = listed.drops[0]!.id;
-    assert.deepEqual(await said(await call("inbox", other.jar)), [423, "locked"]);
-    assert.deepEqual(await said(await call("inbox/get", other.jar, { id })), [423, "locked"]);
+    assert.deepEqual(((await (await call("inbox", other.jar)).json()) as { on: boolean; drops: unknown[] }).drops, []);
+    assert.deepEqual(await said(await call("inbox/get", other.jar, { id })), [404, "no-such-thing"]);
     assert.deepEqual(await said(await call("inbox", new Map())), [401, "signed-out"]);
     const got = await call("inbox/get", owner.jar, { id });
     assert.equal(got.headers.get("Content-Type"), "application/octet-stream");
@@ -1145,10 +1150,14 @@ test("the inbox on the platform: a secret lets a PDF in, sealed at once; only it
     assert.equal((await call("inbox/stop", owner.jar)).status, 200);
     assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` })), [401, "no-inbox"]);
     assert.deepEqual(((await (await call("inbox", owner.jar)).json()) as { on: boolean; drops: unknown[] }), { ok: true, on: false, drops: [], limits: { fileBytes: 4 * 1024 * 1024, waiting: 30, keepDays: 30 } });
-    // on again, then the vault erased: its secret lets nothing in any more
-    assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })).status, 200);
+    // a secret given up is nobody's again, its own account's included
+    assert.deepEqual(await said(await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })), [409, "address-taken"]);
+    // on again with a new one, then the vault erased: its secret lets nothing in any more
+    const fresh = newInboxToken();
+    assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(fresh) })).status, 200);
+    assert.equal((await post({ Authorization: `Bearer ${fresh}` })).status, 201);
     assert.equal((await call("vault/erase", owner.jar, { vault })).status, 200);
-    assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` })), [401, "no-inbox"]);
+    assert.deepEqual(await said(await post({ Authorization: `Bearer ${fresh}` })), [401, "no-inbox"]);
   } finally {
     await run.stop();
     rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

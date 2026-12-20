@@ -6,7 +6,7 @@ export const USAGE_EVENTS = ["vault-opened", "import-saved", "sort-done", "lines
 export type UsageEvent = typeof USAGE_EVENTS[number];
 export type Usage = { day: string; event: UsageEvent; source: string; n: number };
 export type Feedback = { day: string; text: string; contact: string; lang: "zh" | "en"; version: string };
-export type RegistryWork = { kind: "usage"; rows: Usage[] } | { kind: "feedback"; row: Feedback } | { kind: "owner" } | {kind:"research-delete";id:string} | {kind:"research-send";id:string;revision:number;rows:ResearchRow[]} | {kind:"research-report";query:ResearchQuery} | { kind: "inbox-set"; hash: string; account: string } | { kind: "inbox-forget"; account: string };
+export type RegistryWork = { kind: "usage"; rows: Usage[] } | { kind: "feedback"; row: Feedback } | { kind: "owner" } | {kind:"research-delete";id:string} | {kind:"research-send";id:string;revision:number;rows:ResearchRow[]} | {kind:"research-report";query:ResearchQuery} | { kind: "inbox-set"; hash: string; account: string; key: string } | { kind: "inbox-forget"; account: string };
 export const utcDay = (now: number): string => new Date(now).toISOString().slice(0, 10);
 export const sourceOf = (value: unknown): string => typeof value === "string" && /^[A-Za-z0-9-]{1,20}$/.test(value) ? value : "";
 

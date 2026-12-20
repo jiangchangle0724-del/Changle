@@ -43,8 +43,8 @@ export const HASHES: Readonly<Record<string, readonly string[]>> = {
   "terms/3/zh": ["57fcb9d7be3d23ef1eab729728d846ab663718f73640ce7bb5c8422ece13c68e", "5a71b4247931defc2580d4eaa8af7b41021b33d28e8befb3eeb76485624a7677"],
   "privacy/4/en": ["b98726793914c1c8901e8727b6dde39a67304446a858f305c28ca2ead2e51076", "d38f32f118c83a7968dfcaf4a80cb781c9baa3b28dd8189a1e06ed9832a96895"],
   "privacy/4/zh": ["188412a457f5244c019ef8d0b5e3c4ac06e1996fa0809878598742b0d216efe7", "8b28e3eb42ce1810936fe9f9f9914bfd7a8df46c183177ef553b1734366fafd7"],
-  "privacy/5/en": ["2b4e42d51ec6a82c3ea964d93869d86f0b83fd42ab4cd8ac7ea94504586ac096"],
-  "privacy/5/zh": ["efdd9a449a3dca86b91f706d30f8bdd27bb2bd2da3dcac728acc0e5a466274c2"],
+  "privacy/5/en": ["6b73fcae5be4926e2f19e2b7f71d52edb15807167d2d437b84d3bbeb22edc6ee"],
+  "privacy/5/zh": ["f9e4a7a230bdda8e310e1377d54dcdbda6067684ba174b4f501943d2ee218b84"],
 
   "terms/1/en": ["96fb2349edb79430d9cfcbed2da95eaaf86ac5f351685eb213450ff853ffeed7"],
   "terms/1/zh": ["f0937d659bc3278cd569975bd7946ff18c3496f987f24d118f15dc57584a2fa9"],

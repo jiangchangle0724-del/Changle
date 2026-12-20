@@ -33,6 +33,7 @@ import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, ty
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
 import { carrySpent, eraseVault } from "./erase";
 import { deleteDrops, forgetInbox, getDrop, inboxKey, INBOX, listDrops, startInbox, stopInbox } from "./inbox";
+import { isInboxHash, isPublicKey } from "../core/inbox-seal";
 import { fromBase64url } from "../core/ids";
 import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
@@ -324,6 +325,31 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   return answer;
 }
 
+/**
+ * Whether this database's account is let in now (set up, the gate open to it, the owner's mark as it was last told):
+ * for what comes in without a session, the inbox (the review of #1794, finding 3).
+ */
+export function admitted(db: Db, gate: Gate): boolean {
+  if (gate.mode === "closed" || !isSetUp(db)) return false;
+  const held = whose(db);
+  return held !== null && admits(gate, held.id, held.owner);
+}
+
+/**
+ * `inbox/start`, once the registry has taken the secret's hash as this account's: the public key and the hash are kept,
+ * for a session still signed in here with the vault open (it is checked again: the registry was asked meanwhile).
+ */
+export function finishInboxStart(db: Db, asked: Pick<Asked, "account" | "hash">, now: number, config: Config, key: string, hash: string): Answer {
+  const session = sessionFor(db, asked, now, config.gate);
+  if ("status" in session) return session;
+  if (!isUnlocked(db, session.id)) return no(423, "locked");
+  const bytes = fromBase64url(key);
+  const started = bytes ? startInbox(db, bytes, hash, now) : ({ ok: false } as const);
+  if (!started.ok) return no(400, "bad-request");
+  note(db, "inbox-on", session, now);
+  return { status: 200, json: { ok: true } };
+}
+
 const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/exported", "survey/save", "survey/invite", "research/join", "research/send", "inbox/start", "inbox/stop"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
@@ -542,14 +568,15 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       return { status: 200, json: { ok: true, on: inboxKey(db) !== null, drops: inboxKey(db) ? listDrops(db, now) : [], limits: { fileBytes: INBOX.fileBytes, waiting: INBOX.waiting, keepDays: INBOX.keepDays } } };
     }
     case "inbox/start": {
+      // (nothing is kept here until the registry has taken the hash as this account's: `finishInboxStart`; a hash that is
+      // another account's, or was ever given up, is refused there: the review of #1794, finding 1)
       if (!isUnlocked(db, session.id)) return no(423, "locked");
       if (vaultHeld(db) === null) return no(404, "no-vault");
+      if (config.consent && consentNeeded(db).length > 0) return no(428, "consent");
       const body = said(asked.body);
       const key = typeof body?.key === "string" ? fromBase64url(body.key) : null;
-      const started = key ? startInbox(db, key, typeof body?.hash === "string" ? body.hash : "", now) : { ok: false as const };
-      if (!started.ok) return no(400, "bad-request");
-      note(db, "inbox-on", session, now);
-      return { status: 200, json: { ok: true }, registry: { kind: "inbox-set", hash: (body as { hash: string }).hash, account: asked.account } };
+      if (!key || !isPublicKey(key) || !isInboxHash(body?.hash)) return no(400, "bad-request");
+      return { status: 200, json: { ok: true }, registry: { kind: "inbox-set", hash: body.hash, account: asked.account, key: body.key as string } };
     }
     case "inbox/stop": {
       if (!isUnlocked(db, session.id)) return no(423, "locked");
@@ -559,7 +586,7 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
     }
     case "inbox/get": {
       if (!isUnlocked(db, session.id)) return no(423, "locked");
-      const sealed = getDrop(db, said(asked.body)?.id);
+      const sealed = getDrop(db, said(asked.body)?.id, now);
       return sealed ? { status: 200, bytes: sealed } : no(404, "no-such-thing");
     }
     case "inbox/delete": {

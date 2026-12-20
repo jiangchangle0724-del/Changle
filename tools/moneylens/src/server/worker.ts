@@ -56,7 +56,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { newId } from "../core/ids";
 import { LIMITS } from "../vault/protocol";
-import { ACTIONS, accountOf, act, prepareAccountKey, sessionFor, signEveryoneOut, signIn, type Answer, type SignIn } from "./account";
+import { ACTIONS, accountOf, act, admitted, finishInboxStart, prepareAccountKey, sessionFor, signEveryoneOut, signIn, type Answer, type SignIn } from "./account";
 import { mailSent, mailToSend, mailWaiting, type Facts, type What } from "./mail";
 import { vaultHeld, type Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
@@ -112,6 +112,16 @@ async function within(limiter: Limiter, request: Request): Promise<boolean> {
   } catch (e) {
     console.error("moneylens: the limiter failed", e instanceof Error ? e.name : typeof e);
     return true;
+  }
+}
+
+/** One more under `key`, for what comes with no address to count by (mail to the inbox). Fails closed, unlike `within`. */
+async function withinKey(limiter: Limiter, key: string): Promise<boolean> {
+  try {
+    return (await limiter.limit({ key })).success !== false;
+  } catch (e) {
+    console.error("moneylens: the limiter failed", e instanceof Error ? e.name : typeof e);
+    return false;
   }
 }
 
@@ -322,6 +332,7 @@ const MAIL_SAYS: Readonly<Record<string, string>> = {
   full: "This MoneyLens inbox is full. Import or delete what is waiting first.",
   "too-many": "This MoneyLens inbox has taken enough statements for today. Please try again tomorrow.",
   "not-pdf": "MoneyLens takes PDF statements only. Attach the statement as a PDF.",
+  later: "MoneyLens is taking too many messages just now. Please try again in a few minutes.",
 };
 /** The largest message read: five statements of 4 MB, as base64, with room for the rest of the message. */
 const MAIL_MAX = 30 * 1024 * 1024;
@@ -338,9 +349,16 @@ async function mailIn(message: ForwardableEmailMessage, env: Env): Promise<strin
   if (!config || config.gate.mode === "closed") return MAIL_SAYS.closed!;
   const secret = /^money\+([a-z2-7]{32})@/.exec(message.to.toLowerCase())?.[1];
   const hash = await inboxHash(secret);
-  const account = hash ? await registryOf(env).inboxFind(hash) : null;
-  if (!hash || !account || !listed(config.gate, account)) return MAIL_SAYS["no-inbox"]!;
+  if (!hash) return MAIL_SAYS["no-inbox"]!;
   if (message.rawSize > MAIL_MAX) return MAIL_SAYS["too-big"]!;
+  // (mail has no address to count by: all of it shares one count, before the registry is asked; the review of #1794,
+  // finding 2. A limiter that is not there, or says no, turns the message away for now)
+  if (!isLimiter(env.ASKS) || !(await withinKey(env.ASKS, "inbox-mail"))) return MAIL_SAYS.later!;
+  const account = await registryOf(env).inboxFind(hash);
+  if (!account || !listed(config.gate, account)) return MAIL_SAYS["no-inbox"]!;
+  // (whether a file would come in, asked before the message is read and its PDFs taken out)
+  const room = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxRoom(hash);
+  if (room !== "ok") return MAIL_SAYS[room] ?? MAIL_SAYS["no-inbox"]!;
   const { from: said, pdfs } = await pdfsIn(await new Response(message.raw).arrayBuffer(), MAIL_FILES);
   const from = (said || message.from).slice(0, FROM_CHARS);
   if (pdfs.length === 0) return MAIL_SAYS["not-pdf"]!;
@@ -438,7 +456,9 @@ export class VaultDO extends DurableObject<Env> {
     if (!config || config.gate.mode === "closed") return "closed";
     const db = dbOf(this.ctx.storage);
     const now = Date.now();
-    const key = vaultHeld(db) === null ? null : inboxKey(db);
+    // (the account let in as for a session, and not being emptied: the review of #1794, finding 3)
+    const open = (): boolean => !this.erasingSurvey && admitted(db, config.gate) && vaultHeld(db) !== null;
+    const key = open() ? inboxKey(db) : null;
     if (!key) return "no-inbox";
     const first = canTake(db, drop.hash, drop.bytes.length, now);
     if (first) return first;
@@ -447,14 +467,24 @@ export class VaultDO extends DurableObject<Env> {
     const name = drop.name?.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, NAME_CHARS) || undefined;
     const from = drop.from?.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, FROM_CHARS) || undefined;
     const sealed = await sealDrop(key.public, id, { v: 1, via: drop.via, at: now, ...(name ? { name } : {}), ...(from ? { from } : {}) }, drop.bytes);
-    // (the inbox may have been turned off or given another key while the file was sealed)
-    const again = inboxKey(db);
+    // (the inbox may have been turned off or given another key while the file was sealed, or the account emptied)
+    const again = open() ? inboxKey(db) : null;
     if (!again || again.hash !== drop.hash || !again.public.every((x, i) => x === key.public[i])) return "no-inbox";
     const still = canTake(db, drop.hash, drop.bytes.length, now);
     if (still) return still;
     putDrop(db, id, sealed, drop.bytes.length, now);
     await this.alarmBy(nextExpiry(db));
     return "taken";
+  }
+
+  /** From the Worker, before it reads a mailed message: would a file come in now? (the review of #1794, finding 2) */
+  inboxRoom(hash: string): "ok" | "closed" | "no-inbox" | "full" | "too-many" {
+    const config = configOf(this.env);
+    if (!config || config.gate.mode === "closed") return "closed";
+    const db = dbOf(this.ctx.storage);
+    if (this.erasingSurvey || !admitted(db, config.gate) || vaultHeld(db) === null || !inboxKey(db)) return "no-inbox";
+    const why = canTake(db, hash, 1, Date.now());
+    return why === "too-big" ? "no-inbox" : why ?? "ok";
   }
 
   /** The alarm rings by `at` at the latest (an earlier one stays). */
@@ -551,9 +581,9 @@ export class VaultDO extends DurableObject<Env> {
   /** Retry undelivered erasure letters. Set the next alarm before calling the service. */
   async alarm(): Promise<void> {
     const db = dbOf(this.ctx.storage);
-    // (statements waiting longer than the inbox keeps them go, and the alarm rings again for the next: assessment 1.33)
+    // (statements waiting longer than the inbox keeps them go: assessment 1.33; the alarm for the next is set at the
+    // end, after the letters' retry, so that the earlier of the two stays: the review of #1794, finding 7)
     expireDrops(db, Date.now());
-    await this.alarmBy(nextExpiry(db));
     // The survey's totals are tried first, but they never hold back the letters (C57 review).
     let surveyLeft = false;
     try { await this.deliverSurvey(db); } catch { surveyLeft = true; }
@@ -574,6 +604,7 @@ export class VaultDO extends DurableObject<Env> {
         if(deleted === "late") await this.surveyAgain();else researchDeleted(db,link.id);
       } catch { await this.surveyAgain(); }
     }
+    await this.alarmBy(nextExpiry(db));
   }
 
   /** The survey's count left for the registry is tried again within the hour, unless an alarm comes sooner. */
@@ -668,7 +699,11 @@ export class VaultDO extends DurableObject<Env> {
               const work = answer.registry;
               if (work.kind === "usage") await registry.usage(work.rows);
               else if (work.kind === "feedback") await registry.feedback(work.row);
-              else if (work.kind === "inbox-set") await registry.inboxSet(work.hash, work.account);
+              else if (work.kind === "inbox-set") {
+                // (the registry first: only a hash it takes as this account's is kept here; the review of #1794, finding 1)
+                const took = await registry.inboxSet(work.hash, work.account);
+                answer = took ? finishInboxStart(db, { account, hash }, Date.now(), configOf(this.env) ?? told, work.key, work.hash) : { status: 409, json: { ok: false, why: "address-taken" } };
+              }
               else if (work.kind === "inbox-forget") await registry.inboxForget(work.account);
               else if(work.kind === "research-delete") {
                 await this.surveyAgain();
