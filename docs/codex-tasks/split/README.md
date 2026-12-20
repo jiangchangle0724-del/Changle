@@ -30,6 +30,8 @@ Always:
 | [U1](U1-glance.md) | Every row and every ledger says what it means for you: your part, kind tiles, the hero in colour and counting | `LedgerPage.tsx`, `Ledgers.tsx`, `lines.ts` or `glance.ts`, `categories.ts`, `site/tests/split-glance.test.ts` (new) |
 | [U2](U2-smart-add.md) | 记一笔 guesses names and who pays next, shows each part as you type, and speaks up when something looks off | `AddExpense.tsx`, `smart.ts` (new), `site/tests/split-smart.test.ts` (new) |
 | [U3](U3-poster.md) | 结清图 as a poster with the seal and a QR code; shares counted; links carry `?from=` | `paint.ts`, `picture.ts`, `invite.ts`, the sheets that share |
+| [U4](U4-motion.md) | The settle picture draws itself; what changes while you look says so; nothing waits | `SettleView.tsx`, `Ledgers.tsx`, `LedgerPage.tsx`, `parts.tsx`, `split.css` |
+| [U6](U6-sentences.md) | 一句话记账 reads how people really say it: a corpus first, then the parser | `site/tests/split/sentences.ts` (new), `sentence.ts`, `SENTENCE_SAYS` |
 
 The U cards are the upgrade round of 2026-12-19 (Steve: beat every app like it, and be smarter), done with Codex's newest model. The T cards are the touch round of 2026-12-12. They stand on `site/src/split/gesture.ts` (the
 arithmetic of a drag: speed, rubber band, where a thrown thing rests, the spring home) and
