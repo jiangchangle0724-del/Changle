@@ -1,6 +1,6 @@
 /*
  * Runs after `vite build` (npm run build). Writes pages for each game (dist/g/<slug>.html),
- * the tools tab and individual tools, 两清 and 跨年夜: the same app as dist/index.html, with each page's own title,
+ * collections, the tools tab and individual tools, 两清 and 跨年夜: the same app as dist/index.html, with each page's own title,
  * description, canonical address and share-card tags, so search engines and chat apps that don't
  * run JavaScript see the right page. Cloudflare Pages serves dist/g/truth-or-dare.html at
  * /g/truth-or-dare; every other address falls back to index.html. (Never add a dist/404.html:
@@ -12,8 +12,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { COLLECTIONS } from "../src/games/collections";
 import { GAMES } from "../src/games/registry";
-import { gameTitle } from "../src/router";
+import { gameTitle, pathOf } from "../src/router";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 
 const SITE = "https://changle.ca";
@@ -99,9 +100,14 @@ write(
     image: picture("nye") ?? picture("default"),
   }),
 );
-console.log(`postbuild: ${n} game pages, the tools page, ${toolIds.length} tool pages, 两清, 心里有数 and 跨年夜 in dist/`);
+const collectionPaths = COLLECTIONS.map(({ id, seo }) => {
+  const path = pathOf({ kind: "collection", id });
+  write(`games/${id}.html`, page({ ...seo, path, image: picture("default") }));
+  return path;
+});
+console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 两清, 心里有数 and 跨年夜 in dist/`);
 
-const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/split"];
+const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
 // Include content revisions as well as names: changing only the HTML must also update the worker.
