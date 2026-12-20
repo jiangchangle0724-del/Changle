@@ -819,7 +819,7 @@ export function ExpenseList({
                   <div className="split-row is-still">
                     <span className="split-kind-mark is-neutral" aria-hidden="true"><ArrowRightLeft /></span>
                     <span className="split-row-text">
-                      <strong>{say(lang, "rowTransfer", { from: nameFor(ledger, e.from, me, lang), to: nameFor(ledger, e.to, me, lang) })}</strong>
+                      <strong>{say(lang, "rowTransfer", { from: nameFor(ledger, e.from, me, lang), to: e.to === me ? say(lang, "youInList") : nameFor(ledger, e.to, me, lang) })}</strong>
                       <span>{say(lang, "paid")}</span>
                     </span>
                     {value(e)}
