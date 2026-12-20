@@ -53,9 +53,14 @@ await writeFile("dist/client/_headers", "/tuan/assets/*\n  Cache-Control: public
 const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", "src/client/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
 /** `preload`: the scripts the page's own script imports, fetched alongside it rather than after it. */
-async function page(js, cssName, preload = [], file = "index.html") {
+async function page(js, cssName, preload = [], file = "index.html", asyncModule) {
   const html = await readFile("src/client/index.html", "utf8");
-  const links = preload.map((name) => `    <link rel="modulepreload" href="/tuan/assets/${name}" />\n`).join("");
+  // WebKit can reuse a modulepreload result across reloads, even a failure.
+  // Start the home in parallel as a module instead. The bootstrap's import()
+  // shares it in this document and can still show the retry UI if it fails.
+  const links = preload.map((name) => name === asyncModule
+    ? `    <script type="module" async src="/tuan/assets/${name}"></script>\n`
+    : `    <link rel="modulepreload" href="/tuan/assets/${name}" />\n`).join("");
   await writeFile(`${out}/${file}`, html.replace("__JS__", js).replace("__CSS__", cssName).replace("__PRELOAD__", links));
 }
 
@@ -118,7 +123,8 @@ if (watch) {
   // Preload the home and its static imports alongside the small merchant bootstrap.
   // Keep the dynamic boundary so a missing chunk can still show a retry action.
   const boot = entry("src/client/my.tsx");
-  const home = closure(outputs, entry("src/client/ui/My.tsx"), closure(outputs, boot));
+  const homeEntry = entry("src/client/ui/My.tsx");
+  const home = closure(outputs, homeEntry, closure(outputs, boot));
   closure(outputs, entry("src/client/i18n-my.ts", merchantFiles), home);
   const eager = [...home].flatMap(file => Object.keys(outputs[file].inputs)).filter(input => SIDE.includes(input));
   if (eager.length) throw new Error(`side pages in the merchant startup: ${eager.join(", ")}`);
@@ -137,7 +143,7 @@ if (watch) {
   await writeFile(`${out}/assets/${cssName}`, code);
   await page(name(entry("src/client/main.tsx")), cssName, [...buyer].filter((file) => file !== entry("src/client/main.tsx")).map(name));
 
-  await page(name(boot), cssName, [...home].map(name), "merchant.html");
+  await page(name(boot), cssName, [...home].map(name), "merchant.html", name(homeEntry));
 
   // the service worker, with what it keeps first: the page, a buyer's scripts, the styles and the
   // fonts; its version from all of that, so each new build is a new worker (and drops the old files)

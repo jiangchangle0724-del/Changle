@@ -305,7 +305,8 @@ test.describe("T66 #14 merchant startup", () => {
     await page.goto(url);
     await expect(page.locator(".item").first()).toBeVisible();
     const buyer = new Set(scripts);
-    const links = () => page.locator('link[rel="modulepreload"]').evaluateAll(nodes => nodes.map(node => node.getAttribute("href")!));
+    const links = () => page.locator('head link[rel="modulepreload"], head script[type="module"][async][src]')
+      .evaluateAll(nodes => nodes.map(node => node.getAttribute("href") ?? node.getAttribute("src")!));
     expect(await links()).not.toContainEqual(expect.stringMatching(/\/my-/));
     scripts.clear();
     await page.goto("/tuan/my");
@@ -425,5 +426,25 @@ test.describe("T66 #14 merchant home without the orders module", () => {
     expect(await saved()).toContain("PEAR23");
     await page.getByRole("button", { name: second.name }).click();
     expect(await saved()).toBeNull();
+  });
+});
+
+test.describe("T66 #14 merchant entry failure", () => {
+  test("a blocked first merchant script shows the network error and retries the same address", async ({ browser, request }) => {
+    const shop = await shopOnly(request);
+    const page = await phone(browser, { session: SESSION.leader });
+    const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js$/;
+    let blocked = 0;
+    await page.route(script, route => {
+      blocked++;
+      return route.abort();
+    });
+    await page.goto("/tuan/my");
+    await expect(page.locator(".empty p")).toHaveText("连不上，看看网络再试一次");
+    expect(blocked).toBeGreaterThan(0);
+    await page.unroute(script);
+    await page.getByRole("button", { name: "再试一次" }).click();
+    await expect(page.locator(".panel-title").filter({ hasText: shop.name })).toBeVisible();
+    await expect(page).toHaveURL("/tuan/my");
   });
 });
