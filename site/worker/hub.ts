@@ -18,6 +18,7 @@ import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession,
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
+import { eventReport, eventSchema, recordEvent } from "./events";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
@@ -238,6 +239,7 @@ export class Hub extends DurableObject<HubEnv> {
     q(`CREATE INDEX IF NOT EXISTS scenes_user ON scenes (user_id, id)`);
     // 一本正经: how each card plays, and the cards players flag (worker/straightface.ts)
     sfSchema(q);
+    eventSchema(this.sql);
     // members and the free uses of the counted tools (worker/membership.ts, docs/membership.md)
     memberSchema(q);
     // what was paid with Stripe, and what setting it up made there (worker/stripe.ts)
@@ -311,6 +313,7 @@ export class Hub extends DurableObject<HubEnv> {
   private async route(c: Call): Promise<Reply> {
     const { method: m, path } = c;
     const b = (c.body ?? {}) as Record<string, unknown>;
+    if (path === "/ev" && m === "POST") return recordEvent(this.sql, c.ip, b);
     const me = c.token ? await this.session(c.token) : null;
     const master = !!me && this.isMaster(me);
     // signing in, the pictures of people's faces, and cancelling a waiting email change or deletion
@@ -1892,6 +1895,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   private async admin(me: U, c: Call, path: string, b: Record<string, unknown>): Promise<Reply> {
     const m = c.method;
     const now = Date.now();
+    if (path === "/admin/events" && m === "GET") return ok(eventReport(this.sql, b.days, now));
 
     // ---- members: everyone with a membership, and the owner giving or ending one (docs/membership.md) ----
     if (path === "/admin/members" && m === "GET") return ok({ members: listMembers(this.sql, now), lifeLeft: lifeLeft(this.sql) });

@@ -722,6 +722,7 @@ test("by the case: buyers see what the case still wants, their cart counted; the
   // the merchant: one item short of a full case, and how short, on the list of what to get ready
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/t/${id}`);
+  await merchant.getByRole("button", { name: "更多工具" }).click();
   await merchant.getByRole("button", { name: "1 样没凑满整箱，看备货单" }).click();
   await expect(merchant.locator(".case-line")).toHaveText("第 1 箱还差 4 lb");
 });
@@ -930,7 +931,7 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await choose(page, "温哥华西区");
   await typeWho(page, "小林", "604 555 0188");
   const picker = page.locator('section[aria-labelledby="slot-title"]');
-  await expect(picker.getByRole("heading")).toHaveText("取货时间");
+  await expect(picker.getByRole("heading")).toHaveText("选取货时间");
   await expect(picker.locator(".slot-day").first()).toHaveAttribute("aria-pressed", "true");
   // none picked: said, and the order doesn't go
   await send(page);
@@ -1395,7 +1396,7 @@ test("grams priced per 100 g settle at the actual weight", async ({ browser, req
 
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/t/${id}`);
-  await merchant.getByRole("button", { name: "称重", exact: true }).click();
+  await merchant.getByRole("button", { name: "先称重", exact: true }).click();
   const scale = merchant.getByRole("dialog");
   await expect(scale).toContainText("填秤上的重量（g）");
   await scale.getByPlaceholder("g", { exact: true }).fill("263");
@@ -1517,7 +1518,7 @@ test.describe("T40 · order again", () => {
           await gate;
           await route.continue();
         }, { times: 1 });
-        await sheet.getByRole("button", { name: "加入购物车" }).click();
+        await sheet.getByRole("button", { name: "合并" }).click();
         await pending;
         await sheet.getByRole("button", { name: "关闭" }).click();
         const response = page.waitForResponse(endpoint);
@@ -1530,11 +1531,11 @@ test.describe("T40 · order again", () => {
         await expect(sheet).toBeVisible();
         items[2].price = 800;
         await save();
-        await sheet.getByRole("button", { name: "加入购物车" }).click();
+        await sheet.getByRole("button", { name: "合并" }).click();
         await expect(sheet).toContainText("$8.00");
         expect(await cart()).toEqual(before);
       }
-      await sheet.getByRole("button", { name: replace ? "Replace cart" : "加入购物车" }).click();
+      await sheet.getByRole("button", { name: replace ? "Replace cart" : "合并" }).click();
       const undo = page.getByRole("button", { name: replace ? "Undo" : "撤销" });
       await expect(undo).toBeVisible();
       expect(await cart()).toEqual({ ...(replace ? {} : before), [jam.id]: 1000, [honey.id]: 1000 });
@@ -1729,6 +1730,7 @@ test.describe("T36 · confirm a changed quote", () => {
     await merchant.goto(`/tuan/my/t/${id}`);
     await expect(merchant.locator(`#order-${code}`)).toContainText("下单后发具体门牌");
     await expect(merchant.locator(`#order-${next.order.code}`)).toContainText("36 Example Lane");
+    await merchant.getByRole("button", { name: "更多工具" }).click();
     await merchant.getByRole("button", { name: "分拣单" }).click();
     await expect(merchant.locator(".panel", { hasText: "温哥华西区" })).toContainText("Test Pine");
     await expect(merchant.locator(".panel", { hasText: "Test East" })).toContainText("Test Cedar");

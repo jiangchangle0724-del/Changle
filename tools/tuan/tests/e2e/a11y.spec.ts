@@ -159,6 +159,7 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   // (订单有问题: that buyer says something was missing)
   expect((await request.post(`/tuan/api/orders/${reviewed.order.code}/issue`, { headers: { "x-tail": "0102" }, data: { kind: "missing", words: "少了一袋" } })).ok()).toBe(true);
   await page.goto(`/tuan/my/t/${at.id}`);
+  await page.getByRole("button", { name: "更多工具" }).click();
   await expect(page.locator(".stats")).toBeVisible();
   await expect(page.locator(".issue")).toHaveCount(1);
   await scan("a group buy's orders");
@@ -168,6 +169,7 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.keyboard.press("Escape");
   await expect(page.locator(".sheet")).toHaveCount(0);
   // 订单动态: an order's timeline
+  await page.locator(".order", { has: page.locator(".issue") }).getByRole("button", { name: "更多", exact: true }).click();
   await page.locator(".order", { has: page.locator(".issue") }).getByRole("button", { name: "订单动态" }).click();
   await expect(page.locator(".sheet .timeline-step").first()).toBeVisible();
   await scan("an order's timeline");

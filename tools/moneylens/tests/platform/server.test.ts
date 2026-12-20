@@ -675,8 +675,15 @@ test("the app's page: one page that may load its own files and talk to its own /
   // nothing written into the page to run or to style, and nothing from anywhere else
   assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>|<style|\son[a-z]+=|style=|javascript:/i.test(html), "the page carries script or style of its own");
   const loads = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!);
-  assert.equal(loads.length, 3);
-  for (const load of loads) assert.match(load, /^\/assets\/(icon\.svg|app-[0-9A-Z]{8}\.(js|css))$/, load);
+  assert.equal(new Set(loads).size, loads.length);
+  assert.deepEqual(loads.filter((path) => !path.includes("/chunk-")), [
+    "/assets/icon.svg", "/assets/fonts/figtree.woff2",
+    loads.find((p) => /^\/assets\/app-[0-9A-Z]{8}\.css$/.test(p)),
+    loads.find((p) => /^\/assets\/app-[0-9A-Z]{8}\.js$/.test(p)),
+  ]);
+  const shared = loads.filter((path) => path.includes("/chunk-"));
+  assert.ok(shared.length > 0);
+  for (const path of shared) assert.match(path, /^\/assets\/chunk-[0-9A-Z]{8}\.js$/);
   // the same page whoever asks, and with whatever before or after the address
   assert.equal(text((await got(server, "/?x=1")).body), html);
   const head = await got(server, "/", "HEAD");

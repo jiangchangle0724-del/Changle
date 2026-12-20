@@ -3,7 +3,7 @@
 // width (styles.css: `.nav`). Each place is the home or a screen laid over it (App.tsx, `LAID`; the demo's own list).
 import type { ComponentChildren } from "preact";
 import { t, type Key } from "../i18n";
-import { Shell, useLang } from "./common";
+import { useLang } from "./common";
 
 export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "rules" | "overview" | "report" | "privacy" | "devices" | "more";
 
@@ -48,7 +48,7 @@ const ABOUT: Partial<Record<Place, Key>> = {
   devices: "moreDevices",
 };
 /** On a phone, these are in the bar; the rest are behind "more", which a computer's rail does without. */
-const TABS = new Set<Place>(["home", "ledger", "import", "budgets", "more"]);
+export const TABS = new Set<Place>(["home", "ledger", "import", "budgets", "more"]);
 /** Every place an open vault has, in the rail's order. */
 export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "rules", "overview", "report", "privacy", "devices"];
 
@@ -57,7 +57,7 @@ export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", 
  * what it is for under its name and a sign that it leads on. That line is the button's description, kept out of its
  * name (hidden from the name's reading, pointed to as the description): its name stays the place's name alone.
  */
-function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place; go: (place: Place) => void; about?: boolean }) {
+export function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place; go: (place: Place) => void; about?: boolean }) {
   // (on a phone's bar, "more" stands for the places it opens: while one of them is open, it is the current one there)
   const current = at === place ? "page" : place === "more" && !TABS.has(at) ? "true" : undefined;
   const said = about ? ABOUT[place] : undefined;
@@ -107,38 +107,5 @@ export function Nav({ at, go, places = PLACES, signOut, feedback, owner, survey 
         </div>
       )}
     </nav>
-  );
-}
-
-/** A phone's "more": the places that are not in its bar, then locking, signing out and erasing. */
-export function More({ back, go, places = PLACES, signOut, erase, feedback, owner, survey }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; erase?: () => void; feedback?: () => void; owner?: () => void; survey?: () => void }) {
-  useLang();
-  return (
-    <Shell back={back} heading="navMore">
-      <ul class="more-list">
-        {places
-          .filter((place) => !TABS.has(place))
-          .map((place) => (
-            <li key={place}>
-              <PlaceButton place={place} at="more" go={go} about />
-            </li>
-          ))}
-      </ul>
-      {(feedback || owner) && <div class="more-ways">
-        {survey && <button type="button" class="btn btn-quiet" onClick={survey}>{t("surveyLink")}</button>}
-        {feedback && <button type="button" class="btn btn-quiet" onClick={feedback}>{t("feedbackTitle")}</button>}
-        {owner && <button type="button" class="btn btn-quiet" onClick={owner}>{t("ownerTitle")}</button>}
-      </div>}
-      {signOut && (
-        <div class="more-ways">
-          {signOut?.()}
-        </div>
-      )}
-      {erase && (
-        <button type="button" class="link-btn" onClick={erase}>
-          {t("eraseLink")}
-        </button>
-      )}
-    </Shell>
   );
 }

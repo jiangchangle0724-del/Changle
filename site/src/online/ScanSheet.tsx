@@ -2,6 +2,7 @@ import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sfx";
+import { setJoinVia } from "../lib/track";
 import { navigate } from "../router";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
@@ -99,7 +100,7 @@ export function ScanSheet({ open, onClose, onTypeCode, lang }: { open: boolean; 
             if (what) {
               stop();
               haptic(20);
-              if (what.kind === "table") navigate(`/t/${what.code}`);
+              if (what.kind === "table") { setJoinVia("scan"); navigate(`/t/${what.code}`); }
               else window.location.assign(what.href);
               return;
             }

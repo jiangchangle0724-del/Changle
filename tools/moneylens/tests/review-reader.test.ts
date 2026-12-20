@@ -258,7 +258,7 @@ test("an alarm lost while the gate is shut (the platform's failing to set it) le
 // ---------------------------------------------------------------------------------------------
 
 /** The files a module reads, by value: `import type` and `import { type A }` do not count, `export … from` does. */
-function importsOf(path: string): string[] {
+function importsOf(path: string, followLazy = false): string[] {
   const text = src(path).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
   const found: string[] = [];
   for (const m of text.matchAll(/(?:^|\n)\s*(import|export)\s+(type\s+)?([^;]*?)\s*from\s+["']([^"']+)["']/g)) {
@@ -268,16 +268,17 @@ function importsOf(path: string): string[] {
     found.push(m[4]!);
   }
   for (const m of text.matchAll(/(?:^|\n)\s*import\s+["']([^"']+)["']/g)) found.push(m[1]!);
+  if (followLazy) for (const m of text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) found.push(m[1]!);
   return found;
 }
-function closure(entry: string): Set<string> {
+function closure(entry: string, followLazy = false): Set<string> {
   const seen = new Set<string>();
   const todo = [entry];
   while (todo.length) {
     const path = todo.pop()!;
     if (seen.has(path)) continue;
     seen.add(path);
-    for (const spec of importsOf(path)) {
+    for (const spec of importsOf(path, followLazy)) {
       if (!spec.startsWith(".")) continue;
       const base = path.split("/").slice(0, -1);
       for (const part of spec.split("/")) part === ".." ? base.pop() : part !== "." && base.push(part);
@@ -291,7 +292,9 @@ function closure(entry: string): Set<string> {
 const READERS = ["src/core/anycsv.ts", "src/core/ofx.ts", "src/core/pdfstatement.ts", "src/app/importing.ts", "src/app/readerjob.ts", "src/web/readerload.ts"];
 
 test("the app's script reaches none of the readers by value, and the readers' worker reaches nothing of the page (the imports, followed file by file)", () => {
-  const app = closure("web/app/main.tsx");
+  const first = closure("web/app/main.tsx");
+  for (const file of ["web/app/ui/Import.tsx", "src/web/readerload.ts", "src/web/pdfload.ts"]) assert.ok(!first.has(file), file + " should load after startup");
+  const app = closure("web/app/main.tsx", true);
   for (const reader of READERS.filter((p) => p !== "src/web/readerload.ts")) assert.ok(!app.has(reader), `${reader} is in the app's script`);
   assert.ok(app.has("src/web/readerload.ts"), "the loader is where the screen reaches it");
   const worker = closure("web/app/reader.ts");

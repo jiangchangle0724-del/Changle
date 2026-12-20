@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { TopBar } from "../components/TopBar";
 import { api, ApiError } from "../lib/api";
+import { track } from "../lib/track";
 import { go as goTo } from "../router";
 import { AI_LIVE, FREE_AI_A_DAY, LIFE_SLOTS, PRICES, type Standing } from "../shared/member";
 import { useStore } from "../store";
@@ -89,6 +90,7 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
         if (stopped) return;
         took(r);
         if (r.standing.member) {
+          if (r.paid && r.standing.member.tier !== "gift") track("pay", r.standing.member.tier);
           settle("paid");
           void refresh();
           return;

@@ -23,15 +23,12 @@ import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { Head, moneyText, Note, StepBar, Title, useLang } from "./common";
+import { Head, kindText, moneyText, Note, StepBar, Title, useLang } from "./common";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
-const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: "kindSavings", credit: "kindCredit" };
 const CURRENCIES = ["CAD", "USD"] as const;
-/** The kind of an account, in words. */
-export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 
 /** The account a file goes into: one the vault holds, or a new one to make. */
 type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id"> }) & { because?: Whose["because"] };
@@ -492,7 +489,7 @@ function Shell({ back, at, children }: { back: () => void; at?: 0 | 1 | 2; child
 }
 
 const statementName = (statement: ParsedStatement): string =>
-  [statement.account.kind ? t(KIND_KEY[statement.account.kind]) : t("kindUnknown"), statement.account.currency, statement.account.last4 ? `····${statement.account.last4}` : ""].filter(Boolean).join(" · ");
+  [statement.account.kind ? kindText(statement.account.kind) : t("kindUnknown"), statement.account.currency, statement.account.last4 ? `····${statement.account.last4}` : ""].filter(Boolean).join(" · ");
 
 function AccountStep({ held, target, next, cancel }: { held: Account[]; target: Target; next: (target: Target) => void; cancel: () => void }) {
   const [picked, setPicked] = useState<string>("held" in target ? target.held.id : "new");
@@ -500,7 +497,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
   const [currency, setCurrency] = useState<string>(currencyOf(target));
   const [name, setName] = useState(nameOf(target));
   const fresh = picked === "new";
-  const named = name.trim() || t(KIND_KEY[kind]);
+  const named = name.trim() || kindText(kind);
   return (
     <form
       class="panel import-account-editor"
@@ -516,7 +513,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
           <label class="check" key={a.id}>
             <input type="radio" name="account" checked={picked === a.id} onChange={() => setPicked(a.id)} />
             <span>
-              {a.name} · {t(KIND_KEY[a.kind])} · {a.currency}
+              {a.name} · {kindText(a.kind)} · {a.currency}
             </span>
           </label>
         ))}
@@ -532,7 +529,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
             {KINDS.map((k) => (
               <label class="check" key={k}>
                 <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />
-                <span>{t(KIND_KEY[k])}</span>
+                <span>{kindText(k)}</span>
               </label>
             ))}
           </fieldset>
@@ -549,7 +546,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
             <label class="field-label" for="account-name">
               {t("importName")}
             </label>
-            <input id="account-name" value={name} maxLength={60} placeholder={t(KIND_KEY[kind])} onInput={(e) => setName(e.currentTarget.value)} autoComplete="off" />
+            <input id="account-name" value={name} maxLength={60} placeholder={kindText(kind)} onInput={(e) => setName(e.currentTarget.value)} autoComplete="off" />
             <p class="hint">{t("importNameHint")}</p>
           </div>
         </>

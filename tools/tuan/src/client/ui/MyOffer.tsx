@@ -23,7 +23,7 @@ import { amountChanged, dueOf, grossOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
-import { answerIssue, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
+import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
 import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
@@ -33,7 +33,7 @@ import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
-import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
+import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
 import { offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { dingOn } from "../api";
@@ -99,11 +99,21 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [answering, setAnswering] = useState<string | null>(null);
   const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
   // 订单批量操作: picking orders to move together, and those picked
+  const [tools, setTools] = useState(false);
+  const [preview, setPreview] = useState<{ rows: CheckedPayment[]; done: number; review: number; sent: boolean } | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [continued, setContinued] = useState<ReadonlyMap<string, CheckedPayment> | null>(null);
   const [retry, setRetry] = useState<BulkMove | null>(null);
   // Freeze each checked order through background refreshes and retries.
   const [chosen, setChosen] = useState<ReadonlyMap<string, CheckedPayment>>(() => new Map());
+  // A change of scope invalidates both the shortcut and individual selections.
+  useEffect(() => {
+    setPreview(null);
+    setRetry(null);
+    setContinued(null);
+    setChosen(new Map());
+    setChoosing(false);
+  }, [tab, filter, place, find, response?.rights.includes("handle")]);
   const [conflicts, setConflicts] = useState(new Map<string, string>());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
@@ -171,7 +181,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  if (!page) {
+  if (!page || !response) {
     return (
       <div class="page">
         <TopBar />
@@ -234,22 +244,41 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     setBusy(null);
   }
 
+  // Re-read each batch just before sending. Never replace a previewed revision
+  // with a newer one, including when a response was lost and the user retries.
+  async function stillNew(rows: CheckedPayment[]) {
+    const latest = await getMyOffer(offerId);
+    const current = new Map(latest.orders.map(order => [order.code, order]));
+    return rows.filter(row => {
+      const order = current.get(row.code);
+      return order?.status === "new" && order.rev === row.expectedRev && dueOf(order) === row.expectedDue;
+    });
+  }
+
   /** 订单批量操作: the orders picked confirmed, marked paid or handed over, together; then the page read again. */
   async function moveChosen(move: BulkMove) {
+    if (busy || !handle || (preview && move !== "confirm")) return;
     setBusy("bulk");
-    const codes = [...chosen.keys()];
+    const selection = preview ? new Map(preview.rows.map(row => [row.code, row])) : chosen;
+    const codes = [...selection.keys()];
     const next = new Map(chosen);
     const warnings = new Map(conflicts);
     const failed: string[] = [];
-    const limit = 200; // BULK_MAX in the Worker
+    const limit = BULK_LIMIT;
     let done = 0;
     let passed = 0;
     for (let at = 0; at < codes.length; at += limit) {
-      const batch = codes.slice(at, at + limit);
+      let batch = codes.slice(at, at + limit);
       try {
-        const rows = move === "picked" ? undefined : batch.map(code => chosen.get(code)!);
+        let rows = move === "picked" ? undefined : batch.map(code => selection.get(code)!);
+        if (move === "confirm" && rows) {
+          rows = await stillNew(rows);
+          passed += batch.length - rows.length;
+          batch = rows.map(row => row.code);
+          if (!batch.length) continue;
+        }
         const got: BulkMoved & { confirmed?: CheckedPayment[] } = await moveOrders(offerId, move, batch, rows);
-        if (move === "confirm") {
+        if (!preview && move === "confirm") {
           // Keep the original check on a changed amount so payment still requires review.
           for (const row of got.confirmed ?? []) {
             if (chosen.get(row.code)?.expectedDue === row.expectedDue) next.set(row.code, row);
@@ -268,6 +297,17 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         // The response may have been lost after a write. The Worker skips completed moves.
         failed.push(...batch);
       }
+    }
+    if (preview) {
+      setPreview(current => current && {
+        rows: failed.map(code => selection.get(code)!),
+        done: current.done + done,
+        review: current.review + passed,
+        sent: true,
+      });
+      await load();
+      setBusy(null);
+      return;
     }
     const summary = t(move === "confirm" ? "bulkDoneConfirm" : move === "paid" ? "bulkDonePaid" : "bulkDonePicked", { n: done });
     const counts = codes.length > limit || failed.length || retry
@@ -332,6 +372,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const goods = can(page.rights, "goods");
   const numbers = can(page.rights, "numbers");
   const bulk = handle && choosing;
+  const working = page.orders.length > 0 && tab === "orders";
+  const showTools = !working || tools;
+  const reviewing = handle && preview !== null;
   const link = `${location.origin}${BASE}/t/${offer.id}`;
   const standing = page.orders.filter((order) => order.status !== "cancelled");
   const count: Record<Filter, number> = {
@@ -347,9 +390,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const brought = new Map<string, number>();
   for (const order of standing) if (order.invitedBy) brought.set(order.invitedBy, (brought.get(order.invitedBy) ?? 0) + 1);
   /** An order's card, with what the merchant does to it: in the list, and at the pickup point. */
-  const cardOf = (order: Order) => (
+  const pay = (order: Order) => void act(order, { do: "paid", on: order.paidAt === null, expectedRev: order.rev, expectedDue: dueOf(order) });
+  const hand = (order: Order) => void act(order, { do: "picked", on: order.pickedAt === null });
+  const cardOf = (order: Order, detail = false) => (
     <OrderCard
       key={order.code}
+      detail={detail}
       order={order}
       warning={conflicts.get(order.code)}
       place={placeName(order)}
@@ -362,20 +408,20 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onSteps={() => setTimeline(order.code)}
       brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.pickedAt !== null && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
-      handle={handle}
+      handle={handle && (detail || (!bulk && !reviewing))}
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
       onConfirm={() => void act(order, { do: "confirm" })}
-      onPaid={() => void act(order, { do: "paid", on: order.paidAt === null, expectedRev: order.rev, expectedDue: dueOf(order) })}
+      onPaid={() => pay(order)}
       onReceived={() => void act(order, { do: "received" })}
-      onPicked={() => void act(order, { do: "picked", on: order.pickedAt === null })}
+      onPicked={() => hand(order)}
       onWeigh={() => setWeighing(order.code)}
-      onCancel={cancel ? () => setCancelling(order.code) : undefined}
+      onCancel={cancel && (detail || (!bulk && !reviewing)) ? () => setCancelling(order.code) : undefined}
       came={came.has(order.code)}
       here={waitingHere(order, now) ? { at: order.hereAt ?? now, note: order.hereNote ?? "" } : null}
       now={now}
       pick={
-        bulk && order.status !== "cancelled"
+        !detail && bulk && order.status !== "cancelled"
           ? {
               on: chosen.has(order.code),
               locked: retry !== null,
@@ -404,6 +450,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     (!place || placeKey(order) === place);
   // (我到了: buyers waiting at the pickup point first, who came first at the top)
   const listed = hereFirst(page.orders.filter(passes), now);
+  const pending = listed.filter(order => order.status === "new");
+  const selected = standing.filter(order => chosen.has(order.code));
+  const scope = [place ? summary.places.find(one => one.how + ":" + one.id === place)?.name : t("allStops"), query].filter(Boolean).join(" · ");
   // 预约时间: orders that booked a time, the list by time, and the next time still to come with orders to hand over
   const timed = page.orders.some((order) => order.slotAt != null);
   const grouped = timed && (byTime ?? true);
@@ -429,6 +478,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const timelineOrder = page.orders.find((order) => order.code === timeline) ?? null;
   const answeringOrder = page.orders.find((order) => order.code === answering) ?? null;
   const answeringIssue = answering ? (page.issues[answering] ?? null) : null;
+  // Only current stops belong in public messages, never historical order snapshots.
+  const publicPage = { ...page, points: response.points };
   const shared = state !== "draft" && page.shop.status !== "pending";
   // a shop's own goods (to order any day): paused rather than closed, and nothing arrives all at once;
   // their sheets count the orders still to hand over, not every one there has ever been
@@ -437,7 +488,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   return (
-    <div class={bulk && chosen.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={(reviewing || (bulk && chosen.size)) ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
         <a class="bar-back" href={`${BASE}/my`}>
           <IconBack />
@@ -448,9 +499,28 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </button>
       </header>
 
-      <section class="hero hero-offer">
+      <section class="hero hero-offer" data-working={working || undefined}>
         <p class="shop-name">{page.shop.name}</p>
         <h1>{store ? t("shopGoods") : offer.title}</h1>
+        {working && (
+          <div class="order-shortcuts">
+            {handle && !bulk && !reviewing && pending.length > 0 && (
+              <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null}
+                onClick={() => setPreview({ rows: pending.map(paymentCheck), done: 0, review: 0, sent: false })}>
+                {t("confirmPending", { n: pending.length })}
+              </button>
+            )}
+            {handle && standing.length > 0 && (
+              <button type="button" class="btn btn-quiet btn-sm" onClick={() => setPicking("")}>
+                {t("pickButton")}
+              </button>
+            )}
+            <button type="button" class="btn btn-quiet btn-sm" aria-expanded={tools} onClick={() => setTools(!tools)}>
+              {t("moreTools")}
+            </button>
+          </div>
+        )}
+        {showTools && <>
         {handle && page.rights.length === 1 && <p class="hint">{t("helperHome")}</p>}
         <p class={`state ${state === "open" ? "state-open" : "state-shut"}`}>
           <IconClock />
@@ -481,7 +551,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             owner: there's no link to give), then running it */}
         <div class="acts">
           {shared && <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />}
-          {shared && <CopyButton text={chainOf(page, link)} label={t(store ? "storeChain" : "chainButton")} icon={<IconChat />} />}
+          {shared && <CopyButton text={chainOf(publicPage, link)} label={t(store ? "storeChain" : "chainButton")} icon={<IconChat />} />}
           {shared && (
             <button type="button" class="act" onClick={() => setPoster(true)}>
               <IconPoster />
@@ -494,12 +564,6 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <IconEye />
               <span>{t(store ? "storeView" : "viewPublic")}</span>
             </a>
-          )}
-          {handle && standing.length > 0 && (
-            <button type="button" class="act" onClick={() => setPicking("")}>
-              <IconScan />
-              <span>{t("pickButton")}</span>
-            </button>
           )}
           {goods && shared && !offer.arrived && !store && (
             <button type="button" class="act" onClick={() => setArriving(true)}>
@@ -533,8 +597,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             </button>
           )}
         </div>
+        </>}
       </section>
 
+      {showTools && <>
       {/* buyers were told the goods are in: what they read, a note for the group, a change of words, or taking it back */}
       {offer.arrived && (
         <ArrivedNote line={t("arrivedSaid", { when: whenText(offer.arrived.at) })} note={offer.arrived.note}>
@@ -599,26 +665,28 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         ))}
       </div>
 
+      {tab === "orders" && state === "open" && <DingRow say={setToast} />}
+      </>}
+
       {tab === "orders" && (
         <>
-          {state === "open" && <DingRow say={setToast} />}
-          {page.orders.length > 3 && (
+          {working && (
             <label class="search">
               <IconSearch />
-              <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
+              <input type="search" disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
             </label>
           )}
-          <div class="filters" role="group" aria-label={t("tabOrders")}>
+          <div class="filters tabs" role="group" aria-label={t("tabOrders")}>
             {(["all", "new", "unpaid", "unpicked", "issue", "cancelled"] as const)
-              .filter((one) => (one !== "cancelled" && one !== "issue") || count[one] > 0 || filter === one)
+              .filter((one) => one === "all" || count[one] > 0 || filter === one)
               .map((one) => (
-                <button type="button" key={one} class="tab" aria-pressed={filter === one} onClick={() => setFilter(one)}>
+                <button type="button" key={one} class="tab" disabled={busy === "bulk"} aria-pressed={filter === one} onClick={() => setFilter(one)}>
                   {t(one === "all" ? "filterAll" : one === "new" ? "filterNew" : one === "unpaid" ? "filterUnpaid" : one === "unpicked" ? "filterUnpicked" : one === "issue" ? "filterIssue" : "filterCancelled", { n: count[one] })}
                 </button>
               ))}
           </div>
           {/* 订单批量操作: pick orders to confirm, mark paid or hand over together */}
-          {handle && standing.length > 1 && (
+          {handle && !reviewing && standing.length > 1 && (
             <div class="row-between bulk-bar">
               {bulk ? (
                 <>
@@ -639,7 +707,6 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 </>
               ) : (
                 <>
-                  <span class="hint">{t("bulkOrdersHint")}</span>
                   {/* 收款对账: the bank's notices, matched to orders across the shop */}
                   {count.unpaid > 0 && page.shop.status !== "pending" && (
                     <a class="link-btn" href={`${BASE}/my/s/${page.shop.slug}/pay`}>
@@ -656,7 +723,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {summary.places.length > 1 && (
             <label class="field">
               <span class="field-label">{t("placeLabel")}</span>
-              <select name="place" value={place} onChange={(event) => setPlace(event.currentTarget.value)}>
+              <select name="place" disabled={busy === "bulk"} value={place} onChange={(event) => setPlace(event.currentTarget.value)}>
                 <option value="">{t("placeAll")}</option>
                 {summary.places.map((one) => (
                   <option key={`${one.how}:${one.id}`} value={`${one.how}:${one.id}`}>
@@ -697,12 +764,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                   </h3>
                   <span class="home-count">{group.orders.length}</span>
                 </li>,
-                ...hereFirst(group.orders, now).map(cardOf),
+                ...hereFirst(group.orders, now).map(order => cardOf(order)),
               ])}
             </ul>
           ) : (
             <ul class="orders">
-              {listed.map(cardOf)}
+              {listed.map(order => cardOf(order))}
             </ul>
           )}
         </>
@@ -813,7 +880,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       <p class="foot">{t("footMoney")}</p>
 
       {/* Render pickup below the sheets opened by its order cards. */}
-      {handle && picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
+      {handle && picking !== null && (
+        <PickSheet page={page} first={picking} placeName={placeName} busy={busy !== null}
+          render={order => cardOf(order, true)} warning={conflicts} onClose={() => setPicking(null)}
+          onPaid={pay} onPicked={hand} onWeigh={order => setWeighing(order.code)} />
+      )}
       {handle && weighingOrder && (
         <Weigh
           order={weighingOrder}
@@ -890,9 +961,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       {goods && sendOn && shared && !store && (
         <Sheet title={t("sendOnTitle")} onClose={() => setSendOn(false)}>
           <div class="stack">
-            <p class="hint">{t("sendOnLine")}</p>
+            <GroupMessage text={chainOf(publicPage, link)} />
             <div class="acts">
-              <CopyButton text={chainOf(page, link)} label={t("chainButton")} icon={<IconChat />} />
               <button
                 type="button"
                 class="act"
@@ -915,6 +985,21 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
       {xhs && <XhsSheet slug={page.shop.slug} group={store ? undefined : { page, parts: offerParts(page, link) }} onClose={() => setXhs(false)} />}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
+      {reviewing && (
+        <div class="dock bulk-dock">
+          <div class="confirm-scope" role="status">
+            {preview.sent
+              ? t(preview.review || preview.rows.length ? "confirmReview" : "confirmResult", { n: preview.done, m: preview.review + preview.rows.length })
+              : scope + " · " + t("placeOrders", { n: preview.rows.length })}
+          </div>
+          <button type="button" class="link-btn" disabled={busy !== null} onClick={() => setPreview(null)}>{t("bulkDone")}</button>
+          {preview.rows.length > 0 && (
+            <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} aria-busy={busy === "bulk"} onClick={() => void moveChosen("confirm")}>
+              {t(preview.sent ? "bulkRetry" : "confirmGroup", { n: preview.rows.length })}
+            </button>
+          )}
+        </div>
+      )}
       {/* 订单批量操作: how many picked, and what to do with them together */}
       {tab === "orders" && bulk && chosen.size > 0 && (
         <div class="dock bulk-dock">
@@ -925,15 +1010,21 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           ) : (
             <>
               <span class="cust-picked">{t(continued === chosen ? "bulkKeep" : "bulkPicked", { n: chosen.size })}</span>
-              <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void moveChosen("confirm")}>
-                {t("bulkConfirm")}
-              </button>
-              <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("paid")}>
-                {t("bulkPaid")}
-              </button>
-              <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("picked")}>
-                {t("bulkHanded")}
-              </button>
+              {selected.some(order => order.status === "new") && (
+                <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void moveChosen("confirm")}>
+                  {t("bulkConfirm")}
+                </button>
+              )}
+              {selected.some(order => order.paidAt === null) && (
+                <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("paid")}>
+                  {t("bulkPaid")}
+                </button>
+              )}
+              {selected.some(order => order.pickedAt === null) && (
+                <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("picked")}>
+                  {t("bulkHanded")}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -974,16 +1065,40 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
 /** How often the merchant's page of a group buy looks for new orders. */
 const LOOK_MS = 30_000;
+const BULK_LIMIT = 200; // BULK_MAX in the Worker
 
 const orderLabel = (order: Order): string => order.name || `#${order.seq}`;
+
+function GroupMessage({ text }: { text: string }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  async function copy() {
+    const ok = await copyText(text);
+    setCopied(ok);
+    if (!ok) {
+      field.current?.focus();
+      field.current?.select();
+    }
+  }
+  return (
+    <>
+      <div class="field"><textarea aria-label={t("groupPreview")} ref={field} readOnly rows={7} value={text} /></div>
+      <button type="button" class="btn btn-primary btn-block" aria-live="polite" onClick={() => void copy()}>
+        {copied ? <span class="copied-check"><IconCheck /></span> : <IconChat />}
+        <span>{t(copied ? "groupCopied" : "copyGroup")}</span>
+      </button>
+      {copied === false && <p role="alert">{t("groupManual")}</p>}
+    </>
+  );
+}
 
 const chainWords = (page: MyOfferPage): ChainWords => ({
   closes: page.offer.kind === "store" ? t("storeOpen") : t("chainCloses", { when: whenText(page.offer.closesAt) }),
   // (定时开团: said while it's still to open)
   opens: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("chainOpens", { when: whenText(page.offer.opensAt) }) : undefined,
-  link: (link) => t("chainLink", { link }),
+  stops: (n) => t("chainStops", { n }),
+  askTime: t("chainAskTime"),
   joined: (n) => t("chainJoined", { n }),
-  none: t("chainNone"),
   least: (n) => t("chainLeast", { n }),
   perBuyer: (n) => t("chainPerBuyer", { n }),
   caseSize: (n) => t("chainCaseSize", { n }),
@@ -1011,25 +1126,99 @@ function useSeenHere(order?: Order) {
  * At the pickup point: an order found by its code (scanned from the buyer's pickup code, or typed) or
  * by the last digits of its phone number, as its card, to mark it paid and handed over.
  */
-function PickSheet({ orders, first, render, onClose }: { orders: Order[]; first: string; render: (order: Order) => JSX.Element; onClose: () => void }) {
+const compactMoney = (amount: number) => money(amount).replace(/\.00$/, "");
+const handAction = (order: Order, post: boolean) => t(post ? "markSent" : order.how === "delivery" ? "markDelivered" : "handOver");
+const handStatus = (order: Order, post: boolean) => t(post ? "statSent" : order.how === "delivery" ? "statDelivered" : "statPicked");
+
+function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPicked, onWeigh, onClose }: {
+  page: MyOfferPage;
+  first: string;
+  placeName: (order: Order) => string;
+  busy: boolean;
+  render: (order: Order) => JSX.Element;
+  warning: ReadonlyMap<string, string>;
+  onPaid: (order: Order) => void;
+  onPicked: (order: Order) => void;
+  onWeigh: (order: Order) => void;
+  onClose: () => void;
+}) {
   const [typed, setTyped] = useState(first);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const search = (value: string) => {
+    setTyped(value);
+    setChoice(null);
+    setMore(false);
+  };
   const code = tidyOrderCode(typed);
   const digits = typed.replace(/[\s-]/g, "");
-  const found =
-    ORDER_RE.test(code) && orders.some((order) => order.code === code)
-      ? orders.filter((order) => order.code === code)
-      : /^\d{4,}$/.test(digits)
-        ? orders.filter((order) => order.status !== "cancelled" && order.phone.endsWith(digits))
-        : null;
-  useSeenHere(found?.length === 1 ? found[0] : undefined);
+  const found = ORDER_RE.test(code) && page.orders.some(order => order.code === code)
+    ? page.orders.filter(order => order.code === code)
+    : /^\d{4,}$/.test(digits)
+      ? page.orders.filter(order => order.status !== "cancelled" && order.phone.endsWith(digits))
+      : null;
+  const order = found?.length === 1 ? found[0] : found?.find(one => one.code === choice);
+  useSeenHere(order);
+  const identity = (one: Order) => t("pickIdentity", { n: one.seq, place: placeName(one), tail: one.phone.slice(-4) });
+  const post = !!order && wayOf(page, order.how, order.ruleId) === "post";
   return (
-    <Sheet title={t("pickTitle")} onClose={onClose}>
+    <Sheet title={t("pickTitle")} onClose={onClose} footer={order && (
+      <div class="pick-actions">
+        {order.status === "cancelled" ? <strong>{t("statusCancelled")}</strong> : (
+          <>
+            {order.paidAt !== null && (
+              <strong role="status" class="pick-paid"><IconCheck size={18} />{t("paidAmount", { amount: compactMoney(dueOf(order)) })}</strong>
+            )}
+            {order.final === null ? (
+              <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => onWeigh(order)}>{t("weighFirst")}</button>
+            ) : order.paidAt === null && (
+              <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => onPaid(order)}>
+                {t("markPaid", { amount: compactMoney(dueOf(order)) })}
+              </button>
+            )}
+            {order.pickedAt !== null ? <strong role="status">{handStatus(order, post)}</strong> : order.final !== null && (
+              <button type="button" class={order.paidAt ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"} disabled={busy} onClick={() => onPicked(order)}>
+                {order.paidAt ? handAction(order, post) : t(post ? "sendFirst" : order.how === "delivery" ? "deliverFirst" : "handFirst")}
+              </button>
+            )}
+          </>
+        )}
+        <div class="row-between">
+          <button type="button" class="link-btn" aria-expanded={more} onClick={() => setMore(!more)}>{t("orderMore")}</button>
+          <button type="button" class="link-btn" disabled={busy} onClick={() => { search(""); input.current?.focus(); }}>{t("nextCustomer")}</button>
+        </div>
+      </div>
+    )}>
       <label class="field">
-        <span class="field-label">{t("pickLabel")}</span>
-        <input type="text" name="pick" maxLength={12} autocomplete="off" autocapitalize="characters" value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
-        <span class="hint">{t("pickHint")}</span>
+        {!order && <span class="field-label">{t("pickLabel")}</span>}
+        <input ref={input} type="text" name="pick" aria-label={t("pickLabel")} maxLength={12} autocomplete="off" autocapitalize="characters" value={typed} onInput={event => search(event.currentTarget.value)} />
+        {!order && <span class="hint">{t("pickHint")}</span>}
       </label>
-      {found && (found.length ? <ul class="orders">{found.map(render)}</ul> : <p class="hint">{t("pickNone")}</p>)}
+      {found && !order && (found.length ? (
+        <>
+          <p>{t("choosePickup")}</p>
+          {found.map(one => (
+            <button type="button" key={one.code} class="btn btn-quiet" onClick={() => setChoice(one.code)}>
+              {identity(one)} · {one.code} · {money(dueOf(one))}
+            </button>
+          ))}
+        </>
+      ) : <p class="hint">{t("pickNone")}</p>)}
+      {order && (
+        <>
+          <h3>{identity(order)}</h3>
+          {warning.has(order.code) && <p role="alert" class="problem">{warning.get(order.code)}</p>}
+          {amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
+          <ul class="sum-lines">
+            {order.lines.map(line => <li key={line.itemId}>{line.name} × {amountOf(line.unit, line.actual ?? line.qty)}</li>)}
+          </ul>
+          <dl class="sums">
+            <div class="sums-total"><dt>{t(order.final === null ? "dueEstimate" : "due")}</dt><dd>{money(dueOf(order))}</dd></div>
+          </dl>
+          {more && <ul class="orders">{render(order)}</ul>}
+        </>
+      )}
     </Sheet>
   );
 }
@@ -1126,6 +1315,7 @@ function changedLine(row: AmountChange): string {
 }
 
 function OrderCard({
+  detail,
   order,
   warning,
   place,
@@ -1152,6 +1342,7 @@ function OrderCard({
   here,
   now,
 }: {
+  detail: boolean;
   order: BookedOrder;
   warning?: string;
   place: string;
@@ -1189,11 +1380,12 @@ function OrderCard({
   here: { at: number; note: string } | null;
   now: number;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const slot = slotOf(order);
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
   return (
-    <li id={`order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}${here ? " order-waiting" : ""}`} data-came={came && order.status === "new" ? "" : undefined}>
+    <li id={detail ? undefined : `order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}${here ? " order-waiting" : ""}`} data-came={came && order.status === "new" ? "" : undefined}>
       <div class={pick ? "order-head order-head-pick" : "order-head"}>
         {pick && (
           <label class="cust-pick order-pick">
@@ -1311,7 +1503,7 @@ function OrderCard({
         </div>
       </dl>
 
-      {warning && <p role="alert" class="problem">{warning}</p>}
+      {!detail && warning && <p role="alert" class="problem">{warning}</p>}
       {!gone && amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
       {!gone && (
         <div class="row">
@@ -1322,14 +1514,20 @@ function OrderCard({
                   {t("confirm")}
                 </button>
               )}
-              <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.paidAt !== null} disabled={busy} onClick={onPaid}>
-                {order.paidAt !== null && <IconCheck size={18} />}
-                {t("statPaid")}
-              </button>
-              <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.pickedAt !== null} disabled={busy || !!order.receivedAt} onClick={onPicked}>
-                {order.pickedAt !== null && <IconCheck size={18} />}
-                {t(post ? "statSent" : "statPicked")}
-              </button>
+              {!detail && (order.paidAt !== null ? (
+                <span class="pick-paid"><IconCheck size={18} />{t("paidAmount", { amount: compactMoney(dueOf(order)) })}</span>
+              ) : order.final !== null && (
+                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>
+                  {t("markPaid", { amount: compactMoney(dueOf(order)) })}
+                </button>
+              ))}
+              {!detail && (order.pickedAt !== null ? (
+                <span class="chip chip-good">{handStatus(order, post)}</span>
+              ) : order.final !== null && (
+                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPicked}>
+                  {order.paidAt ? handAction(order, post) : t(post ? "sendFirst" : order.how === "delivery" ? "deliverFirst" : "handFirst")}
+                </button>
+              ))}
               {post && order.pickedAt !== null && (
                 <button type="button" class="btn btn-quiet btn-sm" aria-pressed={!!order.receivedAt} disabled={busy || !!order.receivedAt} onClick={onReceived}>
                   {order.receivedAt && <IconCheck size={18} />}
@@ -1344,28 +1542,40 @@ function OrderCard({
               {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
               {byWeight && (
                 <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
-                  {t("weigh")}
+                  {t(order.final === null ? "weighFirst" : "weigh")}
                 </button>
               )}
             </>
           ) : (
             <>
               {order.paidAt !== null && <span class="chip chip-good">{t("statPaid")}</span>}
-              {order.pickedAt !== null && <span class="chip chip-good">{t(post ? "statSent" : "statPicked")}</span>}
+              {order.pickedAt !== null && <span class="chip chip-good">{handStatus(order, post)}</span>}
             </>
           )}
-          {onCancel && (
+        </div>
+      )}
+      {!detail && (
+        <button type="button" class="link-btn order-steps" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t("orderMore")}</button>
+      )}
+      {(detail || expanded) && (
+        <div class="row">
+          {!gone && handle && order.paidAt !== null && (
+            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>{t("undoPaid")}</button>
+          )}
+          {!gone && handle && order.pickedAt !== null && !order.receivedAt && (
+            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPicked}>{t("undoHand")}</button>
+          )}
+          {!gone && onCancel && (
             <button type="button" class="link-btn danger" disabled={busy} onClick={onCancel}>
               {t("cancel")}
             </button>
           )}
+          <button type="button" class="link-btn order-steps" onClick={onSteps}>
+            <IconClock size={16} />
+            {t("stepsOpen")}
+          </button>
         </div>
       )}
-      {/* 订单动态: what happened to it, when, and who did it */}
-      <button type="button" class="link-btn order-steps" onClick={onSteps}>
-        <IconClock size={16} />
-        {t("stepsOpen")}
-      </button>
     </li>
   );
 }
