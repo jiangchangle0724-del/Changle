@@ -7,6 +7,7 @@
 import { Check, ChevronRight, Copy, Share2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
+import { track } from "../lib/track";
 import { savedName } from "../online/config";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
@@ -58,7 +59,7 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
   const asking = !!change && was === null;
   const changed = was !== null && !changing && inviteKey !== was;
   // (drawn when the sheet is first wanted, not with every ledger page)
-  const qr = useMemo(() => (open && ready ? qrPath(link) : null), [open, ready, link]);
+  const qr = useMemo(() => (open && ready ? qrPath(inviteLink(window.location.origin, ledger.id, inviteKey, "qr")) : null), [open, ready, ledger.id, inviteKey]);
   // "copied" is said on the button itself: a toast would sit behind the open sheet
   const [copied, setCopied] = useState<"done" | "failed" | null>(null);
   useEffect(() => {
@@ -68,10 +69,15 @@ export function InviteSheet({ open, onClose, ledger, inviteKey, ready, lang, cha
   }, [copied]);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
-  const copy = async () => setCopied((await copyText(inviteText(ledger.name, link, lang))) ? "done" : "failed");
+  const copy = async () => {
+    const done = await copyText(inviteText(ledger.name, link, lang));
+    if (done) track("share", "split");
+    setCopied(done ? "done" : "failed");
+  };
   const share = async () => {
     try {
       await navigator.share({ title: ledger.name, text: say(lang, "inviteLine", { name: ledger.name }), url: link });
+      track("share", "split");
     } catch {
       // the share sheet was closed
     }

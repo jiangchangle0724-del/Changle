@@ -137,7 +137,8 @@ describe("AI 帮我写", () => {
     ));
     const body = { photo, lang: "zh" };
     expect((await call(route, body)).status).toBe(200);
-    expect(await call(route, body)).toEqual({ status: 429, data: { error: "busy" } });
+    // The same photo and prompt would be a cache hit, not a 401st generation.
+    expect(await call(route, { ...body, note: "新米" })).toEqual({ status: 429, data: { error: "busy" } });
     expect(send).toHaveBeenCalledOnce();
     expect((await growth(false)).data).toMatchObject({ aiUses: 400 });
   });
@@ -303,5 +304,91 @@ describe("T30 personal searches", () => {
     expect.soft(await also("604-555-0101")).toEqual(empty);
     expect.soft(send).not.toHaveBeenCalled();
     expect(await env.DB.prepare("SELECT terms FROM search_terms WHERE q='604-555-0101'").first()).toBeNull();
+  });
+});
+
+describe("T64 · photo drafts", () => {
+  it("refuses contact hints, foreign photos and unauthorized calls before sending", async () => {
+    const body = { photo, lang: "en", note: "Paper stars" };
+    expect((await call(route, body, SESSION.helper)).status).toBe(403);
+    expect((await call(route, body, SESSION.leader, false)).status).toBe(503);
+    expect((await call("/my/shops/ai-other/ai/item", body)).status).toBe(400);
+    for (const note of ["star@example.test", "604-555-0178", "微信：starbox"]) {
+      expect((await call(route, { ...body, note })).status).toBe(400);
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("shares identical requests within the shop, accepts only listing fields and expires the result", async () => {
+    const body = { photo, lang: "zh", note: "折纸星" };
+    const injected = { ...draft, name: "星 Star", price: 0, allergens: "none", pack: "100" };
+    send.mockImplementation(async () => reply(injected));
+    const results = await Promise.all([call(route, body), call(route, body)]);
+    for (const result of results) expect(result).toEqual({ status: 200, data: { name: "星 Star", detail: "煮粥。", section: "米面" } });
+    await call(route, body);
+    expect(send).toHaveBeenCalledTimes(1);
+    await call(route, { ...body, lang: "en" });
+    await call(route, { ...body, note: "星星" });
+    expect(send).toHaveBeenCalledTimes(3);
+    vi.mocked(Date.now).mockReturnValue(Date.now() + 6 * 60_000);
+    await call(route, body);
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it("permits retry after an unrecognized photo or timeout", async () => {
+    const body = { photo, lang: "zh", note: "纸灯" };
+    send.mockResolvedValueOnce(reply({ ...draft, problem: "blurred" }));
+    expect((await call(route, body)).status).toBe(422);
+    send.mockRejectedValueOnce(new DOMException("timeout", "AbortError"));
+    expect((await call(route, body)).status).toBe(502);
+    expect((await call(route, body)).status).toBe(200);
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([39, 399])("admits only one concurrent new draft after %i uses", async used => {
+    const day = used === 39 ? "2027-06-01" : "2027-06-03";
+    vi.mocked(Date.now).mockReturnValue(vancouverTime(day, 23, 59));
+    await env.DB.batch(Array.from({ length: used === 39 ? 1 : 10 }, (_, n) =>
+      env.DB.prepare("INSERT INTO ai_uses (day, shop_id, n) VALUES (?, ?, ?)").bind(day, n ? "craft-" + n : used === 39 ? id : "craft", n ? 40 : 39)));
+    const results = await Promise.all(["blue", "gold"].map(note => call(route, { photo, lang: "en", note })));
+    expect(results.map(r => r.status).sort()).toEqual([200, 429]);
+    expect(send).toHaveBeenCalledOnce();
+    vi.mocked(Date.now).mockReturnValue(Date.now() + 60_000);
+    expect((await call(route, { photo, lang: "en", note: "green" })).status).toBe(200);
+  });
+});
+
+describe("T64 · cover ownership and request limits", () => {
+  it("only offers a shop its own cover, with or without an AI key", async () => {
+    const profile = { name: "纸风车", kind: "farm", pay: "Cash", look: { cover: photo } };
+    expect((await call(shop, profile)).status).toBe(200);
+    // A public cover might be shared. It does not give the second shop ownership.
+    await call("/my/shops/ai-other", profile);
+    const home = (await call("/my", undefined, SESSION.leader, false)).data as { shops: { slug: string; cover?: string }[] };
+    expect(home.shops.find(one => one.slug === "ai-rice")?.cover).toBe(photo);
+    expect(home.shops.find(one => one.slug === "ai-other")?.cover).toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("never reuses a cached draft once its picture is missing", async () => {
+    const own = "a".repeat(32);
+    await keepPhoto(env.DB, own, id, 100, Date.now());
+    const key = photoKey(own, false);
+    await env.PHOTOS.put(key, Uint8Array.from(atob(JPEG_BASE64), c => c.charCodeAt(0)));
+    const body = { photo: own, lang: "en", note: "Paper boat" };
+    expect((await call(route, body)).status).toBe(200);
+    await env.PHOTOS.delete(key);
+    expect((await call(route, body)).status).toBe(400);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("limits distinct requests in a burst, then lets the merchant retry", async () => {
+    vi.mocked(Date.now).mockReturnValue(vancouverTime("2027-06-10", 11));
+    const body = { photo, lang: "en" };
+    for (let n = 0; n < 10; n++) expect((await call(route, { ...body, note: "Star " + n })).status).toBe(200);
+    expect((await call(route, body)).status).toBe(429);
+    expect(send).toHaveBeenCalledTimes(10);
+    vi.mocked(Date.now).mockReturnValue(Date.now() + 60_000);
+    expect((await call(route, body)).status).toBe(200);
   });
 });

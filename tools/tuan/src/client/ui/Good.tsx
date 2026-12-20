@@ -12,7 +12,7 @@ import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
 import { priceUnit, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
-import { soldWords, t, unitName } from "../i18n";
+import { packPrice, soldWords, t, unitName } from "../i18n";
 import { IconPlus, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
 import { multiText } from "./Deals";
 import { SaleTag } from "./Sale";
@@ -61,6 +61,10 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
   // Sold-out tiles keep their own price. A starting price and its unit come from one available option.
   const lowest = left ? available.reduce((a, b) => b.price < a.price ? b : a) : good;
   const varies = available.some(one => one.price !== lowest.price);
+  const [before, after] = varies
+    ? (lowest.pack ? packPrice(lowest.unit, lowest.pack, true) :
+        t("priceFrom", { m: "\u0000", unit: weighed(lowest.unit) ? priceUnit(lowest.unit) : unitName(lowest.unit) })).split("\u0000")
+    : ["", lowest.pack ? packPrice(lowest.unit, lowest.pack) : priceSuffix(lowest.unit)];
   const photo = all.find((one) => one.photo)?.photo ?? null;
   return (
     <li class="good-cell">
@@ -73,15 +77,11 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
         <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
         <span class="good-price">
           {/* (where its options cost differently, its lowest: "$12.00 起 / 个", "From $12.00 / each", the price set out in its place) */}
-          {(([before, after]) => (
-            <>
-              {before}
-              <strong class="good-amount">
-                <Price cents={lowest.price} />
-              </strong>
-              <span class="good-unit">{after}</span>
-            </>
-          ))(varies ? t("priceFrom", { m: "\u0000", unit: weighed(lowest.unit) ? priceUnit(lowest.unit) : unitName(lowest.unit) }).split("\u0000") : ["", priceSuffix(lowest.unit)])}
+          {before}
+          <strong class="good-amount">
+            <Price cents={lowest.price} />
+          </strong>
+          <span class="good-unit">{after}</span>
           {/* (its price before, where its options cost the same) */}
           {!varies && <Was price={lowest.price} compareAt={lowest.compareAt} />}
         </span>

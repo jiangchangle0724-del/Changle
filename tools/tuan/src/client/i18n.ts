@@ -215,6 +215,10 @@ const STRINGS = {
   more: { zh: "增加 {name}", en: "More {name}" },
   choose: { zh: "选重量：{name}", en: "Choose a weight: {name}" },
   optsLabel: { zh: "选规格：{name}", en: "Choose an option: {name}" },
+  packUnit: { zh: " / {unit} · {pack}", en: " per {unit} · {pack}" },
+  packEach: { zh: " / 个 · {pack}", en: " each · {pack}" },
+  packFrom: { zh: "{m} 起 / {unit} · {pack}", en: "From {m} per {unit} · {pack}" },
+  packFromEach: { zh: "{m} 起 / 个 · {pack}", en: "From {m} each · {pack}" },
   priceFrom: { zh: "{m} 起 / {unit}", en: "From {m} / {unit}" },
   byWeight: { zh: "按重量称重，下单是预估，称重后多退少补。", en: "Sold by weight. The order is an estimate; you pay what the scale says." },
   estimate: { zh: "预估", en: "about" },
@@ -782,6 +786,10 @@ export const inviteValidity = (days?: number) => days && days > 0 ? t("inviteVal
 
 /** "袋", "lb" */
 export const unitName = (unit: Unit): string => unitNames[unit][lang];
+export function packPrice(unit: Unit, pack: string, from = false): string {
+  const per = unit === "g" ? (lang === "zh" ? "100 克" : "100 g") : unitName(unit);
+  return t(unit === "each" ? (from ? "packFromEach" : "packEach") : (from ? "packFrom" : "packUnit"), { m: "\u0000", unit: per, pack });
+}
 /** 已售: a count as a shop window rounds it (87, 300+, 1万+). */
 export const soldWords = (n: number): string => roundedCount(n, lang);
 /** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30"). */

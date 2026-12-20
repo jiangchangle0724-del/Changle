@@ -600,12 +600,19 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
 
 ## The board in 3D: real travelers
 
-With `bt.w3d.print` set to `1` in local storage, `world3d/print.ts` takes the paper and bands
+The 3D layer draws the board's face itself (since 2026-12-20; `bt.w3d.print` set to `0` in local
+storage turns that off). `world3d/print.ts` takes the paper and bands
 from the board's own SVG once, before the travelers appear. The unlit face sits under the room's
 light and shadows. A separate sheet of outlines supplies the names, signs and owners' chips,
 turned upright by the camera, and the layer lights the spaces as people move. The hidden wedges
-still take taps. The page keeps the occasional stamps, news and celebrations. Without the flag
-or if the print fails, the page draws the board as usual under the transparent canvas.
+still take taps. The page keeps the occasional stamps, news and celebrations. Turned off,
+or if the print fails, the page draws the board as usual under the transparent canvas. Why: a
+board the page draws is painted again, all 433 nodes of it, whenever anything in it changes, in
+WebKit on the CPU at three pixels to one (100 repaints in 48 frames of a move, measured 12-10);
+printed, a whole move writes some 40 attributes under `.roundboard` and paints none of it. The
+face's 2048 x 2048 canvas gives its memory back once the picture is on the graphics card. Which of
+the two a phone had goes with its frame report (`ui/frames.ts`: "printed", "page board" or "print
+failed" and the step).
 
 Each team's token is a real person standing on the board, in real light (`world3d/main.ts`, its own
 bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):

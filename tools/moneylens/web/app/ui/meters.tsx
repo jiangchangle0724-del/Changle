@@ -1,6 +1,7 @@
 // What a budget or a savings goal has come to, drawn the same way wherever it is shown: the home, the budgets page, the
 // goals page. Every figure is also said in words beside its picture, so the pictures themselves are hidden from screen
 // readers.
+import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Progress } from "../../../src/app/budgets";
 import type { GoalProgress } from "../../../src/app/goals";
 import type { Day } from "../../../src/core/dates";
@@ -9,6 +10,76 @@ import { amountText } from "./common";
 import { goalShare } from "./shares";
 
 export { goalShare, percent } from "./shares";
+
+// The production stylesheet can shorten 200ms to .2s. Both animation APIs take milliseconds.
+export function milliseconds(css: CSSStyleDeclaration, token: "--dur-enter" | "--dur-emphasis" | "--dur-exit"): number {
+  const value = css.getPropertyValue(token).trim();
+  return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000);
+}
+
+/** Animate only the ink. The budget's overrun starts at its own notch, just as the colour settles. */
+function reveal(target: Element, order: number) {
+  target.setAttribute("data-grow", "done");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !target.animate) return;
+  const css = getComputedStyle(target);
+  const delay = Math.min(order, 6) * milliseconds(css, "--dur-enter") / 5;
+  const settle = delay + milliseconds(css, "--dur-exit");
+  const timing: KeyframeAnimationOptions = { duration: milliseconds(css, "--dur-emphasis"), easing: css.getPropertyValue("--ease-out").trim(), fill: "backwards" };
+  const warning = target.closest(".budget-over, .ring-over");
+  for (const ink of target.querySelectorAll(".spend-fill, .budget-bar rect, .ring-fill")) {
+    const dash = ink.getAttribute("stroke-dasharray");
+    if (dash) ink.animate({ strokeDasharray: ["0 100", dash] }, { ...timing, delay });
+    else ink.animate({ transform: ["scaleX(0)", "scaleX(1)"] }, { ...timing, delay: ink.matches(".budget-past") ? settle : delay });
+    if (warning && !ink.matches(".budget-past")) {
+      const colour = [css.getPropertyValue("--cobalt").trim(), css.getPropertyValue("--color-warning").trim()];
+      ink.animate(dash ? { stroke: colour } : { fill: colour }, { ...timing, delay: settle, duration: milliseconds(css, "--dur-enter") });
+    }
+  }
+}
+
+// One observer so that a group that comes into view together fills from the top down. Start each new batch
+// immediately, even if the person has skipped a long way down the list. Keep the track and its tick marks still.
+let observer: IntersectionObserver | undefined;
+function grow(items: Element[]) {
+  if (!items.length || typeof IntersectionObserver !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!observer) {
+    // The phone's fixed tabs can cover a whole row. Wait until the bar clears them.
+    const bottom = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+    observer = new IntersectionObserver((entries, watch) => {
+      const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      visible.forEach(({ target }, i) => {
+        watch.unobserve(target);
+        reveal(target, i);
+      });
+    }, { rootMargin: `0px 0px ${-bottom}px` });
+  }
+  for (const item of items) {
+    if (item.getAttribute("data-grow") === "done") continue;
+    item.setAttribute("data-grow", "waiting");
+    observer.observe(item);
+  }
+  return () => {
+    for (const item of items) {
+      observer?.unobserve(item);
+      if (item.getAttribute("data-grow") === "waiting") item.removeAttribute("data-grow");
+    }
+  };
+}
+
+function useMeter<T extends Element>() {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    if (ref.current) return grow([ref.current]);
+  }, []);
+  return ref;
+}
+
+/** Spend owns the category bars. Include new rows when the home receives a changed ledger. */
+export function useSpendBars(home: { current: Element | null }) {
+  useLayoutEffect(() => {
+    if (home.current) return grow([...home.current.querySelectorAll(".spend-bar")]);
+  });
+}
 
 /** A day as the person's language writes it, with its year only when it is not this year's. */
 export function dayText(day: Day, today: Day): string {
@@ -42,7 +113,7 @@ export function BudgetMeter({ p }: { p: Progress }) {
   const marker = Math.min(100, (p.expected / scale) * 100);
   const past = p.spent > p.amount;
   return (
-    <span class="budget-meter" aria-hidden="true">
+    <span class="budget-meter" ref={useMeter<HTMLSpanElement>()} aria-hidden="true">
       <svg class="budget-bar" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
         <rect class="budget-used" x={0} y={0} width={used} height={8} />
         {past && <rect class="budget-past" x={budget} y={0} width={100 - budget} height={8} />}
@@ -70,7 +141,7 @@ export function goalWords(p: GoalProgress, today: Day): string {
 /** A goal's bar, for the home's list: how much is saved, with a quiet notch at each quarter of the way. */
 export function GoalMeter({ p }: { p: GoalProgress }) {
   return (
-    <span class="budget-meter goal-meter" aria-hidden="true">
+    <span class="budget-meter goal-meter" ref={useMeter<HTMLSpanElement>()} aria-hidden="true">
       <svg class="budget-bar" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
         <rect class="goal-saved" x={0} y={0} width={goalShare(p)} height={8} />
         {[25, 50, 75].map((at) => <line key={at} class="goal-step" x1={at} x2={at} y1={0} y2={8} />)}
@@ -87,13 +158,13 @@ const R = 19;
 
 /**
  * A ring that fills as far as `share` (0 to 100) goes round, with the share in figures at its centre. `tone`: the colour
- * of what is filled (a budget's state, or a goal's). It fills from empty when it is first drawn, except with reduced
+ * of what is filled (a budget's state, or a goal's). It fills from empty when it first comes into view, except with reduced
  * motion (styles.css).
  */
 export function Ring({ share, tone, label }: { share: number; tone: string; label: string }) {
   const filled = Math.max(0, Math.min(100, share));
   return (
-    <svg class={`ring ring-${tone}`} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <svg class={`ring ring-${tone}`} ref={useMeter<SVGSVGElement>()} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <circle class="ring-track" cx={24} cy={24} r={R} />
       {filled > 0 && <circle class="ring-fill" cx={24} cy={24} r={R} pathLength={100} stroke-dasharray={`${filled} ${100 - filled}`} stroke-dashoffset={25} />}
       <text class="ring-text" x={24} y={24} text-anchor="middle" dominant-baseline="central">

@@ -2,7 +2,7 @@ import { dollars, lineAmount } from "./money";
 import type { Sale } from "./sale";
 import { priceUnit, quantity, weighed, type Unit } from "./types";
 
-type Priced = { price: number; sale: Sale | null };
+type Priced = { price: number; sale: Sale | null; pack?: string };
 
 /** On at this moment, and under the good's price. */
 export const onSale = (item: Priced, now: number): boolean => item.sale !== null && item.sale.price < item.price && item.sale.from <= now && now < item.sale.until;
@@ -15,9 +15,15 @@ export const priceAt = (item: Priced, now: number): number => (onSale(item, now)
  * through beside it; and its sale while it's to come or on (none once it's over, or one that isn't
  * under its price).
  */
-export function pricedAt(item: Priced & { compareAt: number | null }, now: number): { price: number; compareAt: number | null; sale: Sale | null } {
+export function pricedAt(item: Priced & { compareAt: number | null }, now: number): { price: number; compareAt: number | null; sale: Sale | null; pack?: string } {
   const sale = item.sale !== null && item.sale.price < item.price && now < item.sale.until ? item.sale : null;
-  return sale && onSale(item, now) ? { price: sale.price, compareAt: item.price, sale } : { price: item.price, compareAt: item.compareAt, sale };
+  const active = sale !== null && onSale(item, now);
+  return {
+    price: active ? sale.price : item.price,
+    compareAt: active ? item.price : item.compareAt,
+    sale,
+    ...(item.pack && { pack: item.pack }),
+  };
 }
 
 export const unitNames: Record<Unit, { zh: string; en: string }> = {

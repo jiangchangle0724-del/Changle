@@ -1,8 +1,8 @@
 /** The small pieces 两清's screens share: the top bar, a figure that rolls to its new value, copying, the keypad. */
 import { BedDouble, Car, ChevronLeft, Delete, Plus, Shapes, ShoppingBag, ShoppingCart, Ticket, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
-import type { Category } from "./categories";
+import { CATEGORY_GEL, type Category } from "./categories";
 import { axis } from "./gesture";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
@@ -56,32 +56,44 @@ export function tokenMs(name: string): number {
  * reduced motion it is simply there. `from` is what it showed before the screen was last away (记一笔
  * takes the whole screen), so it can roll on from there when the screen comes back.
  */
-export function Rolling({ value, from, currency, lang }: { value: number; from?: number | null; currency: string; lang: Lang }) {
+export function useRolling(value: number, from?: number | null) {
   const [shown, setShown] = useState(from ?? value);
-  // what the figure reads this moment: a roll starts from there, so one cut short (the amount changed
-  // again, or the screen was drawn twice) carries on from where it had got to
+  // Keep the signed value on screen, so another change can catch the count midway, even across zero.
   const at = useRef(shown);
-  at.current = shown;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const start = at.current;
     if (start === value) return;
-    const ms = reduced() ? 0 : tokenMs("--dur-emphasis");
-    if (!ms) {
+    const duration = tokenMs("--dur-emphasis");
+    if (reduced() || !duration || typeof KeyframeEffect === "undefined") {
+      at.current = value;
       setShown(value);
       return;
     }
+    // Ask the browser to sample the actual token curve. No element is animated by this clock.
+    const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim();
+    const curve = new KeyframeEffect(null, [], { duration, easing, fill: "both" });
+    const clock = new Animation(curve);
     const began = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - began) / ms);
-      // ease-out: most of the way at once, then settling (1 - (1 - t)^4)
-      const eased = 1 - (1 - t) ** 4;
-      setShown(Math.round(start + (value - start) * eased));
-      if (t < 1) frame = requestAnimationFrame(tick);
+      const elapsed = reduced() ? duration : Math.max(0, now - began);
+      clock.currentTime = elapsed;
+      const progress = curve.getComputedTiming().progress ?? 1;
+      at.current = elapsed >= duration ? value : Math.round(start + (value - start) * progress);
+      setShown(at.current);
+      if (elapsed < duration) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      clock.cancel();
+    };
   }, [value]);
+  return shown;
+}
+
+export function Rolling({ value, from, currency, lang }: { value: number; from?: number | null; currency: string; lang: Lang }) {
+  const shown = useRolling(value, from);
   // read out once, as the amount it settles on, not at every step on the way
   return (
     <>
@@ -303,11 +315,11 @@ export function useSwipeDelete(onDelete: () => void) {
 /** Each kind of spending's picture (categories.ts): its name is always said beside it, or for a screen reader. */
 export const KIND_ICONS: Record<Category, LucideIcon> = { food: UtensilsCrossed, groceries: ShoppingCart, transport: Car, lodging: BedDouble, fun: Ticket, shopping: ShoppingBag, other: Shapes };
 
-/** A kind's picture in a small round, as each expense in the list and each line of 按分类 begins. */
+/** The same tile for an expense, its kind in the totals, and the ledger review. */
 export function KindMark({ kind }: { kind: Category }) {
   const Icon = KIND_ICONS[kind];
   return (
-    <span className="split-kind-mark" aria-hidden="true">
+    <span className={`split-kind-mark ${CATEGORY_GEL[kind]}`} aria-hidden="true">
       <Icon />
     </span>
   );

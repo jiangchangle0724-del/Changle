@@ -4,7 +4,7 @@
  * account); signed out, the ones kept on this phone only. Starting one needs a sign-in.
  */
 import { CircleAlert, CloudOff, LogIn, Lock, Plus, ReceiptText, WifiOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
@@ -20,9 +20,10 @@ import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
-import { expensesOf, MAX_MEMBERS, settlement, spent, type Ledger } from "./core";
-import { money } from "./format";
-import { standing } from "./lines";
+import { balances, expensesOf, MAX_MEMBERS, spent, transfersOf, type Ledger } from "./core";
+import { money, signedMoney } from "./format";
+import { balanceLabel, lastChange, ledgerHue } from "./glance";
+import { mine } from "./lines";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
 import { turn } from "./turns";
 import { Invitations, PickFriends, useInvitations } from "./Friends";
@@ -81,6 +82,21 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
     if (status !== "loading") openSignIn();
   };
   const shown = saved.ledgers.flatMap((l, i) => (listed(saved.held[i], account) ? [{ ledger: l, held: saved.held[i] }] : []));
+  // One clock for all the cards, refreshed on returning to the list after the phone slept.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!shown.length) return;
+    const tick = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    tick();
+    const timer = window.setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [shown.length]);
   const invitations = useInvitations(account);
   // Signed in with none on this phone yet (a phone just signed in): the account's are being read, or
   // couldn't be. Said instead of "no ledgers yet", which they may well not be. (With some here, they
@@ -117,7 +133,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
         <ul className="split-ledgers">
           {shown.map(({ ledger: l, held }) => (
             <li key={l.id}>
-              <LedgerCard ledger={l} held={held} me={saved.me[l.id]} lang={lang} />
+              <LedgerCard ledger={l} held={held} me={saved.me[l.id]} lang={lang} now={now} />
             </li>
           ))}
         </ul>
@@ -143,16 +159,29 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
  * One ledger in the list: its name, how many people and how much spent, where you stand. And one
  * more line only when something recorded on this phone hasn't reached the server, or didn't stick.
  */
-function LedgerCard({ ledger, held, me, lang }: { ledger: Ledger; held: Held; me: string | undefined; lang: Lang }) {
+function LedgerCard({ ledger, held, me, lang, now }: { ledger: Ledger; held: Held; me: string | undefined; lang: Lang; now: number }) {
   const sync = useSync(ledger.id);
-  const mine = standing(ledger, me, lang);
-  // (squared: the little red seal on its corner, as on its settle page)
-  const square = expensesOf(ledger).length > 0 && settlement(ledger).clear;
+  const when = lastChange(ledger, now, lang);
+  // The clock can move without doing the sums again. The seal is for everyone being square.
+  const { status, tone, square, total } = useMemo(() => {
+    const nets = balances(ledger);
+    const hasEntries = expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0;
+    const who = mine(ledger, me);
+    const net = who ? nets[who] : 0;
+    const { words, tone } = balanceLabel(net, lang);
+    const line = net ? `${words} ${money(net, ledger.currency, lang)}` : words;
+    return {
+      status: !hasEntries ? say(lang, "nothingYet") : who ? line : "",
+      tone,
+      square: hasEntries && Object.values(nets).every((n) => n === 0),
+      total: signedMoney(spent(ledger), ledger.currency, lang),
+    };
+  }, [ledger, me, lang]);
   // (one thing at most: what didn't stick, then what hasn't gone up, then that the ledger is locked)
   const flag = held.lost.length ? "cardLost" : (held.waiting.length || !held.made) && (sync.away || sync.trouble) ? "cardUnsent" : ledger.locked !== undefined ? "cardLocked" : null;
   return (
     <a
-      className={`split-ledger${square ? " is-square" : ""}`}
+      className={`split-ledger ${ledgerHue(ledger.id)}${square ? " is-square" : ""}`}
       href={`/split/${ledger.id}`}
       onClick={(e) => {
         // (a new tab, a new window: the browser's own)
@@ -163,10 +192,11 @@ function LedgerCard({ ledger, held, me, lang }: { ledger: Ledger; held: Held; me
     >
       <span className="split-ledger-text">
         <strong>{ledger.name}</strong>
-        <span>
-          {say(lang, "people", { n: ledger.members.length })} · {say(lang, "spent", { amount: money(spent(ledger), ledger.currency, lang) })}
+        <span className="split-ledger-meta">
+          {say(lang, "people", { n: ledger.members.length })} · {say(lang, "spent", { amount: total })}
+          {when && <span className="split-ledger-time"> · {when}</span>}
         </span>
-        {mine && <span className="split-ledger-standing">{mine}</span>}
+        {status && <span className={`split-ledger-standing ${tone}`}>{status}</span>}
         {flag && (
           <span className={`split-ledger-flag${flag === "cardLost" ? " is-loud" : ""}`}>
             {flag === "cardLost" ? <CircleAlert aria-hidden="true" /> : flag === "cardLocked" ? <Lock aria-hidden="true" /> : <CloudOff aria-hidden="true" />}

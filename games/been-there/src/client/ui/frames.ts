@@ -108,8 +108,12 @@ export class FrameLog {
     return nearest(1000 / ms, PACES);
   }
 
-  /** What's been counted, summed up; null with too little to say anything. `q`: the quality step now; `canvas`: its size. */
-  summary(o: { q: number; canvas: string }): FrameSummary | null {
+  /**
+   * What's been counted, summed up; null with too little to say anything. `q`: the quality step now;
+   * `canvas`: its size; `print`: whether the layer draws the board's face itself ("on"), the page does
+   * ("off"), or the layer was to and couldn't ("failed" and the step: world3d/print.ts).
+   */
+  summary(o: { q: number; canvas: string; print?: string }): FrameSummary | null {
     if (this.frames < 120) return null;
     const pace = this.pace();
     const late = 1.5 * (1000 / (pace || 60));
@@ -118,12 +122,12 @@ export class FrameLog {
     const raw = (name: string, r: Run) =>
       `${name} n=${r.n} p50 ${r.at(0.5).toFixed(1)} p95 ${r.at(0.95).toFixed(1)} max ${Math.round(r.max)} late ${(r.over(late) * 100).toFixed(1)}% bins ${r.bins.join(",")}`;
     return {
-      msg: `3D ${pace ? `${pace}Hz` : "pace unknown"} q${o.q}: ride ${of(this.ride)}; else ${of(this.rest)}; script ${nearest(this.script.at(0.5), SCRIPT)} ms`,
+      msg: `3D ${pace ? `${pace}Hz` : "pace unknown"} q${o.q}${o.print ? ` ${o.print === "on" ? "printed" : o.print === "off" ? "page board" : "print failed"}` : ""}: ride ${of(this.ride)}; else ${of(this.rest)}; script ${nearest(this.script.at(0.5), SCRIPT)} ms`,
       detail: [
         raw("ride", this.ride),
         raw("else", this.rest),
         `held n=${this.held.n} p50 ${this.held.at(0.5).toFixed(1)} p95 ${this.held.at(0.95).toFixed(1)}`,
-        `script p50 ${this.script.at(0.5).toFixed(1)} p95 ${this.script.at(0.95).toFixed(1)} max ${Math.round(this.script.max)}; canvas ${o.canvas}; quality ${o.q}`,
+        `script p50 ${this.script.at(0.5).toFixed(1)} p95 ${this.script.at(0.95).toFixed(1)} max ${Math.round(this.script.max)}; canvas ${o.canvas}; quality ${o.q}${o.print ? `; print ${o.print.slice(0, 120)}` : ""}`,
       ].join("\n"),
       worst: Math.round(this.ride.max),
     };

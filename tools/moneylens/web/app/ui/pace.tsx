@@ -2,7 +2,7 @@
 // the pointer or the arrow keys can run along (the card's figure follows it); in its own sheet, the month as a calendar
 // whose days are as deep as what they cost, and every day's figures in a table. SVG geometry is numbers; every colour
 // and type size comes from the stylesheet's tokens.
-import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { addMonths, daysBetween } from "../../../src/core/dates";
 import { getLang, t } from "../i18n";
 import { amountText } from "./common";
@@ -83,6 +83,16 @@ const dayOf = (month: string, index: number): string => `${month}-${String(index
 /** What had gone out by the same day of last month, or by its end when it was shorter. */
 export const byThen = (previous: readonly number[], index: number): number | undefined => previous[Math.min(index, previous.length - 1)];
 
+/** The axis spans the full calendar month. Never scrub past the last day we actually have. */
+export function scrubDay(x: number, width: number, days: number, available: number): number {
+  const share = (x - PAD) / Math.max(1, width - 2 * PAD);
+  return Math.max(0, Math.min(available - 1, Math.round(share * days) - 1));
+}
+
+export function differenceText(difference: number, currency: string): string {
+  return difference === 0 ? t("walletEven") : t(difference > 0 ? "walletAhead" : "walletBehind", { amount: amountText(Math.abs(difference), currency) });
+}
+
 /**
  * The front card's line. `current`: what has gone out by the end of each day so far this month; `previous`: the same
  * for each day of last month; `at`: the day run to (an index into `current`), or `null` for today; `onAt` is told
@@ -92,6 +102,10 @@ export const byThen = (previous: readonly number[], index: number): number | und
 export function MonthLine({ current, previous, month, currency, at, onAt }: { current: readonly number[]; previous: readonly number[]; month: string; currency: string; at: number | null; onAt: (index: number | null) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, height] = useSize(ref, [320, 104]);
+  // Scrubbing owns the whole line immediately. Finishing the reveal keeps it finished on release.
+  useLayoutEffect(() => {
+    if (at !== null) ref.current?.querySelector("svg")?.getAnimations?.().forEach((a) => a.finish());
+  }, [at !== null]);
   const id = useId();
   const days = daysIn(month);
   const last = current.length - 1;
@@ -113,10 +127,14 @@ export function MonthLine({ current, previous, month, currency, at, onAt }: { cu
   const pick = (clientX: number): void => {
     const box = ref.current?.getBoundingClientRect();
     if (!box || last < 0) return;
-    const share = (clientX - box.left - PAD) / Math.max(1, box.width - 2 * PAD);
-    onAt(Math.max(0, Math.min(last, Math.round(share * days) - 1)));
+    onAt(scrubDay(clientX - box.left, box.width, days, current.length));
   };
-  const held = useRef(false);
+  const held = useRef<number | null>(null);
+  const release = (event: PointerEvent): void => {
+    if (held.current !== event.pointerId) return;
+    held.current = null;
+    onAt(null);
+  };
   const key = (event: KeyboardEvent): void => {
     const step: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 };
     if (event.key === "Home" || event.key === "End") onAt(event.key === "Home" ? 0 : last);
@@ -141,29 +159,23 @@ export function MonthLine({ current, previous, month, currency, at, onAt }: { cu
       aria-valuemin={1}
       aria-valuemax={Math.max(1, current.length)}
       aria-valuenow={shown + 1}
-      aria-valuetext={valueText}
+      aria-valuetext={at === null || thenAt === undefined ? valueText : `${valueText}. ${differenceText(current[shown]! - thenAt, currency)}`}
       onKeyDown={key}
       onBlur={() => onAt(null)}
       onPointerDown={(event) => {
-        held.current = true;
+        if (!event.isPrimary || event.button !== 0) return;
+        held.current = event.pointerId;
+        event.currentTarget.setPointerCapture(event.pointerId);
         pick(event.clientX);
       }}
       onPointerMove={(event) => {
-        if (held.current || event.pointerType === "mouse") pick(event.clientX);
+        if (held.current === event.pointerId || event.pointerType === "mouse") pick(event.clientX);
       }}
-      onPointerUp={(event) => {
-        held.current = false;
-        if (event.pointerType !== "mouse") onAt(null);
-      }}
-      onPointerCancel={() => {
-        held.current = false;
-        onAt(null);
-      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
       onPointerLeave={(event) => {
-        if (event.pointerType === "mouse") {
-          held.current = false;
-          onAt(null);
-        }
+        if (held.current === null && event.pointerType === "mouse") onAt(null);
       }}
     >
       <svg class="month-line-svg" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">

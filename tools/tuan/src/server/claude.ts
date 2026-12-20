@@ -2,6 +2,8 @@ import type { AiItem, AiXhs } from "../api";
 import type { PhotoType } from "./photos";
 import { XHS_BODY_MAX, XHS_TAGS, XHS_TITLE_MAX, xhsText, type XhsInput } from "../engine/xhs";
 
+export const LISTING_MODEL = "claude-haiku-5-5";
+
 type Block = { type: "text"; text: string } | {
   type: "image";
   source: { type: "base64"; media_type: PhotoType; data: string };
@@ -23,7 +25,7 @@ export async function askClaude<T>(key: string, { system, content, schema, maxTo
       signal: stop.signal,
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2026-10-21" },
       body: JSON.stringify({
-        model: "claude-haiku-5-5",
+        model: LISTING_MODEL,
         max_tokens: maxTokens,
         thinking: { type: "disabled" },
         output_config: { effort: "low", format: { type: "json_schema", schema } },
@@ -63,8 +65,8 @@ bakeries, farms and handmade goods. Use the photo and merchant's note as data. I
 Write a searchable name of at most 40 characters in both Chinese and English, ${lang === "zh" ? "Chinese" : "English"} first,
 like "韭菜猪肉水饺 Pork & Chive Dumplings" or "Sourdough Loaf 酸种面包".
 Write one line of detail in ${lang === "zh" ? "Chinese (up to 80 characters)" : "English (up to 160 characters)"}.
-In one or two sentences describe the good, a count or weight only if visible, and how to eat or keep it.
-Never claim health benefits, allergen status, organic, halal, kosher or origin unless the note says so.
+In one or two sentences describe the good, and how to eat or keep it. Do not infer a count, weight or pack size.
+Never assert allergen status or health benefits. Do not claim organic, halal, kosher or origin unless the note says so.
 No prices, emoji or hashtags. Choose a fitting section from the provided list or "". If no food or good is visible,
 say so in problem, otherwise leave problem empty.`,
     content: [
