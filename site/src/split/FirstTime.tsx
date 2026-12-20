@@ -1,16 +1,11 @@
-import { ArrowRightLeft, Check, ChevronRight, CircleCheck, Copy, NotebookPen, QrCode, Share2 } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, CircleCheck, NotebookPen, QrCode } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
-import { track } from "../lib/track";
-import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
-import { balances, type Ledger } from "./core";
-import { FriendsToInvite } from "./Friends";
+import { balances } from "./core";
 import { money } from "./format";
 import { balanceLabel } from "./glance";
 import { askedOf, pickedOf, useInvites } from "./invites";
-import { inviteLink, inviteText, qrPath } from "./invite";
-import { copyText, FacePile, Sentences } from "./parts";
+import { FacePile } from "./parts";
 import { change, timings } from "./reveal";
 import { SAMPLE_ME, sampleLedger } from "./sample";
 import type { Held } from "./sync";
@@ -104,76 +99,6 @@ export function useFirstSteps(id: string, held: Held | undefined, hasExpenses: b
     } catch { /* keep the steps for this visit */ }
   }, [key, show, people, invited, settled, progress]);
   return { show, invited, settled, onSent: () => setShared(true) };
-}
-
-/** Only while getting started. The ordinary invitation doesn't report the result of the
- * clipboard or native share sheet. Use the same invitation, QR, friends and copy helpers here
- * so a cancelled share or a failure never advances the checklist. Rekeying stays in LedgerMenu. */
-export function FirstInvite({ onClose, onSent, ledger, held, lang, away }: {
-  onClose: () => void;
-  onSent: () => void;
-  ledger: Ledger;
-  held: Held;
-  lang: Lang;
-  away: boolean;
-}) {
-  const ready = held.made && !held.next;
-  const link = inviteLink(window.location.origin, ledger.id, held.key);
-  const qr = useMemo(() => ready ? qrPath(inviteLink(window.location.origin, ledger.id, held.key, "qr")) : null, [ready, ledger.id, held.key]);
-  const [copied, setCopied] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (copied === null) return;
-    const timer = window.setTimeout(() => setCopied(null), 2000);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-  const canShare = typeof navigator.share === "function";
-  const send = async (share: boolean) => {
-    if (share) {
-      try {
-        await navigator.share({ title: ledger.name, text: say(lang, "inviteLine", { name: ledger.name }), url: link });
-      } catch { return; }
-    } else {
-      const ok = await copyText(inviteText(ledger.name, link, lang));
-      setCopied(ok);
-      if (!ok) return;
-    }
-    track("share", "split");
-    onSent();
-  };
-  const copy = (
-    <Button tone={canShare ? "quiet" : "primary"} size={canShare ? "md" : "lg"} block={!canShare} icon={copied ? Check : Copy} onClick={() => void send(false)}>
-      {say(lang, copied ? "copied" : copied === false ? (canShare ? "copyNot" : "copyFailed") : canShare ? "copyLink" : "copyInvite")}
-    </Button>
-  );
-  return (
-    <Sheet open onClose={onClose} lang={lang} category="tool" title={say(lang, "inviteTitle")}
-      footer={!ready ? undefined : canShare ? (
-        <div className="split-pair">
-          {copy}
-          <Button icon={Share2} onClick={() => void send(true)}>{say(lang, "sendInvite")}</Button>
-        </div>
-      ) : copy}
-    >
-      <div className="split-invite-all">
-        <FriendsToInvite ledger={ledger} lang={lang} open ready={ready} onLeave={onClose} />
-        <section className="split-invite" aria-labelledby="split-invite-link">
-          <h3 id="split-invite-link" className="split-friends-head">{say(lang, "orLink")}</h3>
-          {ready ? (
-            <>
-              {qr && <div className="split-qr">
-                <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={say(lang, "qrLabel")} shapeRendering="crispEdges"><path d={qr.d} /></svg>
-              </div>}
-              <p><Sentences text={say(lang, "inviteHow")} lang={lang} /></p>
-              <p className="split-invite-who">{say(lang, "inviteWho")}</p>
-              <span className="ui-visually-hidden" role="status">{copied === null ? "" : say(lang, copied ? "copied" : "copyFailed")}</span>
-            </>
-          ) : (
-            <p className="split-invite-who" role="status">{say(lang, away ? "inviteNotYet" : "inviteMaking")}</p>
-          )}
-        </section>
-      </div>
-    </Sheet>
-  );
 }
 
 type Step = { done: boolean; act: () => void };

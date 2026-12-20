@@ -28,7 +28,7 @@ import { AddExpense } from "./AddExpense";
 import { ClaimSheet } from "./Claim";
 import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger } from "./core";
 import { localDay, money, signedMoney } from "./format";
-import { Checklist, FirstInvite, useFirstSteps } from "./FirstTime";
+import { Checklist, useFirstSteps } from "./FirstTime";
 import { balanceLabel, rowPart } from "./glance";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
@@ -120,7 +120,7 @@ export function LedgerPage({ id }: { id: string }) {
   const [claiming, setClaiming] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
-  const [inviting, setInviting] = useState<"first" | "send" | "change" | null>(() => (wasStarted(id) ? "first" : null));
+  const [inviting, setInviting] = useState<"send" | "change" | null>(() => (wasStarted(id) ? "send" : null));
   useEffect(() => doneStarting(id), [id]);
   const [people, setPeople] = useState(false);
   const [picture, setPicture] = useState(false);
@@ -324,7 +324,7 @@ export function LedgerPage({ id }: { id: string }) {
 
   // locked by its owner: everything on the page can be read, and nothing on it changes the ledger
   const locked = ledger.locked !== undefined;
-  const invite = () => setInviting(steps.show && !steps.invited && !held.next ? "first" : "send");
+  const invite = () => setInviting("send");
   const line = syncLine({ made: held.made, waiting: held.waiting, locked, mine: !!held.owner }, sync, lang);
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
@@ -447,36 +447,32 @@ export function LedgerPage({ id }: { id: string }) {
         away={sync.away || !!sync.trouble}
         lang={lang}
       />
-      {inviting === "first" ? (
-        <FirstInvite onClose={() => setInviting(null)} onSent={steps.onSent}
-          ledger={ledger} held={held} lang={lang} away={sync.away || !!sync.trouble} />
-      ) : (
-        <LedgerMenu
-          open={menu}
-          onClose={() => setMenu(false)}
-          ledger={ledger}
-          me={me}
-          lang={lang}
-          status={line}
-          inviteKey={held.key}
-          made={held.made}
-          owner={!!held.owner}
-          changing={!!held.next}
-          // (a ledger the server can't make now, whatever the reason, has no invitation to show either)
-          away={sync.away || !!sync.trouble}
-          mine={!!account && held.acct === account}
-          signIn={sync.trouble === "signin"}
-          onDeleted={(erased) => {
-            if (erased) tellList("erased");
-            toList();
-          }}
-          inviting={inviting}
-          onInviting={(how) => how === "send" ? invite() : setInviting(how)}
-          people={people}
-          onPeople={setPeople}
-          onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
-        />
-      )}
+      <LedgerMenu
+        open={menu}
+        onClose={() => setMenu(false)}
+        ledger={ledger}
+        me={me}
+        lang={lang}
+        status={line}
+        inviteKey={held.key}
+        made={held.made}
+        owner={!!held.owner}
+        changing={!!held.next}
+        // (a ledger the server can't make now, whatever the reason, has no invitation to show either)
+        away={sync.away || !!sync.trouble}
+        mine={!!account && held.acct === account}
+        signIn={sync.trouble === "signin"}
+        onDeleted={(erased) => {
+          if (erased) tellList("erased");
+          toList();
+        }}
+        inviting={inviting}
+        onInviting={(how) => how === "send" ? invite() : setInviting(how)}
+        people={people}
+        onPeople={setPeople}
+        onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
+        onInviteSent={steps.onSent}
+      />
     </div>
   );
 }
