@@ -3,6 +3,7 @@ import { BASE } from "../base";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
 import { getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
 import { kept } from "./kept";
+import { seen } from "./pictures";
 
 const merchant = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
 export const address = () => location.pathname + location.search;
@@ -121,6 +122,54 @@ function inSight(el: HTMLElement) {
   return rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
 }
 
+/** The pictures in sight on the page being left, kept in memory (and decoded) for the way back to it: three pages'
+ * worth, the newest last. Without them the phone may have to read them again from its disk, too late for the
+ * first frame of the slide back. */
+const held = new Map<string, HTMLImageElement[]>();
+const MOST_HELD = 12;
+const SETTLE = 150;
+function picturesInSight(): string[] {
+  const srcs = new Set<string>();
+  for (const img of document.querySelectorAll<HTMLImageElement>("#app img")) {
+    const src = img.currentSrc || img.src;
+    if (src && img.complete && img.naturalWidth > 0 && inSight(img)) srcs.add(src);
+    if (srcs.size >= MOST_HELD) break;
+  }
+  return [...srcs];
+}
+function hold(page: string, srcs: string[]) {
+  held.delete(page);
+  held.set(page, srcs.map((src) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = src;
+    img.decode().catch(() => {});
+    return img;
+  }));
+  while (held.size > 3) held.delete(held.keys().next().value!);
+}
+/** Back to a page: the pictures it showed decoded before it slides in (a moment at most, while the page on
+ * screen holds still), so none slides in blank. */
+function pictures(page: string, srcs: unknown): Promise<unknown> | null {
+  if (!Array.isArray(srcs) || !srcs.length) return null;
+  if (!held.has(page)) hold(page, srcs.filter((src): src is string => typeof src === "string").slice(0, MOST_HELD));
+  return Promise.race([
+    Promise.all(held.get(page)!.map((img) => img.decode().catch(() => {}))),
+    new Promise((done) => setTimeout(done, SETTLE)),
+  ]);
+}
+
+/** A page drawn again (going back, or from what was kept) paints the pictures in sight that this phone already
+ * has with its first frame. Left lazy, or to decode on their own, they'd be blank cards for a few frames: a
+ * white flash while the page slides in, or right after the phone's own swipe back. */
+function sharpen() {
+  for (const img of document.querySelectorAll<HTMLImageElement>("#app img")) {
+    if (img.decoding === "sync" || !(img.complete || seen(img.src)) || !inSight(img)) continue;
+    if (img.loading === "lazy") img.loading = "eager";
+    img.decoding = "sync";
+  }
+}
+
 export function navigate(
   show: (path: string) => void,
   inApp = merchant,
@@ -163,9 +212,12 @@ export function navigate(
     const url = new URL(location.href);
     // The page underneath stays, live, until the next one's answer is in (it's usually on its way since
     // pointer down), so what slides in is the page and never its placeholder. A view transition is only
-    // started once there's nothing left to wait for: WebKit paints the page while its update runs.
-    const ready = back || uaDidIt || drawable(url) ? null : Promise.race([warmPage(url).catch(() => {}), new Promise((done) => setTimeout(done, WAIT))]);
-    if (ready && link) {
+    // started once there's nothing left to wait for: WebKit paints the page while its update runs. Going
+    // back waits the same way, unless the phone's own swipe already showed the page: then it's drawn at once.
+    const data = uaDidIt || drawable(url) ? null : Promise.race([warmPage(url).catch(() => {}), new Promise((done) => setTimeout(done, WAIT))]);
+    const shots = back && !uaDidIt ? pictures(path, saved?.pics) : null;
+    const ready = data || shots ? Promise.all([data, shots]) : null;
+    if (data && link) {
       busy = link;
       link.setAttribute("aria-busy", "true");
     }
@@ -200,6 +252,7 @@ export function navigate(
             for (const row of rows()) row.scrollLeft = saved.rows[row.dataset.scrollRow!] ?? 0;
           }
           if (buyer && hash && !y) document.getElementById(hash.slice(1))?.scrollIntoView();
+          sharpen();
           return title && scrollY >= y - 1;
         };
         if (!place()) {
@@ -270,7 +323,8 @@ export function navigate(
     if (replace || shown !== drawn) {
       history.replaceState({ previous: history.state?.previous }, "", url);
     } else {
-      const state = { ...history.state, y: scrollY };
+      const state = { ...history.state, y: scrollY, pics: picturesInSight() };
+      hold(address(), state.pics);
       if (buyer) {
         state.rows = Object.fromEntries(Array.from(rows(), row => [row.dataset.scrollRow, row.scrollLeft]));
         state.tile = tile && inSight(tile) ? url.pathname : undefined;

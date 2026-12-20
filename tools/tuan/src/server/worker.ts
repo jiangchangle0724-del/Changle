@@ -45,6 +45,7 @@
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
+//   POST /tuan/api/my/shops/<slug>/ai-bulk    count draft use and record interest once per shop
 //   POST /tuan/api/my/shops/<slug>/ai/item    suggest listing text from a photo of the goods
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
@@ -130,7 +131,7 @@ import {
   before,
   cancelOrder,
   decideApplication,
-  hasPhoto, ownsPhoto, takeAiUse, monthlyAiUses, itemSections,
+  hasPhoto, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, pickupAvailability,
   insertApplication,
   insertOffer, readPacks,
@@ -2056,6 +2057,23 @@ async function applyForShop(req: Request, env: Env, ctx: ExecutionContext | unde
 type DraftResult = AiItem | null | "busy";
 const drafts = new Map<string, { until: number; result: Promise<DraftResult> }>();
 
+async function aiBulkInterest(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  // Site-wide access and a helper's goods permission are not ownership.
+  const member = shop && await memberRole(db, shop.id, who.email);
+  if (!shop || !member) return refuse("notfound");
+  if (member.role !== "full") return refuse("forbidden");
+  if (shop.demo) return json({ ask: false });
+  const { event, item } = (await body(req, 512)) ?? {};
+  if (event === "used") {
+    if (typeof item !== "string" || !/^[A-Za-z0-9_-]{1,24}$/.test(item)) return refuse("bad");
+    return json({ ask: await recordAiBulk(db, shop.id, { event, item }, now) });
+  }
+  if (event !== "shown" && event !== "yes" && event !== "no" && event !== "saved") return refuse("bad");
+  await recordAiBulk(db, shop.id, { event }, now);
+  return json({ ask: false });
+}
+
 async function writeItem(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
   const shop = await shopBySlug(db, slug);
@@ -2463,7 +2481,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     const events = await eventCounts(db, growth.periods, now);
     const uses = await monthlyAiUses(db, vancouverDay(now));
     const aiUses = uses || env.ANTHROPIC_API_KEY ? uses : null;
-    return json({ growth, events, aiUses, sources: rows.sources, now } satisfies GrowthPage);
+    const aiBulk = await aiBulkCounts(db, growth, now);
+    return json({ growth, events, aiUses, aiBulk, sources: rows.sources, now } satisfies GrowthPage);
   }
   if (a === "my" || a === "admin") {
     const who = await signedIn(req, env, ctx, now);
@@ -2490,6 +2509,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "offers" && post) return startOffer(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "helpers" && (get || post)) return moveHelper(req, db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "ai-bulk" && post) return aiBulkInterest(req, db, who, c, now);
     if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "ai" && parts[4] === "item" && post) return writeItem(req, env, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "photos" && post) return takePhoto(req, env, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "store" && post) return myStore(db, who, c, now);

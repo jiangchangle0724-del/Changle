@@ -3423,6 +3423,7 @@ html.moving-sort::view-transition-new(sort-card) {
 /* ---------- what the records show (Dashboard.tsx): a card for each, side by side under the finger on a phone ---------- */
 .dashboard-insights {
   gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
 }
 .insight-cards {
   display: flex;
@@ -3529,6 +3530,44 @@ html.moving-sort::view-transition-new(sort-card) {
 .is-balance.is-b .insight-pair-fill { fill: var(--cobalt); }
 .is-rise.is-a .insight-pair-fill { fill: var(--danger-ink); }
 .is-fall.is-a .insight-pair-fill { fill: var(--success-ink); }
+.is-compare.is-a .insight-pair-fill { fill: var(--cobalt); }
+.insight-full, .insight-full .insight-list {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+.dashboard-insights .insight-list > li.insight {
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  grid-template: 1fr auto / minmax(0, 1fr);
+}
+.dashboard-insights .insight-pick {
+  min-height: var(--tap-crowded);
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.dashboard-insights .insight-figure { text-align: start; font-size: var(--text-2xl); }
+.dashboard-insights .share-go { opacity: 1; }
+.insight-kind { flex: 1; font-size: var(--text-sm); font-weight: 700; }
+.insight-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  border-top: 1px solid var(--color-line);
+}
+.insight-actions button, .insight-all, .insight-restore {
+  min-height: var(--tap-crowded);
+  min-width: var(--tap-crowded);
+  color: var(--cobalt);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  border-radius: var(--r-field);
+}
+.insight-actions .insight-mute { color: var(--color-text-2); font-weight: 500; }
+.insight-all, .insight-restore { flex: none; }
+.dashboard-insights button:active { background: var(--color-raised); }
 @media (min-width: 1180px) {
   .insight-cards {
     display: grid;
