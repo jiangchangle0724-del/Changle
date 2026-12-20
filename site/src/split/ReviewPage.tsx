@@ -13,8 +13,10 @@ import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import type { Ledger } from "./core";
 import { dayName, money, percent } from "./format";
+import { CATEGORY_GEL } from "./categories";
 import { CATEGORY_WORD, nameFor, paidBy, spentOn } from "./lines";
 import { Bar, Face, FacePile, KindMark, Rolling } from "./parts";
+import { tonesOf } from "./people";
 import { PosterSheet } from "./PosterSheet";
 import { lookOf, paintReview } from "./paint";
 import { reviewOf, reviewPicture, type Review } from "./review";
@@ -55,9 +57,9 @@ function Page({ head, cover = false, children }: { head?: string; cover?: boolea
 }
 
 /** A bar as long as its share of the longest (an SVG, so its length is an attribute, never a style). */
-function Gauge({ part, top = false }: { part: number; top?: boolean }) {
+function Gauge({ part, top = false, tone }: { part: number; top?: boolean; tone: string }) {
   return (
-    <svg className={`split-review-bar${top ? " is-top" : ""}`} viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+    <svg className={`split-review-bar ${tone}${top ? " is-top" : ""}`} viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
       <rect className="split-review-bar-track" width="100" height="6" rx="3" />
       <rect className="split-review-bar-fill" width={Math.max(2, part * 100)} height="6" rx="3" />
     </svg>
@@ -98,6 +100,8 @@ function Story({ ledger, r, me, lang, year, onSettle, onSend }: { ledger: Ledger
   const kinds = r.kinds.slice(0, KINDS_SHOWN);
   const allKinds = r.kinds.reduce((n, k) => n + k.amount, 0);
   const payers = r.payers.slice(0, PAYERS_SHOWN);
+  // (each one's bar in the colour of their face)
+  const tones = tonesOf(ledger.members);
   const allPaid = r.payers.reduce((n, p) => n + p.amount, 0);
   const highest = Math.max(...r.bars.map((b) => b.amount));
   const left = r.transfers - r.done;
@@ -141,7 +145,7 @@ function Story({ ledger, r, me, lang, year, onSettle, onSend }: { ledger: Ledger
                       {sum(k.amount)}
                       <small>{percent(k.amount, allKinds, lang)}</small>
                     </span>
-                    <Gauge part={k.amount / kinds[0].amount} top={i === 0} />
+                    <Gauge part={k.amount / kinds[0].amount} top={i === 0} tone={`is-kind ${CATEGORY_GEL[k.kind]}`} />
                   </li>
                 ))}
               </ul>
@@ -195,7 +199,7 @@ function Story({ ledger, r, me, lang, year, onSettle, onSend }: { ledger: Ledger
                       {sum(p.amount)}
                       <small>{percent(p.amount, allPaid, lang)}</small>
                     </span>
-                    <Gauge part={p.amount / payers[0].amount} top={i === 0} />
+                    <Gauge part={p.amount / payers[0].amount} top={i === 0} tone={`is-tone-${tones[p.id] ?? 0}`} />
                   </li>
                 ))}
               </ul>

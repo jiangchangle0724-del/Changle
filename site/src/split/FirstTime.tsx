@@ -37,7 +37,16 @@ export function FirstTime({ lang }: { lang: Lang }) {
           <span ref={seal} className="split-ledger-seal" lang="zh-CN">{W.name.zh}</span>
         </div>
       </div>
-      <h2>{say(lang, "firstTitle")}</h2>
+      {/* (a headline breaks between its phrases, never inside one: 一起出去玩， / 钱的事交给两清) */}
+      <h2>
+        {say(lang, "firstTitle")
+          .split(/(?<=[，,？?！!])\s*/)
+          .map((phrase, i) => (
+            <span key={i} className="split-phrase">
+              {phrase}
+            </span>
+          ))}
+      </h2>
       <ol>
         <li><NotebookPen aria-hidden="true" />{say(lang, "firstStep1")}</li>
         <li><QrCode aria-hidden="true" />{say(lang, "firstStep2")}</li>

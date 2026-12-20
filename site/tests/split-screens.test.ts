@@ -42,7 +42,7 @@ import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/his
 import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
-import { GRAPH, graphOf } from "../src/split/graph";
+import { GRAPH, graphOf, nameUnder } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
 import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
 import { DAYS_SHOWN, reviewOf } from "../src/split/review";
@@ -839,7 +839,8 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
     ok(!times.length, `${p}: timings come from tokens${times.length ? ` (found ${times.slice(0, 3).join(", ")})` : ""}`);
     const fonts = (rules.match(/font(-size)?\s*:[^;]+;/g) ?? []).filter((f) => !/var\(--text-/.test(f) && !/font\s*:\s*inherit/.test(f));
     ok(!fonts.length, `${p}: every font size is a step of the scale${fonts.length ? ` (found ${fonts.slice(0, 2).join(" ")})` : ""}`);
-    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")));
+    // (or one the file sets itself, from tokens: split.css's --tone, each person's colour)
+    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:\\s*var\\(--`).test(rules));
     ok(!unknown.length, `${p}: every token it uses is one tokens.css defines${unknown.length ? ` (not ${unknown.join(", ")})` : ""}`);
     ok(/prefers-reduced-motion/.test(css), `${p}: says what happens with reduced motion`);
     const classes = [...new Set([...rules.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]))].filter((c) => !/^(split|is|ui)-|^(split|field|field-label)$/.test(c));
@@ -1123,7 +1124,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([p.mark, p.name, p.head, p.clear], ["两清 · All Square", "惠斯勒周末", "4 笔转账，全部两清", false], "the picture's top: the mark, the ledger, how many transfers settle it");
   eq([p.scan, p.site, POSTER_URL], ["扫码，下回一起记", "changle.ca/split", "https://changle.ca/split?from=poster"], "the poster sends strangers to the start page with no ledger id or key");
   ok(qrPath(POSTER_URL) !== null, "the public address fits in a code");
-  const palette = [...read("src/split/split.css").matchAll(/\.split-face\.is-tone-(\d+),[^{]+\{\s*background: var\(--gel-([a-z]+)\)/g)];
+  const palette = [...read("src/split/split.css").matchAll(/\.is-tone-(\d+) \{\s*--tone: var\(--gel-([a-z]+)\)/g)];
   eq(palette.map((m) => [Number(m[1]), m[2]]), FACE_GELS.map((gel, i) => [i, gel]), "the poster uses the ledger's face palette in the same order");
   eq(FACE_GELS.length, TONES, "every ledger tone is covered");
   eq(p.rows.map((r) => [r.from.name, r.to.name, r.amount, r.status, r.paid]), [["Jason", "小王", "$77.50", "还没转", false], ["小李", "Steve", "$42.50", "还没转", false], ["小李", "小王", "$31.00", "还没转", false], ["小李", "阿美", "$4.00", "还没转", false]], "each transfer by name, never 你: the whole group reads it");
@@ -2023,6 +2024,34 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     else if (clashes(gr)) bad = `seed ${seed}: two amounts on each other (${p.steps.length} transfers)`;
   }
   eq(bad, "", `2,000 random ledgers' plans (${drawn} pictured): everything inside the picture, every transfer drawn, no curves crossing up to five transfers (past that some must), no amount on another`);
+  // 都转给一个人 (2026-12-20): through one person, with amounts as the page writes them up to the
+  // biggest there can be, the one in the middle and the box wide enough that no amount sits on a face
+  const over = (gr: NonNullable<ReturnType<typeof graphOf>>) =>
+    gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < e.label.w / 2 + GRAPH.r && Math.abs(e.label.y - n.y) < GRAPH.labelH / 2 + GRAPH.r));
+  let wrong = "";
+  let through = 0;
+  for (let seed = 1; seed <= 2000 && !wrong; seed++) {
+    const l = randomLedger(seed);
+    const big = seed % 4 === 0;
+    const hub = l.members[seed % l.members.length].id;
+    const p = settlement({ ...l, hub });
+    // (a quarter of them as if each amount were in the millions: only the pills' widths change)
+    const width = (i: number) => 18 + [...money(big ? Math.min(p.steps[i].amount * 997, MAX_AMOUNT) : p.steps[i].amount, l.currency, "zh")].length * 7.2;
+    const gr = graphOf(p, l.members.map((m) => m.id), width);
+    if (!gr) continue;
+    const middle = gr.nodes.filter((n) => Math.abs(n.x - gr.width / 2) < 1);
+    if (middle.length) through++;
+    if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width)) wrong = `seed ${seed}: a face outside the picture`;
+    else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width)) wrong = `seed ${seed}: an amount outside the picture`;
+    else if (clashes(gr)) wrong = `seed ${seed}: two amounts on each other`;
+    else if (middle.length && over(gr)) wrong = `seed ${seed}: an amount on a face (${gr.width} wide)`;
+  }
+  eq(wrong, "", `2,000 random ledgers settled through one of them (${through} with someone in the middle, a quarter of them in millions): everything inside, no amount on another or on a face`);
+  eq(
+    ["小王", "欧阳娜娜娜", "欧阳娜娜娜娜", "Bartholomew Fitzgera", "Wolfgang", "Wolfgang Wilhelmsson", "🦊小狐狸", "José María Álvarez"].map(nameUnder),
+    ["小王", "欧阳娜娜娜", "欧阳娜娜…", "Bartholo…", "Wolfgang", "Wolfgang…", "🦊小狐狸", "José Mar…"],
+    "a name under its face: whole up to ten letters' width (five Chinese characters), else eight letters' width and …",
+  );
 }
 
 // ---------- 33. 谁该付下一笔: whoever owes the most, over the list and in 谁付的 ----------

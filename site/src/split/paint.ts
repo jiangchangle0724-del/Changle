@@ -136,7 +136,7 @@ function pairColumns(ctx: CanvasRenderingContext2D, look: Look, rows: { from: Pi
 }
 
 /** Keep both names visible, each in its column. */
-function pair(ctx: CanvasRenderingContext2D, look: Look, from: PictureFace, to: PictureFace, y: number, cols: { from: number; to: number }) {
+function pair(ctx: CanvasRenderingContext2D, look: Look, from: PictureFace, to: PictureFace, y: number, cols: { from: number; to: number }, paid = false) {
   const { radius, gap, arrow, inset } = PAIR;
   const nameFont = font(700, 17, look.body);
   ctx.font = nameFont;
@@ -159,7 +159,8 @@ function pair(ctx: CanvasRenderingContext2D, look: Look, from: PictureFace, to: 
   };
   face(from, first, PAD);
   const x = PAD + 2 * radius + gap + cols.from + inset;
-  ctx.strokeStyle = look.text2;
+  // (the arrow in the colour of whoever pays, as their curve is on the page; a paid one quiet)
+  ctx.strokeStyle = paid ? look.text2 : look.faces[from.tone];
   ctx.lineWidth = 1.5 * U;
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.beginPath();
@@ -258,7 +259,7 @@ function layout(ctx: CanvasRenderingContext2D, p: Picture, look: Look, draw: boo
     ctx.textBaseline = "middle";
     if (row.paid) ctx.globalAlpha = 0.7;
     // Names and money never compete: the amount has the whole second line after the status.
-    if (draw) pair(ctx, look, row.from, row.to, y + 28 * U, cols);
+    if (draw) pair(ctx, look, row.from, row.to, y + 28 * U, cols, !!row.paid);
     y += 62 * U;
     ctx.font = font(600, 14, look.body);
     const available = INNER - ctx.measureText(row.status).width - 32 * U;

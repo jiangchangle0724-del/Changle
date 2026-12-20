@@ -33,6 +33,7 @@ import { Invitations, PickFriends, useInvitations } from "./Friends";
 import { enterGoesTo } from "./keys";
 import { justStarted, pickFriends } from "./invites";
 import { Bar, FacePile } from "./parts";
+import { markOf, TONES } from "./people";
 import type { Person } from "./shape";
 import { isKept, newId, useSaved } from "./store";
 import type { Held } from "./sync";
@@ -355,14 +356,16 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
           </p>
           {others.length > 0 && (
             <ul className="split-chips">
-              {others.map((o) => (
-                <li key={o.name}>
+              {others.map((o, i) => (
+                // (a name added by hand shows the face it will have in the ledger: its colour, after
+                // yours, and its mark, 小王's 王, as the members sheet and the picture show it)
+                <li key={o.name} className={o.friend ? undefined : `is-tone-${(i + 1) % TONES}`}>
                   {/* a friend picked shows their face on changle.ca */}
                   <RosterChip
                     name={o.name}
                     lang={lang}
                     size="sm"
-                    face={o.friend && <Avatar uid={o.friend.id} name={o.friend.name} av={o.friend.av} ac={o.friend.ac} size={FACE} />}
+                    face={o.friend ? <Avatar uid={o.friend.id} name={o.friend.name} av={o.friend.av} ac={o.friend.ac} size={FACE} /> : markOf(o.name)}
                     onRemove={() => setOthers(others.filter((x) => x !== o))}
                   />
                 </li>

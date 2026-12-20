@@ -607,8 +607,10 @@ function Balance({ net, from, currency, lang }: { net: number; from: number | nu
       <p aria-hidden="true" className={shown ? "split-standing-words" : "split-standing-lead"}>
         <Shift value={tone}>{words}</Shift>
       </p>
-      {/* square, there's no number to show: 你两清了 says it all (a count down to zero ends there) */}
-      {shown !== 0 && (
+      {/* square, there's no number to show: 你两清了 says it all (a count down to zero ends there).
+          A count up from zero has its line from the first frame: the list under it doesn't move
+          after the expense just recorded was brought into sight (it slid behind the dock, 2026-12-20) */}
+      {(shown !== 0 || net !== 0) && (
         <p aria-hidden="true" className={`split-figure ${widest.length > 15 ? "is-wide" : sizeClass(widest)} ${tone}`}>
           {current}
         </p>

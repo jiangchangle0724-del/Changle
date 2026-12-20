@@ -28,6 +28,29 @@ export type GraphEdge = {
 };
 export type Graph = { width: number; height: number; nodes: GraphNode[]; edges: GraphEdge[] };
 
+/** Characters as wide as two letters: Chinese, Japanese, Korean, full-width forms and emoji. */
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
+
+/**
+ * A name as it goes under its face: whole up to ten letters' width (five Chinese characters, ten
+ * letters), else as much as eight letters' width and "…" (欧阳娜娜…, Bartholo…), so a long name
+ * stays inside the picture at any size (2026-12-20; it was cut at five characters of either kind,
+ * too wide in Chinese and too short in letters). The list under the picture says it whole.
+ */
+export function nameUnder(name: string): string {
+  const chars = [...name.trim()];
+  const width = (c: string) => (WIDE.test(c) ? 2 : 1);
+  if (chars.reduce((n, c) => n + width(c), 0) <= 10) return name.trim();
+  let kept = "";
+  let room = 8;
+  for (const c of chars) {
+    if (width(c) > room) break;
+    room -= width(c);
+    kept += c;
+  }
+  return `${kept.trimEnd()}…`;
+}
+
 /** A point on a cubic curve. */
 const at = (t: number, p0: number, p1: number, p2: number, p3: number) => (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
 
@@ -39,7 +62,8 @@ const at = (t: number, p0: number, p1: number, p2: number, p3: number) => (1 - t
 export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: number) => number): Graph | null {
   const steps = plan.steps;
   if (steps.length < 2 || steps.length > GRAPH.most) return null;
-  const { width, row, pad, r, labelH } = GRAPH;
+  const { row, pad, r, labelH } = GRAPH;
+  let width = GRAPH.width;
   const paying = new Set(steps.map((s) => s.from));
   // Who pays whom makes one or more trees (the fewest transfers never go round in a circle). Each
   // tree gets rows of its own, so no curve crosses into another's; within one, its people go down in
@@ -90,6 +114,13 @@ export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: n
     : blocks.reduce((a, b) => a + Math.max(b.froms.length, b.tos.length), 0);
   // (room under the lowest face for its name)
   const height = 2 * pad + (rows - 1) * row + 2 * r + 14;
+  // (through one person the amounts have half the width each, between a face and the middle one: the
+  // box widens until the widest fits there with room either side, and the page draws it a little
+  // smaller; an amount on its pill never sits on a face, 2026-12-20)
+  if (via) {
+    const widest = Math.max(...steps.map((_, i) => labelWidth(i)));
+    width = Math.max(GRAPH.width, Math.ceil(2 * (widest + 12 + pad + 3 * r)));
+  }
   const nodes: GraphNode[] = [];
   let first = 0;
   const put = (ids: string[], side: "from" | "to", x: number, tall: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: pad + r + (first + (tall - ids.length) / 2 + i) * row }));

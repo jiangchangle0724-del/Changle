@@ -23,11 +23,11 @@ import { money, percent } from "./format";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
 import { CATEGORY_WORD, dayLabel, nameFor, paysLine, personLine, personStands, spentOn, summaryLines } from "./lines";
-import { GRAPH, graphOf } from "./graph";
+import { GRAPH, graphOf, nameUnder } from "./graph";
 import { change, timings } from "./reveal";
 import { markOf, peopleOf, statementOf, tonesOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
-import { copyText, keepInSight, KindMark, SendLink, Tick, tokenMs, useKeyboardUp } from "./parts";
+import { copyText, Face, keepInSight, KindMark, SendLink, Tick, tokenMs, useKeyboardUp } from "./parts";
 import { doneLeaves, enterGoesTo } from "./keys";
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { remindNet } from "./net";
@@ -117,7 +117,7 @@ export function SettleView({
   // the stamp lands only when the last transfer is marked while this page is open; a ledger opened
   // already square just shows it
   const { graph, picture, square, stamping } = useGraph(shown, graphPage);
-  usePlanLayout(area, graph, picture, square);
+  usePlanLayout(area, graph, picture, square, ledger.hub);
   useLayoutEffect(() => {
     // A different pair of names can wrap onto fewer lines above a tick. At the top of
     // the page scrolling alone can't compensate. Undo releases the measured row heights.
@@ -176,6 +176,8 @@ export function SettleView({
     setTicks([...active, { id, index, heights }]);
     toast(say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
   };
+  // (each one's ring in the colour of their curve in the picture above, 2026-12-20)
+  const tones = tonesOf(ledger.members);
   // 转入、转出 (Steve, 2026-12-20): what still comes to you in the colour of what you are owed, what you
   // still pay in the colour of what you owe; others' transfers, and paid ones, as they were
   const way = (r: Line): string => (r.paid || !me ? "" : r.to === me ? " is-owed" : r.from === me ? " is-owing" : "");
@@ -187,7 +189,7 @@ export function SettleView({
             <CircleCheck />
           </span>
         ) : (
-          <button type="button" className="split-due-ring" aria-label={say(lang, "markPaidFor", { line: paysLine(ledger, r.from, r.to, me, lang), amount: money(r.amount, ledger.currency, lang) })} onClick={() => markPaid(r)}>
+          <button type="button" className={`split-due-ring is-tone-${tones[r.from] ?? 0}`} aria-label={say(lang, "markPaidFor", { line: paysLine(ledger, r.from, r.to, me, lang), amount: money(r.amount, ledger.currency, lang) })} onClick={() => markPaid(r)}>
             <Circle aria-hidden="true" />
             <Tick />
           </button>
@@ -547,15 +549,20 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
   const person = people.find((p) => p.id === who);
   const statement = who ? statementOf(ledger, who) : null;
   const sum = (n: number) => money(n, ledger.currency, lang);
+  // (owed in the colour of 借出, owing in the colour of 借入, square quiet: as the rows of 账目 say it)
+  const toneOf = (p: { net: number }) => (p.net > 0 ? "is-owed" : p.net < 0 ? "is-owing" : "is-even");
   const stands = (p: { net: number }) => {
     const s = personStands(p);
     return (
-      <span className="split-row-amount">
+      <span className={`split-row-amount ${toneOf(p)}`}>
         <small>{say(lang, s.word)}</small>
         {s.amount !== null && sum(s.amount)}
       </span>
     );
   };
+  // each one's balance as a bar from the middle, against the biggest: owed to the right, owing to the
+  // left, so who is furthest out reads down the list at a glance (2026-12-20)
+  const most = Math.max(1, ...people.map((p) => Math.abs(p.net)));
   const today = localDay(Date.now());
   const paidCount = statement?.expenses.filter((x) => x.paid > 0).length ?? 0;
   const shareCount = statement?.expenses.filter((x) => x.share > 0).length ?? 0;
@@ -564,17 +571,38 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
     <>
       <h3 className="split-subhead">{say(lang, "eachPerson")}</h3>
       <ul className="split-rows split-people">
-        {people.map((p) => (
-          <li key={p.id}>
-            <button type="button" className="split-row" onClick={() => setOpen(p.id)}>
-              <span className="split-row-text">
-                <strong>{nameFor(ledger, p.id, me, lang)}</strong>
-                <span>{personLine(p, ledger.currency, lang)}</span>
-              </span>
-              {stands(p)}
-            </button>
-          </li>
-        ))}
+        {people.map((p) => {
+          const reach = (Math.abs(p.net) / most) * 100;
+          return (
+            <li key={p.id}>
+              <button type="button" className="split-row is-person" onClick={() => setOpen(p.id)}>
+                <Face name={ledger.members.find((m) => m.id === p.id)?.name ?? ""} ledger={ledger} id={p.id} />
+                <span className="split-row-text">
+                  <strong>{nameFor(ledger, p.id, me, lang)}</strong>
+                  {/* (it breaks between its parts, never inside one: 已收 stays one word, its dot at the line's end) */}
+                  <span className="split-person-line">
+                    {personLine(p, ledger.currency, lang)
+                      .split(" · ")
+                      .map((part, i, all) => (
+                        <span key={i} className="split-part">
+                          {part}
+                          {i < all.length - 1 && " · "}
+                        </span>
+                      ))}
+                  </span>
+                </span>
+                {stands(p)}
+                {/* (under the words and the amount, every row's bar as long as the next one's, so their
+                    middles line up down the list) */}
+                <svg className={`split-balance ${toneOf(p)}`} viewBox="-100 0 200 4" preserveAspectRatio="none" aria-hidden="true">
+                  <rect x={-100} width={200} height={4} />
+                  {reach > 0 && <rect x={p.net < 0 ? -reach : 0} width={reach} height={4} />}
+                  <rect x={-0.6} width={1.2} height={4} />
+                </svg>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <Sheet open={!!open} onClose={() => setOpen(null)} lang={lang} category="tool" title={who ? nameFor(ledger, who, me, lang) : ""}>
         {person && statement && (
@@ -747,7 +775,7 @@ function withTicks(plan: Settlement, ticks: TickSlot[]): Settlement {
 
 /** The picture's footprint, from graphOf's viewBox, and its names a size up where it is drawn
  * narrower than it was made. */
-function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<SVGSVGElement | null>, picture: Settlement, square: boolean) {
+function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<SVGSVGElement | null>, picture: Settlement, square: boolean, way: string | undefined) {
   const hasGraph = !square && picture.steps.length >= 2 && picture.steps.length <= GRAPH.most;
   useLayoutEffect(() => {
     const box = area.current;
@@ -758,11 +786,14 @@ function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<
     const { width: units, height } = svg.viewBox.baseVal;
     svg.style.aspectRatio = `${units} / ${height}`;
     // (the picture stays first, even where the list then starts under the dock: Steve, 2026-12-20)
-    const fit = () => box.classList.toggle("is-narrow", svg.getBoundingClientRect().width < GRAPH.width);
+    // (its names a size up where it is drawn smaller than it was laid out: a narrow phone, or a box
+    // widened for big amounts through one person)
+    const fit = () => box.classList.toggle("is-narrow", svg.getBoundingClientRect().width < units);
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [area, graph, hasGraph]);
+    // (a new way to settle is a new picture: its own footprint, not the old one's, 2026-12-20)
+  }, [area, graph, hasGraph, way]);
 }
 
 /** A server acknowledgement can replace the ledger while the phone's own payment is leaving.
@@ -876,12 +907,12 @@ function SettleGraph({ graph, ledger, plan, me, lang }: { graph: Ref<SVGSVGEleme
   if (!g) return null;
   const tones = tonesOf(ledger.members);
   const member = (id: string) => ledger.members.find((m) => m.id === id);
-  // (a long name cut short under its face: the list says it whole)
-  const short = (s: string) => ([...s].length > 6 ? `${[...s].slice(0, 5).join("")}…` : s);
   return (
     <svg ref={graph} className="split-graph" viewBox={`0 0 ${g.width} ${g.height}`} aria-hidden="true">
+      {/* each one's curve, its arrowhead and its amount in the colour of the face it leaves (2026-12-20),
+          so a line can be followed by its colour where several cross */}
       {g.edges.map((e) => (
-        <g key={stepKey(plan.steps[e.step])}>
+        <g key={stepKey(plan.steps[e.step])} className={`split-graph-flow is-tone-${tones[plan.steps[e.step].from]}`}>
           <path d={e.path} pathLength={1} className={`split-graph-edge${e.paid ? " is-paid" : ""}`} />
           {/* A marker-end would show at the far end even before the stroke reaches it. */}
           <path d={`M ${e.to.x - GRAPH.r - 4} ${e.to.y} l -14 -7 v 14 z`} className={`split-graph-tip${e.paid ? " is-paid" : ""}`} />
@@ -895,12 +926,12 @@ function SettleGraph({ graph, ledger, plan, me, lang }: { graph: Ref<SVGSVGEleme
             {markOf(member(n.id)?.name ?? "")}
           </text>
           <text x={n.x} y={n.y + GRAPH.r + 12} className="split-graph-name">
-            {short(nameFor(ledger, n.id, me, lang))}
+            {nameUnder(nameFor(ledger, n.id, me, lang))}
           </text>
         </g>
       ))}
       {g.edges.map((e) => (
-        <g key={stepKey(plan.steps[e.step])} className={`split-graph-label${e.paid ? " is-paid" : ""}`}>
+        <g key={stepKey(plan.steps[e.step])} className={`split-graph-label is-tone-${tones[plan.steps[e.step].from]}${e.paid ? " is-paid" : ""}`}>
           <rect x={e.label.x - e.label.w / 2} y={e.label.y - GRAPH.labelH / 2} width={e.label.w} height={GRAPH.labelH} rx={GRAPH.labelH / 2} />
           <text x={e.label.x} y={e.label.y}>
             {amounts[e.step]}
