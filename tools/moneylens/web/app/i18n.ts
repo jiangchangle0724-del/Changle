@@ -189,7 +189,7 @@ const STRINGS = {
   budgetsSetOne: { zh: "定预算", en: "Set one" },
   budgetsTick: { zh: "进度条上的竖线：按今天是这个月的第几天，平均该花到的地方。", en: "The mark on each bar: where spending would be by today, spread evenly over the month." },
   budgetsUsual: { zh: "近三个月平均 {amount}", en: "3-month average {amount}" },
-  budgetsOther: { zh: "显示其他分类", en: "Show the other categories" },
+  budgetsOther: { zh: "还有 {n} 类近三个月没花钱", en: "{n} more with no spending in three months" },
   budgetsLabel: { zh: "{category}每月预算", en: "{category} monthly budget" },
   budgetsAverage: { zh: "用平均值 {amount}", en: "Use the average, {amount}" },
   budgetsSave: { zh: "保存", en: "Save" },
