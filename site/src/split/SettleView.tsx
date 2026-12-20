@@ -8,7 +8,7 @@
  * came to (summary.ts).
  */
 import { Check, Circle, CircleAlert, CircleCheck, Copy, ImageOff, Mail, MessageCircle, Scale, Sparkles } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
@@ -98,8 +98,15 @@ export function SettleView({
     };
   }, [reminding, ledgerKey, onServer, ledger.id]);
   const [, setReminded] = useState(0);
-  /** the transfer just ticked off on its row: its ring fills as it lands */
-  const [justPaid, setJustPaid] = useState<string | null>(null);
+  // A paid row can move to "already paid" immediately when the core replans. At scrollY=0
+  // there's no room to scroll back, and removing a middle row can put either neighbour under
+  // the finger. Keep local ticks in their slots for this visit, just like ordinary paid steps.
+  const [ticks, setTicks] = useState<TickSlot[]>([]);
+  const shown = useMemo(() => withTicks(plan, ticks), [plan, ticks]);
+  const active = ticks.filter((t) => shown.steps.some((s) => s.paid === t.id));
+  const latest = active.at(-1);
+  const area = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ index: number; top: number } | null>(null);
   // (each time a transfer is opened its reminder starts afresh: what came of an email sent before isn't said again)
   const [opened, setOpened] = useState(0);
   // the keyboard up for a field on the transfer: 标成已转 steps aside meanwhile, so it doesn't sit
@@ -108,7 +115,23 @@ export function SettleView({
   const keyboard = useKeyboardUp(!!open);
   // the stamp lands only when the last transfer is marked while this page is open; a ledger opened
   // already square just shows it
-  const { graph, picture, square, stamping } = useGraph(plan, graphPage);
+  const { graph, picture, square, stamping } = useGraph(shown, graphPage);
+  usePlanLayout(area, graph, picture, square);
+  useLayoutEffect(() => {
+    // A different pair of names can wrap onto fewer lines above a tick. At the top of
+    // the page scrolling alone can't compensate. Undo releases the measured row heights.
+    const rows = area.current?.querySelectorAll<HTMLElement>(".split-due");
+    rows?.forEach((row, i) => {
+      const height = latest?.heights[i];
+      row.style.minHeight = height ? `${height}px` : "";
+    });
+    // Compensate before paint if the heading, graph or sync line changed above the next row.
+    const saved = anchor.current;
+    if (!saved) return;
+    const next = rows?.[saved.index];
+    if (next) window.scrollBy(0, next.getBoundingClientRect().top - saved.top);
+    anchor.current = null;
+  }, [shown, latest]);
   // 两清时刻: as the seal comes down, a thud you hear and feel, then a ding as it settles (the site's
   // sounds, off when sound is off; the phone's vibration where it has one). It lands about two thirds
   // of the way through its fall (split.css, split-stamp, which overshoots and settles back).
@@ -134,6 +157,12 @@ export function SettleView({
   // still opens the transfer, for its amount to copy, how to pay and a reminder. (A locked ledger and a
   // 查看链接 can't mark one: no rings there.)
   const markPaid = (r: Line) => {
+    const rows = [...area.current!.querySelectorAll(".split-due")];
+    const index = shown.steps.indexOf(r);
+    const next = shown.steps.findIndex((s, i) => i > index && !s.paid);
+    const target = next < 0 ? index : next;
+    const top = rows[target].getBoundingClientRect().top;
+    const heights = rows.slice(0, index + 1).map((row) => row.getBoundingClientRect().height);
     // (the same id on the phone of the one who paid and of the one paid: marked on both, it counts once)
     const id = paidId(ledger, r);
     if (!record(ledger.id, { do: "transfer", transfer: { id, at: Date.now(), from: r.from, to: r.to, amount: r.amount } })) {
@@ -142,14 +171,15 @@ export function SettleView({
     }
     // (a tick you feel; the last one's seal comes with a thud of its own)
     haptic(12);
-    setJustPaid(id);
+    anchor.current = { index: target, top };
+    setTicks([...active, { id, index, heights }]);
     toast(say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
   };
   const row = (r: Line, key: string) => (
     <li key={key} className={mayChange ? "split-due" : undefined}>
       {mayChange &&
         (r.paid ? (
-          <span className={`split-due-ring is-paid${r.paid === justPaid ? " is-fresh" : ""}`} aria-hidden="true">
+          <span className={`split-due-ring is-paid${r.paid === ticks.at(-1)?.id ? " is-fresh" : ""}`} aria-hidden="true">
             <CircleCheck />
           </span>
         ) : (
@@ -204,16 +234,18 @@ export function SettleView({
         </div>
       ) : (
         <header className="split-plan-head">
-          <h2>{plan.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: plan.steps.length })}</h2>
-          <p>{left < plan.steps.length ? say(lang, "remaining", { n: left }) : say(lang, "fewest")}</p>
+          <h2>{shown.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: shown.steps.length })}</h2>
+          <p>{left < shown.steps.length ? say(lang, "remaining", { n: left }) : say(lang, "fewest")}</p>
         </header>
       )}
-      {!square && <SettleGraph graph={graph} ledger={ledger} plan={picture} me={me} lang={lang} />}
-      {plan.steps.length > 0 && <ul className="split-rows">{plan.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
-      {plan.others.length > 0 && (
+      <div className="split-plan" ref={area}>
+        {!square && <SettleGraph graph={graph} ledger={ledger} plan={picture} me={me} lang={lang} />}
+        {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
+      </div>
+      {shown.others.length > 0 && (
         <>
           <h3 className="split-subhead">{say(lang, "alreadyPaid")}</h3>
-          <ul className="split-rows">{plan.others.map((t) => row({ from: t.from, to: t.to, amount: t.amount, paid: t.id }, t.id))}</ul>
+          <ul className="split-rows">{shown.others.map((t) => row({ from: t.from, to: t.to, amount: t.amount, paid: t.id }, t.id))}</ul>
         </>
       )}
       <People ledger={ledger} me={me} lang={lang} />
@@ -689,6 +721,48 @@ function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | 
 // A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.
 const drawn = new WeakSet<object>();
 const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
+
+type TickSlot = { id: string; index: number; heights: number[] };
+
+/** Only move actual payments. Undo removes the id, so the live step comes back in its place.
+ * The transfer in storage, plan for the poster and order of outstanding payments never change. */
+function withTicks(plan: Settlement, ticks: TickSlot[]): Settlement {
+  if (!ticks.length || !plan.others.length) return plan;
+  const steps = [...plan.steps];
+  const slots = new Map(ticks.map((t) => [t.id, t.index]));
+  const pinned = plan.others.filter((t) => slots.has(t.id));
+  pinned.sort((a, b) => slots.get(a.id)! - slots.get(b.id)!);
+  for (const t of pinned) steps.splice(slots.get(t.id)!, 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id });
+  return { ...plan, steps, others: plan.others.filter((t) => !slots.has(t.id)) };
+}
+
+/** Decide at the top of the page, even when returning to a scrolled tab. Keep the order through
+ * payment and undo. The viewBox comes from graphOf, and the dock includes the phone's safe area. */
+function usePlanLayout(area: RefObject<HTMLDivElement | null>, graph: RefObject<SVGSVGElement | null>, picture: Settlement, square: boolean) {
+  const hasGraph = !square && picture.steps.length >= 2 && picture.steps.length <= GRAPH.most;
+  useLayoutEffect(() => {
+    const box = area.current;
+    const svg = graph.current;
+    if (!box || !svg) return;
+    // Even the remaining payees can change after a tick. Keep the drawing's footprint
+    // while the new curves fit themselves inside it, including when scrollY is already zero.
+    const { width: units, height } = svg.viewBox.baseVal;
+    svg.style.aspectRatio = `${units} / ${height}`;
+    const fit = () => {
+      const row = box.querySelector("li");
+      if (!row) return;
+      const dock = box.closest(".split-page")?.querySelector(".split-dock");
+      const bottom = dock?.getBoundingClientRect().top ?? window.innerHeight;
+      const width = svg.getBoundingClientRect().width;
+      const first = box.getBoundingClientRect().top + window.scrollY + width * height / units + parseFloat(getComputedStyle(box).rowGap) + row.getBoundingClientRect().height;
+      box.classList.toggle("is-list-first", first > bottom);
+      box.classList.toggle("is-narrow", width < GRAPH.width);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [area, graph, hasGraph]);
+}
 
 /** A server acknowledgement can replace the ledger while the phone's own payment is leaving.
  * The same ordered transfers still belong to the same animation. */

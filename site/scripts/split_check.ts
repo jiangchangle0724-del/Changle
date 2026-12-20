@@ -56,7 +56,8 @@
  *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
  *                                           重新来; nothing kept when nothing changed; saved, it's gone
  *   npx tsx scripts/split_check.ts tick     标成已转 from a transfer's row: a ring each, a finger ticks one (nothing opens),
- *                                           撤销 in the toast, the last one brings the seal; a locked ledger has none
+ *                                           撤销 in the toast, the last one brings the seal; a locked ledger has none.
+ *                                           A long invitation, a search and a double tap as a four-transfer plan changes
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -6517,6 +6518,82 @@ async function ticking() {
   await nap(300);
   ok((await pa.locator(".split-due-ring").count()) === 0 && (await pa.locator(".split-rows .split-row").count()) >= 2, "locked: the transfers are there, with no rings");
   await a.close();
+  await firstScreen();
+}
+
+/** U8 #1: paying before more spending means each new payment remakes the plan instead of
+ * simply filling a ring. The later arrivals didn't share those bills, so four still owe. */
+async function firstScreen() {
+  const owner = await phone(390, 664, "zh");
+  const p = await open(owner, true);
+  await start(p, "周末", ["Jo", "Annie", "Ben", "Lou"]);
+  await spend(p, "50");
+  await p.getByRole("tab", { name: t("settle") }).click();
+  const payment = p.locator(".split-due > button.split-row").first();
+  await payment.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await payment.click();
+  await button(p, "markPaid").click();
+  await closed(p);
+  await p.getByRole("tab", { name: t("expenses") }).click();
+  for (const amount of ["15", "25", "35", "45", "55"]) await spend(p, amount);
+  await p.locator(".split-crew-faces").click();
+  const name = p.locator("#split-add-person");
+  for (let i = 6; i <= 30; i++) {
+    await name.fill(`Guest ${i}`);
+    await name.press("Enter");
+  }
+  await p.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].server.members.length === 30`);
+  const { server, key } = (await keptBy(p)).held[0];
+  await owner.close();
+
+  const guest = await phone(320, 568, "en", "no-preference");
+  await speak(guest, "en");
+  const page = await guest.newPage();
+  watch(page, true);
+  await page.goto(`${base}/split/${server.id}#k=${key}`);
+  const last = page.locator(".split-who .split-person").last();
+  await last.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await last.tap();
+  await page.locator(".split-standing").waitFor();
+  ok(scrolled > 568 && (await page.evaluate(() => window.scrollY)) === 0, "320×568: choosing the last of 30 names from a link opens the ledger at the top");
+
+  const aboveDock = (row: Locator) => row.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= document.querySelector(".split-dock")!.getBoundingClientRect().top;
+  });
+  const field = page.locator(".split-search input");
+  await field.fill("55");
+  await page.locator(".split-found").waitFor();
+  const match = page.locator("#split-list .split-row").first();
+  ok((await match.innerText()).includes("55.00") && (await aboveDock(match)), "320×568: the first search match is fully above the dock");
+  const fieldTop = (await field.boundingBox())!.y;
+  await page.locator(".split-search-clear").tap();
+  ok(await field.evaluate((el) => el === document.activeElement) && Math.abs((await field.boundingBox())!.y - fieldTop) < 2, "clearing keeps the field in place and focused");
+  await page.getByRole("tab", { name: say("en", "settle") }).click();
+  const rings = page.locator("button.split-due-ring");
+  await rings.nth(3).waitFor();
+  await page.waitForTimeout(1200);
+  ok(await aboveDock(page.locator(".split-due").first()), "320×568: the first transfer fits above the dock without scrolling");
+  const unpaid = () => rings.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  const before = await unpaid();
+  const paid = page.locator(".split-due-ring.is-paid");
+  ok(before.length === 4 && (await paid.count()) === 1, "four transfers left after an earlier payment changed plans");
+  for (const delay of [700, 80]) {
+    // Use the same physical point, even when settlement() moves the payment to another list.
+    await rings.first().evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = (await rings.first().boundingBox())!;
+    const tap = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await tap();
+    await page.waitForTimeout(delay);
+    await tap();
+    await page.waitForTimeout(700);
+    const left = await unpaid();
+    ok((await paid.count()) === 2 && JSON.stringify(left) === JSON.stringify(before.slice(1)), `320×568: two taps ${delay}ms apart paid only the first of four (${left.length} left)`);
+    await page.locator(".ui-toast").getByRole("button", { name: say("en", "undo"), exact: true }).click();
+    await rings.nth(3).waitFor();
+  }
+  await guest.close();
 }
 
 // ---------- speed: how long each tap takes to answer, on a slow phone ----------
