@@ -26,7 +26,7 @@ import { tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
-import { t, whenText } from "../i18n";
+import { getLang, t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
@@ -133,6 +133,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>(() => page?.store ? savedCart(page.store.id) : {});
   const [howOpen, setHowOpen] = useState(false);
+  // 店铺介绍: its about, photos, hours and ways to reach it, in a sheet from the first screen
+  const [introOpen, setIntroOpen] = useState(false);
   // what's typed in its own search: a name, an option, a part of its list
   const [find, setFind] = useState("");
   const query = find.trim();
@@ -426,6 +428,12 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         : () => null,
   };
   const shown = look.parts.map((part) => parts[part]()).filter((part): part is JSX.Element => part !== null);
+  // 店铺介绍 (Steve 2026-12-20: 相册、营业时间、关于我们、联系付款 sat below every good): what it tells of itself, on the
+  // first screen as a row, whole in a sheet; only when its order puts its about, photos or hours after its goods (ways
+  // to reach and pay alone don't push the goods down: they're in its head and at checkout)
+  const told = TOLD.filter((part) => look.parts.includes(part) && hasPart(part, shop, look));
+  const goodsAt = store?.goods.length ? look.parts.indexOf("goods") : -1;
+  const intro = goodsAt >= 0 && told.some((part) => part !== "contact" && look.parts.indexOf(part) > goodsAt) ? told : [];
 
   return (
     <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
@@ -503,6 +511,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         <Announce notice={page.shop.notice} />
         {/* how its own goods get to the buyer, before the goods */}
         {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}
+        {intro.length > 0 && <IntroRow parts={intro} shop={shop} look={look} onOpen={() => setIntroOpen(true)} onPhoto={setSeeing} />}
         {store && <SpendTags deals={store.deals} />}
         <StampTag terms={page.shop.stamps} />
         <InviteTag terms={page.shop.invite} />
@@ -578,6 +587,7 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
 
       <PickupSheet {...pickup} choices={choices} />
       {howOpen && store && <HowSheet points={store.points} rules={store.rules} onClose={() => setHowOpen(false)} />}
+      {introOpen && <IntroSheet parts={told} shop={shop} look={look} onClose={() => setIntroOpen(false)} onPhoto={setSeeing} />}
       {reviewing && <ReviewsSheet slug={slug} shop={shop.name} first={page.reviews.latest} count={page.reviews.count} shots={page.reviews.shots ?? 0} onClose={() => setReviewing(false)} />}
 
       {seeing !== null && look.gallery[seeing] && (
@@ -588,6 +598,95 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** The parts a shop tells of itself (店铺介绍), as `look.parts` names them. */
+const TOLD = ["about", "gallery", "hours", "contact"] as const;
+type Told = (typeof TOLD)[number];
+type Look = ShopPage["shop"]["look"];
+
+function hasPart(part: Told, shop: ShopPage["shop"], look: Look): boolean {
+  if (part === "about") return !!shop.about.trim();
+  if (part === "gallery") return look.gallery.length > 0;
+  if (part === "hours") return !!look.hours.trim();
+  return !!(shop.contact || shop.pay || shop.pays?.ways.length);
+}
+
+/** Of a merchant's lines (often one in Chinese, one in English), the first in the reader's language, else the first. */
+export function lineIn(text: string, lang: "zh" | "en"): string {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const chinese = (line: string) => /[\u3400-\u9fff]/.test(line);
+  return lines.find((line) => chinese(line) === (lang === "zh")) ?? lines[0] ?? "";
+}
+
+/** 店铺介绍 on the first screen: its hours' line, the start of its about, a few of its photos (each opens at once). */
+function IntroRow({ parts, shop, look, onOpen, onPhoto }: { parts: Told[]; shop: ShopPage["shop"]; look: Look; onOpen: () => void; onPhoto: (at: number) => void }) {
+  const lang = getLang();
+  const hours = parts.includes("hours") ? lineIn(look.hours, lang) : "";
+  const about = parts.includes("about") ? lineIn(shop.about, lang) : "";
+  const pics = parts.includes("gallery") ? look.gallery.slice(0, 2) : [];
+  const more = look.gallery.length - pics.length;
+  const said = parts.map((part) => (part === "gallery" ? t("shopIntroPhotos", { n: look.gallery.length }) : t(part === "about" ? "shopAbout" : part === "hours" ? "shopHours" : "shopReach")));
+  return (
+    <div class="shop-intro">
+      <button type="button" class="shop-intro-open" aria-label={t("shopIntroLabel", { parts: said.join(t("homeAnd")) })} onClick={onOpen}>
+        {hours ? <IconClock size={18} /> : null}
+        <span class="shop-intro-text">
+          <strong class="shop-intro-line">{hours || t("shopIntro")}</strong>
+          {about && <span class="shop-intro-about">{about}</span>}
+        </span>
+      </button>
+      {pics.length > 0 && (
+        <span class="shop-intro-pics">
+          {pics.map((photo, at) => (
+            <button key={photo} type="button" class="shop-intro-pic" aria-label={t("shopPhotoOf", { shop: shop.name, n: at + 1 })} onClick={() => onPhoto(at)}>
+              <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" />
+              {more > 0 && at === pics.length - 1 && <span class="shop-intro-more" aria-hidden="true">+{more}</span>}
+            </button>
+          ))}
+        </span>
+      )}
+      <IconNext size={16} />
+    </div>
+  );
+}
+
+/** 店铺介绍 whole: its parts in its own order, as at the bottom of its page (a photo opens over it). */
+function IntroSheet({ parts, shop, look, onClose, onPhoto }: { parts: Told[]; shop: ShopPage["shop"]; look: Look; onClose: () => void; onPhoto: (at: number) => void }) {
+  const ordered = look.parts.filter((part): part is Told => (parts as readonly string[]).includes(part));
+  return (
+    <Sheet title={t("shopIntro")} onClose={onClose}>
+      {ordered.map((part) => (
+        <div class="fact" key={part}>
+          <h3>{t(part === "about" ? "shopAbout" : part === "gallery" ? "shopGallery" : part === "hours" ? "shopHours" : "shopReach")}</h3>
+          {part === "about" && <Lines text={shop.about} class="shop-about-text" />}
+          {part === "gallery" && (
+            <ul class="shop-gallery">
+              {look.gallery.map((photo, at) => (
+                <li key={photo}>
+                  <button type="button" class="shop-pic" aria-label={t("shopPhotoOf", { shop: shop.name, n: at + 1 })} onClick={() => onPhoto(at)}>
+                    <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {part === "hours" && (
+            <div class="shop-hours">
+              <IconClock size={18} />
+              <Lines text={look.hours} />
+            </div>
+          )}
+          {part === "contact" && (
+            <>
+              <Reach contact={shop.contact} heading="h4" />
+              <PayHow shop={shop} heading="h4" />
+            </>
+          )}
+        </div>
+      ))}
+    </Sheet>
   );
 }
 
