@@ -95,7 +95,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "worst", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -2455,7 +2455,7 @@ async function behave() {
       const pasted = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n");
       const link = pasted[pasted.length - 1];
       const mine = (await keptBy(pa)).held[0];
-      ok(pasted.length === 2 && pasted[0] === say("zh", "inviteLine", { name: "邀请" }) && link === `${base}/split/${mine.server.id}#k=${mine.key}`, "复制邀请链接 copies a line saying what it is, then the ledger's address with its key after the #");
+      ok(pasted.length === 2 && pasted[0] === say("zh", "inviteLine", { name: "邀请" }) && link === `${base}/split/${mine.server.id}?from=friend#k=${mine.key}`, "复制邀请链接 copies a line saying what it is, then the ledger's address (?from=friend, U3) with its key after the #");
       await pa.keyboard.press("Escape");
       await closed(pa);
 
@@ -2611,7 +2611,7 @@ async function behave() {
       await pa.keyboard.press("Escape");
       await closed(pa);
       const now = (await keptBy(pa)).held[0];
-      ok(now.key !== mine.key && now.owner === mine.owner && now.next === undefined && link2 === `${base}/split/${id}#k=${now.key}`, "said yes to: the phone holds a new key, the same owner's key, and the invitation it copies carries the new one");
+      ok(now.key !== mine.key && now.owner === mine.owner && now.next === undefined && link2 === `${base}/split/${id}?from=friend#k=${now.key}`, "said yes to: the phone holds a new key, the same owner's key, and the invitation it copies carries the new one");
       ok((await onServer(pa, id, mine.key)).ledger.name === "403" && (await onServer(pa, id, now.key)).ledger.entries.length === 2, "the server turns the old key away and opens to the new one, with everything in the ledger");
       ok(await pa.locator(".split-page > .split-sync").count().then((n) => n === 0), "the owner's own page carries on with nothing to say");
 
@@ -3062,12 +3062,14 @@ async function behave() {
     await page.locator(".split-rows > .is-landing").waitFor({ timeout: 1000 });
     ok(true, "motion 1: a recorded expense lands in the list");
     const rolled: string[] = [];
+    // (the figure is hidden from screen readers and rolls; beside it, one line they hear: LedgerPage, Balance)
     for (let i = 0; i < 12; i++) {
-      rolled.push((await page.locator(".split-figure > [aria-hidden]").textContent()) ?? "");
+      rolled.push((await page.locator(".split-standing .split-figure").textContent()) ?? "");
       await page.waitForTimeout(40);
     }
     ok(new Set(rolled).size > 2 && rolled.at(-1) === "$40.00", `motion 2: the figure rolls to its amount (${[...new Set(rolled)].slice(0, 4).join(" → ")} … ${rolled.at(-1)})`);
-    ok((await page.locator(".split-figure > .ui-visually-hidden").textContent()) === "$40.00", "and a screen reader hears the amount once, not every step");
+    const heard = await page.locator(".split-standing .ui-visually-hidden[role=status]").textContent();
+    ok((await page.locator(".split-standing .split-figure").getAttribute("aria-hidden")) === "true" && heard === `${say("zh", "youGet")} $40.00`, `and a screen reader hears the amount once, not every step (${heard})`);
     await page.locator(".split-rows > .is-landing").waitFor({ state: "detached", timeout: 3000 });
     ok(true, "the landing mark comes off the row when the landing is over");
     await page.getByRole("tab", { name: t("settle") }).click();
@@ -4940,7 +4942,7 @@ async function hubbing() {
   await pa.waitForTimeout(400);
   const drawn = await graph.evaluate((svg) => {
     // (no named arrows in here: tsx names them with a helper the page doesn't have)
-    const w = svg.viewBox.baseVal.width;
+    const w = (svg as SVGSVGElement).viewBox.baseVal.width;
     const names = [...svg.querySelectorAll(".split-graph-node")].map((g) => ({ name: g.querySelector(".split-graph-name")?.textContent, x: Number(g.querySelector(".split-graph-dot")?.getAttribute("cx")) / w }));
     const labels = [...svg.querySelectorAll(".split-graph-label rect")].map((r) => r.getBoundingClientRect());
     let clash = 0;
@@ -5018,6 +5020,157 @@ async function hubbing() {
   const en = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
   ok(fits && en.includes(say("en", "hubOn", { who: "阿乙" })), `in English on a 320 phone it fits (${en})`);
   await a.close();
+}
+
+// ---------- worst: the worst a group can type ----------
+/**
+ * The worst a group can type (2026-12-20): a ledger's name as long as it can be, twelve people with
+ * names as long and as wide as they can be (Latin, Chinese, accents, an emoji) and one-letter ones,
+ * the biggest amount there is and the smallest, a note as long as it can be. Every main screen, in
+ * Chinese at 390×664 and in English at 320×568: nothing wider than the phone, no words cut off
+ * without a "…", the picture inside its box, and a picture of each.
+ */
+async function worsting() {
+  if (!local) {
+    console.log("worst: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const ledgerName = "温哥华惠斯勒滑雪周末超长的账本名字测试一二三四五六七八九十";
+  const people = ["Bartholomew Fitzgera", "欧阳娜娜娜娜娜娜娜娜娜娜娜娜娜娜娜娜娜娜", "Wolfgang Wilhelmsson", "Zoë", "李", "🦊小狐狸", "José María Álvarez", "Abdurrahman Hashimi", "Anna-Lena Müller", "小明", "W"];
+  const note = "和大家一起在山顶餐厅吃的非常非常贵的一顿午饭还有饮料和甜点以及小费一共四十个字啊";
+  // (a string, not a function: tsx would name a function's arrows with a helper the page doesn't have)
+  const SPILLS = `(() => {
+    const w = document.documentElement.clientWidth;
+    const found = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect();
+      // (what is hidden but read out, a narrow phone's labels beside their icons, is 1px on purpose)
+      if (r.width <= 1 || r.height <= 1 || el.closest(".ui-visually-hidden") || el.closest("svg")) continue;
+      const s = getComputedStyle(el);
+      if (s.visibility === "hidden") continue;
+      let inRow = false;
+      for (let up = el.parentElement; up && up !== document.body && !inRow; up = up.parentElement) inRow = ["auto", "scroll"].includes(getComputedStyle(up).overflowX);
+      if (inRow) continue;
+      const name = el.tagName.toLowerCase() + "." + String(el.className).split(" ").join(".");
+      if (r.right > w + 0.5 || r.left < -0.5) found.push("wide " + name + " " + Math.round(r.left) + ".." + Math.round(r.right));
+      const text = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (text && el.scrollWidth > el.clientWidth + 1 && s.textOverflow !== "ellipsis" && s.overflowX === "hidden") found.push("cut " + name + " " + JSON.stringify(el.textContent.slice(0, 24)));
+    }
+    for (const svg of document.querySelectorAll("svg.split-graph")) {
+      const b = svg.getBoundingClientRect();
+      for (const t of svg.querySelectorAll("text, rect, circle")) {
+        const r = t.getBoundingClientRect();
+        if (r.left < b.left - 1 || r.right > b.right + 1) found.push("graph " + t.tagName + " " + JSON.stringify(t.textContent.slice(0, 16)) + " " + Math.round(r.left) + ".." + Math.round(r.right) + " in " + Math.round(b.left) + ".." + Math.round(b.right));
+      }
+      const labels = [...svg.querySelectorAll(".split-graph-label rect")].map((x) => x.getBoundingClientRect());
+      const dots = [...svg.querySelectorAll(".split-graph-dot")].map((x) => x.getBoundingClientRect());
+      for (const l of labels) for (const d of dots) if (l.left < d.right - 2 && d.left < l.right - 2 && l.top < d.bottom - 2 && d.top < l.bottom - 2) found.push("graph an amount over a face");
+    }
+    return [...new Set(found)].slice(0, 8);
+  })()`;
+  const look = async (page: Page, name: string, lang: Lang, size: string) => {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(out, `worst-${name}-${lang}-${size}.png`) });
+    const found = (await page.evaluate(SPILLS)) as string[];
+    ok(!found.length, `worst case, ${name} (${lang} ${size}): nothing wider than the phone, nothing cut off${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, ledgerName, people);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "99999999.99");
+  for (const line of [`滑雪票 1234.56 ${people[1]}付的 大家平分`, `咖啡 0.01 ${people[0]}付的 大家平分`, `油费 88.88 ${people[2]}付的 大家平分`]) {
+    await button(pa, "addExpense").click();
+    await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+    await pa.getByRole("dialog").locator("textarea").fill(line);
+    await pa.getByRole("dialog").locator("textarea").press("Enter");
+    await closed(pa);
+    await button(pa, "done").click();
+    await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  }
+  await pa.locator(".split-row").last().click();
+  await setNote(pa, note);
+  await button(pa, "saveChanges").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  for (const [lang, w, h] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const size = `${w}x${h}`;
+    if (lang === "en") {
+      await pa.setViewportSize({ width: w, height: h });
+      await pa.evaluate(() => {
+        const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+        localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+      });
+      await pa.reload();
+    }
+    const T = (k: Word) => say(lang, k);
+    await pa.locator(".split-row").first().waitFor({ timeout: 8000 }).catch(async () => {
+      await pa.screenshot({ path: join(out, `worst-stuck-${lang}.png`) });
+      throw new Error(`worst case: no rows on the ledger (${lang}); see worst-stuck-${lang}.png`);
+    });
+    await look(pa, "ledger", lang, size);
+    await pa.locator(".split-row").last().click();
+    await pa.locator(".split-keys").waitFor();
+    await look(pa, "expense", lang, size);
+    await pa.getByRole("button", { name: T("close"), exact: true }).first().click();
+    await pa.locator(".split-keys").waitFor({ state: "hidden" });
+    await pa.getByRole("tab", { name: T("settle") }).click();
+    await pa.locator("svg.split-graph, .split-rows").first().waitFor();
+    await look(pa, "settle", lang, size);
+    await pa.locator("ul.split-rows.split-people").first().scrollIntoViewIfNeeded();
+    await look(pa, "settle-people", lang, size);
+    await pa.getByRole("radiogroup", { name: T("settleWay") }).getByRole("radio", { name: T("wayHub") }).click();
+    await pa.getByRole("dialog").getByRole("heading", { name: T("hubPick") }).waitFor();
+    await look(pa, "hub-pick", lang, size);
+    await pa.getByRole("dialog").locator(".split-hub-person", { hasText: people[1] }).click();
+    await closed(pa);
+    await pa.locator(".split-hub-line").waitFor();
+    await pa.evaluate(() => window.scrollTo(0, 0));
+    await look(pa, "settle-hub", lang, size);
+    await pa.getByRole("radiogroup", { name: T("settleWay") }).getByRole("radio", { name: T("wayFewest") }).click();
+    await pa.locator(".split-hub-line").waitFor({ state: "detached" });
+    await pa.getByRole("button", { name: T("sendPicture"), exact: true }).click();
+    await pa.getByRole("dialog").waitFor();
+    await pa.waitForTimeout(800);
+    await look(pa, "poster", lang, size);
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    await pa.getByRole("tab", { name: T("expenses") }).click();
+  }
+  await pa.goto(`${base}/split`);
+  await pa.locator(".split-ledger, .split-card, .split-ledgers li").first().waitFor();
+  await look(pa, "list", "en", "320x568");
+  await a.close();
+  // a smaller one, so the picture is drawn: the biggest amounts and the longest names, the fewest
+  // transfers and then through one person, at 390 and at 320
+  const b = await phone(390, 664, "zh");
+  const pb = await open(b, true);
+  await start(pb, "大额", [people[0], people[1], "W"]);
+  await pb.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pb, "99999999.99");
+  await button(pb, "addExpense").click();
+  await pb.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await pb.getByRole("dialog").locator("textarea").fill("油费 12345.67 W付的 大家平分");
+  await pb.getByRole("dialog").locator("textarea").press("Enter");
+  await closed(pb);
+  await button(pb, "done").click();
+  await pb.locator(".split-keys").waitFor({ state: "hidden" });
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator("svg.split-graph").waitFor();
+  for (const [w, h] of [[390, 664], [320, 568]]) {
+    await pb.setViewportSize({ width: w, height: h });
+    await pb.evaluate(() => window.scrollTo(0, 0));
+    await look(pb, "graph", "zh", `${w}x${h}`);
+  }
+  await pb.getByRole("radiogroup", { name: t("settleWay") }).getByRole("radio", { name: t("wayHub") }).click();
+  await pb.getByRole("dialog").locator(".split-hub-person", { hasText: people[0] }).click();
+  await closed(pb);
+  await pb.locator(".split-hub-line").waitFor();
+  for (const [w, h] of [[390, 664], [320, 568]]) {
+    await pb.setViewportSize({ width: w, height: h });
+    await pb.evaluate(() => window.scrollTo(0, 0));
+    await look(pb, "graph-hub", "zh", `${w}x${h}`);
+  }
+  await b.close();
 }
 
 // ---------- next: 谁该付下一笔 ----------
@@ -6859,6 +7012,7 @@ if (what === "all" || what === "place") await placing();
 if (what === "all" || what === "kept") await keeping();
 if (what === "all" || what === "tick") await ticking();
 if (what === "all" || what === "hub") await hubbing();
+if (what === "all" || what === "worst") await worsting();
 if (what === "speed") await speeding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
