@@ -6,7 +6,7 @@ import { track, watchLink } from "../track";
 // cart, the weight picker and checkout are its group buy's (Offer.tsx OfferView), so whatever is
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
@@ -14,7 +14,7 @@ import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
-import { soldWords, t } from "../i18n";
+import { leftText, soldWords, t, whenText } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./Shop";
@@ -66,7 +66,7 @@ export interface GoodPageProps {
 export function GoodPage(props: GoodPageProps) {
   const { page, item, talk, open, gone, qty } = props;
   const pickup = usePickup();
-  const match = pickup.active ? pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots: page.slots, inStock: !gone }, pickup.filter, page.now) : null;
+  const match = pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots: page.slots, inStock: !gone }, pickup.filter, page.now);
   // Checkout supplies the time. Only the directory carries remaining capacity.
   // A direct link can show the good straight away while that count arrives.
   const { slug } = page.shop;
@@ -95,9 +95,17 @@ export function GoodPage(props: GoodPageProps) {
   const cheaper = kept && item.price < kept.price ? kept.price - item.price : 0;
   const pictures = item.photo ? [item.photo, ...item.photos] : [];
   const store = page.offer.kind === "store";
+  const skew = useMemo(() => page.now - Date.now(), [page.now]);
+  const stateLine = open && !store
+    ? `${t("orderBefore", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - Date.now() - skew) })}`
+    : props.stateLine;
   const shopHref = `${BASE}/s/${page.shop.slug}`;
   const byWeight = weighed(item.unit);
   const link = `${location.origin}${BASE}/t/${page.offer.id}/${item.id}`;
+  const summary = talk && [
+    talk.count ? t("reviewsCount", { n: talk.count }) : t("goodNoReviews"),
+    talk.sold >= SOLD_FROM && t("soldTile", { n: soldWords(talk.sold) }),
+  ].filter(Boolean).join(" · ");
   const canShare = typeof navigator.share === "function";
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
@@ -126,7 +134,7 @@ export function GoodPage(props: GoodPageProps) {
             {pictures.map((id, at) => (
               <div key={id} class="look-frame detail-slide" style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
                 <SmallPicture id={id} />
-                <img class="look-photo detail-photo" src={photoUrl(id, false)} alt={pictures.length > 1 ? t("pictureOf", { name, n: at + 1, of: pictures.length }) : name} decoding="async" loading={at ? "lazy" : undefined} />
+                <img class="look-photo detail-photo" fetchpriority={at ? "low" : "high"} src={photoUrl(id, false)} alt={pictures.length > 1 ? t("pictureOf", { name, n: at + 1, of: pictures.length }) : name} decoding="async" loading={at ? "lazy" : undefined} />
               </div>
             ))}
           </div>
@@ -153,7 +161,19 @@ export function GoodPage(props: GoodPageProps) {
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
         </p>
-        {pickup.active && <p class="hint">{match ? pickupText(match) : t("noPickupMatch")}</p>}
+        {(match || pickup.active) && <p class="hint">{match ? pickupText(match, false) : t("noPickupMatch")}</p>}
+        {props.options}
+        <HowChip points={page.points} rules={page.rules} onOpen={props.onHow} />
+        <p class="detail-meta" aria-live="polite">
+          {talk ? (
+            talk.reviews.length ? (
+              <a class="detail-rating" href="#good-reviews">
+                {summary}
+                <IconNext size={16} />
+              </a>
+            ) : <span>{summary}</span>
+          ) : t("goodReviews")}
+        </p>
         <SaleBand sale={item.sale} />
         <div class="row-between">
           <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={shopHref} data-back>
@@ -186,20 +206,6 @@ export function GoodPage(props: GoodPageProps) {
         <SpendTags deals={page.deals} />
         <Coupons offerId={page.offer.id} coupons={page.coupons} />
         {cheaper > 0 && <p class="save-nudge">{t("goodCheaper", { m: money(cheaper) })}</p>}
-        {talk && (talk.count > 0 || talk.sold >= SOLD_FROM) && (
-          <p class="detail-meta">
-            {talk.count > 0 &&
-              (talk.reviews.length ? (
-                <a class="detail-rating" href="#good-reviews">
-                  <Rating stars={talk.stars} count={talk.count} />
-                </a>
-              ) : (
-                <Rating stars={talk.stars} count={talk.count} />
-              ))}
-            {talk.sold >= SOLD_FROM && <span>{t("goodSold", { n: soldWords(talk.sold) })}</span>}
-          </p>
-        )}
-        {props.options}
         {qty > 0 && open && (
           <div class="detail-buy">
             <span class="hint">{t("goodInCart")}</span>
@@ -214,7 +220,7 @@ export function GoodPage(props: GoodPageProps) {
         )}
         <p class={`state ${open ? "state-open" : "state-shut"}`}>
           <IconClock />
-          {props.stateLine}
+          {stateLine}
         </p>
         {!open && <p class="hint">{props.shutLine}</p>}
         {!store && (
@@ -222,7 +228,6 @@ export function GoodPage(props: GoodPageProps) {
             {t("goodGroup", { title: page.offer.title })}
           </a>
         )}
-        <HowChip points={page.points} rules={page.rules} onOpen={props.onHow} />
       </section>
 
       {(item.detail || item.allergens) && (
@@ -237,27 +242,29 @@ export function GoodPage(props: GoodPageProps) {
       {/* 大家晒的图: the pictures in its reviews, before the reviews */}
       {talk && (talk.shots?.length ?? 0) > 0 && <BuyerShots reviews={talk.shots} count={talk.shotCount} />}
 
-      {talk && talk.reviews.length > 0 && (
-        <section class="panel" id="good-reviews">
-          <div class="row-between">
-            <h2 class="panel-title">{t("goodReviews")}</h2>
-            <Rating stars={talk.stars} count={talk.count} />
-          </div>
+      <section class="panel" id="good-reviews">
+        <div class="row-between">
+          <h2 class="panel-title">{t("goodReviews")}</h2>
+          {talk && <Rating stars={talk.stars} count={talk.count} />}
+        </div>
+        {!talk ? (
+          <a class="link-btn" href={`${shopHref}#reviews`}>{t("goodVisitShop")}</a>
+        ) : talk.reviews.length ? (
           <ul class="reviews">
             {talk.reviews.map((review) => (
               <ReviewItem key={`${review.at}:${review.name}`} review={review} />
             ))}
           </ul>
-          {talk.count > talk.reviews.length && (
-            <a class="btn btn-quiet btn-block" href={`${shopHref}#reviews`}>
-              {t("goodShopReviews", { n: talk.count })}
-            </a>
-          )}
-        </section>
-      )}
+        ) : <p class="hint">{t("goodNoReviews")}</p>}
+        {talk && talk.count > talk.reviews.length && (
+          <a class="btn btn-quiet btn-block" href={`${shopHref}#reviews`}>
+            {t("goodShopReviews", { n: talk.count })}
+          </a>
+        )}
+      </section>
 
       {/* 问大家: what's been asked about it and answered, and a question of one's own */}
-      {talk && <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} />}
+      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} />
 
       {tiles.length > 0 && (
         <section class="detail-more">
@@ -329,14 +336,14 @@ const ASKED_SHOWN = 3;
  * 商品问答 (问大家): the questions about this good that have an answer, and this phone's own waiting,
  * the latest first: a few here, all of them in a sheet; and the way to ask one.
  */
-function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: string; name: string; talk: GoodTalk }) {
+function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: string; name: string; talk: GoodTalk | null }) {
   const [mine, setMine] = useState<PublicQuestion[]>([]);
   const [asking, setAsking] = useState(false);
   const [all, setAll] = useState(false);
   const [sent, setSent] = useState(false);
-  const known = talk.questions ?? [];
+  const known = talk?.questions ?? [];
   const list = [...mine.filter((one) => !known.some((had) => had.id === one.id)), ...known];
-  const answered = talk.questionCount ?? 0;
+  const answered = talk?.questionCount ?? 0;
   return (
     <section class="panel" id="good-questions">
       <div class="row-between">
@@ -358,7 +365,7 @@ function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: st
           ))}
         </ul>
       ) : (
-        !sent && <p class="hint">{t("askNone")}</p>
+        talk && !sent && <p class="hint">{t("askNone")}</p>
       )}
       {list.length > ASKED_SHOWN && (
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setAll(true)}>

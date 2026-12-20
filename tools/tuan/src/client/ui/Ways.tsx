@@ -210,12 +210,20 @@ export function PickupSheet({ filter, change, choices, open, setOpen }: PickupPr
   );
 }
 
-export function pickupText({ closesAt, slot }: PickupMatch, cutoff = true) {
-  return [
-    cutoff && closesAt < STORE_CLOSES && t("orderBefore", { when: momentText(closesAt, getLang()) }),
-    slot ? slotWords(slot) : t("askTimes"),
-    slot?.left != null && t("spotsLeft", { n: slot.left }),
-  ].filter(Boolean).join(" · ");
+function capacity(n: number) {
+  const [before, after] = t("spotsLeft", { n }).split(String(n));
+  return <> · {before}<span class="slot-left" key={n}>{n}</span>{after}</>;
+}
+
+export function pickupText({ closesAt, slot }: PickupMatch, cutoff = true, compact = false) {
+  const when = slot && (compact ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.at)}` : slotWords(slot));
+  return (
+    <>
+      {cutoff && closesAt < STORE_CLOSES && `${t("orderBefore", { when: momentText(closesAt, getLang()) })} · `}
+      {when ? t("pickupAt", { when }) : t("askTimes")}
+      {slot?.left != null && capacity(slot.left)}
+    </>
+  );
 }
 
 /** Reuse the buyerRead response when changing a filter, including on Back. */
@@ -241,15 +249,12 @@ export function matchesFor(windows: Record<string, PickupWindow> | undefined, fi
 export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch; filtered: boolean }) {
   const cell = Good(props);
   if (!pickup) return cell;
-  const { slot, closesAt } = pickup;
+  const { closesAt } = pickup;
   const now = Date.now();
   const soon = closesAt > now && closesAt - now <= 86_400_000;
   const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
   return cloneElement(cell, {}, cell.props.children,
-    (slot || filtered) && <p class="hint">
-      {slot ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.at)}` : t("askTimes")}
-      {slot?.left != null && ` · ${t("tileLeft", { n: slot.left })}`}
-    </p>,
-    soon && <p class="hint">{t("tileDeadline", { when: `${day} ${clockOf(closesAt)}` })}</p>,
+    <p class="hint">{pickupText(pickup, false, true)}</p>,
+    soon && <p class="hint">{t("orderBefore", { when: `${day} ${clockOf(closesAt)}` })}</p>,
   );
 }
