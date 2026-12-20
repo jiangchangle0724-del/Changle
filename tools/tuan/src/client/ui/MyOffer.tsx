@@ -19,7 +19,7 @@ import { lineAmount, WEIGHT_MAX } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey } from "../../engine/phone";
-import { amountChanged, dueOf, grossOf, summarize } from "../../engine/summary";
+import { amountChanged, dueOf, grossOf, summarize, weighPreview } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
@@ -891,7 +891,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           busy={busy !== null}
           onClose={() => setWeighing(null)}
           onSave={async (lines) => {
-            if (await act(weighingOrder, { do: "weigh", lines })) setWeighing(null);
+            if (await act(weighingOrder, { do: "weigh", lines })) {
+              setWeighing(null);
+              setToast(t("weighSaved"));
+            }
           }}
         />
       )}
@@ -1774,6 +1777,8 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
   };
   const weights = lines.map((line) => ({ itemId: line.itemId, actual: read(line.unit, typed[line.itemId] ?? "") }));
   const bad = weights.some((weight) => Number.isNaN(weight.actual));
+  const preview = bad ? null : weighPreview(order, weights);
+  const showSubtotal = order.lines.length > 1 || order.fee > 0 || order.off > 0 || order.refunded > 0;
   return (
     <Sheet
       title={t("weighTitle", { name: orderLabel(order) })}
@@ -1784,8 +1789,8 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
         </button>
       }
     >
-      {lines.map((line) => {
-        const actual = read(line.unit, typed[line.itemId] ?? "");
+      {lines.map((line, index) => {
+        const { actual } = weights[index];
         const wrong = Number.isNaN(actual);
         return (
           <label class="field" key={line.itemId}>
@@ -1794,10 +1799,23 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
             </span>
             <span class="hint">{t("weighHint", { unit: line.unit })}</span>
             <input type="text" name={`w-${line.itemId}`} inputMode="decimal" maxLength={line.unit === "g" ? undefined : 7} autocomplete="off" placeholder={line.unit} value={typed[line.itemId] ?? ""} aria-invalid={wrong ? "true" : undefined} onInput={(event) => setTyped({ ...typed, [line.itemId]: event.currentTarget.value })} />
-            {wrong ? <span class="problem">{line.unit === "g" ? gramsError : t("weighBad")}</span> : actual !== null && <span class="hint">{money(lineAmount(line.price, actual))}</span>}
+            {wrong ? <span class="problem">{line.unit === "g" ? gramsError : t("weighBad")}</span> : showSubtotal && actual !== null && <span class="hint">{money(lineAmount(line.price, actual))}</span>}
           </label>
         );
       })}
+      <div role="status" class="weigh-preview">
+        {preview && (
+          <>
+            <p class="hint">{t("weighCheckout", { m: money(preview.checkout) })}</p>
+            <strong key={preview.due}>
+              {t(preview.estimate ? "weighEstimate" : "weighDue", {
+                m: money(preview.due),
+                delta: (preview.delta > 0 ? "+" : "") + money(preview.delta),
+              })}
+            </strong>
+          </>
+        )}
+      </div>
     </Sheet>
   );
 }

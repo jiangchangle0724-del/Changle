@@ -8046,3 +8046,8 @@ article .merchant-pair .btn:last-child {
 article[data-decided] {
   animation: fade-out var(--dur-exit) var(--ease-out);
 }
+.weigh-preview strong {
+  display: block;
+  overflow-wrap: anywhere;
+  animation: fade var(--dur-enter) var(--ease-out);
+}

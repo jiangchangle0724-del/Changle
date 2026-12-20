@@ -26,15 +26,22 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       const row = page.locator(`.mine a[href="/tuan/my/t/${id}"]`);
       await expect(row).toContainText(en ? "Estimate $24.00" : "预估 $24.00");
       await row.click();
-      await page.getByRole("button", { name: en ? "Weigh" : "称重", exact: true }).click();
+      await page.getByRole("button", { name: en ? "Weigh first" : "先称重", exact: true }).click();
       const sheet = page.getByRole("dialog");
-      await sheet.locator("input").fill("1.625");
-      // Report preview mismatches independently of the persisted totals below.
-      await expect.soft(sheet).toContainText(en ? "Estimate at checkout $24.00" : "下单估价 $24.00");
-      await expect.soft(sheet).toContainText(en ? "Due after weighing $26.00 (+$2.00)" : "实称应收 $26.00（+$2.00）");
+      const input = sheet.locator("input");
+      await expect(sheet).toContainText(en ? "Estimated due $24.00" : "预估应收 $24.00");
+      await input.fill("1.25");
+      await expect(sheet).toContainText(en ? "Due after weighing $20.00 (-$4.00)" : "实称应收 $20.00（-$4.00）");
+      await input.fill("bad");
+      await expect(sheet.getByRole("status")).toBeEmpty();
+      await input.fill("1.625");
+      await expect(sheet).toContainText(en ? "Estimate at checkout $24.00" : "下单估价 $24.00");
+      await expect(sheet).toContainText(en ? "Due after weighing $26.00 (+$2.00)" : "实称应收 $26.00（+$2.00）");
       await fits(page, "weighing");
+      await expect(page.locator(".toast")).toHaveCount(0);
       await sheet.getByRole("button", { name: en ? "Save" : "保存" }).click();
       await expect(sheet).toBeHidden();
+      await expect(page.locator(".toast")).toHaveText(en ? "✓ Weight saved" : "✓ 称重已保存");
       await page.goto(`/tuan/my?shop=${slug}`);
       await expect(row).toContainText(en ? "1 order · $26.00 due" : "1 单 · 应收 $26.00");
       await expect(page.locator(".pulse-num").first()).toContainText("$26.00");
