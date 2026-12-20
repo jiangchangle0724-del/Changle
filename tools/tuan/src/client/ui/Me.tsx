@@ -9,11 +9,12 @@ import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, Sta
 import { BASE } from "../../base";
 import { priceCart } from "../../engine/order";
 import { fullName } from "../../engine/types";
-import { ApiFail, allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
+import { ApiFail, allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart, type KeptGood } from "../api";
 import { GiftTicket, MyCoupon } from "./Deals";
-import { dayText, slotWords, t, whenText } from "../i18n";
+import { dayText, pickupStage, slotWords, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconClock, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconClock, IconNext, Keep, kindWord, money, priceText, Was, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
+import { SaleTag } from "./Sale";
 import { StampCard } from "./Stamps";
 import { Stars } from "./Reviews";
 import { InstallCard } from "./install";
@@ -22,13 +23,14 @@ import { pushCan, PushToggle } from "./push";
 type Stage = "cancelled" | "going" | "review" | "done";
 const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : !card.picked ? "going" : card.mayReview ? "review" : "done");
 /** Where an order stands, in a word, as its buyer would put it. */
-function standing(card: MineCard): string {
+function standing(card: MineCard, arrived: boolean): string {
   const stage = stageOf(card);
   if (stage === "cancelled") return t("statusCancelled");
   if (stage === "review") return t("stateReview");
   if (stage === "done") return t("stateDone");
+  if (card.how === "pickup") return t(pickupStage(card.status, arrived));
   if (card.status === "new") return t("stateNew");
-  return t(card.how === "post" ? "statePost" : card.how === "delivery" ? "stateDelivery" : "statePickup");
+  return t(card.how === "post" ? "statePost" : "stateDelivery");
 }
 
 function inputs() {
@@ -60,6 +62,8 @@ export function Me() {
   const { mine, orders, items, kept, slugs } = input;
   const [last] = useState(() => lookMine.kept(orders));
   const [cards, setCards] = useState<MineCard[] | null>(last?.orders ?? (mine.length ? null : []));
+  // MineCard has no arrival flag. Ask once per active offer, never infer arrival from confirmation.
+  const [arrived, setArrived] = useState(new Set<string>());
   const [stamps, setStamps] = useState<StampView[]>(last?.stamps ?? []);
   // 店铺券: the coupons shops sent the numbers this phone ordered with
   const [gifts, setGifts] = useState<GiftView[]>(last?.gifts ?? []);
@@ -74,6 +78,9 @@ export function Me() {
   // the goods kept, and how they stand now (a gone one: null)
   const [goods, setGoods] = useState(input.goods);
   const [looked, setLooked] = useState<LookPage | null>(() => lookGoods.kept(items));
+  // A heart can be cleared before the lookup returns. Match against the original request.
+  const indexOf = (one: KeptGood) => items.findIndex(item => item.offerId === one.offerId && item.itemId === one.itemId);
+  const current = (one: KeptGood) => looked?.goods[indexOf(one)];
   useEffect(() => {
     let active = true;
     if (goods.length)
@@ -81,7 +88,7 @@ export function Me() {
         (got) => {
           if (!active) return;
           // (what was out and can be had now came back: 到货了, for a few days)
-          setGoods(markLooked(got.goods));
+          setGoods(markLooked(keptGoods().map(one => got.goods[indexOf(one)] ?? null)));
           setLooked(got);
         },
         () => undefined,
@@ -111,17 +118,35 @@ export function Me() {
         () => undefined,
       );
   }, []);
-  const gone = looked ? goods.filter((_, at) => looked.goods[at] === null) : [];
+  const gone = goods.filter(one => current(one) === null);
+  async function removeSaved(one: KeptGood, row: HTMLLIElement) {
+    keepGood(one, false);
+    row.dataset.removing = "";
+    await Promise.allSettled(row.getAnimations().map(animation => animation.finished));
+    const neighbor = row.nextElementSibling ?? row.previousElementSibling;
+    const focus = neighbor?.querySelector<HTMLButtonElement>(".keep") ?? document.getElementById("me-orders");
+    setGoods(keptGoods());
+    focus?.focus();
+  }
   useEffect(() => {
     if (!mine.length) return;
+    let active = true;
     lookMine(orders).then(
       (got) => {
+        if (!active) return;
         setCards(got.orders);
+        const pickups = got.orders.filter(card => card.how === "pickup" && stageOf(card) === "going");
+        for (const id of new Set(pickups.map(card => card.offerId))) {
+          getOffer(id).then(({ offer }) => {
+            if (active && offer.arrived) setArrived(previous => new Set(previous).add(id));
+          }, () => undefined);
+        }
         setStamps(got.stamps);
         setGifts(got.gifts);
       },
       () => setFailed(true),
     );
+    return () => { active = false; };
   }, []);
   const count = (stage: "going" | "review") => (cards ?? []).filter((card) => stageOf(card) === stage).length;
   // 集点卡: the cards with coupons to use first; a shop this phone ordered from with two numbers shows which is which
@@ -137,6 +162,65 @@ export function Me() {
   const shown = (cards ?? []).filter((card) => filter === "all" || stageOf(card) === filter);
   const reviewed = (cards ?? []).filter((card) => card.stars !== null);
 
+  const savedFirst = cards !== null && !count("going");
+  const saved = goods.length > 0 && (
+    <section class="home-block" aria-labelledby="me-goods">
+      <h2 class="home-title" id="me-goods">{t("meGoods", { n: goods.length })}</h2>
+      <p class="saved-device">{t("savedHere")}</p>
+      {goods.length > gone.length && (
+        <ul class="saved-list">
+          {goods.map(one => {
+            const now = current(one);
+            if (now === null) return null;
+            const name = now ? fullName(now) : one.name;
+            const { photo, price, unit } = now ?? one;
+            const cheaper = price < one.price;
+            const back = now?.left && one.back !== undefined && Date.now() - one.back < BACK_MS;
+            let row: HTMLLIElement;
+            return (
+              <li key={`${one.offerId}:${one.itemId}`} ref={element => { if (element) row = element; }} class="saved-row">
+                <a class={now && !now.left ? "good good-out" : "good"} href={`${BASE}/t/${one.offerId}/${one.itemId}`}>
+                  <span class="good-pic">
+                    {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" /> : <span class="good-initial">{[...name][0]}</span>}
+                  </span>
+                  <span class="good-name">{name}</span>
+                  <span class="good-price">{priceText(price, unit)} <Was price={price} compareAt={now?.compareAt ?? null} /></span>
+                  {now && <span class="good-shop">{now.shop.name}</span>}
+                  {now && (!now.left ? <span class="item-tag">{t("goodSoldOut")}</span> : <SaleTag sale={now.sale} />)}
+                  {cheaper ? <span class="item-tag item-tag-deal good-note">{t("goodCheaper", { m: money(one.price - price) })}</span>
+                    : back && <span class="item-tag item-tag-back good-note">{t("meBack")}</span>}
+                </a>
+                <Keep name={name} kept label={t("removeGood", { name })} onKeep={() => void removeSaved(one, row)} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {gone.length > 0 && (
+        <p class="hint">
+          {t("meGoodsGone", { n: gone.length })}{" "}
+          <button
+            type="button"
+            class="link-btn"
+            onClick={() => {
+              for (const one of gone) keepGood(one, false);
+              setGoods(keptGoods());
+            }}
+          >
+            {t("meGoodsClear")}
+          </button>
+        </p>
+      )}
+      {/* 收藏提醒: every good kept here, told when one costs less, goes on sale or is back (push.tsx); one kept later joins by itself */}
+      {pushCan() !== "no" && (
+        <div class="me-notify">
+          <p class="me-notify-line">{t("meGoodsNotifyLine")}</p>
+          <PushToggle where={{ kind: "goods", goods: goods.map(({ offerId, itemId }) => ({ offerId, itemId })) }} label={t("meGoodsNotify")} say={setToast} />
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div class="page page-home page-tabs page-grouped">
       <TopBar />
@@ -144,21 +228,10 @@ export function Me() {
         <h1>{t("tabMe")}</h1>
         <p class="hint">{t("meHint")}</p>
       </section>
-      <InstallCard />
-
-      {news && news.shops.length > 0 && (
-        <section class="home-block" aria-labelledby="me-news">
-          <h2 class="home-title" id="me-news">
-            {t("meNews")}
-          </h2>
-          {news.shops.map((shop) => (
-            <News key={shop.slug} shop={shop} />
-          ))}
-        </section>
-      )}
+      {savedFirst && saved}
 
       <section class="home-block" aria-labelledby="me-orders">
-        <h2 class="home-title" id="me-orders">
+        <h2 class="home-title" id="me-orders" tabIndex={-1}>
           {t("myOrders")}
         </h2>
         {failed ? (
@@ -209,7 +282,7 @@ export function Me() {
                   <a class="me-order" href={`${BASE}/o/${card.code}`}>
                     <span class="me-order-top">
                       <strong>{card.shop.name}</strong>
-                      <span class={`chip${stageOf(card) === "review" ? " chip-new" : stageOf(card) === "cancelled" ? " chip-bad" : stageOf(card) === "done" ? " chip-good" : ""}`}>{standing(card)}</span>
+                      <span class={`chip${stageOf(card) === "review" ? " chip-new" : stageOf(card) === "cancelled" ? " chip-bad" : stageOf(card) === "done" ? " chip-good" : ""}`}>{standing(card, arrived.has(card.offerId))}</span>
                     </span>
                     <span>{card.store ? t("shopGoods") : card.title}</span>
                     {/* 预约时间: the time booked, while it's still to come */}
@@ -234,6 +307,20 @@ export function Me() {
           </>
         )}
       </section>
+
+      {!savedFirst && saved}
+      <InstallCard />
+
+      {news && news.shops.length > 0 && (
+        <section class="home-block" aria-labelledby="me-news">
+          <h2 class="home-title" id="me-news">
+            {t("meNews")}
+          </h2>
+          {news.shops.map((shop) => (
+            <News key={shop.slug} shop={shop} />
+          ))}
+        </section>
+      )}
 
       {pushCan() !== "no" && promos.size > 0 && (
         <section class="home-block" aria-labelledby="me-promos">
@@ -282,50 +369,6 @@ export function Me() {
             <p class="hint">
               {t("meCouponsGone", { n: spent.length })}{" "}
               <button type="button" class="link-btn" onClick={() => setClaims(dropClaimed(spent))}>
-                {t("meGoodsClear")}
-              </button>
-            </p>
-          )}
-        </section>
-      )}
-
-      {goods.length > 0 && (
-        <section class="home-block" aria-labelledby="me-goods">
-          <h2 class="home-title" id="me-goods">
-            {t("meGoods")}
-          </h2>
-          {/* 收藏提醒: every good kept here, told when one costs less, goes on sale or is back (push.tsx); one kept later joins by itself */}
-          {pushCan() !== "no" && (
-            <div class="me-notify">
-              <p class="me-notify-line">{t("meGoodsNotifyLine")}</p>
-              <PushToggle where={{ kind: "goods", goods: goods.map(({ offerId, itemId }) => ({ offerId, itemId })) }} label={t("meGoodsNotify")} say={setToast} />
-            </div>
-          )}
-          <ul class={goods.length > gone.length ? "goods" : "hidden-words"}>
-            {goods.map((one, at) => {
-              const now = looked?.goods[at];
-              if (now === null) return null;
-              // (as kept until the look comes back; then as it is now, and cheaper than then, said so)
-              const tile = now
-                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, sale: now.sale, multi: null, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
-                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, sale: null, multi: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
-              // (said of it: cheaper than when it was kept; else back in stock lately)
-              const back = now?.left && one.back !== undefined && Date.now() - one.back < BACK_MS;
-              return <Good key={`${one.offerId}:${one.itemId}`} good={tile} offerId={one.offerId} shop={now?.shop.name} note={now && now.price < one.price ? t("goodCheaper", { m: money(one.price - now.price) }) : back ? t("meBack") : undefined} noteBack={!(now && now.price < one.price) && !!back} />;
-            })}
-          </ul>
-          {gone.length > 0 && (
-            <p class="hint">
-              {t("meGoodsGone", { n: gone.length })}{" "}
-              <button
-                type="button"
-                class="link-btn"
-                onClick={() => {
-                  for (const one of gone) keepGood(one, false);
-                  setGoods(keptGoods());
-                  setLooked((was) => was && { goods: was.goods.filter((good) => good !== null) });
-                }}
-              >
                 {t("meGoodsClear")}
               </button>
             </p>

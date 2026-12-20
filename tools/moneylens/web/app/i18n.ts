@@ -189,7 +189,7 @@ const STRINGS = {
   budgetsSetOne: { zh: "定预算", en: "Set one" },
   budgetsTick: { zh: "进度条上的竖线：按今天是这个月的第几天，平均该花到的地方。", en: "The mark on each bar: where spending would be by today, spread evenly over the month." },
   budgetsUsual: { zh: "近三个月平均 {amount}", en: "3-month average {amount}" },
-  budgetsOther: { zh: "显示其他分类", en: "Show the other categories" },
+  budgetsOther: { zh: "还有 {n} 类近三个月没花钱", en: "{n} more with no spending in three months" },
   budgetsLabel: { zh: "{category}每月预算", en: "{category} monthly budget" },
   budgetsAverage: { zh: "用平均值 {amount}", en: "Use the average, {amount}" },
   budgetsSave: { zh: "保存", en: "Save" },
@@ -387,6 +387,7 @@ const STRINGS = {
   outTitle: { zh: "把账单变成一本看得懂的账", en: "Bank statements, turned into a ledger you can read" },
   outLead: { zh: "账单在你自己的设备上读。存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。", en: "Statements are read on your own device. What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records." },
   signIn: { zh: "用 changle.ca 账号登录", en: "Sign in with your changle.ca account" },
+  signInSafari: { zh: "在 Safari 里登录后再打开", en: "Sign in in Safari, then open the app again" },
   outBeta: { zh: "还在内测，只有受邀的账号进得来。", en: "In a closed test: invited accounts only." },
   outNotAdmitted: { zh: "这个账号还没有受邀，暂时进不来。", en: "This account hasn't been invited yet." },
   outClosed: { zh: "心里有数还没有开放。", en: "MoneyLens is not open yet." },
@@ -412,6 +413,13 @@ const STRINGS = {
 
   // ---------- the vault, open ----------
   homeTitle: { zh: "保险库打开了", en: "Your vault is open" },
+  installSafari: { zh: "把心里有数加到主屏幕：点分享按钮，再点「添加到主屏幕」", en: "Add MoneyLens to your Home Screen: tap Share, then Add to Home Screen" },
+  installAndroid: { zh: "把心里有数加到主屏幕", en: "Add MoneyLens to your Home Screen" },
+  installButton: { zh: "安装", en: "Install" },
+  installClose: { zh: "关闭安装提示", en: "Dismiss installation tip" },
+  updateReady: { zh: "有新版本 · 点一下更新", en: "A new version is ready · Tap to update" },
+  updateWaiting: { zh: "同步完成后更新", en: "Updating after sync" },
+  updateFailed: { zh: "还有改动没同步，暂时没有更新。请稍后重试。", en: "Some changes haven’t synced. Try updating again later." },
   // one account kept as several cards (App.tsx, SameCards)
   moveTitle: { zh: "这两笔是同一笔钱吗？", en: "Is this the same money?" },
   moveWhy: { zh: "一个账户转出、另一个账户转入，金额一样，日子挨着，但只有一边写得像转账。是同一笔钱的话，两笔都不算收入，也不算支出。", en: "It left one account and the same amount reached another a few days apart, but only one side reads like a transfer. If it is the same money, neither counts as income or spending." },

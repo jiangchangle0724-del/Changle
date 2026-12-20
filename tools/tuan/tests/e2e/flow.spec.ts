@@ -494,7 +494,7 @@ test("in English, and the choice stays", async ({ browser, request }) => {
   await page.getByRole("button", { name: "Place order · $76.00" }).click();
   await expect(page).toHaveURL(ORDER_URL);
   await expect(page.locator(".placed")).toHaveText("Order placed");
-  await expect(page.locator(".stage-title")).toHaveText("Waiting for the merchant");
+  await expect(page.locator(".stage-title")).toHaveText("Waiting for the shop");
   await expect(page.locator(".hero .hint")).toContainText("No. 1");
   await page.getByRole("button", { name: "中文" }).click();
   await expect(page.locator(".stage-title")).toHaveText("等商家确认");
@@ -540,7 +540,7 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   // the order can still be read, not changed
   await page.goto(`/tuan/o/${code}`);
   await expect(page.locator("h1 .code")).toHaveText(code);
-  await expect(page.getByText("团已截单，或者这一单已经付款：要改请联系商家。")).toBeVisible();
+  await expect(page.getByText("要改请联系商家。")).toBeVisible();
   await expect(page.getByRole("link", { name: "改订单" })).toHaveCount(0);
   // …and its link to change it leads back to the order
   await page.goto(`${url}?change=${code}`);
@@ -1175,7 +1175,7 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   await buyer.fill('input[name="tail"]', "0161");
   await buyer.getByRole("button", { name: "打开" }).click();
   const panel = buyer.locator(".invite");
-  await expect(panel.getByRole("heading", { name: "邀朋友一起拼" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "邀请朋友参团" })).toBeVisible();
   await expect(panel.locator(".invite-line")).toHaveText("把这个团发给朋友，从你的链接下的单会显示在这里");
   await expect(panel.locator(".invite-face")).toHaveText(["我", "+"]);
   await panel.getByRole("button", { name: "发给朋友" }).click();
@@ -1235,13 +1235,13 @@ test("邀请有礼: the merchant thanks buyers who bring new friends; the order'
   await merchant.getByRole("button", { name: "保存" }).click();
   await expect(merchant.getByText("存好了。")).toBeVisible();
 
-  // the buyer: on the group buy, and under 邀朋友一起拼 on her order's page
+  // the buyer: on the group buy, and under 邀请朋友参团 on her order's page
   const page = await phone(browser);
   await page.goto(url);
-  await expect(page.locator(".item-tag-stamp")).toHaveText("邀请有礼 · 邀来新朋友送 $5.00 券（满 $30.00 可用）");
+  await expect(page.locator(".item-tag-stamp")).toHaveText("邀请有礼 · 朋友首单拿到货，你得 $5 券 · 满 $30 可用");
   const code = await orderRice(page, url, { name: "王小美", phone: "604 555 0171" });
   const invite = page.locator(".invite");
-  await expect(invite.locator(".invite-reward")).toHaveText("朋友第一次在这家店下单，拿到货后你得一张 $5.00 券（满 $30.00 可用）");
+  await expect(invite.locator(".invite-reward")).toHaveText("朋友首单拿到货，你得 $5 券 · 满 $30 可用");
   await fits(page, "an order's page with 邀请有礼");
 
   // a new friend orders from her link; nothing until it's handed over, then a coupon
@@ -1583,8 +1583,8 @@ test.describe("T42 · this week's pickups", () => {
     await sheet.locator(".row-btn").last().click({ trial: true, timeout: 4000 });
     await sheet.getByRole("button", { name: "今天" }).click();
     const tile = page.locator(".goods > .good-cell", { hasText: name });
-    await expect(tile).toContainText("时间问店家");
-    await expect(tile).not.toContainText(/截单|前下单/);
+    await expect(tile).toContainText("取货时间问店家");
+    await expect(tile).not.toContainText(/下单截止|截单|前下单/);
     await page.getByRole("button", { name: "清除", exact: true }).click();
     await expect(day).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("button", { name: "清除", exact: true })).toHaveCount(0);
@@ -1650,12 +1650,12 @@ test.describe("T42 · this week's pickups", () => {
     const found = page.locator(".goods > li.good-cell", { hasText: name });
     await expect(found).toHaveCount(1);
     await expect(found.locator("ul")).toHaveCount(0);
-    await expect(found).toContainText("Sat 11:00 · 2 left");
+    await expect(found).toContainText("Sat 11:00 pickup · 2 slots left");
     await expect(found).toContainText("Order by");
     await expect(found).not.toContainText("11:30");
     await found.locator(`a[href^="${match.url}/"]`).click();
     await expect(page.locator(".detail-info")).toContainText("11:00–11:30");
-    await expect(page.locator(".detail-info")).toContainText("2 spots left");
+    await expect(page.locator(".detail-info")).toContainText("2 slots left");
     await dock(page).getByRole("button", { name: "Buy now" }).click();
     // On Saturday both today and next Saturday can be offered.
     await page.locator(".slot-day").last().click();

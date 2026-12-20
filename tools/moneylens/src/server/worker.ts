@@ -11,7 +11,7 @@
  *
  * - `GET /.well-known/security.txt` and `/.well-known/security-policy.txt`: how to report a security problem
  *   (SEC-14, disclosure.ts), whatever the gate says.
- * - `GET /`, `GET /assets/...` and `GET /licences.txt` hand out the app (web/app, built into
+ * - `GET /`, `/manifest.webmanifest`, `/version`, `/assets/...` and `/licences.txt` hand out the app (web/app, built into
  *   dist/app): one page, its script, styles, fonts and icon, and the licences of the fonts and
  *   the code in it. They hold nobody's data. With the gate shut, the page is two lines saying so
  *   and nothing else is handed out.
@@ -146,7 +146,7 @@ const HEADERS: Readonly<Record<string, string>> = {
  * script or style written into the page, no worker from a blob or a data URL, nothing from anywhere else, no frames,
  * no forms.
  */
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 /** A file under /assets never changes under one name (scripts/build-app.mjs), so it may be kept for a year. It holds nobody's data. */
 const KEPT = "public, max-age=31536000, immutable";
 /** What the page loads: a file under /assets, in one folder at most, with a plain name and one ending. No other path is ever asked of where the files are kept. */
@@ -216,7 +216,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   return reply(answer.status, answer.body, answer.headers.get("Content-Type"), answer.headers.get("x-ml-signed-out") ? signedOut : []);
 }
 
-/** The app's page at `/`, what it loads from under `/assets/`, and the licences of what is in it. Nothing else is a page. */
+/** App and demo, their assets, the install manifest, build id and licences. */
 async function page(request: Request, env: Env, config: Config, path: string): Promise<Response> {
   // (how to report a security problem: from here, whatever the gate says, and nothing asked of the file store: SEC-14)
   const told = disclosure(path);
@@ -226,15 +226,17 @@ async function page(request: Request, env: Env, config: Config, path: string): P
   }
   const file = FILE.test(path);
   const front = path === "/" || path === "/demo";
-  if (!front && path !== "/licences.txt" && !file) return refuse(404, "no-such-thing");
+  if (!front && path !== "/licences.txt" && path !== "/manifest.webmanifest" && path !== "/version" && !file) return refuse(404, "no-such-thing");
   if (request.method !== "GET" && request.method !== "HEAD") return reply(405, JSON.stringify({ ok: false, why: "get-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "GET, HEAD" });
   // with the gate shut, nobody is handed the app: the page says so, and there is nothing else
   if (config.gate.mode === "closed") return front ? reply(403, SHUT, "text/html; charset=utf-8") : refuse(404, "no-such-thing");
   // (asked for by its path alone: nothing of the request goes with it, not its cookies and not its conditions)
-  const found = await env.ASSETS.fetch(new Request(`https://assets.invalid${path === "/demo" ? "/demo.html" : path}`, { method: request.method }));
+  const asset = path === "/demo" ? "/demo.html" : path === "/version" ? "/version.txt" : path;
+  const found = await env.ASSETS.fetch(new Request(`https://assets.invalid${asset}`, { method: request.method }));
   // (the file, whole, or nothing: a redirect, a part or "not changed" from there is not passed on, and neither is any header but the kind)
   if (found.status !== 200) return refuse(404, "no-such-thing");
-  return reply(200, found.body, found.headers.get("Content-Type"), [], file ? { "Cache-Control": KEPT } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
+  const type = path === "/manifest.webmanifest" ? "application/manifest+json" : found.headers.get("Content-Type");
+  return reply(200, found.body, type, [], file ? { "Cache-Control": KEPT } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
 }
 
 /** Starts a sign-in: the nonce goes into a cookie here and, with the browser, to the main site. */

@@ -25,6 +25,8 @@ import { BASE } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
 import { stage } from "./stage3d";
+import { FrameLog, TELL } from "./frames";
+import { reportFrames } from "../report";
 import { serverNow } from "../store";
 import type { DanceView } from "../../room/protocol";
 
@@ -213,7 +215,29 @@ export function World3D({
     let probing = false;
     let waited = 0;
     let windows = 0;
-    const read = (drew: boolean): FrameIn | null => {
+    // (how smoothly it runs here, counted as it plays and told to the server: ui/frames.ts)
+    const log = new FrameLog();
+    let level = 0;
+    try {
+      level = Number(sessionStorage.getItem(QUALITY_KEY)) || 0;
+    } catch {
+      // (private mode: from the top)
+    }
+    let told = 0;
+    let toldAt = 0;
+    const tell = () => {
+      const s = log.summary({ q: level, canvas: `${cv.width}x${cv.height}` });
+      if (!s) return;
+      told++;
+      toldAt = log.frames;
+      reportFrames(s.msg, s.detail, s.worst);
+    };
+    // (leaving, or the phone put down: what's been counted since goes too, if it's enough to say more)
+    const leaving = () => {
+      if (document.visibilityState === "hidden" && told < TELL.most && log.frames - toldAt >= (told ? TELL.more : TELL.frames)) tell();
+    };
+    document.addEventListener("visibilitychange", leaving);
+    const read = (drew: boolean, ms = 0): FrameIn | null => {
       const cam = stage.cam;
       const p = pan.current;
       const svg = rig.current?.svg;
@@ -222,6 +246,10 @@ export function World3D({
         return null;
       }
       const now = performance.now();
+      if (ready && lastT && now - lastT < PAUSED_MS) {
+        log.add(stage.ride ? "ride" : "else", now - lastT, drew, ms);
+        if (!told && log.rides >= TELL.rides && log.frames >= TELL.frames) tell();
+      }
       if (ready && lastT && !keep) {
         // (a gap of half a second or more is the browser holding the page's frames back, a window out of
         // sight or a screen going off, which it may do without calling the page hidden: not the drawing
@@ -263,6 +291,7 @@ export function World3D({
               (window as unknown as { __w3dWatch: unknown }).__w3dWatch = { n: ++windows, drawn: Math.round(avg), idle: Math.round(idle), ours };
             const step = ours ? (api?.lighten() ?? null) : null;
             if (step !== null) {
+              level = step;
               try {
                 sessionStorage.setItem(QUALITY_KEY, String(step));
               } catch {
@@ -522,6 +551,7 @@ export function World3D({
       .catch(() => stop());
     return () => {
       gone = true;
+      document.removeEventListener("visibilitychange", leaving);
       sized.disconnect();
       api?.dispose();
       api = null;
