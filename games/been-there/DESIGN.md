@@ -662,6 +662,18 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   They come up out of the board as they're built
   (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
   paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
+* **Money changes hands on the board** (`world3d/coins.ts`). When the page plays a payment
+  (`ui/Moments.tsx` notes each one in `stage.pays` with the moment it plays: rent, a card's payment,
+  a deal's cash, and the bank's salary, bonus and fines), coins cross the 3D board at that same
+  moment: from the payer's traveler at chest height to the receiver's, one after another, 70 ms
+  apart and 0.6 s in the air each, turning over as they fly, the arc's top over the higher end by a
+  traveler's reach, each bowing up to 12 to its own side so they don't fly in a file. Four coins for
+  a small payment, two more for every $150, twelve at most. The bank is the globe in the middle:
+  its coins rise from it or sink into it. The payer turns to whoever it pays till its last coin has
+  left; as the last one lands there is a glint of gold and the receiver cheers once (the mood's own
+  clip), unless it is walking. One instanced draw for every coin in the air (a pool of 48 that never
+  grows: more wanted are not thrown), no shadow, and with none flying nothing is drawn or sent. The
+  page's own banknotes, labels and counting cash are as they were.
 * **The board at night.** The room goes from afternoon to night to morning over a game
   (`world3d/room.ts`: `lamp` is 0 by day and 1 under the lamp at night), and the board answers it with
   its own lights. Forty street lamps stand round the ring (`world3d/night.ts`), one on each line

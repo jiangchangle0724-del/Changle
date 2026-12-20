@@ -876,6 +876,59 @@ test("夜里棋盘亮灯：白天四十盏路灯都不亮；房间的灯亮起�
   await expect.poll(async () => Math.abs(light((await room()).seen![0]) - light(before)), { timeout: 10_000 }).toBeLessThan(12);
 });
 
+test("钱在棋盘上过手：走到别队的城市付租金，金币从自己的旅行者一枚接一枚飞到对方的旅行者身上，落完就没了", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "金币", { ...iphone, locale: "zh-CN" });
+  // (3 + 5: from the Departure space to Mexico City; the most coins seen in the air is kept, frame by frame)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [3, 5], speed: 0.5 }; window.__w3dDebug = true;
+    (function look() { const c = window.__w3dCoins; if (c) window.__coinsMost = Math.max(window.__coinsMost || 0, c.flying); requestAnimationFrame(look); })();
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 15_000 });
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 45_000 });
+  // (a computer team owns Mexico City, two houses on it: landing there costs rent)
+  await p.page.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem("bt.demo.room")!);
+    Object.assign(st.game.s.deeds[8], { owner: 1, houses: 2, mort: false });
+    localStorage.setItem("bt.demo.room", JSON.stringify(st));
+  });
+  await p.page.reload();
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 15_000 });
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 45_000 });
+  type Coins = { flying: number; landed: number; sent: number; last: { from: number; to: number; n: number } | null };
+  const now = () =>
+    p.page.evaluate(() => {
+      const x = window as unknown as { __w3dCoins?: Coins; __coinsMost?: number };
+      return { c: x.__w3dCoins ?? null, most: x.__coinsMost ?? 0 };
+    });
+  // Before anything is paid: no coin in the air, none ever sent to the graphics card.
+  await expect.poll(async () => (await now()).c?.flying ?? -1, { timeout: 20_000 }).toBe(0);
+  expect((await now()).c).toMatchObject({ landed: 0, sent: 0, last: null });
+
+  await p.page.locator(ROLL).click({ timeout: 30_000 });
+  // (a first visit to Mexico City: its boarding pass asks for a pick before anything is paid)
+  await p.page.locator('.decide[data-kind="ban"] .choices button').first().click({ timeout: 30_000 });
+  // The rent: from our traveler (seat 0) to the owner's (seat 1), four coins or more, seen in the air.
+  await expect.poll(async () => (await now()).c?.last ?? null, { timeout: 60_000 }).toMatchObject({ from: 0, to: 1 });
+  const paid = (await now()).c!.last!;
+  expect(paid.n).toBeGreaterThanOrEqual(4);
+  expect(paid.n).toBeLessThanOrEqual(12);
+  // They all land, and then there is none in the air again.
+  await expect.poll(async () => (await now()).c?.landed ?? 0, { timeout: 20_000 }).toBe(paid.n);
+  await expect.poll(async () => (await now()).c?.flying ?? -1, { timeout: 10_000 }).toBe(0);
+  expect((await now()).most, "coins were seen in the air").toBeGreaterThan(0);
+  const sent = (await now()).c!.sent;
+  await p.page.waitForTimeout(600);
+  expect((await now()).c!.sent, "nothing is sent once they have landed").toBe(sent);
+});
+
 test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁边，朝上的就是掷出来的点数；总数在骰子上方弹出来，画的那对骰子不再出现；走完以后骰子收走", async ({ browser }) => {
   test.setTimeout(150_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];

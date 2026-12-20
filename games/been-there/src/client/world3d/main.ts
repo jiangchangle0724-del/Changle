@@ -64,6 +64,7 @@ import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Sparks } from "./sparks";
 import { Town } from "./town";
 import { Lamps, lampAt } from "./night";
+import { Coins, GAP_S, coinsFor, type End } from "./coins";
 import { Pins, type OwnerIn } from "./pins";
 import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
@@ -136,6 +137,8 @@ export interface FrameIn {
   tokens: TokenIn[];
   ride: RideIn | null;
   walks: ReadonlyMap<number, Walk>;
+  /** Payments the page plays, each to cross the board as coins at its moment (ui/stage3d.ts `pays`). */
+  pays?: readonly { id: number; from: number; to: number; amount: number; at: number }[];
   angleOf(at: number): number;
   buildings: BuildingIn[];
   /** How big the tokens are drawn (art/RoundBoard.tsx TOKEN_SCALE). */
@@ -184,7 +187,7 @@ export interface WorldOptions {
   /** Lighter: a smaller shadow map and drawing pixels. */
   light?: boolean;
   /** The board's own colours (art/art.css): its edge, the edge's lit top, the shade it casts. */
-  colors: { edge: string; edgeHi: string; shade: string; die?: { face: string; edge: string; pip: string; red: string; paper?: string; ink?: string; font?: string }; card?: CardColors };
+  colors: { edge: string; edgeHi: string; shade: string; coin?: string; die?: { face: string; edge: string; pip: string; red: string; paper?: string; ink?: string; font?: string }; card?: CardColors };
   /** Where each city's landmark stands (board units, the table unturned) and its space's angle (radians). */
   landmarks?: {
     id: string;
@@ -390,6 +393,8 @@ class Traveler {
   playing: AnimationAction | null = null;
   /** A gesture that waits for it to stop walking. */
   owed: string | null = null;
+  /** Paying someone: where they stand, and till when (the frame clock, ms) it stays turned to them. */
+  pays: { x: number; z: number; until: number } | null = null;
   /** For tests: the highest its feet have come above its hips (board units; below zero, never), and
    * how many gestures it has made. */
   fold = -Infinity;
@@ -856,6 +861,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // A pin in every place a team owns (pins.ts).
   const pins = new Pins();
   scene.add(pins.root);
+  // Money changing hands: coins from the payer's traveler to the receiver's (coins.ts).
+  const coins = new Coins(o.colors.coin);
+  scene.add(coins.mesh);
+  const gold = new Color(o.colors.coin ?? "#e9b949");
+  /** The payments already played (their ids), and what the last one was (for tests). */
+  const paid = new Set<number>();
+  let lastPay: { from: number; to: number; n: number } | null = null;
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -1187,6 +1199,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
           tr.gesture(Math.random() < 0.7 ? "nod" : "shake");
         }
       }
+      // (paying: it turns to whoever it pays till its last coin has left)
+      if (tr.pays && clock < tr.pays.until && tr.speed < 6) goal = Math.atan2(tr.pays.x - tr.pos.x, tr.pays.z - tr.pos.z);
       tr.heading +=
         angDiff(tr.heading, goal) *
         (1 - Math.exp(-dt / (tr.baseNow === "idle" ? 0.35 : 0.08)));
@@ -1246,6 +1260,37 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) tr.watchFold();
     }
     town.update(f.buildings, now, dt);
+    // (money changing hands: each payment the page plays crosses the board as coins at the same moment,
+    // from the payer's chest to the receiver's; the bank is the globe in the middle)
+    for (const pay of f.pays ?? []) {
+      if (paid.has(pay.id) || now < pay.at) continue;
+      paid.add(pay.id);
+      // (one the layer came too late for isn't played after the fact)
+      if (now - pay.at > 1500) continue;
+      const end =
+        (seat: number): End =>
+        (out) => {
+          const tr = seat >= 0 ? travelers.get(seat) : undefined;
+          return tr ? out.set(tr.root.position.x, tr.root.position.y + 1.15 * tr.root.scale.x, tr.root.position.z) : out.set(0, globe ? 150 : 12, 0);
+        };
+      const payer = pay.from >= 0 ? travelers.get(pay.from) : undefined;
+      const payee = pay.to >= 0 ? travelers.get(pay.to) : undefined;
+      // (the arc's top: half a traveler over the higher end's head)
+      const tall = (payer ?? payee)?.root.scale.x ?? UNITS_PER_M;
+      const n = coins.pay(end(pay.from), end(pay.to), coinsFor(pay.amount), 1.3 * tall, pay.id, (last, at) => {
+        if (!last) return;
+        // (the last one in: a glint where it lands, and whoever was paid is glad of it)
+        sparks.pin(at.x, at.z, gold);
+        if (payee && !payee.owed) payee.owed = "cheer";
+      });
+      if (!n) continue;
+      lastPay = { from: pay.from, to: pay.to, n };
+      if (payer && payee) payer.pays = { x: payee.pos.x, z: payee.pos.z, until: clock + ((n - 1) * GAP_S + 0.35) * 1000 };
+    }
+    if (paid.size > 64) for (const id of paid) if (!f.pays?.some((p) => p.id === id)) paid.delete(id);
+    coins.update(dt);
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
+      (window as unknown as { __w3dCoins: unknown }).__w3dCoins = { flying: coins.flying, landed: coins.landed, sent: coins.sent, last: lastPay };
     for (const [seat, tr] of travelers) {
       if (seen.has(seat)) continue;
       // (a team gone: its traveler sinks away)

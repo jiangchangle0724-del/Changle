@@ -490,6 +490,7 @@ export function World3D({
         tokens,
         ride: riding(sNow),
         walks: stage.walks,
+        pays: stage.pays,
         angleOf,
         buildings,
         scale: scaleRef.current,
@@ -584,6 +585,7 @@ export function World3D({
             return {
               edge: c("--board-edge-hi", "#222a49"),
               edgeHi: c("--board-ink", "#c9c2ad"),
+              coin: c("--coin", "#e9b949"),
               shade: c("--night-shade", "#03050c"),
               die: { face: c("--die-face", "#f4ead5"), edge: c("--die-edge", "#c9b994"), pip: c("--die-pip", "#1d2340"), red: c("--die-red", "#c8102e"), paper: c("--board-paper", "#1c2238"), ink: c("--board-ink", "#f1e6cf"), font: c("--display", "system-ui, sans-serif") },
               card: {

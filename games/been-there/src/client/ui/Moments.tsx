@@ -13,7 +13,7 @@ import { reducedMotion } from "./Board";
 import { SeatChip, TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
 import { rideUrgent, type RidePlan } from "./ridePlan";
 import { DoublesCall, Police, doublesKind } from "./Doubles";
-import { realCards, realDice, stage, type DrawNow } from "./stage3d";
+import { notePays, realCards, realDice, stage, type DrawNow } from "./stage3d";
 import { CARD_DRAW } from "../world3d/beats";
 import { notesFor } from "./notes";
 
@@ -408,7 +408,7 @@ const NOTE_MS = 70;
 const NEXT_MS = 280;
 
 /** Who pays whom in a game event (-1 is the bank): none, one payment, or a deal's both ways. */
-function moneyOf(e: GameEvent): { from: number; to: number; amount: number }[] {
+export function moneyOf(e: GameEvent): { from: number; to: number; amount: number }[] {
   if ((e.t === "rent" || e.t === "pay") && e.amount > 0) return [{ from: e.p, to: e.to, amount: e.amount }];
   if (e.t === "move" && e.salary) return [{ from: -1, to: e.p, amount: e.salary }];
   if ((e.t === "passport" || e.t === "bonus") && e.amount > 0) return [{ from: -1, to: e.p, amount: e.amount }];
@@ -461,8 +461,14 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
       : fresh.flatMap((f) => (f.t === "game" ? moneyOf(f.e).map((m, i) => ({ id: f.id * 4 + i, ...m })) : []));
     const wallet0 = document.querySelector(".top .cash-tick");
     const purseOn = phone && purse.length > 0 && !!wallet0;
-    if (!moves.length && !purseOn) return;
     const wait = after && after > serverNow() ? after - serverNow() + 180 : walk + 120;
+    // (on the 3D board the same payments cross the table as coins, traveler to traveler, at this same
+    // moment, whoever's they are: world3d/coins.ts)
+    notePays(
+      fresh.flatMap((f) => (f.t === "game" ? moneyOf(f.e).map((m, i) => ({ id: f.id * 4 + i, ...m })) : [])),
+      performance.now() + wait,
+    );
+    if (!moves.length && !purseOn) return;
     // (the wallet counts as the first notes land in it, or the first leave it)
     if (purseOn && batch) batch.at = performance.now() + wait + Math.min(...purse.map((m, i) => i * NEXT_MS + (m.dir > 0 ? LANDS_MS : 0)));
     timers.current.push(
