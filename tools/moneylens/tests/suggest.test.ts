@@ -60,6 +60,10 @@ test("no learning from store codes, dates, amounts, location tails or repeated w
   assert.deepEqual(suggest(line("POS Dewquill STORE 12 North Vancouver BC CAD 18.40 2026-09-12"), store), []);
   assert.deepEqual(suggest(line("Frostpine #A123 TORONTOON"), store), []);
   assert.deepEqual(suggest(line("Frostpine Montréal QC"), store), []);
+  for (const town of ["LangleyBC", "White RockBC", "San Francisco CA"]) {
+    for (const name of ["FROSTFIN", "GREENBUD", "SKYARC"]) add(name + " " + town, "dining");
+    assert.deepEqual(suggest(line("SILVERHATCH " + town), store), []);
+  }
   add("FABLEWING FABLEWING", "shopping", { memo: "FABLEWING FABLEWING" });
   const one = suggest(line("Frostpine", { memo: "Fablewing" }), store)[0]!;
   assert.equal(one.confidence, "maybe");

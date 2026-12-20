@@ -30,7 +30,7 @@ const models = new WeakMap<Store, { version: number; predict: Predict }>();
 
 // A location is noise, including C61's single-word TORONTOON and multi-word NORTH VANCOUVER BC.
 // Don't treat every name ending in a state code as a city (e.g. STATION, RESTAURANT).
-const CITY = / (?:NORTH VANCOUVER|WEST VANCOUVER|NEW WESTMINSTER|PORT COQUITLAM|PORT MOODY|MAPLE RIDGE|WHITE ROCK|PITT MEADOWS|RICHMOND HILL|VANCOUVER|TORONTO|BURNABY|SURREY|RICHMOND|COQUITLAM|VICTORIA|CALGARY|EDMONTON|MONTREAL|MONTRÉAL|OTTAWA|WINNIPEG|HALIFAX|KELOWNA|SEATTLE)(?: ?[A-Z]{2})?$/;
+const CITY = / (?:NORTH VANCOUVER|WEST VANCOUVER|NEW WESTMINSTER|PORT COQUITLAM|PORT MOODY|MAPLE RIDGE|WHITE ROCK|PITT MEADOWS|RICHMOND HILL|SAN FRANCISCO|LOS ANGELES|NEW YORK|PRINCE GEORGE|QUEBEC CITY|PORT ALBERNI|VANCOUVER|TORONTO|BURNABY|SURREY|RICHMOND|COQUITLAM|VICTORIA|LANGLEY|DELTA|ABBOTSFORD|NANAIMO|CHILLIWACK|WHISTLER|SQUAMISH|KAMLOOPS|PENTICTON|VERNON|SAANICH|CALGARY|EDMONTON|MONTREAL|MONTRÉAL|OTTAWA|WINNIPEG|HALIFAX|KELOWNA|SEATTLE|MISSISSAUGA|BRAMPTON|HAMILTON|QUEBEC|QUÉBEC|LAVAL|MARKHAM|VAUGHAN|GATINEAU|SASKATOON|KITCHENER|LONGUEUIL|WINDSOR|REGINA|OAKVILLE)(?: ?[A-Z]{2})?$/;
 const REGION = / (?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|AL|AK|AZ|AR|CA|CO|CT|DC|DE|FL|GA|HI|IA|ID|IL|IN|KS|KY|LA|MA|MD|ME|MI|MN|MO|MS|MT|NC|ND|NE|NH|NJ|NM|NV|NY|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VA|VT|WA|WI|WV|WY)$/;
 const NOISE = /^(?:CAD|USD|EUR|GBP|CNY|CAN|CANADA|USA|VISA|MASTERCARD|CARD|CONTACTLESS|STORE|STR|JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:T|TEMBER)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)$/;
 
@@ -39,7 +39,7 @@ function words(text: string): string[] {
     .replace(/(?: (?:CAD|USD|EUR|GBP|CNY|CAN|CANADA|USA|STORE|STR|NO))+$/, "");
   const clean = folded.replace(CITY, "");
   // For an unfamiliar town followed by a separate region, remove the last town word too.
-  const name = clean === folded && REGION.test(clean) ? clean.replace(/(?: [^ ]+)? [A-Z]{2}$/, "") : clean;
+  const name = clean === folded && REGION.test(clean) ? clean.replace(/(?: (?:(?:NORTH|SOUTH|EAST|WEST|SAN|SANTA|ST|PORT|NEW|FORT) )?[^ ]+)? [A-Z]{2}$/, "") : clean;
   return name.split(" ").filter((word) => !NOISE.test(word) && learnable(word));
 }
 
@@ -76,7 +76,7 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
     const category = line.category!;
     const age = anchor - month(line.posted);
     const weight = age < 6 ? 1 : age < 12 ? 0.75 : age < 24 ? 0.5 : 0.25;
-    const description = line.description.replace(/\b\d+\b/g, "");
+    const description = line.description.replace(/\b\d+\b/g, " ");
     let parsed = line.memo ? undefined : names.get(description);
     if (!parsed) {
       parsed = terms(description, line.memo);
@@ -118,7 +118,7 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
     // P(word|c) = (1 + weight) / (V + mass[c]). A prior proportional to V + mass[c]
     // cancels one denominator. Drop the constant shared by all categories.
     let matches = 0;
-    for (const by of terms(line.description, line.memo).tokens) {
+    for (const by of terms(line.description.replace(/\b\d+\b/g, " "), line.memo).tokens) {
       const term = vocabulary.get(by);
       if (!term) continue;
       let matched = false;

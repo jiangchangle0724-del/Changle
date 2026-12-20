@@ -43,6 +43,7 @@ function explanation({ by, reason }: Guess, category: string): string {
 }
 
 function Preview({ reviewed, nameOf }: { reviewed: Waiting[]; nameOf: (category: string) => string }) {
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const groups = new Map<string, Shown[]>();
   for (const { row, guesses } of reviewed) {
     const id = guesses[0]!.category;
@@ -66,9 +67,17 @@ function Preview({ reviewed, nameOf }: { reviewed: Waiting[]; nameOf: (category:
           </p>
           {rows.slice(0, 2).map(example)}
           {rows.length > 2 && (
-            <details>
+            <details onToggle={(event) => {
+              const open = event.currentTarget.open;
+              setExpanded((previous) => {
+                const next = new Set(previous);
+                if (open) next.add(id);
+                else next.delete(id);
+                return next;
+              });
+            }}>
               <summary>{t("sortRuleMore", { n: rows.length - 2 })}</summary>
-              {rows.slice(2).map(example)}
+              {expanded.has(id) && rows.slice(2).map(example)}
             </details>
           )}
         </li>
@@ -321,7 +330,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
             {status}
             <progress class="sort-bar" value={filed} max={Math.max(1, total)} aria-hidden="true" />
           </div>
-          <SortCard row={current} chosen={step.at === "rule" ? step.category : null} own={own} heading={heading} chosenName={step.at === "rule" ? nameOf(step.category) : ""} alike={alike} />
+          <SortCard row={current} chosen={step.at === "rule" ? step.category : null} own={own} heading={heading} suggested={guess?.category} chosenName={step.at === "rule" ? nameOf(step.category) : ""} alike={alike} />
           <div class="sort-ways">
             {guess && <span class="sort-confidence">{t(CONFIDENCE[guess.confidence])}</span>}
             {step.at === "pick" && (
@@ -351,7 +360,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
               focusOn.current = "line";
               setReview(sure);
             }}>
-              {t("sortGuessAll", { n: sure.length })}
+              {sure.length === 1 ? t("sortGuessOne") : t("sortGuessAll", { n: sure.length })}
             </button>
           )}
           {step.at === "rule" ? (
@@ -440,10 +449,11 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
 }
 
 /** The line being filed, on a card of its own: its day and account, what it is, its amount; once filed, its category's light. */
-function SortCard({ row, chosen, chosenName, own, heading, alike = 0 }: { row: Shown; chosen: string | null; chosenName: string; own: ReadonlySet<string>; heading: { current: HTMLHeadingElement | null }; alike?: number }) {
+function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested }: { row: Shown; suggested?: string; chosen: string | null; chosenName: string; own: ReadonlySet<string>; heading: { current: HTMLHeadingElement | null }; alike?: number }) {
   const { txn, account, classified } = row;
   const name = classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : tidyName(txn.description);
-  const glow = chosen ? categoryClass(chosen) : "is-plain";
+  const colour = chosen ?? suggested;
+  const glow = colour ? categoryClass(colour) : "is-plain";
   return (
     <article class="sort-card" aria-labelledby="sort-what">
       <svg class="sort-light" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
