@@ -109,7 +109,7 @@ export function partsOf(label: string): { browser: string | null; system: string
   return words.length === 2 && BROWSERS.includes(browser) && SYSTEMS.includes(system) ? { browser, system } : null;
 }
 
-/** The wrong proofs among the lines, newest first: shown apart, above everything else. */
+/** The wrong proofs among the lines, newest first: shown apart, below everything else (only old versions made them). */
 export const wrongOf = (lines: readonly Line[]): Line[] => lines.filter((line) => line.kind === "unlock-failed");
 /** The vault opened by sessions other than this one: shown apart too (the review of the devices' screen, finding 3). */
 export const openedOf = (lines: readonly Line[]): Line[] => lines.filter((line) => line.kind === "unlocked" && !line.here);

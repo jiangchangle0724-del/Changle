@@ -134,10 +134,11 @@ wrappers for 30 days (security assessment 1.11, limits).
 ## 3. Account takeover
 
 Someone else has the account's mailbox, or a signed-in device. Signs: a device on "Devices and
-activity" that is not the owner's, wrong tries at the passphrase listed at the top of that
-screen, an erasing nobody asked for, or a letter about one in the account's mailbox (security
-assessment 1.11, "Letters to the account's mailbox"; the letter goes to the account's address and
-to one it changed from in the last 30 days).
+activity" that is not the owner's, or one that opened the vault; a vault erased that the owner did
+not erase, or a letter saying so in the account's mailbox (security assessment 1.11, "Letters to
+the account's mailbox", and 1.32; the letter goes to the account's address and to one it changed
+from in the last 30 days). Wrong tries at a passphrase, listed at the end of that screen, are only
+what versions before the account key recorded.
 
 1. Take the mailbox back first, outside changle.ca: change its password and sign out its other
    sessions. Whoever holds the mailbox can sign in to changle.ca again.
