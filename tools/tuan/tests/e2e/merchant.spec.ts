@@ -189,22 +189,31 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
 
   // what goes where: each pickup point's own total, then who gets what
   await page.getByRole("button", { name: "分拣单" }).click();
-  await expect(page.locator(".panel .panel-title")).toHaveText(["自提 · 温哥华西区", "自提 · 大学区"]);
+  await expect(page.locator(".panel .panel-title")).toHaveText("自提 · 温哥华西区");
   const west = page.locator(".panel", { hasText: "温哥华西区" });
   await expect(west.locator(".sum-lines li")).toHaveText(["五常大米 10kg2 袋", "土鸡蛋 30 枚1 盒"]);
-  await expect(west.locator(".who li")).toHaveText([/1\s*王阿姨\s*···· 0134\s*五常大米 10kg × 2 袋、土鸡蛋 30 枚 × 1 盒/]);
+  await expect(west.locator(".who li")).toHaveText([/#1\s*装好了\s*王阿姨\s*···· 0134\s*五常大米 10kg ×2 袋\s*土鸡蛋 30 枚 ×1 盒/]);
   await expect(west.getByText("1 单 · $89.50")).toBeVisible();
   await page.getByRole("button", { name: "复制这张表" }).click();
   expect(await copied(page)).toBe(
     [
       "本周大米团 · 周五到货",
-      "分拣单 · 2 单",
+      "分拣单 · 1 单",
       "",
       "【自提 · 温哥华西区】1 单",
       "五常大米 10kg × 2 袋",
       "土鸡蛋 30 枚 × 1 盒",
       "",
       "1. 王阿姨 0134：五常大米 10kg × 2 袋、土鸡蛋 30 枚 × 1 盒",
+    ].join("\n"),
+  );
+  await page.getByRole("button", { name: "大学区 1" }).click();
+  await expect(page.locator(".panel .panel-title")).toHaveText("自提 · 大学区");
+  await page.getByRole("button", { name: "复制这张表" }).click();
+  expect(await copied(page)).toBe(
+    [
+      "本周大米团 · 周五到货",
+      "分拣单 · 1 单",
       "",
       "【自提 · 大学区】1 单",
       "土鸡蛋 30 枚 × 2 盒",
@@ -1825,7 +1834,7 @@ test("订单批量操作: the merchant picks several orders and confirms them, t
   await expect(merchant.locator(".order.order-ok")).toHaveCount(2);
   await expect(merchant.locator(".bulk-dock")).toHaveCount(0);
   // all of them, handed over
-  await merchant.getByRole("button", { name: "全选" }).click();
+  await merchant.getByRole("button", { name: "选中符合条件的 3 单" }).click();
   await expect(merchant.locator(".bulk-dock")).toContainText("已选 3 单");
   await merchant.locator(".bulk-dock").getByRole("button", { name: "已取货" }).click();
   await expect(merchant.getByText("3 单标为已取货")).toBeVisible();
@@ -2218,7 +2227,7 @@ test("批量处理 keeps exactly the same orders through confirmation and paymen
   await dock.getByRole("button", { name: "已取货" }).click();
   await expect(page.locator(".toast")).toContainText("2 单标为已取货");
   await expect(dock).toHaveCount(0);
-  await page.getByRole("button", { name: "全选" }).click();
+  await page.getByRole("button", { name: "选中符合条件的 3 单" }).click();
   await page.getByRole("button", { name: "完成" }).click();
   await startBulk.click();
   await expect(dock).toHaveCount(0);
@@ -2425,10 +2434,20 @@ test.describe("T41 helper order details", () => {
         expect(text).toContain(tab);
         expect(text).not.toMatch(hidden);
         if (tab === "分拣单") {
-          expect(text).toContain("8 Test Lane");
-          expect(text).toContain("604-555-0107");
-          expect(text).toContain("0106");
-          expect(text).not.toMatch(/undefined|\+0106/);
+          expect(text).toContain("0104");
+          expect(text).not.toMatch(/8 Test Lane|0106|0107/);
+          await page.getByRole("button", { name: "送货 1" }).click();
+          await page.getByRole("button", { name: "复制这张表" }).click();
+          const delivery = await copied(page);
+          expect(delivery).toContain("8 Test Lane");
+          expect(delivery).toContain("604-555-0107");
+          expect(delivery).not.toMatch(hidden);
+          await page.getByRole("button", { name: "邮寄 1" }).click();
+          await page.getByRole("button", { name: "复制这张表" }).click();
+          const post = await copied(page);
+          expect(post).toContain("0106");
+          expect(post).not.toMatch(hidden);
+          expect(post).not.toMatch(/undefined|\+0106|8 Test Lane/);
         }
       }
     } finally {
@@ -2813,10 +2832,11 @@ test.describe("T33 常开店过了 500 单", () => {
     await page.goto(`/tuan/my/t/${id}`);
     const json = await response;
     console.log("501 orders, JSON bytes", (await json.body()).length, "encoded", (await json.request().sizes()).responseBodySize);
-    await expect(page.locator(".order")).toHaveCount(501);
+    await expect(page.getByText("显示 1–20，共 501 单")).toBeVisible();
+    await expect(page.locator(".order")).toHaveCount(20);
     await page.getByRole("button", { name: "新单 201" }).click();
     await page.getByRole("button", { name: "批量处理" }).click();
-    await page.getByRole("button", { name: "全选" }).click();
+    await page.getByRole("button", { name: "选中符合条件的 201 单" }).click();
     const dock = page.locator(".bulk-dock");
     await expect(dock).toContainText("已选 201 单");
     await dock.getByRole("button", { name: "确认" }).click();

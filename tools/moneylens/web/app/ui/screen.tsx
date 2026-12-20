@@ -4,37 +4,17 @@ import type { FunctionComponent } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { t, type Key } from "../i18n";
 import { Head, Title } from "./common";
+import { navigation, observeAmounts } from "./motion";
 
-type Navigation = ReturnType<typeof import("./motion").navigation>;
-
-// Start loading motion alongside the vault. The ledger and home stay in the first
-// bundle, and no tap or history change has to wait for this optional enhancement.
+// An open vault owns its in-memory presentation state. A new vault, a sign-out
+// or a remount discards the gesture listeners and any snapshots of the old one.
 export function useNavigation(vault: string | null, depth: number, overview: () => void) {
-  const [motion] = useState(() => ({
-    current: undefined as Navigation | undefined,
-    depth,
-    travel(...args: Parameters<Navigation["travel"]>) {
-      this.depth = args[1];
-      if (this.current) this.current.travel(...args);
-      else args[2]();
-    },
-    home() { this.current?.home(); },
-  }));
-  useLayoutEffect(() => { void import("./motion").catch(() => {}); }, []);
+  const [motion] = useState(navigation);
   useLayoutEffect(() => {
     if (!vault) return;
-    let live = true;
-    let stop: (() => void) | undefined;
-    motion.depth = depth;
-    void import("./motion").then(({ navigation, observeAmounts }) => {
-      if (!live) return;
-      const current = navigation();
-      const remove = current.listen(motion.depth, overview);
-      const amounts = observeAmounts(document.getElementById("app")!);
-      motion.current = current;
-      stop = () => { remove(); amounts(); };
-    }, () => { /* The app still navigates if the module is unavailable. */ });
-    return () => { live = false; motion.current = undefined; stop?.(); };
+    const stop = motion.listen(depth, overview);
+    const amounts = observeAmounts(document.getElementById("app")!);
+    return () => { stop(); amounts(); };
   }, [vault]);
   return motion;
 }

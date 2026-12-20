@@ -938,9 +938,26 @@ try {
     assert.ok(await menu.getByRole("button", { name: action, exact: true }).isVisible(), action);
   }
   await screen(page, "ledger-menu");
+  const firstRow = page.locator(".line").first();
+  const rowTop = (await firstRow.boundingBox())!.y;
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
+  await until(page, '!history.state?.lineActions', "the menu used its own Back step");
+  assert.ok(Math.abs((await firstRow.boundingBox())!.y - rowTop) < 1, "closing the action sheet kept the row in place");
   assert.equal(await lines.first().getAttribute("aria-expanded"), "false");
+  await touch("touchStart");
+  await menu.waitFor();
+  await touch("touchEnd");
+  await menu.evaluate((el) => Promise.all(el.getAnimations().map(a => a.finished)));
+  const grip = (await menu.locator("strong").boundingBox())!;
+  const pull = (await menu.boundingBox())!.height * 0.4;
+  const gripPoint = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+  await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [gripPoint] });
+  await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...gripPoint, y: gripPoint.y + pull }] });
+  await touch("touchEnd");
+  await menu.waitFor({ state: "hidden" });
+  await until(page, '!history.state?.lineActions', "dragging closed just the action sheet");
+  assert.ok(Math.abs((await firstRow.boundingBox())!.y - rowTop) < 1);
   await touch("touchStart");
   await touch("touchMove", -160);
   await touch("touchEnd");

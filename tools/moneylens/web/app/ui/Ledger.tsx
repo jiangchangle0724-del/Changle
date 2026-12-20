@@ -25,14 +25,16 @@ import { CardHead, type Lifted } from "./Wallet";
 import { monthText } from "./charts";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { SortPrompt } from "./Dashboard";
+import { dayName, ledgerPositionIn, PAGE, type LedgerPosition } from "./ledger-shared";
+
+// Sort and the demo still take these from here.
+export { dayName, ledgerPositionIn, type LedgerPosition };
 
 // Recents last only for this open vault on this device, across trips out of the ledger.
 // They never become a record in the book, a URL or a browser storage key.
 const searches = new WeakMap<OpenVault, string[]>();
 const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value]) => amountText(value, currency)).join(" · ");
 
-/** How many lines are drawn at first, and added at each "more". */
-const PAGE = 100;
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
 
@@ -44,15 +46,6 @@ type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; 
   | { kind: "learned"; id: string; was: string | null; now: string; rule: Rule; filed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
-export type LedgerPosition = { filter: string; search: string; most: number; open: string | null; entered: string | null; moved: string[] };
-/** Browser history is input too: accept only the shape this screen keeps. */
-export function ledgerPositionIn(state: unknown): LedgerPosition | undefined {
-  const p = typeof state === "object" && state !== null ? (state as { ledger?: unknown }).ledger : undefined;
-  if (typeof p !== "object" || p === null) return undefined;
-  const v = p as Partial<LedgerPosition>;
-  return typeof v.filter === "string" && typeof v.search === "string" && Number.isSafeInteger(v.most) && v.most! >= PAGE &&
-    (v.open === null || typeof v.open === "string") && (v.entered === null || typeof v.entered === "string") && Array.isArray(v.moved) && v.moved.every((id) => typeof id === "string") ? v as LedgerPosition : undefined;
-}
 
 /**
  * `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). `share`: opened from a line of the overview's
@@ -421,12 +414,6 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
 }
 
 /** A day as the heading over its lines, with its day of the week: "11 月 28 日 周六", "Saturday, November 28". */
-export function dayName(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  const zh = getLang() === "zh";
-  const weekday = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { weekday: zh ? "short" : "long", timeZone: "UTC" }).format(date);
-  return zh ? `${dayText(day, todayHere())} ${weekday}` : `${weekday}, ${dayText(day, todayHere())}`;
-}
 
 const actionLabel = {
   sort: "ledgerSort", rename: "ledgerRename", split: "ledgerSplit", note: "ledgerNote",

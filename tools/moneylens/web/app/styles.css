@@ -1094,6 +1094,26 @@ label.btn {
 .line-rail[aria-hidden="true"] { visibility: hidden; }
 .line-balance { text-align: end; }
 .line-menu { width: var(--page-max); margin: auto auto var(--space-4); border: 0; }
+@media (max-width: 899px) {
+  .line-menu strong {
+    position: relative;
+    margin-top: calc(-1 * var(--space-4));
+    padding-top: var(--space-4);
+    touch-action: pinch-zoom;
+    cursor: grab;
+  }
+  .line-menu strong::before {
+    content: "";
+    position: absolute;
+    top: var(--space-1);
+    left: 50%;
+    width: var(--space-8);
+    margin-left: calc(-1 * var(--space-4));
+    height: var(--space-1);
+    border-radius: var(--r-pill);
+    background: var(--color-text-3);
+  }
+}
 
 /* the import's preview: its lines read as the transactions do */
 .preview-line {
