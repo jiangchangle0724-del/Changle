@@ -27,8 +27,11 @@ Always:
 | [T1](T1-photo-view.md) | A receipt's photo seen whole: pinch, pan, double tap, swipe away | `site/src/split/zoom.ts` (new), `PhotoView.tsx` (new), `Photos.tsx`, `site/tests/split-zoom.test.ts` (new) |
 | [T2](T2-row-swipe.md) | An expense's row slides aside: 再记一笔 and 删除 behind it | `site/src/split/swipe.ts` (new), `SwipeRow.tsx` (new), `LedgerPage.tsx`, `AddExpense.tsx`, `draft.ts`, `site/tests/split-swipe.test.ts` (new) |
 | [T3](T3-touch-audit.md) | Every screen read for how it feels under a finger: a report, no code | `docs/codex-tasks/split/T3-touch-audit-report.md` (new) |
+| [U1](U1-glance.md) | Every row and every ledger says what it means for you: your part, kind tiles, the hero in colour and counting | `LedgerPage.tsx`, `Ledgers.tsx`, `lines.ts` or `glance.ts`, `categories.ts`, `site/tests/split-glance.test.ts` (new) |
+| [U2](U2-smart-add.md) | 记一笔 guesses names and who pays next, shows each part as you type, and speaks up when something looks off | `AddExpense.tsx`, `smart.ts` (new), `site/tests/split-smart.test.ts` (new) |
+| [U3](U3-poster.md) | 结清图 as a poster with the seal and a QR code; shares counted; links carry `?from=` | `paint.ts`, `picture.ts`, `invite.ts`, the sheets that share |
 
-The T cards are the touch round of 2026-12-12. They stand on `site/src/split/gesture.ts` (the
+The U cards are the upgrade round of 2026-12-19 (Steve: beat every app like it, and be smarter), done with Codex's newest model. The T cards are the touch round of 2026-12-12. They stand on `site/src/split/gesture.ts` (the
 arithmetic of a drag: speed, rubber band, where a thrown thing rests, the spring home) and
 `site/src/split/move.ts` (what runs it on the page): use those, don't change them.
 
