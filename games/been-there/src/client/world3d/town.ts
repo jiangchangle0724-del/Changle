@@ -97,7 +97,19 @@ function windows() {
 
 // Bake the parts into one triangle list. Each face carries its own paint,
 // roughness and glow. Only the sign takes its paint from the instance.
-function buildings(hotel: boolean, capacity: number) {
+/** How much of its glow a building shows (0 to 1) when the room's lamp is `night` on (0 by day, 1 at
+ * night): each comes on at its own moment across the dusk, from its place round the ring (`u`: 0 at
+ * the Departure space, to 1 all the way round), so a street lights up along itself; a hotel's
+ * windows (`late`) a little after its sign. The buildings' program does this same sum. */
+export function glowAt(night: number, u: number, late = false): number {
+  const t0 = 0.1 + 0.5 * u + (late ? 0.08 : 0);
+  const x = Math.max(0, Math.min(1, (night - t0) / 0.12));
+  return x * x * (3 - 2 * x);
+}
+/** Lit, a window is this many times as bright as its paint says. */
+const LIT = 1.8;
+
+function buildings(hotel: boolean, capacity: number, night: { value: number }) {
   const positions: number[] = [],
     normals: number[] = [],
     uv: number[] = [];
@@ -148,6 +160,11 @@ function buildings(hotel: boolean, capacity: number) {
     part([1, 1, 1], [0, h, 0], 0x2c6e4c, 0.6, 0, "roof");
     part([2.6, 4.8, 0.4], [-2.2, 2.4, d / 2 + 0.15], 0x1f3b2c, 0.8);
     part([2.6, 2.4, 0.4], [2.4, 5, d / 2 + 0.15], 0xffe9c4, 0.4, 0.9);
+    // (windows on the other three walls too: at night a house shows a lit one from anywhere round the table)
+    part([2.6, 2.4, 0.4], [-2.6, 5, -d / 2 - 0.15], 0xffe9c4, 0.4, 0.9);
+    part([2.6, 2.4, 0.4], [2.6, 5, -d / 2 - 0.15], 0xffe9c4, 0.4, 0.9);
+    part([0.4, 2.4, 2.8], [w / 2 + 0.15, 5, 0], 0xffe9c4, 0.4, 0.9);
+    part([0.4, 2.4, 2.8], [-w / 2 - 0.15, 5, 0], 0xffe9c4, 0.4, 0.9);
   }
   const geometry = new BufferGeometry();
   for (const [key, values] of Object.entries({
@@ -167,19 +184,28 @@ function buildings(hotel: boolean, capacity: number) {
     emissive: 0xffcf87,
   });
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.night = night;
     shader.vertexShader =
-      "attribute vec3 finish; varying vec3 vFinish;\n" +
+      "attribute vec3 finish; uniform float night; varying vec3 vFinish; varying float vLit;\n" +
       shader.vertexShader.replace(
         "#include <color_vertex>",
         `
         vFinish = finish;
+        #ifdef USE_INSTANCING
+          // (glowAt: where this building stands round the ring, from the Departure space)
+          vec2 at = instanceMatrix[3].xz;
+          float t0 = 0.1 + 0.5 * fract(atan(at.x, -at.y) / 6.2831853 + 0.5) + (finish.z > 0.5 ? 0.08 : 0.0);
+          vLit = smoothstep(t0, t0 + 0.12, night) * ${LIT.toFixed(1)};
+        #else
+          vLit = 0.0;
+        #endif
         vColor = vec4(color, 1.0);
         #ifdef USE_INSTANCING_COLOR
           if (finish.z < 0.0) vColor.rgb *= instanceColor.rgb;
         #endif`,
       );
     shader.fragmentShader =
-      "varying vec3 vFinish;\n" +
+      "varying vec3 vFinish; varying float vLit;\n" +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -196,9 +222,9 @@ function buildings(hotel: boolean, capacity: number) {
           "#include <emissivemap_fragment>",
           `
         #ifdef USE_MAP
-          totalEmissiveRadiance = diffuseColor.rgb * vFinish.y;
+          totalEmissiveRadiance = diffuseColor.rgb * vFinish.y * vLit;
         #else
-          totalEmissiveRadiance *= vFinish.y;
+          totalEmissiveRadiance *= vFinish.y * vLit;
         #endif`,
         );
   };
@@ -335,8 +361,10 @@ class Lot {
 export class Town {
   lots = new Map<number, Lot>();
   private free = Array.from({ length: CITIES }, () => new Lot());
-  houses = buildings(false, CITIES * PARTS_PER_LOT);
-  hotels = buildings(true, CITIES * PARTS_PER_LOT);
+  /** How far on the room's lamp is (0 by day, 1 at night): the windows glow with it (glowAt). */
+  private dark = { value: 0 };
+  houses = buildings(false, CITIES * PARTS_PER_LOT, this.dark);
+  hotels = buildings(true, CITIES * PARTS_PER_LOT, this.dark);
   dust = new Dust();
   sent = 0;
   private first = true;
@@ -345,6 +373,14 @@ export class Town {
 
   constructor(scene: Scene) {
     scene.add(this.houses, this.hotels, this.dust.mesh);
+  }
+
+  /** The room's lamp (room.ts): one number, no upload. */
+  night(lamp: number): void {
+    this.dark.value = lamp;
+  }
+  get lamp(): number {
+    return this.dark.value;
   }
 
   update(list: BuildingIn[], now: number, dt: number) {

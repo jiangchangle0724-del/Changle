@@ -3,7 +3,7 @@
 // bought, is pulled and another put in when the place changes hands, and lies flat, its colour gone,
 // while the place is mortgaged. The 2D board's own mark (the chip with the team's letter) stays where
 // it is: the pin is what stands up.
-import { Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from "three";
+import { Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from "three";
 
 export interface OwnerIn {
   /** Which space. */
@@ -54,6 +54,11 @@ const UP = new Vector3(0, 1, 0);
 const GREY = new Color("#8d8a9c");
 const outBack = (p: number) => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
 
+/** How much of its own colour a pin's head glows with when the room's lamp is `night` on (0 by day,
+ * 1 at night): a third of it at full night, so who owns what stays readable in the dark; less as it
+ * is laid flat, and none once it lies there (mortgaged). The heads' program does this same sum. */
+export const headGlow = (night: number, flat: number) => (night * (1 - flat)) / 3;
+
 export class Pins {
   root = new Group();
   private heads: InstancedMesh;
@@ -67,12 +72,24 @@ export class Pins {
   private s = new Vector3();
   private axis = new Vector3();
   private c = new Color();
+  /** How far on the room's lamp is, and how upright each pin stands (1, to 0 lying flat): headGlow. */
+  private dark = { value: 0 };
+  private up = new InstancedBufferAttribute(new Float32Array(MOST), 1);
   /** Pins that have just struck the board, for whoever takes them (main.ts: sparks off each). */
   hits: { x: number; y: number; color: Color }[] = [];
 
   constructor() {
     this.heads = new InstancedMesh(new SphereGeometry(HEAD, 16, 12), new MeshStandardMaterial({ roughness: 0.22, metalness: 0 }), MOST);
     this.needles = new InstancedMesh(new CylinderGeometry(1.3, 0.5, NEEDLE, 6, 1, false).translate(0, NEEDLE / 2, 0), new MeshStandardMaterial({ color: "#c9ccd6", roughness: 0.3, metalness: 0.85 }), MOST);
+    this.up.setUsage(DynamicDrawUsage);
+    this.heads.geometry.setAttribute("up", this.up);
+    const dark = this.dark;
+    (this.heads.material as MeshStandardMaterial).onBeforeCompile = (shader) => {
+      shader.uniforms.night = dark;
+      shader.vertexShader = "attribute float up; varying float vUp;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvUp = up;");
+      shader.fragmentShader =
+        "uniform float night; varying float vUp;\n" + shader.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = diffuseColor.rgb * (night * vUp / 3.0);");
+    };
     for (const im of [this.heads, this.needles]) {
       im.instanceMatrix.setUsage(DynamicDrawUsage);
       im.count = 0;
@@ -83,6 +100,15 @@ export class Pins {
     // heads' drawing programs anew right then, the page held up as the first place was bought)
     this.heads.setColorAt(0, this.c.set("#ffffff"));
     this.root.add(this.heads, this.needles);
+  }
+
+  /** The room's lamp (room.ts: 0 by day, 1 at night): one number, nothing sent with it. */
+  night(lamp: number): void {
+    this.dark.value = lamp;
+  }
+  /** For tests: how much of its colour each head glows with now. */
+  glows(): number[] {
+    return Array.from({ length: this.heads.count }, (_, i) => headGlow(this.dark.value, 1 - this.up.getX(i)));
   }
 
   /** Something is still moving (the scene isn't at rest). */
@@ -157,12 +183,14 @@ export class Pins {
       this.p.z += p.y;
       this.heads.setMatrixAt(n, this.m.compose(this.p, this.q, this.s));
       this.heads.setColorAt(n, this.c.copy(p.color).lerp(GREY, p.flat * 0.8));
+      this.up.setX(n, 1 - p.flat);
       n++;
     }
     this.pins = this.pins.filter((p) => p.out < 1);
     this.heads.count = this.needles.count = n;
     this.heads.instanceMatrix.needsUpdate = this.needles.instanceMatrix.needsUpdate = true;
     if (this.heads.instanceColor) this.heads.instanceColor.needsUpdate = true;
+    this.up.needsUpdate = true;
     this.sent++;
     this.settled = !this.busy;
   }
