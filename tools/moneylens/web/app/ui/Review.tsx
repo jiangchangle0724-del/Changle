@@ -12,7 +12,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { Spend, monthName, monthText } from "./charts";
 import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { Pair } from "./Dashboard";
+import { Pair } from "./Insights";
 import { Figure } from "./figure";
 import { Swatch } from "./glyphs";
 import { dayName } from "./ledger-shared";

@@ -82,7 +82,7 @@ test("what the documents say of themselves: drafts, English the authoritative te
 });
 
 test("none of PRIV-15's claims in the app's own words either", () => {
-  const words = readFileSync("web/app/i18n.ts", "utf8");
+  const words = readFileSync("web/app/first-words.ts", "utf8") + readFileSync("web/app/i18n.ts", "utf8");
   for (const claim of [/\bcompliant\b/i, /\bcertified\b/i, /bank-level/i, /100% secure/i, /guaranteed accurate/i, /lawyer-approved/i, /zero.knowledge/i, /银行级/, /百分之百安全/, /零知识/, /保证准确/, /律师批准/]) assert.doesNotMatch(words, claim, String(claim));
 });
 

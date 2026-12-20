@@ -1,10 +1,13 @@
 // Invented records only (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setBudget } from "../src/app/budgets";
+import { budgetsOf, progressOf, setBudget, usualOf } from "../src/app/budgets";
+import { hasActivity } from "../src/app/insightBasics";
 import { dismissInsight, insightsOf, restoreKind, visibleInsights, type Insight } from "../src/app/insights";
 import { BOOK, groupOf, setBalance, setExcluded } from "../src/app/ledger";
+import { overviewData } from "../src/app/overview";
 import { listed } from "../src/app/transactions";
+import { summarize } from "../src/core/analytics";
 import { addDays } from "../src/core/dates";
 import type { Txn } from "../src/core/model";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
@@ -61,8 +64,14 @@ test("20 current lines per currency, excluding moves, future lines and excluded 
   line(TODAY, -10000, { category: "transfer" });
   line("2026-11-11", -10000);
   line("2026-10-31", -10000);
+  otherSide(store, line(TODAY, -10000, { pair: idOf(4243) }), idOf(4243));
+  const eligible = () => hasActivity(overviewData(store, {
+    from: "2026-11-01", to: "2026-11-30", asOf: TODAY,
+  }), TODAY, new Set([idOf(3)]));
+  assert.equal(eligible(), false);
   assert.deepEqual(insightsOf(store, TODAY), []);
   line(TODAY, -100);
+  assert.equal(eligible(), true);
   assert.equal(ofKind(store, "over")[0]?.by, 2000);
   assert.ok(insightsOf(store, TODAY).every((i) => i.currency === "CAD"));
 });
@@ -108,6 +117,41 @@ test("early-month usual averages the same days of precisely the three preceding 
   line("2026-07-05", -900000, { category: "dining" });
   line("2026-11-10", -26000, { category: "dining" }); line("2026-11-11", -90000, { category: "dining" });
   assert.deepEqual(ofKind(store, "rise").map((i) => [i.category, i.now, i.usual]), [["dining", 26000, 20000]]);
+});
+
+test("the delayed home compares the same cents as the budget, including a refund and a rounded average", async (t) => {
+  const { store, line, usual } = await fixture();
+  usual("dining", 20000);
+  line("2026-10-07", -2, { category: "dining" });
+  line("2026-11-02", -30100, { category: "dining" });
+  line("2026-11-03", 100, { category: "dining" });
+  const [suggestion] = usualOf(store, TODAY);
+  assert.equal(suggestion?.amount, 20001);
+  assert.ok(setBudget(store, suggestion!).ok);
+  const { entries, kindOf } = overviewData(store, { from: "2026-11-01", to: TODAY, asOf: TODAY });
+  const [row] = progressOf(budgetsOf(store), summarize(entries, kindOf), TODAY);
+  assert.deepEqual([row?.spent, row?.amount], [30000, 20001]);
+
+  // The language table marks the document when first imported.
+  const before = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { documentElement: {} } });
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, "document", before);
+    else Reflect.deleteProperty(globalThis, "document");
+  });
+  const { InsightSkeleton } = await import("../web/app/ui/Dashboard");
+  const placeholder = InsightSkeleton();
+  assert.equal(placeholder.props["aria-busy"], "true");
+  assert.equal(placeholder.props["aria-hidden"], "true");
+  const { insightText } = await import("../web/app/ui/Insights");
+  const { setLang } = await import("../web/app/i18n");
+  const [rise] = ofKind(store, "rise");
+  assert.deepEqual([rise?.now, rise?.usual], [row?.spent, row?.amount]);
+  setLang("en");
+  assert.equal(insightText(rise!, () => "Dining", TODAY, new Set()),
+    "Dining spending is $300.00 this month, 50% above the previous three months’ average through the same day ($200.01).");
+  setLang("zh");
+  assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食这个月 $300.00，比前三个月同期平均（$200.01）多 50%。");
 });
 
 test("missing months do not turn an ordinary purchase into a rise", async () => {

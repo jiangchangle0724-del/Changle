@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../i18n";
-import { attachSheet } from "./motion";
+import { attachSheet } from "./sheet";
 import { Head, useLang } from "./common";
 import { PlaceButton, PLACES, TABS, type Place } from "./Nav";
 

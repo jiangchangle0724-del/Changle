@@ -4,7 +4,7 @@
 // and type size comes from the stylesheet's tokens.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { addMonths, daysBetween } from "../../../src/core/dates";
-import { getLang, t } from "../i18n";
+import { getLang, t } from "../first-words";
 import { amountText } from "./common";
 import { dayText } from "./meters";
 

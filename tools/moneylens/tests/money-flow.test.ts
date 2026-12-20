@@ -10,11 +10,11 @@ import { summarize } from "../src/core/analytics";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
-import type { FlowBand } from "../web/app/ui/charts";
+import type { FlowBand } from "../web/app/ui/overview-charts";
 
 // i18n marks the document's language at import. The drawing itself needs no browser.
 Object.defineProperty(globalThis, "document", { configurable: true, value: { documentElement: {} } });
-const { moneyFlow, flowLayout } = await import("../web/app/ui/charts");
+const { moneyFlow, flowLayout } = await import("../web/app/ui/overview-charts");
 Reflect.deleteProperty(globalThis, "document");
 
 const month = "2026-11", today = "2026-11-28";

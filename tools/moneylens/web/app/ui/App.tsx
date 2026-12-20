@@ -3,25 +3,23 @@ import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type
 import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
 import { WalletArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
-import { accounts, imports, txns, unsureMoves } from "../../../src/app/ledger";
-import { answerMove, mergeAccounts, nearTwice, sameAccounts, twice, type LinePick } from "../../../src/app/transactions";
+import { accounts, imports, sameAccounts, txns, unsureMoves } from "../../../src/app/ledger";
+import type { LinePick } from "../../../src/app/transactions";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
-import { t, type Key } from "../i18n";
+import { t, type Key } from "../first-words";
 import { amountText, IconOpen, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Wallet";
 import { ledgerPositionIn, type LedgerPosition } from "./ledger-shared";
 import { openRoom } from "./room";
-import { contributeResearch } from "../../../src/app/research";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard } from "./Dashboard";
 import { onIPhone, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
-import { Worth } from "./Worth";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
 import { ErasingNotice, SurveyInvite } from "./HomeNotices";
@@ -50,7 +48,9 @@ const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.Closi
 const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
 const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
 
-const TABS = [Ledger, Import, Budgets, More];
+const Worth = screen(() => import("./WorthDetails"), "WorthDetails", (m) => m.Worth, null);
+
+const TABS = [Ledger, Import, Budgets, More, Worth];
 
 type View =
   | { at: "starting" }
@@ -544,7 +544,10 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
         const remote = new HttpRemote();
         const result = await store.sync(remote);
         if (over) return;
-        if (result.ok) void contributeResearch(store,ask).catch(() => undefined);
+        // Optional statistics never hold up the wallet. Ignore a late module if its room has closed.
+        if (result.ok) void import("../../../src/app/research")
+          .then(({ contributeResearch }) => over ? undefined : contributeResearch(store, ask))
+          .catch(() => undefined);
         if (remote.signedOut !== null) return ends.current.signedOut();
         if (remote.locked) return ends.current.locked();
         const { pending } = store.status();
@@ -604,12 +607,23 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
   );
 }
 
-/**
- * Cards that look like one account kept several times (transactions.ts, `sameAccounts`): said over the wallet, and
- * merged at one press. Before a file's number alone was enough to find its account, each statement of one card became
- * a card of its own. Every line is kept; a day two of the statements both held then shows as copies, which the
- * transactions screen takes out.
- */
+// The prompts need only matches to render. Ledger warms the edits at idle.
+// A tap can get there first, but must never edit a room the person has left.
+function useLedgerAction() {
+  const [busy, setBusy] = useState(false);
+  const active = useRef(true);
+  useLayoutEffect(() => () => { active.current = false; }, []);
+  function run(act: (ledger: typeof import("../../../src/app/transactions")) => void, failed: () => void) {
+    if (busy) return;
+    setBusy(true);
+    void import("../../../src/app/transactions").then(
+      (ledger) => { if (active.current) { setBusy(false); act(ledger); } },
+      () => { if (active.current) { setBusy(false); failed(); } },
+    );
+  }
+  return { busy, run };
+}
+
 /**
  * Two lines that could be one move between the person's own accounts, but only one reads like one (`unsureMoves`): asked
  * one pair at a time. Same money: paired, neither income nor spending. Not the same: never asked again. Later: not on
@@ -617,6 +631,7 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
  */
 function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) {
   useLang();
+  const { busy, run } = useLedgerAction();
   const [later, setLater] = useState(false);
   const [failed, setFailed] = useState(false);
   if (later) return null;
@@ -626,11 +641,11 @@ function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) 
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const lines = new Map(txns(store).map((l) => [l.id, l]));
   const today = todayHere();
-  const answer = (same: boolean): void => {
+  const answer = (same: boolean) => run(({ answerMove }) => {
     const done = answerMove(store, first.out, first.in, same);
     setFailed(!done.ok);
     if (done.ok) changed();
-  };
+  }, () => setFailed(true));
   return (
     <section class="panel unsure-moves" aria-labelledby="unsure-moves">
       <h2 class="sub" id="unsure-moves">{t("moveTitle")}</h2>
@@ -650,19 +665,26 @@ function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) 
       {pairs.length > 1 && <p class="hint">{t("moveMore", { n: pairs.length - 1 })}</p>}
       {failed && <Note tone="error">{t("moveFailed")}</Note>}
       <div class="row">
-        <button type="button" class="btn btn-primary" onClick={() => answer(true)}>{t("moveYes")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => answer(false)}>{t("moveNo")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => setLater(true)}>{t("moveLater")}</button>
+        <button type="button" class="btn btn-primary" disabled={busy} onClick={() => answer(true)}>{t("moveYes")}</button>
+        <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => answer(false)}>{t("moveNo")}</button>
+        <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => setLater(true)}>{t("moveLater")}</button>
       </div>
     </section>
   );
 }
 
+/**
+ * Cards that look like one account kept several times (ledger.ts, `sameAccounts`): said over the wallet, and
+ * merged at one press. Before a file's number alone was enough to find its account, each statement of one card became
+ * a card of its own. Every line is kept; a day two of the statements both held then shows as copies, which the
+ * transactions screen takes out.
+ */
 function SameCards({ store, changed, ledger }: { store: Store; changed: () => void; ledger: () => void }) {
-  const [state, setState] = useState<"ask" | "done" | "failed" | "later">("ask");
+  const { busy, run } = useLedgerAction();
+  const [state, setState] = useState<"ask" | "failed" | "later" | { copies: () => number }>("ask");
   const groups = sameAccounts(store);
-  if (state === "done") {
-    const copies = twice(store).length + nearTwice(store).length;
+  if (typeof state === "object") {
+    const copies = state.copies();
     return (
       <section class="panel same-cards">
         <Note tone="done">{t("sameDone")}</Note>
@@ -672,12 +694,12 @@ function SameCards({ store, changed, ledger }: { store: Store; changed: () => vo
     );
   }
   if (groups.length === 0 || state === "later") return null;
-  const merge = (): void => {
+  const merge = () => run(({ mergeAccounts, twice, nearTwice }) => {
     // (each account's cards all at once or not at all; one that could not be merged leaves the others merged)
     const done = groups.map((group) => mergeAccounts(store, group[0]!.id, group.slice(1).map((a) => a.id)).ok);
-    setState(done.every(Boolean) ? "done" : "failed");
+    setState(done.every(Boolean) ? { copies: () => twice(store).length + nearTwice(store).length } : "failed");
     if (done.some(Boolean)) changed();
-  };
+  }, () => setState("failed"));
   return (
     <section class="panel same-cards" aria-labelledby="same-cards">
       <h2 class="sub" id="same-cards">{t("sameTitle")}</h2>
@@ -695,8 +717,8 @@ function SameCards({ store, changed, ledger }: { store: Store; changed: () => vo
       </ul>
       {state === "failed" && <Note tone="error">{t("sameFailed")}</Note>}
       <div class="row">
-        <button type="button" class="btn btn-primary" onClick={merge}>{t("sameMerge")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => setState("later")}>{t("sameLater")}</button>
+        <button type="button" class="btn btn-primary" disabled={busy} onClick={merge}>{t("sameMerge")}</button>
+        <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => setState("later")}>{t("sameLater")}</button>
       </div>
     </section>
   );

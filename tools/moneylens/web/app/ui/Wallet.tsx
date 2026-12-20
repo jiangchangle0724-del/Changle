@@ -4,12 +4,13 @@ import { overviewData, paceOf, type Share } from "../../../src/app/overview";
 import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
-import { getLang, t } from "../i18n";
+import { getLang, t } from "../first-words";
 import { categoryClass, monthText } from "./charts";
 import { amountText, kindText, dateText, moneyText, IconBack, SyncLine, type Sync } from "./common";
 import { standalone } from "./install";
 import { isDemo, roomRemote } from "./room";
 import { moveTo } from "./move";
+import { gestures, loadGestures } from "./motion";
 import { Figure } from "./figure";
 import { dayText, milliseconds } from "./meters";
 import { byThen, differenceText, MonthLine } from "./pace";
@@ -154,16 +155,13 @@ function Front({ card, month, many, accounts, categoryText, active, name }: Labe
   );
 }
 
-/** A flick projects the last few pixels of travel. A single gesture can advance only one card. */
-export function walletIndex(start: number, position: number, count: number): number {
-  return Math.max(0, start - 1, Math.min(count - 1, start + 1, Math.round(position)));
-}
+type Drag = { down: PointerEvent; last?: PointerEvent; swipe?: ReturnType<typeof import("./gestures").swipe> };
 
 function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accounts: AccountCard[] }) {
   const rail = useRef<HTMLDivElement>(null);
   const dots = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
-  const drag = useRef<{ id: number; start: number; left: number; width: number; x: number; y: number; last: number; time: number; speed: number; horizontal: boolean } | null>(null);
+  const drag = useRef<Drag | null>(null);
   // Keep the account, not its old position, when a sync changes the list.
   const [selected, select] = useState<string>();
   const index = accounts.findIndex((a) => a.id === selected) + 1;
@@ -177,20 +175,13 @@ function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accou
     const node = rail.current!;
     cancelAnimationFrame(frame.current);
     select(accounts[i - 1]?.id);
-    const from = node.scrollLeft, to = step() * i;
-    if (from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const to = step() * i;
+    if (!gestures || node.scrollLeft === to || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       frame.current = 0;
       node.scrollLeft = to;
       return;
     }
-    const start = performance.now(), duration = milliseconds(getComputedStyle(node), "--dur-enter");
-    const tick = (now: number) => {
-      const t = Math.min(1, Math.max(0, now - start) / duration);
-      node.scrollLeft = to + (from - to) * (1 - t) ** 3;
-      if (t < 1) frame.current = requestAnimationFrame(tick);
-      else frame.current = 0;
-    };
-    frame.current = requestAnimationFrame(tick);
+    gestures.snap(node, frame, to, milliseconds(getComputedStyle(node), "--dur-enter"));
   };
   useLayoutEffect(() => {
     const node = rail.current!;
@@ -207,14 +198,29 @@ function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accou
     window.addEventListener("resize", align);
     return () => window.removeEventListener("resize", align);
   }, [index, accounts.length]);
-  useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
-  const finish = (event: PointerEvent) => {
+  useLayoutEffect(() => {
+    // The one-file demo has no navigation coordinator to warm its bundled copy.
+    if (isDemo()) void loadGestures();
+    return () => { drag.current = null; cancelAnimationFrame(frame.current); };
+  }, []);
+  const follow = (event: PointerEvent) => {
     const d = drag.current;
-    if (!d || d.id !== event.pointerId) return;
+    if (!d || d.down.pointerId !== event.pointerId) return;
+    if (d.swipe) {
+      const target = d.swipe(event);
+      if (target === undefined) return;
+      go(target);
+    } else if (event.type === "pointermove") {
+      d.last = event;
+      return;
+    } else if (event.type === "pointerup") {
+      // A complete swipe can beat the download. Make one plain step, never
+      // leave the rail between cards or replay the gesture after release.
+      const dx = d.down.clientX - event.clientX;
+      if (Math.abs(dx) > Math.max(step() / 3, Math.abs(d.down.clientY - event.clientY)))
+        go(Math.max(0, Math.min(accounts.length, index + Math.sign(dx))));
+    }
     drag.current = null;
-    const speed = event.timeStamp - d.time < 90 ? d.speed : 0;
-    const target = (rail.current!.scrollLeft + speed * 130) / d.width;
-    go(d.horizontal && event.type === "pointerup" ? walletIndex(d.start, target, cards.length) : d.start);
   };
   return <>
     <div class="wallet-rail" ref={rail}
@@ -224,27 +230,17 @@ function Deck({ total, accounts, ...labels }: Labels & { total: MonthCard; accou
         cancelAnimationFrame(frame.current);
         frame.current = 0;
         node.setPointerCapture(event.pointerId);
-        const left = node.scrollLeft, x = event.clientX, width = step();
-        drag.current = { id: event.pointerId, start: Math.round(left / width), left, width, x, y: event.clientY, last: x, time: event.timeStamp, speed: 0, horizontal: false };
+        const held: Drag = { down: event };
+        drag.current = held;
+        const grab = (code: typeof import("./gestures")) => {
+          if (drag.current !== held) return;
+          held.swipe = code.swipe(node, event, step(), cards.length);
+          if (held.last) follow(held.last);
+        };
+        if (gestures) grab(gestures);
+        else void loadGestures().then(grab, () => {});
       }}
-      onPointerMove={(event) => {
-        const d = drag.current;
-        if (!d || d.id !== event.pointerId) return;
-        const x = event.clientX, dt = event.timeStamp - d.time;
-        // A pull may cancel native scrolling without cancelling the pointer. Give one axis the whole gesture.
-        if (!d.horizontal) {
-          const dx = Math.abs(x - d.x), dy = Math.abs(event.clientY - d.y);
-          if (Math.max(dx, dy) < 4) return;
-          if (dy >= dx) return finish(event);
-          d.horizontal = true;
-        }
-        if (dt > 0) d.speed = (d.last - x) / dt;
-        d.time = event.timeStamp;
-        d.last = x;
-        const { width } = d;
-        event.currentTarget.scrollLeft = Math.max((d.start - 1) * width, Math.min((d.start + 1) * width, d.left + d.x - x));
-      }}
-      onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
+      onPointerMove={follow} onPointerUp={follow} onPointerCancel={follow} onLostPointerCapture={follow}
     >
       {cards.map((card, i) => <Front key={accounts[i - 1]?.id ?? "total"} {...labels} card={card} name={accounts[i - 1]?.name} active={i === index} accounts={accounts.length} />)}
     </div>

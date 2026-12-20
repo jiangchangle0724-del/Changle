@@ -64,10 +64,11 @@ test("each lazy screen has its classes before any other screen opens", () => {
   // Keep this list exact: moving a real rule out of reach must fail.
   assert.deepEqual([...unstyled].sort(), [
     "Budgets.field-error", "Devices.device", "Erase.erase-what", "Goals.field-error", "Goals.goal-row-words",
-    "Import.import-whose", "Import.line", "Import.lines", "Import.saved-came",
+    "Import.import-whose", "Import.line", "Import.lines", "Import.saved-came", "Insights.insight-dismiss",
     "Ledger.account-tools-open", "Ledger.ledger-chips", "Ledger.ledger-summary", "Ledger.line",
     "Ledger.line-note", "Ledger.lines", "Ledger.near-copies",
     "Overview.overview-merchants", "Overview.overview-money-flow", "Overview.recurring", "Overview.recurring-pick",
     "Privacy.research-privacy", "Review.budget-progress", "Sort.sort-confirm", "Sort.sort-reason", "Sort.sort-undo",
+    "WorthDetails.field-error",
   ]);
 });

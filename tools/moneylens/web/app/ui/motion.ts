@@ -40,14 +40,22 @@ function preview() {
     el.remove();
   });
   copy.style.top = -window.scrollY + "px";
-  const css = document.querySelector('link[rel="stylesheet"]');
-  if (css) shadow.append(css.cloneNode());
+  // A previously opened screen may have loaded a sheet of its own.
+  for (const css of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'))
+    if (css.sheet) shadow.append(css.cloneNode());
   shadow.append(copy);
   return layer;
 }
 
 type Stop = () => void;
 const noop = () => {};
+
+// Only code is shared across vaults. In particular the amount observer belongs
+// to one open vault and is never attached by a late import after sign-out.
+export let gestures: typeof import("./gestures") | undefined;
+export async function loadGestures() {
+  return gestures ??= await import("./gestures");
+}
 
 // Wait only for local rendering, never a network round trip. On Back the wallet can
 // still be opening the device cache. Keep restoring while it grows, until user input.
@@ -78,68 +86,6 @@ function landing(top: number, target: () => HTMLElement | null | undefined) {
   return { drawn, stop };
 }
 
-/** Use the same grip, release and interruption behaviour for both types of phone sheet. */
-export function attachSheet(sheet: HTMLElement, back: Stop) {
-  const off = "translateY(100vh)";
-  function settle(sheet: HTMLElement, from: string, close = false) {
-    const fade = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (fade && !close && from !== off) return;
-    const style = getComputedStyle(sheet);
-    const token = (name: string) => style.getPropertyValue("--" + name).trim();
-    const frames = fade ? { opacity: close ? [1, 0] : [0, 1] } : { transform: [from, close ? off : "none"] };
-    const motion = sheet.animate(frames, {
-      duration: parseFloat(token(fade ? "dur-tab" : "dur-push")),
-      easing: token(fade ? "ease-out" : "ease-settle"),
-      fill: close ? "forwards" : "none",
-    });
-    if (!close) return;
-    sheet.dataset.dismissed = "";
-    motion.onfinish = () => {
-      if (sheet.isConnected && sheet.hasAttribute("data-dismissed")) back();
-    };
-  }
-  function grab(start: PointerEvent) {
-    const target = start.target;
-    if (start.defaultPrevented || !start.isPrimary || start.button || !matchMedia("(max-width: 899px)").matches || !(target instanceof Element) ||
-        !target.closest(".sheet-handle, .hero-head, .line-menu strong") || target.closest("button")) return;
-
-    // Catch the presentation position even while arriving or springing back.
-    target.setPointerCapture(start.pointerId);
-    const transform = getComputedStyle(sheet).transform;
-    const held = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    const samples: PointerEvent[] = [];
-    sheet.getAnimations().forEach((motion) => motion.cancel());
-    delete sheet.dataset.dismissed;
-    const follow = (event: PointerEvent) => {
-      if (event.pointerId !== start.pointerId) return;
-      const dy = event.clientY - start.clientY;
-      const y = held + dy;
-      // Only recent travel contributes to a flick. A fast pull followed by a pause is a hold.
-      while (samples.length && event.timeStamp - samples[0]!.timeStamp > 90) samples.shift();
-      if (event.type === "pointermove" || event.type === "pointerdown") {
-        samples.push(event);
-        if (!reduce.matches) sheet.style.transform = `translateY(${y < 0 ? y / (3 - y / 24) : y}px)`;
-        return;
-      }
-      sheet.onpointermove = sheet.onpointercancel = sheet.onpointerup = sheet.onlostpointercapture = null;
-      const last = samples[0] ?? event;
-      const flick = dy > 24 && event.clientY - last.clientY > (event.timeStamp - last.timeStamp) * 0.5;
-      const close = event.type === "pointerup" && dy > Math.abs(event.clientX - start.clientX) &&
-        (y > sheet.offsetHeight * 0.3 || flick);
-      const from = sheet.style.transform || "none";
-      sheet.style.transform = "";
-      settle(sheet, from, close);
-    };
-    follow(start);
-    sheet.onpointermove = sheet.onpointercancel = sheet.onpointerup = sheet.onlostpointercapture = follow;
-  }
-
-  if (matchMedia("(max-width: 899px)").matches) settle(sheet, off);
-  sheet.addEventListener("pointerdown", grab);
-  return () => sheet.removeEventListener("pointerdown", grab);
-}
-
 type Kind = "push" | "pop" | "tab" | "sheet";
 type Entry = { top: number; pair?: Pair; layer?: HTMLElement };
 
@@ -161,17 +107,16 @@ export function navigation() {
     const previous = history.scrollRestoration;
     history.scrollRestoration = "manual";
     if (standalone()) edge = edgeBack(() => steps.get(depth - 1)?.layer, () => depth > 0 && !history.state?.lineActions, () => finish());
-    // Ledger owns its native dialog and its extra history step. A pull sends
-    // the same cancel event as Escape, so the row retains focus and position.
-    const menus = new MutationObserver(records => {
-      for (const { target } of records) {
-        if (target instanceof HTMLDialogElement && target.matches(".line-menu[open]")) {
-          const detach = attachSheet(target, () => target.dispatchEvent(new Event("cancel", { cancelable: true })));
-          target.addEventListener("close", detach, { once: true });
-        }
-      }
-    });
-    menus.observe(document.getElementById("app")!, { subtree: true, attributeFilter: ["open"] });
+    const events = new AbortController();
+    let amounts: Stop | undefined;
+    const preload = async () => {
+      await Promise.all([edge?.preload(), loadGestures().then(({ observeAmounts }) => {
+        if (!events.signal.aborted) amounts ??= observeAmounts(document.getElementById("app")!);
+      })]);
+    };
+    const first = () => void preload().catch(noop);
+    for (const type of ["pointerdown", "keydown"])
+      window.addEventListener(type, first, { capture: true, once: true, signal: events.signal });
     // The existing wallet chart has its own controls and scrubbing. Tapping the
     // rest of the card is a shortcut to the same Overview as "See all".
     const clicked = (e: MouseEvent) => {
@@ -181,19 +126,21 @@ export function navigation() {
       setTimeout(() => { source = null; }, 0);
     };
     document.addEventListener("click", clicked, true);
-    return () => {
+    function stop() {
       active = false;
       generation++;
       finish();
       restore();
-      menus.disconnect();
+      events.abort();
+      amounts?.();
       edge?.dispose();
       edge = undefined;
       steps.clear();
       tabHome = false;
       history.scrollRestoration = previous;
       document.removeEventListener("click", clicked, true);
-    };
+    }
+    return { preload, stop };
   }
 
   function travel(to: string | null, level: number, change: Stop, tab = false, traversing = false) {
@@ -325,72 +272,37 @@ export function navigation() {
 // Only installed windows own the edge. Claim a single horizontal touch after
 // direction lock. The rest of the page (including pinch zoom) stays native.
 function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolean, interrupt: Stop) {
-  let page: HTMLElement | undefined, under: HTMLElement | undefined;
-  // A translated main can temporarily enlarge innerWidth on a phone.
   let width = 0;
   let startX = 0, startY = 0, offset = 0, x = 0, lastX = 0, lastTime = 0, velocity = 0;
   let tracking = false, dragging = false, committed = false;
-  let slide: Animation | undefined, reveal: Animation | undefined;
-
-  function cancel() {
-    if (slide) slide.onfinish = null;
-    slide?.cancel();
-    reveal?.cancel();
-    slide = reveal = undefined;
+  let preview: ReturnType<typeof import("./edge").edgePreview> | undefined;
+  const paint = () => { if (!reduced()) preview?.paint(main(), x, width); };
+  async function preload() {
+    if (preview) return;
+    const { edgePreview } = await import("./edge");
+    if (signal.aborted || preview) return;
+    preview = edgePreview(previous, token);
+    // Pick up the same touch, even if the finger has stopped moving.
+    if (dragging) paint();
   }
   function clear() {
-    cancel();
-    if (page) {
-      page.style.removeProperty("transform");
-      page.classList.remove("swiping");
-    }
-    under?.remove();
-    under = page = undefined;
+    preview?.clear();
     tracking = dragging = committed = false;
     window.removeEventListener("touchmove", move, true);
-  }
-  const front = (px: number) => ({ transform: "translateX(" + px + "px)" });
-  function behind(px: number) {
-    const left = width - px;
-    return { ...front(-left * depth), filter: "brightness(" + (1 - dim * left / width) + ")",
-      clipPath: "inset(0 " + left * (1 - depth) + "px 0 0)" };
-  }
-  const depth = -parseFloat(token("page-depth")) / 100;
-  const dim = 1 - Number(token("page-dim"));
-  function paint() {
-    if (!page || reduced()) return;
-    if (!under) {
-      under = previous();
-      if (under) document.body.append(under);
-      page.classList.add("swiping");
-    }
-    Object.assign(page.style, front(x));
-    if (under) Object.assign(under.style, behind(x));
-  }
-  const commit = () => { committed = true; history.back(); };
-  function settle(back: boolean) {
-    tracking = dragging = false;
-    window.removeEventListener("touchmove", move, true);
-    if (!page || !page.classList.contains("swiping") || reduced()) return back ? commit() : clear();
-    const to = back ? width : 0;
-    const timing = { duration: parseFloat(token("dur-push")) * (0.5 + 0.5 * Math.abs(to - x) / width),
-      easing: token(back ? "ease-push" : "ease-settle"), fill: "both" as const };
-    reveal = under?.animate([behind(x), behind(to)], timing);
-    slide = page.animate([front(x), front(to)], timing);
-    slide.onfinish = back ? commit : clear;
   }
   function start(e: TouchEvent) {
     if (committed || !canBack()) return;
     if (e.touches.length !== 1) return clear();
     const finger = e.touches[0]!;
-    if (!slide && (finger.clientX > 24 || (visualViewport?.scale ?? 1) > 1 ||
+    if (!preview?.settling() && (finger.clientX > 24 || (visualViewport?.scale ?? 1) > 1 ||
       (e.target as Element).closest("input,textarea,select,.nav,.sheet-handle"))) return;
     interrupt();
-    page = main();
+    void preload().catch(noop);
+    // A translated main can temporarily enlarge innerWidth on a phone.
     width = document.documentElement.clientWidth;
-    offset = slide ? new DOMMatrix(getComputedStyle(page).transform).m41 : 0;
-    dragging = !!slide;
-    cancel();
+    const caught = preview?.catchSlide();
+    offset = caught ?? 0;
+    dragging = caught !== undefined;
     tracking = true;
     x = offset;
     startX = lastX = finger.clientX;
@@ -421,7 +333,13 @@ function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolea
     if (!tracking) return;
     if (!dragging) return clear();
     if (e.cancelable) e.preventDefault();
-    settle(e.type === "touchend" && swipeBack(x, width, e.timeStamp - lastTime < 80 ? velocity : 0));
+    tracking = dragging = false;
+    window.removeEventListener("touchmove", move, true);
+    const back = e.type === "touchend" && swipeBack(x, width, e.timeStamp - lastTime < 80 ? velocity : 0);
+    const done = back ? () => { committed = true; history.back(); } : clear;
+    // With no preview yet (or reduced motion), a complete swipe is plain Back.
+    if (!preview || reduced()) done();
+    else preview.settle(back, done);
   }
   const events = new AbortController();
   const { signal } = events;
@@ -430,83 +348,8 @@ function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolea
   window.addEventListener("touchcancel", end, { capture: true, signal });
   window.addEventListener("resize", clear, { signal });
   return {
+    preload,
     completed() { const done = committed; clear(); return done; },
     dispose() { events.abort(); clear(); },
-  };
-}
-
-// An amount is still a whole number of minor units, even between frames.
-export function countAt(from: number | null, to: number, progress: number, reduced = false): number {
-  if (from === null || reduced || progress >= 1 || Math.abs(to - from) * 100 < Math.abs(from)) return to;
-  if (progress <= 0) return from;
-  return Math.round(to + (from - to) * (1 - progress) ** 3);
-}
-
-// Only for painting. Preserve amountText's en-CA grouping, sign and precision,
-// including when the amount is embedded in a translated budget sentence.
-function figureParts(text: string) {
-  const match = /^(-?)(\D*(?:\p{Sc}|[A-Z]{3})\s*)(\d+(?:,\d{3})*)(?:\.(\d+))?(.*)$/u.exec(text);
-  if (!match) return;
-  const digits = match[4] ?? "";
-  const minor = Number(match[1]! + match[3]!.replaceAll(",", "") + digits);
-  if (Number.isSafeInteger(minor)) return { minor, digits: digits.length, prefix: match[2]!, suffix: match[5]! };
-}
-
-// Observe only changes to existing text nodes. First paint, remounting a
-// screen and adding a currency never count from zero. The real text remains
-// the final value throughout, including for a reader focused on a budget.
-export function observeAmounts(root: HTMLElement): () => void {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const running = new Map<HTMLElement, () => number>();
-  const observer = new MutationObserver((changes) => {
-    for (const { target, oldValue } of changes) {
-      const label = target.parentElement;
-      if (!label?.matches(".dashboard-amount, .overview-hero-amount, .worth-amount, .budget-summary-words .hint, .budget-row-words, .budget-words") || !root.contains(label)) continue;
-      const wallet = label.classList.contains("dashboard-amount");
-      const host = wallet ? label.parentElement! : label;
-      const caught = running.get(host)?.();
-      // Scrubbing the wallet's chart must track the finger without lag.
-      if (reduced.matches || host.closest(".is-running")) continue;
-      const before = figureParts(oldValue ?? ""), next = figureParts(target.nodeValue ?? "");
-      if (!before || !next || before.prefix !== next.prefix || before.digits !== next.digits) continue;
-      const from = caught ?? before.minor;
-      if (countAt(from, next.minor, 0) === next.minor) continue;
-      const duration = parseFloat(getComputedStyle(host).getPropertyValue("--dur-emphasis"));
-      if (!(duration > 0)) continue;
-      const format = new Intl.NumberFormat("en-CA", { minimumFractionDigits: next.digits, maximumFractionDigits: next.digits });
-      const copy = document.createElement("span");
-      copy.className = "count-frame";
-      copy.setAttribute("aria-hidden", "true");
-      const { position, webkitTextFillColor } = host.style;
-      Object.assign(host.style, { position: "relative", webkitTextFillColor: "transparent" });
-      Object.assign(copy.style, { position: "absolute", inset: "0", pointerEvents: "none", webkitTextFillColor: "currentColor" });
-      host.append(copy);
-      const start = performance.now();
-      let frame = 0, shown = from;
-      const stop = () => {
-        cancelAnimationFrame(frame);
-        running.delete(host);
-        Object.assign(host.style, { position, webkitTextFillColor });
-        copy.remove();
-        return shown;
-      };
-      const draw = (now: number) => {
-        if (!copy.isConnected || reduced.matches || now - start >= duration) return void stop();
-        shown = countAt(from, next.minor, (now - start) / duration);
-        const number = format.format(Math.abs(shown) / 10 ** next.digits);
-        const whole = (shown < 0 ? "-" : "") + next.prefix + number + next.suffix;
-        const point = wallet ? whole.lastIndexOf(".") : -1;
-        copy.dataset.whole = point < 0 ? whole : whole.slice(0, point);
-        if (point >= 0) copy.dataset.minor = whole.slice(point);
-        frame = requestAnimationFrame(draw);
-      };
-      running.set(host, stop);
-      draw(start);
-    }
-  });
-  observer.observe(root, { subtree: true, characterData: true, characterDataOldValue: true });
-  return () => {
-    observer.disconnect();
-    for (const stop of running.values()) stop();
   };
 }

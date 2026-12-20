@@ -47,7 +47,7 @@ async function setup() {
 }
 
 // Shallow-render the real Ring JSX with deterministic hook state. No DOM, browser or network dependency.
-// Only charts.tsx's hooks are replaced: all formatting, JSX branches and event handlers are production code.
+// Only overview-charts.tsx's hooks are replaced: all formatting, JSX branches and event handlers are production code.
 type Node = { type?: unknown; props?: { children?: unknown; onClick?: unknown } };
 function nodes(value: unknown): Node[] {
   if (Array.isArray(value)) return value.flatMap(nodes);
@@ -57,11 +57,11 @@ function nodes(value: unknown): Node[] {
 }
 async function ringModule() {
   const result = await build({
-    stdin: { contents: 'export { Ring } from "./web/app/ui/charts";', resolveDir: process.cwd(), loader: "ts" },
+    stdin: { contents: 'export { Ring } from "./web/app/ui/overview-charts";', resolveDir: process.cwd(), loader: "ts" },
     bundle: true, write: false, format: "cjs", platform: "browser",
     banner: { js: 'var document={documentElement:{lang:"en"}}; var navigator={languages:["en"]};' },
     plugins: [{ name: "c47-shallow-hooks", setup(b) {
-      b.onResolve({ filter: /^preact\/hooks$/ }, args => args.importer.replaceAll("\\", "/").endsWith("/charts.tsx") ? { path: "hooks", namespace: "c47" } : undefined);
+      b.onResolve({ filter: /^preact\/hooks$/ }, args => args.importer.replaceAll("\\", "/").endsWith("/overview-charts.tsx") ? { path: "hooks", namespace: "c47" } : undefined);
       b.onLoad({ filter: /.*/, namespace: "c47" }, () => ({ contents: 'export const useState=()=>[null,()=>{}]; export const useId=()=>"c47-hint";' }));
     } }],
   });

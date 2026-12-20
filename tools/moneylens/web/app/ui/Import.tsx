@@ -475,7 +475,7 @@ function categoryName(book: ReturnType<typeof bookOf>, id: string | null): strin
 }
 
 /** Importing's three steps: the file, checking what it holds, saving it. */
-const IMPORT_STEPS: readonly Key[] = ["importStepFile", "importStepCheck", "importStepSave"];
+const IMPORT_STEPS = ["importStepFile", "importStepCheck", "importStepSave"] as const;
 
 /** The screen's frame: a way back, its title, and, while a statement is on its way in, the step it is at. */
 function Shell({ back, at, children }: { back: () => void; at?: 0 | 1 | 2; children: ComponentChildren }) {

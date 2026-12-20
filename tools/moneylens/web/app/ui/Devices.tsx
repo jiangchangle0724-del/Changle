@@ -5,12 +5,26 @@
 // is reachable from every screen a signed-in person has (with a vault or without, open or locked),
 // and wrong tries at the passphrase stand on it apart from everything else, at the top.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
+import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import type { Pending } from "../../../src/app/erase";
 import { t, type Key } from "../i18n";
-import { Head, Note, dateText, named, sentences, useLang } from "./common";
-import { MARK, Sign, deviceMark } from "./glyphs";
+import { Head, Note, dateText, sentences, useLang } from "./common";
+import { MARK, Sign } from "./glyphs";
+
+/** Translate recognized device labels and display any other label as received. */
+function named(label: string): string {
+  const parts = partsOf(label);
+  if (!parts) return label;
+  if (parts.browser && parts.system) return t("deviceOn", { browser: parts.browser, system: parts.system });
+  return parts.browser ?? parts.system ?? t("deviceBrowser");
+}
+
+/** A device's sign, from what it says of itself: a phone, a tablet, a computer, or only a browser (devices, passkeys). */
+function deviceMark(label: string | null): string {
+  const system = label === null ? null : (partsOf(label)?.system ?? null);
+  return system === "iPhone" || system === "Android" ? MARK.phone : system === "iPad" ? MARK.tablet : system ? MARK.computer : MARK.browser;
+}
 
 const HAPPENED: Record<Kind, Key> = {
   "sign-in": "evSignIn",

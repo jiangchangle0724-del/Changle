@@ -9,7 +9,7 @@ after(() => {
   else Reflect.deleteProperty(globalThis, "document");
 });
 const { setLang } = await import("../web/app/i18n");
-const { walletIndex } = await import("../web/app/ui/Wallet");
+const { walletIndex } = await import("../web/app/ui/gestures");
 const { byThen, daysIn, differenceText, scrubDay } = await import("../web/app/ui/pace");
 
 test("wallet: one step per flick, bounded by the total and the last account", () => {

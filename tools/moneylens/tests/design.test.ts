@@ -9,6 +9,7 @@ import test from "node:test";
 
 const here = (path: string) => new URL(path, import.meta.url);
 const read = (path: string): string => readFileSync(here(path), "utf8");
+const dictionaries = ["../web/app/first-words.ts", "../web/app/i18n.ts"].map((path) => ({ path, text: read(path) }));
 const sheets = ["styles.css", ...readdirSync(here("../web/app/styles")).map(name => `styles/${name}`)]
   .map(name => read(`../web/app/${name}`).replace(/\/\*[\s\S]*?\*\//g, ""));
 const styles = sheets.join("\n");
@@ -80,9 +81,8 @@ test("with reduced motion, nothing slides or shrinks", () => {
 });
 
 test("every word a person reads is there in both languages", () => {
-  const source = read("../web/app/i18n.ts");
-  const block = source.slice(source.indexOf("const STRINGS = {"), source.indexOf("} as const;"));
-  const lines = block.split("\n").filter((line) => /^\s+\w+: \{/.test(line));
+  const lines = dictionaries.flatMap(({ text }) => text.split("\n").filter((line) => /^  \w+: \{/.test(line)));
+  assert.equal(new Set(lines.map((line) => line.split(":")[0])).size, lines.length, "a word belongs in only one table");
   assert.ok(lines.length > 70);
   for (const line of lines) {
     assert.match(line, /zh: "(?:[^"\\]|\\.)+"/, line);
@@ -104,7 +104,7 @@ test("every word a person reads is there in both languages", () => {
 });
 
 test("what is said about the encryption is what may be said (VAULT-6)", () => {
-  const source = read("../web/app/i18n.ts");
+  const source = dictionaries.map(({ text }) => text).join("\n");
   assert.ok(source.includes("What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records."));
   assert.ok(source.includes("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。"));
   for (const not of [/stays on your devices/i, /cannot read/i, /钥匙只在你的设备上/, /读不了你存的账/, /读不了你存的交易/, /zero.knowledge/i, /impossible to access/i, /bank.level/i, /military.grade/i, /unhackable/i, /零知识/, /银行级/, /军用级/, /绝对安全/]) assert.ok(!not.test(source), `the app says ${not}`);
@@ -136,11 +136,11 @@ test("the fonts and the styles load from this origin and nowhere else", () => {
 });
 
 test("browser storage holds only language, install preference, encrypted cache and the visit source", () => {
-  const keeps = screens.concat([{ path: "../web/app/i18n.ts", text: read("../web/app/i18n.ts") }]).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
-  assert.deepEqual([...new Set(keeps)].sort(), ["i18n.ts: localStorage", "install.ts: localStorage", "usage.ts: sessionStorage"]);
+  const keeps = screens.concat(dictionaries).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
+  assert.deepEqual([...new Set(keeps)].sort(), ["first-words.ts: localStorage", "install.ts: localStorage", "usage.ts: sessionStorage"]);
   assert.deepEqual([...new Set(read("../web/app/ui/install.ts").match(/localStorage\.\w+\("[^"]+"/g))].sort(), ['localStorage.getItem("moneylens.install"', 'localStorage.setItem("moneylens.install"']);
   assert.deepEqual([...new Set(read("../web/app/ui/usage.ts").match(/sessionStorage\.\w+\("[^\"]+"/g))].sort(), ['sessionStorage.getItem("moneylens.from"', 'sessionStorage.setItem("moneylens.from"']);
-  assert.deepEqual([...new Set(read("../web/app/i18n.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);
+  assert.deepEqual([...new Set(read("../web/app/first-words.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);
 });
 
 
