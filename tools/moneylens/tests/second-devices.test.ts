@@ -137,13 +137,13 @@ test("finding 2 (resolved at 636efca8): 'No other device is signed in' is not sa
   // all the others were asked to sign out; there were none; by the time the list is read again, one has signed in
   const here = { id: newId(), label: "Safari on iPhone", made: T0, seen: T0, here: true, unlocked: true, opened: true, before: false };
   const newcomer = { id: newId(), label: "Chrome on Windows", made: T0 + 1, seen: T0 + 1, here: false, unlocked: false, opened: false, before: false };
-  const now: Listing = { ok: true, devices: [here, newcomer], lines: [], wrong: 0, vault: true, pending: null };
+  const now: Listing = { ok: true, devices: [here, newcomer], lines: [], wrong: 0, vault: true };
   assert.deepEqual(outcomeOf("others", { ended: 0 }, now), { said: "nothing" });
-  assert.deepEqual(outcomeOf("others", { ended: 0 }, { ok: true, devices: [here], lines: [], wrong: 0, vault: true, pending: null }), { said: "none" });
+  assert.deepEqual(outcomeOf("others", { ended: 0 }, { ok: true, devices: [here], lines: [], wrong: 0, vault: true }), { said: "none" });
   // (and a failed asking over a list that still shows the other device says it was not done)
   assert.deepEqual(outcomeOf("others", "server", now), { said: "not-done", why: "server" });
   assert.deepEqual(outcomeOf(newcomer.id, "offline", now), { said: "not-done", why: "offline" });
-  assert.deepEqual(outcomeOf(newcomer.id, "offline", { ok: true, devices: [here], lines: [], wrong: 0, vault: true, pending: null }), { said: "one" });
+  assert.deepEqual(outcomeOf(newcomer.id, "offline", { ok: true, devices: [here], lines: [], wrong: 0, vault: true }), { said: "one" });
 });
 
 // ---------------------------------------------------------------------------------------------

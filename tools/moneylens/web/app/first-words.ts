@@ -175,21 +175,10 @@ export const FIRST = {
   endServer: { zh: "服务器没答上来，这一步没做成。不是你的问题，过一会儿再试一次。", en: "The server didn't answer, so that wasn't done. Nothing you did. Try again in a little while." },
   endBusy: { zh: "这一会儿请求太多了，这一步没做成。过一分钟再试。", en: "Too many requests just now, so that wasn't done. Try again in a minute." },
 
-  // ---------- erasing the vault: at once with it open, in seven days without it ----------
+  // ---------- erasing the vault: at once, with it open ----------
   eraseTitle: { zh: "清空保险库", en: "Erase the vault" },
-  newGone: { zh: "这个保险库已经清空了：在别的设备上，或者要求的 7 天到了。现在可以建一个新的。", en: "This vault has been erased, on another device or because its 7 days came. You can make a new one now." },
+  newGone: { zh: "这个保险库已经清空了。现在可以建一个新的。", en: "This vault has been erased. You can make a new one now." },
   closingNewTitle: { zh: "心里有数要关闭了", en: "MoneyLens is closing" },
-  erasingDue: { zh: "这个保险库会在 {due} 清空。", en: "This vault will be erased on {due}." },
-  erasingDaysLeft: { zh: "还有 {n} 天，在这之前都能取消。", en: "{n} {n:day|days} left to call it off." },
-  erasingUnderDay: { zh: "不到一天了，在这之前还能取消。", en: "Less than a day left to call it off." },
-  erasingAsked: { zh: "是{who}在 {asked} 要求的。", en: "Asked for from {who} on {asked}." },
-  whoHere: { zh: "这台设备", en: "this device" },
-  whoOther: { zh: "另一次登录", en: "another sign-in" },
-  erasingKeep: { zh: "不清空了", en: "Don't erase it" },
-  erasingKeeping: { zh: "正在取消", en: "Calling it off" },
-  erasingKept: { zh: "好，不清空了。", en: "Done. It won't be erased." },
-  erasingKeepLocked: { zh: "请重新打开保险库后再取消清空。", en: "Open the vault again before cancelling the erasing." },
-  erasingPutOff: { zh: "原定 {was} 清空；期间有人被挡在门外，所以往后推了。", en: "It was to be erased on {was}; someone was kept out meanwhile, so it moved back." },
   navImport: { zh: "导入账单", en: "Import" },
   importTitle: { zh: "导入账单", en: "Import a statement" },
   kindChequing: { zh: "支票账户", en: "Chequing" },

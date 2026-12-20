@@ -55,11 +55,11 @@ const device = (more: Partial<Record<keyof Device, unknown>> = {}): Record<strin
 const line = (more: Partial<Record<keyof Line, unknown>> = {}): Record<string, unknown> => ({ at: T0, kind: "sign-in", here: true, session: ID[0], label: null, ...more });
 const VAULT = newId();
 /** A server whose three answers are as they should be, but for what is named (named and undefined is "sent without it"). */
-const good = (over: { sessions?: unknown; events?: unknown; wrong?: unknown; vault?: unknown; erasing?: unknown } = {}): Ask =>
+const good = (over: { sessions?: unknown; events?: unknown; wrong?: unknown; vault?: unknown } = {}): Ask =>
   canned({
     sessions: { status: 200, json: { ok: true, sessions: "sessions" in over ? over.sessions : [device()] } },
     events: { status: 200, json: { ok: true, events: "events" in over ? over.events : [line()], wrong: "wrong" in over ? over.wrong : 0 } },
-    vault: { status: 200, json: { ok: true, vault: "vault" in over ? over.vault : VAULT, erasing: "erasing" in over ? over.erasing : null } },
+    vault: { status: 200, json: { ok: true, vault: "vault" in over ? over.vault : VAULT } },
   });
 
 test("against the server's own code: who is signed in, who holds the vault open, what happened, and a wrong try at the passphrase", async () => {
@@ -80,7 +80,7 @@ test("against the server's own code: who is signed in, who holds the vault open,
   assert.equal(first.wrong, 0);
   // (both were asked for, with nothing in the asking, and nothing else was)
   assert.deepEqual(asked.splice(0).sort(), [["events", {}], ["sessions", {}], ["vault", {}]]);
-  assert.deepEqual([first.vault, first.pending], [false, null]);
+  assert.equal(first.vault, false);
 
   // this device makes a vault: it holds it open, and the list says so
   const vault = newId();
@@ -138,8 +138,8 @@ test("against the server's own code: who is signed in, who holds the vault open,
 });
 
 test("no answer, not signed in, told to slow down, a server in trouble: each is said as what it is, whichever of the two requests it happened to", async () => {
-  const ok = { sessions: { status: 200, json: { ok: true, sessions: [device()] } }, events: { status: 200, json: { ok: true, events: [line()], wrong: 0 } }, vault: { status: 200, json: { ok: true, vault: VAULT, erasing: null } } };
-  assert.deepEqual(await listing(canned(ok)), { ok: true, devices: [device()], lines: [line()], wrong: 0, vault: true, pending: null });
+  const ok = { sessions: { status: 200, json: { ok: true, sessions: [device()] } }, events: { status: 200, json: { ok: true, events: [line()], wrong: 0 } }, vault: { status: 200, json: { ok: true, vault: VAULT } } };
+  assert.deepEqual(await listing(canned(ok)), { ok: true, devices: [device()], lines: [line()], wrong: 0, vault: true });
   for (const which of ["sessions", "events", "vault"] as const) {
     for (const [answer, why] of [
       [null, "offline"],
@@ -218,7 +218,6 @@ test("a list this code only half understands is trouble, never a shorter list", 
     lines: [line()],
     wrong: 0,
     vault: true,
-    pending: null,
   });
   // VAULT-7: a device that opened the vault before a way in was changed, and has not since; a server from before ways
   // could be changed says nothing of it, and nothing was changed
@@ -262,30 +261,15 @@ test("a list this code only half understands is trouble, never a shorter list", 
     assert.deepEqual(got.lines.map((one) => one.label), [read]);
   }
   // no lines at all is a list with nothing in it
-  assert.deepEqual(await listing(good({ events: [] })), { ok: true, devices: [device()], lines: [], wrong: 0, vault: true, pending: null });
+  assert.deepEqual(await listing(good({ events: [] })), { ok: true, devices: [device()], lines: [], wrong: 0, vault: true });
   // how many wrong tries there were
   for (const wrong of [undefined, null, "3", -1, 1.5, Number.NaN, true]) assert.deepEqual(await listing(good({ wrong })), server, String(wrong));
-  assert.deepEqual(await listing(good({ wrong: 30 })), { ok: true, devices: [device()], lines: [line()], wrong: 30, vault: true, pending: null });
-  // which vault, and its erasing: no vault, a vault, a vault being erased; and what is neither
-  const pending = { asked: T0, due: T0 + 7 * 24 * 3_600_000, session: ID[1], here: false };
-  assert.deepEqual(await listing(good({ vault: null })), { ok: true, devices: [device()], lines: [line()], wrong: 0, vault: false, pending: null });
-  assert.deepEqual(await listing(good({ erasing: pending })), { ok: true, devices: [device()], lines: [line()], wrong: 0, vault: true, pending });
-  assert.deepEqual(await listing(good({ erasing: { ...pending, session: null } })), { ok: true, devices: [device()], lines: [line()], wrong: 0, vault: true, pending: { ...pending, session: null } });
-  for (const [vault, erasing] of [
-    [undefined, null],
-    ["a vault", null],
-    [7, null],
-    [null, pending],
-    [VAULT, undefined],
-    [VAULT, {}],
-    [VAULT, { ...pending, due: T0 - 1 }],
-    [VAULT, { ...pending, asked: "today" }],
-    [VAULT, { ...pending, due: Number.MAX_SAFE_INTEGER + 2 }],
-    [VAULT, { ...pending, session: "someone" }],
-    [VAULT, { ...pending, session: null, here: true }],
-    [VAULT, { ...pending, here: undefined }],
-  ] as const)
-    assert.deepEqual(await listing(good({ vault, erasing })), server, JSON.stringify([vault, erasing]));
+  assert.deepEqual(await listing(good({ wrong: 30 })), { ok: true, devices: [device()], lines: [line()], wrong: 30, vault: true });
+  // Only whether the account has a vault is part of this answer now.
+  assert.deepEqual(await listing(good({ vault: null })), { ok: true, devices: [device()], lines: [line()], wrong: 0, vault: false });
+  for (const vault of [undefined, "a vault", 7])
+    assert.deepEqual(await listing(good({ vault })), server, JSON.stringify(vault));
+
 });
 
 test("a new passphrase and a new recovery code are lines of their own kinds, each known and said (VAULT-7)", async () => {
@@ -374,7 +358,7 @@ test("a device's label is taken apart into the words the server made it of, so t
 test("what is said after a device was asked to be signed out goes by the list read afterwards where the answer does not", () => {
   const other = (id: string): Device => ({ id, label: "Chrome on Windows", made: T0, seen: T0, here: false, unlocked: false, opened: false, before: false });
   /** The list as read afterwards: this device, and the others named. */
-  const list = (...others: string[]): Listing => ({ ok: true, devices: [{ id: ID[0], label: "Safari on iPhone", made: T0, seen: T0, here: true, unlocked: true, opened: true, before: false }, ...others.map(other)], lines: [], wrong: 0, vault: true, pending: null });
+  const list = (...others: string[]): Listing => ({ ok: true, devices: [{ id: ID[0], label: "Safari on iPhone", made: T0, seen: T0, here: true, unlocked: true, opened: true, before: false }, ...others.map(other)], lines: [], wrong: 0, vault: true });
   const unread: Listing = { ok: false, why: "offline" };
 
   // one device. The server said it is signed out (or was already): that is what is said, whatever was read afterwards.

@@ -23,7 +23,7 @@ import { onIPhone, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
-import { ErasingNotice, SurveyInvite } from "./HomeNotices";
+import { SurveyInvite } from "./HomeNotices";
 import { screen, useNavigation, warmTabs } from "./screen";
 
 // Transactions loads with its own script too (2026-12-20): search, swipes and running balances (C71)
@@ -590,7 +590,6 @@ function Home({ ask, worth, balanceBack, survey, vault, note, locked, gone, sign
       </Title>
       {store && <AppNotices store={store} sync={changed} />}
       {note && <Note tone="done">{t(note)}</Note>}
-      <ErasingNotice ask={ask} vault={vault.id} signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (
         <SyncLine sync="working" />
       ) : sync === "done" ? (

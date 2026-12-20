@@ -35,7 +35,7 @@ earlier than 2026-12-20.
 ## Docs
 
 `docs/moneylens.md` (what VAULT-5 and VAULT-7 now promise), `docs/moneylens/server-shell.md`,
-`docs/moneylens/security-assessment.md` (a new 1.26: what was taken out, why none can be waiting, the version line at
+`docs/moneylens/security-assessment.md` (a new 1.27: what was taken out, why none can be waiting, the version line at
 the top) and `tools/moneylens/README.md`, wherever they say an erasing can wait.
 
 ## Tests

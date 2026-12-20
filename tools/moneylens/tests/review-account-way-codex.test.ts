@@ -4,9 +4,8 @@ import test from "node:test";
 import { build } from "esbuild";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { newId } from "../src/core/ids";
-import { act, heldElsewhere, prepareAccountKey, signIn, SIGN_INS_PER_HOUR, wakeErase, type Answer } from "../src/server/account";
+import { act, prepareAccountKey, signIn, type Answer } from "../src/server/account";
 import { vaultHeld } from "../src/server/chunks";
-import { askErase, ERASE_DELAY, pendingErase } from "../src/server/erase";
 import { configOf } from "../src/server/gate";
 import { registryTables, serverKey } from "../src/server/registry";
 import { endSession, hashOf, newToken } from "../src/server/sessions";
@@ -180,36 +179,7 @@ test("corrupt storage returns only unavailable and logs only the error class", a
   assert.ok(!isUnlocked(f.db, f.reader.session));
 });
 
-test("pending erase survives opening, waits through sign-in limits and holds, then settles on alarm", async () => {
-  const f = await setup();
-  await f.start();
-  askErase(f.db, f.vault, f.maker.session, f.now);
-  assert.equal((await f.run("vault/open")).status, 200);
-  const due = () => pendingErase(f.db)!.due;
-  assert.equal(due(), f.now + ERASE_DELAY);
-  for (let i = 2; i < SIGN_INS_PER_HOUR; i++) await f.login();
-  assert.equal(due(), f.now + 3600000 + ERASE_DELAY);
-  heldElsewhere(f.db, f.now + 7200000, f.now);
-  assert.equal(due(), f.now + 7200000 + ERASE_DELAY);
-  wakeErase(f.db, due() - 1, config.gate);
-  assert.equal(vaultHeld(f.db), f.vault);
-  wakeErase(f.db, due(), config.gate);
-  assert.equal(vaultHeld(f.db), null);
-  assert.equal(pendingErase(f.db), null);
-});
 
-test("only an open session can cancel, and a due erase precedes a prepared open", async () => {
-  const f = await setup();
-  await f.start();
-  askErase(f.db, f.vault, f.maker.session, f.now);
-  refused(await f.run("vault/erase-cancel"), 423);
-  assert.equal((await f.run("vault/erase-cancel", { vault: f.vault }, f.maker.hash)).status, 200);
-  assert.equal(pendingErase(f.db), null);
-  askErase(f.db, f.vault, f.reader.session, f.now);
-  const asked = await f.prepare("vault/open");
-  f.db.sql.exec("UPDATE erasing SET due = ?", f.now + 1);
-  refused(act(f.db, asked, f.now + 1, config), 404);
-});
 
 // Finding 1: the security assessment's 1.24 named this answer old-vault; C39 folded it into another-vault, the answer
 // the screens already take as "no way in" (1.25). The test says what the server answers now.
@@ -239,7 +209,7 @@ test("local workerd: retired actions and serverKey match the unknown route", asy
     const unknown = await call("vault/unknown");
     assert.equal(unknown[0], 404);
     assert.equal((await call("vault/open"))[0], 401);
-    for (const name of ["way", "unlock", "replace", "add", "remove", "erase-later", "serverKey"]) {
+    for (const name of ["way", "unlock", "replace", "add", "remove", "erase-later", "erase-cancel", "serverKey"]) {
       assert.deepEqual(await call("vault/" + name), unknown);
     }
     assert.deepEqual(await call("serverKey"), unknown);
