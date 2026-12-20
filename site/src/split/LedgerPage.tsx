@@ -819,10 +819,8 @@ export function ExpenseList({
       <KindMark kind={kind} />
       <span className="split-row-text">
         {/* (what it was for; with no note, where: the business its receipt named) */}
-        <strong className={e.note || e.merchant ? undefined : "is-quiet"}>{e.note || e.merchant || say(lang, "noNote")}</strong>
-        <span>
-          {paidBy(e, ledger, me, lang)} · {sharedHow(e, ledger, me, lang)}
-          <span className="ui-visually-hidden"> · {say(lang, CATEGORY_WORD[kind])}</span>
+        <span className="split-row-title">
+          <strong className={e.note || e.merchant ? undefined : "is-quiet"}>{e.note || e.merchant || say(lang, "noNote")}</strong>
           {/* with receipt photos: a clip, which opening the expense shows */}
           {!!e.files?.length && (
             <>
@@ -831,6 +829,12 @@ export function ExpenseList({
             </>
           )}
         </span>
+        <span>
+          {paidBy(e, ledger, me, lang)}
+          {!e.items && <> · {sharedHow(e, ledger, me, lang)}</>}
+          <span className="ui-visually-hidden"> · {say(lang, CATEGORY_WORD[kind])}</span>
+        </span>
+        {e.items && <span className="split-row-status">{sharedHow(e, ledger, me, lang)}</span>}
         {/* the tip and tax its receipt said, in the currency it was paid in */}
         {extras && <span className="split-row-extras">{extras}</span>}
       </span>
