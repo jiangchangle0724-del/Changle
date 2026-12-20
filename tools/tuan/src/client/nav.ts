@@ -4,6 +4,7 @@ import { OFFER_RE, SLUG_RE } from "../engine/ids";
 import { getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
 import { kept } from "./kept";
 import { seen } from "./pictures";
+import { pushStep } from "./step";
 
 const merchant = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
 export const address = () => location.pathname + location.search;
@@ -330,7 +331,7 @@ export function navigate(
         state.tile = tile && inSight(tile) ? url.pathname : undefined;
       }
       history.replaceState(state, "");
-      history.pushState(buyer ? { previous: address() } : null, "", url);
+      pushStep(buyer ? { previous: address() } : null, url);
     }
     move(back, 0, false, tile, link);
   }

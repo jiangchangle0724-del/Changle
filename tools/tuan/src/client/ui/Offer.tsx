@@ -21,6 +21,7 @@ import { fullName, weighed, type How } from "../../engine/types";
 import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { flip, go, replaceAddress } from "../nav";
+import { pushStep } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
@@ -262,7 +263,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     if (!checkout || !page) return;
     const marker = direct ? "directCheckout" : "checkout";
     // A confirmed cart or repeat preview already gave its sheet step to checkout.
-    if (!history.state?.[marker]) history.pushState({ ...history.state, [marker]: true }, "");
+    if (!history.state?.[marker]) pushStep({ ...history.state, [marker]: true });
     if (screen !== "repeat") window.scrollTo(0, 0);
     let byBack = false;
     const back = (event: PopStateEvent) => {

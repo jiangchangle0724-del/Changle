@@ -64,3 +64,33 @@ test.describe("going back draws its pictures with the page", () => {
     expect(await tile.evaluate((img: HTMLImageElement) => [img.decoding, img.loading])).toEqual(["sync", "eager"]);
   });
 });
+
+// Steve, 2026-12-20 (a screen recording): swiping back on iPhone showed white for half a second. WebKit draws its
+// picture of the step a swipe returns to only if that step's scroll restoration is "auto", or if both steps are
+// scrolled to the same place; we kept every step "manual" (ViewGestureControllerIOS, canUseSnapshot).
+test.describe("a swipe back has a picture of where it goes", () => {
+  test("the step left keeps auto scroll restoration; the step arrived at places itself", async ({ browser, request }) => {
+    const { slug } = await shopOnly(request);
+    await storeOf(request, slug);
+    const page = await phone(browser);
+    await page.goto("/tuan/");
+    await expect(page.locator("html")).not.toHaveAttribute("data-flip");
+    expect(await page.evaluate(() => history.scrollRestoration)).toBe("manual");
+    const card = page.locator(`a.store[href="/tuan/s/${slug}"]`).last();
+    await card.evaluate(el => el.scrollIntoView({ block: "center" }));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await card.click();
+    await expect(page).toHaveURL(`/tuan/s/${slug}`);
+    await expect(page.locator("html")).not.toHaveAttribute("data-flip");
+    // (a step made by pushState takes the mode of the one it left: auto)
+    expect(await page.evaluate(() => history.scrollRestoration)).toBe("auto");
+    await page.evaluate(() => history.back());
+    await expect(page).toHaveURL("/tuan/");
+    await expect(page.locator("html")).not.toHaveAttribute("data-flip");
+    expect(await page.evaluate(() => history.scrollRestoration)).toBe("manual");
+    // (and it's the page, not the browser, that put it back where it was when the card was tapped)
+    const y = await page.evaluate(() => history.state?.y as number);
+    expect(y).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+  });
+});
