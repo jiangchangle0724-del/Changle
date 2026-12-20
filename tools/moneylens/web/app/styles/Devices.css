@@ -1,0 +1,31 @@
+/* which device is this one: said in words, on the tools' own color */
+.badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--on-gel);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+/* ---------- a line of a list with a sign beside it (the devices and the records): the sign beside its first lines ---------- */
+.list-item.has-sign {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+.list-item.has-sign > .swatch {
+  grid-row: 1 / span 2;
+}
+.list-item.has-sign > :not(.swatch) {
+  grid-column: 2;
+}
+.list-item.has-sign > .btn {
+  justify-self: start;
+}
+.swatch-plain.is-danger {
+  color: var(--danger-ink);
+  background: color-mix(in oklab, var(--danger-ink) 10%, var(--color-paper));
+}
