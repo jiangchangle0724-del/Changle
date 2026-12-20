@@ -2150,11 +2150,110 @@ html[data-split-turn="down"]::view-transition-new(root) {
   font-weight: 700;
 }
 .split-add .split-dock {
+  /* On a short phone or with a resumed draft, let the whole form scroll instead of covering a field. */
+  position: static;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   flex: 1;
   gap: var(--space-3);
+}
+/* Quick choices are separate buttons, so asking who paid and taking a suggestion never compete. */
+.split-suggestions,
+.split-payer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.split-suggestions {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.split-suggestions > button,
+.split-turn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--tap-crowded);
+  min-height: var(--tap-crowded);
+  max-width: 85%;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+}
+.split-suggestions > button:active,
+.split-turn:active {
+  background: var(--color-raised);
+}
+.split-suggestions > button {
+  /* A 44px pill within a crowded tap target. */
+  border-block: 2px solid transparent;
+  background-clip: padding-box;
+}
+.split-suggestions svg {
+  flex: none;
+  width: var(--text-md);
+  height: var(--text-md);
+  color: var(--gel);
+}
+.split-suggestions span,
+.split-turn span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.split-payer-row {
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.split-payer-row > .split-field {
+  min-width: 0;
+  border-bottom: 0;
+}
+.split-turn {
+  max-width: 44%;
+  color: var(--type-tool);
+  background: transparent;
+  padding: 0;
+}
+.split-turn span {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+}
+/* Reserve the line even when quiet so a warning can't move a key under a finger. */
+.split-check-line {
+  min-height: calc(var(--text-sm) * var(--leading-tight));
+}
+.split-caution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  color: var(--color-warning);
+  font-variant-numeric: tabular-nums;
+}
+.split-caution svg {
+  flex: none;
+  width: var(--text-sm);
+  height: var(--text-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-suggestions,
+  .split-turn,
+  .split-caution {
+    animation: split-appear var(--dur-enter) var(--ease-out);
+  }
 }
 /* under the list, 记一笔 and before it 几张小票: a quiet pill, as tall as 记一笔 */
 .split-dock-row {
@@ -2755,23 +2854,45 @@ label.split-field:focus-within {
 }
 /* amounts being added up, under what they come to: the + keeps its spaces, the line its one line */
 .split-add-sum {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
   font-variant-numeric: tabular-nums;
 }
-/* A web page gets less of the phone than the phone has (the browser's bars take a sixth of it), so
-   these heights are everyday ones. Up to 700 tall, less air; up to 640 (a small iPhone in Safari,
-   or in WeChat), the amount a size down, its currency left to its sign, and tighter lines. */
-@media (max-height: 700px) {
-  .split-add-amount {
-    margin: var(--space-2) 0;
-  }
-  .split-add .split-dock {
-    padding-top: var(--space-3);
-  }
+.split-add-sum.is-above {
+  position: static;
+  min-width: 0;
 }
-@media (max-height: 640px) {
+.split-add-sum > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.split-add-sum > span + span {
+  flex: none;
+}
+/* Leave room for the names and the warning even with the browser bars up. Keep the keypad intact. */
+@media (max-height: 740px) {
   .split-add .split-bar {
     margin-bottom: 0;
   }
+  .split-add-amount {
+    margin: var(--space-2) 0;
+  }
+  .split-add .split-field {
+    min-height: var(--tap-crowded);
+    padding: 0;
+  }
+  .split-add .split-dock {
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+}
+@media (max-height: 680px) {
+  .split-add-amount:has(.split-add-sum.is-above) > .split-figure {
+    font-size: var(--text-xl);
+  }
+}
+@media (max-height: 660px) {
   .split-add-amount {
     margin: var(--space-1) 0;
   }
@@ -2790,20 +2911,32 @@ label.split-field:focus-within {
   .split-add-amount:is(.is-abroad, .is-read) > .split-figure {
     font-size: var(--text-xl);
   }
+}
+@media (max-height: 640px) {
+  .split-add .split-bar,
   .split-add .split-field {
-    min-height: var(--tap-crowded);
-    padding: 0;
+    min-height: var(--tap);
+  }
+  .split-add-amount {
+    margin-top: 0;
   }
   .split-add .split-dock {
-    gap: var(--space-2);
-    padding-top: var(--space-2);
+    gap: var(--space-1);
+    padding-block: var(--space-1) calc(var(--safe-bottom) + var(--space-1));
+  }
+  .split-add .split-dock > .ui-button {
+    min-height: var(--tap-crowded);
   }
 }
-/* shorter than that (an old small phone, a phone on its side) it can't all show at once: the page
-   scrolls like any other, with nothing held over it */
-@media (max-height: 535px) {
-  .split-add .split-dock {
-    position: static;
+/* A second caption (the rate or a receipt) needs a line of its own even on the shortest phone. */
+@media (max-height: 600px) {
+  .split-add:has(.split-add-sum.is-above) .split-bar {
+    margin-top: calc(-1 * var(--space-1));
+  }
+  .split-add-amount:has(.split-add-sum.is-above) {
+    gap: 0;
+    margin-bottom: 0;
+    padding-bottom: calc(var(--text-sm) * var(--leading-tight));
   }
 }
 
