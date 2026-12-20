@@ -282,6 +282,8 @@ const STRINGS = {
   worthHistory: { zh: "过去 12 个月的月末净值", en: "Month-end totals for the last 12 months" },
   worthGaps: { zh: "空心点表示记录不全，无法计算当月净值。", en: "An open circle marks a month with incomplete records." },
   worthToday: { zh: "今天", en: "Today" },
+  worthAsOf: { zh: "截至 {day}", en: "As of {day}" },
+  worthAsOfAll: { zh: "按各账户最近的余额算，最早的截至 {day}", en: "From each account's latest balance, the oldest as of {day}" },
   worthCash: { zh: "现金和储蓄", en: "Cash and savings" },
   worthCredit: { zh: "信用卡和贷款", en: "Credit and loans" },
   worthUnknown: { zh: "还不知道余额", en: "Balance not known yet" },

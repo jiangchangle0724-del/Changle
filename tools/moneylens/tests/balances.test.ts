@@ -110,3 +110,16 @@ test("no accounts, no anchor and a real zero are distinct", async () => {
   assert.equal(netWorth(store, today).totals[0]!.today, 0);
   assert.equal(netWorth(store, today).totals[0]!.change, 0);
 });
+
+test("statements end before today: the latest known balance stands in, with its day, and no change is claimed (C63 review)", async () => {
+  const store = await Store.open(await testVault(), new MemoryCache());
+  assert.ok(store.add("account", BOOK, bank).ok);
+  assert.ok(store.add("import", BOOK, statement(12, "2028-02-01", end, 9100)).ok);
+  const later = "2028-03-20";
+  const { holdings, totals } = netWorth(store, later);
+  assert.deepEqual(holdings[0]!.today, { amount: 9100, anchor: { source: "statement", on: end, amount: 9100 }, asOf: end });
+  assert.equal(totals[0]!.today, 9100);
+  assert.equal(totals[0]!.asOf, end);
+  assert.equal(totals[0]!.change, null);
+  assert.equal(historyOf(bank, [statement(12, "2028-02-01", end, 9100)], []).on(later), null, "on() itself still never guesses past the records");
+});

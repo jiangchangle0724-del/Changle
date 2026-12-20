@@ -30,7 +30,7 @@ function Trend({ net }: { net: Net }) {
       {runs.map((run, i) => <path key={i} d={smoothPath(run)} />)}
       {points}
     </svg>
-    <span class="worth-between hint"><span>{net.months[0]!.on.slice(0, 7)}</span><span>{t("worthToday")}</span></span>
+    <span class="worth-between hint"><span>{net.months[0]!.on.slice(0, 7)}</span><span>{net.asOf ? t("worthAsOf", { day: net.asOf }) : t("worthToday")}</span></span>
   </span>;
 }
 
@@ -47,7 +47,7 @@ function Figures({ data }: { data: WorthData }) {
         <strong class="worth-amount">{net.today !== null ? amountText(net.today, net.currency) : t("worthIncomplete")}</strong>
         <span class="hint">{net.currency}</span>
       </span>
-      {net.today !== null && <span class="hint">{net.change === null ? t("worthNoChange") : t("worthChange", { change: moneyText(net.change, net.currency) })}</span>}
+      {net.today !== null && <span class="hint">{net.asOf ? t("worthAsOfAll", { day: net.asOf }) : net.change === null ? t("worthNoChange") : t("worthChange", { change: moneyText(net.change, net.currency) })}</span>}
       <Trend net={net} />
     </span>)}
     {totals.some((net) => net.months.some((m) => m.amount === null) && (net.today !== null || net.months.some((m) => m.amount !== null))) &&
@@ -83,7 +83,7 @@ function AccountBalance({ holding, store, changed, ledger }: Actions & { holding
     <button class="worth-ledger" type="button" onClick={() => ledger(id)}>
       <span class="worth-between"><strong>{name}</strong>{arrow}</span>
       <span>{today ? amountText(today.amount, currency) : t("worthUnknown")} · {currency}</span>
-      {anchor && source && <span class="hint">{today ? source : t("worthPrevious", { amount: amountText(anchor.amount, currency), source })}</span>}
+      {anchor && source && <span class="hint">{today ? (today.asOf ? `${t("worthAsOf", { day: today.asOf })} · ${source}` : source) : t("worthPrevious", { amount: amountText(anchor.amount, currency), source })}</span>}
       <span class="sr-only">{t("worthLines")}</span>
     </button>
     <div class="worth-between">

@@ -7,13 +7,16 @@ import { accounts, imports, storedTxns } from "./ledger";
 
 type Anchor = { on: Day; amount: number; source: "statement" | "typed" };
 type Span = { from: Day; to: Day; anchor?: Anchor; priority?: string };
-export type Balance = { amount: number; anchor: Anchor };
+/** `asOf`: the balance is the end of that earlier day, the latest the records reach (C63 review). */
+export type Balance = { amount: number; anchor: Anchor; asOf?: Day };
 export type Holding = { account: Account; today: Balance | null; latest?: Anchor };
 export type Net = {
   currency: string;
   today: number | null;
   change: number | null;
   months: { on: Day; amount: number | null }[];
+  /** The oldest day an account's balance in `today` comes from, when any is older than today. */
+  asOf?: Day;
 };
 
 /**
@@ -79,7 +82,14 @@ export function historyOf(account: Account, records: ImportRecord[], lines: Txn[
     }
     return { amount, anchor };
   };
-  return { on, latest };
+  // Statements end before today, so today is usually past every period: the latest known end of day stands in, with
+  // its day, rather than leaving almost every account unknown (C63 review).
+  const lastKnown = (): Balance | null => {
+    const period = [...periods].reverse().find((p) => p.anchor);
+    const balance = period ? on(period.to) : null;
+    return balance && { ...balance, asOf: period!.to };
+  };
+  return { on, latest, lastKnown };
 }
 
 /** An incomplete currency has no total. A known balance of zero still counts. */
@@ -96,7 +106,7 @@ export function netWorth(store: Store, today: Day): { holdings: Holding[]; total
     sum === null || !balance ? null : add(sum, balance.amount);
   for (const { account, records, lines } of byAccount.values()) {
     const history = historyOf(account, records, lines);
-    const current = history.on(today);
+    const current = history.on(today) ?? history.lastKnown();
     holdings.push({ account, today: current, latest: history.latest });
     if (account.excluded) continue;
     const { currency } = account;
@@ -106,12 +116,14 @@ export function netWorth(store: Store, today: Day): { holdings: Holding[]; total
       currencies.set(currency, net);
     }
     net.today = plus(net.today, current);
+    if (current?.asOf && (!net.asOf || current.asOf < net.asOf)) net.asOf = current.asOf;
     for (const month of net.months) month.amount = plus(month.amount, history.on(month.on));
   }
   const totals = [...currencies.values()].sort((a, b) => a.currency.localeCompare(b.currency));
   for (const net of totals) {
     const previous = net.months.at(-1)!.amount;
-    if (net.today !== null && previous !== null) net.change = add(net.today, -previous);
+    // A total gathered from earlier days isn't compared with last month's end: the gap would read as a change.
+    if (net.today !== null && previous !== null && !net.asOf) net.change = add(net.today, -previous);
   }
   return { holdings, totals };
 }
