@@ -672,8 +672,9 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   }
 
   // the first picture of its goods across the top, the page's card sliding over it as it scrolls
-  // (where none of its goods has one: the shop's own cover)
-  const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover ?? null);
+  // Keep an independent cover, but don't repeat the first group-buy photo above its row.
+  const picture = page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover;
+  const cover = changing || (!store && picture === page.items[0]?.photo) ? null : picture;
   // a shop's own goods, to order any day: no closing time, no list of who's in, paused rather than closed
   return (
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>

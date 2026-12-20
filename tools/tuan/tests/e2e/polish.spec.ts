@@ -38,7 +38,7 @@ test.describe("T50 · prices and pickup filters", () => {
 
   for (const locale of ["zh-CN", "en-CA"]) {
     const zh = locale === "zh-CN";
-    const ask = zh ? "时间问店家" : "Ask the shop for times";
+    const ask = zh ? "取货时间问店家" : "Ask the shop for pickup times";
 
     test.describe(locale, () => {
       test.use({ locale });
@@ -62,15 +62,15 @@ test.describe("T50 · prices and pickup filters", () => {
             expect.soft(box!.y + box!.height, selector).toBeLessThanOrEqual(dock!.y);
           }
           await expect(page.locator(".home-kinds")).toHaveCount(0);
-          await expect(page.locator(".detail-info")).not.toContainText(ask);
+          await expect(page.locator(".detail-info")).toContainText(ask);
         });
       }
 
-      test("a standing shop only asks for times after choosing a day", async ({ page }) => {
+      test("a standing shop without a plan asks for times before and after choosing a day", async ({ page }) => {
         await page.goto(shop);
         const tile = page.locator(".good-cell", { hasText: name });
         await expect(tile).toBeVisible();
-        await expect.soft(tile.locator(".hint")).toHaveCount(0);
+        await expect(tile.locator(".hint")).toHaveText(ask);
         await expect(page.locator(".home-kinds")).toHaveCount(0);
         await page.goto("/tuan/");
         await page.getByRole("button", { name: zh ? "任何一天" : "Any day" }).click();

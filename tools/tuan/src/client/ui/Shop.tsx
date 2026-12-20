@@ -2,7 +2,7 @@ import { seen } from "../pictures";
 import { track } from "../track";
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
 // Steve 2026-11-29: each of 温村好物's shops decorates its own): its cover across the top (or its
-// color), its logo on the cover's edge, its name, its line and buttons to reach it; then the parts it
+// color), its logo beside its name, its name, its line and buttons to reach it; then the parts it
 // shows, in its order (its own goods, its group buys taking orders, about it, its photos, its hours,
 // how to reach and pay it); then its earlier group buys. Its own goods go into the cart right here,
 // the same cart as on their page (kept on this phone), and the cart bar takes the buyer to checkout.
@@ -457,10 +457,10 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
       </div>
 
       <section class="shop-head">
-        <span class="shop-logo" aria-hidden="true">
-          {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
-        </span>
         <div class="shop-title">
+          <span class="shop-logo" aria-hidden="true">
+            {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+          </span>
           <h1 ref={nameRef}>{shop.name}</h1>
           <Keep
             name={shop.name}

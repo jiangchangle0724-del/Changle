@@ -4424,6 +4424,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   min-height: 0;
   object-fit: cover;
 }
+.shop-page .cover {
+  height: calc(var(--safe-top) + var(--bar-h) + var(--space-12) * 2);
+}
 .shop-head {
   position: relative;
   z-index: 1;
@@ -4431,20 +4434,23 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   flex-direction: column;
   gap: var(--space-2);
   margin: calc(var(--space-8) * -1) calc(var(--side) * -1) 0;
-  padding: 0 var(--side) var(--space-2);
+  padding: var(--space-3) var(--side) var(--space-2);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--color-bg);
 }
 .shop-head .shop-logo {
-  width: 88px;
-  height: 88px;
-  margin-top: calc(var(--space-8) * -1 - var(--space-4));
-  font-size: var(--text-2xl);
+  width: var(--bar-h);
+  height: var(--bar-h);
+  font-size: var(--text-xl);
+}
+.shop-head .item-tag-stamp {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .shop-head h1 {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: var(--text-3xl);
+  font-size: var(--text-2xl);
   overflow-wrap: anywhere;
 }
 /* its name, and its heart beside it */
@@ -4476,6 +4482,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+.shop-part:has(.shelf) {
+  gap: var(--space-2);
 }
 .shop-part-title {
   font-size: var(--text-xl);
@@ -5018,8 +5027,19 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .good-buy .step-more:disabled {
   color: color-mix(in oklab, var(--on-press) 40%, transparent);
 }
+.good-buy button.add {
+  padding-inline: var(--space-3);
+}
 .good-buy .stepper-new {
-  animation: open-out var(--dur-emphasis) var(--ease-out);
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .good-buy .stepper-new {
+    animation: open-out var(--dur-emphasis) var(--ease-pop);
+  }
+  .good-buy .stepper-new .step-n {
+    animation: pop-in var(--dur-emphasis) var(--ease-pop);
+  }
 }
 /* sold out: greyed, with a word on its picture */
 .good-out .good-pic img {
@@ -5102,19 +5122,28 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   font-size: var(--text-2xl);
   letter-spacing: -0.02em;
 }
+.slot-left {
+  font-variant-numeric: tabular-nums;
+  animation: fade var(--dur-enter) var(--ease-out);
+}
 .detail-meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  height: var(--tap);
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.detail-meta > * {
+  animation: fade var(--dur-enter) var(--ease-out);
 }
 .detail-rating {
-  display: inline-flex;
+  display: flex;
+  gap: var(--space-2);
   align-items: center;
   min-height: var(--tap);
+  color: var(--color-text);
   text-decoration: none;
 }
 /* in the cart already: how much, to change here */
