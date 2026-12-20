@@ -600,6 +600,7 @@ const STRINGS = {
   overviewQuarterly: { zh: "每季度", en: "Quarterly" },
   overviewYearly: { zh: "每年", en: "Yearly" },
   overviewNext: { zh: "下次在 {day} 前后", en: "next around {day}" },
+  overviewDueUnseen: { zh: "该在 {day} 前后，还没看到", en: "due around {day}, not seen yet" },
   overviewPerYear: { zh: "一年约 {amount}", en: "About {amount} a year" },
   overviewYearTotal: { zh: "按通常的金额，这些一年合计约 {amount}。", en: "At their usual amounts, these come to about {amount} a year." },
   overviewReport: { zh: "年度报告", en: "Year report" },
