@@ -9,7 +9,9 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../first-words";
-import { amountText, IconOpen, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
+import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
+import { homeHeading } from "./greeting";
+import { monthOf } from "../../../src/core/dates";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
 import type { Lifted } from "./Wallet";
@@ -572,7 +574,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   if (room?.cache === "taken" || room?.cache === "broken")
     return (
       <section class="hero">
-        <Title>{t("homeTitle")}</Title>
+        <Title home>{homeHeading(monthOf(todayHere()))}</Title>
         <Note tone={room.cache === "taken" ? "warn" : "error"}>{t(room.cache === "taken" ? "cacheTaken" : "roomBroken")}</Note>
 
       </section>
@@ -591,16 +593,13 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   </Shell>;
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
-      <Title quiet>
-        <IconOpen />
-        {t("homeTitle")}
-      </Title>
+      <Title quiet home>{homeHeading(monthOf(todayHere()))}</Title>
       {store && <AppNotices store={store} sync={changed} />}
       {note && <Note tone="done">{t(note)}</Note>}
       {sync === undefined || sync === "syncing" ? (
         <SyncLine sync="working" />
       ) : sync === "done" ? (
-        <SyncLine sync="done" />
+        <SyncLine sync="done" open />
       ) : sync === "offline" ? (
         <Note tone="warn">{t("syncOffline")}</Note>
       ) : "pending" in sync ? (

@@ -3,7 +3,9 @@ import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
-import { IconOpen, Shell, Title, TopBar, todayHere, useLang } from "./common";
+import { Shell, Title, TopBar, todayHere, useLang } from "./common";
+import { homeHeading } from "./greeting";
+import { monthOf } from "../../../src/core/dates";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
 import { Sort } from "./Sort";
@@ -114,7 +116,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
         : laid === "more" ? <More back={back} go={moving} places={PLACES} />
         : <section class="hero">
-          <Title quiet><IconOpen />{t("homeTitle")}</Title>
+          <Title quiet home>{t("demoTag")} · {homeHeading(monthOf(todayHere()))}</Title>
           <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => (setOverviewMonth(undefined), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} calendar={() => lay("coming")} />
         </section>}
     </main>

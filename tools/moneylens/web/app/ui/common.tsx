@@ -91,7 +91,7 @@ function fitTitle(heading: HTMLElement, small: HTMLElement) {
 
 /** The heading keeps focus and is the only copy announced. The bar borrows its words only
  * once the whole heading has passed under the bar, including on a restored history step. */
-export function Title({ children, quiet = false, large = false }: { children: ComponentChildren; quiet?: boolean; large?: boolean }) {
+export function Title({ children, quiet = false, large = false, home = false }: { children: ComponentChildren; quiet?: boolean; large?: boolean; home?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
   useLayoutEffect(() => {
@@ -118,7 +118,7 @@ export function Title({ children, quiet = false, large = false }: { children: Co
   }, [large, children]);
   // (quiet: a title that says where things stand, above a screen whose own content leads, as the home's wallet does)
   return (
-    <h1 class={quiet ? "title title-quiet" : large ? "title title-large" : "title"} tabIndex={-1} ref={ref}>
+    <h1 class={quiet ? "title title-quiet" : large ? "title title-large" : "title"} tabIndex={-1} ref={ref} data-home={home ? "" : undefined}>
       {children}
     </h1>
   );
@@ -215,12 +215,13 @@ const SYNC_WHY: Record<Exclude<Trouble, "offline"> | "device", Key> = {
 /** 所有同步屏幕通往同一处恢复入口。 All syncing screens use the same recovery destination. */
 export const SyncRecovery = createContext<(() => void) | null>(null);
 
-export function SyncLine({ sync, recovery = false }: { sync: Sync; recovery?: boolean }) {
+export function SyncLine({ sync, recovery = false, open = false }: { sync: Sync; recovery?: boolean; open?: boolean }) {
   const resolve = useContext(SyncRecovery);
+  // (open: the home's chip, where the open lock says the records are open, now the heading is the month: C74)
   if (sync === "working" || sync === "done")
     return (
       <p class={sync === "done" ? "sync-state" : "sync-state is-syncing"} role="status">
-        <span class="sync-dot" aria-hidden="true" />
+        {open ? <span class="sync-lock" role="img" aria-label={t("syncOpenLabel")}><IconOpen /></span> : <span class="sync-dot" aria-hidden="true" />}
         {t(sync === "done" ? "syncDone" : "syncing")}
       </p>
     );
