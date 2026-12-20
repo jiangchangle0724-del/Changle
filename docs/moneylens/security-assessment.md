@@ -111,8 +111,8 @@ Version 0.47 adds research consent version 2 and current-version-only releases (
 Version 0.48 retires waiting erasure (1.32, C49) and caps queued erasure confirmations at three per account in any rolling 24 hours (a fourth erasure still erases, without a letter). Written by Codex; reviewed under SEC-9 on #1494 (Claude, non-author).
 版本 0.48 退役等待清空（1.32、C49），每个账号滚动 24 小时最多排入三封清空确认信；第四次仍照常清空，不排信。Codex 写，Claude 作为非作者按 SEC-9 在 #1494 审过。
 
-Version 0.49 adds the inbox (1.33): statements sent by email or from the iPhone share sheet, sealed on arrival to a key only the vault holds. Written by Claude; reviewed under SEC-9 on #1794 (Antigravity, Gemini Neon), its seven findings fixed there.
-版本 0.49 加入收账单（1.33）：用邮件或 iPhone 分享菜单发来的账单，一到就用只有保险库才有的钥匙封好。Claude 写，Antigravity（Gemini Neon）作为非作者按 SEC-9 在 #1794 审过，七条意见都改了。
+Version 0.49 adds the inbox (1.33): statements sent by email or from the iPhone share sheet, sealed on arrival to a key only the vault holds. Written by Claude; reviewed under SEC-9 on #1794 (Antigravity, Gemini Neon), its seven findings fixed there; its second look found them fixed, and one more (low) fixed as it said.
+版本 0.49 加入收账单（1.33）：用邮件或 iPhone 分享菜单发来的账单，一到就用只有保险库才有的钥匙封好。Claude 写，Antigravity（Gemini Neon）作为非作者按 SEC-9 在 #1794 审过，七条意见都改了；复查确认都改好，又提了一条小的，也照它说的改了。
 
 ## 1. The vault
 
@@ -2977,7 +2977,10 @@ Steve asked on 20 December 2026 whether he could email his statements instead of
 shown two ways (a private email address, or an iPhone Shortcut in the share sheet) and the cost of the first (the file
 passes through his mail provider and Cloudflare's email service; the privacy notice and this assessment change), and
 said 「都要」: both. Written by Claude; reviewed by a non-author under SEC-9 (a new way in, a new data flow, sealing):
-Antigravity with Gemini Neon, on #1794, verdict "merge after fixes"; its seven findings are fixed as said below.
+Antigravity with Gemini Neon, on #1794, verdict "merge after fixes"; its seven findings are fixed as said below. Its
+second look at the fixes found all seven fixed and one more (low): an erase that begins while the registry answers
+`inbox/start` could still have the key written just before everything goes. Fixed as it said: the object answers
+"try again" while it is being emptied, and keeps the key only while the vault is there. Verdict "merge".
 
 **What it is.** Off until the person turns it on (Import screen, `web/app/ui/Inbox.tsx`). Turning it on, the device
 makes an ECDH P-256 key pair and a secret (20 random bytes, lower-case base32), keeps both in the vault as a record of
@@ -3039,6 +3042,7 @@ request; nothing of it is logged (OBS-1: only the kind of an error).
 | Someone guesses a secret, or floods the mail | 160 bits; mail to random addresses | The address limiter counts `/inbox`; one count for all mail before the registry is asked; the room asked before a message is read |
 | Taking an address over | Someone who learns an address, or its hash, asks `inbox/start` with it and their own key | The registry takes a hash for one account only, and never one given up; the object keeps a key only after that (finding 1) |
 | A stale registry entry | The hash finds an account whose inbox changed | The account's object decides: its own key and hash, checked before and after sealing |
+| Turning on races a lock or a sign-out | Between the registry taking the new hash (and retiring the old one) and the object keeping the key, the session is locked or ends | The object refuses and keeps the old key, so a new address asked for at that moment leaves the old one retired; accepted (a few milliseconds, and the person is told it did not work): asking again for a new address mends it |
 | Filling Cloudflare's free allowances | Each file is a few rows and a few megabytes | 30 waiting and 20 a day per account; 30 days at most |
 | CPU on the Free plan (LIM-1) | Reading a large message or sealing 4 MB | Native WebCrypto for the seal; at most 5 PDFs and 30 MB a message; a message cut off is rejected, and the sender told |
 

@@ -343,6 +343,8 @@ export function finishInboxStart(db: Db, asked: Pick<Asked, "account" | "hash">,
   const session = sessionFor(db, asked, now, config.gate);
   if ("status" in session) return session;
   if (!isUnlocked(db, session.id)) return no(423, "locked");
+  // (the vault may have gone while the registry answered: the second review of #1794)
+  if (vaultHeld(db) === null) return no(404, "no-vault");
   const bytes = fromBase64url(key);
   const started = bytes ? startInbox(db, bytes, hash, now) : ({ ok: false } as const);
   if (!started.ok) return no(400, "bad-request");

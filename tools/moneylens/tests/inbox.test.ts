@@ -10,6 +10,10 @@ import { pdfsIn } from "../src/server/mailin";
 import { addressOf } from "../src/app/inbox";
 import { sqlite } from "./sqlremote";
 import { readFileSync } from "node:fs";
+import { finishInboxStart, signIn } from "../src/server/account";
+import { configOf } from "../src/server/gate";
+import { hashOf, newToken } from "../src/server/sessions";
+import { accountWays, request } from "./accounthelp";
 
 const CURVE = { name: "ECDH", namedCurve: "P-256" } as const;
 const PDF = new TextEncoder().encode("%PDF-1.4\n% invented statement for a test\n%%EOF\n");
@@ -195,4 +199,21 @@ test("the address: money+ the secret, at the site's own domain", () => {
   const token = newInboxToken();
   assert.equal(addressOf({ token }, "money.changle.ca"), `money+${token}@changle.ca`);
   assert.equal(addressOf({ token }, "money.changle.test"), `money+${token}@changle.test`);
+});
+
+test("turning the inbox on keeps the new key only while the vault is there (the second review of #1794)", async () => {
+  const A = "uaaaaaa1", T = Date.UTC(2026, 11, 20, 12);
+  const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_WRITES_PER_DAY: "10" })!;
+  const db = sqlite();
+  const hash = (await hashOf(newToken()))!;
+  assert.equal(signIn(db, { account: A, session: newId(), hash, label: "Chrome on Windows", owner: false }, T, cfg.gate), "ok");
+  const body = new TextEncoder().encode(JSON.stringify({ vault: newId(), ways: accountWays() }));
+  assert.equal((await request(db, { account: A, hash, action: "vault/start", body }, T + 1, cfg)).status, 200);
+  const key = base64url((await pair()).public);
+  assert.equal(finishInboxStart(db, { account: A, hash }, T + 2, cfg, key, (await inboxHash(newInboxToken()))!).status, 200);
+  const kept = inboxKey(db)?.hash;
+  db.sql.exec("DELETE FROM vault");
+  const gone = finishInboxStart(db, { account: A, hash }, T + 3, cfg, key, (await inboxHash(newInboxToken()))!);
+  assert.deepEqual([gone.status, gone.json?.why], [404, "no-vault"]);
+  assert.equal(inboxKey(db)?.hash, kept);
 });

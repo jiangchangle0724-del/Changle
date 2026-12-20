@@ -702,7 +702,10 @@ export class VaultDO extends DurableObject<Env> {
               else if (work.kind === "inbox-set") {
                 // (the registry first: only a hash it takes as this account's is kept here; the review of #1794, finding 1)
                 const took = await registry.inboxSet(work.hash, work.account);
-                answer = took ? finishInboxStart(db, { account, hash }, Date.now(), configOf(this.env) ?? told, work.key, work.hash) : { status: 409, json: { ok: false, why: "address-taken" } };
+                // (an erase that began while the registry answered keeps nothing new: the second review of #1794)
+                answer = !took ? { status: 409, json: { ok: false, why: "address-taken" } }
+                  : this.erasingSurvey ? { status: 503, json: { ok: false, why: "try-again" } }
+                  : finishInboxStart(db, { account, hash }, Date.now(), configOf(this.env) ?? told, work.key, work.hash);
               }
               else if (work.kind === "inbox-forget") await registry.inboxForget(work.account);
               else if(work.kind === "research-delete") {
