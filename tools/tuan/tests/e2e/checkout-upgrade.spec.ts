@@ -67,7 +67,7 @@ for (const width of [320, 390]) {
 
 test("01 · a full day explains how to continue and an unscheduled offer still goes to name", async ({ page, request }) => {
   for (const scheduled of [false, true]) {
-    const { id, url } = await start(request, scheduled ? { slots: { ...slots, to: 30 } } : {});
+    const { id, url } = await start(request, scheduled ? { slots: { ...slots, to: slots.from + slots.length } } : {});
     const { items, slots: days } = await offerOf(request, id);
     if (days) await order(request, id, buyer, [[items[0].name, 1000]], { slot: days[0].slots[0].at });
     await page.goto(url);
