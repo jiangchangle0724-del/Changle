@@ -38,6 +38,21 @@ Workers; the router for in-site pages), so the animation plays while the next pa
   never stuck behind it. A second tap while launching does nothing.
 - Reduced motion: no growing; the panel fades in over `--dur-enter`.
 
+## 1b. The loading page (Steve, 2026-12-20: 可以做一个加载页面)
+
+The launch panel is a proper loading page, the same in every tool:
+- 骰子团子 in the middle (`site/src/home/Mascot.tsx`), hopping: up 10px and down every 640 ms,
+  squashing a little (scaleY 0.92) as it lands. Under it the tool's icon in a rounded square and
+  `正在打开{tool}… · Opening {tool}…` (the tool's name in the page's language), then a thin indeterminate
+  bar sliding along. After 3 seconds a line: `网有点慢，马上就好 · Slow connection, nearly there`.
+- Colors: the tool's first-paint background and text, as in 1; the mascot keeps its own colors.
+- Reduced motion: the mascot stands still and the bar is a static thin line.
+- **Direct visits too:** each same-origin tool app (the four in Files) shows the same page before its
+  script runs: inline HTML and CSS in its `index.html` (no script, under 3 KB, id `boot`), removed by
+  the app right after its first render (`document.getElementById("boot")?.remove()` in its entry file).
+  So a QR scan or a shared link also gets the loading page instead of a blank screen. Those two files
+  per app join the Files above.
+
 ## 2. The next page arrives faster
 
 - When the tools tab shows, add speculation rules (`<script type="speculationrules">`) to **prefetch** (not
