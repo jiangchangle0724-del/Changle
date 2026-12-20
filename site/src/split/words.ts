@@ -361,7 +361,7 @@ export const W = {
   itemsHint: { zh: "读出小票上的每一样，点谁吃了什么，没点的先大家平分。", en: "Read each item off the receipt and tap who had what; anything untapped is shared for now." },
   itemsPhotoFirst: { zh: "先在详情那一行拍一张小票。", en: "Take a photo of the receipt on the details line first." },
   itemNamed: { zh: "第 {n} 项", en: "Item {n}" },
-  itemsCount: { zh: "小票上有 {n} 样。点谁吃了什么，没点的先大家平分；记好以后，大家也能在自己的手机上点。", en: "{n} items. Tap who had what; anything untapped is shared for now, and once it's saved everyone can tap on their own phone." },
+  itemsCount: { zh: "共 {n} 样。点一下认领，没人认领的先平分。", en: "{n} items. Tap to claim. Unclaimed items are shared for now." },
   itemsLive: { zh: "小票上有 {n} 样。点谁吃了什么，马上发出去，大家的手机上都看得到。", en: "{n} items. Tap who had what: it goes out at once, and everyone's phone shows it." },
   itemsFirst: { zh: "先读小票上的每一样", en: "Read the receipt's items first" },
   itemsRefund: { zh: "退款不能按小票分", en: "A refund can't be split by items" },
