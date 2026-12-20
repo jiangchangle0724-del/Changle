@@ -858,8 +858,12 @@ export const SENTENCE_SAYS = {
   me: ["我", "I", "me", "my", "myself"],
   notMeBefore: ["自"],
   notMeAfter: ["们"],
+  /** The keyboard sometimes types the pause, or even the name of the punctuation. */
+  pauses: ["嗯", "呃", "那个", "um", "uh", "umm", "uhh"],
+  punctuation: ["逗号", "句号", "comma", "full stop"],
   /** someone, then one of these: they paid (先, 已经 may come between) */
-  paidAfter: ["付款", "付了", "付的", "付", "买单", "买的单", "结账", "结的账", "请客", "请的", "出的", "出了", "出钱", "垫了", "垫的", "垫", "刷卡", "刷的卡", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "treat", "'s treat", "\u2019s treat"],
+  paidAfter: ["付款", "付了", "付的", "付", "买单", "买的单", "结账", "结的账", "请客", "请的", "出的", "出了", "出钱", "掏的钱", "掏钱", "垫付了", "垫付", "垫了", "垫的", "垫", "刷卡", "刷的卡", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "treat", "'s treat", "\u2019s treat"],
+  selfTreat: ["我请客", "我 请客"],
   paidBetween: ["先", "已经", "already"],
   /** one of these, then someone: they paid */
   paidBefore: ["paid by"],
@@ -867,24 +871,37 @@ export const SENTENCE_SAYS = {
   paidOn: ["on"],
   /** everyone it could be for */
   everyone: ["大家", "所有人", "全部人", "全体", "每个人", "都有份", "everyone", "everybody", "all of us", "us all", "the whole group"],
-  /** after people: they share it evenly; on their own (the first five), everyone does */
-  shareAfter: ["一起分", "一起", "平分", "均分", "平摊", "分摊", "AA制", "AA", "分", "split", "shared", "share"],
-  shareAlone: ["平分", "均分", "平摊", "分摊", "AA制", "AA", "split evenly"],
+  /** After a list, just those people. On their own, everyone. */
+  shareAfter: ["一起分", "一起", "平分", "均分", "均摊", "平摊", "分摊", "AA制", "AA", "分", "split evenly", "split", "shared", "share"],
+  shareAlone: ["平分", "均分", "均摊", "平摊", "分摊", "一起分", "AA制", "AA", "split evenly"],
+  perBefore: ["每人", "每个人", "每位", "一人", "人均", "各", "each"],
+  perAfter: ["一人", "每人", "/人", "each", "apiece", "per person", "per head", "a head", "a person"],
+  alone: ["一人", "一个人"],
+  perItem: ["each way", "each day", "each night", "each time", "each ticket"],
+  totalBefore: ["一共", "总共", "合计", "共", "total"],
+  peopleUnits: ["个人", "人", "位", "people", "persons"],
+  pair: ["俩人", "俩"],
+  justUs: ["就我俩", "只有我俩", "我们俩", "just us two", "just the two of us"],
   /** before people: whoever is typing and them */
   shareWith: ["split with", "share with", "shared with"],
   /** before people: them */
-  shareAmong: ["split between", "split among", "between", "among", "for"],
+  shareAmong: ["split between", "split among", "between", "among", "for", "just", "only", "就", "只有"],
   /** between people in a list */
   joiners: ["还有", "以及", "和", "跟", "与", "同", "、", ",", "，", "and", "&"],
+  /** Stronger than a pause or comma when a name in a list is unknown. */
+  nameLinks: ["和", "跟", "与", "还有", "以及", "and", "&"],
   /** everyone but the people after these, or before those */
   exceptBefore: ["除了", "不算", "不含", "不包括", "没有", "everyone but", "everyone except", "all but", "except", "excluding", "without", "but not", "not"],
-  exceptAfter: ["没吃", "没去", "不算", "不参加", "didn't eat", "didn't come", "wasn't there", "weren't there"],
+  exceptAfter: ["没吃", "没去", "没喝", "不算", "不参加", "didn't eat", "didn't come", "wasn't there", "weren't there"],
   /** days back */
   days: [
     { back: 0, says: ["今天", "今晚", "今早", "today", "tonight", "this morning"] },
     { back: 1, says: ["昨天", "昨晚", "昨日", "yesterday", "last night"] },
     { back: 2, says: ["前天", "the day before yesterday"] },
+    { back: 3, says: ["大前天", "three days ago"] },
   ],
+  timeOfDay: ["早上", "上午", "中午", "下午", "晚上", "夜里", "morning", "afternoon", "evening", "night"],
+  timeInNote: ["下午茶", "morning tea", "afternoon tea", "night market"],
   /** the days of the week, Sunday first (as Date.getDay()), English ones in full (Sun Sui Wah is a restaurant); 上 right before one, or last and a space: the one before today */
   weekdays: [
     ["周日", "周天", "星期日", "星期天", "礼拜日", "礼拜天", "sunday"],
@@ -906,11 +923,12 @@ export const SENTENCE_SAYS = {
   wholeUnits: ["块钱", "块", "元", "圆"],
   tenthUnits: ["毛", "角"],
   hundredthUnits: ["分"],
+  point: "点",
   /** after a number: money, in no currency of its own */
-  plainUnits: ["dollars", "dollar", "bucks"],
+  plainUnits: ["刀", "dollars", "dollar", "bucks"],
   /** after a number: a count, not money (4个人, 4 个人, 3 ways); these only right after it (3晚 is three nights, 186 晚饭 is dinner) */
   counts: ["个人", "个", "人", "位", "people", "persons", "guys", "ways", "nights", "days", "times", "pm", "am"],
-  countsRightAfter: ["份", "次", "天", "晚", "夜", "点", "号", "月", "年", "岁", "%"],
+  countsRightAfter: ["份", "次", "天", "晚", "夜", "点", "号", "月", "年", "岁", "杯", "张", "碗", "%"],
   /** between numbers: they add up */
   plus: ["+", "加"],
   /** a currency, by its name, code or sign (codes in any case) */
@@ -930,5 +948,5 @@ export const SENTENCE_SAYS = {
   /** money signs that say no currency of their own */
   plainSigns: ["$", "¥", "￥"],
   /** words that only joined the parts: left at either end of what is left, they go */
-  fillers: ["一共", "总共", "花了", "用了", "共", "的", "了", "是", "total", "for", "on", "by", "with", "and", "of"],
+  fillers: ["一共", "总共", "合计", "花了", "用了", "共", "的", "了", "是", "total", "for", "on", "by", "with", "and", "of"],
 };
