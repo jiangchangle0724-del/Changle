@@ -113,6 +113,7 @@ export interface PublicItem {
   name: string;
   /** one of the good's options, or "" (src/engine/types.ts fullName) */
   variant: string;
+  pack?: string;
   detail: string;
   photo: string | null;
   /** its other pictures, after `photo`: its details swipe through them all */
@@ -243,6 +244,7 @@ export interface ShopGood {
   name: string;
   /** one of the good's options, or "": a shop's page and home show a good's options as one tile */
   variant: string;
+  pack?: string;
   /** the part of the list it's in ("" for none): a shop's page shows its goods by part */
   section: string;
   /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */
@@ -803,6 +805,8 @@ export interface MyShop {
   rights: readonly Right[];
   /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
   dressed: boolean;
+  /** A merchant-uploaded cover that this shop can reuse on its goods. */
+  cover?: string;
   /** 卖出第一单: when its first order came in (null: none yet, a helper's view, or before this was kept) */
   firstAt: number | null;
   offers: MyOffer[];
@@ -832,6 +836,8 @@ export interface Application {
   reply: string;
   sentAt: number;
 }
+
+export const contactHint = (text: string) => /@|https?:|www\.|微信|wechat|(?:\d[\s()+.\p{Pd}]*){7}/iu.test(text.normalize("NFKC"));
 
 export interface AiItem {
   name: string;
@@ -930,7 +936,7 @@ export interface MyOfferDoc {
   revision: number;
   shop: Pick<Shop, "slug" | "name">;
   offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
-  items: (Item & { used: boolean })[];
+  items: (Item & { used: boolean; pack?: string })[];
   points: (PickupPoint & { used: boolean })[];
   rules: (DeliveryRule & { used: boolean })[];
   /** 满减 and codes, and how many orders that stand have each code */
