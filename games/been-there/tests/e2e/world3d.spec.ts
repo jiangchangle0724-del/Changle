@@ -819,8 +819,12 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   const wood = day.seen!.findIndex((px) => px[3] === 255 && px[0] - px[2] > 40);
   expect(wood, "the table shows somewhere round the board").toBeGreaterThanOrEqual(0);
   await expect(p.page.locator(".boardwrap.w3d.printed")).toBeVisible({ timeout: 20_000 });
-  const through = (await room()).seen!.filter((px) => px[3] < 120).length;
-  expect(through, "the board's face is drawn: the page shows through none of the 25 spots").toBe(0);
+  // (looked at again until it is so: the spots are read as a frame is drawn, and the page marks the
+  // board printed a frame before the first one with the face on it is. Read at once, on a machine that
+  // draws a frame every third of a second, this found the frame before, the page showing through.)
+  await expect
+    .poll(async () => (await room()).seen!.filter((px) => px[3] < 120).length, { timeout: 20_000, message: "the board's face is drawn: the page shows through none of the 25 spots" })
+    .toBe(0);
 
   // Sunset: the sun low and weaker, the wall another colour.
   await at(0.47);
