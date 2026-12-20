@@ -64,6 +64,7 @@ jobs:
       - run: npx tsx tests/split.test.ts
       - run: npx tsx tests/split-second.test.ts
       - run: npx tsx tests/split-glance.test.ts
+      - run: npx tsx tests/split-smart.test.ts
       - run: npx tsx tests/split-screens.test.ts
       - run: npx tsx tests/split-changes.test.ts
       - run: npx tsx tests/split-sync.test.ts
@@ -109,6 +110,7 @@ jobs:
       - run: npm run build
       - run: npx playwright test
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai.test.ts --screenshots
+      - run: npx tsx tests/recap.test.ts --screenshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

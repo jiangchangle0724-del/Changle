@@ -3,9 +3,8 @@
  * text, and one light, the tool's amber, on the one button each screen has, on what is chosen and
  * on the seal at the end. Rows are hairlines, not cards; the amount is the largest thing on a page.
  *
- * Motion is four things and no more: an expense landing in the list, the figure rolling to its new
- * value (parts.tsx), the 两清 stamp when the last transfer is paid, and (Steve's ask, 2026-11-18) a
- * receipt's scan while it is read, ending in the amount it read lighting up as it lands.
+ * Motion follows the change: a new expense landing, a balance rolling, a payment leaving the graph
+ * before the seal lands. Within a page reveal.ts runs these changes unless less motion is requested.
  */
 
 .split,
@@ -96,32 +95,37 @@
   list-style: none;
 }
 .split-ledger {
+  display: block;
+  color: var(--color-text);
+  text-decoration: none;
+}
+/* Only the surface rises. The link stays where a finger can reach it, even during the stagger. */
+.split-ledger-card {
   position: relative;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--pad-card);
   border-radius: var(--r-panel);
-  color: var(--color-text);
   background: radial-gradient(ellipse 60% 120% at top left, color-mix(in oklab, var(--gel) 14%, transparent), transparent) var(--color-surface);
   box-shadow: var(--shadow-flat);
-  text-decoration: none;
   transition:
     background-color var(--dur-exit) var(--ease-out),
     transform var(--dur-exit) var(--ease-out);
 }
 /* pressed, it gives a little, as a card would */
-.split-ledger:active {
+.split-ledger:active .split-ledger-card {
   background-color: var(--color-raised);
   transform: scale(0.985);
 }
 /* who is in it, at its end beside its name (the faces on its own surface, not the page's) */
-.split-ledger > .split-crew-pile {
+.split-ledger-card > .split-crew-pile {
   position: absolute;
   inset-block-start: var(--pad-card);
   inset-inline-end: var(--pad-card);
 }
-.split-ledger > .split-crew-pile > .split-face {
+.split-ledger-card > .split-crew-pile > .split-face {
   width: var(--space-6);
   height: var(--space-6);
   font-size: var(--text-xs);
@@ -537,6 +541,21 @@
 .split-standing {
   padding: var(--space-6) 0 var(--space-4);
 }
+.split-shift {
+  display: block;
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  pointer-events: none;
+}
+.split-shift > span {
+  display: block;
+}
+.split-shift > [aria-hidden] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
 .split-standing .split-figure {
   color: var(--color-text);
   line-height: calc(var(--text-3xl) * var(--leading-tight));
@@ -863,6 +882,11 @@
 }
 .split-next.is-still {
   cursor: default;
+}
+.split-next .split-shift > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 .split-next-text {
   display: grid;
@@ -2150,11 +2174,110 @@ html[data-split-turn="down"]::view-transition-new(root) {
   font-weight: 700;
 }
 .split-add .split-dock {
+  /* On a short phone or with a resumed draft, let the whole form scroll instead of covering a field. */
+  position: static;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   flex: 1;
   gap: var(--space-3);
+}
+/* Quick choices are separate buttons, so asking who paid and taking a suggestion never compete. */
+.split-suggestions,
+.split-payer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.split-suggestions {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.split-suggestions > button,
+.split-turn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--tap-crowded);
+  min-height: var(--tap-crowded);
+  max-width: 85%;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+}
+.split-suggestions > button:active,
+.split-turn:active {
+  background: var(--color-raised);
+}
+.split-suggestions > button {
+  /* A 44px pill within a crowded tap target. */
+  border-block: 2px solid transparent;
+  background-clip: padding-box;
+}
+.split-suggestions svg {
+  flex: none;
+  width: var(--text-md);
+  height: var(--text-md);
+  color: var(--gel);
+}
+.split-suggestions span,
+.split-turn span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.split-payer-row {
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.split-payer-row > .split-field {
+  min-width: 0;
+  border-bottom: 0;
+}
+.split-turn {
+  max-width: 44%;
+  color: var(--type-tool);
+  background: transparent;
+  padding: 0;
+}
+.split-turn span {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+}
+/* Reserve the line even when quiet so a warning can't move a key under a finger. */
+.split-check-line {
+  min-height: calc(var(--text-sm) * var(--leading-tight));
+}
+.split-caution {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  color: var(--color-warning);
+  font-variant-numeric: tabular-nums;
+}
+.split-caution svg {
+  flex: none;
+  width: var(--text-sm);
+  height: var(--text-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-suggestions,
+  .split-turn,
+  .split-caution {
+    animation: split-appear var(--dur-enter) var(--ease-out);
+  }
 }
 /* under the list, 记一笔 and before it 几张小票: a quiet pill, as tall as 记一笔 */
 .split-dock-row {
@@ -2755,23 +2878,45 @@ label.split-field:focus-within {
 }
 /* amounts being added up, under what they come to: the + keeps its spaces, the line its one line */
 .split-add-sum {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
   font-variant-numeric: tabular-nums;
 }
-/* A web page gets less of the phone than the phone has (the browser's bars take a sixth of it), so
-   these heights are everyday ones. Up to 700 tall, less air; up to 640 (a small iPhone in Safari,
-   or in WeChat), the amount a size down, its currency left to its sign, and tighter lines. */
-@media (max-height: 700px) {
-  .split-add-amount {
-    margin: var(--space-2) 0;
-  }
-  .split-add .split-dock {
-    padding-top: var(--space-3);
-  }
+.split-add-sum.is-above {
+  position: static;
+  min-width: 0;
 }
-@media (max-height: 640px) {
+.split-add-sum > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.split-add-sum > span + span {
+  flex: none;
+}
+/* Leave room for the names and the warning even with the browser bars up. Keep the keypad intact. */
+@media (max-height: 740px) {
   .split-add .split-bar {
     margin-bottom: 0;
   }
+  .split-add-amount {
+    margin: var(--space-2) 0;
+  }
+  .split-add .split-field {
+    min-height: var(--tap-crowded);
+    padding: 0;
+  }
+  .split-add .split-dock {
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+}
+@media (max-height: 680px) {
+  .split-add-amount:has(.split-add-sum.is-above) > .split-figure {
+    font-size: var(--text-xl);
+  }
+}
+@media (max-height: 660px) {
   .split-add-amount {
     margin: var(--space-1) 0;
   }
@@ -2790,20 +2935,32 @@ label.split-field:focus-within {
   .split-add-amount:is(.is-abroad, .is-read) > .split-figure {
     font-size: var(--text-xl);
   }
+}
+@media (max-height: 640px) {
+  .split-add .split-bar,
   .split-add .split-field {
-    min-height: var(--tap-crowded);
-    padding: 0;
+    min-height: var(--tap);
+  }
+  .split-add-amount {
+    margin-top: 0;
   }
   .split-add .split-dock {
-    gap: var(--space-2);
-    padding-top: var(--space-2);
+    gap: var(--space-1);
+    padding-block: var(--space-1) calc(var(--safe-bottom) + var(--space-1));
+  }
+  .split-add .split-dock > .ui-button {
+    min-height: var(--tap-crowded);
   }
 }
-/* shorter than that (an old small phone, a phone on its side) it can't all show at once: the page
-   scrolls like any other, with nothing held over it */
-@media (max-height: 535px) {
-  .split-add .split-dock {
-    position: static;
+/* A second caption (the rate or a receipt) needs a line of its own even on the shortest phone. */
+@media (max-height: 600px) {
+  .split-add:has(.split-add-sum.is-above) .split-bar {
+    margin-top: calc(-1 * var(--space-1));
+  }
+  .split-add-amount:has(.split-add-sum.is-above) {
+    gap: 0;
+    margin-bottom: 0;
+    padding-bottom: calc(var(--text-sm) * var(--leading-tight));
   }
 }
 
@@ -3258,7 +3415,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
     animation: none;
   }
   .split-square.is-stamping .split-seal {
-    animation: split-appear var(--dur-enter) var(--ease-out) both;
+    animation: none;
   }
   .split-square.is-stamping .split-seal::after {
     animation: none;
@@ -3277,7 +3434,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
     transition: none;
   }
   .split-key:active:not(:disabled),
-  .split-ledger:active,
+  .split-ledger:active .split-ledger-card,
   .split-next:active,
   .split-claim-tap:active:not(:disabled) {
     transform: none;
@@ -3441,14 +3598,27 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   fill: none;
   stroke: var(--gel);
   stroke-width: 2;
-  stroke-linecap: round;
+  /* One dash the length of this particular curve (pathLength=1). */
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
 }
 .split-graph-edge.is-paid {
-  stroke: var(--color-line);
-  stroke-dasharray: 4 5;
+  stroke-dashoffset: 1;
 }
-.split-graph marker path {
+.split-graph-tip {
   fill: var(--gel);
+}
+.split-graph-node,
+.split-graph-label,
+.split-graph-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.split-graph-pulse {
+  stroke: var(--color-success);
+  stroke-width: 3;
+  fill: none;
+  opacity: 0;
 }
 .split-graph-node text {
   text-anchor: middle;
@@ -3481,14 +3651,9 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   text-anchor: middle;
   dominant-baseline: central;
 }
-.split-graph-label.is-paid rect {
-  stroke: var(--color-line);
-}
-/* (faint by its struck line and quieter colour: the fog of placeholders is too faint to read on a pill) */
-.split-graph-label.is-paid text {
-  fill: var(--color-text-2);
-  color: var(--color-text-2);
-  text-decoration: line-through;
+.split-graph-tip.is-paid,
+.split-graph-label.is-paid {
+  opacity: 0;
 }
 
 /* ---------- pressed, everything answers; close together, apart; read, it fits (the touch round, T4) ---------- */

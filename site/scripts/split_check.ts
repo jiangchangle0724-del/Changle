@@ -385,7 +385,10 @@ async function walk(lang: Lang, width: number, height: number) {
       const found: string[] = [];
       for (const el of document.querySelectorAll<HTMLElement>("body *")) {
         const r = el.getBoundingClientRect();
-        if (r.width && (r.right > w + 0.5 || r.left < -0.5) && !el.closest(".ui-visually-hidden")) found.push(`${el.tagName.toLowerCase()}.${el.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
+        // (what scrolls sideways inside a row of its own, like 记一笔's names, may run past the edge)
+        let inRow = false;
+        for (let up = el.parentElement; up && up !== document.body && !inRow; up = up.parentElement) inRow = ["auto", "scroll"].includes(getComputedStyle(up).overflowX);
+        if (r.width && (r.right > w + 0.5 || r.left < -0.5) && !el.closest(".ui-visually-hidden") && !inRow) found.push(`${el.tagName.toLowerCase()}.${el.className} ${Math.round(r.left)}..${Math.round(r.right)}`);
       }
       return { scroll: document.documentElement.scrollWidth - w, found: found.slice(0, 4) };
     });
@@ -517,8 +520,8 @@ async function walk(lang: Lang, width: number, height: number) {
   // (breakfast typed as two amounts, with the keypad's +: it comes to the same $81.50)
   await fill("60+21.50", "阿美", "早餐");
   await shot("04b-add-sum");
-  const summed = { figure: await page.locator(".split-add-amount .split-figure").innerText(), line: await page.locator(".split-add-sum").innerText(), keys: await page.locator(".split-key").count() };
-  ok(summed.figure === "$81.50" && summed.line === "$60 + $21.50" && summed.keys === 13, `${lang} ${width}x${height}: 60 + 21.50 on the keypad comes to ${summed.figure}, the amounts under it (${summed.line}), thirteen keys`);
+  const summed = { figure: await page.locator(".split-add-amount .split-figure").innerText(), line: (await page.locator(".split-add-sum").innerText()).replace(/\s+/g, " ").trim(), keys: await page.locator(".split-key").count() };
+  ok(summed.figure === "$81.50" && summed.line === `$60 + $21.50 · ${say(lang, "eachOf", { amount: "$16.30" })}` && summed.keys === 13, `${lang} ${width}x${height}: 60 + 21.50 on the keypad comes to ${summed.figure}, the amounts under it (${summed.line}), thirteen keys`);
   await button("done").click();
   await button("addExpense").waitFor();
   await shot("05-ledger");

@@ -32,7 +32,12 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   phone the player picks how big the board is drawn (below, "The map's size").
 * **A board on a table**, as the original Monopoly is: seen from a chair, it leans back at rest, 26
   degrees on a phone or a laptop, at every size of its map, and 30 on the big screen (`boardLean` in
-  `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). A bigger map is
+  `ui/Board.tsx`; until 11-12 a phone's board, and a laptop's bigger map, lay flat). With the 3D
+  board up, a phone's or a laptop's leans 38 (`LEAN.table3d`, since 12-20; it eases there as the 3D
+  picture comes up, and back if 3D is turned off): seen from lower down the travelers stand as
+  people, the houses and landmarks have sides, and the table and what's on it show beyond the
+  board's far edge. Seen from 26 it was a drawing with small figures on it. Two fingers still set
+  it anywhere from 12 to 50, and a phone that has set it keeps its own. A bigger map is
   that table seen closer: the map zooms and drags the board as it shows, leaning (`.board-pan` round
   `.board-view`), and follows a token where it shows (`place`, through `project`). The lean is the
   ride's camera at rest (`rest` in `ui/Ride.tsx`, one CSS transform on `.board-view`); `leanFit` finds
@@ -522,11 +527,16 @@ A card that sends the token on pauses 300 ms on its space, then walks 150 ms a s
 on the board skips to the stamp, a second past it. Worst case, from the press to the question: 4.2 s
 (`tests/ride-oracle.test.ts`, 10,000 throws), against 1.7 s before the ride existed.
 
-* **One camera move at a time** (motion sickness). Push in without turning, follow by turning only
-  (60 degrees a second at most, easing in and out), pull out without turning. On a phone the table
-  rests with the team's own token at 9 o'clock, where the camera pushes in, so a turn starts without
-  the table moving. Any other turn of the table is capped the same way, and one of more than 60
-  degrees is a 0.5 s fade instead (`art/RoundBoard.tsx`). Both turns come to rest on their goal
+* **One camera move at a time** (motion sickness). On a phone the table rests with the team's own
+  token at 9 o'clock. Push in and pull out without turning. In between, the 3D camera follows a
+  point 0.6 of a space ahead, easing in over the first space and out over the last (no lead on a
+  single step). The table turns at most 60 degrees a second. At 150 ms a space the walk uses all
+  of that, so the camera pans to carry whatever lead the turn can't. Over the last space and a
+  half it comes 6% closer and 3 degrees lower, holding there for the stamp and pulling out from
+  there. With the stamp the picture dips 3 CSS px and comes back in 160 ms. The big screen gets
+  half the lead, approach and dip. All three follow the walk's clock (`ui/rideCam.ts`).
+  The drawn board follows by turning only. Other turns of the table have the same speed limit,
+  with a 0.5 s fade past 60 degrees (`art/RoundBoard.tsx`). Those turns come to rest on their goal
   however slowly the screen draws (`art/turn.ts`, `turnStep`: the turn is worked out in steps of a
   240th of a second, by the clock, not a frame at a time). Taken a frame at a time, the speed that
   just stops in time overshot on a long frame: on a screen drawing fewer than thirty frames a second
