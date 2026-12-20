@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { MyOfferDoc } from "../../src/api";
+import type { MyOfferDoc, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
-import { as, fits, offerOf, order, phone, putAway, shopOnly, start, storeOf } from "./help.ts";
+import { as, fits, offerOf, phone, putAway, shopOnly, start, storeOf } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -59,7 +59,14 @@ test.describe("套餐", () => {
     await expect(buyer.locator(".meal-list li")).toHaveText(["土鸡蛋 30 枚×2", "黄小米 2lb×1"]);
 
     // ordered, then changed by the merchant: the order keeps what it was ordered with
-    const placed = await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["早餐套餐", 3000]]);
+    // (from a network of its own: the whole run's orders from one network stop at the day's limit)
+    const page = await offerOf(request, id);
+    const ordered = await request.post(`/tuan/api/offers/${id}/orders`, {
+      headers: { "cf-connecting-ip": "198.51.100.69" },
+      data: { key: "mealorderkeyabcdefghij", name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: page.points[0].id, lines: [{ itemId: set.id, qty: 3000 }] },
+    });
+    expect(ordered.status(), await ordered.text()).toBe(201);
+    const placed = (await ordered.json()) as OrderPage;
     expect(placed.order.lines[0].meal).toEqual([{ name: "土鸡蛋 30 枚", qty: 2 }, { name: "黄小米 2lb", qty: 1 }]);
     const changed = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers, data: sent(doc, doc.items.map((item) => (item.id === set.id ? { ...item, meal: [{ name: "土鸡蛋 30 枚", qty: 1 }] } : item))) });
     expect(changed.ok(), await changed.text()).toBe(true);
