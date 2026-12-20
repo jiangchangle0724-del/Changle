@@ -89,7 +89,7 @@ Always:
 | [C63](C63-net-worth.md) | What you have: balances per account from statement balances or a typed one, net total per currency, 12-month line, an accounts screen | `src/app/balances.ts`, account field `balance`, Dashboard card and screen, tests | sent to Codex 2026-12-19 |
 | [C64](C64-money-flow.md) | Where the money went: a flow chart from income to spending with kept/from savings, tap a band for its lines | `charts.tsx`, `Overview.tsx`, tests | sent to Codex 2026-12-19 |
 | [C65](C65-speed.md) | Open faster: lazy screens, idle prefetch of tabs, a gzipped first-load budget in CI, fonts | `App.tsx`, `scripts/build-app.mjs`, budget script, tests | implemented 2026-12-19, awaiting Claude review (not merged) |
-| [C66](C66-polish.md) | Phone polish: the annual report's cut numbers, budgets' unused categories folded, the merchant name not repeated, everything else cut or overlapping at 390/360px | `Report.tsx`, `Budgets.tsx`, `Ledger.tsx`, styles, tests | sent to Codex 2026-12-19 |
+| [C66](C66-polish.md) | Phone polish: the annual report's cut numbers, budgets' unused categories folded, the merchant name not repeated, everything else cut or overlapping at 390/360px | `Report.tsx`, `Budgets.tsx`, `Ledger.tsx`, styles, tests | implemented 2026-12-19, awaiting Claude review |
 
 **Since 2026-11-25 the app is different.** After its update, a task in the app's Work tab cannot
 write to the old checkout of the repository, and its shell cannot reach the network (no

@@ -186,7 +186,21 @@ try {
     );
     // nothing is wider than the phone it is on
     assert.ok(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), `${name}: the page scrolls sideways`);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++shots).padStart(2, "0")}-${name}.png`, fullPage: true });
+    if (SHOTS) {
+      const file = `${String(++shots).padStart(2, "0")}-${name}.png`;
+      const size = page.viewportSize()!;
+      const top = await page.evaluate(() => window.scrollY);
+      for (const width of [size.width, 360]) {
+        if (width !== size.width) await page.setViewportSize({ width, height: size.height });
+        assert.ok(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), `${name}: the page scrolls sideways at ${width}px`);
+        // Chromium's fullPage capture can reset the table to January and put the tabs across the picture.
+        // Measure at phone height first, then extend only for the picture and restore the scroll position.
+        await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
+        await page.screenshot({ path: `${SHOTS}/${width === 360 ? "360/" : ""}${file}` });
+      }
+      await page.setViewportSize(size);
+      await page.evaluate((y) => window.scrollTo(0, y), top);
+    }
   };
   // A lazy screen has its heading even before the controls arrive. Wait for the screen itself.
   const title = (page: Page, name: string) => page.locator("main").filter({ hasNot: page.locator(".screen-loading, .screen-failed") })
@@ -746,7 +760,7 @@ try {
   // an amount finds the line of that amount, money out as well as in (2026-12-12)
   await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
-  assert.ok(!(await lines.allInnerTexts()).some((text) => text.includes("TIM HORTONS")), "an amount search listed a line of another amount");
+  assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
   await page.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   await lines.first().click();
@@ -814,16 +828,17 @@ try {
   await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
   await page.getByText("没有找到。", { exact: true }).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
-  // ---- C27: a merchant named from one of its lines. The two TIM HORTONS lines here go by the dictionary's name, their
-  // words under it; named by the person, both get the name, a search finds them by it, and undo takes it back;
+  // ---- C27, C66: a repeated store name waits for the line to open. A different alias keeps both visible.
+  // Named by the person, both get the name, a search finds them by it, and undo takes it back;
   // named again, then the name removed (so nothing later sees a name of the person's).
   const searchBox = page.getByLabel("找一笔（描述或备注里的字，或者金额）");
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
-  const timLines = lines.filter({ hasText: "TIM HORTONS" });
+  const timLines = lines.filter({ hasText: "Tim Hortons" });
   assert.equal(await timLines.count(), 2);
-  assert.match(await timLines.first().innerText(), /Tim Hortons[\s\S]*TIM HORTONS/);
+  assert.equal(await timLines.locator(".line-words").count(), 0);
   await timLines.first().click();
+  assert.equal(await timLines.first().locator(".line-words").innerText(), "TIM HORTONS #1234");
   const naming = page.locator(".editor .name-line");
   assert.equal(await naming.getByLabel("描述里有这些字的，都叫这个名字", { exact: true }).inputValue(), "TIM HORTONS");
   assert.equal(await naming.getByLabel("商户名", { exact: true }).inputValue(), "Tim Hortons");
@@ -847,8 +862,8 @@ try {
   await page.getByText("没有找到。", { exact: true }).waitFor();
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
-  assert.match(await timLines.first().innerText(), /Tim Hortons[\s\S]*TIM HORTONS/);
   if ((await timLines.first().getAttribute("aria-expanded")) !== "true") await timLines.first().click();
+  assert.match(await timLines.first().innerText(), /Tim Hortons[\s\S]*TIM HORTONS/);
   await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
@@ -1064,8 +1079,6 @@ try {
   assert.equal(await feesRow.getAttribute("aria-expanded"), "true");
   assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "2.50", "a draft budget was lost on return");
   // Positive spending as well: keep an unsaved budget while opening October's one fee and returning.
-  const showBudgetCategories = page.getByRole("button", { name: "显示其他分类", exact: true });
-  if (await showBudgetCategories.count()) await showBudgetCategories.click();
   await page.clock.setFixedTime(new Date("2026-10-31T12:00:00-07:00"));
   await page.getByLabel("手续费和利息每月预算", { exact: true }).fill("2.75");
   await page.locator(".budget-lines").getByText("整月净支出 $4.00", { exact: true }).waitFor();
@@ -1090,9 +1103,27 @@ try {
   await feesRow.getByText("每月 $1.33", { exact: true }).waitFor();
   assert.equal(await feesRow.getAttribute("aria-expanded"), "false");
   await page.getByText("已同步", { exact: true }).waitFor();
-  // Eating out, among the other categories when it has no usual here. A wrong amount says why and writes nothing.
-  const otherCategories = page.getByRole("button", { name: "显示其他分类", exact: true });
-  if (await otherCategories.count()) await otherCategories.click();
+  // C66: no education spending. Setting a budget moves it out of the folded group even at zero spent.
+  const otherCategories = page.getByRole("button", { name: /^还有 \d+ 类近三个月没花钱$/ });
+  const education = page.locator(".budget-row").filter({ hasText: "教育" });
+  assert.equal(await otherCategories.getAttribute("aria-expanded"), "false");
+  assert.equal(await education.count(), 0);
+  const inactive = Number(/\d+/.exec(await otherCategories.innerText())![0]);
+  await otherCategories.click();
+  assert.equal(await page.locator("#budget-others .budget-row").count(), inactive);
+  await education.click();
+  await page.getByLabel("教育每月预算", { exact: true }).fill("25");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await education.getByText("每月 $25.00", { exact: true }).waitFor();
+  await otherCategories.click();
+  assert.equal(await otherCategories.getAttribute("aria-expanded"), "false");
+  assert.ok(await education.isVisible());
+  await education.click();
+  await page.getByRole("button", { name: "删掉这个预算", exact: true }).click();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  await otherCategories.click();
+  assert.equal(await education.count(), 0);
+  // Eating out has spending. A wrong amount says why and writes nothing.
   const diningRow = page.locator(".budget-row").filter({ hasText: "外食" });
   await diningRow.click();
   const diningAmount = page.getByLabel("外食每月预算", { exact: true });
@@ -1126,6 +1157,7 @@ try {
   await screen(page, "budgets");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await title(page, "Budgets").waitFor();
+  await page.getByRole("button", { name: /^\d+ more with no spending in three months$/ }).waitFor();
   await page.locator(".budget-row").filter({ hasText: "Eating out" }).getByText("$300.00 a month", { exact: true }).waitFor();
   await page.locator(".budget-row").filter({ hasText: "Fees and interest" }).getByText("3-month average $1.33", { exact: true }).waitFor();
   await screen(page, "budgets-en");
@@ -1277,14 +1309,6 @@ try {
   assert.equal(await overviewMonth.inputValue(), "2026-10");
   const feeShare = page.locator(".overview-share").filter({ hasText: "手续费和利息" });
   assert.match(await feeShare.innerText(), /(^|[^+\-$])\$4\.00 · /); // how much, with no plus sign
-  // a row lights its part of the ring when it is pressed (on a phone nothing hovers; a key does as a tap does), and says
-  // its figures in the ring's middle; pressed again it opens that category's lines (below, once the overview is read)
-  const feeRow = page.locator(".chart-list .share-pick").filter({ hasText: "手续费和利息" });
-  await feeRow.focus();
-  await feeRow.press("Enter");
-  assert.equal(await feeRow.getAttribute("aria-pressed"), "true");
-  await page.locator(".chart-ring-total").getByText("手续费和利息", { exact: true }).waitFor();
-  assert.equal(await feeRow.getAttribute("aria-describedby") !== null, true, "the line forward does not say it opens");
   const flow = page.getByRole("table", { name: "这几个月", exact: true });
   await flow.waitFor();
   await flow.getByRole("rowheader", { name: "2026年10月", exact: true }).waitFor();
@@ -1295,6 +1319,14 @@ try {
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await screen(page, "overview"); // also runs axe and the 390px overflow check
   assert.equal(times("sync/push"), beforeOverview, "viewing the overview must not change any records");
+  // Keep the mouse off the ring while testing two key presses. A resize can move a slice under it.
+  await page.mouse.move(0, 0);
+  const feeRow = page.locator(".chart-list .share-pick").filter({ hasText: "手续费和利息" });
+  await feeRow.focus();
+  await feeRow.press("Enter");
+  assert.equal(await feeRow.getAttribute("aria-pressed"), "true");
+  await page.locator(".chart-ring-total").getByText("手续费和利息", { exact: true }).waitFor();
+  assert.equal(await feeRow.getAttribute("aria-describedby") !== null, true, "the line forward does not say it opens");
   // ---- the line forward, pressed again, opens its category's lines of the month shown (Steve, 2026-12-12): October's
   // one fee, under the category's name, the month and what it comes to; filed elsewhere there, it stays in view and the
   // total follows; undone, it counts again; then all the lines, and back to the overview at the month it showed
@@ -1838,6 +1870,14 @@ try {
 
   // C52 recurring: enter invented charges only after the older fixed-count checks are finished.
   await place(page, "Transactions");
+  // C66: a large invented December amount next to the November charge and the total in the 2025 report.
+  await page.getByRole("button", { name: "Enter a line", exact: true }).click();
+  await page.locator("#entry-day").fill("2025-12-12");
+  await page.locator("#entry-direction").selectOption("out");
+  await page.locator("#entry-amount").fill("12342533.83");
+  await page.locator("#entry-description").fill("INVENTED C66 EXHIBIT");
+  await page.getByRole("button", { name: "Save this line", exact: true }).click();
+  await page.getByText("Synced", { exact: true }).waitFor();
   for (const day of ["2025-11-01", "2026-09-01", "2026-10-01", "2026-11-01"]) {
     await page.getByRole("button", { name: "Enter a line", exact: true }).click();
     await page.locator("#entry-day").fill(day);
@@ -1929,7 +1969,29 @@ try {
   await page.getByRole("button", { name: "年度报告", exact: true }).click();
   await title(page, "年度报告").waitFor();
   await page.getByLabel("年份", { exact: true }).selectOption("2025");
-  const olderCell = page.locator("button.report-cell").first();
+  // The sticky first column used to hide digits even when every cell passed a scrollWidth check.
+  const largeReport = page.locator(".report-wrap").first();
+  const december = largeReport.locator("td:nth-child(13) button.report-cell").first();
+  assert.equal(await december.innerText(), "$12,342,533.83");
+  const reportSize = page.viewportSize()!;
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ ...reportSize, width });
+    for (const column of [14, 13]) {
+      await largeReport.locator(`thead th:nth-child(${column})`).evaluate((el) => el.scrollIntoView({ inline: "end", block: "nearest" }));
+      assert.ok(await largeReport.evaluate((wrap, col) => {
+        const right = wrap.getBoundingClientRect().right;
+        const left = wrap.querySelector("thead th")!.getBoundingClientRect().right;
+        return wrap.scrollWidth > wrap.clientWidth && [...wrap.querySelectorAll("td:not([colspan])")].every((cell) => {
+          const box = cell.getBoundingClientRect();
+          const visible = box.left >= left - 1 && box.right <= right + 1;
+          const outside = box.right <= left + 1 || box.left >= right - 1;
+          return (visible || (outside && (cell as HTMLTableCellElement).cellIndex !== col - 1)) && cell.scrollWidth <= cell.clientWidth;
+        });
+      }, column), `report column ${column} clipped at ${width}px`);
+    }
+  }
+  await screen(page, "report-large");
+  const olderCell = page.locator("td:nth-child(12) button.report-cell").first(); // November
   await olderCell.scrollIntoViewIfNeeded();
   const reportPosition = await page.locator(".report-wrap").first().evaluate((el) => ({ left: el.scrollLeft, top: window.scrollY }));
   const olderAmount = await olderCell.innerText();
