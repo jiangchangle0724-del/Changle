@@ -140,9 +140,12 @@ export function packingFor(shop: string, offer: { id: string; closesAt: number; 
   }
   const prior = data.offers[offer.id];
   // The API has no timestamp for an early close. Count from when we first saw it closed.
-  const expires = offer.status === "closed" && offer.kind === "group"
-    ? Math.min(prior?.expires ?? Infinity, Math.min(now, offer.closesAt) + week)
-    : offer.closesAt + week;
+  // A store never closes: its ticks last a week after the last one, so they don't pile up for good.
+  const expires = offer.kind === "store"
+    ? toggle ? now + week : prior?.expires ?? now + week
+    : offer.status === "closed"
+      ? Math.min(prior?.expires ?? Infinity, Math.min(now, offer.closesAt) + week)
+      : offer.closesAt + week;
   const ticks = { ...prior?.ticks };
   if (toggle && expires > now) {
     if (ticks[toggle.code] === toggle.rev) delete ticks[toggle.code];
