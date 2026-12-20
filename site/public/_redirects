@@ -1,3 +1,8 @@
+# 小红书: the short address written in posts and on pictures (links there can't be tapped, so people
+# type it). It opens the home page with ?from=xhs, so the product record (docs/codex-tasks/design/
+# grow-C1-events.md) can tell where a visitor came from. Static, so it stays above the /split/* one.
+/hi /?from=xhs 302
+
 # 两清 · All Square: a ledger's own address (/split/<id>, as invite links are) gets the 两清 page, so a
 # chat app's link preview says 两清 and not the home page; the address stays as it is. To /split, not
 # /split.html: Pages sends /split.html on to /split, and the ledger's id would be lost. (/split/api/*
