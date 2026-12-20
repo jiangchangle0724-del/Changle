@@ -273,7 +273,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   // up: its page opens on sending it to the group chats, the text, the poster and the link
   const sendOn = page.getByRole("dialog");
   await expect(sendOn).toContainText("开团了！发到群里吧");
-  await expect(sendOn.getByRole("button")).toContainText(["复制接龙文案", "生成海报", "复制链接"]);
+  await expect(sendOn.getByRole("button")).toContainText(["复制到微信群", "生成海报", "复制链接"]);
   await fits(page, "a group buy just put up, to send on");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -642,13 +642,14 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await merchant.goto(`/tuan/my/t/${id}`);
   await expect(merchant.locator(".filters .tab[aria-pressed=true]")).toHaveText("未取货 1");
   await expect(merchant.locator(".orders > li")).toHaveCount(1);
+  await merchant.getByRole("button", { name: "更多工具" }).click();
   await merchant.getByRole("button", { name: "备货单" }).click();
   await expect(merchant.getByText("还没交出去的 1 单")).toBeVisible();
   await expect(merchant.locator(".sheet-table tbody tr")).toHaveCount(1);
   await expect(merchant.locator(".sheet-table tbody tr")).toContainText("土鸡蛋 30 枚");
   // its group-chat text: by its name, any day, no closing time
   await merchant.getByRole("button", { name: "复制商品文案" }).click();
-  expect(((await copied(merchant)) ?? "").split("\n").slice(0, 3)).toEqual([`【${name}】店里的商品`, "随时下单", `下单：${baseURL}/tuan/t/${id}`]);
+  expect(((await copied(merchant)) ?? "").split("\n").slice(0, 6)).toEqual(["五常大米 10kg · $38/袋", "随时下单", "3 个取货点，点链接选", `${baseURL}/tuan/t/${id}`, "", `【${name}】店里的商品`]);
   // its poster is its shop's
   await merchant.getByRole("button", { name: "生成海报" }).click();
   await expect(merchant.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
@@ -657,6 +658,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   // everything handed over: nothing to get ready
   await request.post(`/tuan/api/my/orders/${(await sheets(request, id)).orders.find((one) => one.pickedAt === null)?.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } });
   await merchant.reload();
+  await merchant.getByRole("button", { name: "更多工具" }).click();
   await merchant.getByRole("button", { name: "备货单" }).click();
   await expect(merchant.getByText("订单都交出去了，没有要备的货。")).toBeVisible();
 });
@@ -1500,19 +1502,20 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
   await page.goto(`/tuan/my/t/${id}`);
   const card = page.locator(".orders > li").first();
   await expect(card.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
-  await expect(card.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "false");
+  await expect(card.getByRole("button", { name: "先寄出，稍后收款" })).toBeVisible();
   await card.getByRole("button", { name: "填快递单号" }).click();
   await expect(page.getByRole("dialog", { name: "Amy 的快递单号" })).toBeVisible();
   await page.fill('input[name="track"]', "加拿大邮政 7012 3456 7890 1234");
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.locator(".sheet")).toHaveCount(0);
   await expect(card.getByText("快递单号：加拿大邮政 7012 3456 7890 1234")).toBeVisible();
-  await expect(card.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByText("已寄出", { exact: true })).toBeVisible();
   // a note to send its buyer
   await card.getByRole("button", { name: "复制寄出通知" }).click();
   const code = /\/tuan\/o\/([2-9A-HJKMNP-Z]{6})$/.exec(buyer.url())?.[1] ?? "";
   expect(await copied(page)).toBe(`【${name}】你的订单 ${code} 已寄出，快递单号：加拿大邮政 7012 3456 7890 1234\n订单页：${baseURL}/tuan/o/${code}`);
   await fits(page, "an order with its tracking number");
+  await page.getByRole("button", { name: "更多工具" }).click();
   await page.getByRole("button", { name: "分拣单" }).click();
   await expect(page.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
 
@@ -1557,7 +1560,9 @@ test("定时开团: the merchant sets a time for a group buy to open; buyers see
   await fits(page, "a merchant's group buy about to open");
   // (the text for a group chat says when it opens, above when it closes)
   await page.getByRole("button", { name: "复制接龙文案" }).click();
-  expect(((await copied(page)) ?? "").split("\n").slice(0, 3)).toEqual(["【" + (await offerOf(request, id)).shop.name + "】周六草莓团", expect.stringMatching(new RegExp(`^开团：.* ${clock}（到点才能下单，可以先点链接设提醒）$`)), expect.stringMatching(/^截单：/)]);
+  const message = ((await copied(page)) ?? "").split("\n");
+  expect(message).toContain("【" + (await offerOf(request, id)).shop.name + "】周六草莓团");
+  expect(message.slice(1, 3)).toEqual([expect.stringMatching(new RegExp(`^开团：.* ${clock}（到点才能下单，可以先点链接设提醒）$`)), expect.stringMatching(/前下单$/)]);
   await page.goto("/tuan/my");
   await expect(page.locator(".mine li", { hasText: "周六草莓团" })).toContainText(`${clock} 开团`);
 

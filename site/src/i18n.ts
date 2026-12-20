@@ -44,6 +44,9 @@ export const UI = {
   iTakeIt: { zh: "我认罚", en: "I'll take it" },
   safe: { zh: "免罪", en: "Safe" },
   penalty: { zh: "惩罚", en: "Penalty" },
+  family: { zh: "全家模式", en: "Family" },
+  familyPenalty: { zh: "表演一个小节目", en: "Do a little performance" },
+  allAges: { zh: "全家可玩", en: "All ages" },
   penaltyCustom: { zh: "自定义惩罚", en: "Custom penalty" },
   penaltyCustomPlaceholder: { zh: "比如：做十个深蹲", en: "e.g. ten squats" },
   penaltyHelp: { zh: "默认是喝酒。想换成别的，写在这里，所有游戏都会用。", en: "Drinking by default. Write something else here and every game uses it." },
@@ -123,6 +126,7 @@ export const UI = {
   soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去心愿单点个赞。", en: "This one is being built and lands soon. Want it sooner? Upvote it on the wishlist." },
   toWishlist: { zh: "去心愿单", en: "Open the wishlist" },
   allGames: { zh: "{n} 个游戏，现在就能玩", en: "{n} games ready to play" },
+  noGames: { zh: "没有合适的游戏，换个筛选试试。", en: "No games match. Try another filter." },
 
   /* ---------- tip ---------- */
   tip: { zh: "打赏", en: "Tip" },

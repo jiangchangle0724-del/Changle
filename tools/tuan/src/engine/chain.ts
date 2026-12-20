@@ -1,3 +1,4 @@
+import { xhsText as flat } from "./xhs";
 import { caseFill } from "./cases";
 import { spendSteps, type SpendDeal } from "./deals";
 import type { Multi } from "./multi";
@@ -12,12 +13,10 @@ export interface ChainWords {
   closes: string;
   /** 定时开团, while it's still to open: "开团：11月19日 周三 10:00（到点才能下单）" (without it, no line) */
   opens?: string;
-  /** "下单：https://…" */
-  link: (link: string) => string;
+  askTime: string;
+  stops: (count: number) => string;
   /** "接龙（3 单）" */
   joined: (n: number) => string;
-  /** "还没有人下单，点上面的链接就能跟团。" */
-  none: string;
   /** "1 磅起" */
   least: (amount: string) => string;
   /** "每人限 2" */
@@ -37,28 +36,44 @@ export interface ChainWords {
   unit: Record<Exclude<Unit, WeightUnit> | "lb", string> & Partial<Record<WeightUnit, string>>;
 }
 
-/** One line of text: what a merchant or a buyer typed never breaks the layout of the message. */
-const flat = (value: string): string => value.replace(/\s+/g, " ").trim();
-
 /**
  * A group buy as the text a merchant pastes into a WeChat group: what it is, when it closes, the
  * link, what can still be had (by section), and the 接龙 so far. The list shows buyers' names only
  * when the group buy's own page does (`roster: "names"`); "anon" lists the orders without names,
  * and "off" leaves the list out.
  */
-export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pick<OfferBook, "deals">>, shop: string, orders: readonly Order[], link: string, words: ChainWords, now?: number): string {
+export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pick<OfferBook, "deals" | "points">>, shop: string, orders: readonly Order[], link: string, words: ChainWords, now?: number): string {
   const { offer } = book;
   const steps = spendSteps(book.deals ?? []);
-  const out = [`【${flat(shop)}】${flat(offer.title)}`, ...(words.opens ? [words.opens] : []), words.closes, ...(steps.length && words.deals ? [words.deals(steps)] : []), words.link(link), ""];
-
   const zh = words.unit.lb === WEIGHTS.lb.zh;
+  const available = book.items.filter(item => (leftOf(item) ?? Infinity) >= item.least);
+  const first = available[0];
+  const heading = `【${flat(shop)}】${flat(offer.title)}`;
+  const out: string[] = [];
+  if (first) {
+    const quote = labelAt(first, now ?? -1, zh ? "zh" : "en");
+    out.push(`${flat(fullName(first))} · ${dollars(quote.price).replace(/\.00$/, "")}/${zh ? quote.per.replace(" ", "") : quote.per}`);
+  } else out.push(heading);
+  if (words.opens) out.push(words.opens);
+  out.push(words.closes);
+  const points = book.points ?? [];
+  if (points.length > 1) out.push(words.stops(points.length));
+  if (points.length === 1) {
+    const { name, hours } = points[0];
+    out.push([flat(name), flat(hours) || words.askTime].filter(Boolean).join(" · "));
+  }
+  out.push(link);
+  if (first) out.push("", heading);
+  if (steps.length && words.deals) out.push(words.deals(steps));
+  if (first) out.push("");
+
   const label = (unit: Unit) => words.unit[unit] ?? (weighed(unit) && zh ? WEIGHTS[unit].zh : unit);
   const qty = (unit: Unit, amount: number): string => (weighed(unit) ? `${quantity(unit, amount)} ${label(unit)}` : amountText(amount));
   const sections: string[] = [];
   for (const item of book.items) if (!sections.includes(item.section)) sections.push(item.section);
   for (const section of sections) {
     // what can still be had: an item with less left than one order's least is left out
-    const here = book.items.filter((item) => item.section === section && (leftOf(item) ?? Infinity) >= item.least);
+    const here = available.filter((item) => item.section === section);
     if (!here.length) continue;
     if (sections.length > 1 && section) out.push(flat(section));
     for (const item of here) {
@@ -75,8 +90,7 @@ export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pic
 
   if (offer.roster !== "off") {
     const standing = orders.filter((order) => order.status !== "cancelled").sort((a, b) => a.seq - b.seq);
-    out.push("", words.joined(standing.length));
-    if (!standing.length) out.push(words.none);
+    if (standing.length) out.push("", words.joined(standing.length));
     for (const order of standing) {
       const goods = order.lines.map((line) => (weighed(line.unit) ? `${flat(line.name)} ${qty(line.unit, line.qty)}` : `${flat(line.name)}×${amountText(line.qty)}`)).join(words.and);
       out.push(`${order.seq}. ${offer.roster === "names" ? `${flat(order.name)} ` : ""}${goods}`);

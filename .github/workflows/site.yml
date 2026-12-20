@@ -57,6 +57,7 @@ jobs:
       - run: npx tsx tests/routes.test.ts
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx tests/truth.test.ts
+      - run: npx tsx tests/store.test.ts
       - run: npx tsx tests/tools.test.ts
       - run: npx tsx tests/scan.test.ts
       - run: npx tsx tests/split.test.ts
@@ -77,6 +78,7 @@ jobs:
       - run: npx tsx tests/handoff.test.ts
       - run: npx tsx tests/finance.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/hub.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts

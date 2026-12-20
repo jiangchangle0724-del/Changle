@@ -388,6 +388,18 @@ noscript {
 .skeleton-short {
   width: 60%;
 }
+/* Keep the header in its final position and the footer below the fold on a slow tab. */
+.screen-loading {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+.hero > .screen-loading {
+  min-height: calc(100vh - var(--tabs-h) - var(--tap-crowded) * 2);
+}
+.screen-failed {
+  color: var(--color-text-2);
+}
 
 .foot {
   margin-top: var(--space-8);
@@ -2389,6 +2401,52 @@ html.moving-step::view-transition-new(first-steps) {
   opacity: 0.5;
   filter: saturate(0.4);
 }
+/* Net worth below the wallet. A dot for each month, a gap wherever a balance is missing. */
+.worth-card {
+  width: 100%;
+  min-height: var(--tap-crowded);
+  text-align: start;
+}
+.worth-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.worth-card .share-go, .worth-ledger .share-go { opacity: 1; }
+.worth-summary, .worth-total, .worth-trend, .worth-ledger, .worth-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.worth-summary { gap: var(--space-4); }
+.worth-amount {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: var(--leading-tight);
+}
+.worth-trend { margin-block-start: var(--space-2); }
+.worth-trend svg { width: 100%; fill: var(--cobalt); }
+.worth-trend path { fill: none; stroke: var(--cobalt); stroke-width: 2; }
+.worth-trend .worth-gap { fill: var(--color-sheet); stroke: var(--color-text-2); stroke-width: 1.5; }
+.worth-account + .worth-account, .worth-total + .worth-total {
+  border-block-start: 1px solid var(--color-line);
+  padding-block-start: var(--space-4);
+}
+.worth-ledger { width: 100%; text-align: start; overflow-wrap: anywhere; }
+.worth-ledger, .worth-account .link-btn, .worth-history summary {
+  min-height: var(--tap-crowded);
+  padding-block: var(--space-2);
+}
+.worth-account .link-btn { padding-inline: 0; }
+.worth-history summary { cursor: pointer; color: var(--cobalt); font-weight: 700; }
+.worth-history dl, .worth-history dd { margin: 0; }
+.worth-history .worth-between { padding-block: var(--space-1); }
+.worth-form { margin-block: var(--space-3); }
 /* where the money went: name, amount and share on a line, the bar under them in the category's colour */
 .spend-list {
   display: grid;

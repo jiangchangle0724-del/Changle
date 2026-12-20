@@ -65,6 +65,7 @@ test("O02 both sheets and copies separate ordered variants", async ({ page, requ
   await rice("0113", { pickupId: points[1].id });
   await catchCopies(page);
   await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "更多工具" }).click();
   await button(page, "备货单").click();
   await expect(page.locator(".sheet-table tbody tr")).toHaveCount(2);
   await button(page, "复制这张表").click();
@@ -101,8 +102,9 @@ test("O04 undoing sent keeps tracking but removes the shipping note", async ({ p
   await button(page, "保存").click();
   const copy = button(page, "复制寄出通知");
   await expect(copy).toBeVisible();
-  await button(page, "已寄出").click();
-  await expect(button(page, "已寄出")).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "更多", exact: true }).click();
+  await button(page, "撤销交付").click();
+  await expect(button(page, "先寄出，稍后收款")).toBeVisible();
   await expect(copy).toHaveCount(0);
   await expect(page.locator(".order")).toContainText("TEST-POST");
 });
@@ -110,12 +112,12 @@ test("O04 undoing sent keeps tracking but removes the shipping note", async ({ p
 test("O05 partial weight updates the estimated total before final weighing", async ({ page, request }) => {
   const id = await weighedOrder(request);
   await page.goto(`/tuan/my/t/${id}`);
-  await button(page, "称重").click();
+  await button(page, "先称重").click();
   await page.getByPlaceholder("g", { exact: true }).fill("200");
   await button(page, "保存").click();
   await expect(page.locator(".order .sum-lines")).toContainText("$6.00");
   await expect(page.locator(".order .sums-total")).toContainText("应收（预估）$16.00");
-  await button(page, "称重").click();
+  await button(page, "先称重").click();
   await page.getByPlaceholder("kg").fill("3");
   await button(page, "保存").click();
   await expect(page.locator(".order .sums-total")).toContainText("应收$36.00");
@@ -129,6 +131,7 @@ test("O06 cancelling the only order at a pickup point clears its filter", async 
   await page.goto(`/tuan/my/t/${id}`);
   await page.locator("select[name=place]").selectOption({ index: 2 });
   await expect(page.locator(".order")).toContainText("测试0112");
+  await page.getByRole("button", { name: "更多", exact: true }).click();
   await button(page, "取消订单").click();
   await page.getByRole("dialog").getByRole("button", { name: "取消订单" }).click();
   await expect(page.locator("select[name=place]")).toHaveCount(0);
@@ -140,9 +143,10 @@ for (const action of ["称重", "订单动态"]) {
   test(`V01 ${action} opens above pickup and Back restores pickup`, async ({ page, request }) => {
     const id = await weighedOrder(request);
     await page.goto(`/tuan/my/t/${id}`);
-    await button(page, "取货核销").click();
+    await button(page, "查取货码").click();
     const pickup = page.getByRole("dialog", { name: "取货核销" });
     await pickup.locator("[name=pick]").fill("0111");
+    if (action === "订单动态") await pickup.getByRole("button", { name: "更多", exact: true }).click();
     await pickup.getByRole("button", { name: action }).click();
     const child = page.getByRole("dialog", { name: action === "称重" ? /称重：/ : /单的动态/ });
     await expect(child).toBeVisible();
@@ -174,6 +178,7 @@ test("V02 the two complete fractions fit their columns at 320 and 390", async ({
   const orders = Array.from({ length: 500 }, (_, i) => ({ ...data.orders[0], seq: i + 1, code: `QA${i}`, paidAt: data.now }));
   await page.route(`**/api/my/offers/${id}`, route => route.fulfill({ json: { ...data, orders } }));
   await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "更多工具" }).click();
   const counts = page.locator(".stats dd").last();
   await expect(counts).toHaveText("0/500");
   await expect(page.locator(".stats dd").nth(2)).toHaveText("500/500");
@@ -195,7 +200,7 @@ test("V02 the two complete fractions fit their columns at 320 and 390", async ({
 test("R04 grams use 0 through 99900 and at most one decimal", async ({ page, request }) => {
   const id = await weighedOrder(request);
   await page.goto(`/tuan/my/t/${id}`);
-  await button(page, "称重").click();
+  await button(page, "先称重").click();
   const grams = page.getByPlaceholder("g", { exact: true });
   const save = button(page, "保存");
   await grams.fill("12.34");
@@ -218,6 +223,7 @@ for (const tab of ["备货单", "分拣单"]) {
     const { id } = await start(request);
     for (const tail of ["0111", "0112", "0113"]) await buy(request, id, tail);
     await page.goto(`/tuan/my/t/${id}`);
+    await page.getByRole("button", { name: "更多工具" }).click();
     await button(page, tab).click();
     const { order: fresh } = await buy(request, id, "0114");
     await button(page, "刷新").click();

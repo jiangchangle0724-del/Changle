@@ -9,7 +9,6 @@ import type * as LoadingShapes from "./games/GameLoading";
 import { GameRun } from "./games/GameRun";
 import { back, go, titleOf, useRoute, type Route } from "./router";
 import { AccountProvider, useAccount } from "./account/AccountContext";
-import { PerkNews } from "./account/PerkNews";
 import { ScreenGuard } from "./components/ScreenGuard";
 import { SiteGate } from "./components/SiteGate";
 import { api } from "./lib/api";
@@ -57,6 +56,11 @@ const SplitApp = lazy(() => import("./split/SplitApp").then((m) => ({ default: m
 const ToolPage = lazy(() => loadTools().then((m) => ({ default: m.ToolPage })));
 // 心里有数 · MoneyLens's page here (/tools/finance): the way in to money.changle.ca. Loads when it opens
 const Finance = lazy(() => import("./tools/Finance").then((m) => ({ default: m.Finance })));
+// Keep the front door light: the two seasonal pages load on their own routes.
+const Nye = lazy(() => import("./season/Nye"));
+const NyeTv = lazy(() => import("./season/NyeTv"));
+// Only signed-in accounts receive wish rewards. Guests don't need that sheet on the first download.
+const PerkNews = lazy(() => import("./account/PerkNews").then((m) => ({ default: m.PerkNews })));
 
 /** A one-phone game that ran a minute or more goes into the signed-in player's history. */
 function useSoloHistory(route: Route) {
@@ -92,12 +96,20 @@ function useSoloHistory(route: Route) {
 
 function Shell() {
   const route = useRoute();
-  const { sound, music, players, lang } = useStore();
+  const { sound, music, players, lang, setLang } = useStore();
+  // First visit in WeChat: check before StoreProvider saves the phone's default language.
+  useEffect(() => {
+    if (route.kind !== "nye" || !/MicroMessenger/i.test(navigator.userAgent)) return;
+    try {
+      if (localStorage.getItem("lazysusan.settings.v1")) return;
+    } catch { /* no saved preference */ }
+    setLang("zh");
+  }, []);
   // a game opened by a link with fewer players than it needs on this phone: its card on the home
   // page first, to add people (or play online), instead of a game that can't work (a link of the
   // game's own, a 猜歌名 challenge, opens the game: one person can take it on)
   const short = route.kind === "game" && !route.c && players.length < (GAME_BY_ID[route.id].solo?.min ?? GAME_BY_ID[route.id].minPlayers);
-  const { signInOpen, openSignIn } = useAccount();
+  const { me, signInOpen, openSignIn } = useAccount();
   // 再来一局 in a game's tally: the same game again from nothing (a new key mounts it afresh)
   const [restarts, setRestarts] = useState(0);
   const gel = route.kind === "game" ? GAME_BY_ID[route.id].gel : "";
@@ -186,6 +198,7 @@ function Shell() {
   else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
   else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
+  else if (route.kind === "nye") screen = route.tv ? <NyeTv /> : <Nye />;
   else if (route.kind === "game") {
     switch (route.id) {
       case "rogue":
@@ -260,9 +273,9 @@ function Shell() {
         ? `room-${route.code}`
         : route.kind === "game"
           ? `${route.id}.${restarts}`
-          : route.kind === "me" || route.kind === "admin" || route.kind === "member" || route.kind === "figure" || route.kind === "emailCancel" || route.kind === "deleteCancel" || route.kind === "tv" || route.kind === "dev" || route.kind === "djtest" || route.kind === "finance"
-            ? route.kind
-            : `${route.kind}-${route.id}`;
+          : "id" in route || route.kind === "split"
+            ? `${route.kind}-${route.id}`
+            : route.kind;
   if (route.kind === "tv")
     return (
       <SiteGate signIn={null}>
@@ -271,11 +284,11 @@ function Shell() {
         </Suspense>
       </SiteGate>
     );
-  if (route.kind === "djtest")
+  if (route.kind === "djtest" || (route.kind === "nye" && route.tv))
     return (
       <SiteGate signIn={null}>
         <Suspense fallback={null}>
-          <DjTestPage />
+          {route.kind === "nye" ? <><CopyEditing />{screen}</> : <DjTestPage />}
         </Suspense>
       </SiteGate>
     );
@@ -308,7 +321,7 @@ function Shell() {
       }
     >
       <div className="room-light" aria-hidden="true" />
-      <PerkNews />
+      {me && <Suspense fallback={null}><PerkNews /></Suspense>}
       <CopyEditing />
       <main className="app" style={route.kind === "game" ? ({ ["--gel" as string]: GAME_BY_ID[route.id].gel } as React.CSSProperties) : undefined}>
         <Scene sceneKey={key}>
