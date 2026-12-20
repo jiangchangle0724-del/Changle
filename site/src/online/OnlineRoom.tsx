@@ -47,7 +47,7 @@ export function OnlineRoom({ code, onExit }: { code: string; onExit: () => void 
       <Stage
         create={session.create}
         name={session.name}
-        onSeat={() => { if (via.current) track("join", via.current, "net"); via.current = null; }}
+        onSeat={() => { if (via.current && !session.create) track("join", via.current, "net"); via.current = null; }}
         onExit={onExit}
         onRejoin={() => setSession((s) => (s ? { ...s, create: false, n: s.n + 1 } : s))}
         onForget={() => setSession(null)}
