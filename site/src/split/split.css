@@ -759,7 +759,7 @@
   font-variant-numeric: tabular-nums;
 }
 /* On a short phone keep the first expense above the sticky dock. A long total can take its own line. */
-@media (max-height: 640px) {
+@media (max-height: 680px) {
   .split-standing {
     display: flex;
     flex-wrap: wrap;
@@ -779,6 +779,29 @@
   }
   .split-panel > .split-day:first-of-type .split-day-head {
     margin-top: var(--space-1);
+  }
+}
+@media (max-height: 600px) {
+  .split-page:has(> .split-panel) > .split-bar {
+    min-height: var(--tap);
+    margin-bottom: 0;
+  }
+  .split-page:has(> #split-list) > .split-dock {
+    padding-top: var(--space-2);
+    padding-bottom: calc(var(--safe-bottom) + var(--space-2));
+  }
+  /* Leave room for the settle prompt or sync line without hiding the amount or a control. */
+  .split-standing:has(+ .split-settle-nudge),
+  .split-page:has(> .split-sync) .split-standing {
+    padding-block: var(--space-2);
+  }
+  .split-standing:has(+ .split-settle-nudge) .split-figure:not(.is-long, .is-longer, .is-wide) {
+    line-height: var(--leading-tight);
+    font-size: var(--text-2xl);
+  }
+  .split-standing:has(+ .split-settle-nudge) .split-standing-words {
+    margin: 0;
+    font-size: var(--text-lg);
   }
 }
 
@@ -1114,6 +1137,31 @@
 .split-next-add svg {
   width: var(--text-lg);
   height: var(--text-lg);
+}
+/* On a short phone the latest transaction, including its status, belongs above the dock. */
+@media (max-height: 680px) {
+  .split-crew,
+  .split-next {
+    margin-bottom: var(--space-2);
+  }
+  .split-next {
+    padding-block: var(--space-1);
+  }
+  .split-next-text strong {
+    font-size: var(--text-sm);
+  }
+  .split-next-text small {
+    font-size: var(--text-xs);
+    line-height: var(--leading);
+  }
+  .split-next + .split-search {
+    margin-top: 0;
+  }
+}
+@media (max-height: 680px) and (max-width: 359px) {
+  .split-next .split-face {
+    display: none;
+  }
 }
 /* the faces overlap, each ringed in the page's own colour so the one behind reads as behind */
 .split-crew-pile > .split-face {
@@ -1918,6 +1966,17 @@ html[data-split-turn="down"]::view-transition-new(root) {
 }
 .split-search:focus-within {
   border-color: var(--gel);
+}
+/* The shared search keeps its input and the summary's state, including on a view link. */
+.split-panel:has(> .split-search.is-searching) > :is(.split-standing, .split-settle-nudge, .split-crew, .split-checklist, .split-next) {
+  display: none;
+}
+.split-panel > .split-search.is-searching {
+  margin-block: var(--space-2) 0;
+}
+.split-search.is-searching + .split-found,
+.split-panel > .split-found + .split-day:first-of-type .split-day-head {
+  margin-top: var(--space-2);
 }
 .split-search > svg {
   flex: none;
@@ -3937,11 +3996,18 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
 }
 
 /* ---------- 结清关系图 (SettleView.tsx, SettleGraph; graph.ts): who pays whom, as a picture ---------- */
+.split-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.split-plan.is-list-first .split-graph {
+  order: 1;
+}
 .split-graph {
   display: block;
   width: 100%;
   height: auto;
-  margin: 0 0 var(--space-4);
   overflow: visible;
 }
 .split-graph-edge {
@@ -3986,6 +4052,9 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   fill: var(--color-text-2);
   color: var(--color-text-2);
   font: 600 var(--text-xs) / 1 var(--font-text);
+}
+.split-plan.is-narrow .split-graph-name {
+  font-size: var(--text-sm);
 }
 .split-graph-label rect {
   fill: var(--color-raised);

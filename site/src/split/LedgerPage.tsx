@@ -144,6 +144,7 @@ export function LedgerPage({ id }: { id: string }) {
   // screen, and back on a view from the other, the page is where it was, not wherever a shorter page
   // left it. (An expense just recorded then comes into sight from there: ExpenseList's landing.)
   const covered = !!entry || reviewing || !!receipts;
+  const choosing = !!ledger && asking && !mine(ledger, me);
   const left = useRef<Record<View, number>>({ list: 0, settle: 0 });
   // (the browser's own putting back of the page, as the entry 记一笔 made in the history comes off,
   // would undo an expense just recorded coming into sight: while a ledger is open, it says itself)
@@ -156,21 +157,24 @@ export function LedgerPage({ id }: { id: string }) {
   }, []);
   // (both before paint: the scroll a shorter page makes as it comes is never taken for where it was left)
   useLayoutEffect(() => {
-    if (covered) return;
+    if (covered || choosing) return;
     const keep = () => {
       left.current[view] = window.scrollY;
     };
     window.addEventListener("scroll", keep, { passive: true });
     return () => window.removeEventListener("scroll", keep);
-  }, [covered, view]);
+  }, [covered, choosing, view]);
   useLayoutEffect(() => {
-    if (covered) {
+    if (choosing) {
+      // The invitation's name list has its own scroll. Picking a name or skipping starts at the title.
+      left.current.list = 0;
+    } else if (covered) {
       setLanded(null); // don't replay a glow interrupted by opening another expense
     } else {
       window.scrollTo(0, left.current[view]);
       rollFrom.current = null; // consumed on mount, never reuse it after opening a different sheet
     }
-  }, [covered, view]);
+  }, [covered, choosing, view]);
   const receiptPicker = useRef<HTMLInputElement>(null);
   // friends picked when the ledger started are invited once the server has it (and someone is signed in to invite them)
   const made = !!held?.made;
@@ -213,7 +217,7 @@ export function LedgerPage({ id }: { id: string }) {
   }
 
   // a phone that came in by an invitation doesn't know yet which of these people its owner is: asked first
-  if (asking && !mine(ledger, me))
+  if (choosing)
     return (
       <div className="split-page">
         <Bar lang={lang} onBack={toList} title={ledger.name} />
@@ -724,10 +728,24 @@ export function NextPayer({ ledger, me, lang, onAdd }: { ledger: Ledger; me: str
  * own clear button empties it; the keyboard's search key puts the keyboard away.
  */
 export function ExpenseSearch({ value, onChange, lang }: { value: string; onChange: (v: string) => void; lang: Lang }) {
+  const field = useRef<HTMLInputElement>(null);
+  const top = useRef<number | null>(null);
+  const searching = !!value.trim();
+  const change = (text: string) => {
+    if (!!text.trim() !== searching) top.current = field.current?.getBoundingClientRect().top ?? null;
+    onChange(text);
+  };
+  // Let the field rise as the summary folds away. When it returns, keep the cursor under the finger.
+  useLayoutEffect(() => {
+    if (!field.current || top.current === null) return;
+    window.scrollBy(0, field.current.getBoundingClientRect().top - Math.max(0, top.current));
+    top.current = null;
+  }, [searching]);
   return (
-    <label className="split-search">
+    <label className={searching ? "split-search is-searching" : "split-search"}>
       <Search aria-hidden="true" />
       <input
+        ref={field}
         type="text"
         inputMode="search"
         enterKeyHint="search"
@@ -736,11 +754,20 @@ export function ExpenseSearch({ value, onChange, lang }: { value: string; onChan
         value={value}
         placeholder={say(lang, "searchHint")}
         aria-label={say(lang, "search")}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       />
       {value && (
-        <button type="button" className="split-search-clear" aria-label={say(lang, "searchClear")} onClick={() => onChange("")}>
+        <button
+          type="button"
+          className="split-search-clear"
+          aria-label={say(lang, "searchClear")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            field.current?.focus({ preventScroll: true });
+            change("");
+          }}
+        >
           <X aria-hidden="true" />
         </button>
       )}
