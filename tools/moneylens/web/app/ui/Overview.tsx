@@ -151,11 +151,12 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
             <h2 class="sub">{t("overviewRecurring")}</h2>
             <Info topic={"recurring-" + c.currency} title={t("overviewRecurring")}>{t("overviewPattern")}</Info>
           </div>
-          {/* (a charge on two lines: its name and what it takes; under them how often and when next, and what a year of it comes to) */}
+          {/* (a charge on two lines: its name and what it takes; under them how often and when next, and what a year of it comes to;
+              a next day already behind the day the month is seen from is due and not seen, often a statement not yet imported) */}
           {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => {
             const words = <>
               <span class="recurring-line"><span class="list-main"><MerchantName name={r.merchant} own={own} /></span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
-              <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t("overviewNext", { day: dayText(r.next, today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
+              <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t(r.next < (view.asOf ?? today) ? "overviewDueUnseen" : "overviewNext", { day: dayText(r.next, today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
             </>;
             return <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
               {spent ? <button type="button" class="share-pick income-pick recurring-pick" aria-describedby={"recurring-open-" + c.currency} onClick={() => (pin(), spent({ merchant: r.merchant, currency: c.currency }))}>
