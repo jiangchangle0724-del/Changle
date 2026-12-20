@@ -8143,3 +8143,56 @@ html[data-step="back"]::view-transition-new(apply-step) {
   display: inline-flex;
   animation: fade var(--dur-enter) var(--ease-out);
 }
+
+/* Place a shop's two ways to sell, or a review's two routine actions, side by side. */
+.merchant-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.merchant-pair .btn {
+  min-height: var(--tap-crowded);
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.merchant-pair .problem {
+  grid-column: 1 / -1;
+}
+.shop-tools summary {
+  min-height: var(--tap);
+  padding-block: var(--space-3);
+  font-weight: 700;
+  cursor: pointer;
+}
+.shop-tools[open] > .stack {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .setup-icon[data-new] {
+    animation: pop-in var(--dur-emphasis) var(--ease-pop);
+  }
+}
+.permit-more {
+  align-self: flex-start;
+  gap: var(--space-1);
+}
+.permit-more[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.permit-extra {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+article .merchant-pair .btn:last-child {
+  grid-column: 1 / -1;
+  margin-top: var(--space-2);
+  color: var(--danger-ink);
+}
+article[data-decided] {
+  animation: fade-out var(--dur-exit) var(--ease-out);
+}
+.weigh-preview strong {
+  display: block;
+  overflow-wrap: anywhere;
+  animation: fade var(--dur-enter) var(--ease-out);
+}

@@ -23,23 +23,24 @@ function Fact({ label, text }: { label: string; text: string }) {
 type ReviewCopy = Application & { revision?: string };
 
 /** `loading`: the page may still be showing what it kept from before; decide only on what the server says now. */
-function One({ application, loading, onChange, onStale }: { application: ReviewCopy; loading: boolean; onChange: () => void; onStale: () => void }) {
+function One({ application, loading, onChange, onStale }: { application: ReviewCopy; loading: boolean; onChange: (decided?: boolean) => void; onStale: () => void }) {
   const { shop } = application;
   const [step, setStep] = useState<"accept" | "return" | "decline" | null>(null);
   const [reply, setReply] = useState("");
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function answer() {
-    if (!step) return;
+    if (!step || busy || loading || done) return;
     if (step === "return" && !reply.trim()) return setProblem(t("reviewErrReply"));
     setBusy(true);
     setProblem(null);
     try {
       const decision = step === "accept" ? { do: step, revision: application.revision } : { do: step, reply };
       await answerApplication(shop.slug, decision);
-      setStep(null);
-      onChange();
+      setDone(true);
+      onChange(true);
     } catch (e) {
       const code = e instanceof ApiFail ? e.code : "failed";
       if (code === "busy" || code === "notfound") {
@@ -58,7 +59,7 @@ function One({ application, loading, onChange, onStale }: { application: ReviewC
     setProblem(null);
   };
   return (
-    <article class="stack">
+    <article id={`review-${shop.slug}`} class="stack" data-decided={done ? "" : undefined}>
       <div class="row-between">
         <h3 class="review-name">{shop.name}</h3>
         {application.state === "returned" && <span class="chip">{t("reviewSentBack")}</span>}
@@ -76,7 +77,7 @@ function One({ application, loading, onChange, onStale }: { application: ReviewC
       {application.state === "returned" && <Fact label={t("reviewReturn")} text={application.reply} />}
 
       {step === null ? (
-        <div class="row">
+        <div class="merchant-pair">
           <button type="button" class="btn btn-primary btn-sm" disabled={loading} onClick={() => choose("accept")}>
             {t("reviewAccept")}
           </button>
@@ -118,10 +119,10 @@ function One({ application, loading, onChange, onStale }: { application: ReviewC
             </p>
           )}
           <div class="row">
-            <button type="submit" class={`btn btn-sm ${step === "decline" ? "btn-danger" : "btn-primary"}`} disabled={busy}>
+            <button type="submit" class={`btn btn-sm ${step === "decline" ? "btn-danger" : "btn-primary"}`} disabled={busy || loading || done}>
               {t(step === "accept" ? "reviewAcceptYes" : step === "return" ? "reviewReturn" : "reviewDeclineYes")}
             </button>
-            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={() => choose(null)}>
+            <button type="button" class="btn btn-quiet btn-sm" disabled={busy || loading || done} onClick={() => choose(null)}>
               {t("reviewNo")}
             </button>
           </div>
@@ -132,7 +133,7 @@ function One({ application, loading, onChange, onStale }: { application: ReviewC
 }
 
 /** The applications waiting for the owner, then those sent back and not yet sent again. */
-export function Review({ applications, loading = false, onChange }: { applications: ReviewCopy[]; loading?: boolean; onChange: () => void }) {
+export function Review({ applications, loading = false, onChange }: { applications: ReviewCopy[]; loading?: boolean; onChange: (decided?: boolean) => void }) {
   const [changed, setChanged] = useState(false);
   return (
     <section class="panel" aria-labelledby="review-title">
