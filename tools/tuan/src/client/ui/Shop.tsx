@@ -630,7 +630,9 @@ function IntroRow({ parts, shop, look, onOpen, onPhoto }: { parts: Told[]; shop:
   const said = parts.map((part) => (part === "gallery" ? t("shopIntroPhotos", { n: look.gallery.length }) : t(part === "about" ? "shopAbout" : part === "hours" ? "shopHours" : "shopReach")));
   return (
     <div class="shop-intro">
-      <button type="button" class="shop-intro-open" aria-label={t("shopIntroLabel", { parts: said.join(t("homeAnd")) })} onClick={onOpen}>
+      {/* (its name is what it shows, with what's in it said first to a screen reader: a name that hid the words shown would fail them) */}
+      <button type="button" class="shop-intro-open" onClick={onOpen}>
+        <span class="hidden-words">{t("shopIntroLabel", { parts: said.join(t("homeAnd")) })}</span>
         {hours ? <IconClock size={18} /> : null}
         <span class="shop-intro-text">
           <strong class="shop-intro-line">{hours || t("shopIntro")}</strong>
