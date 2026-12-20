@@ -10,6 +10,8 @@ import { amountText, todayHere, useLang } from "./common";
 import { monthText } from "./charts";
 import { MARK } from "./glyphs";
 import { answerLines, type LedgerPick } from "./ledger-shared";
+import { MerchantName } from "./MerchantName";
+import { ownNames, shownName } from "../../../src/app/names";
 import { attachSheet } from "./sheet";
 import { countUsage } from "./usage";
 
@@ -30,13 +32,13 @@ function ideas(store: Store, today: string) {
 
 const period = (s: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s) ? monthText(s) : s;
 
-function caption(answer: Answer, f: AskFigure): string {
+function caption(answer: Answer, f: AskFigure, own: ReadonlySet<string>): string {
   switch (answer.intent) {
     case "count": return t(f.count === 1 ? "askOne" : "askCount");
     case "forecast": return t("askEstimate");
     case "yearly": return t("askYear");
     case "extreme": return t(f.least ? "askSmallest" : "askLargest", {
-      label: f.extreme === "month" ? period(f.label!) : f.label!,
+      label: f.extreme === "month" ? period(f.label!) : f.extreme === "merchant" ? shownName(f.label!, getLang(), own) : f.label!,
     });
     case "compare": {
       const change = f.value - f.baseline!;
@@ -50,14 +52,14 @@ function caption(answer: Answer, f: AskFigure): string {
 }
 
 // Give refunds their own side of zero. Amounts and names stay readable without the bars.
-function Breakdown({ figure }: { figure: AskFigure }) {
+function Breakdown({ figure, own }: { figure: AskFigure; own: ReadonlySet<string> }) {
   const { bars, chart, currency } = figure;
   if (!bars.length) return null;
   const low = Math.min(0, ...bars.map(b => b.value));
   const range = Math.max(0, ...bars.map(b => b.value)) - low || 1;
   return <ul class="ask-bars">{bars.map(({ label, value }, i) =>
     <li key={i}>
-      <span>{chart === "merchants" ? label : period(label)}</span>
+      <span>{chart === "merchants" ? <MerchantName name={label} own={own} /> : period(label)}</span>
       <strong>{amountText(value, currency)}</strong>
       <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <rect width={100} height={6} class="spend-track" />
@@ -81,6 +83,7 @@ export function Ask({ vault, store, back, spent }: {
   useLang();
   const today = todayHere(), lang = getLang();
   const suggestions = useMemo(() => ideas(store, today), [store, store.changes, today, lang]);
+  const own = useMemo(() => ownNames(store), [store, store.changes]);
   const [recent, setRecent] = useState(() => recents.get(vault) ?? []);
   const [text, setText] = useState("");
   const [result, setResult] = useState<AskResult | null>(null);
@@ -189,9 +192,9 @@ export function Ask({ vault, store, back, spent }: {
           {result.results.map(f => <section key={f.currency} class="panel">
             <p class="ask-sentence">
               <strong>{result.intent === "count" ? f.count : amountText(f.value, f.currency)}{(result.intent !== "count" || result.results.length > 1) && <small> {f.currency}</small>}</strong>
-              {caption(result, f)}
+              {caption(result, f, own)}
             </p>
-            <Breakdown figure={f} />
+            <Breakdown figure={f} own={own} />
             {f.ids.length > 0 && <button type="button" class="btn btn-block btn-primary" onClick={() => see(f)}>{t("askLines")}</button>}
           </section>)}
         </div>}

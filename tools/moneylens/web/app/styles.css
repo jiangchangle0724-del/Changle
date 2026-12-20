@@ -687,6 +687,11 @@ ul {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* the English a Chinese merchant name was translated from: the second language, quieter (MerchantName.tsx) */
+.name-english {
+  color: var(--color-text-2);
+  font-weight: 500;
+}
 .list-sub {
   color: var(--color-text-2);
   font-size: var(--text-sm);

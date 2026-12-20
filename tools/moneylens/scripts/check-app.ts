@@ -921,7 +921,7 @@ try {
   await screen(page, "ledger");
   const lines = page.locator("button.line-head");
   // C73: a closed line is its name, its category and its amount; the bank's own words wait for the open line.
-  assert.match(await lines.first().innerText(), /^月费\n手续费和利息/);
+  assert.match(await lines.first().innerText(), /^月费 Monthly Fee\n手续费和利息/);
   assert.doesNotMatch(await lines.first().innerText(), /MONTHLY FEE/);
   // C71: the last line of the statement agrees with its closing balance, and October 25's two
   // coffees keep their date and total in sight while the first one scrolls under the heading.
@@ -2294,7 +2294,7 @@ try {
   assert.equal(await only.locator(".ledger-only-amount").innerText(), "$42.00");
   await screen(page, "recurring-lines-en");
   await railLanguage(page, "中文");
-  await only.getByRole("heading", { name: "网飞", exact: true }).waitFor();
+  await only.getByRole("heading", { name: "网飞 Netflix", exact: true }).waitFor();
   await only.getByText(/5 笔/).waitFor();
   await screen(page, "recurring-lines-zh");
   await page.locator(".line-head").first().click();

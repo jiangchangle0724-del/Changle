@@ -5,7 +5,7 @@ import { DICTIONARY } from "../src/app/dictionary";
 import { ZH_NAMES } from "../src/app/dictionary-zh";
 import { BOOK, groupOf } from "../src/app/ledger";
 import { offerName, saveName } from "../src/app/merchants";
-import { ownNames, shownName } from "../src/app/names";
+import { nameParts, ownNames, shownName } from "../src/app/names";
 import { listed } from "../src/app/transactions";
 import type { Txn } from "../src/core/model";
 import { MemoryCache } from "../src/vault/memory";
@@ -26,8 +26,12 @@ test("every Chinese name is for a merchant the dictionary has, short, and in Chi
   for (const en of ["Tim Hortons", "Save-On-Foods", "Adobe", "eBay"]) assert.equal(ZH_NAMES[en], undefined, en);
 });
 
-test("a dictionary name in the page's language; the person's own names as written", () => {
-  assert.equal(shownName("T&T Supermarket", "zh"), "大统华");
+test("a dictionary name in the page's language, a Chinese one keeping its English; the person's own names as written", () => {
+  assert.equal(shownName("T&T Supermarket", "zh"), "大统华 T&T Supermarket");
+  assert.equal(shownName("Telus", "zh"), "研科 Telus");
+  assert.deepEqual(nameParts("Telus", "zh"), { name: "研科", english: "Telus" });
+  assert.deepEqual(nameParts("Telus", "en"), { name: "Telus" });
+  assert.deepEqual(nameParts("Tim Hortons", "zh"), { name: "Tim Hortons" });
   assert.equal(shownName("T&T Supermarket", "en"), "T&T Supermarket");
   assert.equal(shownName("Tim Hortons", "zh"), "Tim Hortons");
   assert.equal(shownName("CAFE MAPLE", "zh"), "CAFE MAPLE");

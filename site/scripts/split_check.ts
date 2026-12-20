@@ -95,7 +95,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "place", "kept", "tick", "hub", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -4889,6 +4889,137 @@ async function graphing() {
   await a.close();
 }
 
+// ---------- hub: 都转给一个人 ----------
+/**
+ * 都转给一个人 (Steve, 2026-12-20): under 结清's heading, 最少几笔 or 都转给一个人; the second asks who
+ * collects (everyone, you first, each with where they stand, rows of 48px or more); then every
+ * transfer is theirs, the picture puts them in the middle, the line says who everyone pays, with 换人;
+ * the record says it; a reload keeps it; 换人; back to the fewest; axe; in English at 320 it fits.
+ */
+async function hubbing() {
+  if (!local) {
+    console.log("hub: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const pa = await open(a, true);
+  await start(pa, "都转给", ["阿甲", "阿乙", "阿丙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "90");
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await pa.getByRole("dialog").locator("textarea").fill("午饭 60 阿甲付的 大家平分");
+  await pa.getByRole("dialog").locator("textarea").press("Enter");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const way = pa.getByRole("radiogroup", { name: t("settleWay") });
+  await way.waitFor();
+  const rows = async () => (await pa.locator(".split-rows").first().locator(".split-row").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  const fewest = await rows();
+  ok((await way.getByRole("radio", { name: t("wayFewest") }).getAttribute("aria-checked")) === "true" && fewest.length === 3 && (await pa.locator(".split-hub-line").count()) === 0, `结清: 最少几笔 to begin with, ${fewest.length} transfers (${fewest.join(" | ")})`);
+  // 都转给一个人: who collects?
+  await way.getByRole("radio", { name: t("wayHub") }).click();
+  const sheet = pa.getByRole("dialog");
+  await sheet.getByRole("heading", { name: t("hubPick") }).waitFor();
+  const people = await sheet.locator(".split-hub-person").evaluateAll((list) => list.map((r) => ({ name: r.querySelector(".split-hub-name")?.textContent, stands: r.querySelector(".split-hub-stands")?.textContent, tall: Math.round(r.getBoundingClientRect().height) })));
+  ok(people.length === 4 && people[0].name === "你" && people.every((p) => p.tall >= 48 && !!p.stands), `谁来收钱？ everyone, you first, each with where they stand, 48px or more (${people.map((p) => `${p.name} ${p.stands} ${p.tall}px`).join(", ")})`);
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "hub-pick-zh-390x664.png") });
+  await sheet.locator(".split-hub-person", { hasText: "阿甲" }).click();
+  await closed(pa);
+  await pa.locator(".split-hub-line").waitFor();
+  const through = await rows();
+  ok(through.length === 3 && through.every((x) => x.includes("阿甲")) && (await way.getByRole("radio", { name: t("wayHub") }).getAttribute("aria-checked")) === "true", `都转给阿甲: every transfer is 阿甲's (${through.join(" | ")})`);
+  const line = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
+  ok(line.includes(say("zh", "hubOn", { who: "阿甲" })) && line.includes(t("hubChange")), `the line says who everyone pays, and 换人 (${line})`);
+  const graph = pa.locator("svg.split-graph");
+  await graph.waitFor();
+  await pa.waitForTimeout(400);
+  const drawn = await graph.evaluate((svg) => {
+    // (no named arrows in here: tsx names them with a helper the page doesn't have)
+    const w = svg.viewBox.baseVal.width;
+    const names = [...svg.querySelectorAll(".split-graph-node")].map((g) => ({ name: g.querySelector(".split-graph-name")?.textContent, x: Number(g.querySelector(".split-graph-dot")?.getAttribute("cx")) / w }));
+    const labels = [...svg.querySelectorAll(".split-graph-label rect")].map((r) => r.getBoundingClientRect());
+    let clash = 0;
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) if (labels[i].left < labels[j].right && labels[j].left < labels[i].right && labels[i].top < labels[j].bottom && labels[j].top < labels[i].bottom) clash++;
+    return { names: names.map((n) => n.name), middle: names.filter((n) => n.name === "阿甲").map((n) => n.x), edges: svg.querySelectorAll(".split-graph-edge").length, clash, inside: [...svg.querySelectorAll("*")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && e.getBoundingClientRect().left >= -0.5) };
+  });
+  ok(drawn.middle.length === 1 && Math.abs(drawn.middle[0] - 0.5) < 0.01 && drawn.edges === 3 && drawn.names.length === 4 && drawn.clash === 0 && drawn.inside, `the picture: 阿甲 once, in the middle (${drawn.middle.map((x) => x.toFixed(2)).join()}), everyone else at the sides (${drawn.names.join(", ")}), 3 curves, no amount on another, all inside`);
+  await pa.screenshot({ path: join(out, "hub-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `结清 through one person: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // the record says it
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: new RegExp(t("history")) }).click();
+  await pa.getByRole("dialog").locator(".split-history-line").first().waitFor({ timeout: 15_000 });
+  const record = (await pa.getByRole("dialog").locator(".split-history-line").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
+  ok(record.some((x) => x.includes(say("zh", "historyHub", { who: "阿甲" }))), `改动记录: ${say("zh", "historyHub", { who: "阿甲" })} (${record[0]})`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // on a view link: who everyone pays, nothing to change
+  await button(pa, "viewLink").click();
+  const copy = pa.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true });
+  await copy.waitFor({ timeout: 15_000 });
+  await copy.click();
+  const link = (await pa.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const b = await phone(390, 664, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(link);
+  await pb.locator(".split-viewing").waitFor({ timeout: 15_000 });
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator(".split-hub-line").waitFor();
+  const seen = await pb.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts();
+  const viewLine = (await pb.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
+  const choices = (await pb.getByRole("radiogroup").count()) + (await pb.locator(".split-hub-change").count());
+  ok(viewLine.includes(say("zh", "hubOn", { who: "阿甲" })) && !choices && seen.length === 3 && seen.every((x) => x.includes("阿甲")), `on a view link: everyone pays 阿甲, the same three transfers, and nothing there to change it (${viewLine}; ${seen.length} rows; ${choices} to change)`);
+  await pb.screenshot({ path: join(out, "hub-view-zh-390x664.png") });
+  await b.close();
+  // 换人: you collect
+  await pa.locator(".split-hub-change").click();
+  await sheet.getByRole("heading", { name: t("hubPick") }).waitFor();
+  ok((await sheet.locator(".split-hub-person.is-on").innerText()).includes("阿甲"), "换人: 阿甲 is the one ticked");
+  await sheet.locator(".split-hub-person").first().click();
+  await closed(pa);
+  await pa.waitForFunction(`document.querySelector(".split-hub-line")?.textContent.includes("都转给你")`);
+  const mine = await rows();
+  ok(mine.length === 3 && mine.every((x) => x.includes("你")), `都转给你: every transfer is yours (${mine.join(" | ")})`);
+  // a reload keeps it
+  await pa.reload();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await way.waitFor();
+  ok((await way.getByRole("radio", { name: t("wayHub") }).getAttribute("aria-checked")) === "true" && (await pa.locator(".split-hub-line").innerText()).includes("都转给你"), "a reload: still 都转给你");
+  // back to the fewest
+  await way.getByRole("radio", { name: t("wayFewest") }).click();
+  await pa.locator(".split-hub-line").waitFor({ state: "detached" });
+  const again = await rows();
+  ok(JSON.stringify(again) === JSON.stringify(fewest), `最少几笔 again: the same ${again.length} transfers as before`);
+  // in English, on the narrowest phone, through 阿乙
+  await way.getByRole("radio", { name: t("wayHub") }).click();
+  await sheet.locator(".split-hub-person", { hasText: "阿乙" }).click();
+  await closed(pa);
+  await pa.locator(".split-hub-line").waitFor();
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await pa.locator(".split-hub-line").waitFor();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "hub-en-320x568.png") });
+  const fits = await pa.evaluate(() => [...document.querySelectorAll(".split-hub, .split-hub *, svg.split-graph *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && e.getBoundingClientRect().left >= -0.5 && (e as HTMLElement).scrollWidth <= (e as HTMLElement).clientWidth + 1));
+  const en = (await pa.locator(".split-hub-line").innerText()).replace(/\s+/g, " ");
+  ok(fits && en.includes(say("en", "hubOn", { who: "阿乙" })), `in English on a 320 phone it fits (${en})`);
+  await a.close();
+}
+
 // ---------- next: 谁该付下一笔 ----------
 /**
  * 谁该付下一笔 (2026-12-02): over the list, whoever owes the most, as their face and a line; a tap
@@ -6574,7 +6705,14 @@ async function firstScreen() {
   const rings = page.locator("button.split-due-ring");
   await rings.nth(3).waitFor();
   await page.waitForTimeout(1200);
-  ok(await aboveDock(page.locator(".split-due").first()), "320×568: the first transfer fits above the dock without scrolling");
+  // (the picture first, the list under it, even where the list then starts under the dock: Steve, 2026-12-20)
+  const first = page.locator(".split-due").first();
+  const above = await page.evaluate(() => {
+    const graph = document.querySelector("svg.split-graph");
+    return !!graph && graph.getBoundingClientRect().bottom <= document.querySelector(".split-due")!.getBoundingClientRect().top;
+  });
+  await first.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  ok(above && (await aboveDock(first)), "320×568: the picture first, the list under it; the first transfer, scrolled to, is clear of the dock");
   const unpaid = () => rings.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   const before = await unpaid();
   const paid = page.locator(".split-due-ring.is-paid");
@@ -6720,6 +6858,7 @@ if (what === "all" || what === "enter") await entering();
 if (what === "all" || what === "place") await placing();
 if (what === "all" || what === "kept") await keeping();
 if (what === "all" || what === "tick") await ticking();
+if (what === "all" || what === "hub") await hubbing();
 if (what === "speed") await speeding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();

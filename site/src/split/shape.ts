@@ -88,6 +88,8 @@ export function asLedger(x: unknown): Ledger | null {
   if (!members.length) return null;
   const ledger: Ledger = { id: x.id, name: x.name, currency: x.currency, members, entries: x.entries.filter(isEntry).map(knownKind) };
   if (isCount(x.locked)) ledger.locked = x.locked;
+  // (都转给一个人: only someone on its roster)
+  if (isText(x.hub) && members.some((m) => m.id === x.hub)) ledger.hub = x.hub;
   return ledger;
 }
 

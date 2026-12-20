@@ -187,6 +187,8 @@ export function holds(l: Ledger, c: Change): boolean {
       const line = e?.kind === "expense" && e.gone === undefined ? e.items?.find((it) => it.id === c.item) : undefined;
       return !!line && (line.by?.[c.member] ?? 0) === c.portion;
     }
+    case "hub":
+      return (l.hub ?? null) === c.member;
   }
 }
 

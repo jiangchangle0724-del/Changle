@@ -312,7 +312,19 @@ export function inAnyEntry(l: Ledger, id: string): boolean {
 /** Someone taken off the roster: only someone no entry names, and never the last two. */
 export function removeMember(l: Ledger, id: string): Ledger {
   if (l.members.length <= 2 || inAnyEntry(l, id)) return l;
-  return { ...l, members: l.members.filter((m) => m.id !== id) };
+  // (the one everyone paid gone, it's the fewest transfers again)
+  const { hub, ...rest } = l;
+  return { ...(hub === id ? rest : l), members: l.members.filter((m) => m.id !== id) };
+}
+
+/** 都转给一个人: everyone settles up through this member, or (null) the fewest transfers again. Someone not on the roster changes nothing. */
+export function settleThroughMember(l: Ledger, id: string | null): Ledger {
+  if (id === null) {
+    if (l.hub === undefined) return l;
+    const { hub: _was, ...rest } = l;
+    return rest;
+  }
+  return l.members.some((m) => m.id === id) && l.hub !== id ? { ...l, hub: id } : l;
 }
 
 /** The ledger under a new name. An empty name changes nothing. */

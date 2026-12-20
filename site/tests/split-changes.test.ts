@@ -257,6 +257,8 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
     ["taking off one of the last two", { do: "remove", member: "p1" }, startLedger("L", "x", "CAD", people.slice(0, 2))],
     ["a ledger with no name", { do: "title", name: "   " }],
     ["the ledger's own name", { do: "title", name: "x" }],
+    ["settling up with someone who isn't there", { do: "hub", member: "zz" }],
+    ["back to the fewest when it already is", { do: "hub", member: null }],
   ];
   const wrong = no.filter(([, c, l = base]) => applyChange(l, c) !== null || accept(l, new Map(), sent(c)).ledger !== l || accept(l, new Map(), sent(c)).took !== "nothing");
   ok(!wrong.length, `${no.length} changes that change nothing leave the very same ledger${wrong.length ? `: not ${wrong.map(([name]) => name).join("; ")}` : ""}`);
@@ -797,6 +799,24 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   eq([balances(read), balances(served.ledger)], [{ s: 6210, w: -4830, m: -1380 }, { s: 6210, w: -4830, m: -1380 }], "the server keeps the lines and the claims, and a phone reads them back the same");
   const damaged = asLedger({ ...read, entries: [{ ...read.entries[0], items: [{ id: "a", name: 7 }] }] })!;
   eq(["items" in damaged.entries[0], parts(damaged)], [false, { s: 2300, w: 2300, m: 2300 }], "lines damaged in storage: left out, and the expense is shared as its split says");
+}
+
+// ---------- 都转给一个人 (2026-12-20) ----------
+{
+  const l = startLedger("L", "x", "CAD", [
+    { id: "a", name: "A" },
+    { id: "b", name: "B" },
+    { id: "c", name: "C" },
+  ]);
+  const through = applyChange(l, { do: "hub", member: "b" })!;
+  eq([through.hub, holds(through, { do: "hub", member: "b" }), applyChange(through, { do: "hub", member: "b" })], ["b", true, null], "everyone settles up with B: set once, and setting it again changes nothing");
+  const back = applyChange(through, { do: "hub", member: null })!;
+  eq(["hub" in back, holds(back, { do: "hub", member: null }), holds(back, { do: "hub", member: "b" })], [false, true, false], "back to the fewest transfers: nothing left behind");
+  eq("hub" in applyChange(through, { do: "remove", member: "b" })!, false, "B taken off the ledger: the fewest transfers again");
+  const sentHub = (member: unknown) => parseSent({ id: "h", at: 1, change: { do: "hub", member } });
+  eq([sentHub("b")?.change, sentHub(null)?.change, sentHub(undefined), sentHub(7), sentHub("a b")], [{ do: "hub", member: "b" }, { do: "hub", member: null }, null, null, null], "over the network: a person or nobody; anything else is no change");
+  const served = serve(l, [sent({ do: "hub", member: "c" })]).ledger;
+  eq([served.hub, asLedger(JSON.parse(JSON.stringify(served)))?.hub, asLedger({ ...served, hub: "zz" })?.hub], ["c", "c", undefined], "the server keeps it, a phone reads it back, someone not in the ledger is left out");
 }
 
 if (failed) {

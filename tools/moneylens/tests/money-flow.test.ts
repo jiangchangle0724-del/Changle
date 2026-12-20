@@ -90,7 +90,7 @@ test("C64: keep the six largest on either side, collecting the rest including un
   }
 });
 
-test("C64: fixed SVG geometry, reserved label slots and a tiny band below the picture", () => {
+test("C64: fixed SVG geometry; every band, the tiny one too, has a label row of its own beside the picture", () => {
   const sides = flow([pay(100)], [rent(75), { category: "dining", amount: 5 }])!;
   const drawing = flowLayout(sides);
   assert.deepEqual(flowLayout(sides), drawing);
@@ -100,13 +100,15 @@ test("C64: fixed SVG geometry, reserved label slots and a tiny band below the pi
     // (C74: the middle pool takes 84% of the height, from 8% to 92%)
     ["M0 4 H6 C48 4 52 22.4 100 22.4 V257.6 C52 257.6 48 276 6 276 H0 Z", 2],
     ["M0 0 H6 C48 0 52 22.4 100 22.4 V198.8 C52 198.8 48 204 6 204 H0 Z", 1],
-    ["M0 208 H6 C48 208 52 198.8 100 198.8 V210.56 C52 210.56 48 221.6 6 221.6 H0 Z", null],
-    ["M0 225.6 H6 C48 225.6 52 210.56 100 210.56 V257.6 C52 257.6 48 280 6 280 H0 Z", null],
+    ["M0 208 H6 C48 208 52 198.8 100 198.8 V210.56 C52 210.56 48 221.6 6 221.6 H0 Z", 3],
+    ["M0 225.6 H6 C48 225.6 52 210.56 100 210.56 V257.6 C52 257.6 48 280 6 280 H0 Z", 4],
   ]);
+  assert.equal(drawing.rows, 5);
   for (let n = 1; n <= 12; n++) {
     const rows = Array.from({ length: n }, (_, i) => ({ category: `example${i}`, amount: 100 }));
     const placed = flowLayout(flow([pay(n * 100)], rows)!);
-    const slots = placed.out.map((b) => b.slot).filter((slot) => slot !== null);
-    assert.equal(new Set(slots).size, slots.length);
+    const slots = placed.out.map((b) => b.slot);
+    assert.equal(placed.rows, Math.max(5, placed.out.length), `${n} rows`);
+    assert.ok(slots.every((slot, i) => slot >= 0 && slot < placed.rows && (i === 0 || slot > slots[i - 1]!)), `${n}: ${slots}`);
   }
 });

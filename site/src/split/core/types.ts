@@ -141,4 +141,10 @@ export type Ledger = {
    * a phone sends can); the sums take no notice of it.
    */
   locked?: number;
+  /**
+   * 都转给一个人 (Steve, 2026-12-20): when set, the plan to settle up goes through this member
+   * (settleThrough): everyone who owes pays them, and they pay everyone who is owed. Unset (or no
+   * longer on the roster): the fewest transfers. Anyone in the ledger can set it, for everyone.
+   */
+  hub?: string;
 };

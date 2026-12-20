@@ -7,6 +7,7 @@ import { countUsage } from "./usage";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { ownNames, shownName } from "../../../src/app/names";
+import { MerchantName } from "./MerchantName";
 import { tidyName } from "../../../src/core/tidyname";
 import type { Guess } from "../../../src/app/suggest";
 import { filedBy, offeredFor, queued, sortSure, undoSure, type SortBatch, type Waiting } from "../../../src/app/sorting";
@@ -465,7 +466,7 @@ function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested 
         <span>{account.name}</span>
       </p>
       <h2 class="sort-what" id="sort-what" ref={heading} tabIndex={-1}>
-        {name}
+        {classified.merchant !== undefined ? <MerchantName name={classified.merchant} own={own} /> : name}
       </h2>
       {name !== txn.description && <p class="sort-words">{txn.description}</p>}
       <p class={txn.amount > 0 ? "sort-amount is-in" : "sort-amount"}>{moneyText(txn.amount, account.currency)}</p>
