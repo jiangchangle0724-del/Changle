@@ -83,10 +83,12 @@ async function phone(lang: "zh" | "en") {
   await expect(page.locator(".nye-kids article")).toHaveCount(3);
   await page.evaluate(() => document.fonts.ready);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  assert(await page.locator(".nye button").evaluateAll(buttons => buttons.every(button => {
+  // Every shown button is a 48px target. Poll past layout that is still settling, and name any that is short.
+  await expect.poll(() => page.locator(".nye button").evaluateAll(buttons => buttons.flatMap(button => {
     const box = button.getBoundingClientRect();
-    return box.width >= 48 && box.height >= 48;
-  })), "48px touch targets");
+    if (!box.width && !box.height) return [];
+    return box.width >= 48 && box.height >= 48 ? [] : [`${button.className} "${button.textContent?.trim()}" ${box.width}×${box.height}`];
+  })), { message: "48px touch targets", timeout: 3000 }).toEqual([]);
   await shot(page, "phone-" + lang, true);
 
   const share = page.locator(".nye-share button");
