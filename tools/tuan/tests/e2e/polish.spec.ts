@@ -79,7 +79,7 @@ test.describe("T50 · prices and pickup filters", () => {
         await expect(page.locator(".shop-part > .search + .home-kinds .tab")).toHaveAttribute("aria-pressed", "true");
         await expect(page.locator(".shop-head .home-kinds")).toHaveCount(0);
         await expect(tile.locator(".hint")).toHaveText(ask);
-        await tile.locator("a.good").click();
+        await tile.locator(".good-name").click();
         await expect(page.locator(".detail-price + .hint")).toHaveText(ask);
         await expect(page.locator(".home-kinds")).toHaveCount(0);
       });
