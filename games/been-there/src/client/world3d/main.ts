@@ -916,7 +916,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  // (drawn again when the frame loop says so, not by itself every frame: `shadows.ts`)
+  // (drawn again when the frame loop says so, not by itself every frame: `pace.ts`)
   renderer.shadowMap.autoUpdate = false;
   const scene = new Scene();
   scene.environmentIntensity = 0.6;
@@ -1194,7 +1194,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let dpr = Math.min(window.devicePixelRatio || 1, QUALITY[level].dpr);
   /** Drawn frames since the shadow map was last drawn (starting, and after a change of quality: due). */
   let shadowAge = SHADOW_REST;
-  let shadowsDrawn = 0;
   /** Draw at a step of `QUALITY`: its pixels (the size set again next frame), its shadows. */
   const quality = (n: number) => {
     level = n;
@@ -1566,7 +1565,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
     if (shadowDue(calm, shadowAge)) {
       renderer.shadowMap.needsUpdate = true;
       shadowAge = 0;
-      shadowsDrawn++;
     } else shadowAge++;
     renderer.render(scene, camera);
     if (drawing) {
