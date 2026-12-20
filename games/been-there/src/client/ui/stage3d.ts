@@ -62,6 +62,16 @@ export interface DrawNow {
   back?: number;
 }
 
+/** A payment the page plays (ui/Moments.tsx): who pays whom (seats; -1 is the bank), how much, and
+ * when its moment starts (the performance clock, ms). */
+export interface PayNow {
+  id: number;
+  from: number;
+  to: number;
+  amount: number;
+  at: number;
+}
+
 export const stage: {
   /** Only while this board's own print is showing. A ride turns the camera past the
    * table's drawn angle, standing up only the labels in its near window. */
@@ -101,7 +111,18 @@ export const stage: {
   /** How much of the board's box, from its bottom, a phone's play window is over (px: ui/Board.tsx
    * useCover): a card is held up in what's left. Written by the board, read by the layer. */
   cover: number;
-} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, cover: 0 };
+  /** The payments the page has lately played or is about to (the last few seconds' worth): the layer
+   * plays each on the board at the same moment, as coins from traveler to traveler (world3d/coins.ts).
+   * Written by the page, read by the layer. */
+  pays: PayNow[];
+} = { cam: null, ride: null, walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, cover: 0, pays: [] };
+
+/** The page is about to play these payments, at `at` (the performance clock). Old ones are dropped. */
+export function notePays(list: Omit<PayNow, "at">[], at: number): void {
+  if (!list.length) return;
+  const now = performance.now();
+  stage.pays = [...stage.pays.filter((p) => now - p.at < 8000), ...list.map((p) => ({ ...p, at }))];
+}
 
 /** Whether a drawn card comes off a real deck on this screen now (the 3D layer is drawing a table
  * with things on it: not the big screen's): the page's card then waits for it (ui/Moments.tsx). Read
