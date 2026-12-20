@@ -1,9 +1,12 @@
 // First paint (C65). Limits in gzip bytes, 10% above the measured split build.
 // Keep these fixed between builds. Explain any increase in the PR.
+// CSS re-measured 2026-12-20 after round 3 (C62 to C66: 16,798 bytes, the install notices,
+// net worth, polish and the money flow), so round 4's motion and gestures have room; C75
+// moves the screens' own rules into files loaded with their screens.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET = { js: 155_556, css: 16_935 };
+const BUDGET = { js: 155_556, css: 18_478 };
 
 // esbuild names both entry points and lazy screens as entries. Start at the app
 // and follow only static imports, counting a chunk shared by several files once.
