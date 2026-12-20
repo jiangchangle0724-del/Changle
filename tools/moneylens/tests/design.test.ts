@@ -13,8 +13,13 @@ const styles = read("../web/app/styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const siteTokens = here("../../../site/src/styles/tokens.css");
 const screens = ["../web/app/main.tsx", ...readdirSync(here("../web/app/ui")).map((name) => `../web/app/ui/${name}`)].map((path) => ({ path, text: read(path) }));
 
-test("the tokens are the site's own, unchanged", { skip: !existsSync(siteTokens) && "the site isn't beside this tool" }, () => {
-  assert.equal(read("../web/app/tokens.css"), readFileSync(siteTokens, "utf8"), "copy site/src/styles/tokens.css over web/app/tokens.css");
+test("the site's tokens are unchanged, followed only by MoneyLens navigation tokens", { skip: !existsSync(siteTokens) && "the site isn't beside this tool" }, () => {
+  const [shared, motion, ...extra] = read("../web/app/tokens.css").split("\n/* MoneyLens navigation */\n");
+  assert.equal(shared, readFileSync(siteTokens, "utf8"));
+  assert.deepEqual(extra, []);
+  assert.deepEqual(motion?.trim().split("\n").map(line => line.trim().split(": ")[0]), [
+    ":root {", "--dur-push", "--ease-push", "--page-depth", "--page-dim", "--dur-tab", "--ease-settle", "--dur-press", "--press-scale", "}",
+  ]);
 });
 
 test("no color is written out: every one comes from a token", () => {
