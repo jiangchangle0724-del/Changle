@@ -79,3 +79,35 @@ describe("T67 · packing tick lifetime", () => {
     expect(saved.size).toBe(0);
   });
 });
+
+describe("a store's packing ticks", () => {
+  const day = 86_400_000;
+  const store = { id: "shelf", kind: "store", status: "open", closesAt: 4_102_444_800_000 };
+  const saved = new Map<string, string>();
+  beforeEach(() => {
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+      removeItem: (key: string) => saved.delete(key),
+    });
+    vi.stubGlobal("sessionStorage", { getItem: () => "account-a" });
+  });
+  afterEach(() => {
+    clearPacking();
+    vi.unstubAllGlobals();
+  });
+
+  it("last a week after the last tick instead of for good", () => {
+    packingFor("pine", store, 0, { code: "SHELF1", rev: 1 });
+    expect(packingFor("pine", store, 7 * day - 1).ticks).toEqual({ SHELF1: 1 });
+    expect(packingFor("pine", store, 7 * day).ticks).toEqual({});
+    expect(saved.size).toBe(0);
+  });
+
+  it("keep going while someone keeps packing", () => {
+    packingFor("pine", store, 0, { code: "SHELF1", rev: 1 });
+    packingFor("pine", store, 5 * day, { code: "SHELF2", rev: 3 });
+    expect(packingFor("pine", store, 11 * day).ticks).toEqual({ SHELF1: 1, SHELF2: 3 });
+    expect(packingFor("pine", store, 12 * day).ticks).toEqual({});
+  });
+});
