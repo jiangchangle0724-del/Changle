@@ -125,7 +125,7 @@ describe("orders CSV", () => {
     for (const amount of ["1.5 kg", "250 g", "4 oz"]) expect(notice).toContain(amount);
     const items = lines.map((line) => ({ ...book.items[4], unit: line.unit, price: line.price }));
     const chain = chainText({ ...book, items }, book.shop.name, orders, "", {
-      closes: "", link: (url) => url, joined: String, none: "", least: String, perBuyer: String,
+      closes: "", joined: String, askTime: "", stops: String, least: String, perBuyer: String,
       caseSize: String, caseShort: String, and: "、", unit: words.unit,
     });
     for (const text of ["1.5 公斤", "250 克", "4 盎司", "/公斤", "$4.50/100克", "/盎司"]) expect(chain).toContain(text);

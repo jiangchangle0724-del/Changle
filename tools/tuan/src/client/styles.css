@@ -6967,6 +6967,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .bulk-dock {
   flex-wrap: wrap;
+  animation: fade var(--dur-enter) var(--ease-out);
 }
 
 /* 订单有问题 (Issue.tsx, MyOffer.tsx): what a buyer said went wrong with an order, on their order's
@@ -7924,4 +7925,67 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .shop-save .btn {
   min-height: var(--tap-crowded);
+}
+
+/* Merchant order shortcuts and the fixed confirmation preview. */
+.hero-offer[data-working] {
+  padding: 0;
+}
+.hero-offer[data-working] h1 {
+  margin-top: var(--space-1);
+  font-size: var(--text-xl);
+}
+.order-shortcuts {
+  display: flex;
+  gap: var(--space-2);
+}
+.order-shortcuts .btn {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-crowded);
+  padding: var(--space-1);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.filters.tabs {
+  position: static;
+  flex-wrap: nowrap;
+  background: transparent;
+  padding-block: var(--space-1);
+}
+.page:has(.order-shortcuts) {
+  gap: var(--space-2);
+}
+.confirm-scope {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.pick-actions {
+  display: grid;
+  gap: var(--space-1);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.pick-paid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  color: var(--success-ink);
+  font-weight: 700;
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.sheet:has(.pick-actions) .sheet-foot {
+  padding-block-start: var(--space-1);
+}
+.sheet:has(.pick-actions) .sheet-body {
+  gap: var(--space-2);
+}
+.copied-check {
+  display: inline-flex;
+  animation: fade var(--dur-enter) var(--ease-out);
 }

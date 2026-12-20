@@ -306,11 +306,11 @@ export function matchNotices(notices: readonly Notice[], orders: readonly OpenOr
   notices.forEach(({ amount, name }, notice) => {
     if (results[notice].length) return;
     const candidates = [...unclaimed].filter(o => o.due === amount);
-    const alike = candidates.filter(o => nameAlike(name, o.name));
-    const chosen = alike.length === 1 ? alike[0] : candidates.length === 1 ? candidates[0] : null;
+    // Sender names are not order identifiers. Equal totals always need a code.
+    const chosen = candidates.length === 1 ? candidates[0] : null;
     if (chosen) {
       unclaimed.delete(chosen);
-      results[notice].push({ notice, code: chosen.code, kind: "look", why: alike.length ? "name" : "only" });
+      results[notice].push({ notice, code: chosen.code, kind: "look", why: nameAlike(name, chosen.name) ? "name" : "only" });
     } else {
       results[notice].push({ notice, code: null, kind: "none", same: candidates.length });
     }
