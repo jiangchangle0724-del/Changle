@@ -426,7 +426,7 @@ const STRINGS = {
   tipHint: { zh: "小费全部给商家。", en: "All of it goes to the shop." },
   demoLook: { zh: "看看商家后台", en: "See its back office" },
   demoCheckout: { zh: "示例店的订单只是演示，不会收款，也不会发货。名字和电话请不要填真的：电话可以填 604-555-0100 到 0199 之间任意一个。", en: "Orders at an example shop are only a demo: nobody is charged and nothing is sent. Don't use your real name or phone: any number from 604-555-0100 to 0199 will do." },
-  demoOrder: { zh: "示例订单：只是演示，不会收款，也不会发货。", en: "An example order: only a demo. Nobody is charged and nothing is sent." },
+  demoOrder: { zh: "示例订单：只是演示，不会收款，也不会发货，7 天后自动删除。", en: "An example order: only a demo. Nobody is charged, nothing is sent, and it's deleted after 7 days." },
   demoOrderLook: { zh: "看看商家那边怎么显示", en: "See it as the shop does" },
   lookOnly: { zh: "示例后台只能看，不能改。开一家自己的店，就能用这些功能。", en: "The example back office is only to look at. Open a shop of your own to use this." },
   demoOpenYours: { zh: "开一家自己的店", en: "Open your own shop" },

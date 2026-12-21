@@ -67,6 +67,31 @@ export async function freshenDemos(db: D1Database, now: number): Promise<void> {
 /** A good with a count that has little of it left. */
 const low = `stock IS NOT NULL AND stock - sold < ${LOW_LEFT} * least`;
 
+/** A visitor's order at a demo shop is kept this long (Steve, 2026-12-20: 每天删掉 7 天前访客下的示例订单，样例单保留). */
+export const VISITS_KEPT = 7 * DAY;
+
+/**
+ * 示例店 (T72): the orders visitors placed at a demo shop more than VISITS_KEPT ago go, with their lines and steps; what
+ * they held goes back on the shelf (a cancelled one gave its back already). The shop's samples stay. Returns how many went.
+ */
+export async function clearDemoVisits(db: D1Database, now: number): Promise<number> {
+  const old = `SELECT o.code FROM orders o JOIN offers f ON f.id = o.offer_id WHERE f.shop_id IN (${DEMO}) AND o.sample = 0 AND o.created_at < ?1`;
+  const done = await db.batch([
+    db
+      .prepare(
+        `UPDATE items SET sold = MAX(0, sold - (SELECT COALESCE(SUM(oi.qty), 0) FROM order_items oi JOIN orders o ON o.code = oi.order_code
+           WHERE oi.item_id = items.id AND o.status != 'cancelled' AND o.code IN (${old})))
+         WHERE offer_id IN (SELECT id FROM offers WHERE shop_id IN (${DEMO}))`,
+      )
+      .bind(now - VISITS_KEPT),
+    db.prepare(`DELETE FROM order_steps WHERE order_code IN (${old})`).bind(now - VISITS_KEPT),
+    db.prepare(`DELETE FROM order_items WHERE order_code IN (${old})`).bind(now - VISITS_KEPT),
+    // (anything else that hangs on it goes with it: ON DELETE CASCADE)
+    db.prepare(`DELETE FROM orders WHERE code IN (${old})`).bind(now - VISITS_KEPT),
+  ]);
+  return done[3].meta.changes;
+}
+
 /** Of these goods, the ones a demo shop sells (a phone that kept one hears nothing of it). */
 export async function demoGoods(db: D1Database, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();

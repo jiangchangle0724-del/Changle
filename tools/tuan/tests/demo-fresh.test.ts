@@ -2,7 +2,7 @@
 // and nobody hears of a demo shop. Made-up shops and goods only.
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CLOSE_LATER, FILL_TO, OPEN_LATER, SALE_AGAIN, demoGoods, freshenDemos } from "../src/server/demo";
+import { CLOSE_LATER, FILL_TO, OPEN_LATER, SALE_AGAIN, VISITS_KEPT, clearDemoVisits, demoGoods, freshenDemos } from "../src/server/demo";
 import { ensureSchema } from "../src/server/schema";
 import { opensDue, untoldGifts } from "../src/server/store";
 
@@ -129,6 +129,37 @@ describe("示例店不过期", () => {
     await freshenDemos(db, now + 3_600_000);
     expect(await stockOf("demo-low")).toEqual({ stock: 3000 + FILL_TO * 1000, sold: 3000 });
     expect((await offer("demo", "demo-store")).doc_rev).toBe(rev);
+  });
+
+  it("T72: a visitor's order at a demo shop goes after a week, with its lines and steps, giving back what it held; samples and other shops' stay", async () => {
+    let seq = 100;
+    const put = async (code: string, shopId: string, age: number, more: { sample?: boolean; cancelled?: boolean; qty?: number } = {}) => {
+      const item = `${shopId}-3-fine`;
+      await db.batch([
+        db.prepare(`INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, how, goods, pieces, created_at, updated_at, status, sample)
+          VALUES (?1, ?2, ?3, ?1, 'Made-up buyer', '6045550100', '6045550100', 'pickup', 700, 1, ?4, ?4, ?5, ?6)`).bind(code, `${shopId}-store`, ++seq, now - age, more.cancelled ? "cancelled" : "new", more.sample ? 1 : 0),
+        db.prepare("INSERT INTO order_items (order_code, item_id, pos, name, unit, price, qty) VALUES (?, ?, 0, 'Made-up good', 'box', 700, ?)").bind(code, item, more.qty ?? 1000),
+        db.prepare("INSERT INTO order_steps (order_code, at, kind, who, name, note) VALUES (?, ?, 'placed', 'buyer', '', '')").bind(code, now - age),
+        ...(more.cancelled ? [] : [db.prepare("UPDATE items SET sold = sold + ? WHERE id = ?").bind(more.qty ?? 1000, item)]),
+      ]);
+    };
+    await put("VISITOLD", "demo", VISITS_KEPT + DAY);
+    await put("VISITGONE", "demo", VISITS_KEPT + 2 * DAY, { cancelled: true, qty: 2000 });
+    await put("VISITNEW", "demo", DAY);
+    await put("SAMPLEOLD", "demo", 30 * DAY, { sample: true });
+    await put("PLAINOLD", "plain", 30 * DAY);
+    const sold = async (shopId: string) => (await db.prepare("SELECT sold FROM items WHERE id = ?").bind(`${shopId}-3-fine`).first<{ sold: number }>())?.sold;
+    const left = async () => (await db.prepare("SELECT code FROM orders WHERE code IN ('VISITOLD','VISITGONE','VISITNEW','SAMPLEOLD','PLAINOLD') ORDER BY code").all<{ code: string }>()).results.map((row) => row.code);
+    const lines = async (code: string) => (await db.prepare("SELECT (SELECT COUNT(*) FROM order_items WHERE order_code = ?1) + (SELECT COUNT(*) FROM order_steps WHERE order_code = ?1) AS n").bind(code).first<{ n: number }>())?.n;
+    expect(await sold("demo")).toBe(3000);
+    expect(await clearDemoVisits(db, now)).toBe(2);
+    expect(await left()).toEqual(["PLAINOLD", "SAMPLEOLD", "VISITNEW"]);
+    expect([await lines("VISITOLD"), await lines("VISITGONE"), await lines("VISITNEW")]).toEqual([0, 0, 2]);
+    // (the old visitor's 1000 back on the shelf; the cancelled one had given its 2000 back already)
+    expect(await sold("demo")).toBe(2000);
+    expect(await sold("plain")).toBe(1000);
+    // the same day again: nothing more
+    expect(await clearDemoVisits(db, now + 3_600_000)).toBe(0);
   });
 
   it("tells no one of a demo shop: no 开团提醒, no 发券, no news of its goods", async () => {
