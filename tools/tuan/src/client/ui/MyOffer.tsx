@@ -29,7 +29,7 @@ import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18
 import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, Toast, TopBar, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
@@ -1448,6 +1448,7 @@ function pendingOf(page: MyOfferPage): MyOfferPage {
 
 const csvWords = (): CsvWords => ({
   headers: t("csvHeaders").split(","),
+  taxes: t("csvTaxHeaders").split(","),
   status: { new: t("statFresh"), confirmed: t("doneConfirm"), cancelled: t("statusCancelled") },
   how: { pickup: t("pickup"), delivery: t("delivery"), post: t("post") },
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,
@@ -1647,6 +1648,8 @@ function OrderCard({
           </div>
         )}
         <DealLines deals={order.deals} />
+        {/* 税和小费 (T73) */}
+        <TaxLines gst={order.gst} pst={order.pst} tip={order.tip} rates={order.rates} />
         {/* 退款入账: what the shop gave back for a problem with it comes off what's due */}
         {order.refunded > 0 && (
           <div class="sums-saved">

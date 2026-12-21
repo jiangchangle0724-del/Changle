@@ -1,6 +1,7 @@
 // Who is shown what. A group buy's page is public: the goods, how much is left, and a list of who's
 // in (as the merchant chose to show it). A buyer's phone number and address go to the buyer and to
 // the merchant, nobody else.
+import { goodTaxes } from "./tax";
 import { announcedNow } from "./announce";
 import { slotDays, slotOf } from "./slots";
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow, ShopCard } from "../api";
@@ -22,6 +23,8 @@ export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): O
 export type RosterEntry = Pick<Order, "seq" | "name" | "pieces">;
 
 /** The group buy's own page. `standing`: its orders that stand, in the order they came; `uses`: how many of them have each code. */
+const taxedOf = (taxed: number) => (taxed ? { taxed } : {});
+
 export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map(), sold: ReadonlyMap<string, number> = new Map()): OfferPage {
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
@@ -50,6 +53,8 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       allergens: item.allergens,
       // (套餐: what's in it, src/engine/meal.ts)
       ...(item.meal?.length ? { meal: item.meal } : {}),
+      // (税, T73: what it's charged, as the merchant ticked it or as the shop's way has it)
+      ...taxedOf(goodTaxes(item.taxed, shop.pays?.tax, shop.kind)),
       // (已售: the orders at its shop that had a good of its name, from any group buy)
       ordered: sold.get(item.name) ?? 0,
     })),
@@ -93,6 +98,8 @@ export function buyerOrder(order: Order): BuyerOrder {
     // (我到了: when its buyer said they were at the pickup point, or null)
     here: order.hereAt ?? null,
     ...(order.ref ? { ref: order.ref } : {}),
+    // (税和小费, T73: only where there are any)
+    ...(order.rates ? { gst: order.gst ?? 0, pst: order.pst ?? 0, tip: order.tip ?? 0, rates: order.rates } : {}),
   };
 }
 

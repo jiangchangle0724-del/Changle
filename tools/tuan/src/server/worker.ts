@@ -135,7 +135,7 @@ import {
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, pickupAvailability,
   insertApplication,
-  insertOffer, readMeals, readPacks,
+  insertOffer, readMeals, readPacks, readTaxed,
   offerByKey,
   insertOrder,
   isMember,
@@ -1667,7 +1667,7 @@ async function startOffer(req: Request, db: D1Database, who: Who, slug: string, 
   const read = readOffer(input, now);
   if (!read.ok) return refuse(read.error, read.at === undefined ? {} : { at: read.at });
   if (!readAreas(input, read.offer.points)) return refuse("place");
-  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items)) return refuse("item");
+  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items) || !readTaxed(input, read.offer.items)) return refuse("item");
   for (let tries = 0; tries < 3; tries++) {
     const id = makeCode(rand, OFFER_LENGTH, true);
     if (await insertOffer(db, shop.id, read.offer, id, () => makeCode(rand, 10, true), now, key ?? null)) return json({ id } satisfies Made, 201);
@@ -1682,7 +1682,8 @@ function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: n
   const { shop, offer } = book;
   return {
     revision,
-    shop: { slug: shop.slug, name: shop.name },
+    // (税, T73: what the shop charges, for each good's choice)
+    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, ...(shop.pays?.tax ? { tax: shop.pays.tax } : {}) },
     offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: offer.opensAt ?? null, roster: offer.roster, slots: offer.slots ?? null },
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
     points: book.points.map((point) => ({ ...point, used: used.points.has(point.id) })),
@@ -1731,7 +1732,7 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
   if (!readAreas(input, plan.edit.points)) return refuse("place");
-  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items)) return refuse("item");
+  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items) || !readTaxed(input, plan.edit.items, book.items)) return refuse("item");
   const changes = changedFields(book, plan.edit);
   if (!legacy) changes.push("_versioned");
   if (!(await saveEdit(db, offerId, plan.edit, () => makeCode(rand, 10, true), now, revision, changes))) {

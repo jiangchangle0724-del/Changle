@@ -1,5 +1,6 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
+import type { ShopTax } from "./engine/tax";
 import type { MealLine } from "./engine/meal";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
@@ -142,6 +143,8 @@ export interface PublicItem {
   meal?: MealLine[];
   /** 已售: the orders that stand at its shop that have had it, from any of its group buys (not how much of it went: that's the merchant's) */
   ordered?: number;
+  /** 税 (T73): the taxes it's charged, GST 1, PST 2 (src/engine/tax.ts); absent: none */
+  taxed?: number;
 }
 
 /** One line of the public list of who's in. */
@@ -704,6 +707,8 @@ export interface OrderInput {
   code?: string;
   /** 预约时间: the start of the time picked, where the group buy has times to book (not for what's mailed) */
   slot?: number;
+  /** 小费 (T73): cents, where the shop takes tips */
+  tip?: number;
   /** 集点卡 and 店铺券: with their code, the code of an earlier order of this number at the shop that this phone holds (`stampProof`: as pages before 店铺券 sent it) */
   proof?: string;
   stampProof?: string;
@@ -746,6 +751,11 @@ export interface BuyerOrder {
   lines: (OrderLine & { amount: number })[];
   /** 预约时间: the time booked, or null */
   slot: { at: number; end: number; words?: { zh: string; en: string } } | null;
+  /** 税和小费 (T73, src/engine/tax.ts): cents of GST, PST and tip, and the rates charged; absent where there are none */
+  gst?: number;
+  pst?: number;
+  tip?: number;
+  rates?: { gst: number; pst: number };
   /** 我到了 (src/engine/here.ts): when its buyer said they were at the pickup point, or null */
   here: number | null;
   /** 拼单: its public name, for the link that invites friends */
@@ -810,6 +820,8 @@ export interface MyOffer {
 }
 
 export interface MyShop {
+  /** 税和小费 (T73): what it charges, where it charges anything */
+  tax?: ShopTax;
   /** when the shop came (ms), for its first 30 days marked 新店 */
   since: number;
   /** whether the shop is shown on home */
@@ -952,7 +964,8 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
  */
 export interface MyOfferDoc {
   revision: number;
-  shop: Pick<Shop, "slug" | "name">;
+  /** `tax`: 税和小费 (T73), what the shop charges, where it charges anything */
+  shop: Pick<Shop, "slug" | "name" | "kind"> & { tax?: ShopTax };
   offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
   items: (Item & { used: boolean; pack?: string })[];
   points: (PickupPoint & { used: boolean })[];

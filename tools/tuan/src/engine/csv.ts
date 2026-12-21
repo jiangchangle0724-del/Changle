@@ -15,7 +15,12 @@ export interface CsvWords {
   unit: Record<Unit, string>;
   /** What a ticked box says: "是", "yes". */
   yes: string;
+  /** 税和小费 (T73): the names of the GST, PST and tip columns, there before what's to collect when an order has any */
+  taxes?: readonly string[];
 }
+
+/** Where the GST, PST and tip columns go: before what's to collect (after what was given back). */
+const TAX_AT = 19;
 
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -35,8 +40,10 @@ function phone(value: string): string {
 
 /** The orders of a group buy as the text of a CSV file. */
 export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvWords): string {
-  const rows: string[][] = [[...words.headers]];
   const standing = orders.filter((order) => order.status !== "cancelled").sort((a, b) => a.seq - b.seq);
+  // (税和小费, T73: their columns only where an order has any)
+  const taxed = !!words.taxes && standing.some((order) => order.gst || order.pst || order.tip);
+  const rows: string[][] = [taxed ? [...words.headers.slice(0, TAX_AT), ...words.taxes!, ...words.headers.slice(TAX_AT)] : [...words.headers]];
   for (const order of standing) {
     const place = order.how === "pickup"
       ? book.points.find((point) => point.id === order.pickupId)?.name ?? ""
@@ -48,8 +55,10 @@ export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvW
         // (a 套餐 with what's in it, as it was ordered)
         text(line.meal?.length ? `${line.name} (${mealText(line.meal)})` : line.name), words.unit[line.unit], line.unit === "g" ? `${money(line.price)}/${priceUnit(line.unit)}` : money(line.price), quantity(line.unit, line.qty),
         line.actual === null ? "" : quantity(line.unit, line.actual), money(lineAmount(line.price, line.actual ?? line.qty)),
-        // (what deals took off: 满减 and a code, src/engine/deals.ts; what the shop gave back for a problem, 退款入账; what's to collect is after both)
-        ...(at === 0 ? [money(order.fee), order.off ? money(order.off) : "", order.refunded ? money(order.refunded) : "", money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", text(order.track), vancouverClock(order.createdAt), order.slotAt != null && order.slotEnd != null ? `${vancouverClock(order.slotAt)}–${clockOf(order.slotEnd)}` : ""] : Array<string>(9).fill("")),
+        // (what deals took off: 满减 and a code, src/engine/deals.ts; what the shop gave back for a problem, 退款入账; 税和小费, T73; what's to collect is after all of them)
+        ...(at === 0 ? [money(order.fee), order.off ? money(order.off) : "", order.refunded ? money(order.refunded) : ""] : Array<string>(3).fill("")),
+        ...(taxed ? (at === 0 ? [order.gst ? money(order.gst) : "", order.pst ? money(order.pst) : "", order.tip ? money(order.tip) : ""] : Array<string>(3).fill("")) : []),
+        ...(at === 0 ? [money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", text(order.track), vancouverClock(order.createdAt), order.slotAt != null && order.slotEnd != null ? `${vancouverClock(order.slotAt)}–${clockOf(order.slotEnd)}` : ""] : Array<string>(6).fill("")),
       ]);
     });
   }

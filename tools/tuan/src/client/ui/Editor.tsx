@@ -23,7 +23,8 @@ import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine 
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
-import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
+import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type Unit } from "../../engine/types";
+import { goodTaxes, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
@@ -83,6 +84,8 @@ interface ItemDraft {
   allergens: string;
   /** 套餐 (src/engine/meal.ts): what's in it; none or empty for a plain good */
   meal?: MealLine[];
+  /** 税 (T73): GST 1, PST 2 as ticked; null or none: the shop's usual way */
+  taxed?: number | null;
 }
 interface PointDraft {
   area?: string;
@@ -557,8 +560,11 @@ async function bulkEvent(slug: string, input: AiBulkEvent): Promise<boolean> {
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
  */
-function ItemSheet({ slug, ai, cover, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
+function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
   slug: string;
+  /** 税 (T73): what the shop charges, and its kind for its usual way */
+  tax?: ShopTax;
+  kind: ShopKind;
   ai?: boolean;
   cover?: string;
   item: ItemDraft | null;
@@ -602,6 +608,9 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, goods, can
   // 套餐: its lines as typed (the amounts as text while typed), shown once it's ticked
   const [meal, setMeal] = useState(() => (was?.meal ?? []).map((line) => ({ name: line.name, qty: String(line.qty) })));
   const [mealOn, setMealOn] = useState(() => !!was?.meal?.length);
+  // 税 (T73): as the merchant ticks it here, or null for the shop's usual way
+  const [taxed, setTaxed] = useState<number | null>(() => was?.taxed ?? null);
+  const taxBits = goodTaxes(taxed, tax, kind);
   // asked for the next option while this one has none: it needs one first
   const [noOption, setNoOption] = useState(false);
   const [tried, setTried] = useState(false);
@@ -760,7 +769,7 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, goods, can
       requestAnimationFrame(() => options.current?.closest(".sheet")?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [] };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [], taxed };
   }
   function saveItem(one: ItemDraft, save: (item: ItemDraft) => void) {
     if (!one.id && aiKey.current) one.aiKey = aiKey.current;
@@ -957,6 +966,22 @@ function ItemSheet({ slug, ai, cover, item, from, previous, sections, goods, can
                 ))}
               </select>
             </Field>
+          )}
+          {/* 税 (T73): the taxes the shop charges, each ticked for this good or not (src/engine/tax.ts) */}
+          {(tax?.gst || tax?.pst) && (
+            <div class="field" role="group" aria-label={t("itemTaxes")}>
+              <span class="field-label">{t("itemTaxes")}</span>
+              {([[TAX_GST, tax.gst, "itemTaxGst", "item-gst"], [TAX_PST, tax.pst, "itemTaxPst", "item-pst"]] as const).map(([bit, charged, words, name]) => charged && (
+                <label key={name} class="choice choice-tick">
+                  <input type="checkbox" name={name} checked={!!(taxBits & bit)} onChange={() => setTaxed(taxBits ^ bit)} />
+                  <span class="tick" aria-hidden="true">
+                    <IconCheck size={14} />
+                  </span>
+                  <span class="choice-what">{t(words)}</span>
+                </label>
+              ))}
+              {taxed !== null && <button type="button" class="link-btn" onClick={() => setTaxed(null)}>{t("itemTaxShop")}</button>}
+            </div>
           )}
           {/* 套餐: what's in it, each a name and how many; whole things only (src/engine/meal.ts) */}
           {!byWeight && (
@@ -1374,7 +1399,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   useLang();
   const fresh = offerId === null;
   useTitle(t(fresh ? "editNew" : "editChange"));
-  const [shop, setShop] = useState<{ slug: string; name: string } | null>(null);
+  const [shop, setShop] = useState<{ slug: string; name: string; kind?: ShopKind; tax?: ShopTax } | null>(null);
   /** the shop's latest group buy, to start from */
   const [last, setLast] = useState<{ id: string; title: string } | null>(null);
   const [status, setStatus] = useState<OfferStatus | null>(null);
@@ -1485,7 +1510,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       return;
     }
     if (!mine) return;
-    setShop({ slug: mine.slug, name: mine.name });
+    setShop({ slug: mine.slug, name: mine.name, kind: mine.kind, tax: mine.tax });
     const latest = mine.offers.find((offer) => offer.kind === "group");
     setLast(latest ? { id: latest.id, title: latest.title } : null);
     if (draft || (from && !doc.page)) return;
@@ -2018,6 +2043,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           {sheet?.kind === "item" && shop && (
             <ItemSheet
               slug={shop.slug}
+              tax={shop.tax}
+              kind={shop.kind ?? mine?.kind ?? "other"}
               ai={home.page?.ai}
               cover={mine?.cover}
               key={`${sheet.at}:${sheet.after}`}

@@ -962,7 +962,8 @@ describe("changing a group buy", () => {
     await place(at, [["五常大米", 2000]]);
     await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0177", how: "delivery", pickupId: undefined, ruleId: at.rule("列治文"), address: "8888 No. 3 Rd" });
     const doc = (await docOf(at)).data;
-    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）" });
+    // (its kind too, and what it charges where it charges anything: 税, T73)
+    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader" });
     expect(doc.offer).toMatchObject({ id: at.id, status: "open", title: "本周大米团 · 周五到货", roster: "names" });
     expect(doc.items.map((i) => [i.name, i.used, i.sold])).toEqual([["五常大米 10kg", true, 2000], ["东北珍珠米 15lb", false, 0], ["黄小米 2lb", false, 0], ["土鸡蛋 30 枚", true, 1000], ["手切羊肉片", false, 0]]);
     expect(doc.items[0]).toMatchObject({ id: at.item("五常大米"), section: "米面", detail: "当季新米", price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null });
@@ -6104,5 +6105,63 @@ describe("pictures' medium copy", () => {
     expect(said(await post(`/my/offers/${store}/doc`, { ...doc, title, open: true, items: doc.items.map((item, n) => (n === 1 ? { ...item, photo: id } : item)) }, { session: SESSION.leader }))).toBe("ok");
     const html = await (await worker.fetch(new Request("https://changle.ca/tuan/"), env)).text();
     expect(html).toContain(`<link rel="preload" as="image" href="/tuan/img/${id}/s" fetchpriority="high" />`);
+  });
+});
+
+describe("税和小费 (T73)", () => {
+  /** A shop that charges GST and PST and takes tips; a kitchen, so its food charges GST only unless a good is ticked otherwise. */
+  async function taxed(tax: Record<string, unknown> = { gst: true, gstNo: "123456789rt0001", pst: true, tips: true }) {
+    const at = await start();
+    const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, { name: "小厨房", kind: "kitchen", pays: { ways: ["cash"], email: "", cardFee: 0, tax } }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    return at;
+  }
+
+  it("an order is charged GST on its taxable goods and the tip it was given; the shop and its buyer see both, and what's due counts them", async () => {
+    const at = await taxed();
+    const page = await get<OfferPage>(`/offers/${at.id}`);
+    expect(page.data.shop.pays?.tax).toEqual({ gst: true, gstNo: "123456789RT0001", pst: true, pstNo: "", tips: true });
+    expect(page.data.items.find((item) => item.id === at.item("五常大米"))?.taxed).toBe(1);
+    // $38 of rice: $1.90 of GST (food: no PST), and a $3 tip
+    const placed = await place(at, [["五常大米", 1000]], { tip: 300 });
+    expect(said(placed)).toBe("ok");
+    expect(placed.data.order).toMatchObject({ goods: 3800, gst: 190, pst: 0, tip: 300, rates: { gst: 500, pst: 700 } });
+    const code = placed.data.order.code;
+    const mine = (await get<MyOfferPage>(`/my/offers/${at.id}`, { session: SESSION.leader })).data.orders.find((one) => one.code === code)!;
+    expect(mine).toMatchObject({ gst: 190, pst: 0, tip: 300 });
+    expect(mine.lines[0].taxed).toBe(1);
+    const pay = (await get<PaymentsPage>(`/my/shops/${at.slug}/payments`, { session: SESSION.leader })).data.orders.find((one) => one.code === code);
+    expect(pay?.due).toBe(4290);
+    // marked paid at what's due, taxes and tip in it
+    const paid = await post<Moved>(`/my/orders/${code}`, { do: "paid", on: true, code, expectedRev: mine.rev, expectedDue: 4290 }, { session: SESSION.leader });
+    expect(said(paid)).toBe("ok");
+  });
+
+  it("a quote without the taxes is asked to look again; a tip where the shop takes none, or more than the goods, isn't taken", async () => {
+    const at = await taxed();
+    const asked = await place(at, [["五常大米", 1000]], { quote: { version: 1, lines: [], deals: [], goods: 3800, fee: 0, point: null, rule: null, slot: null, total: 3800 } });
+    expect(asked.status).toBe(409);
+    expect((asked.data as unknown as { newQuote: { gst: number; total: number } }).newQuote).toMatchObject({ gst: 190, pst: 0, total: 3990 });
+    expect(said(await place(at, [["五常大米", 1000]], { tip: 3801 }))).toBe("400 bad");
+    const plain = await taxed({ gst: true });
+    expect(said(await place(plain, [["五常大米", 1000]], { tip: 100 }))).toBe("400 bad");
+    const none = await place(plain, [["五常大米", 1000]]);
+    expect(none.data.order).toMatchObject({ gst: 190, pst: 0, tip: 0 });
+  });
+
+  it("a good ticked for PST at a kitchen is charged both; one ticked for none, neither; and a shop that charges nothing quotes as before", async () => {
+    const at = await taxed();
+    const doc = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data;
+    const items = doc.items.map((item) => (item.id === at.item("五常大米") ? { ...item, taxed: 3 } : { ...item, taxed: 0 }));
+    expect(said(await post(`/my/offers/${at.id}/doc`, { ...doc.offer, points: doc.points, rules: doc.rules, deals: doc.deals, items, revision: doc.revision }, { session: SESSION.leader }))).toBe("ok");
+    const read = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data.items;
+    expect(read.map((item) => item.taxed)).toEqual(items.map((item) => item.taxed));
+    const both = await place(at, [["五常大米", 1000]]);
+    // 5% and 7% of $38
+    expect(both.data.order).toMatchObject({ gst: 190, pst: 266 });
+    const plain = await start();
+    const order = (await place(plain, [["五常大米", 1000]])).data.order;
+    expect(order.gst).toBeUndefined();
+    expect(order.rates).toBeUndefined();
   });
 });

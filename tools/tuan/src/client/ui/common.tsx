@@ -15,6 +15,7 @@ import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../en
 import { allCarts, copyText } from "../api";
 import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
+import { GST_RATE, PST_RATE } from "../../engine/tax";
 
 const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", other: "kindOther" };
 /** What kind of shop it is, in words. */
@@ -892,6 +893,18 @@ export function Toast({ text, action, onAction }: { text: string | null; action?
 
 /** Text a merchant wrote, line breaks kept. Always as text: nothing in it is ever markup. */
 /** 套餐: what's in it, small, under its name (src/engine/meal.ts); nothing for a plain good. */
+/** 税和小费 (T73, src/engine/tax.ts): an order's GST, PST and tip, each where there is any, as rows of its sums. */
+export function TaxLines({ gst = 0, pst = 0, tip = 0, rates }: { gst?: number; pst?: number; tip?: number; rates?: { gst: number; pst: number } }) {
+  const pct = (rate: number | undefined, usual: number) => `${(rate || usual) / 100}%`;
+  return (
+    <>
+      {gst > 0 && <div><dt>{t("gstLine", { r: pct(rates?.gst, GST_RATE) })}</dt><dd>{money(gst)}</dd></div>}
+      {pst > 0 && <div><dt>{t("pstLine", { r: pct(rates?.pst, PST_RATE) })}</dt><dd>{money(pst)}</dd></div>}
+      {tip > 0 && <div><dt>{t("tipLine")}</dt><dd>{money(tip)}</dd></div>}
+    </>
+  );
+}
+
 export function MealNote({ meal }: { meal?: readonly MealLine[] | null }) {
   return meal?.length ? <span class="meal-note">{mealText(meal)}</span> : null;
 }

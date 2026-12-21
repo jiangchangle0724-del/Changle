@@ -129,6 +129,8 @@ export interface Item {
   allergens: string;
   /** 套餐: what's in it, each a name and how many (src/engine/meal.ts); absent for a plain good */
   meal?: MealLine[];
+  /** 税 (T73): GST 1, PST 2, as the merchant ticked them; absent: the shop's own way (src/engine/tax.ts goodTaxes) */
+  taxed?: number | null;
 }
 
 export interface PickupPoint {
@@ -188,6 +190,8 @@ export interface OrderLine {
   actual: number | null;
   /** 套餐: its lines as they were when it was ordered */
   meal?: MealLine[];
+  /** 税 (T73): the taxes it was charged, GST 1, PST 2; absent: none */
+  taxed?: number;
 }
 
 export interface Order {
@@ -239,6 +243,11 @@ export interface Order {
   hereNote?: string;
   /** 示例店 (T72): placed there by the shop's own people, to show how orders look */
   sample?: true;
+  /** 税和小费 (T73, src/engine/tax.ts): cents of GST and PST, and the tip; with the rates it was charged at. Absent: none */
+  gst?: number;
+  pst?: number;
+  tip?: number;
+  rates?: { gst: number; pst: number };
 }
 
 /** What an item is called where it's ordered, listed or counted: its name, and its option where it has one ("淡水珍珠项链 · 45cm"). */

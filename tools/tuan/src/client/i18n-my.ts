@@ -5,6 +5,18 @@ import type { Unit, WeightUnit } from "../engine/types";
 import { addStrings, getLang } from "./i18n";
 
 export const MY_STRINGS = {
+  // 税和小费 (T73): in the shop's settings, and each good's in the editor
+  shopTaxTitle: { zh: "税和小费", en: "Taxes and tips" },
+  shopTaxGst: { zh: "收 GST（5%）", en: "Charge GST (5%)" },
+  shopTaxGstNo: { zh: "GST 号码（选填，写在订单上）", en: "GST number (optional, shown on orders)" },
+  shopTaxPst: { zh: "收 PST（7%）", en: "Charge PST (7%)" },
+  shopTaxPstNo: { zh: "PST 号码（选填，写在订单上）", en: "PST number (optional, shown on orders)" },
+  shopTaxTips: { zh: "接受小费（买家结算时自己选）", en: "Take tips (buyers choose at checkout)" },
+  shopTaxHint: { zh: "价格照旧，税在结算时另加，折扣先减再算。BC 吃的不收 PST；生鲜杂货一般不收 GST，熟食收。每件商品在编辑页可以单独改。一年卖不到 3 万加元的小商家不用注册 GST。", en: "Prices stay as they are: taxes are added at checkout, after any discount. Food has no PST in B.C.; groceries usually have no GST, prepared food does. Each good can be set on its own in the editor. A shop selling under $30,000 a year needn't register for GST." },
+  itemTaxes: { zh: "这件收的税", en: "Taxes on this" },
+  itemTaxGst: { zh: "GST", en: "GST" },
+  itemTaxPst: { zh: "PST", en: "PST" },
+  itemTaxShop: { zh: "按店里的默认", en: "The shop's usual" },
   // 示例店的商家后台 (T72): above every page while a tab only looks (ui/LookBar.tsx)
   lookBar: { zh: "示例店的商家后台：只能看，不能改。顾客的名字和电话只显示一部分。", en: "An example shop's back office: look around, nothing changes. Customers' names and phones show only in part." },
   lookExit: { zh: "回到示例店", en: "Back to the shop" },
@@ -1155,6 +1167,7 @@ export const MY_STRINGS = {
   // ---------- the orders as a spreadsheet ----------
   csvButton: { zh: "导出表格", en: "Export to a spreadsheet" },
   csvHeaders: { zh: "序号,订单号,状态,称呼,电话,微信,取货方式,自提点或送货区,地址,备注,商品,单位,单价,数量,实际重量,金额,运费,优惠,退回,应收,已收款,已取货或寄出,快递单号,下单时间,预约时间", en: "No.,Code,Status,Name,Phone,WeChat,How,Place,Address,Note,Item,Unit,Price,Amount,Weighed,Comes to,Delivery,Off,Given back,To collect,Paid,Handed over,Tracking,Ordered,Booked for" },
+  csvTaxHeaders: { zh: "GST,PST,小费", en: "GST,PST,Tip" },
   csvYes: { zh: "是", en: "yes" },
   csvFile: { zh: "订单", en: "orders" },
   csvWeChatTitle: { zh: "到浏览器里导出", en: "Export it in a browser" },
