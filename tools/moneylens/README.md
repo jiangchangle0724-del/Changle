@@ -404,6 +404,13 @@ file names that column, and a line that thanks for a payment ("PAYMENT - THANK Y
 MERCI") settles it before a bare "payment" is gone by, which can be a shop's name or a bill paid
 with the card.
 
+The PDF reader met its second layout on 20 December 2026, a bank's statement of a chequing and a
+savings account, sent in through the inbox (IMP-10). It named its columns over two lines ("Amounts
+deducted" over "from your account ($)"), which the reader did not know as money out and in, so
+every line was left unread. Now a column's name is read with the line above it, and each account
+under a heading with its number ("Chequing Account # …") comes back as a statement of its own
+(`tests/pdfsamples.ts`, invented, with the layout's words).
+
 A parser for one bank can still be registered in `CSV_PARSERS` (`read.ts`), and is tried first,
 for a bank whose export the general reader gets wrong. It is written from a synthetic sample
 (IMP-9), with its fixtures and a reconciliation test.

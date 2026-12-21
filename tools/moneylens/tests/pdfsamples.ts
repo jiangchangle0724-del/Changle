@@ -105,3 +105,107 @@ export const CARD_TABLE: MadeRun[] = [
   at("2", 551.6, 772.1, 10),
   at("of 2", 559.9, 772.1, 10),
 ];
+
+/**
+ * A bank's statement of two accounts, a chequing and a savings one, laid out like the second real statement the PDF
+ * reader met (20 December 2026, the first of a bank account): the summary of the accounts with each number on a line
+ * under its name; the table's column names over two lines ("Amounts deducted" over "from your account ($)"); each
+ * account under a heading with its number, its opening balance a line of the table, "(continued)" on the next page,
+ * and closing totals under its lines. The bank's own words and where things stand are the layout's; every name,
+ * number and line is made up here, so that the sums add up.
+ */
+export const BANK = { date: 48.8, description: 91.9, out: 379, in: 473.4, balance: 554.4 };
+const bankHead = (y: number): MadeRun[] => [
+  ending("Amounts deducted", BANK.out, y, 8),
+  ending("Amounts added", BANK.in, y, 8),
+  at("Date", BANK.date, y + 10, 8),
+  at("Description", BANK.description, y + 10, 8),
+  ending("from your account ($)", BANK.out, y + 10, 8),
+  ending("to your account ($)", BANK.in, y + 10, 8),
+  ending("Balance ($)", BANK.balance, y + 10, 8),
+];
+/** A line of the table: its day, its words, money out or in (one of them), and the balance after it. */
+const bankLine = (y: number, day: string, words: string, out: string, into: string, balance: string): MadeRun[] => [
+  at(day, BANK.date, y),
+  at(words, BANK.description, y),
+  ...(out ? [ending(out, BANK.out, y)] : []),
+  ...(into ? [ending(into, BANK.in, y)] : []),
+  ending(balance, BANK.balance, y),
+];
+
+export const BANK_PAGE_1: MadeRun[] = [
+  at("MS A SAMPLE", 83, 115, 8),
+  at("1 SAMPLE ST", 83, 126, 8),
+  at("SAMPLETOWN BC  V0V 0V0", 83, 137, 8),
+  at("Your Branch", 423, 94, 8),
+  at("SAMPLE MAIN OFFICE", 423, 104, 8),
+  at("Transit number: 0000", 423, 113, 8),
+  at("Your Everyday Banking statement", 49, 175, 14),
+  at("For the period ending November 14, 2026", 49, 190, 11),
+  at("Summary of your accounts", 49, 215, 12),
+  at("Total", 236, 224, 8),
+  at("Total", 316, 224, 8),
+  at("Closing", 384, 224, 8),
+  at("Opening", 158, 234, 8),
+  at("amounts", 228, 234, 8),
+  at("amounts", 308, 234, 8),
+  at("balance ($) on", 358, 234, 8),
+  at("Account", 49, 244, 8),
+  at("balance ($)", 148, 244, 8),
+  at("deducted ($)", 216, 244, 8),
+  at("added ($)", 303, 244, 8),
+  at("Nov 14, 2026", 366, 244, 8),
+  at("Everyday Chequing Account", 49, 258, 8),
+  ending("25.00", 190, 258, 8),
+  ending("1,575.44", 263, 258, 8),
+  ending("1,870.00", 340, 258, 8),
+  ending("319.56", 411, 258, 8),
+  at("# 0000 1234-567", 49, 267, 8),
+  at("Savings Booster Account", 49, 290, 8),
+  ending("60.00", 190, 290, 8),
+  ending("0.00", 263, 290, 8),
+  ending("0.05", 340, 290, 8),
+  ending("60.05", 411, 290, 8),
+  at("# 0000 9876-543", 49, 299, 8),
+  at("Here's what happened in your accounts", 49, 322, 12),
+  ...bankHead(336),
+  at("Everyday Chequing Account # 0000 1234-567", BANK.description, 375),
+  at("Plan: Sample Plan", BANK.description, 386),
+  at("Owner:", BANK.date, 397),
+  at("MS A SAMPLE", BANK.date, 408),
+  ...bankLine(427, "Oct 14", "Opening balance", "", "", "25.00"),
+  ...bankLine(442, "Oct 16", "INTERAC e-Transfer Received", "", "500.00", "525.00"),
+  ...bankLine(457, "Oct 16", "INTERAC e-Transfer Received", "", "120.00", "645.00"),
+  ...bankLine(472, "Oct 17", "Online Transfer, TF 0001112223334445556", "45.44", "", "599.56"),
+  ...bankLine(487, "Oct 19", "Direct Deposit, SAMPLE WORKS PAY/PAY", "", "1,250.00", "1,849.56"),
+  ending("continued", BANK.balance, 735, 8),
+  at("Page 1 of 3", 49, 745, 8),
+];
+
+export const BANK_PAGE_2: MadeRun[] = [
+  at("Here's what happened in your accounts (continued)", 49, 60, 12),
+  ...bankHead(76),
+  at("Everyday Chequing Account # 0000 1234-567", BANK.description, 104),
+  ending("(continued)", BANK.balance, 104),
+  ...bankLine(123, "Oct 20", "Online Bill Payment, SAMPLE TELCO", "1,500.00", "", "349.56"),
+  ...bankLine(138, "Oct 25", "Pre-Authorized Payment, SAMPLE INS/ASS", "30.00", "", "319.56"),
+  at("Closing totals", BANK.description, 153),
+  ending("1,575.44", BANK.out, 153),
+  ending("1,870.00", BANK.in, 153),
+  ending("319.56", BANK.balance, 153),
+  at("Savings Booster Account # 0000 9876-543", BANK.description, 185),
+  at("Owner:", BANK.date, 196),
+  at("MS A SAMPLE", BANK.date, 207),
+  ...bankLine(226, "Oct 14", "Opening balance", "", "", "60.00"),
+  ...bankLine(241, "Oct 31", "Interest Paid", "", "0.05", "60.05"),
+  at("Closing totals", BANK.description, 256),
+  ending("0.00", BANK.out, 256),
+  ending("0.05", BANK.in, 256),
+  ending("60.05", BANK.balance, 256),
+  at("Page 2 of 3", 49, 745, 8),
+];
+
+export const BANK_PAGE_3: MadeRun[] = [
+  at("Please check this statement and tell us within 30 days of anything that is not right.", 49, 60, 8),
+  at("Page 3 of 3", 49, 745, 8),
+];

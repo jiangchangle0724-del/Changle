@@ -13,7 +13,7 @@ import type { PdfPage, PdfRun } from "../src/core/pdftext";
 import { reconcile } from "../src/core/reconcile";
 import { pdfPages, type PdfLib } from "../src/web/pdf";
 import { makePdf } from "./pdfmake";
-import { CARD_SUMMARY, CARD_TABLE, tenth, width } from "./pdfsamples";
+import { BANK_PAGE_1, BANK_PAGE_2, BANK_PAGE_3, CARD_SUMMARY, CARD_TABLE, tenth, width } from "./pdfsamples";
 import { seeded } from "./seeded";
 
 const lib = pdfjs as unknown as PdfLib;
@@ -403,4 +403,34 @@ test("whatever the pages hold, the reader answers and does not throw", () => {
       }
     } else assert.ok(["layout-unclear", "no-lines", "too-long"].includes(read.error), read.error);
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// A bank's statement of two accounts (the second real layout the reader met, 20 December 2026)
+// ---------------------------------------------------------------------------------------------
+
+test("a bank's statement of a chequing and a savings account, through PDF.js: each its own statement, and the sums agree", async () => {
+  const pages = await pdfPages(lib, makePdf([{ runs: BANK_PAGE_1 }, { runs: BANK_PAGE_2 }, { runs: BANK_PAGE_3 }]));
+  assert.ok(pages.ok);
+  const read = readPdfStatement(pages.pages);
+  assert.ok(read.ok, read.ok ? "" : read.error);
+  assert.equal(read.statements.length, 2);
+  const [chequing, savings] = read.statements as [ParsedStatement, ParsedStatement];
+  assert.deepEqual(chequing.account, { kind: "chequing", currency: "CAD", last4: "4567" });
+  assert.deepEqual([chequing.from, chequing.to, chequing.opening, chequing.closing], ["2026-10-14", "2026-11-14", 2500, 31956]);
+  // (money "deducted from your account" is out and "added to your account" in: the names are over two lines)
+  assert.deepEqual(chequing.lines.map((l) => [l.posted, l.amount, l.balance]), [
+    ["2026-10-16", 50000, 52500],
+    ["2026-10-16", 12000, 64500],
+    ["2026-10-17", -4544, 59956],
+    ["2026-10-19", 125000, 184956],
+    ["2026-10-20", -150000, 34956],
+    ["2026-10-25", -3000, 31956],
+  ]);
+  assert.equal(chequing.lines[3]!.description, "Direct Deposit, SAMPLE WORKS PAY/PAY");
+  assert.ok(!chequing.lines[2]!.description.includes("0001112223334445556"), "an account's number in a description is masked");
+  assert.deepEqual([chequing.unread, chequing.warnings], [0, []]);
+  assert.deepEqual(savings.account, { kind: "savings", currency: "CAD", last4: "6543" });
+  assert.deepEqual([savings.opening, savings.closing, savings.lines.map((l) => [l.posted, l.amount, l.description])], [6000, 6005, [["2026-10-31", 5, "Interest Paid"]]]);
+  for (const statement of read.statements) assert.equal(reconcile(statement.lines, statement.opening, statement.closing).status, "reconciled");
 });
