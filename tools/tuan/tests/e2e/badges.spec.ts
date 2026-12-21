@@ -129,3 +129,32 @@ test("the merchant's home: its badges, and the wall of them all with the way to 
   await expect(detail).toContainText("$38 / $1,000");
   await expect(detail).toContainText("不含税和小费");
 });
+
+test("the merchant's home cheers a badge newly earned, on a phone that saw the shop before (the first look only notes)", async ({ browser, request }) => {
+  const { slug, name } = await permitted(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  // (a person's phone, not a script's: it cheers)
+  await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
+  await page.goto("/tuan/my");
+  const panel = page.locator("section.panel", { has: page.getByRole("heading", { name }) });
+  await expect(panel.locator(".badge-chip")).toContainText("1/8");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // the site's owner checks its permit
+  const owner = { headers: as(SESSION.owner) };
+  const listed = ((await (await request.get("/tuan/api/owner/permits", owner)).json()) as { shops: PermitCheck[] }).shops.find((one) => one.slug === slug)!;
+  const checked = await request.post(`/tuan/api/owner/permits/${slug}`, { ...owner, data: { checked: true, at: listed.at } });
+  expect(checked.status(), await checked.text()).toBe(200);
+
+  await page.reload();
+  const cheer = page.getByRole("dialog");
+  await expect(cheer.locator(".badge-cheer-big")).toHaveText("卫生许可 · 已核实");
+  await expect(cheer).toContainText(`${name} 拿到了新勋章`);
+  await cheer.getByRole("button", { name: "看全部勋章" }).click();
+  await expect(page.getByRole("dialog").locator(".badge-cell")).toHaveCount(8);
+  await expect(page.getByRole("dialog").locator(".badge-cell", { hasText: "卫生许可 · 已核实" })).toBeVisible();
+  // seen: not cheered again
+  await page.reload();
+  await expect(panel.locator(".badge-chip")).toContainText("1/8");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

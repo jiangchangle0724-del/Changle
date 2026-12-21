@@ -588,7 +588,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
       {listed && shop.status === "live" && can(shop.rights, "page") && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {shop.status !== "pending" && can(shop.rights, "numbers") && <PulseCard pulse={shop.pulse} />}
       {/* 店铺勋章 (T75): its badges, the way to them all; a new one cheered once (not while the first order is) */}
-      {shop.status !== "pending" && <ShopBadges shop={shop} quiet={cheer || owner} />}
+      {shop.status !== "pending" && <ShopBadges shop={shop} owner={owner} quiet={cheer} />}
       {declined || (waiting && !shop.offers.length) ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (

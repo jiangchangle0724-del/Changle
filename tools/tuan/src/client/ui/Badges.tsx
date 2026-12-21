@@ -399,6 +399,15 @@ export function freshBadges(key: string, badges: readonly BadgeView[]): BadgeVie
   }
 }
 
+/** Whether this phone has seen these badges before. */
+export function badgesSeen(key: string): boolean {
+  try {
+    return localStorage.getItem(seenKey(key)) !== null;
+  } catch {
+    return true;
+  }
+}
+
 /** These levels, seen on this phone (each the highest yet). */
 export function seeBadges(key: string, badges: readonly BadgeView[]): void {
   try {

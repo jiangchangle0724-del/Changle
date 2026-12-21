@@ -1,13 +1,16 @@
 // 店铺勋章 on the merchant's home (T75): its badges as a row of seals to tap, the wall of them all with
-// how far each has to go, and the cheer when one is newly earned (once on this phone; not for the
-// site's owner looking in, nor in an example shop's back office).
+// how far each has to go, and the cheer when one is newly earned: once, on a phone that saw the shop
+// before (its home is for work: the first look only notes what it has), not while its first order
+// is cheered (卖出第一单, Cheer.tsx, says it already), not for the site's owner looking in, nor in an
+// example shop's back office.
 import { useEffect, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import type { MyShop } from "../../api";
 import { STARS_AT, type ShopBadgeId } from "../../engine/badges";
 import { t, type Key } from "../i18n";
 import { lookingAt } from "../look";
-import { BadgeCheer, BadgeWall, freshBadges, mayCheer, Medal, seeBadges, type BadgeView } from "./Badges";
+import { BadgeCheer, BadgeWall, badgesSeen, freshBadges, mayCheer, Medal, seeBadges, type BadgeView } from "./Badges";
+import { cheerDue } from "./Cheer";
 import { IconNext, Sheet } from "./common";
 
 /** How a shop earns each badge, in its own people's words. */
@@ -25,13 +28,17 @@ function shopHow(badge: BadgeView): string {
   return t(SHOP_HOW[badge.id as Exclude<ShopBadgeId, "health">], { stars: STARS_AT });
 }
 
-export function ShopBadges({ shop, quiet }: { shop: MyShop; quiet: boolean }) {
+export function ShopBadges({ shop, owner, quiet }: { shop: MyShop; owner: boolean; quiet: boolean }) {
   const badges = shop.badges;
   const [wall, setWall] = useState(false);
   const [fresh, setFresh] = useState<BadgeView[] | null>(null);
   const levels = badges?.map((badge) => badge.level).join(",") ?? "";
   useEffect(() => {
-    if (!badges || quiet || lookingAt()) return;
+    if (!badges || owner || lookingAt()) return;
+    if (!badgesSeen(shop.slug) || quiet || cheerDue(shop, Date.now())) {
+      seeBadges(shop.slug, badges);
+      return;
+    }
     const got = freshBadges(shop.slug, badges);
     if (!got.length || !mayCheer()) return;
     seeBadges(shop.slug, badges);

@@ -8878,11 +8878,13 @@ article[data-decided] {
   color: var(--night);
 }
 
-/* a shop's page: the badges it has earned, small, sideways */
+/* a shop's page: the badges it has earned, small, sideways, out to the screen's edges */
 .badge-row-wrap {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
+  margin: 0 calc(var(--side) * -1);
+  padding: 0 var(--side);
 }
 .badge-row-title {
   margin: 0;

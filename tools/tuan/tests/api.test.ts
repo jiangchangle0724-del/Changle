@@ -6202,6 +6202,8 @@ describe("勋章 (T75)", () => {
     expect(said(await post(`/owner/permits/${at.slug}`, { checked: true, at: stated }, owner))).toBe("ok");
     expect(await healthOn(at.slug)).toBe(2);
     expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)?.health).toBe(2);
+    const own = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug);
+    expect(own?.badges?.find((badge) => badge.id === "health")).toEqual({ id: "health", level: 2, top: 2, next: null });
     expect((await get<Checks>("/owner/permits", owner)).data.shops.find((one) => one.slug === at.slug)?.checked).toBe(true);
     // the same details saved again: still the statement checked
     expect(said(await post(`/my/shops/${at.slug}`, { name: "大米团", kind: "farm", permits: ["health", "foodsafe"], permit: "VCH 12345" }, { session: SESSION.leader }))).toBe("ok");
