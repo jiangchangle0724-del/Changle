@@ -116,7 +116,7 @@ const uiFiles = readdirSync(here("../src/client/ui/"));
 /** The files of a buyer's pages: what src/client/main.tsx brings in. The build checks the same from the other side (scripts/build.mjs). */
 /** The 开店 page: a script of its own, with its own words (and the buyer's it shares, which every page has). */
 const sellFiles = ["ui/Sell.tsx"];
-const buyerFiles = ["main.tsx", "api.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx"];
+const buyerFiles = ["main.tsx", "api.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {

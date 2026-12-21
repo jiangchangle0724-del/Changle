@@ -1,6 +1,8 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
+import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
+import type { Permit } from "./engine/permits";
 import type { MealLine } from "./engine/meal";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
@@ -229,6 +231,25 @@ export interface HomeShop {
   ways: { pickups: number; areas: string[]; post: boolean } | null;
   /** no cover of its own: its goods' pictures, three at most, as its page wears them (its own goods, those still to be had first, then each group buy's first); none when it has a cover */
   shots: string[];
+  /** 卫生许可 (src/engine/badges.ts): 1 registered, 2 checked by the site's owner; none without */
+  health?: 1 | 2;
+  /** 勋章: how many it has earned (home shows the shops with more first); none: none yet */
+  badges?: number;
+}
+
+/** 勋章 as a buyer sees a shop's: earned, its level of how many; nothing of the numbers behind it. */
+export type BadgeMark = Pick<Badge<ShopBadgeId>, "id" | "level" | "top">;
+
+/** 站长 · 卫生许可核实 (T75): a shop's health permits, as the merchant registered and vouched for them, to check. */
+export interface PermitCheck {
+  slug: string;
+  name: string;
+  kinds: Permit[];
+  /** the permit numbers, as written */
+  permit: string;
+  /** when the merchant vouched for these details */
+  at: number;
+  checked: boolean;
 }
 
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
@@ -294,6 +315,8 @@ export interface ShopPage {
   reviews: { stars: number | null; count: number; shots: number; latest: PublicReview[] };
   /** 回头客: the share of its buyers with two orders or more, in percent, or null (too few buyers yet: src/engine/hot.ts) */
   again: number | null;
+  /** 勋章 (src/engine/badges.ts): the ones it has earned */
+  badges: BadgeMark[];
   now: number;
 }
 
@@ -326,6 +349,8 @@ export interface MinePage {
   orders: MineCard[];
   stamps: StampView[];
   gifts: GiftView[];
+  /** 我的勋章 (src/engine/badges.ts): what the numbers of these orders have done at real shops (not examples), each badge with how far to its next */
+  badges: Badge<BuyerBadgeId>[];
 }
 
 /** 商家发券 (src/engine/gifts.ts): a coupon a shop sent this phone's number, the number's last four, and one of this phone's orders of it at the shop (what an order using it shows). */
@@ -848,6 +873,8 @@ export interface MyShop {
   questions: { count: number; waiting: number };
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
+  /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
+  badges?: Badge<ShopBadgeId>[];
 }
 
 /** Waiting for the site's owner; sent back to be changed; let in; turned down. */

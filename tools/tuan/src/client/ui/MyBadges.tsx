@@ -1,0 +1,76 @@
+// 店铺勋章 on the merchant's home (T75): its badges as a row of seals to tap, the wall of them all with
+// how far each has to go, and the cheer when one is newly earned (once on this phone; not for the
+// site's owner looking in, nor in an example shop's back office).
+import { useEffect, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
+import type { MyShop } from "../../api";
+import { STARS_AT, type ShopBadgeId } from "../../engine/badges";
+import { t, type Key } from "../i18n";
+import { lookingAt } from "../look";
+import { BadgeCheer, BadgeWall, freshBadges, mayCheer, Medal, seeBadges, type BadgeView } from "./Badges";
+import { IconNext, Sheet } from "./common";
+
+/** How a shop earns each badge, in its own people's words. */
+const SHOP_HOW: Record<Exclude<ShopBadgeId, "health">, Key> = {
+  sales: "shopHowSales",
+  orders: "shopHowOrders",
+  goods: "shopHowGoods",
+  photos: "shopHowPhotos",
+  stars: "shopHowStars",
+  regulars: "shopHowRegulars",
+  years: "shopHowYears",
+};
+function shopHow(badge: BadgeView): string {
+  if (badge.id === "health") return t(badge.level >= 2 ? "shopHowHealth2" : badge.level === 1 ? "shopHowHealth1" : "shopHowHealth0");
+  return t(SHOP_HOW[badge.id as Exclude<ShopBadgeId, "health">], { stars: STARS_AT });
+}
+
+export function ShopBadges({ shop, quiet }: { shop: MyShop; quiet: boolean }) {
+  const badges = shop.badges;
+  const [wall, setWall] = useState(false);
+  const [fresh, setFresh] = useState<BadgeView[] | null>(null);
+  const levels = badges?.map((badge) => badge.level).join(",") ?? "";
+  useEffect(() => {
+    if (!badges || quiet || lookingAt()) return;
+    const got = freshBadges(shop.slug, badges);
+    if (!got.length || !mayCheer()) return;
+    seeBadges(shop.slug, badges);
+    setFresh(got);
+  }, [shop.slug, levels, quiet]);
+  if (!badges) return null;
+  const earned = badges.filter((badge) => badge.level > 0);
+  return (
+    <>
+      <button type="button" class="how-chip badge-chip" onClick={() => setWall(true)}>
+        <span class="badge-chip-seals" aria-hidden="true">
+          {(earned.length ? earned : badges).slice(0, 4).map((badge) => (
+            <Medal key={badge.id} kind="shop" badge={badge} size="xs" />
+          ))}
+        </span>
+        <span>{t("badgesShop")}</span>
+        <span class="badge-chip-count">{t("badgesCount", { n: earned.length, all: badges.length })}</span>
+        <IconNext size={16} />
+      </button>
+      {wall &&
+        createPortal(
+          <Sheet title={t("badgesShop")} onClose={() => setWall(false)}>
+            <p class="hint">{t("shopBadgesNote")}</p>
+            <BadgeWall kind="shop" badges={badges} how={shopHow} />
+          </Sheet>,
+          document.body,
+        )}
+      {fresh && (
+        <BadgeCheer
+          kind="shop"
+          fresh={fresh}
+          line={t("badgeNewShop", { shop: shop.name })}
+          onAll={() => {
+            setFresh(null);
+            setWall(true);
+          }}
+          onClose={() => setFresh(null)}
+        />
+      )}
+    </>
+  );
+}

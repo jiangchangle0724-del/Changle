@@ -4164,7 +4164,8 @@ describe("pictures of the goods", () => {
     expect(saved.data.shop.look).toEqual({ ...look, instagram: "rice.shop", phone: "6045550199", email: "rice@example.com" });
     // buyers see it, and the home's card has its cover, logo and color
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.look.theme).toBe("warm");
-    expect((await get<HomePage>("/home")).data.shops[0]).toMatchObject({ kind: "bakery", tagline: "每周现做", cover, logo: null, color: "jade" });
+    // (its card wherever it comes: a shop with more badges comes first, T75)
+    expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)).toMatchObject({ kind: "bakery", tagline: "每周现做", cover, logo: null, color: "jade" });
     // and its page's link card, where it's sent on, says its line and shows its cover
     const card = async () => (await worker.fetch(new Request(`https://changle.ca/tuan/s/${at.slug}`, { headers: { "cf-connecting-ip": network } }), env)).text();
     const lineOf = (html: string) => /<meta property="og:description" content="([^"]*)"/.exec(html)?.[1];
@@ -6163,5 +6164,108 @@ describe("税和小费 (T73)", () => {
     const order = (await place(plain, [["五常大米", 1000]])).data.order;
     expect(order.gst).toBeUndefined();
     expect(order.rates).toBeUndefined();
+  });
+});
+
+describe("勋章 (T75)", () => {
+  /** The merchant registers a health permit with its number, and vouches for it. */
+  async function registered(at: Started, permit = "VCH 12345") {
+    const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, { name: "大米团", kind: "farm", permits: ["health", "foodsafe"], permit, vouch: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    return saved.data.shop.permits!.at;
+  }
+  const healthOn = async (slug: string) => (await get<ShopPage>(`/shops/${slug}`)).data.badges.find((badge) => badge.id === "health")?.level ?? 0;
+  type Checks = { shops: import("../src/api").PermitCheck[] };
+
+  it("卫生许可: registered by the merchant (a number, vouched for), checked by the site's owner as it stands, unchecked by a change", async () => {
+    const at = await start();
+    expect(await healthOn(at.slug)).toBe(0);
+    // (ticked with no number: nothing registered)
+    expect(said(await post(`/my/shops/${at.slug}`, { name: "大米团", kind: "farm", permits: ["health"], permit: "", vouch: true }, { session: SESSION.leader }))).toBe("ok");
+    expect(await healthOn(at.slug)).toBe(0);
+    const stated = await registered(at);
+    expect(await healthOn(at.slug)).toBe(1);
+    const page = (await get<ShopPage>(`/shops/${at.slug}`)).data;
+    expect(page.badges.find((badge) => badge.id === "health")).toEqual({ id: "health", level: 1, top: 2 });
+    // the owner's list has it, unchecked; nobody else reads it or checks it
+    const owner = { session: SESSION.owner };
+    const listed = (await get<Checks>("/owner/permits", owner)).data.shops.find((one) => one.slug === at.slug);
+    expect(listed).toEqual({ slug: at.slug, name: "大米团", kinds: ["health", "foodsafe"], permit: "VCH 12345", at: stated, checked: false });
+    expect(said(await get("/owner/permits", { session: SESSION.leader }))).toBe("403 forbidden");
+    expect(said(await post(`/owner/permits/${at.slug}`, { checked: true, at: stated }, { session: SESSION.leader }))).toBe("403 forbidden");
+    expect(said(await post(`/owner/permits/${at.slug}`, { checked: "yes" }, owner))).toBe("400 bad");
+    expect(said(await post(`/owner/permits/${at.slug}`, { checked: true }, owner))).toBe("400 bad");
+    expect(said(await post(`/owner/permits/x${at.slug}`, { checked: true, at: stated }, owner))).toBe("404 notfound");
+    // (a statement the owner didn't read isn't the one checked)
+    expect(said(await post(`/owner/permits/${at.slug}`, { checked: true, at: stated - 1 }, owner))).toBe("409 busy");
+    expect(await healthOn(at.slug)).toBe(1);
+    expect(said(await post(`/owner/permits/${at.slug}`, { checked: true, at: stated }, owner))).toBe("ok");
+    expect(await healthOn(at.slug)).toBe(2);
+    expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)?.health).toBe(2);
+    expect((await get<Checks>("/owner/permits", owner)).data.shops.find((one) => one.slug === at.slug)?.checked).toBe(true);
+    // the same details saved again: still the statement checked
+    expect(said(await post(`/my/shops/${at.slug}`, { name: "大米团", kind: "farm", permits: ["health", "foodsafe"], permit: "VCH 12345" }, { session: SESSION.leader }))).toBe("ok");
+    expect(await healthOn(at.slug)).toBe(2);
+    // a new number is a new statement: registered, to be checked again
+    await new Promise((done) => setTimeout(done, 5));
+    await registered(at, "VCH 54321");
+    expect(await healthOn(at.slug)).toBe(1);
+    // and the owner can take a check back
+    const again = (await get<Checks>("/owner/permits", owner)).data.shops.find((one) => one.slug === at.slug)!;
+    expect(said(await post(`/owner/permits/${at.slug}`, { checked: true, at: again.at }, owner))).toBe("ok");
+    expect(said(await post(`/owner/permits/${at.slug}`, { checked: false }, owner))).toBe("ok");
+    expect(await healthOn(at.slug)).toBe(1);
+  });
+
+  it("a shop's page shows the badges it earned and nothing of the numbers; its own people see the way to each", async () => {
+    const at = await start();
+    await registered(at);
+    const placed = await place(at, [["五常大米", 1000]]);
+    expect(said(placed)).toBe("ok");
+    expect(said(await move(placed.data.order.code, { do: "picked", on: true }))).toBe("ok");
+    const badges = (await get<ShopPage>(`/shops/${at.slug}`)).data.badges;
+    expect(badges).toEqual([
+      { id: "health", level: 1, top: 2 },
+      { id: "orders", level: 1, top: 4 },
+    ]);
+    const mine = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug)!;
+    expect(mine.badges?.find((badge) => badge.id === "orders")).toEqual({ id: "orders", level: 1, top: 4, next: { need: 50, have: 1 } });
+    expect(mine.badges?.find((badge) => badge.id === "sales")).toEqual({ id: "sales", level: 0, top: 4, next: { need: 100_000, have: 3800 } });
+    expect(mine.badges?.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "regulars", "years"]);
+  });
+
+  it("home puts the shops with more badges first (examples still last)", async () => {
+    const plain = await start();
+    const earned = await start();
+    await registered(earned);
+    const placed = await place(earned, [["五常大米", 1000]]);
+    expect(said(await move(placed.data.order.code, { do: "picked", on: true }))).toBe("ok");
+    const shops = (await get<HomePage>("/home")).data.shops;
+    const where = (slug: string) => shops.findIndex((one) => one.slug === slug);
+    expect(where(earned.slug)).toBeGreaterThanOrEqual(0);
+    expect(where(earned.slug)).toBeLessThan(where(plain.slug));
+    expect(shops.find((one) => one.slug === earned.slug)).toMatchObject({ health: 1, badges: 2 });
+    expect(shops.find((one) => one.slug === plain.slug)?.badges).toBeUndefined();
+    expect(shops.find((one) => one.slug === plain.slug)?.health).toBeUndefined();
+    const firstExample = shops.findIndex((one) => one.demo);
+    if (firstExample >= 0) expect(shops.slice(firstExample).every((one) => one.demo)).toBe(true);
+  });
+
+  it("我的勋章: what this phone's numbers did at real shops, each badge with the way to its next; an example shop's orders don't count", async () => {
+    const at = await start();
+    const demo = await start({}, true);
+    // (a number no other test orders with)
+    const phone = `250-555-${String(1000 + Math.floor(Math.random() * 8999)).slice(-4)}`;
+    const real = await place(at, [["五常大米", 1000]], { phone });
+    const play = await place(demo, [["五常大米", 1000]], { phone });
+    expect(said(real)).toBe("ok");
+    expect(said(play)).toBe("ok");
+    const tail = phone.slice(-4);
+    const mine = (await post<MinePage>("/orders/mine", { orders: [{ code: real.data.order.code, tail }, { code: play.data.order.code, tail }] })).data;
+    expect(mine.badges.map((badge) => badge.id)).toEqual(["orders", "shops", "reviews", "pictures", "invites", "early"]);
+    expect(mine.badges.find((badge) => badge.id === "orders")).toEqual({ id: "orders", level: 1, top: 4, next: { need: 5, have: 1 } });
+    expect(mine.badges.find((badge) => badge.id === "shops")).toEqual({ id: "shops", level: 0, top: 3, next: { need: 3, have: 1 } });
+    // (a shop in its first 30 days: 尝鲜)
+    expect(mine.badges.find((badge) => badge.id === "early")?.level).toBe(1);
   });
 });

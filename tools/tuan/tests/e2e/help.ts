@@ -121,7 +121,7 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];
-    const strips = ".tabs, .again, .goods-row, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days";
+    const strips = ".tabs, .again, .goods-row, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .badge-row";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();

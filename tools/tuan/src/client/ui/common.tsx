@@ -836,7 +836,7 @@ export function PayHow({ shop: { pays, pay }, heading: Heading = "h3" }: ShopFac
   );
 }
 
-export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3" }: ShopFact) {
+export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3", checked = false }: ShopFact & { checked?: boolean }) {
   if (!permits?.kinds.length && !permit) return null;
   return (
     <div class="fact">
@@ -847,7 +847,8 @@ export function PermitsLine({ shop: { permits, permit }, heading: Heading = "h3"
         {!!permits?.kinds.length && permit && " · "}
         {permit}
       </p>
-      <p class="hint">{t("permitsNote")}</p>
+      {/* (勋章 T75: its health permit checked by Van Finds says so; the rest is still the shop's word) */}
+      <p class="hint">{t(checked ? "permitsChecked" : "permitsNote")}</p>
     </div>
   );
 }

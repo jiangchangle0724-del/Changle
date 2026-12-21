@@ -1,0 +1,64 @@
+// 勋章 (T75; src/engine/badges.ts): what earns each level, for a shop and for a buyer.
+import { describe, expect, it } from "vitest";
+import { badgeScore, buyerBadges, healthOf, shopBadges, type ShopFacts } from "../src/engine/badges";
+
+const none: ShopFacts = { health: 0, sales: 0, orders: 0, goods: 0, pictured: 0, stars: null, reviews: 0, regulars: 0, days: 0 };
+const level = (facts: Partial<ShopFacts>, id: string) => shopBadges({ ...none, ...facts }).find((badge) => badge.id === id)!;
+
+describe("卫生许可", () => {
+  it("is registered with a health permit and its number, and checked while its statement is the one checked", () => {
+    expect(healthOf(undefined, "", null)).toBe(0);
+    expect(healthOf({ kinds: ["business"], at: 5 }, "BL-1", null)).toBe(0);
+    expect(healthOf({ kinds: ["health"], at: 5 }, " ", null)).toBe(0);
+    expect(healthOf({ kinds: ["health", "foodsafe"], at: 5 }, "VCH 12345", null)).toBe(1);
+    expect(healthOf({ kinds: ["foodsafe"], at: 5 }, "FS-9", 5)).toBe(2);
+    // (details changed after the check: a new statement, not the one checked)
+    expect(healthOf({ kinds: ["health"], at: 9 }, "VCH 54321", 5)).toBe(1);
+  });
+});
+
+describe("a shop's badges", () => {
+  it("start at nothing, each with the way to its first level", () => {
+    const badges = shopBadges(none);
+    expect(badges.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "regulars", "years"]);
+    expect(badges.every((badge) => badge.level === 0)).toBe(true);
+    expect(level({}, "sales").next).toEqual({ need: 100_000, have: 0 });
+    expect(badgeScore(badges)).toBe(0);
+  });
+
+  it("go up by what was handed over, listed and said", () => {
+    expect(level({ sales: 99_999 }, "sales").level).toBe(0);
+    expect(level({ sales: 100_000 }, "sales")).toEqual({ id: "sales", level: 1, top: 4, next: { need: 500_000, have: 100_000 } });
+    expect(level({ sales: 9_000_000 }, "sales")).toMatchObject({ level: 4, next: null });
+    expect(level({ orders: 1 }, "orders").level).toBe(1);
+    expect(level({ goods: 10 }, "goods").level).toBe(1);
+    expect(level({ regulars: 50 }, "regulars").level).toBe(2);
+    expect(level({ days: 365 }, "years").level).toBe(2);
+  });
+
+  it("图文俱全: every good listed with a picture, enough of them", () => {
+    expect(level({ goods: 5, pictured: 5 }, "photos").level).toBe(1);
+    expect(level({ goods: 6, pictured: 5 }, "photos")).toMatchObject({ level: 0, next: { need: 6, have: 5 } });
+    expect(level({ goods: 3, pictured: 3 }, "photos")).toMatchObject({ level: 0, next: { need: 5, have: 3 } });
+    expect(level({ goods: 20, pictured: 20 }, "photos").level).toBe(2);
+  });
+
+  it("好评: high enough stars from enough reviews; too low, no way on but better stars", () => {
+    expect(level({ stars: 4.8, reviews: 10 }, "stars").level).toBe(1);
+    expect(level({ stars: 4.9, reviews: 9 }, "stars")).toMatchObject({ level: 0, next: { need: 10, have: 9 } });
+    expect(level({ stars: 4.7, reviews: 60 }, "stars")).toMatchObject({ level: 0, next: null });
+    expect(level({ stars: null, reviews: 2 }, "stars").next).toEqual({ need: 10, have: 2 });
+  });
+
+  it("count every level for home's order", () => {
+    expect(badgeScore(shopBadges({ ...none, health: 2, orders: 60, goods: 12 }))).toBe(2 + 2 + 1);
+  });
+});
+
+describe("a buyer's badges", () => {
+  it("count orders, shops, reviews, pictures, friends and new shops tried", () => {
+    const badges = buyerBadges({ orders: 5, shops: 3, reviews: 1, pictures: 0, invites: 1, early: 1 });
+    expect(Object.fromEntries(badges.map((badge) => [badge.id, badge.level]))).toEqual({ orders: 2, shops: 1, reviews: 1, pictures: 0, invites: 1, early: 1 });
+    expect(badges.find((badge) => badge.id === "pictures")!.next).toEqual({ need: 1, have: 0 });
+  });
+});

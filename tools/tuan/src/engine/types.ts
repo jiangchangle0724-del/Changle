@@ -52,6 +52,10 @@ export interface Shop {
   pays?: PayWays;
   permit: string;
   permits?: Permits;
+  /** 勋章 (src/engine/badges.ts): the statement on the health permits the site's owner checked (its `at`), or null; read only where a page needs it */
+  checkedAt?: number | null;
+  /** when it came (ms); read only where a page needs it */
+  createdAt?: number;
   status: ShopStatus;
   /** one line under its name */
   tagline: string;
