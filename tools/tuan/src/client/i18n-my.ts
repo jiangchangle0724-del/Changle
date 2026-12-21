@@ -1301,6 +1301,7 @@ export const MY_STRINGS = {
   posterScanShop: { zh: "长按识别二维码，逛逛我的小店", en: "Scan the code to visit the shop" },
 
   // ---------- 店铺勋章 and 卫生许可核实 (T75: MyBadges.tsx, Owner.tsx) ----------
+  shopPermitBadge: { zh: "勾选卫生许可并填上许可号，店铺主页和首页会显示「已登记卫生许可」；温村好物核实后显示「卫生许可 · 已核实」。", en: "Tick a health permit and add its number: your page and your card on home show Health permit on file, and verified once Van Finds checks it." },
   shopBadgesNote: { zh: "按真实的订单、商品和评价自动颁发。买家在店铺主页和首页都看得到，勋章多的店在首页更靠前。", en: "Given from real orders, goods and reviews. Buyers see them on your page and on home, and shops with more come first on home." },
   badgeNewShop: { zh: "{shop} 拿到了新勋章，买家在店铺主页就能看到。", en: "{shop} earned a new badge. Buyers see it on your page." },
   shopHowHealth0: { zh: "在店铺资料里勾选卫生许可，并填上许可号，就会显示「已登记卫生许可」。", en: "Tick a health permit in your shop's details and add its number to show Health permit on file." },
