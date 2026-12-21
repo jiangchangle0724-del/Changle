@@ -1,6 +1,8 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import { dueOf, taxesNow } from "../engine/summary";
+import { badgeScore, healthOf, shopBadges, type BuyerFacts, type ShopFacts } from "../engine/badges";
+import type { Permits } from "../engine/permits";
 import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
 import { sha256 } from "./gate";
 import { BASE } from "../base";
@@ -98,6 +100,8 @@ const shopOf = (r: Row): Shop => ({
   stamps: stampTermsIn(r.stamps),
   invite: inviteTermsIn(r.invite_gift),
   notice: announcementIn(r.notice),
+  ...(r.created_at !== undefined ? { createdAt: num(r.created_at) } : {}),
+  ...(r.permit_checked_at !== undefined ? { checkedAt: numOrNull(r.permit_checked_at) } : {}),
 });
 /** The merchant's word that the goods are in, as a group buy's row keeps it. */
 const arrivedOf = (r: Row): Arrived | null => (r.arrived_at === null || r.arrived_at === undefined ? null : { at: num(r.arrived_at), note: text(r.arrived_note) });
@@ -138,7 +142,7 @@ const itemOf = (r: Row): Item & { pack?: string } => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, demo FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, demo, created_at, permit_checked_at FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -1366,17 +1370,24 @@ export async function homeBook(db: D1Database, now: number, available?: Availabi
   // Keep the same home selection and move examples to the end without changing the other cards’ order.
   const examplesLast = (a: Row, b: Row) => num(a.demo) - num(b.demo);
   const rows = [...taking.results, ...coming.results].sort(examplesLast);
-  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at,
+  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at, permit, permits, permit_checked_at,
     (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open') AS store_id
-    FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT 60`).bind(...shopsIn.args).all<Row>()).results.sort(examplesLast);
+    FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT 60`).bind(...shopsIn.args).all<Row>()).results;
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
+  // 勋章 (T75; Steve: "勋章多的店在首页靠前"): the more a shop has earned, the sooner it comes; then the newest
+  const badges = new Map([...(await shopFactsOf(db, shopRows.map(badgeInput), now, said))].map(([id, facts]) => [id, shopBadges(facts)]));
+  const score = (row: Row) => badgeScore(badges.get(text(row.id)) ?? []);
+  shopRows.sort((a, b) => examplesLast(a, b) || score(b) - score(a));
   const open = new Map<string, number>();
   // (定时开团: one still to open isn't one open now)
   for (const row of rows) if (opened(row, now)) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
   const shops = shopRows.map((row): HomeShop => {
     const look = lookOf(text(row.look));
-    return { pickup: available?.shops.get(text(row.id)), demo: num(row.demo) === 1, slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null, shots: [] };
+    const earned = badges.get(text(row.id)) ?? [];
+    const health = earned.find((badge) => badge.id === "health")?.level ?? 0;
+    const count = earned.filter((badge) => badge.level > 0).length;
+    return { pickup: available?.shops.get(text(row.id)), demo: num(row.demo) === 1, slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ...(health ? { health: health as 1 | 2 } : {}), ...(count ? { badges: count } : {}), ways: null, shots: [] };
   });
   // no cover of its own: its goods' pictures, as its page wears them (Shop.tsx): its own goods, those
   // still to be had first, then the first of each group buy's, those open now (soonest to close first)
@@ -1698,7 +1709,7 @@ export async function changeHelper(db: D1Database, shopId: string, email: string
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
-const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo,
+const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo, s.permit_checked_at,
     a.email AS a_email, a.note AS a_note, a.state AS a_state, a.reply AS a_reply, a.sent_at AS a_sent_at
   FROM shops s LEFT JOIN applications a ON a.shop_id = s.id`;
 
@@ -1809,9 +1820,13 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
   const said = await reviewSums(db, shops.map((shop) => text(shop.id)));
   const asked = await questionSums(db, shops.map((shop) => text(shop.id)));
   const pulses = shops.map((_, at) => pulseFrom(read.slice(at * 4 + 1, at * 4 + 4), now));
+  // 勋章 (T75): with its numbers, for those who see them
+  const counted = shops.filter((shop) => shop.status !== "pending" && can(all ? RIGHTS : membership(shop).rights, "numbers"));
+  const facts = await shopFactsOf(db, counted.map(badgeInput), now, said);
   return shops.map((shop, at): MyShop => {
     const { role, rights } = all ? { role: "full" as const, rights: RIGHTS } : membership(shop);
     const talk = can(rights, "talk");
+    const earned = facts.get(text(shop.id));
     return {
       slug: text(shop.slug),
       name: text(shop.name),
@@ -1830,6 +1845,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
       pulse: can(rights, "numbers") ? pulses[at] : { days: [], week: { sales: 0, orders: 0 }, todo: pulses[at].todo, best: [], low: [] },
       reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(talk ? said.get(text(shop.id)) : undefined),
       questions: (talk && asked.get(text(shop.id))) || { count: 0, waiting: 0 },
+      ...(earned ? { badges: shopBadges(earned) } : {}),
       // (once let in, the asking is history: nothing more to show)
       ...(role === "full" && shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),
     };
@@ -2531,6 +2547,102 @@ export async function reviewSums(db: D1Database, shopIds: string[]): Promise<Map
     .bind(...shopIds)
     .all<Row>();
   return new Map(results.map((row) => [text(row.shop_id), { count: num(row.n), total: num(row.total), waiting: num(row.waiting), shots: num(row.shots) }]));
+}
+
+// ---------- 勋章 (src/engine/badges.ts) ----------
+
+/** 尝鲜: an order in a shop's first days. */
+const EARLY_DAYS = 30;
+
+/** What a shop's row says for its badges (its permits, when it came, the owner's check). */
+export const badgeInput = (row: Row) => ({ id: text(row.id), createdAt: num(row.created_at), permits: shopFacts(row).permits, permit: text(row.permit), checkedAt: numOrNull(row.permit_checked_at) });
+
+/** What each of these shops has done, for its badges (four reads for all of them together, three with their reviews given). */
+export async function shopFactsOf(
+  db: D1Database,
+  shops: readonly { id: string; createdAt: number; permits?: Permits; permit: string; checkedAt: number | null }[],
+  now: number,
+  said?: Awaited<ReturnType<typeof reviewSums>>,
+): Promise<Map<string, ShopFacts>> {
+  if (!shops.length) return new Map();
+  const ids = shops.map((shop) => shop.id);
+  const marks = ids.map(() => "?").join(", ");
+  const [handed, listed, regulars] = await db.batch<Row>([
+    db.prepare(`SELECT f.shop_id, COUNT(*) AS orders, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) AS sales
+      FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id IN (${marks}) AND o.status != 'cancelled' AND o.picked_at IS NOT NULL GROUP BY f.shop_id`).bind(...ids),
+    db.prepare(`SELECT f.shop_id, COUNT(DISTINCT i.name) AS goods, COUNT(DISTINCT CASE WHEN i.photo IS NOT NULL AND i.photo != '' THEN i.name END) AS pictured
+      FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id IN (${marks}) AND f.status = 'open' AND f.closes_at > ? AND i.price > 0 GROUP BY f.shop_id`).bind(...ids, now),
+    db.prepare(`SELECT shop_id, COUNT(*) AS regulars FROM (SELECT f.shop_id, o.phone_key FROM offers f JOIN orders o ON o.offer_id = f.id
+      WHERE f.shop_id IN (${marks}) AND o.status != 'cancelled' AND o.phone_key != '' GROUP BY f.shop_id, o.phone_key HAVING COUNT(*) >= 2) GROUP BY shop_id`).bind(...ids),
+  ]);
+  const reviews = said ?? (await reviewSums(db, ids));
+  const by = (rows: { results: Row[] }) => new Map(rows.results.map((row) => [text(row.shop_id), row]));
+  const [h, l, r] = [by(handed), by(listed), by(regulars)];
+  return new Map(shops.map((shop) => {
+    const said = sumsOf(reviews.get(shop.id));
+    return [shop.id, {
+      health: healthOf(shop.permits, shop.permit, shop.checkedAt),
+      sales: num(h.get(shop.id)?.sales ?? 0),
+      orders: num(h.get(shop.id)?.orders ?? 0),
+      goods: num(l.get(shop.id)?.goods ?? 0),
+      pictured: num(l.get(shop.id)?.pictured ?? 0),
+      stars: said.stars,
+      reviews: said.reviews,
+      regulars: num(r.get(shop.id)?.regulars ?? 0),
+      days: Math.max(0, Math.floor((now - shop.createdAt) / DAY_MS)),
+    } satisfies ShopFacts];
+  }));
+}
+
+/** What the numbers these orders were placed with have done, for the buyer's badges: real shops only (not examples). */
+export async function buyerFactsOf(db: D1Database, phoneKeys: readonly string[]): Promise<BuyerFacts> {
+  const keys = [...new Set(phoneKeys.filter(Boolean))];
+  if (!keys.length) return { orders: 0, shops: 0, reviews: 0, pictures: 0, invites: 0, early: 0 };
+  const marks = keys.map(() => "?").join(", ");
+  const mine = `SELECT o.code FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id WHERE o.phone_key IN (${marks}) AND o.status != 'cancelled' AND s.demo = 0`;
+  const [placed, said, brought] = await db.batch<Row>([
+    db.prepare(`SELECT COUNT(*) AS orders, COUNT(DISTINCT f.shop_id) AS shops, COUNT(DISTINCT CASE WHEN o.created_at - s.created_at < ${EARLY_DAYS * DAY_MS} THEN f.shop_id END) AS early
+      FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id WHERE o.phone_key IN (${marks}) AND o.status != 'cancelled' AND s.demo = 0`).bind(...keys),
+    db.prepare(`SELECT COUNT(*) AS reviews, SUM(r.photos != '[]') AS pictures FROM reviews r WHERE r.hidden = 0 AND r.order_code IN (${mine})`).bind(...keys),
+    db.prepare(`SELECT COUNT(*) AS invites FROM orders o WHERE o.status != 'cancelled' AND o.invited_by IN (${mine})`).bind(...keys),
+  ]);
+  const one = (rows: { results: Row[] }) => rows.results[0] ?? {};
+  return {
+    orders: num(one(placed).orders ?? 0),
+    shops: num(one(placed).shops ?? 0),
+    early: num(one(placed).early ?? 0),
+    reviews: num(one(said).reviews ?? 0),
+    pictures: num(one(said).pictures ?? 0),
+    invites: num(one(brought).invites ?? 0),
+  };
+}
+
+/**
+ * 卫生许可 · 已核实: the site's owner checked a shop's permits as they stood when stated at `at` (or
+ * takes the check back: null). "busy": they've been stated anew since the owner read them.
+ */
+export async function checkPermits(db: D1Database, slug: string, at: number | null): Promise<"ok" | "notfound" | "busy"> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return "notfound";
+  if (at !== null && at !== (shop.permits?.at ?? 0)) return "busy";
+  // (the statement checked still the one there as the check goes in)
+  const done = await db
+    .prepare(`UPDATE shops SET permit_checked_at = ?1 WHERE slug = ?2 AND (?1 IS NULL OR COALESCE(json_extract(CASE WHEN json_valid(permits) THEN permits END, '$.at'), 0) = ?1)`)
+    .bind(at, slug)
+    .run();
+  return done.meta.changes === 1 ? "ok" : "busy";
+}
+
+/** The shops with health permits to check, the unchecked first (the newest of those first), for the owner. */
+export async function permitsToCheck(db: D1Database, limit: number): Promise<{ slug: string; name: string; permit: string; permits: Permits; checkedAt: number | null }[]> {
+  const { results } = await db
+    .prepare(`SELECT slug, name, permit, permits, permit_checked_at FROM shops WHERE status = 'live' AND demo = 0 AND permits LIKE '%"kinds"%' ORDER BY created_at DESC LIMIT 200`)
+    .all<Row>();
+  return results
+    .map((row) => ({ slug: text(row.slug), name: text(row.name), permit: text(row.permit), permits: shopFacts(row).permits ?? { kinds: [], at: 0 }, checkedAt: numOrNull(row.permit_checked_at) }))
+    .filter((shop) => healthOf(shop.permits, shop.permit, null) > 0)
+    .sort((a, b) => Number(healthOf(a.permits, a.permit, a.checkedAt) === 2) - Number(healthOf(b.permits, b.permit, b.checkedAt) === 2))
+    .slice(0, limit);
 }
 
 /** A shop's stars and its count of reviews, as its card says them. */

@@ -31,6 +31,7 @@ import { getLang, t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
+import { BadgeRow, HealthMark } from "./Badges";
 
 /** A sharp copy behind the large picture, without a second accessible name. */
 export function SmallPicture({ id }: { id: string }) {
@@ -291,6 +292,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
   }
 
   const { shop } = page;
+  // 卫生许可 (T75): 1 registered, 2 checked by Van Finds
+  const health = page.badges?.find((badge) => badge.id === "health")?.level ?? 0;
   const available = matchesFor(page.windows, pickup.filter, page.now);
   const choices = shopChoices(page);
   const offers = pickup.active ? page.offers.filter(one => available.offers.has(one.id)).map(one => ({ ...one, pickup: available.offers.get(one.id) })) : page.offers;
@@ -502,8 +505,9 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
           <span class="shop-kind-chip">{kindWord(shop.kind)}</span>
           {open.length > 0 && t("homeShopOpen", { n: open.length })}
         </p>
-        {/* (its permit on the first screen, whatever order its parts are in) */}
-        <PermitsLine shop={shop} heading={null} />
+        {/* 卫生许可 (T75): registered, or checked by Van Finds; then its permits, on the first screen whatever order its parts are in */}
+        <HealthMark level={health} />
+        <PermitsLine shop={shop} heading={null} checked={health >= 2} />
         {/* what buyers say, the way to their reviews */}
         {page.reviews.count > 0 && (
           <button type="button" class="how-chip" onClick={() => document.getElementById("reviews")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
@@ -520,6 +524,8 @@ export function ShopView({ slug, previewing }: { slug: string; previewing: boole
             {t("shopAgain", { p: page.again })}
           </p>
         )}
+        {/* 店铺勋章: the badges it has earned */}
+        <BadgeRow badges={page.badges ?? []} />
         {/* 店铺公告: the line the shop hung, while it hangs */}
         <Announce notice={page.shop.notice} />
         {/* how its own goods get to the buyer, before the goods */}

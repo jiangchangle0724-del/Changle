@@ -192,6 +192,8 @@ export function PermitFields({ typed, onChange, required, foodHint, kind }: Prop
         <input type="text" name="permit" maxLength={200} autocomplete="off" value={typed.permit} onInput={(event) => onChange({ permit: event.currentTarget.value, vouch: false })} />
         <span class="hint">{t("shopPermitNumbersHint")}</span>
         {foodHint && <span class="hint">{t("shopPermitHint")}</span>}
+        {/* (勋章 T75: what a health permit with its number earns the shop) */}
+        <span class="hint">{t("shopPermitBadge")}</span>
       </label>
       <label class="choice choice-tick">
         <input type="checkbox" name="vouch" checked={typed.vouch} required={required} onChange={(event) => onChange({ vouch: event.currentTarget.checked })} />

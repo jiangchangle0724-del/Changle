@@ -20,6 +20,7 @@ import { answerReview, ApiFail, dingOn, getMy, savedDraft, getMyQuestions, getMy
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked, mayApply } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, Skeleton, useKept, useLang, useTitle } from "./common";
+import { ShopBadges } from "./MyBadges";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
 import { IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
@@ -586,6 +587,8 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange, onCheer }: 
       {setup && <FirstSteps shop={shop} listed={listed} starting={starting} />}
       {listed && shop.status === "live" && can(shop.rights, "page") && !owner && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {shop.status !== "pending" && can(shop.rights, "numbers") && <PulseCard pulse={shop.pulse} />}
+      {/* 店铺勋章 (T75): its badges, the way to them all; a new one cheered once (not while the first order is) */}
+      {shop.status !== "pending" && <ShopBadges shop={shop} owner={owner} quiet={cheer} />}
       {declined || (waiting && !shop.offers.length) ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (

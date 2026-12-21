@@ -1299,6 +1299,28 @@ export const MY_STRINGS = {
   boostOpen: { zh: "去打开", en: "Turn it on" },
   firstDone: { zh: "（做好了）", en: "(done)" },
   posterScanShop: { zh: "长按识别二维码，逛逛我的小店", en: "Scan the code to visit the shop" },
+
+  // ---------- 店铺勋章 and 卫生许可核实 (T75: MyBadges.tsx, Owner.tsx) ----------
+  shopPermitBadge: { zh: "勾选卫生许可并填上许可号，店铺主页和首页会显示「已登记卫生许可」；温村好物核实后显示「卫生许可 · 已核实」。", en: "Tick a health permit and add its number: your page and your card on home show Health permit on file, and verified once Van Finds checks it." },
+  shopBadgesNote: { zh: "按真实的订单、商品和评价自动颁发。买家在店铺主页和首页都看得到，勋章多的店在首页更靠前。", en: "Given from real orders, goods and reviews. Buyers see them on your page and on home, and shops with more come first on home." },
+  badgeNewShop: { zh: "{shop} 拿到了新勋章，买家在店铺主页就能看到。", en: "{shop} earned a new badge. Buyers see it on your page." },
+  shopHowHealth0: { zh: "在店铺资料里勾选卫生许可，并填上许可号，就会显示「已登记卫生许可」。", en: "Tick a health permit in your shop's details and add its number to show Health permit on file." },
+  shopHowHealth1: { zh: "温村好物核实后升级为「卫生许可 · 已核实」。改动许可信息后要重新核实。", en: "Once Van Finds checks it, it shows as verified. Changing the permit details needs a new check." },
+  shopHowHealth2: { zh: "温村好物已核实。改动许可信息后要重新核实。", en: "Checked by Van Finds. Changing the permit details needs a new check." },
+  shopHowSales: { zh: "已交付订单的金额累计，减去优惠和退款，不含税和小费。", en: "What handed-over orders came to, less deals and refunds, before tax and tips." },
+  shopHowOrders: { zh: "已交付（取走或送达）的订单。", en: "Orders picked up or delivered." },
+  shopHowGoods: { zh: "正在接单的商品，同名的算一件。", en: "Goods taking orders now; one per name." },
+  shopHowPhotos: { zh: "正在接单的每件商品都有图片。", en: "Every good taking orders has a picture." },
+  shopHowStars: { zh: "平均 {stars} 星以上，评价够数就升级。", en: "An average of {stars} stars or more, from enough reviews." },
+  shopHowRegulars: { zh: "下过两单以上的顾客。", en: "Customers with two orders or more." },
+  shopHowYears: { zh: "从开店那天算起。", en: "Counted from the day the shop opened." },
+  ownerPermitsTitle: { zh: "卫生许可核实", en: "Health permit checks" },
+  ownerPermitsHint: { zh: "对照卫生局的记录核实许可号。核实后店铺显示「卫生许可 · 已核实」；商家改动许可信息后会回到待核实。", en: "Check the number against the health authority's records. A verified shop shows Health permit · verified; a change to its details brings it back here." },
+  ownerPermitsNone: { zh: "还没有店登记卫生许可。", en: "No shop has listed a health permit yet." },
+  ownerPermitsCheck: { zh: "核实", en: "Verify" },
+  ownerPermitsUndo: { zh: "撤销核实", en: "Undo" },
+  ownerPermitsChecked: { zh: "已核实", en: "Verified" },
+  ownerPermitsCopy: { zh: "复制许可号", en: "Copy number" },
 } as const;
 
 addStrings(MY_STRINGS);

@@ -18,6 +18,7 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
+import { IconSeal, Medal } from "./Badges";
 import { spendText } from "./Deals";
 import { matchesFor, pickupHere, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
@@ -662,6 +663,18 @@ function Store({ shop, at, isNew, kept, onKeep }: { shop: HomeShop; at: number; 
           {line && <span class="store-line">{line}</span>}
           <span class="store-meta">
             <Rating stars={shop.stars} count={shop.reviews} />
+            {shop.health && (
+              <span class={shop.health === 2 ? "store-health store-health-on" : "store-health"}>
+                <Medal kind="shop" badge={{ id: "health", level: shop.health, top: 2 }} size="xs" />
+                {t(shop.health === 2 ? "healthShort2" : "healthShort1")}
+              </span>
+            )}
+            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && (
+              <span class="store-badges">
+                <IconSeal />
+                {t("homeBadges", { n: shop.badges ?? 0 })}
+              </span>
+            )}
             <span class="store-kind">{kindWord(shop.kind)}</span>
             {shop.open > 0 && <span class="store-open">{t("homeShopOpen", { n: shop.open })}</span>}
             {shop.pickup && <span class="hint">{pickupText(shop.pickup)}</span>}

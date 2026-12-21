@@ -5,14 +5,14 @@
 // A file can fill the forms in: a group buy's document, or { "shop": {…}, "offer": {…} } for a
 // shop and a group buy in it at once (a merchant's catalogue made ready somewhere else).
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { MyHome, OwnerTask, OwnerTasks } from "../../api";
+import type { MyHome, OwnerTask, OwnerTasks, PermitCheck } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
-import { ApiFail, getMissingMedium, getOwnerTasks, photoUrl, saveShop, sendMedium } from "../api";
+import { ApiFail, checkPermit, getMissingMedium, getOwnerTasks, getPermitChecks, photoUrl, saveShop, sendMedium } from "../api";
 import { startOnce } from "./Editor";
 import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
-import { IconNext, kindWord } from "./common";
+import { CopyButton, IconNext, kindWord, permitLabels } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
 const SAMPLE = {
@@ -155,6 +155,69 @@ export function FirstThings({ home, loading, focusNext }: { home: MyHome; loadin
 
 /** 中等尺寸图片 (T61): the pictures kept before cards had a medium copy. This phone draws each from its large copy, as an
  * upload would, and sends it, saying how far it's got. Leaving the page stops it; it can run again, and goes on where it was. */
+/**
+ * 卫生许可核实 (T75): the shops that registered a health permit, the unchecked first. The owner checks
+ * the number against the health authority's records and marks it: the shop's mark becomes
+ * 「卫生许可 · 已核实」 until its details change (src/engine/badges.ts healthOf).
+ */
+function PermitChecks() {
+  const [list, setList] = useState<PermitCheck[] | null>(null);
+  const [busy, setBusy] = useState("");
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    getPermitChecks().then((got) => !gone.current && setList(got.shops), () => undefined);
+    return () => {
+      gone.current = true;
+    };
+  }, []);
+  async function mark(one: PermitCheck) {
+    setBusy(one.slug);
+    try {
+      await checkPermit(one.slug, one.checked ? null : one.at);
+      if (!gone.current) setList((now) => now?.map((each) => (each.slug === one.slug ? { ...each, checked: !one.checked } : each)) ?? null);
+    } catch (error) {
+      // (stated anew since this list was read: read it again, to check what it says now)
+      if (error instanceof ApiFail && error.code === "busy") getPermitChecks().then((got) => !gone.current && setList(got.shops), () => undefined);
+    } finally {
+      if (!gone.current) setBusy("");
+    }
+  }
+  if (!list) return null;
+  const waiting = list.filter((one) => !one.checked).length;
+  return (
+    <details class="permit-checks">
+      <summary>
+        {t("ownerPermitsTitle")}
+        {waiting > 0 && <span class="home-count">{waiting}</span>}
+      </summary>
+      <p class="hint">{t("ownerPermitsHint")}</p>
+      {list.length ? (
+        <ul class="permit-list">
+          {list.map((one) => (
+            <li key={one.slug} class="permit-row">
+              <div class="permit-what">
+                <strong>{one.name}</strong>
+                <span class="hint">{one.kinds.map((kind) => t(permitLabels[kind])).join(" · ")}</span>
+                <span class="permit-no">{one.permit}</span>
+              </div>
+              <div class="row">
+                <CopyButton text={one.permit} label={t("ownerPermitsCopy")} />
+                {one.checked && <span class="chip chip-good">{t("ownerPermitsChecked")}</span>}
+                <button type="button" class={one.checked ? "btn btn-quiet btn-sm" : "btn btn-primary btn-sm"} disabled={busy === one.slug} onClick={() => void mark(one)}>
+                  {t(one.checked ? "ownerPermitsUndo" : "ownerPermitsCheck")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="hint">{t("ownerPermitsNone")}</p>
+      )}
+    </details>
+  );
+}
+
 function MediumFill() {
   const [left, setLeft] = useState<number | null>(null);
   const [run, setRun] = useState<{ done: number; of: number } | null>(null);
@@ -341,6 +404,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
       <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
       <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>
       <MediumFill />
+      <PermitChecks />
 
       <div class="stack">
         <label class="btn btn-quiet file-pick">

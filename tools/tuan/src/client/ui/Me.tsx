@@ -14,6 +14,7 @@ import { GiftTicket, MyCoupon } from "./Deals";
 import { dayText, pickupStage, slotWords, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconClock, IconNext, Keep, kindWord, money, priceText, Was, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
+import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
 import { SaleTag } from "./Sale";
 import { StampCard } from "./Stamps";
 import { Stars } from "./Reviews";
@@ -67,6 +68,9 @@ export function Me() {
   const [stamps, setStamps] = useState<StampView[]>(last?.stamps ?? []);
   // 店铺券: the coupons shops sent the numbers this phone ordered with
   const [gifts, setGifts] = useState<GiftView[]>(last?.gifts ?? []);
+  // 我的勋章 (T75): what this phone's numbers have done; one newly earned is cheered once
+  const [badges, setBadges] = useState<BadgeView[]>(last?.badges ?? []);
+  const [cheer, setCheer] = useState<BadgeView[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "going" | "review">("all");
   const [toast, setToast] = useState<string | null>(null);
@@ -143,6 +147,13 @@ export function Me() {
         }
         setStamps(got.stamps);
         setGifts(got.gifts);
+        const earned = got.badges ?? [];
+        setBadges(earned);
+        const fresh = freshBadges("me", earned);
+        if (fresh.length && mayCheer()) {
+          seeBadges("me", earned);
+          setCheer(fresh);
+        }
       },
       () => setFailed(true),
     );
@@ -349,6 +360,17 @@ export function Me() {
           </ul>
         </section>
       )}
+
+      {badges.length > 0 && (
+        <section class="home-block" aria-labelledby="me-badges">
+          <h2 class="home-title" id="me-badges">
+            {t("badgesMine")}
+            <span class="home-count">{t("badgesCount", { n: badges.filter((badge) => badge.level > 0).length, all: badges.length })}</span>
+          </h2>
+          <BadgeWall kind="buyer" badges={badges} how={buyerHow} />
+        </section>
+      )}
+      {cheer && <BadgeCheer kind="buyer" fresh={cheer} onClose={() => setCheer(null)} />}
 
       {tickets.length + gifts.length > 0 && (
         <section class="home-block" aria-labelledby="me-coupons">

@@ -52,6 +52,7 @@
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
 //   GET  /tuan/api/owner/tasks                open work for the owner, oldest first (?cursor=)
+//   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
@@ -86,7 +87,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -110,6 +111,7 @@ import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
+import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { CLERK, RIGHTS, can, lookOrder, maskName, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
@@ -256,6 +258,10 @@ import {
   shopsOf,
   usedOf,
   weighOrder,
+  buyerFactsOf,
+  checkPermits,
+  permitsToCheck,
+  shopFactsOf,
 } from "./store";
 import { lookSlug, tokenOf, whoIs, type Who } from "./who";
 
@@ -298,6 +304,8 @@ const PHOTOS_PER_SHOP = 150;
 const PHOTOS_PER_DAY = 300;
 /** 补上: pictures the owner's phone is given at a time to make a medium copy of. */
 const MEDIUM_BATCH = 50;
+/** 卫生许可核实: how many shops the owner's list shows. */
+const PERMIT_CHECKS_MAX = 60;
 const PHOTOS_ALL = "photo:all";
 
 declare global {
@@ -444,7 +452,10 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
   const sum = said.get(shop.id);
   const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, shots: sum?.shots ?? 0, latest };
-  return { windows: available.windows, shop: cardOf(shop, now), store, offers, reviews, again: repeatShare(buyers, again), now } satisfies ShopPage;
+  // 勋章: the ones it has earned, and nothing of the numbers behind them
+  const facts = (await shopFactsOf(db, [{ id: shop.id, createdAt: shop.createdAt ?? now, permits: shop.permits, permit: shop.permit, checkedAt: shop.checkedAt ?? null }], now, said)).get(shop.id);
+  const badges = facts ? shopBadges(facts).filter((badge) => badge.level > 0).map(({ id, level, top }): BadgeMark => ({ id, level, top })) : [];
+  return { windows: available.windows, shop: cardOf(shop, now), store, offers, reviews, again: repeatShare(buyers, again), badges, now } satisfies ShopPage;
 }
 
 /** More of a shop's reviews: the next page, older than the last one shown. */
@@ -1066,7 +1077,9 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
     return { ...gift, shop: { slug, name }, tail: pair.tail, proof: pair.proof };
   });
   const orders = held.map(({ phone: _phone, ...card }) => card).sort((a, b) => b.createdAt - a.createdAt);
-  return json({ orders, stamps, gifts } satisfies MinePage);
+  // 我的勋章: what these numbers have done at real shops
+  const badges = buyerBadges(await buyerFactsOf(db, held.map((card) => phoneKey(card.phone))));
+  return json({ orders, stamps, gifts, badges } satisfies MinePage);
 }
 
 /** The orders a phone asks of, each with its last four: the ones that hold (a wrong one is counted, as a wrong try at it would be). */
@@ -2552,6 +2565,24 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (!bytes || !type) return refuse("photo");
     await keepMedium(env, id, { bytes, type });
     return json({ id } satisfies Made, 201);
+  }
+  // 卫生许可核实 (T75): the shops with health permits to check, and the owner checking one (or taking the check back)
+  if (n === 2 && a === "owner" && b === "permits" && get) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    const shops = await permitsToCheck(db, PERMIT_CHECKS_MAX);
+    return json({ shops: shops.map(({ slug, name, permit, permits, checkedAt }): PermitCheck => ({ slug, name, kinds: permits.kinds, permit, at: permits.at, checked: healthOf(permits, permit, checkedAt) === 2 })) });
+  }
+  if (n === 3 && a === "owner" && b === "permits" && post) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    // ({ checked: true, at }: the statement read, checked; { checked: false }: the check taken back)
+    const input = await body(req, 200);
+    if (typeof input?.checked !== "boolean" || (input.checked && (typeof input.at !== "number" || !Number.isSafeInteger(input.at) || input.at < 0))) return refuse("bad");
+    const done = await checkPermits(db, parts[2], input.checked ? (input.at as number) : null);
+    return done === "ok" ? json({ ok: true }) : refuse(done);
   }
   if (n === 2 && a === "owner" && b === "tasks" && get) {
     const who = await signedIn(req, env, ctx, now);
