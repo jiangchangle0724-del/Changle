@@ -25,8 +25,11 @@
  * starts like a transaction and could not be read is counted (`unread`), never dropped silently.
  *
  * Built from the layout of the operator's own statements, passed on as invented copies (IMP-9).
- * The first was a credit card's (25 November 2026). A bank account's statement, with columns for
- * money out, money in and the balance, is read by the same rules and has not met a real one yet.
+ * The first was a credit card's (25 November 2026). The second, a bank's statement of a chequing
+ * and a savings account (20 December 2026), names its columns over two lines ("Amounts deducted" over
+ * "from your account ($)"), so a column's name is read with the line above it; and it goes through
+ * each account under a heading with its number ("Chequing Account # …"), so each comes back as a
+ * statement of its own.
  */
 import { dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import type { AccountKind, ParsedLine, ParsedStatement, ReadResult, Warning } from "./model";
@@ -221,9 +224,9 @@ type Columns = {
 };
 
 const numberRole = (text: string): NumberRole | null =>
-  /withdraw|debit|retrait|sortie|paid out|支出|借方/.test(text)
+  /withdraw|debit|deduct|retrait|sortie|paid out|支出|借方/.test(text)
     ? "out"
-    : /deposit|credit|depot|entree|paid in|存入|收入|贷方/.test(text)
+    : /deposit|credit|\badded\b|depot|entree|paid in|存入|收入|贷方/.test(text)
       ? "in"
       : /balance|solde|余额/.test(text)
         ? "balance"
@@ -242,7 +245,10 @@ function columnsOf(cells: readonly Cell[], above: readonly Cell[]): Columns | nu
       .filter((a) => a.x <= cell.right + 6 && a.right >= cell.x - 6 && a.text.length <= 32)
       .map((a) => plain(a.text))
       .join(" ");
-    const role = numberRole(text);
+    // (a column's name can be set over two lines, "Amounts deducted" over "from your account ($)": what its own line
+    // doesn't say, the two together may; never for the date or the descriptions, whose line above can say anything)
+    const named = /\bdate\b|日期|description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text);
+    const role = numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
     if (/\bdate\b|日期/.test(text) && !role) columns.dates.push({ x: cell.x, posted: /post|inscri|report|入账|记账/.test(`${over} ${text}`) });
     else if (role) columns.numbers.push({ role, x: cell.x, right: cell.right });
     else if (columns.description === null && /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text)) columns.description = cell.x;
@@ -339,6 +345,24 @@ function isLabel(text: string, name: RegExp): boolean {
 
 type Said = { opening?: Money; closing?: Money; period?: Day[]; dated?: Day; last4?: string; card: boolean };
 
+/** An account a statement goes through, as its heading names it: its number's last four, and its kind when it says. */
+type Heading = { last4?: string; kind?: AccountKind };
+const HEADING = /\b(?:chequing|checking|savings|account|compte|cheques|epargne)\b[^#]{0,40}#\s*(\d[\d -]{5,}\d)/;
+
+/**
+ * A line that names an account and its number, with no amount on it ("Primary Chequing Account # 1234 5678-901"):
+ * the lines under it are that account's. A line of figures (a summary's row) is not a heading.
+ */
+function headingOf(cells: readonly Cell[], currency: string, decimal: "." | ","): Heading | null {
+  if (cells.some((cell) => amountOf(cell, currency, decimal))) return null;
+  const text = plain(cells.map((cell) => cell.text).join(" "));
+  const number = HEADING.exec(text)?.[1];
+  const last4 = number ? lastFour(number) : "";
+  if (last4.length !== 4) return null;
+  const kind: AccountKind | undefined = /chequing|checking|cheques/.test(text) ? "chequing" : /savings|epargne/.test(text) ? "savings" : undefined;
+  return { last4, ...(kind ? { kind } : {}) };
+}
+
 /** The first amount that stands by itself to the right of a label, on its line. */
 function beside(cells: readonly Cell[], at: number, currency: string, decimal: "." | ","): Money | undefined {
   for (const cell of cells.slice(at + 1)) {
@@ -370,10 +394,18 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   const decimal = commas > points ? "," : ".";
 
   // --- the table: its rows of names, and the lines under each
-  /** A line of the table, the lines of wording under it, and whether the first of its two dates is the day it was posted. */
-  type Found = { row: Row; memo: string[]; postedFirst: boolean };
+  /**
+   * A line of the table, the lines of wording under it, whether the first of its two dates is the day it was posted,
+   * and the account it is under (`section`: 0 when the statement names none).
+   */
+  type Found = { row: Row; memo: string[]; postedFirst: boolean; section: number };
   const found: Found[] = [];
-  let unread = 0;
+  /** The accounts the table goes through, by the headings that name them; the first stands for none named. */
+  const sections: Heading[] = [{}];
+  let section = 0;
+  /** Lines that start like one and could not be read, under each account. */
+  const unreadIn = new Map<number, number>();
+  const unreadOne = () => unreadIn.set(section, (unreadIn.get(section) ?? 0) + 1);
   let columns: Columns | null = null;
   let tables = 0;
   for (const page of laid) {
@@ -388,14 +420,23 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
         last = null;
         continue;
       }
+      // a heading that names an account and its number: the lines under it are that account's, also after a page
+      // that names it again ("(continued)")
+      const heading = headingOf(line.cells, currency, decimal);
+      if (heading) {
+        const known = sections.findIndex((one) => one.last4 === heading.last4);
+        section = known >= 0 ? known : sections.push(heading) - 1;
+        last = null;
+        continue;
+      }
       // (a table goes on over the page, with or without its row of names again)
       if (!columns) continue;
       const row = rowOf(line.cells, columns, currency, decimal);
       if (row === "unread") {
-        unread++;
+        unreadOne();
         last = null;
       } else if (row) {
-        const one: Found = { row, memo: [], postedFirst: columns.dates.length === 2 && columns.dates[0]!.posted };
+        const one: Found = { row, memo: [], postedFirst: columns.dates.length === 2 && columns.dates[0]!.posted, section };
         found.push(one);
         last = { found: one, y: line.y, h: line.h };
       } else if (last && last.found.memo.length < 3 && line.y - last.y <= Math.max(line.h, last.h, 1) * NEXT_LINE) {
@@ -417,8 +458,8 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   const reads = (style: DateStyle): boolean => numeric.every((written) => parseDay(written.full ? written.raw : `${written.raw}/2000`, style) !== null);
   const [monthFirst, dayFirst] = [reads("MDY"), reads("DMY")];
   const style: DateStyle = monthFirst || !dayFirst ? "MDY" : "DMY";
-  const warnings = new Set<Warning>();
-  if (numeric.length && monthFirst && dayFirst) warnings.add("date-order-guessed");
+  const dateWarnings = new Set<Warning>();
+  if (numeric.length && monthFirst && dayFirst) dateWarnings.add("date-order-guessed");
 
   // --- what the statement says of itself: its balances, its period, its number, and whether it is a card's
   const said: Said = { card: false };
@@ -444,77 +485,102 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
       });
     }
   });
-  const kind: AccountKind | undefined = hints.kind ?? (said.card ? "credit" : undefined);
-  const credit = kind === "credit";
-  const [from, to] = [said.period?.[0], said.period?.[1] ?? said.dated];
+  // --- the lines: one statement for each account the table goes through
+  const groups = new Map<number, Found[]>();
+  for (const one of found) groups.set(one.section, [...(groups.get(one.section) ?? []), one]);
+  const several = groups.size > 1;
+  const statements: ParsedStatement[] = [];
+  let unread = [...unreadIn.values()].reduce((a, b) => a + b, 0);
+  for (const [key, rows] of groups) {
+    // (with one account, what the statement says of itself is that account's; with several, each says its own
+    // balances in its table, on the lines that name them)
+    const built = statementOf(rows, sections[key]!, unreadIn.get(key) ?? 0, several ? { card: said.card } : said);
+    unread += built.unread;
+    if (built.statement) statements.push(built.statement);
+  }
+  if (!statements.length) return { ok: false, error: unread ? "layout-unclear" : "no-lines" };
+  return { ok: true, statements };
 
-  // --- the lines
-  const lines: ParsedLine[] = [];
-  let unsigned = 0;
-  let ways = 0;
-  for (const { row, memo, postedFirst } of found) {
-    const days = row.dates.map((written) => dayOf(written, style, to));
-    const posted = days[row.dates.length === 2 && postedFirst ? 0 : row.dates.length - 1];
-    const other = row.dates.length === 2 ? days[postedFirst ? 1 : 0] : undefined;
-    const { amount, out, in: into, balance } = row.money;
-    if (!posted || (!amount && !out && !into)) {
-      // A day that is no day, or one with no year where the statement gives none; or a line with a balance and no
-      // amount ("Opening balance" set as a line of the table).
-      const label = plain(row.words);
-      if (posted && balance && isLabel(label, OPENING)) said.opening ??= balance;
-      else if (posted && balance && isLabel(label, CLOSING)) said.closing ??= balance;
-      else unread++;
-      continue;
+  /** One account's lines, read with the statement's dates, made into its statement; null with none read. */
+  function statementOf(rows: { row: Row; memo: string[]; postedFirst: boolean }[], heading: Heading, unreadBefore: number, says: Said): { statement: ParsedStatement | null; unread: number } {
+    const kind: AccountKind | undefined = heading.kind ?? hints.kind ?? (says.card ? "credit" : undefined);
+    const credit = kind === "credit";
+    const [from, to] = [said.period?.[0], said.period?.[1] ?? said.dated];
+    let openingSaid = says.opening, closingSaid = says.closing;
+    /** The day of the line that states the opening balance: where the account's period starts, when none is said. */
+    let openedOn: Day | undefined;
+    const warnings = new Set<Warning>(dateWarnings);
+    let unread = 0;
+    const lines: ParsedLine[] = [];
+    let unsigned = 0;
+    let ways = 0;
+    for (const { row, memo, postedFirst } of rows) {
+      const days = row.dates.map((written) => dayOf(written, style, to));
+      const posted = days[row.dates.length === 2 && postedFirst ? 0 : row.dates.length - 1];
+      const other = row.dates.length === 2 ? days[postedFirst ? 1 : 0] : undefined;
+      const { amount, out, in: into, balance } = row.money;
+      if (!posted || (!amount && !out && !into)) {
+        // A day that is no day, or one with no year where the statement gives none; or a line with a balance and no
+        // amount ("Opening balance" set as a line of the table).
+        const label = plain(row.words);
+        if (posted && balance && isLabel(label, OPENING)) {
+          openingSaid ??= balance;
+          openedOn ??= posted;
+        } else if (posted && balance && isLabel(label, CLOSING)) closingSaid ??= balance;
+        else unread++;
+        continue;
+      }
+      let value = 0;
+      if (amount) {
+        value = signed(amount, "amount", credit);
+        if (amount.way || amount.minus) ways++;
+        else unsigned++;
+      }
+      if (out) value += signed(out, "out", credit);
+      if (into) value += signed(into, "in", credit);
+      const line: ParsedLine = { posted, amount: value, description: tidy(maskNumbers(row.words)) };
+      if (other && other !== posted) line.date = other;
+      if (memo.length) line.memo = tidy(maskNumbers(memo.join(" ")));
+      if (balance) line.balance = balanceOf(balance, credit);
+      lines.push(line);
     }
-    let value = 0;
-    if (amount) {
-      value = signed(amount, "amount", credit);
-      if (amount.way || amount.minus) ways++;
-      else unsigned++;
+    if (!lines.length) return { statement: null, unread };
+    // Oldest first. A statement that lists the newest first is turned round. One with no balances is then put in the
+    // order of its days, lines of one day staying as they stood: a card's statement lists each card by itself. One with
+    // a balance after every line is left in the order the balances follow.
+    let [later, earlier] = [0, 0];
+    for (let i = 1; i < lines.length; i++) {
+      const step = dayNumber(lines[i]!.posted) - dayNumber(lines[i - 1]!.posted);
+      if (step > 0) later++;
+      else if (step < 0) earlier++;
     }
-    if (out) value += signed(out, "out", credit);
-    if (into) value += signed(into, "in", credit);
-    const line: ParsedLine = { posted, amount: value, description: tidy(maskNumbers(row.words)) };
-    if (other && other !== posted) line.date = other;
-    if (memo.length) line.memo = tidy(maskNumbers(memo.join(" ")));
-    if (balance) line.balance = balanceOf(balance, credit);
-    lines.push(line);
-  }
-  if (!lines.length) return { ok: false, error: unread ? "layout-unclear" : "no-lines" };
-  // Oldest first. A statement that lists the newest first is turned round. One with no balances is then put in the
-  // order of its days, lines of one day staying as they stood: a card's statement lists each card by itself. One with
-  // a balance after every line is left in the order the balances follow.
-  let [later, earlier] = [0, 0];
-  for (let i = 1; i < lines.length; i++) {
-    const step = dayNumber(lines[i]!.posted) - dayNumber(lines[i - 1]!.posted);
-    if (step > 0) later++;
-    else if (step < 0) earlier++;
-  }
-  if (earlier > later) lines.reverse();
-  if (!lines.some((line) => line.balance !== undefined)) lines.sort((a, b) => dayNumber(a.posted) - dayNumber(b.posted));
-  // one column for both ways, on a bank account, and not one line that says which way it went
-  if (!credit && unsigned > 0 && ways === 0) warnings.add("sign-guessed");
+    if (earlier > later) lines.reverse();
+    if (!lines.some((line) => line.balance !== undefined)) lines.sort((a, b) => dayNumber(a.posted) - dayNumber(b.posted));
+    // one column for both ways, on a bank account, and not one line that says which way it went
+    if (!credit && unsigned > 0 && ways === 0) warnings.add("sign-guessed");
 
-  let opening = said.opening ? balanceOf(said.opening, credit) : undefined;
-  let closing = said.closing ? balanceOf(said.closing, credit) : undefined;
-  if (opening === undefined || closing === undefined) {
-    // a balance after every line says both
-    const run = lines.every((line) => line.balance !== undefined) ? runningBalances(lines) : null;
-    if (run && run.breaksAt === undefined) [opening, closing] = [opening ?? run.opening, closing ?? run.closing];
+    let opening = openingSaid ? balanceOf(openingSaid, credit) : undefined;
+    let closing = closingSaid ? balanceOf(closingSaid, credit) : undefined;
+    if (opening === undefined || closing === undefined) {
+      // a balance after every line says both
+      const run = lines.every((line) => line.balance !== undefined) ? runningBalances(lines) : null;
+      if (run && run.breaksAt === undefined) [opening, closing] = [opening ?? run.opening, closing ?? run.closing];
+    }
+    if (opening === undefined || closing === undefined) warnings.add("no-closing-balance");
+    if (unreadBefore + unread) warnings.add("lines-left-out");
+    const last4 = heading.last4 ?? said.last4;
+    const begins = from ?? openedOn;
+    const statement: ParsedStatement = {
+      parser: "pdf",
+      account: { ...(kind ? { kind } : {}), currency, ...(last4 ? { last4 } : {}) },
+      ...(begins ? { from: begins } : {}),
+      ...(to ? { to, closingAsOf: to } : {}),
+      ...(opening === undefined ? {} : { opening }),
+      ...(closing === undefined ? {} : { closing }),
+      lines,
+      unread: unreadBefore + unread,
+      warnings: [...warnings],
+    };
+    return { statement, unread };
   }
-  if (opening === undefined || closing === undefined) warnings.add("no-closing-balance");
-  if (unread) warnings.add("lines-left-out");
-
-  const statement: ParsedStatement = {
-    parser: "pdf",
-    account: { ...(kind ? { kind } : {}), currency, ...(said.last4 ? { last4: said.last4 } : {}) },
-    ...(from ? { from } : {}),
-    ...(to ? { to, closingAsOf: to } : {}),
-    ...(opening === undefined ? {} : { opening }),
-    ...(closing === undefined ? {} : { closing }),
-    lines,
-    unread,
-    warnings: [...warnings],
-  };
-  return { ok: true, statements: [statement] };
 }
