@@ -8,6 +8,7 @@ import { Bi, TvLineup, TvShow, useLang, useSeats, type PersonState } from "../..
 import type { TvViewProps } from "../../tv/views";
 import { useReached } from "../RoomContext";
 import "../../styles/tv-dice.css";
+import { warm } from "../../ui/props";
 
 /** how long the dice tumble (the server's ROLL_MS) */
 const ROLL_MS = 1000;
@@ -113,3 +114,4 @@ export default function TvDice({ v }: TvViewProps<DiceView>) {
     </TvShow>
   );
 }
+TvDice.ahead = () => warm(["glass", "beer", "foam"]);

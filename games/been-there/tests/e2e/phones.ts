@@ -149,7 +149,7 @@ export async function openMenu(p: Phone) {
 
 /** Open the lobby's 玩法设置 (on the host's phone), change something in it, and close it. */
 export async function withRules(host: Phone, change: (sheet: Locator) => Promise<void>) {
-  await host.page.getByRole("button", { name: /^(玩法设置|Game rules)$/ }).click();
+  await host.page.getByRole("button", { name: /^(玩法设置|Rules)$/ }).click();
   const sheet = host.page.locator(".rules-sheet");
   await expect(sheet).toBeVisible();
   await change(sheet);

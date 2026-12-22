@@ -14,6 +14,7 @@ const pulse = (more: Partial<Pulse> = {}): Pulse => ({
     { name: "手切羊肉片", unit: "lb", left: 0, out: true },
     { name: "土鸡蛋 30 枚", unit: "box", left: 2000, out: false },
   ],
+  next: [],
   ...more,
 });
 
@@ -29,7 +30,7 @@ describe("a shop's 每日小结", () => {
       "库存不多：手切羊肉片 卖完了、土鸡蛋 30 枚 还剩 2 盒。",
       "近 30 天卖得最好：土鸡蛋 30 枚、五常大米 10kg。",
       "",
-      "不想再收？在「我的团」点「装修店铺」，取消「每日小结邮件」。",
+      "不想再收？打开商家后台的「店铺」，点「装修店铺」，取消「每日小结邮件」。",
       "",
       "大米团 yesterday (Dec 2): 3 orders, $86.50.",
       "The last 7 days: 5 orders, $128.50.",
@@ -37,7 +38,7 @@ describe("a shop's 每日小结", () => {
       "Running low: 手切羊肉片 sold out; 土鸡蛋 30 枚: 2 boxes left.",
       "Best sellers, last 30 days: 土鸡蛋 30 枚, 五常大米 10kg.",
       "",
-      "To stop these, open My group buys, then Dress your shop, and untick the daily summary.",
+      "To stop these, open My shop, then Shop, Dress your shop, and untick the daily summary.",
     ]);
   });
 

@@ -1,7 +1,8 @@
 import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
-import { boardPath, getBoard, getBookSetup, getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session } from "./api";
+import { boardPath, deskPath, getBoard, getBookSetup, getDesk, getOffer, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, session, shopShown } from "./api";
+import type { MyHome } from "../api";
 import { kept } from "./kept";
 import { seen } from "./pictures";
 import { pushStep } from "./step";
@@ -36,8 +37,13 @@ async function warmMerchant(url: URL) {
     const from = url.searchParams.get("from");
     return from && OFFER_RE.test(from) ? Promise.all([getMy(), getMyDoc(from)]) : getMy();
   }
-  if (!kind || kind === "apply" || (kind === "owner" && id === "weekly")) return getMy();
-  if (kind === "owner" && id === "growth") return getGrowth("week");
+  if (kind === "orders") {
+    const home = await getMy();
+    const shop = shopShown(home.shops, url.searchParams.get("shop") ?? "");
+    return shop && getDesk(shop.slug);
+  }
+  if (!kind || kind === "apply" || kind === "goods" || kind === "shop" || (kind === "owner" && id !== "growth")) return getMy();
+  if (kind === "owner") return getGrowth("week");
   if (kind === "t" && OFFER_RE.test(id)) return sub === "edit" ? getMyDoc(id) : getMyOffer(id);
   if (kind !== "s" || !SLUG_RE.test(id)) return;
   if (sub === "customers") return getMyCustomers(id);
@@ -58,8 +64,12 @@ function merchantReads(url: URL): string[] {
     const from = url.searchParams.get("from");
     return from && OFFER_RE.test(from) ? ["/my", `/my/offers/${from}/doc`] : ["/my"];
   }
-  if (!kind || kind === "apply" || (kind === "owner" && id === "weekly")) return ["/my"];
-  if (kind === "owner" && id === "growth") return ["/owner/growth?by=week"];
+  if (kind === "orders") {
+    const shop = shopShown(kept<MyHome>("/my")?.shops ?? [], url.searchParams.get("shop") ?? "");
+    return ["/my", ...(shop ? [deskPath(shop.slug)] : [])];
+  }
+  if (!kind || kind === "apply" || kind === "goods" || kind === "shop" || (kind === "owner" && id !== "growth")) return ["/my"];
+  if (kind === "owner") return ["/owner/growth?by=week"];
   if (kind === "t" && OFFER_RE.test(id)) return [sub === "edit" ? `/my/offers/${id}/doc` : `/my/offers/${id}`];
   if (kind !== "s" || !SLUG_RE.test(id)) return [];
   if (sub === "customers") return [`/my/shops/${id}/customers`];
@@ -230,7 +240,9 @@ export function navigate(
       if (step !== id) return;
       idle();
       const from = drawn;
-      const turn = buyer ? turnOf(from, path, { back, uaDidIt, reduced: reduced() })
+      // (a merchant's places along the bottom turn as a buyer's do, T81)
+      const across = isTab(from) && isTab(path);
+      const turn = buyer || across ? turnOf(from, path, { back, uaDidIt, reduced: reduced() })
         : reduced() ? "none" : back ? "pop" : "push";
       const grow = turn === "push" && tile && inSight(tile);
       const shrink = turn === "pop" && saved?.tile === from.split("?")[0]
@@ -295,7 +307,7 @@ export function navigate(
         const clear = () => { target.style.viewTransitionName = ""; };
         void running.finished.then(clear, clear);
       }
-      flip(turn, draw, buyer && isTab(from) && isTab(path), picture);
+      flip(turn, draw, across, picture);
     });
   }
 
@@ -308,7 +320,7 @@ export function navigate(
   }
   function down(e: PointerEvent) {
     const a = target(e);
-    if (a && !(buyer && a.matches('.tabbar-tab[aria-current="page"]'))) void warmPage(new URL(a.href)).catch(() => {});
+    if (a && !a.matches('.tabbar-tab[aria-current="page"]')) void warmPage(new URL(a.href)).catch(() => {});
   }
   function open(url: URL, replace: boolean, link?: HTMLAnchorElement) {
     if (url.origin !== location.origin || !inApp(url.pathname)) {
@@ -318,7 +330,7 @@ export function navigate(
     }
     const to = url.pathname + url.search;
     if (buyer && to === address()) return; // two taps before the snapshot
-    const back = buyer && !!link?.matches(".bar-back, [data-back]");
+    const back = !!link?.matches(".bar-back, [data-back]");
     if (back && history.state?.previous === to) {
       history.back();
       return;
@@ -335,7 +347,7 @@ export function navigate(
         state.tile = tile && inSight(tile) ? url.pathname : undefined;
       }
       history.replaceState(state, "");
-      pushStep(buyer ? { previous: address() } : null, url);
+      pushStep({ previous: address() }, url);
     }
     move(back, 0, false, tile, link);
   }
@@ -344,7 +356,7 @@ export function navigate(
     const a = target(e);
     if (!a) return;
     e.preventDefault();
-    if (buyer && a.matches('.tabbar-tab[aria-current="page"]')) {
+    if (a.matches('.tabbar-tab[aria-current="page"]')) {
       scrollTo({ top: 0, behavior: reduced() ? "instant" : "smooth" });
       return;
     }

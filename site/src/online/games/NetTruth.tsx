@@ -28,6 +28,7 @@ import { usePlayers } from "../players";
 import { HostButton, HostRow, TurnLine, useYourTurn, Waiting } from "./common";
 import { Moment } from "../../components/Figure";
 import "../../games/TruthDare.css";
+import { warm } from "../../ui/props";
 
 type Kind = NonNullable<TruthView["kind"]>;
 
@@ -466,3 +467,4 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     </NetFrame>
   );
 }
+NetTruth.ahead = () => warm(["table", "bottle"]);

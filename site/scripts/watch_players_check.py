@@ -13,6 +13,7 @@ Needs the rooms server and the site running (HANDOFF.md, "Run the site locally")
 """
 import os, re, sys, tempfile, time
 from playwright.sync_api import sync_playwright
+import king_moves as K
 import party_test as T
 
 ONLY = [a for a in sys.argv[1:] if not a.startswith("http")]
@@ -180,28 +181,26 @@ def t_prompts(host, everyone, watcher, names):
 def t_king(host, everyone, watcher, names):
     T.start_game(host, everyone, "king")
     v = view(host)
-    ok(v["count"] == 3 and me(watcher) not in v["inRound"], f"[king] three sticks, none for the watcher ({v['count']})")
+    ok(v["count"] == 3 and v["slips"] == 4 and me(watcher) not in v["inRound"], f"[king] three play, none for the watcher ({v['count']})")
     mirrors(watcher, "[king]")
     shot(watcher, "king-deal")
+    ok(watcher.get_by_role("button", name=K.PULL).count() == 0, "[king] nothing to pull on the watcher's phone")
     players = [g for g in everyone if g is not watcher]
-    for i, g in enumerate(players):
-        free = g.locator(".holder-svg g[role=button][aria-disabled='false']")
-        (free.last if i % 2 else free.first).click()
-        time.sleep(0.35)
-    time.sleep(0.9)
     for g in players:
-        g.get_by_role("button", name="记住了").click()
+        K.pull(g)
+    for g in players:
+        K.got(g)
         time.sleep(0.2)
     ok(until(lambda: view(host)["phase"] == "crown"), "[king] crowned when the three players are ready")
-    time.sleep(0.6)
     king = by_pid(everyone, view(host)["king"])
-    king.get_by_role("button", name="国王抽命令").click()
-    ok(until(lambda: view(host)["phase"] == "command"), "[king] command drawn")
-    time.sleep(0.6)
-    king.get_by_role("button", name="有人不做").click()
+    K.order(king)
+    ok(until(lambda: view(host)["phase"] == "command"), "[king] the order is out")
+    ok(me(watcher) not in [c["id"] for c in view(host)["called"]], "[king] the watcher's never called")
+    until(lambda: king.get_by_role("button", name=K.REFUSED).count() == 1, 25000)
+    king.get_by_role("button", name=K.REFUSED).click()
     time.sleep(0.5)
-    chips = texts(king, ".picker .chip")
-    ok(len(chips) == 3 and without_watcher(chips), f"[king] who refused: the three players {chips}")
+    rows = texts(king, ".kg-judge li")
+    ok(len(rows) == len(set(c["id"] for c in view(host)["called"])) and without_watcher(rows), f"[king] who refused: the ones called {rows}")
     shot(king, "king-refuse")
     end_game(host, everyone)
 

@@ -17,6 +17,7 @@ import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, HostRow, joinNames, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
 import { Lineup, Moment } from "../../components/Figure";
+import { warm } from "../../ui/props";
 
 export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, offset } = useRoom();
@@ -242,3 +243,4 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     </NetFrame>
   );
 }
+NetPrompts.ahead = () => warm(["hand-5"]);
