@@ -1,10 +1,11 @@
 // The time is set: the table's amber fills the page, and on it lies a ticket with the date, what it
 // is and who's coming. Under it the calendar and telling the group, then what's left to decide
-// (After.tsx). While the page is open and the time is set, the ticket drops
-// in with a handful of confetti, once.
-import { Repeat2, Send } from "lucide-preact";
+// (After.tsx). While the page is open and the time is set, the ticket drops in with a handful of
+// confetti, once. Someone it doesn't count yet (a friend who opens the link late, or who had said no)
+// has one main thing to do: 我也来.
+import { Armchair, Repeat2, Send } from "lucide-preact";
 import type { ComponentChildren, Ref } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { counted, dayLabel, partLabel, reason, startWindow, weekdayLabel } from "../../engine";
 import { INKS } from "../art/dishes";
@@ -12,7 +13,7 @@ import type { Gathering } from "../gathering";
 import { t } from "../i18n";
 import { After } from "./After";
 import { AddToCalendar } from "./Calendar";
-import { still, useLang } from "./common";
+import { Foot, still, useLang } from "./common";
 import { Faces } from "./Faces";
 import { Plate } from "./Plate";
 import { StartPoll } from "./Start";
@@ -49,7 +50,38 @@ function confetti(box: HTMLElement) {
   }
 }
 
-export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, onTime, children }: { g: Gathering; view: View; /** just set, with the page open */ fresh: boolean; titleRef: Ref<HTMLHeadingElement>; onTell: () => void; onPeople: () => void; onStarts: () => void; onTime: () => void; children: ComponentChildren }) {
+export function Ticket({
+  g,
+  view,
+  fresh,
+  counts,
+  wide,
+  busy,
+  titleRef,
+  onCome,
+  onTell,
+  onPeople,
+  onStarts,
+  onTime,
+  children,
+}: {
+  g: Gathering;
+  view: View;
+  /** just set, with the page open */
+  fresh: boolean;
+  /** I'm among those who are coming */
+  counts: boolean;
+  wide: boolean;
+  busy: boolean;
+  titleRef: Ref<HTMLHeadingElement>;
+  /** I'm coming too, and this start time suits me, if I tapped one */
+  onCome: (start?: number) => void;
+  onTell: () => void;
+  onPeople: () => void;
+  onStarts: () => void;
+  onTime: () => void;
+  children: ComponentChildren;
+}) {
   const lang = useLang();
   const card = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
@@ -60,6 +92,9 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
   const { yes, maybe } = counted(tally);
   const coming = view.people.filter((p) => yes.includes(p.id) || maybe.includes(p.id));
   const past = view.over(settled.day, settled.part);
+  // the heads pop up as the ticket lands, and whoever comes later when they come; the ones there are when it's opened just are
+  const [here] = useState(() => new Set(coming.map((p) => p.id)));
+  const freshOf = (id: string) => (!here.has(id) ? "" : fresh ? "landing" : undefined);
   const weather = view.weatherOf(settled.day, settled.part, settled.from, settled.to);
   const window = startWindow(state.grain, settled);
 
@@ -83,7 +118,19 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
     }, 420);
     return () => clearTimeout(timer);
   }, [fresh]);
+  // I've just said I'm coming: some paper for that too
+  const counted0 = useRef(counts);
+  useEffect(() => {
+    if (counts && !counted0.current && !still() && typeof paper.current?.animate === "function") confetti(paper.current);
+    counted0.current = counts;
+  }, [counts]);
 
+  const comeToo = (
+    <button type="button" class="btn btn-ink btn-block btn-lg" disabled={busy} aria-busy={busy} onClick={() => onCome()}>
+      <Armchair size={22} strokeWidth={2.2} aria-hidden="true" focusable="false" />
+      {t(g.me ? "comeAfterAll" : "comeToo")}
+    </button>
+  );
   const [year, month, date] = settled.day.split("-");
   const hours = settled.part === "day" ? "" : hoursOf(state.grain, settled.part, lang, settled.from, settled.to);
   // "18–24 点" stands under the weekday; anything longer has a line of its own under the date
@@ -94,7 +141,7 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
   const moved = useRef<"" | undefined>();
   if (had.current !== hours) [had.current, moved.current] = [hours, ""];
   return (
-    <div class="set-page" data-fresh={fresh ? "" : undefined}>
+    <div class="set-page" data-fresh={fresh ? "" : undefined} data-asks={!past && !counts && !wide ? "" : undefined}>
       <div class="ticket" ref={card}>
         <div class="ticket-paper" ref={paper} aria-hidden="true" />
         <div class="ticket-plate" ref={plate}>
@@ -126,11 +173,15 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
           )}
           <WeatherLine as="p" weather={weather} soon={!past && view.weatherSoon(settled.day)} />
           {state.starts.length > 0 && (
-            <StartPoll arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => void g.vote(starts)} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
+            <StartPoll arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => (g.me ? void g.vote(starts) : onCome(starts[0]))} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
           )}
           <button type="button" class="ticket-who" onClick={onPeople}>
-            <Faces people={coming} tones={view.tones} most={6} />
-            <span>{reason(tally, view.people, lang)}</span>
+            <Faces people={coming} tones={view.tones} most={6} freshOf={freshOf} />
+            <span>
+              {reason(tally, view.people, lang)}
+              {/* who was asked and hasn't said: "everyone" above is everyone who has */}
+              {!past && view.waiting.length > 0 && <small>{view.waiting.length > 3 ? t("notSaidMany", { n: view.waiting.length }) : t("notSaid", { names: view.waiting.join(lang === "zh" ? "、" : ", ") })}</small>}
+            </span>
           </button>
         </div>
       </div>
@@ -143,11 +194,14 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
           </a>
         ) : (
           <>
-            <AddToCalendar state={state} />
-            <button type="button" class="btn btn-white btn-block btn-lg" onClick={onTell}>
-              <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
-              {t("afterTell")}
-            </button>
+            {!counts && wide && comeToo}
+            <AddToCalendar state={state} second={!counts} />
+            {(counts || g.host) && (
+              <button type="button" class="btn btn-white btn-block btn-lg" onClick={onTell}>
+                <Send size={20} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+                {t("afterTell")}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -155,6 +209,8 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
       {!past && <After view={view} host={g.host} onStarts={window ? onStarts : undefined} onTime={window ? onTime : undefined} onReopen={() => void g.act({ do: "reopen" })} />}
       {children}
       {weather && <WeatherCredit />}
+      {/* on a phone it's under the thumb, where every screen has its main button, however long the ticket */}
+      {!past && !counts && !wide && <Foot class="foot-plain set-foot">{comeToo}</Foot>}
     </div>
   );
 }

@@ -12,8 +12,10 @@ import { IconCalendar, inWeChat, useLang } from "./common";
 /** iPadOS calls itself a Mac; a Mac opens the file in Calendar too. */
 const onApple = (): boolean => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 
-export function AddToCalendar({ state }: { state: EventState }) {
+/** `second`: something else is the main thing to do here (someone who isn't coming yet), so this is one plain button. */
+export function AddToCalendar({ state, second = false }: { state: EventState; second?: boolean }) {
   useLang();
+  const look = `btn ${second ? "btn-white" : "btn-ink"} btn-block btn-lg`;
   const [stuck, setStuck] = useState(false);
   if (!state.settled) return null;
   const { day, part, at, from, to } = state.settled;
@@ -23,7 +25,7 @@ export function AddToCalendar({ state }: { state: EventState }) {
   if (inWeChat())
     return (
       <>
-        <button type="button" class="btn btn-ink btn-block btn-lg" onClick={() => setStuck(true)}>
+        <button type="button" class={look} onClick={() => setStuck(true)}>
           <IconCalendar size={20} />
           {t("calAdd")}
         </button>
@@ -39,13 +41,15 @@ export function AddToCalendar({ state }: { state: EventState }) {
   const elsewhere = { target: "_blank", rel: "noopener" };
   return (
     <div class="set-cal">
-      <a class="btn btn-ink btn-block btn-lg" href={apple ? file : google} {...(apple ? {} : elsewhere)}>
+      <a class={look} href={apple ? file : google} {...(apple ? {} : elsewhere)}>
         <IconCalendar size={20} />
         {t("calAdd")}
       </a>
-      <a class="link-btn" href={apple ? google : file} {...(apple ? elsewhere : {})}>
-        {t(apple ? "calGoogle" : "calFile")}
-      </a>
+      {!second && (
+        <a class="link-btn" href={apple ? google : file} {...(apple ? elsewhere : {})}>
+          {t(apple ? "calGoogle" : "calFile")}
+        </a>
+      )}
     </div>
   );
 }

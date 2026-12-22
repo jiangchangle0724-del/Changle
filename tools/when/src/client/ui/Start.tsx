@@ -7,7 +7,7 @@ import type { Person } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
 
-/** `me`: this phone's row, which it takes to vote. The host sets the time most people tapped. */
+/** `me`: this phone's row; someone without one says who they are on the way (`onVote` sees to it). The host sets the time most people tapped. */
 export function StartPoll({
   arriving,
   times,
@@ -45,7 +45,6 @@ export function StartPoll({
               key={at}
               type="button"
               aria-pressed={on}
-              disabled={!me}
               style={{ "--i": String(i) }}
               aria-label={t("startCountLabel", { time: clock(at, lang), n: ids.length })}
               onClick={() => onVote(on ? mine.filter((x) => x !== at) : [...mine, at])}
@@ -62,7 +61,6 @@ export function StartPoll({
           );
         })}
       </div>
-      {!me && <p class="starts-note">{t("startNeedName")}</p>}
       {host && (
         <div class="starts-host">
           <button type="button" class="btn btn-sm btn-ink" disabled={lead === null} onClick={() => lead !== null && onSet(lead)}>

@@ -47,14 +47,13 @@ test("the host asks what time to start, everyone says on the ticket, the host se
   await guest.locator(".toast").getByRole("button", { name: "看看" }).click();
   await top(guest);
 
-  // everyone sees the times; someone who hasn't answered is asked to do that first
+  // everyone sees the times, someone who has never answered too (what happens when they tap one is in rsvp.spec.ts)
   await expect(times(guest)).toHaveText(["18:00", "18:30", "19:00"]);
   await expect(set(host)).toHaveText("还没人点");
   await expect(set(host)).toBeDisabled();
   const stranger = await open(browser, p);
   await expect(ticket(stranger)).toBeVisible();
-  await expect(times(stranger).first()).toBeDisabled();
-  await expect(stranger.locator(".starts-note")).toHaveText("先填你的时间，就能点");
+  await expect(times(stranger)).toHaveText(["18:00", "18:30", "19:00"]);
 
   await times(guest).nth(1).click();
   await times(guest).nth(2).click();

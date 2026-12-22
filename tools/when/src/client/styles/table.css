@@ -396,9 +396,10 @@ html[data-set] body {
   gap: var(--space-4);
   margin: var(--space-3) 0 var(--space-2);
 }
+/* the date is a picture as wide as the ticket: a browser's larger text stops growing where it would leave it */
 .ticket-num {
   font-family: var(--font-display);
-  font-size: var(--text-poster);
+  font-size: min(var(--text-poster), 34vw);
   font-weight: 900;
   letter-spacing: -0.07em;
   line-height: 0.84;
@@ -407,7 +408,7 @@ html[data-set] body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  font-size: var(--text-2xl);
+  font-size: min(var(--text-2xl), 9vw);
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.16;
@@ -415,12 +416,12 @@ html[data-set] body {
 }
 .ticket-side small {
   color: var(--color-text-2);
-  font-size: var(--text-md);
+  font-size: min(var(--text-md), 5.4vw);
   font-weight: 700;
   letter-spacing: 0;
 }
 :lang(en) .ticket-side {
-  font-size: var(--text-xl);
+  font-size: min(var(--text-xl), 6.9vw);
 }
 .ticket-hours {
   white-space: nowrap;
@@ -459,11 +460,24 @@ html[data-set] body {
   line-height: 1.35;
   text-align: end;
 }
+/* the heads pop up one after another once the ticket has landed; whoever comes later pops up at once */
+.ticket-who .face[data-new] {
+  animation: pop var(--dur-emphasis) var(--ease-pop) backwards;
+}
+.ticket-who .face[data-new="landing"] {
+  animation-delay: calc(var(--dur-emphasis) * 1.6 + var(--i) * var(--dur-enter) / 3);
+}
 .ticket-who > span:last-child {
   min-width: 0;
   /* a line breaks after a phrase, never in the middle of a word */
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+.ticket-who small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 .ticket-who::before,
 .ticket-who::after {
@@ -513,9 +527,6 @@ html[data-set] body {
 .starts-times button[aria-pressed="true"] {
   background: var(--gel);
 }
-.starts-times button:disabled {
-  color: var(--color-text-3);
-}
 .starts-times small {
   display: inline-flex;
   align-items: center;
@@ -530,10 +541,6 @@ html[data-set] body {
   animation: pop var(--dur-emphasis) var(--ease-pop) backwards;
   animation-delay: calc(var(--dur-emphasis) + var(--i) * var(--dur-enter) / 3);
 }
-.starts-note {
-  color: var(--color-text-2);
-  font-size: var(--text-xs);
-}
 .starts-host {
   display: flex;
   flex-wrap: wrap;
@@ -543,7 +550,7 @@ html[data-set] body {
 }
 
 /* over the shade the ticket throws */
-.set-page > :not(.ticket) {
+.set-page > :not(.ticket):not(.foot) {
   position: relative;
 }
 /* the ticket has just landed: what's under it comes up after it */
@@ -601,6 +608,25 @@ html[data-set] .set-page .link-btn {
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--cream);
 }
+/* 我也来, for someone the ticket doesn't count yet: it lies on the page, whatever of it is under the
+   thumb, and at the end of the page on the foot of the cream sheet */
+.set-foot {
+  --foot-h: 108px;
+  margin-top: calc(var(--foot-h) * -1 - var(--safe-bottom));
+  background: none;
+}
+:root[data-room="short"] .set-foot {
+  --foot-h: 98px;
+}
+:root[data-room="tight"] .set-foot {
+  --foot-h: 82px;
+}
+.set-foot .btn {
+  outline: 3px solid var(--table);
+}
+.set-page[data-asks] .set-more {
+  padding-bottom: calc(var(--safe-bottom) + 120px);
+}
 .set-more-top {
   display: flex;
   justify-content: space-between;
@@ -617,6 +643,7 @@ html[data-set] .set-page .link-btn {
     transition: none;
   }
   .here-done svg,
+  .ticket-who .face[data-new],
   .ticket-hours[data-changed],
   .starts[data-arriving] .starts-q,
   .starts[data-arriving] .starts-times button,

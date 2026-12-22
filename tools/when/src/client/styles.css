@@ -1192,6 +1192,15 @@ html.has-sheet body {
   font-weight: 800;
 }
 /* the best stretch of a time, at the top of its sheet */
+/* my own answer, on a time's sheet: beside its question */
+.slot-mine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.slot-mine .seg {
+  flex: 1;
+}
 .slot-meet {
   display: flex;
   flex-direction: column;
@@ -1371,11 +1380,8 @@ html.has-sheet body {
   padding: 0 var(--gutter);
   pointer-events: none;
 }
-/* the ticket on a phone has no button at the bottom to stay clear of */
-@media (max-width: 899px) {
-  html[data-set] .toast-wrap {
-    bottom: calc(var(--safe-bottom) + var(--space-4));
-  }
+.toast-wrap[data-low] {
+  bottom: calc(var(--safe-bottom) + var(--space-4));
 }
 .toast {
   display: flex;
@@ -1384,6 +1390,8 @@ html.has-sheet body {
   max-width: 460px;
   padding: var(--space-3) var(--space-4);
   border-radius: 24px;
+  /* the page's color round it: it can lie over a button as dark as itself */
+  outline: 3px solid var(--color-bg);
   background: var(--night);
   box-shadow: var(--shadow-float);
   color: var(--cream);

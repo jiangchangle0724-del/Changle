@@ -420,10 +420,10 @@ export function Keep({ text }: { text: string }) {
   );
 }
 
-/** A short line that comes and goes near the bottom of the screen; with `action`, it carries one thing to press. */
-export function Toast({ text, action }: { text: string | null; action?: { label: string; run: () => void } }) {
+/** A short line that comes and goes near the bottom of the screen; with `action`, it carries one thing to press. `low`: there is no button at the bottom to stay clear of. */
+export function Toast({ text, action, low = false }: { text: string | null; action?: { label: string; run: () => void }; low?: boolean }) {
   return (
-    <div class="toast-wrap" aria-live="polite">
+    <div class="toast-wrap" aria-live="polite" data-low={low ? "" : undefined}>
       {text && (
         <div class="toast" key={text} data-action={action ? "" : undefined}>
           <span>

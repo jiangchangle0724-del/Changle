@@ -137,8 +137,13 @@ says who is free. The host has one main button, 就定周六晚上, and everythi
 how few is too few, filling in for someone, another phone) behind 管理. When everyone who answered is
 busy, it says so and offers other days, with the same people and title.
 
-**The ticket** has the date, what it is, the weather and who's coming; adding it to the calendar and
-telling the group; then what's left: what time to start, where to eat, what to play.
+**The ticket** has the date, what it is, the weather, who's coming and who hasn't said; adding it to the
+calendar and telling the group; then what's left: what time to start, where to eat, what to play. Whoever
+it doesn't count yet, a friend who opens the link late or one who had said no, has one thing to do, under
+the thumb: 我也来. It asks their name if the phone doesn't know it, marks them free for the time that's
+set (all of it) and leaves their other answers alone; a start time tapped on the way is saved too. The
+group message names those who haven't said, over the link. On any time's own sheet (a cell of everyone's
+grid, the heads on the ticket) I can change my answer to that one time.
 
 **A wide screen** (from 900px) has my times on the left and the table on the right, changing as I paint.
 A phone held sideways has the question on the left and the grid beside it.

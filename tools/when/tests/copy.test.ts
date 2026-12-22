@@ -159,6 +159,16 @@ test("nobody free is said as it is, without adding maybes to the free count; eve
   }
 });
 
+test("whoever was asked and hasn't said is told where they still can, by name when there are few", () => {
+  for (const lang of languages) for (const tone of tones) for (const pick of picks) {
+    const said = (missing: string[], starts: number[] = []) => resultText({ ...result, missing, starts }, tone, lang, pick).split("\n");
+    assert.equal(said(["佳佳", "Leo"]).at(-2), lang === "zh" ? "佳佳、Leo，来的话点链接说一声。" : "佳佳, Leo: tap the link if you can come.");
+    assert.ok(!said(Array.from({ length: 6 }, (_, i) => `朋友${i}`)).join().includes("朋友0"));
+    assert.equal(said(["Leo"], [1080, 1110]).length, said([]).length + 2, "after the start times");
+    assert.equal(said(["Leo"]).at(-1), url);
+  }
+});
+
 test("start times being asked about have a line of their own, right over the link they're tapped at", () => {
   for (const lang of languages) for (const tone of tones) for (const pick of picks) {
     const lines = resultText({ ...result, starts: [1080, 1110, 1140] }, tone, lang, pick).split("\n");

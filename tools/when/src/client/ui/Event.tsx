@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, dayLabel, deadlineLabel, inviteText, linkCard, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, counted, dayLabel, deadlineLabel, inviteText, linkCard, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, moveLink, recents, seated } from "../api";
@@ -15,7 +15,7 @@ import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
 import { TABLE_R, VIEW } from "../seats";
 import { passed, track } from "../track";
-import { CopySheet, SentenceSheet, SetTimeSheet, SlotSheet } from "./Answers";
+import { AnswerSeg, CopySheet, SentenceSheet, SetTimeSheet, SlotSheet } from "./Answers";
 import { still, Toast, TopBar, useLang, useMedia } from "./common";
 import { AllTimes, Everyone } from "./Everyone";
 import { Fill } from "./Fill";
@@ -36,6 +36,7 @@ type Open =
   | { kind: "slot"; slot: SlotKey }
   | { kind: "time"; slot: SlotKey }
   | { kind: "person"; id: string }
+  | { kind: "come"; start?: number }
   | { kind: "moveAsk"; key: string; here: string; there: string }
   | { kind: "share"; what: "made" | "invite" | "nudge" | "result" }
   | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "qr" | "picture" | "invited" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
@@ -87,7 +88,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const [open, setOpen] = useState<Open>(null);
   const [toast, setToast] = useState<{ text: string; go?: { label: string; run: () => void } } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  /** how many times something has been said: whether a failure has been explained already */
+  const saidSo = useRef(0);
   const say = (key: Key, vars?: Record<string, string | number>, go?: { label: string; run: () => void }, ms = 2800) => {
+    saidSo.current++;
     clearTimeout(toastTimer.current);
     setToast({ text: t(key, vars), go });
     toastTimer.current = setTimeout(() => setToast(null), ms);
@@ -126,6 +130,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (had.current === false && g.me) {
       track("join");
       setSitDown("me");
+      // the answer went through by itself after a failure: nobody has to be asked their name again
+      setOpen((now) => (now?.kind === "come" ? null : now));
     }
     had.current = !!g.me;
   }, [state === undefined, g.me?.id]);
@@ -280,6 +286,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const others = recents().filter((r) => r.code !== code && r.grain === state.grain && !!r.days?.some((day) => state.days.includes(day)));
   const toneNext = state.people.length;
 
+  /** the ticket counts me among those who are coming */
+  const who = view.settledTally && counted(view.settledTally);
+  const coming = !!g.me && !!who && (who.yes.includes(g.me.id) || who.maybe.includes(g.me.id));
+
   /** Set a time: at the stretch that suits the most, by the period, when that's narrower than the whole of it. */
   const settle = async (x: Tally) => {
     setOpen(null);
@@ -313,12 +323,40 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     }
   };
 
-  /** My answer to one time, from its sheet: free, will try, or not free (undefined). */
+  /** My answer to one time, from its sheet: free, will try, or not free (undefined). To the time that's set, it means all of it. */
   const answerSlot = (slot: SlotKey, answer: Answer | undefined) => {
     const next = { ...g.mine };
+    const times = { ...g.myTimes };
     if (answer) next[slot] = answer;
     else delete next[slot];
-    g.put(next);
+    if (slot === view.settledSlot) delete times[slot];
+    g.put(next, times);
+  };
+  /** 我也来, off the ticket: someone it doesn't count yet can make it. With the start time they tapped, if that's how they came. */
+  const come = async (as: string, start?: number) => {
+    const before = saidSo.current;
+    setBusy(true);
+    answerSlot(view.settledSlot!, 2);
+    const ok = await g.nameMe(as);
+    setBusy(false);
+    // not through yet: it goes on trying by itself (a full table has said so already)
+    if (!ok) return void (saidSo.current === before && say("failed"));
+    setOpen(null);
+    if (start !== undefined) void g.vote([start]);
+    toTicket();
+  };
+  const comeOrName = (start?: number) => {
+    const as = g.me?.name ?? g.name.trim();
+    if (as) void come(as, start);
+    else setOpen({ kind: "come", start });
+  };
+  /** My own answer to a time, on its sheet; not while I fill in for someone, or once it's gone by. */
+  const mineAt = (slot: SlotKey) => {
+    const { day, part } = parseSlot(slot)!;
+    if (!g.me || g.proxy || view.over(day, part)) return undefined;
+    // the time that was set can be narrower than what I gave: what counts is whether I'm counted
+    const answer: Answer | undefined = slot === view.settledSlot && who ? (who.yes.includes(g.me.id) ? 2 : who.maybe.includes(g.me.id) ? 1 : undefined) : g.mine[slot];
+    return { answer, onAnswer: (next: Answer | undefined) => answerSlot(slot, next) };
   };
   /** The part of one time I'm free for, from its sheet; all of it keeps no hours. */
   const spanSlot = (slot: SlotKey, span: Span) => {
@@ -389,7 +427,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     </>
   );
   const table = showTicket ? (
-    <Ticket g={g} view={view} fresh={fresh} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: "result" })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })}>
+    <Ticket g={g} view={view} fresh={fresh} counts={coming} wide={wide} busy={busy} onCome={comeOrName} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: "result" })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })}>
       <div class="set-more">
         <div class="set-more-top">
           {!wide && !view.done && (
@@ -452,7 +490,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       )}
 
       {open?.kind === "slot" && (
-        <SlotSheet slot={open.slot} view={view} host={g.host} weather={view.weatherOf(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part)} onPick={() => void settle(tally(open.slot))} onClose={() => setOpen(null)} />
+        <SlotSheet slot={open.slot} view={view} host={g.host} weather={view.weatherOf(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part)} mine={mineAt(open.slot)} onPick={() => void settle(tally(open.slot))} onClose={() => setOpen(null)} />
       )}
       {open?.kind === "time" && view.rangeOf(open.slot) && (
         <TimeSheet
@@ -461,15 +499,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           span={mySpan(open.slot, view.rangeOf(open.slot)!)}
           onSpan={(span) => spanSlot(open.slot, span)}
           disabled={g.mine[open.slot] === undefined}
-          top={
-            <div class="seg" role="group" aria-label={slotLabel(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part, lang)}>
-              {([2, 1, undefined] as const).map((answer) => (
-                <button key={String(answer)} type="button" aria-pressed={g.mine[open.slot] === answer} onClick={() => answerSlot(open.slot, answer)}>
-                  {t(answer === 2 ? "legendFree" : answer === 1 ? "legendMaybe" : "legendNo")}
-                </button>
-              ))}
-            </div>
-          }
+          top={<AnswerSeg answer={g.mine[open.slot]} label={slotLabel(parseSlot(open.slot)!.day, parseSlot(open.slot)!.part, lang)} onAnswer={(answer) => answerSlot(open.slot, answer)} />}
           bottom={
             g.mine[open.slot] !== undefined &&
             Object.keys(g.mine).some((key) => key !== open.slot && parseSlot(key)?.part === parseSlot(open.slot)!.part) && (
@@ -496,6 +526,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
+      {open?.kind === "come" && <NameSheet first name={g.name} waiting={view.waiting} tone={toneNext} busy={busy} onName={(as) => void come(as, open.start)} onClose={() => setOpen(null)} />}
       {open?.kind === "name" && <NameSheet first name={g.name} waiting={view.waiting} tone={toneNext} busy={busy} onName={(as) => void finish(as)} onClose={() => setOpen(null)} />}
       {open?.kind === "me" && g.me && (
         <NameSheet first={false} name={g.me.name} waiting={[]} tone={toneNext} busy={busy} onName={(as) => (setOpen(null), void g.nameMe(as))} onClose={() => setOpen(null)} onMove={() => setOpen({ kind: "move" })} />
@@ -527,7 +558,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           write={(tone, inLang, pick) => {
             const url = passed(link, "friend");
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang) }, tone, inLang, pick);
-            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts }), tone, inLang, pick);
+            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting }), tone, inLang, pick);
             return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang) }, tone, inLang, pick);
           }}
           onPicture={() => setOpen({ kind: "picture" })}
@@ -578,7 +609,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
-      <Toast text={toast?.text ?? null} action={toast?.go} />
+      <Toast text={toast?.text ?? null} action={toast?.go} low={showTicket && !wide && (coming || view.over(state.settled!.day, state.settled!.part))} />
     </div>
   );
 }

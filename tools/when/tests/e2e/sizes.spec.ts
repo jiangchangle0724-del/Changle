@@ -24,6 +24,13 @@ async function uncrowded(page: Page) {
       const [is, room] = [range.getBoundingClientRect(), (words.closest(".grid-day, .grid-part, .cell") ?? words).getBoundingClientRect()];
       if (is.width > room.width + 1.5) out.push(`${words.className || words.tagName} "${words.textContent}": ${Math.round(is.width)} > ${Math.round(room.width)}`);
     }
+    // what's written on the ticket stays on it, the huge date too
+    for (const words of document.querySelectorAll<HTMLElement>(".ticket-card h1, .ticket-num, .ticket-side > *, .ticket-hours, .ticket-who > span, .starts-q")) {
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      const [is, card] = [range.getBoundingClientRect(), words.closest(".ticket-card")!.getBoundingClientRect()];
+      if (is.width > 2 && (is.left < card.left - 0.5 || is.right > card.right + 0.5)) out.push(`${words.className || words.tagName} "${words.textContent}" leaves the ticket: ${Math.round(is.left - card.left)}, ${Math.round(card.right - is.right)}`);
+    }
     return out;
   });
   expect(crowded).toEqual([]);
@@ -91,6 +98,18 @@ for (const viewport of [
         await act(request, p, { do: "settle", slot: `${days[1]}:eve`, from: 1170, to: 1350 });
         await expect(host.locator(".ticket")).toBeVisible();
         await look(host);
+        // a friend who opens it only now, with a start time being asked about: the one thing to do is in sight
+        await act(request, p, { do: "starts", times: [1170, 1200, 1230, 1260] });
+        const late = await phoneOf(browser, p, undefined, { viewport, locale }, text);
+        await expect(late.locator(".starts-times button")).toHaveCount(4);
+        await expect(late.locator(".set-foot .btn")).toBeInViewport({ ratio: 1 });
+        await look(late);
+        await late.locator(".set-foot .btn").click();
+        await sheet(late).locator(".who").first().click();
+        await expect(sheet(late)).toHaveCount(0);
+        await late.locator(".ticket-who").click();
+        await expect(sheet(late).locator(".slot-mine")).toBeVisible();
+        await look(late);
       });
 
 for (const locale of ["zh-CN", "en-CA"])

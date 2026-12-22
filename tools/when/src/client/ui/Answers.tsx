@@ -2,7 +2,7 @@
 // gathering can lend, and the card that follows the mouse on a computer.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { applyReading, atTime, dateLabel, heardLine, partLabel, readSentence, reason, slotLabel, spanLabel, weekdayLabel } from "../../engine";
-import type { Answers, EventState, Lang, Person, SentenceContext, SlotKey, Span, Tally, Times, Weather } from "../../engine";
+import type { Answer, Answers, EventState, Lang, Person, SentenceContext, SlotKey, Span, Tally, Times, Weather } from "../../engine";
 import { api, ApiFail, forget, type Recent } from "../api";
 import { t } from "../i18n";
 import { IconCheck, IconClose, IconStar, IconWave, Keep, Sheet, useLang } from "./common";
@@ -35,8 +35,25 @@ function Names({ ids, view, slot }: { ids: readonly string[]; view: View; slot: 
   );
 }
 
-/** One time: the table as it would be then, and everyone by name. The host can set it from here. */
-export function SlotSheet({ slot, view, host, weather, onPick, onClose }: { slot: SlotKey; view: View; host: boolean; weather: Weather | null; onPick: () => void; onClose: () => void }) {
+/** One answer out of the three there are. */
+export function AnswerSeg({ answer, label, onAnswer }: { answer: Answer | undefined; label: string; onAnswer: (answer: Answer | undefined) => void }) {
+  useLang();
+  return (
+    <div class="seg" role="group" aria-label={label}>
+      {([2, 1, undefined] as const).map((one) => (
+        <button key={String(one)} type="button" aria-pressed={answer === one} onClick={() => onAnswer(one)}>
+          {t(one === 2 ? "legendFree" : one === 1 ? "legendMaybe" : "legendNo")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * One time: the table as it would be then, and everyone by name. The host can set it from here.
+ * `mine`: my own answer to it, which can be changed here too, once I have a row and while the time is ahead.
+ */
+export function SlotSheet({ slot, view, host, weather, mine, onPick, onClose }: { slot: SlotKey; view: View; host: boolean; weather: Weather | null; mine?: { answer: Answer | undefined; onAnswer: (answer: Answer | undefined) => void }; onPick: () => void; onClose: () => void }) {
   const lang = useLang();
   const x = view.tallyOf(slot);
   const settled = slot === view.settledSlot;
@@ -58,6 +75,12 @@ export function SlotSheet({ slot, view, host, weather, onPick, onClose }: { slot
       <WeatherLine as="p" weather={weather} />
       {x.out && <p class="note">{x.out === "must" ? t("outMust") : t("outFew", { n: view.state.minPeople })}</p>}
       <RoundTable class="table-small" guests={guests} mine={view.mine} activity={view.activity} label={label} />
+      {mine && (
+        <div class="slot-mine">
+          <b aria-hidden="true">{t("slotMine")}</b>
+          <AnswerSeg answer={mine.answer} label={t("slotMine")} onAnswer={mine.onAnswer} />
+        </div>
+      )}
       {x.meet && (
         <p class="slot-meet">
           <Keep text={t("timeMeet", { span: spanLabel([x.meet.from, x.meet.to], lang) })} />

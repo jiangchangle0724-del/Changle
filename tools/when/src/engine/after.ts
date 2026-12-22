@@ -12,7 +12,7 @@ import type { Weather } from "./weather";
  * for it, and who will try, as the page counts them. `from` and `to`: the minutes, when
  * the time was set to them. `weather`: its forecast, where the forecast reaches it.
  */
-export function resultWords(input: { title: string; day: Day; part: Part; from?: number; to?: number; tally: Tally; people: readonly Person[]; url: string; weather?: Weather | null; starts?: readonly number[] }): ResultWords {
+export function resultWords(input: { title: string; day: Day; part: Part; from?: number; to?: number; tally: Tally; people: readonly Person[]; url: string; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[] }): ResultWords {
   const { yes, maybe } = counted(input.tally);
   const names = maybe.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean);
   return {
@@ -27,6 +27,7 @@ export function resultWords(input: { title: string; day: Day; part: Part; from?:
     maybe: names,
     weather: input.weather ?? null,
     starts: input.starts ?? [],
+    missing: input.missing ?? [],
   };
 }
 
