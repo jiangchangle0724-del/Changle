@@ -56,7 +56,9 @@ export function NetPenaltyLayer() {
 
   // 流氓十三张 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass
   const colors = (room.playing === "rogue" || room.playing === "truth") && pen.kind !== "safe" ? tableColors(playersOf(room.seats)) : null;
-  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : "drink"} /> : undefined;
+  // (国王杯: the deck's last king has the whole cup, in both hands)
+  const cup = pen.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup";
+  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : cup ? "cup" : "drink"} /> : undefined;
 
   const names = everyone ? (
     <span className="stamp-name-list">

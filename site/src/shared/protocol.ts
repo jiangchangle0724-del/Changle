@@ -188,6 +188,8 @@ export type RogueView = {
   order?: string[];
   /** whom the last deck landed on most: the crown is theirs for this one */
   kings?: string[];
+  /** 国王杯: how many kings have poured into the cup this deck, one that is up included (data/rogue13.ts `cupNow` says what that leaves in it) */
+  cup?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   /** `opens`: when the number may be tapped */
@@ -295,6 +297,9 @@ export type DrawView = {
    * one character) and another letter.
    */
   hint: { zh: number; latin: number; en: string; step?: number; kind?: T | null; zhShown?: string | null } | null;
+  /** From halfway, for the players still guessing: pieces to tap in order instead of typing, and how many make the answer (none from an older server). */
+  bank?: { zh: string[]; en: string[]; zhN: number; enN: number };
+  /** The word: on the drawer's phone, on the phone of whoever has got it, and everywhere once the round is over. */
   word: T | null;
   /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server).
    * `near`: a wrong guess that's nearly right, on the phones of the one who typed it and the drawer only. */
@@ -1289,7 +1294,9 @@ export type ServerMsg =
 export const LINE_ASK = "?";
 export const LINE_OK = "!";
 
-/** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
-export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];
+/** 你画我猜's inks, in the order the plate shows them: white, then the rainbow (red, orange, yellow, green, blue, violet). */
+export const INK_COLORS = ["#f5f4fd", "#ff4453", "#ff8c42", "#f5df3b", "#4be38f", "#31b9ff", "#b072ff"];
+/** The red and the pink of a page opened before 2026-12-22: still good ink. */
+export const INK_BEFORE = ["#ff4d6d", "#ff5fa2"];
 /** The eraser's "ink": a stroke drawn with it takes ink off the board instead of putting it on. */
 export const INK_ERASER = "erase";

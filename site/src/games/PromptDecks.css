@@ -11,6 +11,11 @@
   /* the toy stands out over the card's top edge */
   padding-top: var(--space-3);
 }
+/* (and it takes all of that room: GameShell.css's two springs, which hold a small game in the middle, are off) */
+.game-screen > .game-body.game-body:has(> .pd-table)::before,
+.game-screen > .game-body.game-body:has(> .pd-table)::after {
+  content: none;
+}
 .pd-table > .pd-deck {
   flex: 1 1 0;
   min-height: 132px;

@@ -1,5 +1,6 @@
 import type { T } from "../../i18n";
 import {
+  INK_BEFORE,
   INK_COLORS,
   INK_ERASER,
   MAX_SEATS,
@@ -654,7 +655,7 @@ export class RoomEngine {
     switch (op?.o) {
       case "b": {
         if (list.length >= 400 || full()) return;
-        const c = INK_COLORS.includes(op.c) || op.c === INK_ERASER ? op.c : INK_COLORS[0];
+        const c = INK_COLORS.includes(op.c) || INK_BEFORE.includes(op.c) || op.c === INK_ERASER ? op.c : INK_COLORS[0];
         const w = num(op.w, 0.003, 0.06) ?? 0.012;
         const p = points(op.p, 2);
         if (!p.length || typeof op.id !== "string") return;
@@ -971,7 +972,7 @@ function points(raw: unknown, max: number): number[] {
     const x = Number(raw[i]);
     const y = Number(raw[i + 1]);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    out.push(Math.round(Math.min(1, Math.max(0, x)) * 1000) / 1000, Math.round(Math.min(1, Math.max(0, y)) * 1000) / 1000);
+    out.push(Math.round(Math.min(1, Math.max(0, x)) * 1e4) / 1e4, Math.round(Math.min(1, Math.max(0, y)) * 1e4) / 1e4);
   }
   return out;
 }

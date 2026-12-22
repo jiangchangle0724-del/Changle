@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house].mp3 and src/games/rogueHostLines.ts.
+"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house|-cup].mp3 and src/games/rogueHostLines.ts.
 
 He (a 团子, by the sound of him) calls every card as it lands, so nobody has to lean over the phone to
 read it, and referees the rounds. Three files a language, fetched only when a table needs them: the
 thirteen cards as they come (and the calls), the same for a table with its own penalty (`pay`: nobody is
-told to drink), and the other ways of playing a rank (`house`).
+told to drink), and the other ways of playing a rank (`house`); the king's cup (`cup`) has one of its own.
 
 Made the way scripts/freeze_voice.py makes 木头人蹦迪's voice, with its helpers: Kokoro (Apache-2.0, a
 small open speech model that runs on this computer; LICENSES.md). Set-up and models: see there. Then:
-  python scripts/rogue_voice.py <the models' folder> [--check <SenseVoice's folder>] [--try <voice>]
+  python scripts/rogue_voice.py <the models' folder> [--check <SenseVoice's folder>] [--try <voice>] [--only <part>]
 Only needed to change a line. Listen to the files too.
 """
 import os, subprocess, sys, tempfile
@@ -91,6 +91,13 @@ LINES = {
             "categories": "分类题！你来出，卡住就喝！",
             "round": "国王请客！全场干杯！",
         },
+        # 国王杯: a king that pours, the deck's last one; and both for a penalty of the table's own
+        "cup": {
+            "cup": "国王杯！往杯子里倒酒！",
+            "cupLast": "最后一个国王！整杯，全喝掉！",
+            "cupPay": "国王杯！先不罚，存进杯子里！",
+            "cupLastPay": "最后一个国王！攒的罚，全归你！",
+        },
     },
     "en": {
         "base": {
@@ -154,6 +161,12 @@ LINES = {
             "categories": "Categories! Get stuck, and drink!",
             "round": "The king's buying! Everybody drinks!",
         },
+        "cup": {
+            "cup": "King's cup! Pour your drink in!",
+            "cupLast": "Last king! Drink the whole cup!",
+            "cupPay": "King's cup! Save one up!",
+            "cupLastPay": "Last king! They're all yours!",
+        },
     },
 }
 # who says it: voice, semitones up, the usual speed; and the crowd for "go" (voice, semitones up, seconds late)
@@ -164,6 +177,19 @@ CROWD = {
 }
 
 
+def kept():
+    """what the page's own list says now: a run that makes one part (--only) leaves the others as they are"""
+    import re
+
+    out = {}
+    for lang, body in re.findall(r"^  (zh|en): \{\n(.*?)^  \},$", open(TS).read(), re.M | re.S):
+        out[lang] = {
+            part: (file, {k: (float(a), float(n)) for k, a, n in re.findall(r"(\w+): \[([\d.]+), ([\d.]+)\]", lines)})
+            for part, file, lines in re.findall(r'^    (\w+): \{\n      file: "([^"]+)",\n      lines: \{\n(.*?)^      \},$', body, re.M | re.S)
+        }
+    return out
+
+
 def main():
     models = os.path.abspath(sys.argv[1])
     from kokoro_onnx import Kokoro
@@ -171,6 +197,7 @@ def main():
 
     arg = lambda flag: sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv else None
     langs = [arg("--lang")] if arg("--lang") else list(LINES)
+    only = arg("--only")
     g2p = zh.ZHG2P(version="1.1")
     engine = {}
 
@@ -217,12 +244,14 @@ def main():
             return f"{s.result.text} {s.result.emotion}"
 
     os.makedirs(OUT, exist_ok=True)
-    table = {}
+    table = kept() if only else {}
     for lang in langs:
         voice, semis, usual = HOST[lang]
         voice = arg("--try") or voice
-        table[lang] = {}
+        table.setdefault(lang, {})
         for part, lines in LINES[lang].items():
+            if only and part != only:
+                continue
             parts, at, where = [np.zeros(int(0.1 * RATE), np.float32)], 0.1, {}
             for key, line in lines.items():
                 words, speed = line if isinstance(line, tuple) else (line, usual)
@@ -254,7 +283,7 @@ def main():
         return
     with open(TS, "w") as f:
         f.write("/** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */\n")
-        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\", HostFile>> = {\n")
+        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\" | \"cup\", HostFile>> = {\n")
         for lang, files in table.items():
             f.write(f"  {lang}: {{\n")
             for part, (file, where) in files.items():

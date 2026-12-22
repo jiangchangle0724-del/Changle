@@ -155,10 +155,10 @@ Shake It Off | Taylor Swift | en party |
 Love Story | Taylor Swift | en ktv | 
 Cruel Summer | Taylor Swift | en hot | 
 Mr. Brightside | The Killers | en party | 
-Don't Stop Believin' | Journey | en ktv | 
-Sweet Caroline | Neil Diamond | en party ktv | 
+Don't Stop Believin' | Journey | en ktv old | 
+Sweet Caroline | Neil Diamond | en party ktv old | 
 Dancing Queen | ABBA | en party old | 
-Y.M.C.A. | Village People | en party | ymca
+Y.M.C.A. | Village People | en party old | ymca
 Macarena | Los Del Rio | en party kids | @zWaymcVmJ-A
 Gasolina | Daddy Yankee | en party | 
 Timber | Pitbull | en party | 
@@ -190,6 +190,22 @@ Espresso | Sabrina Carpenter | en hot |
 Please Please Please | Sabrina Carpenter | en | 
 BIRDS OF A FEATHER | Billie Eilish | en hot slow | 
 bad guy | Billie Eilish | en party | 
+Someone Like You | Adele | en ktv slow | 
+All of Me | John Legend | en ktv slow | @450p7goxZqg
+Thinking Out Loud | Ed Sheeran | en ktv slow | 
+Yellow | Coldplay | en ktv slow | 
+Let Her Go | Passenger | en slow | @RBumgq5yVrA
+Stay With Me | Sam Smith | en ktv slow | @pB-5XG-DbAA
+A Thousand Years | Christina Perri | en slow | 
+Can't Help Falling in Love | Elvis Presley | en old ktv slow | @vGJTaP6anOU
+Say You Won't Let Go | James Arthur | en slow | @0yW7w8F2TVA
+Someone You Loved | Lewis Capaldi | en ktv slow | @zABLecsR5UE
+drivers license | Olivia Rodrigo | en slow | @ZmDBbnmKpqQ
+Wonderwall | Oasis | en ktv | 
+My Heart Will Go On | Celine Dion | en old ktv slow | 
+I Will Always Love You | Whitney Houston | en old ktv slow | @3JWTaaS7LdU
+Hotel California | Eagles | en old ktv | 
+Stand By Me | Ben E. King | en old slow | @hwZNL7QVJjE
 Flowers | Miley Cyrus | en hot ktv | 
 Party In The U.S.A. | Miley Cyrus | en party ktv | 
 As It Was | Harry Styles | en hot | 
@@ -198,9 +214,9 @@ Pink Pony Club | Chappell Roan | en hot party |
 HOT TO GO! | Chappell Roan | en party hot | 
 Beautiful Things | Benson Boone | en hot | 
 Ordinary | Alex Warren | en hot | 
-Bohemian Rhapsody | Queen | en ktv | 
-Don't Stop Me Now | Queen | en party | 
-Livin' On A Prayer | Bon Jovi | en ktv party | 
+Bohemian Rhapsody | Queen | en ktv old | 
+Don't Stop Me Now | Queen | en party old | 
+Livin' On A Prayer | Bon Jovi | en ktv party old | 
 Wannabe | Spice Girls | en party ktv | 
 I Want It That Way | Backstreet Boys | en ktv | 
 ...Baby One More Time | Britney Spears | en ktv party | baby one more time

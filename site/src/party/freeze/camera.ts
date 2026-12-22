@@ -19,19 +19,70 @@ import { makeWoodCam, type Lights, type WoodCam } from "./woodcam";
 
 const WASM = "/party/camera/wasm";
 const OUTLINES = "/models/freeze/selfie_segmenter.tflite";
+/** what the model runs on, unpacked (about 3 MB on the way here) */
+const ENGINE_BYTES = 11_153_617;
+/** nothing more of it for this long: the connection is gone */
+const STALL_MS = 15_000;
 
-export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "on";
+/** in WeChat's own browser: a camera there is up to WeChat */
+export const WECHAT = typeof navigator !== "undefined" && /MicroMessenger/i.test(navigator.userAgent);
+
+/** "loading": the camera, and what sees people in its picture, are on their way; "lost": the second never came (the network) */
+export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "lost" | "on";
+
+class Lost extends Error {}
+
+/** how much of the engine is here, 0 to 1, and who wants to know */
+let come = 0;
+let onCome: (() => void) | null = null;
+
+/** The engine, fetched here so the phone can say how far it's come: 3 MB is a second at home and half a minute in a basement bar. Its address in memory. */
+async function fetchEngine(url: string): Promise<string> {
+  const stop = new AbortController();
+  let stall = 0;
+  const alive = () => {
+    window.clearTimeout(stall);
+    stall = window.setTimeout(() => stop.abort(), STALL_MS);
+  };
+  alive();
+  try {
+    const r = await fetch(url, { signal: stop.signal });
+    if (!r.ok || !r.body) throw new Error(String(r.status));
+    const reader = r.body.getReader();
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      alive();
+      parts.push(value);
+      got += value.byteLength;
+      const now = Math.min(0.99, got / ENGINE_BYTES);
+      if (Math.floor(now * 100) === Math.floor(come * 100)) continue;
+      come = now;
+      onCome?.();
+    }
+    return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
+  } catch (e) {
+    throw new Lost(String(e));
+  } finally {
+    window.clearTimeout(stall);
+  }
+}
 
 let model: Promise<ImageSegmenter> | null = null;
 function loadModel(): Promise<ImageSegmenter> {
   model ??= (async () => {
+    come = 0;
     const { FilesetResolver, ImageSegmenter } = await import("@mediapipe/tasks-vision");
     const files = await FilesetResolver.forVisionTasks(WASM);
-    const make = (delegate: "GPU" | "CPU") => ImageSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: OUTLINES, delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
+    const engine = await fetchEngine(files.wasmBinaryPath.toString());
+    const make = (delegate: "GPU" | "CPU") =>
+      ImageSegmenter.createFromOptions({ ...files, wasmBinaryPath: engine }, { baseOptions: { modelAssetPath: OUTLINES, delegate }, runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false });
     try {
-      return await make("GPU");
-    } catch {
-      return await make("CPU");
+      return await make("GPU").catch(() => make("CPU"));
+    } finally {
+      URL.revokeObjectURL(engine);
     }
   })();
   model.catch(() => {
@@ -78,6 +129,10 @@ export class FreezeCamera {
   here = false;
   /** the photo is up: the end of the hold, still */
   held = false;
+  /** while it's loading: how much of what sees people is here, 0 to 1 (null: the camera itself isn't on yet) */
+  get coming(): number | null {
+    return this.stream ? come : null;
+  }
   /** told the moment someone new is caught moving */
   onCatch: (() => void) | null = null;
   /** how many screens are using it (it stops when none is) */
@@ -99,6 +154,11 @@ export class FreezeCamera {
   private run = 0;
   private loop = 0;
   private lastVideoTime = -1;
+  /** when the last picture came from the camera, how often it was helped along since, and the clock that looks after it */
+  private frameAt = 0;
+  private tries = 0;
+  private keptAt = 0;
+  private keeper = 0;
 
   private lines: ImageSegmenter | null = null;
   private lookedAt = 0;
@@ -146,8 +206,9 @@ export class FreezeCamera {
     this.view.append(this.video, this.ink, this.shot);
   }
 
+  /** (WeChat's own browser may not have one: the button stays, and says where it works) */
   static supported(): boolean {
-    return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+    return typeof navigator !== "undefined" && (!!navigator.mediaDevices?.getUserMedia || WECHAT);
   }
 
   /** told when the status, or what the camera has seen, changes */
@@ -164,33 +225,49 @@ export class FreezeCamera {
   /** Best inside a tap (the browser asks for the camera then). True when the camera is on. */
   async start(facing = this.facing): Promise<boolean> {
     this.facing = facing;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.status = "noCamera";
+      this.tell();
+      return false;
+    }
     this.status = "loading";
     this.aimUntil = Infinity;
+    // (on its way already while the browser asks for the camera)
+    onCome = () => this.tell();
+    const lines = loadModel();
+    lines.catch(() => {});
     this.tell();
+    const run = ++this.run;
+    let mine: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+      mine = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
     } catch (e) {
+      if (run !== this.run) return false;
       const name = (e as Error)?.name;
       this.status = name === "NotAllowedError" || name === "SecurityError" ? "denied" : "noCamera";
       this.stream = null;
       this.tell();
       return false;
     }
-    const mine = this.stream;
+    if (run !== this.run) {
+      // turned off again before it came
+      for (const t of mine.getTracks()) t.stop();
+      return false;
+    }
+    this.stream = mine;
     // (a call, or another app, can take the camera for good: ask for it again)
     mine.getVideoTracks()[0]?.addEventListener("ended", () => {
       if (this.stream !== mine) return;
       this.stopStream();
       void this.start();
     });
-    this.video.srcObject = mine;
     this.view.classList.toggle("is-mirror", facing === "user");
-    try {
-      await this.video.play();
-    } catch {
-      // (it plays once the page is tapped again; the frames wait for it)
-    }
+    this.frameAt = this.keptAt = performance.now();
+    this.keeper = window.setInterval(this.keep, 400);
+    // (not waited for for long: Safari may never say it plays, and `keep` sees to that)
+    await Promise.race([this.attach(), new Promise((r) => window.setTimeout(r, 1500))]);
     if (this.stream !== mine) return false;
+    this.next();
     this.shape();
     // the lights and the wood, if this phone's graphics can: one that can't keeps the plain picture
     if (this.wood === undefined) {
@@ -206,21 +283,47 @@ export class FreezeCamera {
       }
     }
     if (this.wood) this.tick();
+    this.tell();
     try {
-      this.lines = await loadModel();
-    } catch {
+      this.lines = await lines;
+    } catch (e) {
       if (this.stream !== mine) return false;
       this.stop();
-      this.status = "failed";
+      this.status = e instanceof Lost || navigator.onLine === false ? "lost" : "failed";
       this.tell();
       return false;
     }
     if (this.stream !== mine) return false;
     this.status = "on";
     this.tell();
-    this.next();
     return true;
   }
+
+  /** the camera's picture into the page */
+  private async attach(): Promise<void> {
+    this.video.srcObject = null;
+    this.video.srcObject = this.stream;
+    // (refused: it plays once the page is tapped again)
+    await this.video.play().catch(() => {});
+  }
+
+  /**
+   * Safari now and then never shows the first picture, or shows no more of them once the phone has been put
+   * away and taken up again, while the camera itself runs. No new one for a while: the page gets its stream
+   * anew; still none: the camera is asked for again. Each time it's given longer.
+   */
+  private readonly keep = () => {
+    const now = performance.now();
+    // (nobody to show it to: put away, or another app has the camera)
+    const away = document.hidden || now - this.keptAt > 1500 || !!this.stream?.getVideoTracks()[0]?.muted;
+    this.keptAt = now;
+    if (away) this.frameAt = now;
+    if (now - this.frameAt < 2500 * (this.tries + 1)) return;
+    this.frameAt = now;
+    if (++this.tries % 3) return void this.attach();
+    this.stopStream();
+    void this.start();
+  };
 
   /** The other camera (front or back). */
   async flip(): Promise<boolean> {
@@ -238,6 +341,7 @@ export class FreezeCamera {
 
   private stopStream() {
     this.run++;
+    window.clearInterval(this.keeper);
     cancelAnimationFrame(this.loop);
     cancelAnimationFrame(this.paint);
     this.judge.clear();
@@ -510,6 +614,8 @@ export class FreezeCamera {
       this.lastVideoTime = v.currentTime;
       this.fresh = true;
       const t = performance.now();
+      this.frameAt = t;
+      this.tries = 0;
       if (this.thawAt && t - this.thawAt > THAW_MS) {
         this.woodAt = this.thawAt = 0;
         this.view.classList.remove("is-wood");

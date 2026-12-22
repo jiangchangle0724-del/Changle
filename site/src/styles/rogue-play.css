@@ -517,6 +517,9 @@
   .game-screen:has(.rgp) > .game-foot > .game-actions {
     padding: 0;
   }
+  .game-screen:has(.rgp) > .game-foot > .game-setup {
+    margin-bottom: var(--space-2);
+  }
   .game-screen:has(.rgp) > .game-foot > .game-actions > .btn {
     padding-inline: var(--space-3);
     font-size: var(--text-md);
