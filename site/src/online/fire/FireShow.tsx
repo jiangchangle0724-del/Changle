@@ -181,6 +181,11 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
       const x = wide.length < 2 ? 0.5 : 0.12 + (0.76 * i) / (wide.length - 1);
       ids.push(window.setTimeout(() => send(s.id, n ? x : 0.5, n ? 0.25 + ((i * 7) % 5) * 0.036 : 0.21, n ? {} : { shape: fire.say === "thanks" ? "heart" : "star", size: 1.45 }), n * 170));
     });
+    // and again, until the sky is full: a table of two has a birthday too, and a year begins once (the same ones on every screen)
+    for (let n = order.length; order.length && n < (year ? 30 : 9); n++) {
+      const { s } = order[n % order.length];
+      ids.push(window.setTimeout(() => send(s.id, 0.1 + ((n * 37) % 80) / 100, 0.15 + ((n * 23) % 27) / 100, n % 6 === 5 ? { size: 1.3 } : {}), order.length * 170 + (n - order.length) * 230));
+    }
     // while nobody taps, one now and then
     const idle = window.setInterval(() => {
       const t = performance.now();

@@ -66,7 +66,7 @@ with sync_playwright() as p:
         amy.wait_for_selector(".lobby", state="detached")
     [g.evaluate(WATCH) for g in everyone]
     amy.wait_for_selector('.fire[data-step="on"]', timeout=80000)
-    amy.wait_for_timeout(1500)
+    amy.wait_for_timeout(2600)
     if SHOTS:
         [g.screenshot(path=f"{SHOTS}/eve-{n}.png") for n, g in (("phone", amy), ("tv", tv))]
     seen = [dict(g.evaluate("window.seen")) for g in everyone]

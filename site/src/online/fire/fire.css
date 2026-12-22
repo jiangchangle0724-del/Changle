@@ -246,8 +246,14 @@
 .fire.is-screen .fire-name {
   font-size: calc(1.15 * var(--text-4xl));
 }
+.fire.is-screen .fire-words:has(.fire-year) {
+  top: 30px;
+}
 .fire.is-screen .fire-year {
-  font-size: calc(3 * var(--text-4xl));
+  font-size: calc(2.7 * var(--text-4xl));
+}
+.fire.is-screen .fire-year + strong {
+  --fit: 860px;
 }
 .fire.is-screen .fire-words strong {
   --fit: 1240px;
@@ -265,7 +271,11 @@
 .fire.is-screen .fire-toy {
   --toy: 214px;
 }
+/* (it can come as low as the lit windows: a dark ground of its own) */
 .fire.is-screen .fire-words small {
+  padding: 0 var(--space-6);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
   font-size: var(--text-2xl);
 }
 
