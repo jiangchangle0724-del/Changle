@@ -31,9 +31,12 @@ import { TIMING, type DanceView, type RoomView } from "../../room/protocol";
 import { Face, INK } from "../art/characters";
 import { getLang, t, type Key } from "../i18n";
 import { reducedMotion } from "../motion";
+import { prefs } from "../prefs";
 import { audioReady, samba, sambaCount } from "../sound";
 import { send, serverNow } from "../store";
 import { HapticBtn, TEAM_COLORS, seatName, teamOf, useCountdown } from "./common";
+import { SoundIcon } from "./icons";
+import { toggleMute } from "./Settings";
 
 // ---------- the lesson's clock ----------
 
@@ -917,16 +920,7 @@ export function SambaLesson({ v, size }: { v: RoomView; size: "full" | "small" |
     return () => cancelAnimationFrame(raf);
   }, [live, beat0, reduced]);
 
-  // The ready card sits under the top bar (the menu stays in reach: the sound may still be off).
-  const [top, setTop] = useState(0);
   const ready = clock?.phase === "ready";
-  useLayoutEffect(() => {
-    if (size !== "full" || !ready) return;
-    const measure = () => setTop(Math.max(0, Math.round(document.querySelector(".game > .top")?.getBoundingClientRect().bottom ?? 0)));
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [size, ready]);
   // Start can be pressed again if the room hasn't answered in two seconds (a phone that was offline for a moment).
   useEffect(() => {
     if (!ready) return setSent(false);
@@ -960,7 +954,6 @@ export function SambaLesson({ v, size }: { v: RoomView; size: "full" | "small" |
       ref={root}
       role={card ? "dialog" : "img"}
       aria-label={card ? t("sambaReadyTitle") : clock.phase === "ready" || clock.phase === "over" ? cue : t("sambaFollow")}
-      style={card && top ? { top: `${top}px` } : undefined}
       data-phase={clock.phase}
     >
       <div class="samba-fig" aria-hidden="true">
@@ -983,6 +976,20 @@ export function SambaLesson({ v, size }: { v: RoomView; size: "full" | "small" |
           >
             {t("sambaGo")}
           </HapticBtn>
+          {/* (the band plays on this phone, and its sound is off) */}
+          {speaker && prefs.muted && (
+            <button
+              type="button"
+              class="samba-sound"
+              onClick={() => {
+                toggleMute();
+                redraw((n) => n + 1);
+              }}
+            >
+              <SoundIcon />
+              {t("soundOn")}
+            </button>
+          )}
           <p class="samba-auto">{autoLeft !== null && autoLeft <= 15 ? t("sambaAuto", { n: autoLeft }) : ""}</p>
         </>
       ) : (

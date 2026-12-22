@@ -57,17 +57,13 @@ function DiceChart({ totals, throws }: { totals: number[]; throws: number }) {
   );
 }
 
-/** The card; `at`, on a phone: when it comes in, in seconds (`--at`). */
-export function ReportCard({ v, big, at }: { v: RoomView; big?: boolean; at?: number }) {
-  const tally = v.game?.tally;
+/** The report as a picture to send or keep, made when it's asked for: `open` draws it, `sheet` shows it. */
+export function useReport(v: RoomView) {
   const [pic, setPic] = useState<{ src: string; file: File | null; href: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   // (the download's address lives as long as its picture)
   useEffect(() => () => void (pic?.href && URL.revokeObjectURL(pic.href)), [pic]);
-  if (!tally) return null;
-  const list = awards(tally);
-  const dice = diceOf(tally);
-  const save = async () => {
+  const make = async () => {
     setBusy(true);
     try {
       const c = await drawReport(v, awardText);
@@ -89,6 +85,35 @@ export function ReportCard({ v, big, at }: { v: RoomView; big?: boolean; at?: nu
   const canShare = !!file && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   // (an iPhone that can share: one button, the share sheet, whose 存储图像 puts it in Photos)
   const iphone = canShare && isIPhone();
+  const sheet = pic && (
+    <Sheet title={t("reportSaveTitle")} onClose={() => setPic(null)}>
+      <img class="report-pic" src={pic.src} alt={t("reportPicAlt")} width={1080} height={1350} />
+      <p class="hint">{t(iphone ? "reportSaveHintIPhone" : "reportSaveHint")}</p>
+      <div class="choices">
+        {canShare && (
+          <Btn kind="primary" onClick={() => void navigator.share({ files: [file!], title: t("title") }).catch(() => {})}>
+            {t(iphone ? "reportSaveIPhone" : "reportShare")}
+          </Btn>
+        )}
+        {!iphone && (
+          <a class="btn quiet" href={pic.href ?? pic.src} download="trip-report.png">
+            {t("reportDownload")}
+          </a>
+        )}
+      </div>
+    </Sheet>
+  );
+  return { busy, open: () => void make(), sheet };
+}
+
+/** The card; `at`, on a phone: when it comes in, in seconds (`--at`). `save`: its own button for the
+ * picture (not where the page has one). */
+export function ReportCard({ v, big, at, save = true }: { v: RoomView; big?: boolean; at?: number; save?: boolean }) {
+  const tally = v.game?.tally;
+  const report = useReport(v);
+  if (!tally) return null;
+  const list = awards(tally);
+  const dice = diceOf(tally);
   // (on the big screen, two awards a row: a fifth takes a third, `many`)
   const cls = `report${big ? " big" : ""}${big && list.length > 4 ? " many" : ""}${at !== undefined ? " report-in" : ""}`;
   return (
@@ -114,32 +139,15 @@ export function ReportCard({ v, big, at }: { v: RoomView; big?: boolean; at?: nu
         <DiceChart totals={dice.totals} throws={dice.throws} />
         {/* (the big screen has room for the short line) */}
         <p class="hint dice-line">{t(big ? "reportDiceShort" : "reportDice", { n: dice.throws, avg: dice.avg.toFixed(1), d: dice.doubles })}</p>
-        {!big && (
-          <Btn wide disabled={busy} onClick={() => void save()}>
+        {!big && save && (
+          <Btn wide disabled={report.busy} onClick={report.open}>
             {t("reportSave")}
           </Btn>
         )}
       </section>
       {/* (beside the card, not in it: the card's entrance moves it, and a moving card would hold the
           sheet, which is fixed to the screen, inside itself instead of over the screen) */}
-      {pic && (
-        <Sheet title={t("reportSaveTitle")} onClose={() => setPic(null)}>
-          <img class="report-pic" src={pic.src} alt={t("reportPicAlt")} width={1080} height={1350} />
-          <p class="hint">{t(iphone ? "reportSaveHintIPhone" : "reportSaveHint")}</p>
-          <div class="choices">
-            {canShare && (
-              <Btn kind="primary" onClick={() => void navigator.share({ files: [file!], title: t("title") }).catch(() => {})}>
-                {t(iphone ? "reportSaveIPhone" : "reportShare")}
-              </Btn>
-            )}
-            {!iphone && (
-              <a class="btn quiet" href={pic.href ?? pic.src} download="trip-report.png">
-                {t("reportDownload")}
-              </a>
-            )}
-          </div>
-        </Sheet>
-      )}
+      {report.sheet}
     </>
   );
 }

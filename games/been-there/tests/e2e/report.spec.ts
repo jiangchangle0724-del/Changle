@@ -1,5 +1,5 @@
 // The finale's report card (战报, ui/ReportCard.tsx): on a phone under the standings, with the awards and
-// the dice against the long run, saved as a picture (downloaded where the phone can't share; on an
+// the dice against the long run, sent or saved as a picture (downloaded where the phone can't share; on an
 // iPhone that can, one button for the share sheet); on the big screen in turn with the standings, and
 // nothing runs off the screen.
 import { readFile } from "node:fs/promises";
@@ -64,7 +64,7 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
   // Where the phone can't share: the picture, and a download that downloads it (a blob address: a
   // data one downloaded nothing on an iPhone).
   await a.page.evaluate(() => Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true }));
-  await card.getByRole("button", { name: "存成图片" }).click();
+  await a.page.getByRole("button", { name: "分享战报" }).click();
   const sheet = a.page.locator(".sheet");
   const pic = sheet.locator("img.report-pic");
   await expect(pic).toBeVisible({ timeout: 10_000 });
@@ -88,7 +88,7 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
       configurable: true,
     });
   });
-  await card.getByRole("button", { name: "存成图片" }).click();
+  await a.page.getByRole("button", { name: "分享战报" }).click();
   await expect(sheet.getByText("存储图像")).toBeVisible({ timeout: 10_000 });
   await expect(sheet.getByRole("link", { name: "下载图片" })).toHaveCount(0);
   await sheet.getByRole("button", { name: "存到相册或分享" }).click();
