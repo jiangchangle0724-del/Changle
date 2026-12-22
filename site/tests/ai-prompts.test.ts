@@ -18,6 +18,8 @@ globalThis.fetch = async (input, init) => {
 
 const { Hub } = await import("../worker/hub");
 const { checkedPrompts } = await import("../worker/aiPrompts");
+// (what an AI does is the members' since 2026-12-22; three free ones a day here, to see them counted)
+(await import("../worker/membership")).allowance.free = 3;
 const db = new DatabaseSync(":memory:");
 let ready: Promise<unknown>;
 const ctx = {
@@ -39,40 +41,31 @@ const hub = new Hub(ctx as never, env);
 await ready!;
 
 const table = { game: "never", spicy: true, family: false, theme: " 大学室友 ", players: 6 };
-const call = (body: unknown, token = "") => hub.call({ method: "POST", path: "/ai/prompts", body, token, device: "prompts-test-phone", ip: "192.0.2.1" });
-async function cards(body: unknown = table, by = token) {
-  const r = await call(body, by);
+const call = (body: unknown, device = "prompts-test-phone") => hub.call({ method: "POST", path: "/ai/prompts", body, token: "", device, ip: "192.0.2.1" });
+async function cards(body: unknown = table, device?: string) {
+  const r = await call(body, device);
   assert.equal(r.status, 200, JSON.stringify(r.json));
   return r.json as { cards?: { zh: string; en: string }[]; left?: number | null; off?: string };
 }
 
-// AI is the members' (membership.ts allowance, 2026-12-22): Ann is one, for life
-const req = async (path: string, body: unknown) => (await hub.call({ method: "POST", path, body, token: "", device: "prompts-test-0001", ip: "192.0.2.9" })).json as Record<string, string>;
-const email = "ann@example.test";
-const { ticket } = await req("/auth/verify", { email, code: (await req("/auth/code", { email, lang: "zh" })).dev });
-const { token } = await req("/auth/signup", { ticket, name: "Ann", phone: "+1 604 555 0199", city: "Vancouver", gender: "private", bio: "", agree: true, adult: true });
-
 assert.deepEqual(await cards(), { off: "key" });
-env.ANTHROPIC_API_KEY = "test-only-placeholder";
-assert.deepEqual(await cards(table, ""), { off: "limit" });
-assert.deepEqual(await cards(), { off: "limit" });
 assert.equal(requests.length, 0);
-console.log("ok   No key, or not a member: nobody is asked.");
+console.log("ok   No key, no request.");
 
-db.prepare("INSERT INTO members (uid, tier, until, since, source, note, by) SELECT id, 'life', NULL, 0, 'admin', '', '' FROM users WHERE email = ?").run(email);
+env.ANTHROPIC_API_KEY = "test-only-placeholder";
 for (const bad of [{ ...table, game: "truth" }, { ...table, spicy: 1 }, { ...table, family: undefined }, { ...table, players: 16 }, { ...table, players: 2.5 }, { ...table, theme: "长".repeat(41) }, { ...table, theme: 7 }])
-  assert.equal((await call(bad, token)).status, 400, JSON.stringify(bad));
+  assert.equal((await call(bad)).status, 400, JSON.stringify(bad));
 assert.equal(requests.length, 0);
 console.log("ok   A request that isn't one is turned away before it costs anything.");
 
 const first = await cards();
 assert.equal(first.cards?.length, 10);
-assert.equal(first.left, null, "a member has no count");
+assert.equal(typeof first.left, "number");
 const sent = JSON.parse(await requests[0].clone().text()) as { system: { text: string }[]; messages: { content: string }[]; tool_choice: { name: string } };
 assert.deepEqual(JSON.parse(sent.messages[0].content), { game: "never", spicy: true, family: false, theme: "大学室友", players: 6 });
 assert.equal(sent.tool_choice.name, "deal_cards");
 assert.ok(!sent.system[0].text.includes("大学室友"), "the table's words stay out of the instructions");
-console.log("ok   Ten cards; the table's words go only in the message.");
+console.log("ok   Ten cards, and one use taken; the table's words go only in the message.");
 
 await cards({ ...table, family: true });
 assert.equal(JSON.parse(JSON.parse(await requests.at(-1)!.clone().text()).messages[0].content).spicy, false);
@@ -101,3 +94,13 @@ respond = async () => new Response("no", { status: 500 });
 assert.deepEqual(await cards(), { off: "error" });
 assert.equal(uses(), before);
 console.log("ok   A deal that didn't work out costs the table nothing.");
+
+respond = async () => deal(ten);
+let r = await cards();
+while (!r.off) r = await cards();
+assert.deepEqual(r, { off: "limit" });
+const n = requests.length;
+await cards();
+assert.equal(requests.length, n);
+assert.equal((await cards(table, "another-phone")).cards?.length, 10);
+console.log("ok   Once today's free uses are gone nothing more is asked for; another phone has its own.");
