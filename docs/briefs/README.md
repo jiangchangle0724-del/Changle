@@ -12,7 +12,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 | 平台 · 首页与上线 | [home.md](home.md) | 首页、网址、设置、共用部件、CI 和上线、回归测试 |
 | 平台 · 房间与联机 | [rooms.md](rooms.md) | 房间服务器、规则引擎、协议、桌子和入座 |
 | 平台 · 账号与头像 | [accounts.md](accounts.md) | 登录、换邮箱、个人页、AI 头像、3D 小人、好友、聊天、后台、给 MoneyLens 的交接码 |
-| 平台 · 大屏 | [tv.md](tv.md) | changle.ca/tv |
+| 平台 · 大屏 | [tv.md](tv.md) | changle.ca/tv（简短状态在 `docs/status/tv.md`） |
 
 ## 小游戏（18 个）
 
@@ -74,7 +74,7 @@ changle.ca 按对话分工：一个 Claude Project 下面 30 个对话，每个�
 
 ## 规矩
 
-1. **一块地盘只归一个对话。** 档案里「文件」一节就是它的地盘。共用文件（`protocol.ts`、规则引擎、`registry.ts`、`App.tsx`、设计 token、CI）归平台对话，别的对话只在里面加自己那一行。
+1. **一块地盘只归一个对话。** 档案里「文件」一节就是它的地盘。共用文件（`protocol.ts`、规则引擎、`registry.ts`、`App.tsx`、`screens.tsx`、设计 token、CI）归平台对话，别的对话只在里面加自己那一行。
 2. **开工前先看开着的 PR**，别和别的对话做重了。
 3. **收尾时更新档案**：做了什么、定了什么、还剩什么。「最近的改动」可以重新从 git 提交记录里取。
 4. **跨对话的事写进档案的「交给别的对话」一栏。** 对话之间不能直接说话，由 Steve 转过去。

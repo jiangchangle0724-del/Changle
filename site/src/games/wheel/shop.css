@@ -107,6 +107,101 @@
   gap: var(--space-4);
 }
 
+/* ---------- over the shelf: the two ways to a wheel nobody has seen yet ---------- */
+.ws-ways {
+  display: grid;
+  gap: var(--space-2);
+}
+.ws-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--r-tile);
+  background: linear-gradient(100deg, color-mix(in oklab, var(--gel) 34%, var(--color-surface)), color-mix(in oklab, var(--gel) 10%, var(--color-surface)));
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.ws-way:active {
+  transform: scale(0.98);
+}
+.ws-way > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ws-way b {
+  font: 800 var(--text-md) / 1.25 var(--font-display);
+}
+.ws-way b svg {
+  width: 18px;
+  height: 18px;
+  margin-inline-start: 6px;
+  vertical-align: -0.15em;
+  color: var(--gel-amber);
+}
+.ws-way small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+.ws-way > svg {
+  color: var(--color-text-2);
+}
+
+/* ---------- what the AI made ---------- */
+.ws-made {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  animation: ws-made var(--dur-emphasis) var(--ease-out) both;
+}
+@keyframes ws-made {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+/* (a short phone: the wheel and what to do with it, in one look) */
+.ws-made .ws-big {
+  width: min(100%, 320px, 38dvh);
+}
+.ws-made .btn {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.ws-made.is-busy .btn {
+  opacity: 0;
+}
+.ws-say {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.ws-say button {
+  padding-inline: var(--space-4);
+}
+.ws-say-note {
+  margin: calc(-1 * var(--space-1)) 0 0;
+  text-align: center;
+}
+.ws-say-note.is-why {
+  color: var(--color-text);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-made {
+    animation: none;
+  }
+}
+
 /* ---------- a choice of two or three ---------- */
 .ws-choice {
   display: flex;
@@ -258,4 +353,6 @@
 .ws-send-ways > * {
   flex: 1;
   min-width: 0;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
 }

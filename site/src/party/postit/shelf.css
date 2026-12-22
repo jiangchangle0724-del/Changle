@@ -141,6 +141,9 @@
   text-align: center;
   animation: pi-shelf-says var(--dur-enter) var(--ease-out);
 }
+.pi-shelf-says.is-own {
+  align-items: center;
+}
 .pi-shelf-says > strong {
   color: var(--color-text);
   font-weight: 700;
@@ -186,6 +189,20 @@
   }
   .pi-shelf-arrow.is-next {
     right: var(--gutter);
+  }
+}
+/* a short phone: a smaller pad, so what is said under it is over the button */
+@media (orientation: portrait) and (max-height: 680px) {
+  .pi-shelf {
+    --pad-w: min(68vw, 44dvh - 94px);
+  }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  .pi-shelf {
+    gap: var(--space-2);
+  }
+  .pi-shelf-track {
+    padding-block: var(--space-1) var(--space-2);
   }
 }
 /* a phone on its side: the pads on the left (styles/landscape.css, .side-picture), the rest beside them */

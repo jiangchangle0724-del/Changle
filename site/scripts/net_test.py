@@ -359,41 +359,46 @@ def t_king(host, everyone):
 
 def t_prompts(host, everyone):
     start_game(host, everyone, "prompts")
-    v = view(host)
-    reader = by_pid(everyone, v["reader"])
-    reader.get_by_role("button", name="抽一张").click()
-    ok(until(lambda: view(host)["phase"] == "answer"), "[prompts] card drawn, everyone answers")
+    def answer_all(tap):
+        """Everyone answers; on a card that names someone, that player has nothing to answer."""
+        for g in everyone:
+            tap(g)
+            time.sleep(0.2)
+    def deal():
+        v = view(host)
+        by_pid(everyone, v["next"] if v["phase"] == "reveal" else v["reader"]).locator(".pn-foot .btn").first.click()
+        return until(lambda: view(host)["phase"] == "answer")
+    ok(deal(), "[prompts] card drawn, everyone answers")
     time.sleep(0.4)
     shot(everyone[2], "prompts-answer")
-    yes = everyone[:2]
-    for g in everyone:
-        g.get_by_role("button", name="我做过" if g in yes else "没做过").click()
-        time.sleep(0.2)
+    named = view(host).get("who")
+    able = [g for g in everyone if me(g) != named]
+    yes = able[:2]
+    answer_all(lambda g: g in able and g.locator(".pn-answer.is-yes" if g in yes else ".pn-answer.is-no").click())
     ok(until(lambda: view(host)["phase"] == "reveal"), "[prompts] all answered: reveal")
-    time.sleep(0.3)
+    time.sleep(1.2)
     r = view(host)["result"]
     ok(sorted(r["yes"]) == sorted(me(g) for g in yes), "[prompts] the two who have are named")
     shot(everyone[3], "prompts-reveal")
-    ok(until(lambda: stamps_up(yes), 4000), "[prompts] the ones who have get the stamp")
-    shot(yes[0], "prompts-stamp")
+    lit = [g.locator(".pd-one.is-on").count() for g in everyone]
+    ok(set(lit) == {2}, f"[prompts] their two faces are lit on every phone {lit}")
+    # (the stamp lands once the last face has turned: wait for it, or it stays up over the next card)
+    ok(until(lambda: stamps_up(yes), 5000), "[prompts] the ones who have get the stamp")
     clear_stamps(everyone)
-    host.locator(".heat-tab button", has_text="谁最有可能").click()
+    host.locator(".game-setup").click()
+    host.locator(".seg button", has_text="谁最有可能").click()
     ok(until(lambda: view(host)["mode"] == "likely"), "[prompts] host switched to Most Likely To")
-    v = view(host)
-    by_pid(everyone, v["reader"]).get_by_role("button", name="抽一张").click()
-    ok(until(lambda: view(host)["phase"] == "answer"), "[prompts] likely card drawn")
-    target = everyone[3]
-    for g in everyone:
-        if g is target:
-            g.locator(".picker .chip:not([disabled])").first.click()
-        else:
-            g.locator(".picker .chip", has_text=target._name).click()
-        time.sleep(0.2)
+    host.get_by_role("button", name="好了", exact=True).click()
+    time.sleep(0.5)
+    ok(deal(), "[prompts] likely card drawn")
+    named = view(host).get("who")
+    able = [g for g in everyone if me(g) != named]
+    target, other = able[-1], able[0]
+    answer_all(lambda g: g.locator(".pd-one", has_text=(other if g is target else target)._name).first.click())
     ok(until(lambda: view(host)["phase"] == "reveal"), "[prompts] votes in: reveal")
-    time.sleep(0.4)
+    time.sleep(1.4)
     shot(everyone[0], "prompts-likely-reveal")
     ok(view(host)["result"]["top"] == [me(target)], "[prompts] most votes drinks")
-    # (the stamp lands a moment after the reveal: wait for it, or it stays up into the next game)
     ok(until(lambda: stamps_up([target]), 5000), "[prompts] the one voted for gets the stamp")
     clear_stamps(everyone)
     end_game(host, everyone)

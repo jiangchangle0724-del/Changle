@@ -35,6 +35,9 @@ export function familiar(ledgers: { ledger: Ledger; me?: string }[], me = "", mo
   };
 }
 
+/** The name you go by in the ledger you came by last (they come newest first), for a phone the site has no name for. */
+export const nameOnce = (ledgers: { ledger: Ledger; me?: string }[]): string => ledgers.flatMap(({ ledger, me }) => ledger.members.filter((m) => m.id === me))[0]?.name ?? "";
+
 /**
  * The names in what was typed: apart at commas, 、 and line ends, and at the spaces between short
  * Chinese ones (小美 大伟 are two people, Mary Ann is one).
