@@ -13,7 +13,7 @@ export type Look = {
   /** voted out: behind bars */
   out?: boolean;
   /** a word or a number over the head: votes, ready, a mark of your own */
-  badge?: { text: string; tone?: "vote" | "ok" | "doubt" | "plain"; label?: string } | null;
+  badge?: { text: string; tone?: "vote" | "ok" | "doubt" | "plain" } | null;
   /** a line under the name */
   tag?: string | null;
   tone?: "uc" | "civ" | "blank" | null;
@@ -82,7 +82,7 @@ export const Puppet = memo(function Puppet({
       </div>
       {onTap && <button type="button" className="uc-p-hit" data-copy-off onClick={() => onTap(id)} aria-label={tapLabel ? `${who.name}, ${tapLabel}` : who.name} />}
       {look.badge && (
-        <span className={`uc-p-badge is-${look.badge.tone ?? "plain"}`} key={look.badge.text} aria-label={look.badge.label}>
+        <span className={`uc-p-badge is-${look.badge.tone ?? "plain"}`} key={look.badge.text}>
           {look.badge.text}
         </span>
       )}

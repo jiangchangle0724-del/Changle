@@ -53,7 +53,10 @@ type Said = UndercoverView["said"][number];
 
 const TALK_MS = 40_000;
 const VOTE_MS = 60_000;
-const GUESS_MS = 45_000;
+/** (the phones spend the first few seconds of it on the votes and the lamp going out) */
+const GUESS_MS = 50_000;
+/** how long the end has the screen to itself (who was what, the two words) before the losing side's penalty lands on it */
+export const PAY_MS = 6_000;
 /** 换一组词 at most this many times a game (someone doesn't know the word, or the table had it lately) */
 export const MAX_REDEALS = 3;
 
@@ -223,13 +226,12 @@ function tally(s: S, api: Api) {
       s.phase = "guess";
       s.endsAt = api.now + GUESS_MS;
       api.timer("guess", s.endsAt);
-      api.fx("reveal", pid);
       return;
     }
     checkWinner(s);
   }
+  // (no sound from here: each screen plays the count, the lamp going out and who it was in its own time)
   s.phase = "reveal";
-  api.fx("reveal", s.out?.pid);
 }
 
 /** The blank's guess is in (or time ran out): right, and the blank wins alone; wrong, and the game goes on without them. */
@@ -241,7 +243,7 @@ function endGuess(s: S, api: Api, text: string) {
   if (right) s.winner = "blank";
   else checkWinner(s);
   s.phase = "reveal";
-  api.fx(right ? "win" : "reveal", s.out?.pid);
+  api.fx(right ? "win" : "wrong", s.out?.pid);
 }
 
 /** Roles and a pair for everyone at the table: the start of a game, or 换一组词 before anyone spoke. */
@@ -293,7 +295,7 @@ function finish(s: S, api: Api) {
   s.phase = "end";
   // a blank who guessed the word wins alone: everyone else loses, the undercovers too
   const losers = Object.keys(s.roles).filter((id) => (s.winner === "civ" ? s.roles[id] !== "civ" : s.winner === "blank" ? s.roles[id] !== "blank" : s.roles[id] === "civ"));
-  api.penalty(losers, "sip", s.winner === "civ" ? WIN_CIV : s.winner === "blank" ? WIN_BLANK : WIN_UC);
+  api.penalty(losers, "sip", s.winner === "civ" ? WIN_CIV : s.winner === "blank" ? WIN_BLANK : WIN_UC, { delay: PAY_MS });
   api.fx("win");
 }
 

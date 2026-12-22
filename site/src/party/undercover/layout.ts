@@ -58,9 +58,9 @@ export type Room = {
   wide: boolean;
 };
 
-/** Over the middle of the table there's a lamp to fit in, under it the near edge. */
+/** Over the middle of the table there's a lamp to fit in, under it the near edge and the thickness of its rim. */
 const ABOVE = 1.52;
-const BELOW = 1.13;
+const BELOW = 1.26;
 
 export function room(f: Frame, n: number): Room {
   const w = Math.max(1, f.w - f.left - f.right);

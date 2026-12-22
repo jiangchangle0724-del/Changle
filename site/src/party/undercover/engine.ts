@@ -66,10 +66,10 @@ type Puppet = {
   /** a look stolen at somebody, instead of where everyone looks */
   glance: string | null;
   /** what was last written, so nothing is written twice */
-  shown: Record<"t" | "k" | "f" | "z" | "l" | "e" | "al" | "ar" | "o", string>;
+  shown: Record<"t" | "k" | "s" | "f" | "z" | "l" | "e" | "al" | "ar" | "o", string>;
   bias: number;
 };
-const NOTHING = { t: "", k: "", f: "", z: "", l: "", e: "", al: "", ar: "", o: "" };
+const NOTHING = { t: "", k: "", s: "", f: "", z: "", l: "", e: "", al: "", ar: "", o: "" };
 
 type Turn =
   | { kind: "rest" }
@@ -197,7 +197,7 @@ export class StageEngine {
       this.vars.style.setProperty("--uc-r", `${this.room.R.toFixed(2)}px`);
       this.vars.style.setProperty("--uc-cx", `${this.room.cx.toFixed(1)}px`);
       this.vars.style.setProperty("--uc-cy", `${this.room.cy.toFixed(1)}px`);
-      this.vars.style.setProperty("--uc-unit", `${this.room.unit.toFixed(2)}px`);
+      this.vars.toggleAttribute("data-wide", this.room.wide);
       // the room behind is drawn 3.1 rings wide (tall screens) or 5.2 (wide ones): bigger when that isn't enough
       const { R, cx, cy, wide } = this.room;
       const half = Math.max(cx, this.frame.w - cx);
@@ -437,7 +437,7 @@ export class StageEngine {
   private tick = (now: number) => {
     this.raf = 0;
     if (!this.world) return;
-    const dt = this.last ? Math.min(0.04, Math.max(0.001, (now - this.last) / 1000)) : 1 / 60;
+    const dt = this.last ? Math.min(0.12, Math.max(0.001, (now - this.last) / 1000)) : 1 / 60;
     this.last = now;
     this.started = true;
     let busy = this.turnTable(now, dt);
@@ -591,6 +591,12 @@ export class StageEngine {
     if (p.shown.k !== nk) {
       p.shown.k = nk;
       el.name.style.transform = `translateX(-50%) scale(${nk})`;
+    }
+    // how big they are here, for what hangs over the head and for the part a thumb can press
+    const su = (Math.round(s / 2) * 2).toFixed(0);
+    if (p.shown.s !== su) {
+      p.shown.s = su;
+      el.root.style.setProperty("--s", `${su}px`);
     }
     // things on a turning table lean the other way
     const swing = this.shot.kind === "ring" && this.turn.kind !== "rest" ? Math.max(-11, Math.min(11, this.rot.v * -2.4)) : 0;

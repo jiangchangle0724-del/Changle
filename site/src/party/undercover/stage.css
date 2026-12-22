@@ -60,13 +60,11 @@
   left: calc(var(--uc-r) * -2.6 * var(--uc-cover));
   top: calc(var(--uc-r) * -1.8 * var(--uc-cover));
 }
-@media (min-aspect-ratio: 21/20) {
-  .uc-room.is-tall {
-    display: none;
-  }
-  .uc-room.is-wide {
-    display: block;
-  }
+.uc-stage[data-wide] .uc-room.is-tall {
+  display: none;
+}
+.uc-stage[data-wide] .uc-room.is-wide {
+  display: block;
 }
 
 /* ---------- the table ---------- */
@@ -184,7 +182,6 @@
   top: calc(var(--uc-r) * -1.2);
   background: linear-gradient(color-mix(in oklab, var(--lamp) 42%, transparent), color-mix(in oklab, var(--lamp) 10%, transparent) 62%, transparent);
   clip-path: polygon(36% 0, 64% 0, 100% 86%, 92% 95%, 74% 100%, 26% 100%, 8% 95%, 0 86%);
-  mix-blend-mode: screen;
   filter: blur(3px);
   opacity: 0.55;
   transition: opacity 200ms ease-out;
@@ -476,8 +473,8 @@
 .uc-p-hit {
   position: absolute;
   /* as wide as they are where they stand, and never under a thumb's width */
-  width: max(48px, calc(var(--uc-unit, 60px) * 1.3));
-  height: max(64px, calc(var(--uc-unit, 60px) * 1.7));
+  width: max(48px, calc(var(--s, 60px) * 1.3));
+  height: max(64px, calc(var(--s, 60px) * 1.32 + 26px));
   left: 0;
   bottom: -26px;
   transform: translateX(-50%);
@@ -501,6 +498,7 @@
   display: grid;
   justify-items: center;
   gap: 2px;
+  width: max-content;
   max-width: 96px;
   padding: 2px 8px 3px;
   border-radius: var(--r-pill);
@@ -540,7 +538,7 @@
   position: absolute;
   left: 0;
   /* over the head, clear of a hat */
-  bottom: calc(var(--uc-unit, 60px) * 1.72);
+  bottom: calc(var(--s, 60px) * 1.5);
   transform: translateX(-50%);
   min-width: 28px;
   padding: 3px 9px;

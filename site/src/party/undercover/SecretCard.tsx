@@ -42,6 +42,7 @@ export function SecretCard({
   onSeen,
   seen = false,
   label,
+  mini = false,
 }: {
   lang: "zh" | "en";
   /** over the word: 你的词 */
@@ -59,11 +60,13 @@ export function SecretCard({
   seen?: boolean;
   /** whose it is, for a screen reader */
   label: string;
+  /** kept in the corner while the game goes on: held, it comes up full size */
+  mini?: boolean;
 }) {
   const zh = lang === "zh";
   const turn = useMotionValue(0);
   const lift = useTransform(turn, [0, 90, 180], [0, -10, -6]);
-  const size = useTransform(turn, [0, 90, 180], [1, 1.035, 1.03]);
+  const size = useTransform(turn, [0, 90, 180], mini ? [0.28, 0.76, 1] : [1, 1.035, 1.03]);
   const [open, setOpen] = useState(false);
   const isOpen = useRef(false);
   /** the word is only on the page while its side can be seen */
@@ -153,7 +156,7 @@ export function SecretCard({
   return (
     <button
       type="button"
-      className="uc-card"
+      className={`uc-card${mini ? " is-mini" : ""}`}
       style={style}
       data-open={open || undefined}
       data-seen={seen || undefined}
@@ -167,14 +170,16 @@ export function SecretCard({
       onKeyUp={(e) => key(e, false)}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <motion.span className="uc-card-turn" style={{ rotateY: turn, y: lift, scale: size }}>
+      {/* it grows from its corner and turns about its own middle: two movements, two elements */}
+      <motion.span className="uc-card-grow" style={{ y: lift, scale: size }}>
+      <motion.span className="uc-card-turn" style={{ rotateY: turn }}>
         <span className="uc-card-side is-back" key={taught} data-taught={taught > 0 || undefined}>
           <img src={`${UC_ART}/card-back.webp`} alt="" draggable={false} />
           <span className="uc-card-print">
             <Fingerprint />
             <i className="uc-card-scan" />
           </span>
-          <span className="uc-card-hint">{taught > 0 && !seen ? (zh ? "按住，别松手" : "Keep holding") : (hint ?? (zh ? "按住看词" : "Hold to look"))}</span>
+          <span className="uc-card-hint">{taught > 0 && !seen ? (zh ? "按住，别松手" : "Keep holding") : (hint ?? (mini ? (zh ? "我的词" : "My word") : zh ? "按住看词" : "Hold to look"))}</span>
         </span>
         <span className="uc-card-side is-face" aria-hidden={!face}>
           <img src={`${UC_ART}/card-front.webp`} alt="" draggable={false} />
@@ -189,6 +194,7 @@ export function SecretCard({
             </span>
           )}
         </span>
+      </motion.span>
       </motion.span>
     </button>
   );

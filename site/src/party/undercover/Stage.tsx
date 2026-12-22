@@ -180,7 +180,7 @@ export function Stage({
       }}
     >
       <div className="uc-back" ref={back}>
-        <img className="uc-room is-tall" src={`${UC_ART}/room-tall.webp`} alt="" draggable={false} />
+        <img className="uc-room is-tall" src={`${UC_ART}/room-tall.webp`} alt="" draggable={false} loading="lazy" />
         <img className="uc-room is-wide" src={`${UC_ART}/room-wide.webp`} alt="" draggable={false} loading="lazy" />
       </div>
       <div className="uc-wall" aria-hidden="true">

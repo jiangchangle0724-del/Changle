@@ -13,8 +13,10 @@ import type { FaceName } from "../party/undercover/Face";
 import { HoldButton } from "../party/undercover/HoldButton";
 import type { Look } from "../party/undercover/Puppet";
 import { SecretCard } from "../party/undercover/SecretCard";
+import { ShareCase } from "../party/undercover/ShareCase";
 import { ucSfx } from "../party/undercover/sounds";
 import { Stage, type Light } from "../party/undercover/Stage";
+import { Stamp } from "../party/undercover/Stamp";
 import { useTruth } from "../party/undercover/useTruth";
 import { CountIn, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
 import { GameShell, usePenalty } from "./GameShell";
@@ -663,6 +665,15 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       return (
         <Say k="end" head={winner === "civilians" ? (zh ? "结案：平民赢了" : "Case closed: civilians win") : winner === "blank" ? (zh ? "结案：白板一个人赢了" : "Case closed: the blank wins alone") : zh ? "结案：卧底赢了" : "Case closed: undercovers win"}>
           <WordPairCards civ={civWord} uc={ucWord} lang={lang} delay={0.35} />
+          <ShareCase
+            make={() => ({
+              lang,
+              winner: winner === "civilians" ? "civ" : winner === "blank" ? "blank" : "uc",
+              civ: civWord,
+              uc: ucWord,
+              people: seats.map((s) => ({ who: who(s.player.id)!, role: SIDE[s.role], lost: lost(s) })),
+            })}
+          />
         </Say>
       );
     return null;
@@ -805,20 +816,6 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       </div>
       <PeekSheet open={peekOpen} onClose={() => setPeekOpen(false)} cast={cast} seats={alive} card={cardOf} first={speaker} />
     </GameShell>
-  );
-}
-
-/** Who they were, stamped on. */
-function Stamp({ side, children }: { side: "uc" | "civ" | "blank"; children: string }) {
-  const el = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (reduced()) return;
-    el.current?.animate([{ transform: "scale(2.4) rotate(9deg)", opacity: 0 }, { opacity: 1, offset: 0.55 }, { transform: "none", opacity: 1 }], { duration: 300, easing: "cubic-bezier(0.3, 0, 0.2, 1)", fill: "backwards" });
-  }, []);
-  return (
-    <span ref={el} className={`uc-stamp is-${side}`}>
-      {children}
-    </span>
   );
 }
 

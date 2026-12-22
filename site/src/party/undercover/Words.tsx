@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import { wordEms } from "./SecretCard";
-import "./ui.css";
+import "../../games/Undercover.css";
 
 /** A phone on its side: the words go in a column on the right, as in every other game (styles/landscape.css). */
 export const SIDEWAYS = "(orientation: landscape) and (max-height: 520px) and (pointer: coarse)";
