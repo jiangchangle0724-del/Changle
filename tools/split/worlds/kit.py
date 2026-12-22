@@ -222,6 +222,12 @@ def group(loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
     return g
 
 
+def sky(o):
+    """Something up in the sky (a sun, a moon): it stays there while the world turns under it (spin.py)."""
+    o.parent = None
+    return o
+
+
 def lamp(loc, color, watts, size=0.15, parent=None):
     """A warm (or any) light inside a world."""
     d = bpy.data.lights.new("lamp", "POINT")
