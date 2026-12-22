@@ -12,7 +12,7 @@
   - 做好了告诉我, signed out: signing in puts this phone's wishes on the account and asks for the mail
   - the owner lets a held one out, marks it being built, says what it became: the wisher's phone shows
     the news with the reward, one mail goes out, and once closed the news doesn't come again
-  - a link to one wish; one that's gone; taking your own back out
+  - a link to one wish; one that's gone; taking your own back out; signing in later
   - with reduced motion, without WebGL, in English, with the network gone
 
   python3 scripts/wish_check.py [base_url] [api_url] [out_dir]
@@ -330,6 +330,19 @@ def main():
         g.locator(".wish-sheet .is-out").tap()
         g.wait_for_timeout(1500)
         check(g.locator(f".wish-row:has-text('{gone}')").count() == 0 and where(g) == "/wish", "your own wish comes back out of the jar, asked twice")
+
+        late = f"Sticker hunt {tag}"
+        g.locator(".pick-start").tap()
+        g.wait_for_selector("#wish-text")
+        g.fill("#wish-text", late)
+        g.locator(".write-send button").tap()
+        g.wait_for_selector(".wish-after", timeout=8000)
+        tok = account(f"late.{tag}@example.com", "Lee")
+        g.evaluate("t => localStorage.setItem('changle.session', t)", tok)
+        open_jar(g)
+        _, d = call("GET", "/wishes", tok)
+        check(any(w["text"] == late and w["mine"] and w["claimed"] for w in d["wishes"]), "signed in later, what this phone wished goes onto the account by itself")
+        gctx.close()
 
         # ---- nothing moves, or nothing draws ----
         rctx, r = phone(browser, reduced=True)

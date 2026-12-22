@@ -109,12 +109,13 @@ export function whose(w: Wish, lang: Lang): string {
   return W.someone[lang];
 }
 
-/** What to begin with, for someone who doesn't know what to write: a tap puts it in the box. */
-export const STARTS: T[] = [
-  t("十个人一起玩的", "Something ten people can play"),
-  t("带孩子也能玩的", "Something kids can join in"),
-  t("不喝酒也好玩的", "Fun without drinking"),
-  t("过年全家一起玩的", "For the whole family at New Year"),
-  t("只有两个人也能玩的", "Something for just the two of us"),
-  t("吃火锅的时候玩的", "Something to play over hot pot"),
+/** What to begin with, for someone who doesn't know what to write: what the button says, and what a tap puts in the box. */
+const start = (zh: string, en: string, whole: string) => ({ say: t(zh, en), put: t(zh, whole) });
+export const STARTS = [
+  start("十个人一起玩的", "For ten people", "A game for ten people"),
+  start("带孩子也能玩的", "Kids can join in", "A game kids can join in"),
+  start("不喝酒也好玩的", "No drinking", "A game that's fun without drinking"),
+  start("过年全家一起玩的", "New Year with family", "A game for the whole family at New Year"),
+  start("只有两个人也能玩的", "Just two of us", "A game for just the two of us"),
+  start("吃火锅的时候玩的", "Over hot pot", "A game to play over hot pot"),
 ];

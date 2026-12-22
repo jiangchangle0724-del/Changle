@@ -42,6 +42,30 @@ export function WishlistTab({ wish }: { /** arrived at changle.ca/wish/<id>: tha
   );
 }
 
+/** The wish whose writer asked to be told, and was sent to sign in first (kept for this visit). */
+const askedFor = {
+  now: null as number | null,
+  set(id: number) {
+    this.now = id;
+    try {
+      sessionStorage.setItem("changle.wish.tell", String(id));
+    } catch {
+      /* it lasts as long as the page */
+    }
+  },
+  take() {
+    let id = this.now;
+    this.now = null;
+    try {
+      id ??= Number(sessionStorage.getItem("changle.wish.tell")) || null;
+      sessionStorage.removeItem("changle.wish.tell");
+    } catch {
+      /* the same */
+    }
+    return id;
+  },
+};
+
 /** what is being built first, then the most wanted; between equals a person's before one of ours, then the newest */
 const rank = (a: Wish, b: Wish) => Number(b.status === "planned") - Number(a.status === "planned") || b.votes - a.votes || Number(!!a.house) - Number(!!b.house) || b.at - a.at;
 
@@ -247,12 +271,11 @@ function Wishes({ first }: { first?: number }) {
 
   /* ---------------- hearing about it ---------------- */
 
-  // asked for while signed out: once they're in, this phone's wishes go onto their account (0: only that, no mail)
-  const wanting = useRef<number | null>(null);
   const tell = async (w: Wish, on: boolean) => {
     sfx.tap();
     if (!me) {
-      wanting.current = w.id;
+      // (asked for while signed out: done once they're in, even if signing in takes them to another page and back)
+      askedFor.set(w.id);
       openSignIn();
       return;
     }
@@ -263,10 +286,14 @@ function Wishes({ first }: { first?: number }) {
       toast(sorry(e, lang), { tone: "danger" });
     }
   };
+  // signed in, the wishes this phone made before go onto the account, so the reward finds them
+  const loose = !!me && !!wishes?.some((x) => x.mine && !x.claimed && !x.hidden);
+  const claimed = useRef(false);
   useEffect(() => {
-    if (!me || wanting.current === null) return;
-    const id = wanting.current;
-    wanting.current = null;
+    if (!me) return;
+    const id = askedFor.take();
+    if (id === null && (!loose || claimed.current)) return;
+    claimed.current = true;
     void (async () => {
       try {
         await claimWishes();
@@ -274,11 +301,12 @@ function Wishes({ first }: { first?: number }) {
         await load();
         if (id) toast(W.telling[lang], { tone: "success" });
       } catch (e) {
-        toast(sorry(e, lang), { tone: "danger" });
+        // (nobody asked for the claiming: only a mail that was asked for is worth a word)
+        if (id) toast(sorry(e, lang), { tone: "danger" });
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me]);
+  }, [me, loose]);
 
   const remove = async (w: Wish) => {
     try {
@@ -557,7 +585,6 @@ function Wishes({ first }: { first?: number }) {
               tone="quiet"
               block
               onClick={() => {
-                wanting.current = 0;
                 openSignIn();
               }}
             >

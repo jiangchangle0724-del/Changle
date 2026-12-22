@@ -53,6 +53,7 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
   const field = useRef<HTMLTextAreaElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const folds = useRef<HTMLDivElement>(null);
+  const extra = useRef<HTMLDivElement>(null);
   const zh = lang === "zh";
 
   useEffect(() => keepDraft(draft), [draft]);
@@ -205,18 +206,18 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
           <div className="write-starts">
             <p className="hint">{W.stuck[lang]}</p>
             <div>
-              {STARTS.map((s) => (
+              {STARTS.map(({ say, put }) => (
                 <button
-                  key={s.en}
+                  key={say.en}
                   type="button"
                   className="chip"
                   onClick={() => {
                     sfx.tap();
-                    edit({ text: zh ? `${s.zh}：` : `${s.en}: ` });
+                    edit({ text: zh ? `${put.zh}：` : `${put.en}: ` });
                     field.current?.focus();
                   }}
                 >
-                  {s[lang]}
+                  {say[lang]}
                 </button>
               ))}
             </div>
@@ -247,13 +248,22 @@ export function Compose({ open, onClose, lang, wishes, onWant, onSent }: { open:
         )}
 
         {shownText && !more && (
-          <button type="button" className="write-more" aria-expanded={false} onClick={() => setMore(true)}>
+          <button
+            type="button"
+            className="write-more"
+            aria-expanded={false}
+            onClick={() => {
+              setMore(true);
+              // (on a short phone the boxes would open under the button)
+              window.setTimeout(() => extra.current?.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" }), 30);
+            }}
+          >
             {W.detail[lang]}
             <ChevronDown aria-hidden="true" />
           </button>
         )}
         {more && (
-          <div className="write-extra">
+          <div className="write-extra" ref={extra}>
             <label className="field-label" htmlFor="wish-more">
               {W.detail[lang]}
             </label>

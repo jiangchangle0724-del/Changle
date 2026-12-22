@@ -23,7 +23,7 @@
 ## 测试
 
 - 进了 CI：`tests/wish-desk.test.ts`（服务器的规则）、`tests/wish-jar.test.ts`（一到 96 颗都能躺稳、怎么摇都不出罐子；22 个游戏都认得出来；中英都有）、`tests/routes.test.ts`、截图两张（`wishlist`、`wishlist-star-en`）。
-- 本地从头走到尾：`python3 scripts/wish_check.py`（38 项：摇、点亮、拎走、扔回去、许愿、登录领走、站长放行、成真、邮件、断网、没有 WebGL、减少动态）和
+- 本地从头走到尾：`python3 scripts/wish_check.py`（39 项：摇、点亮、拎走、扔回去、许愿、登录领走、站长放行、成真、邮件、断网、没有 WebGL、减少动态）和
   `python3 scripts/perk_check.py`（金色头像框和限量服饰）。要先跑 `node scripts/fake_mail.mjs`，`worker/.dev.vars` 里要写什么在两个文件开头。
 
 ## 定过的事

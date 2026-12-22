@@ -130,9 +130,9 @@ ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
 }
 
 {
-  for (const [k, t] of [...Object.entries(W), ...STARTS.map((s, i) => [`start ${i}`, s] as const)]) assert.ok(t.zh.trim() && t.en.trim() && t.zh !== t.en, `${k} is in both languages`);
+  for (const [k, t] of [...Object.entries(W), ...STARTS.map((s, i) => [`start ${i}`, s.say] as const)]) assert.ok(t.zh.trim() && t.en.trim() && t.zh !== t.en, `${k} is in both languages`);
   // (a start, sent as it is, is a wish)
-  for (const s of STARTS) for (const t of [s.zh, s.en]) assert.equal(wishProblem(t), null, t);
+  for (const { put } of STARTS) for (const t of [put.zh, put.en]) assert.equal(wishProblem(t), null, t);
   ok("every word on the page is in both languages, and every start makes a wish");
 }
 console.log(`${n} passed`);
