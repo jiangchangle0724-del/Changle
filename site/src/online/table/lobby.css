@@ -613,7 +613,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto auto auto 1fr;
-    column-gap: var(--space-5);
+    column-gap: var(--space-6);
     width: 100%;
     max-width: none;
     margin-inline: 0;

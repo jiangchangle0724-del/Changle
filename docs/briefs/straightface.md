@@ -88,6 +88,7 @@
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（12-22 下午）：`party/straightface/night.css` 的 `.slip` 和许愿罐的 `.slip`（`styles/wish.css`，`position: absolute`）同名。先看过许愿罐再玩一本正经，那张纸会跑位。改成你自己的名字（比如 `.sf-slip`）就好，改完把它从 `site/tests/style-names.json` 里去掉（`UPDATE_NAMES=1 npx tsx tests/tokens.test.ts`）。
 - 平台 · 首页与上线：`site/local-shots` 有 1380 张检查截图进了仓库（147 MB），拖慢下载和 CI，建议整个文件夹忽略掉（一本正经的已经忽略）。
 - 平台 · 首页与上线：`lib/confetti.ts` 清画布用的是第一次撒纸屑时的宽高，画布变大以后边上会留下几片，循环里换成 `canvas.width/height` 就好。
 - 平台 · 首页与上线：在苹果手机上，全站用 `ui/Sheet` 的抽屉（四十来处）一打开，顶上的把手就有一圈白线：`showModal()` 把焦点给了第一个按钮，Safari 哪怕是手指点开的也算 `:focus-visible`（用 Playwright 的 WebKit 点开任何一个就能看到，Chromium 看不到）。改法：`showModal()` 之后把焦点给抽屉自己（`tabIndex=-1`、`outline: none`），和 `components/Sheet.tsx` 一样。一本正经先用 `sheet.ts` 挡住自己的，改好以后可以删。

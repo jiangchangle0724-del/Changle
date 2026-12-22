@@ -7,6 +7,8 @@
  *  4. The site's frame (UI plan C8) writes no raw font sizes, colors, shadows, corners or short
  *     durations. Until C8 is done, a file may keep at most what tests/raw-values.json allows, and
  *     that only goes down. `UPDATE_RAW=1 npx tsx tests/tokens.test.ts` writes the new, lower counts.
+ *  5. A class name is written outright in one stylesheet only.
+ *  6. A var(--name) is one that something declares.
  */
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -137,7 +139,59 @@ if (process.env.UPDATE_RAW) {
 }
 ok(true, `${FRAME.length} frame file(s) checked, ${rawLeft} raw value(s) left (C8 takes this to 0)`);
 
-// 5. a timer that waits on a duration token reads it in milliseconds, however the build writes it
+// 5. one name, one stylesheet. Every sheet a page has loaded stays loaded, so a name written outright in two of
+//    them is styled by both: 谁来了's small table once took .who-name from the players' picker, and every "pick
+//    someone" fell apart for whoever came by the home page (2026-12-22). tests/style-names.json has the names
+//    that were shared before this check; a new one gets a name of its own. (Rules inside @media are taken for a
+//    file changing its own look on purpose.) `UPDATE_NAMES=1 npx tsx tests/tokens.test.ts` writes the list.
+/** a stylesheet's rules outside any @media and the like: what each is for, and what it says */
+function outright(css: string): [string, string][] {
+  const rules: [string, string][] = [];
+  let start = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === "}" || css[i] === ";") start = i + 1;
+    if (css[i] !== "{") continue;
+    const head = css.slice(start, i).trim();
+    if (!head.startsWith("@")) {
+      const end = css.indexOf("}", i);
+      rules.push([head, css.slice(i + 1, end)]);
+      i = end;
+    } else if (!head.startsWith("@layer")) {
+      for (let deep = 1; deep && ++i < css.length; ) deep += css[i] === "{" ? 1 : css[i] === "}" ? -1 : 0;
+    }
+    start = i + 1;
+  }
+  return rules;
+}
+const sheets = new Map(walk("src").filter((p) => p.endsWith(".css")).map((p) => [p, read(p).replace(/\/\*[\s\S]*?\*\//g, "")] as const));
+const homes = new Map<string, Set<string>>();
+for (const [p, css] of sheets)
+  for (const [head] of outright(css))
+    for (const one of head.split(",").map((x) => x.trim()))
+      if (/^\.[\w-]+$/.test(one)) homes.set(one, (homes.get(one) ?? new Set()).add(p));
+const twice = Object.fromEntries([...homes].filter(([, f]) => f.size > 1).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, f]) => [name, [...f].sort()]));
+
+// 6. a var(--name) is one that exists: a misspelled one drops its whole line without a word (--space-5 is no token)
+const names = new Set<string>();
+for (const p of walk("src").filter((f) => /\.(css|tsx?)$/.test(f)))
+  // (declared in a stylesheet, or set from code: style={{ "--n": … }}, setProperty("--n", …))
+  for (const m of (sheets.get(p) ?? read(p)).matchAll(/(--[\w-]+)\s*:|["'`](--[\w-]+)["'`]/g)) names.add(m[1] ?? m[2]);
+const missing = [...sheets].flatMap(([p, css]) => [...new Set([...css.matchAll(/var\((--[\w-]+)\s*\)/g)].map((m) => m[1]))].filter((n) => !names.has(n)).map((n) => `${p} ${n}`)).sort();
+
+const namesFile = join(here, "tests/style-names.json");
+if (process.env.UPDATE_NAMES) {
+  writeFileSync(namesFile, JSON.stringify({ twice, missing }, null, 2) + "\n");
+  console.log("wrote tests/style-names.json");
+}
+const known: { twice: Record<string, string[]>; missing: string[] } = JSON.parse(readFileSync(namesFile, "utf8"));
+for (const [name, f] of Object.entries(twice)) {
+  const more = f.filter((p) => !known.twice[name]?.includes(p));
+  if (more.length) ok(false, `${name} is styled in ${f.join(" and ")}: both can be loaded at once, so give one of them another name`);
+}
+for (const m of missing) if (!known.missing.includes(m)) ok(false, `${m.replace(" ", " uses ")}, which nothing declares`);
+ok(true, `${homes.size} class names, ${Object.keys(twice).length} of them in two stylesheets (tests/style-names.json); ${missing.length} var() of a name that doesn't exist`);
+
+// 7. a timer that waits on a duration token reads it in milliseconds, however the build writes it
 // (it writes 150ms as .15s: read as a plain number, a sheet shut before its exit and a demo ran 1000 times too fast)
 ok(durationMs("150ms") === 150 && durationMs(".15s") === 150 && durationMs(" .4s") === 400, "durationMs reads 150ms and .15s alike");
 ok(durationMs("") === 0 && durationMs("var(--x)") === 0, "durationMs: no time is 0");
