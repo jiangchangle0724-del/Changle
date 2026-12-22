@@ -57,14 +57,15 @@
   display: grid;
   place-items: center;
   min-width: 0;
-  min-height: var(--tap);
+  /* (as tall as the phone's letters need: the dots stay clear of the number) */
+  min-height: max(var(--tap), 2.75rem);
   border-radius: var(--r-field);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 /* (under the number, which stays in the middle of its day whether anything lands on it or not) */
 .coming-dots { position: absolute; inset: auto 0 calc(var(--space-1) / 2); display: flex; justify-content: center; gap: var(--space-1); }
-.coming-day.is-today { background: color-mix(in oklab, var(--cobalt) 12%, var(--color-paper)); color: var(--cobalt); font-weight: 800; }
+.coming-day.is-today { background: color-mix(in oklab, var(--cobalt) 12%, var(--color-paper)); color: color-mix(in oklab, var(--cobalt) 78%, var(--night)); font-weight: 800; }
 .coming-day.is-low { background: color-mix(in oklab, var(--color-warning) 14%, var(--color-paper)); color: var(--color-warning); }
 .coming-day.is-at { box-shadow: inset 0 0 0 2px var(--cobalt); }
 .coming-day[aria-pressed="true"] { background: var(--night); color: var(--color-paper); }
@@ -89,7 +90,7 @@
   .coming { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; }
   .coming-sheet { grid-area: 1 / 2 / span 2; }
   .coming-picked { grid-column: 1; }
-  .coming-day { min-height: calc(var(--tap) + var(--space-4)); }
+  .coming-day { min-height: 4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .coming-on,

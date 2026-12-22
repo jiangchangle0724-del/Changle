@@ -828,9 +828,10 @@ ul {
   color: var(--color-text);
 }
 
-/* a period's picker (common.tsx, PeriodPick): the step back, the month or year, the step on, joined in one white
+/* a period's picker (pickers.tsx, PeriodPick): the step back, the month or year, the step on, joined in one white
    field; the list opens from the middle, its arrow beside the words */
 .period {
+  container-type: inline-size;
   position: relative;
   display: grid;
   grid-template-columns: var(--tap-crowded) minmax(0, 1fr) var(--tap-crowded);
@@ -875,6 +876,10 @@ ul {
   font-variant-numeric: tabular-nums;
   text-align: center;
   text-align-last: center;
+}
+/* (where the letters are large for the width, the words come first: room for the arrow on its own side only) */
+@container (max-width: 15rem) {
+  .period select { padding-inline: 0 var(--space-6); }
 }
 .period::after {
   content: "";
