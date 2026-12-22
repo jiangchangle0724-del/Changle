@@ -129,7 +129,8 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
   const size = p.page.viewportSize()!;
   expect(Math.min(hero.width, hero.height), "as big as a thumb wants").toBeGreaterThanOrEqual(80);
   expect(Math.abs(hero.x + hero.width / 2 - size.width / 2), "in the middle").toBeLessThan(3);
-  expect(hero.y + hero.height).toBeLessThanOrEqual(size.height);
+  // (it breathes: at its biggest a touch over its size)
+  expect(hero.y + hero.height, "on the screen").toBeLessThanOrEqual(size.height + 4);
 
   // A question with a card (a city to buy, a pick): its own button puts it away, the bar's middle says
   // there's something to answer and brings it back.
