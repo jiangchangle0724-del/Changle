@@ -104,10 +104,10 @@ def seat_table(browser, names):
     host = phone(browser, names[0])
     host.goto(BASE, wait_until="networkidle")
     host.wait_for_timeout(500)
-    host.get_by_role("button", name="联机").click()
-    host.wait_for_timeout(400)
-    host.get_by_label("你的名字").fill(names[0])
-    host.get_by_role("button", name="开一桌", exact=True).click()
+    # (the bar's 入座, a table of your own; the phone's own name goes with it)
+    host.evaluate("n => localStorage.setItem('lazysusan.name', n)", names[0])
+    host.locator(".dock-join").click()
+    host.locator(".join-open").click()
     host.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=5000)
     code = re.search(r"/t/([A-Z0-9]{4})", host.url).group(1)
     ok(until(lambda: room(host)) is not None, f"host opened table {code}")
@@ -116,8 +116,8 @@ def seat_table(browser, names):
         g = phone(browser, n)
         g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
         g.wait_for_timeout(300)
-        g.get_by_placeholder("你的名字").fill(n)
-        g.get_by_role("button", name="入座").click()
+        g.locator(".join-card input").fill(n)
+        g.locator(".join-card button[type=submit]").click()
         guests.append(g)
     for g in guests:
         until(lambda: room(g))
@@ -217,58 +217,53 @@ def t_truth(host, everyone):
     end_game(host, everyone)
 
 def t_undercover(host, everyone):
+    from undercover_net_check import held_word, hold, vote  # (a card is held to be read; a vote is a tap and a button)
     start_game(host, everyone, "undercover")
     shot(everyone[1], "uc-setup")
     host.get_by_role("button", name="发词").click()
+    ok(until(lambda: view(host)["phase"] == "word"), "[undercover] the words are dealt")
     time.sleep(0.8)
-    words = {}
-    for g in everyone:
-        g.locator(".cloche-dome").click()
-    time.sleep(1.0)
-    for g in everyone:
-        words[g._name] = g.locator(".word-big").inner_text()
-    shot(everyone[2], "uc-word")
+    # letting go of the card tells the table you've seen it
+    words = {g._name: hold(g, during=lambda g=g: held_word(g)) for g in everyone}
     distinct = set(words.values())
     ok(len(distinct) == 2, f"[undercover] two different words dealt {words}")
     counts = {w: list(words.values()).count(w) for w in distinct}
     ok(sorted(counts.values()) == [1, 3], f"[undercover] one undercover, three civilians {counts}")
     uc_word = min(counts, key=counts.get)
     uc_phone = next(g for g in everyone if words[g._name] == uc_word)
-    for g in everyone:
-        g.get_by_role("button", name="记住了").click()
-    ok(until(lambda: view(host)["phase"] == "talk"), "[undercover] everyone ready: talk starts")
+    ok(until(lambda: view(host)["phase"] == "talk"), "[undercover] everyone has seen their word: talk starts")
     for i in range(4):
         v = view(host)
         if v["phase"] != "talk":
             break
         sp = by_pid(everyone, v["order"][v["speaker"]])
-        sp.get_by_placeholder(re.compile("一句话描述")).fill(f"第{i+1}个人的描述")
+        sp.locator(".uc-form input").fill(f"第{i+1}个人的描述")
         if i == 1:
             shot(sp, "uc-talk")
-        sp.get_by_role("button", name="说完了").click()
-        time.sleep(0.5)
+        sp.locator(".uc-form button[type=submit]").click()
+        until(lambda: view(host)["phase"] != "talk" or view(host)["speaker"] > i)
     ok(until(lambda: view(host)["phase"] == "vote"), "[undercover] vote phase")
+    time.sleep(0.8)
     shot(everyone[0], "uc-vote")
     target = me(uc_phone)
-    target_name = uc_phone._name
     for g in everyone:
-        if g is uc_phone:
-            g.locator(".picker .chip:not([disabled])").first.click()
-        else:
-            g.locator(".picker .chip", has_text=target_name).click()
-        time.sleep(0.25)
+        vote(g, uc_phone._name if g is not uc_phone else next(x for x in everyone if x is not g)._name)
     ok(until(lambda: view(host)["phase"] == "reveal"), "[undercover] all voted: reveal")
-    time.sleep(1.6)
-    shot(everyone[3], "uc-reveal")
     out = view(host)["out"]
     ok(out and out["pid"] == target and out["role"] == "uc", f"[undercover] the undercover is out {out}")
-    host.get_by_role("button", name="看结果").click()
-    ok(until(lambda: view(host)["phase"] == "end"), "[undercover] game over")
+    # the threads fly over, the lamp goes out, the lamp comes on: then the host can go on
+    b = host.get_by_role("button", name="看结案")
+    ok(until(lambda: b.count() > 0, 15000), "[undercover] who they were, told")
     time.sleep(0.6)
-    shot(uc_phone, "uc-end-stamp")
-    clear_stamps(everyone)
+    shot(everyone[3], "uc-reveal")
+    b.click()
+    ok(until(lambda: view(host)["phase"] == "end"), "[undercover] game over")
+    time.sleep(1.2)
     shot(everyone[1], "uc-end")
     ok("平民赢了" in everyone[1].locator(".net-body").inner_text(), "[undercover] civilians win")
+    until(lambda: uc_phone.locator(".stamp-layer").count() > 0, 9000)
+    shot(uc_phone, "uc-end-stamp")
+    clear_stamps(everyone)
     end_game(host, everyone)
 
 def ink(pg):
@@ -554,30 +549,29 @@ def t_lifecycle(host, everyone, browser, code):
     back.goto(BASE + f"#/r/{code}", wait_until="networkidle")
     ok(until(lambda: room(back) and room(back)["you"] == pid), "[life] reopening the link sits straight back in the same seat")
     everyone[3] = back
-    # rename
-    back.locator(".table-btn").click()
-    time.sleep(0.4)
-    back.get_by_label("你的名字").fill("Cathy")
-    back.get_by_role("button", name="保存").first.click()
+    # rename, from its own name tag
+    back.locator(".rt-tag.is-me").click()
+    back.locator(".dress-name input").fill("Cathy")
+    back.keyboard.press("Enter")
     ok(until(lambda: any(s["name"] == "Cathy" for s in room(host)["seats"])), "[life] rename reaches the table")
+    shot(back, "life-dress")
     back.keyboard.press("Escape")
-    time.sleep(0.3)
+    time.sleep(0.5)
     # the host sets the table's penalty
     host.locator(".table-btn").click()
     time.sleep(0.4)
-    host.get_by_label("这桌的惩罚").fill("做十个深蹲")
-    host.locator("form", has=host.get_by_label("这桌的惩罚")).get_by_role("button", name="保存").click()
-    ok(until(lambda: room(back)["penalty"] == "做十个深蹲"), "[life] the host's penalty reaches every phone")
+    host.locator(".sheet").get_by_role("radio", name="十个深蹲").click()
+    ok(until(lambda: "十个深蹲" in (room(back).get("penalty") or "")), "[life] the host's penalty reaches every phone")
     shot(host, "life-table-sheet")
     host.keyboard.press("Escape")
-    time.sleep(0.3)
-    # invite sheet
-    host.get_by_role("button", name="叫人").first.click()
-    time.sleep(0.6)
-    ok(host.locator(".invite-qr-svg svg").count() == 1, "[life] the invite card has a QR code")
+    time.sleep(0.5)
+    # the empty stool calls people over
+    host.locator("button.rt-stool .rt-hit").click()
+    ok(until(lambda: host.locator(".sheet .call-qr svg").count() == 1), "[life] the empty stool shows the QR code")
+    time.sleep(0.4)
     shot(host, "life-invite")
     host.keyboard.press("Escape")
-    time.sleep(0.3)
+    time.sleep(0.5)
     # a guest leaves
     leaver = everyone[2]
     lpid = me(leaver)
@@ -585,21 +579,43 @@ def t_lifecycle(host, everyone, browser, code):
     time.sleep(0.4)
     leaver.locator(".sheet").get_by_role("button", name="离开这桌").click()
     ok(until(lambda: lpid not in [s["id"] for s in room(host)["seats"]]), "[life] leaving frees the seat")
-    ok(until(lambda: "/t/" not in leaver.evaluate("() => location.pathname") and leaver.locator(".online-btn").count()), "[life] the one who left is back at the one-phone table")
-    # the host hands the table over, then removes someone
-    host.locator(".table-btn").click()
-    time.sleep(0.4)
-    host.locator(".seat-row", has_text="小雨").get_by_role("button", name="让他当主人").click()
+    ok(until(lambda: "/t/" not in leaver.evaluate("() => location.pathname") and leaver.locator(".dock").count()), "[life] the one who left is back on the home page")
+    ok(leaver.locator(".back-pill").count() == 0, "[life] ...and isn't asked back to a table they left on purpose")
+    # the host hands the table over, then the new one asks someone to go
+    host.locator(".rt-tag", has_text="小雨").click()
+    host.get_by_role("button", name="让 TA 当主人").click()
     ok(until(lambda: room(host)["host"] == me(everyone[1])), "[life] host handed over")
-    host.keyboard.press("Escape")
-    time.sleep(0.5)
+    time.sleep(0.6)
     new_host = everyone[1]
-    new_host.locator(".table-btn").click()
-    time.sleep(0.4)
-    new_host.locator(".seat-row", has_text="Cathy").get_by_role("button", name="请出去").click()
-    new_host.locator(".seat-row", has_text="Cathy").get_by_role("button", name="请出去").click()
-    ok(until(lambda: back.get_by_text("主人把你请出了这桌").count()), "[life] a removed phone is told so")
+    new_host.locator(".rt-tag", has_text="Cathy").click()
+    new_host.locator(".who-card").get_by_role("button", name="请出去").click()
+    time.sleep(0.3)
+    new_host.locator(".who-card").get_by_role("button", name="请出去").click()
+    ok(until(lambda: back.get_by_text("主人请你先离席").count()), "[life] a removed phone is told so")
     shot(back, "life-kicked")
+
+
+def t_lobby(host, everyone):
+    """the table everyone sits at: wishes, a spin that lands on the same game everywhere, a boop, a shout"""
+    a, b = everyone[1], everyone[2]
+    for g, game in ((a, "draw"), (b, "king")):
+        g.locator(f'.board-cell[data-tile="{GAME_INDEX[game]}"] button').first.click()
+    ok(until(lambda: {s.get("want") for s in room(host)["seats"]} >= {"draw", "king"}), "[lobby] what two guests would like reaches everyone")
+    ok(until(lambda: host.locator(".rt-want").count() == 2), "[lobby] ...and shows over their heads")
+    host.locator(".lobby-spin").click()
+    time.sleep(0.6)
+    ok(host.locator(".lobby-actions .btn-primary").is_disabled(), "[lobby] nothing can be started while the table turns")
+    time.sleep(3.4)
+    ok(room(host)["front"] in (GAME_INDEX["draw"], GAME_INDEX["king"]), "[lobby] the spin lands on one of the wishes")
+    names = {g.locator(".pick-name").first.inner_text() for g in everyone}
+    ok(len(names) == 1, f"[lobby] every phone's table stopped on the same game {names}")
+    shot(host, "lobby-landed")
+    a.locator(f'button[data-seat="{me(host)}"] .rt-hit').click()
+    ok(until(lambda: host.locator(".rt-say", has_text="拍一拍").count() == 1, 3000), "[lobby] a boop shows on the other phones")
+    b.locator(".emotes-btn").click()
+    b.locator(".emote").first.click()
+    ok(until(lambda: host.locator(".rt-say-cheers").count() == 1, 3000), "[lobby] a shout goes over the head of whoever shouted")
+
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -614,19 +630,26 @@ with sync_playwright() as p:
         try:
             globals()[f"t_{name}"](host, everyone)
         except Exception as e:
-            ok(False, f"[{name}] crashed: {str(e).splitlines()[0][:200]}")
+            ok(False, f"[{name}] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
             for g in everyone:
                 shot(g, f"crash-{name}")
             try:
                 end_game(host, everyone)
             except Exception:
                 pass
+    if not ONLY or "lobby" in ONLY:
+        print("--- lobby")
+        try:
+            t_lobby(host, everyone)
+        except Exception as e:
+            ok(False, f"[lobby] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
     if not ONLY or "lifecycle" in ONLY:
         print("--- lifecycle")
         try:
             t_lifecycle(host, everyone, browser, code)
         except Exception as e:
-            ok(False, f"[life] crashed: {str(e).splitlines()[0][:200]}")
+            shot(host, "crash-life")
+            ok(False, f"[life] crashed: {str(e).splitlines()[0][:200]} {[l.strip() for l in str(e).splitlines() if 'waiting for' in l][:1]}")
             for g in everyone:
                 try:
                     shot(g, "crash-life")

@@ -105,7 +105,7 @@ export function Floor3D({
   live.current = { seats, level, slow, boiling, roomy, covered, host, tint, wear, stagger };
   // the scene's own place, set once it's built: lays them out again when the table changes
   const relay = useRef<(() => void) | null>(null);
-  const seatKey = `${host ?? ""}|${roomy}|${seats.map((s) => `${s.id}:${s.uid ? (s.ac ?? 0) : ""}`).join(",")}`;
+  const seatKey = `${host ?? ""}|${roomy}|${seats.map((s) => `${s.id}:${seatColor(s)}`).join(",")}`;
 
   useEffect(() => {
     const el = box.current;

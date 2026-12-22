@@ -44,10 +44,6 @@ export type GameId =
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
- *
- * `hangon` (抓紧了) has its table game ready (engine, phone and big screen, like 一起跳) but is not on
- * the list yet: its own page can't yet take over a room the table opened (`?room=CODE`, asked of the
- * hang-on chat in docs/briefs/hang-on.md). Once it can, it goes on the end here.
  */
 export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"];
 export const ONLINE_MIN: Record<GameId, number> = {
@@ -385,14 +381,26 @@ export type DiceView = {
 };
 
 export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
-export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind };
+/** `w`: how wide it is next to the others (data/wheel.ts WIDTHS); left out, 1 */
+export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind; w?: number };
 export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
   result: number | null;
   revealAt: number;
+  /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
+  spin: { from: number; speed: number; at: number } | null;
+  /** the names on the disc's other side, in order, and their own spin (from 0) */
+  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer" } | null;
+  /** whose the card is, when a second spin picked someone other than the spinner */
+  doer: string | null;
+  /** who does what it says: the one who spun, or someone a second spin picks (the host sets it) */
+  who: "self" | "fate";
+  /** 再转一次: the same person spins again */
+  again: boolean;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */

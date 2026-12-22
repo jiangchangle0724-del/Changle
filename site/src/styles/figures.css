@@ -240,59 +240,6 @@
   }
 }
 
-/* ---------- the lobby: everyone at the table, standing together ---------- */
-
-.room-figs {
-  --fig-h: clamp(76px, 22vw, 108px);
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 2px;
-  height: calc(var(--fig-h) + 18px);
-  padding-bottom: 10px;
-  margin: 2px 0 6px;
-  isolation: isolate;
-}
-.room-figs::before {
-  content: "";
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  bottom: 0;
-  height: 26px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--light) 30%, var(--dusk-3)), transparent);
-  z-index: -1;
-}
-.room-figs.is-crowded {
-  --fig-h: clamp(58px, 15vw, 84px);
-}
-.room-fig {
-  position: relative;
-  height: var(--fig-h);
-  margin: 0 -4px;
-  transform-origin: 50% 100%;
-  animation: idle-sway 3.2s ease-in-out infinite;
-  animation-delay: calc(var(--i) * -0.7s);
-}
-.room-fig.is-away {
-  opacity: 0.45;
-  filter: grayscale(0.6);
-  animation: none;
-}
-.room-fig.is-watching {
-  opacity: 0.6;
-}
-.room-fig-crown {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--fig-h) * -0.1);
-  width: calc(var(--fig-h) * 0.26);
-  transform: translateX(-50%) rotate(-8deg);
-  z-index: 2;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
-}
 @keyframes idle-sway {
   0%,
   100% {
@@ -304,7 +251,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .room-fig,
   .moment-fig,
   .moment-beam,
   .moment-crown,

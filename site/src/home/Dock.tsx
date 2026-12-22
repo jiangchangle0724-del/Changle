@@ -4,12 +4,16 @@ import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import { homeSfx as sfx } from "../lib/homeAudio";
 import { go, pathOf, type Route } from "../router";
+import { lastRoom } from "../online/phone";
 import { useStore } from "../store";
 import "./dock.css";
 
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
 // scan a table's QR code to join it: the camera and the decoder download when it first opens
 const ScanSheet = lazy(() => import("../online/ScanSheet").then((m) => ({ default: m.ScanSheet })));
+
+// the way back to a table this phone dropped out of: fetched only by a phone that was at one
+const BackToTable = lazy(() => import("../online/table/BackToTable"));
 
 export type Place = "party" | "tools" | "wish" | "me";
 const ROUTES: Record<Place, Route> = {
@@ -52,6 +56,11 @@ export function Dock({ at }: { at: Place }) {
 
   return (
     <>
+      {lastRoom() && (
+        <Suspense fallback={null}>
+          <BackToTable />
+        </Suspense>
+      )}
       <nav className="dock" aria-label={zh ? "主导航" : "Main"}>
         {place("party", zh ? "聚会" : "Party", <Wine aria-hidden="true" />)}
         {place("tools", zh ? "工具" : "Tools", <LayoutGrid aria-hidden="true" />)}

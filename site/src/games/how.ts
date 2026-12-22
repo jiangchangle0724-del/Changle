@@ -61,7 +61,7 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     custom: t("音乐响就跳，突然停下时所有人定住不动。动了的人受罚。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves takes the penalty. Online, every phone stops at the same moment."),
   },
   wheel: {
-    how: t("转盘上写满惩罚，可以自己改。转到什么做什么。", "The wheel is loaded with penalties you can edit. Spin it, do what it lands on."),
+    how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
   },
   undercover: {
     how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover."),

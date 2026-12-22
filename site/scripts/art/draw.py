@@ -3,6 +3,7 @@
     python draw.py king dice          these toys: on a plate (dish), alone large (hero) and small (thumb)
     python draw.py fire cake          the party's own (party.py: thrown faces, song moods, sounds): alone only
     python draw.py mascot             骰子团子's moods
+    python draw.py guests             the people at a table: bodies, arms, faces, hats, the table's number sign
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
     python draw.py deck               猜歌名's record player from above: the disc, the record, the arm
     python draw.py records            猜歌名's sleeves, all of them; or record:ktv for one
@@ -17,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image
 from kit import *
+from guests import guests
 from inlay import inlay
 from deck import PARTS
 from models import ALL, GAMES
@@ -36,7 +38,7 @@ MOODS = dict(
 args = sys.argv[1:]
 draft = "--draft" in args
 names = [a for a in args if not a.startswith("--")]
-if "all" in names: names = ["table", "mascot", "deck", "records", "props", *(n for n in ALL if n != "cloche")]
+if "all" in names: names = ["table", "mascot", "guests", "deck", "records", "props", *(n for n in ALL if n != "cloche")]
 if "records" in names: names = [n for n in names if n != "records"] + [f"record:{n}" for n in RECORDS]
 if "props" in names: names = [n for x in names for n in ([f"prop:{p}" for p in PROPS] if x == "props" else [x])]
 names = [f"prop:{n}" if n in PROPS and n not in ALL and n not in ("table", "deck") else n for n in names]
@@ -79,6 +81,7 @@ for name in names:
         with Collect() as c: RECORDS[what]()
         group([o for o in c.objs if o.parent is None]); bounce(); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 120, "#ffffff", 4.0); camera(20, 2.7, (0, 0, 0.84)); render(png, px(720), samples)
         webp(png, f"record/{what}", 480); webp(png, f"label/{what}", 200, 74)
+    elif name == "guests": guests(OUT, webp, draft)
     elif name.startswith("prop:"):
         name = name[5:]; make, big, small = PROPS[name]
         png = f"{OUT}/prop-{name}.png"; reset(); make(); render(png, px(big), samples)

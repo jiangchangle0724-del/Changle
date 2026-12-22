@@ -6,11 +6,14 @@ import { ART } from "../lib/art";
  */
 export const prop = (name: string) => `${ART}/prop/${name}.webp`;
 
-/** Ask for pictures now, so that the first throw or lift doesn't wait for one. */
+const held = new Map<string, HTMLImageElement>();
+/** Ask for pictures now, so that the first throw or lift doesn't wait for one. (Held on to: Safari forgets a picture that nothing holds.) */
 export function warm(names: string[]) {
   for (const n of names) {
+    if (held.has(n)) continue;
     const img = new Image();
     img.src = prop(n);
+    held.set(n, img);
   }
 }
 

@@ -36,6 +36,9 @@ import "../../styles/party.css";
 import "./table.css";
 import "./net-tune.css";
 
+// (this file is fetched while the table looks at the game's dish: what its first screen stands on comes with it)
+for (const part of ["base", "vinyl", "arm"]) new Image().src = `/art/v1/deck/${part}.webp`;
+
 /** how long the reveal stays before the next song, as the server counts it (engine/games/tune.ts) */
 const NEXT = { songs: 9500, melody: 7500 };
 

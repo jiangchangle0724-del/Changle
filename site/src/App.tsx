@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { StoreProvider, useStore } from "./store";
 import { setSoundEnabled } from "./lib/sound";
 import { initAudio, startMusic, stopMusic } from "./lib/sfx";
@@ -11,6 +11,7 @@ import { GameRun } from "./games/GameRun";
 import { back, go, titleOf, useRoute, type Route } from "./router";
 import { AccountProvider, useAccount } from "./account/AccountContext";
 import { ScreenGuard } from "./components/ScreenGuard";
+import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
 import { api } from "./lib/api";
 // each game loads when it is opened: the front door stays light
@@ -40,7 +41,12 @@ const TvApp = lazy(() => import("./tv/TvApp").then((m) => ({ default: m.TvApp })
 const DjTestPage = lazy(() => import("./party/dj/TestPage").then((m) => ({ default: m.DjTestPage })));
 const ShowPreview = import.meta.env.DEV ? lazy(() => import("./party/punchline/show/Preview").then((m) => ({ default: m.ShowPreview }))) : null;
 // online tables load only when someone sits at one: the front door stays light
-const OnlineRoom = lazy(() => import("./online/OnlineRoom").then((m) => ({ default: m.OnlineRoom })));
+const LateRoom = lazy(() => loadRoom().then((Room) => ({ default: Room })));
+/** An online table: at once if its file is here already (online/door.ts), and the same one for as long as it's open. */
+function OnlineRoom(props: ComponentProps<typeof LateRoom>) {
+  const [Room] = useState(() => roomHere() ?? LateRoom);
+  return <Room {...props} />;
+}
 // accounts: profile, someone else's page, chat, and the sign-in sheet
 const MePage = lazy(() => import("./account/MePage").then((m) => ({ default: m.MePage })));
 const UserPage = lazy(() => import("./account/UserPage").then((m) => ({ default: m.UserPage })));
@@ -120,10 +126,10 @@ function Shell() {
   const run = useMemo(() => ({ gel, restart: () => setRestarts((n) => n + 1) }), [gel]);
   // a game's or a page's shape while its own file downloads (GameLoading, PageLoading): a small file of
   // its own, fetched once this page has settled (at once when it opens on a game or a page of its own in
-  // the phone frame; the big screen never shows it), so the front door doesn't carry it; if even that
+  // the phone frame; the big screen and an online table never show it), so the front door doesn't carry it; if even that
   // fails, the old blank wait
   const [Loading, setLoading] = useState<typeof LoadingShapes | null>(null);
-  const opensElsewhere = useRef(route.kind !== "home" && route.kind !== "tv" && route.kind !== "djtest" && route.kind !== "dev");
+  const opensElsewhere = useRef(route.kind !== "home" && route.kind !== "room" && route.kind !== "tv" && route.kind !== "djtest" && route.kind !== "dev");
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(
@@ -232,7 +238,7 @@ function Shell() {
         screen = <Dice789 onBack={back} />;
         break;
       case "wheel":
-        screen = <WheelOfFate onBack={back} />;
+        screen = <WheelOfFate onBack={back} gift={route.c} />;
         break;
       case "superlatives":
         screen = <Superlatives onBack={back} />;
@@ -340,7 +346,8 @@ function Shell() {
                 <GameRun.Provider value={run}>{screen}</GameRun.Provider>
               </Suspense>
             ) : (
-              <Suspense fallback={Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
+              // (an online table opened by its link has its own first picture until its file is here: scripts/openings.ts)
+              <Suspense fallback={route.kind !== "room" && Loading && <Loading.PageLoading lang={lang} />}>{screen}</Suspense>
             )}
           </ScreenGuard>
         </Scene>

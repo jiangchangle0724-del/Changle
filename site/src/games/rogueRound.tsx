@@ -17,6 +17,7 @@ import type { T } from "../i18n";
 import { haptic, sfx } from "../lib/sfx";
 import { useStore, type Player } from "../store";
 import { ROGUE_ART, type Mood } from "./rogueArt";
+import { hostSays, type Call } from "./rogueHost";
 
 export const GARDENS: { name: T; one: T; art: string }[] = [
   { name: { zh: "蔬菜园", en: "Vegetables" }, one: { zh: "一种蔬菜", en: "a vegetable" }, art: "veg" },
@@ -75,18 +76,19 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
 
   /** It is decided: a beat for the table to see on whom, then the stamp. */
   const end = useCallback(
-    (who: Player[], note: T, bang = true) => {
+    (who: Player[], note: T, word: Call, bang = true) => {
       if (over.current) return;
       over.current = true;
       setCaught(who.map((p) => p.id));
       if (bang && sound) sfx.timeUp();
+      if (sound) hostSays(word, { lang, custom: false }, 0.18);
       haptic([30, 40, 60]);
       window.setTimeout(() => {
         setRound(null);
         loseRef.current(who, note);
-      }, 800);
+      }, 950);
     },
-    [sound],
+    [sound, lang],
   );
   const begin = (r: Round) => {
     over.current = false;
@@ -112,13 +114,16 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
     if (!round || over.current) return;
     const id = window.setTimeout(
       () => {
-        if (round.play === "garden") end([players[round.at]], ROGUE_NOTES.gardenSlow);
-        else if (round.play === "sevens") end([players[round.at]], ROGUE_NOTES.sevensSlow);
+        if (round.play === "garden") end([players[round.at]], ROGUE_NOTES.gardenSlow, "time");
+        else if (round.play === "sevens") end([players[round.at]], ROGUE_NOTES.sevensSlow, "slow");
         else if (round.step === "ready") {
-          if (sound) sfx.gong("small");
+          if (sound) {
+            sfx.gong("small");
+            hostSays("go", { lang, custom: false });
+          }
           haptic([20, 30, 60]);
           setRound({ ...round, step: "go", ...clock(SLAP_MS) });
-        } else end(players.filter((p) => !round.got.includes(p.id)), ROGUE_NOTES.grabNone);
+        } else end(players.filter((p) => !round.got.includes(p.id)), ROGUE_NOTES.grabNone, "time");
       },
       Math.max(0, round.ends - performance.now()),
     );
@@ -148,7 +153,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
     if (pass !== isSeven(round.n)) {
       setRound({ ...round, called: { who: round.at, n: round.n, pass }, ends: Infinity });
       if (sound) sfx.wrong();
-      end([players[round.at]], ROGUE_NOTES.sevensWrong, false);
+      end([players[round.at]], ROGUE_NOTES.sevensWrong, "wrong", false);
       return;
     }
     if (sound) {
@@ -165,7 +170,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
     if (round.step === "ready") {
       if (sound) sfx.wrong();
       setRound({ ...round, got: [], ends: Infinity });
-      end([who], ROGUE_NOTES.grabEarly, false);
+      end([who], ROGUE_NOTES.grabEarly, "early", false);
       return;
     }
     const got = [...round.got, id];
@@ -173,7 +178,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
     haptic(16);
     const left = players.filter((p) => !got.includes(p.id));
     setRound({ ...round, got, ...(left.length <= 1 ? { ends: Infinity } : {}) });
-    if (left.length <= 1) end(left, ROGUE_NOTES.grabLast);
+    if (left.length <= 1) end(left, ROGUE_NOTES.grabLast, "last");
   };
 
   let view: RoundView | null = null;
@@ -207,11 +212,11 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
       actions: (
         <>
           {last && last.id !== now.id && (
-            <button type="button" className="btn btn-lg btn-ghost rg-fault" onClick={() => end([last], ROGUE_NOTES.garden)}>
+            <button type="button" className="btn btn-lg btn-ghost rg-fault" onClick={() => end([last], ROGUE_NOTES.garden, "again")}>
               {zh ? `${last.name} 重复了` : `${last.name} repeated`}
             </button>
           )}
-          <button type="button" className="btn btn-lg btn-ghost rg-fault is-now" onClick={() => end([now], ROGUE_NOTES.garden)}>
+          <button type="button" className="btn btn-lg btn-ghost rg-fault is-now" onClick={() => end([now], ROGUE_NOTES.garden, "wrong")}>
             {zh ? `${now.name} 说错了` : `${now.name} fumbled`}
           </button>
         </>
