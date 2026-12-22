@@ -68,14 +68,35 @@
       });
       await measure("想去", async () => (tap(".place .approve"), await wait(700)));
       if (q(".others-show")) await measure("unfold the rest", async () => (tap(".others-show"), await wait(1000)));
-      await measure("scroll", async () => {
-        const from = scrollY;
-        const to = document.documentElement.scrollHeight - innerHeight;
-        for (let i = 1; i <= 90; i++) {
-          scrollTo(0, from + ((to - from) * i) / 90);
-          await frame();
-        }
-      });
+      // The same way down the list, dressed differently each time: what costs the phone while it moves.
+      const dress = document.head.appendChild(document.createElement("style"));
+      const down = async (name, css, up = true) => {
+        dress.textContent = css;
+        scrollTo(0, 0);
+        await wait(1500);
+        await measure(name, async () => {
+          for (let i = 1; i <= 70; i++) {
+            scrollTo(0, i * 55);
+            await frame();
+          }
+        });
+        if (up) await measure(`${name}, back up`, async () => {
+          for (let i = 69; i >= 0; i--) {
+            scrollTo(0, i * 55);
+            await frame();
+          }
+        });
+      };
+      const drawn = ".places > .place { content-visibility: visible !important; contain: layout style; }";
+      await down("scroll", "");
+      await down("scroll again", "");
+      await down("all drawn", drawn);
+      await down("all drawn again", drawn);
+      await down("all drawn, no shadows", `${drawn} .place, .place * { box-shadow: none !important; }`);
+      await down("all drawn, no photos", `${drawn} .cover img { display: none !important; }`);
+      await down("all drawn, no stuck bars", `${drawn} .topbar, .dock, .dock-content { display: none !important; }`);
+      await down("as it was", "");
+      dress.textContent = "";
       scrollTo(0, 0);
       await measure("a sheet up and down", async () => {
         tap(".change-when");
@@ -107,11 +128,11 @@
     }
     await measure("a table for friends", async () => {
       tap(".start");
-      await there(".diet-none");
+      await there(".diet-none, .dock .btn");
       await wait(900);
     });
     await measure("round 1", async () => {
-      tap(".diet-none");
+      q(".diet-none")?.click();
       await wait(500);
       [...document.querySelectorAll(".dock .btn")].find((b) => /开始|go/i.test(b.textContent)).click();
       await there(".moods");
