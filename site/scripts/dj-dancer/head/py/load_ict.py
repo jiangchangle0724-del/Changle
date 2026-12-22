@@ -1,5 +1,7 @@
 """ICT-FaceKit's OBJ files as one .npz: neutral, 100 identity shapes, 53 expressions, faces, UVs."""
 import numpy as np, os, json, sys
+sys.path.insert(0,__file__.rsplit('/',1)[0])
+from kit import R
 D=str(R/'ICT-FaceKit/FaceXModel')+'/'
 def verts(p):
     v=[]

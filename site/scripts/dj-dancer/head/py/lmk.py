@@ -1,5 +1,7 @@
 """MediaPipe's 478 face points on a picture (runs here, nothing sent anywhere)."""
-import numpy as np, cv2, mediapipe as mp
+import sys, numpy as np, cv2, mediapipe as mp
+sys.path.insert(0,__file__.rsplit('/',1)[0])
+from kit import R
 from mediapipe.tasks import python as mpp
 from mediapipe.tasks.python import vision
 _d=None
