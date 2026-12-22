@@ -138,7 +138,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       { say: t("最后一个没猜出的受罚", "Last one still guessing takes the penalty."), scene: { center: { mascot: "shy", wear: "note", mark: "!" } } },
     ),
   ],
-  // (the real 3D stage: scripts/art/limbo_how.py)
+  // (the real 3D stage: scripts/art/how_limbo.py)
   limbo: [
     real(
       "limbo-chest",

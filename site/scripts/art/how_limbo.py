@@ -2,7 +2,7 @@
 """林波舞's three photographs for its card (看图就会, src/games/rules/frames.ts), and the picture its link carries
 when somebody shares it, all taken on the game's own 3D stage.
 
-  python3 scripts/art/limbo_how.py [address]      the site must be running (npm run dev), Playwright and Pillow here
+  python3 scripts/art/how_limbo.py [address]      the site must be running (npm run dev), Playwright and Pillow here
 
 Writes public/art/v1/how/limbo-{chest,under,splash}.webp, 1080 x 454. Nothing in them is a word or a drink, so one
 set does for both languages and for a table with its own penalty. A picture that is live is never changed in place
