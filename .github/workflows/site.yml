@@ -67,6 +67,7 @@ jobs:
       - run: npx tsx tests/wheel.test.ts
       - run: npx tsx tests/store.test.ts
       - run: npx tsx tests/tools.test.ts
+      - run: npx tsx tests/price.test.ts
       - run: npx tsx tests/launch.test.ts
       - run: npx tsx tests/scan.test.ts
       - run: npx tsx tests/split.test.ts
@@ -98,6 +99,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-songs.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts
       - run: npx tsx tests/erase-mail.test.ts

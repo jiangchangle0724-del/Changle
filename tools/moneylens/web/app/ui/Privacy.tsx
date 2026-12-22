@@ -16,6 +16,7 @@ import { DOCUMENTS, TEXTS, partsOf, type Document } from "../legal";
 import { dateText, downloadText, IconBin, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { WayIn } from "./Dashboard";
 import { MARK } from "./glyphs";
+import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -219,7 +220,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
       <ul class="list">{(allImports ? history : history.slice(0, FEW)).map((r) => {
         const n = importCounts.get(r.id) ?? 0;
         return <li class="list-item privacy-import" key={r.id}>
-          <span class="list-main">{held.find((a) => a.id === r.account)?.name ?? t("privacyUnknownAccount")}</span>
+          <span class="list-main">{heldName(held.find((a) => a.id === r.account)?.name ?? t("privacyUnknownAccount"))}</span>
           <span class="list-sub">{r.from && r.to ? (r.from === r.to ? dayText(r.from, today) : t("privacyPeriod", { from: dayText(r.from, today), to: dayText(r.to, today) })) : dateText(Date.parse(r.at))} · <span>{t("privacyLines", { n })}</span></span>
           {confirm === r.id ? <div class="privacy-section">
             <p role="status">{t("privacyConfirm", { n })}</p>

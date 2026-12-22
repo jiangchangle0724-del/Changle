@@ -84,7 +84,7 @@ ok(same(at("/g/name-that-tune/play?c=%3Cscript%3E"), { kind: "game", id: "tune" 
 ok(same(at("/tools/currency/"), { kind: "tool", id: "currency" }), "/tools/currency/ is the currency page");
 ok(same(at("/tools/nope"), { kind: "home", tab: "party" }) && same(at("/tools/constructor"), { kind: "home", tab: "party" }), "/tools/<not a tool> is no page");
 ok(same(at("/tools"), { kind: "home", tab: "tools" }), "/tools is still the Tools tab");
-ok(titleOf({ kind: "tool", id: "price" }, "zh") === "单价换算 · 开席 Lazy Susan" && titleOf({ kind: "tool", id: "clock" }, "en") === "World clock · 开席 Lazy Susan", "a tool's page is titled with its name");
+ok(titleOf({ kind: "tool", id: "price" }, "zh") === "哪个更划算 · 开席 Lazy Susan" && titleOf({ kind: "tool", id: "clock" }, "en") === "World clock · 开席 Lazy Susan", "a tool's page is titled with its name");
 
 // 心里有数's page here: the nonce it was opened with stays in the address (a sheet closing reads the address again), and only what could be a nonce is kept
 ok(same(at("/tools/finance/"), { kind: "finance" }) && pathOf(at("/tools/finance/")) === "/tools/finance", "/tools/finance is 心里有数's page");
