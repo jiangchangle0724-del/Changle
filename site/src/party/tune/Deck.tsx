@@ -187,16 +187,16 @@ export function Deck({ live, mood, gel, deep, prices, stage = null, hand, label,
         let c = color;
         if (how === "held") {
           // whoever stopped it: their colour, running round
-          a = 0.35 + 0.65 * Math.max(0, Math.cos((i / BULBS - s * 0.55) * Math.PI * 4));
+          a = calm ? 0.85 : 0.35 + 0.65 * Math.max(0, Math.cos((i / BULBS - s * 0.55) * Math.PI * 4));
           c = by ?? color;
         } else if (how === "right") {
           a = calm ? 0.8 : 0.45 + 0.55 * Math.max(0, Math.cos((i / BULBS - s * 0.9) * Math.PI * 6));
-          c = PARTY[(i + Math.floor(s * 6)) % PARTY.length];
+          c = PARTY[(i + (calm ? 0 : Math.floor(s * 6))) % PARTY.length];
         } else if (how === "wrong") {
           a = calm ? 0.7 : 0.25 + 0.75 * Math.abs(Math.sin(s * 7));
           c = STOP;
         } else if (how === "idle" || quiet) {
-          a = Math.max(a, 0.12 + 0.5 * Math.max(0, Math.cos((i / BULBS - s * 0.11) * Math.PI * 6)) ** 6);
+          a = Math.max(a, calm ? (i % 3 ? 0.12 : 0.6) : 0.12 + 0.5 * Math.max(0, Math.cos((i / BULBS - s * 0.11) * Math.PI * 6)) ** 6);
         } else if (how === "over") a = Math.max(a, 0.18);
         if (a < 0.04) continue;
         const at = ((90 - (360 * i) / BULBS) * Math.PI) / 180;

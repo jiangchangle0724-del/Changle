@@ -131,6 +131,26 @@
   inset: -40px -50vw -20px;
   background: linear-gradient(to bottom, transparent, var(--color-bg) 56px);
 }
+/* held down, it fills */
+.tb-hold {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.tb-hold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-raised);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 160ms var(--ease-out);
+}
+.tb-hold.is-held::before {
+  transform: none;
+  transition: transform var(--hold) linear;
+}
 /* the next one on its way: the button fills as it comes */
 .tb-next {
   position: relative;

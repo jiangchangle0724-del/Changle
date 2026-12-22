@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { DumplingArt } from "../dj/crowd/Dumpling";
 import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
 import { useStore } from "../../store";
+import "../../ui/base.css";
 import "./buzzers.css";
 
 /** How someone looks on this phone: a colour nobody else has, and something of their own on their head. */
@@ -61,7 +62,6 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
           style={{ ["--tc" as string]: p.look.color } as CSSProperties}
           disabled={p.mood === "out"}
           aria-disabled={!live || undefined}
-          aria-label={zh ? `${p.name}，${p.score} 分${live ? "，抢答" : ""}` : `${p.name}, ${p.score} points${live ? ", buzz in" : ""}`}
           onPointerDown={(e) => {
             // on the touch, not the release: it's a race
             if (!live || p.mood === "out") return;
@@ -79,6 +79,7 @@ export function Buzzers({ pads, onBuzz, live, beat, children }: { pads: Pad[]; o
           </span>
           <span className="bz-score tabular" key={p.score}>
             {p.score}
+            <span className="ui-visually-hidden">{zh ? "分" : p.score === 1 ? " point" : " points"}</span>
           </span>
           {p.plus ? <span className="bz-plus tabular">+{p.plus}</span> : null}
         </button>

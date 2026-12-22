@@ -14,7 +14,7 @@ const MOST = 15;
  * How many are playing, and a 团子 for each: tap the fourth and there are four. Names are one more tap,
  * for whoever wants them. One alone keeps the table's names for next time.
  */
-export function WhoSheet({ open, onClose, alone, onAlone }: { open: boolean; onClose: () => void; alone: boolean; onAlone: (alone: boolean) => void }) {
+export function WhoSheet({ open, onClose, alone, onAlone, gel }: { open: boolean; onClose: () => void; alone: boolean; onAlone: (alone: boolean) => void; gel?: string }) {
   const { lang, players, fillSeats, removePlayer } = useStore();
   const zh = lang === "zh";
   const [naming, setNaming] = useState(false);
@@ -36,6 +36,7 @@ export function WhoSheet({ open, onClose, alone, onAlone }: { open: boolean; onC
         onClose={onClose}
         lang={lang}
         title={zh ? "几个人玩" : "How many of you"}
+        gel={gel}
         footer={
           <div className="wh-foot">
             {n > 1 && (

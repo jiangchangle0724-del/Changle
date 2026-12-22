@@ -69,7 +69,7 @@ export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, si
       </div>
       <p className="shf-sub">{say?.[rec.id] ?? (zh ? rec.sub.zh : rec.sub.en)}</p>
       <div className="shf-set">
-        {rec.kind !== "own" && rec.kind !== "daily" && <HowPill how={how} onHow={onHow} level={rec.kind !== "melody"} disabled={disabled} />}
+        {rec.kind !== "own" && rec.kind !== "daily" && <HowPill how={how} onHow={onHow} level={rec.kind !== "melody"} disabled={disabled} gel={rec.gel} />}
         {onAlone && rec.kind !== "daily" && <WhoPill n={people.length} onOpen={() => setWho(true)} />}
         {rec.kind === "singer" && !disabled && (
           <button type="button" className="hw-pill" aria-haspopup="dialog" onClick={() => onSingerOpen(true)}>
@@ -107,7 +107,7 @@ export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, si
         <PoolPicker pool={mix} onPick={onMix} singers={false} />
       </Sheet>
       <SingerSheet open={singerOpen} onClose={() => onSingerOpen(false)} current={singer} onPick={onSinger} />
-      {onAlone && <WhoSheet open={who} onClose={() => setWho(false)} alone={alone} onAlone={onAlone} />}
+      {onAlone && <WhoSheet open={who} onClose={() => setWho(false)} alone={alone} onAlone={onAlone} gel={rec.gel} />}
     </div>
   );
 }
@@ -126,8 +126,9 @@ function Crowd({ people, looks, onEdit, zh }: { people: { id: string; name: stri
   );
   const cls = `shf-crowd n${Math.min(people.length, 15)} ${people.length > 6 ? "is-many" : ""}`;
   return onEdit ? (
-    <button type="button" className={cls} onClick={onEdit} aria-haspopup="dialog" aria-label={zh ? `${people.length} 个人玩，点这里改` : `${people.length} playing. Tap to change`}>
+    <button type="button" className={cls} onClick={onEdit} aria-haspopup="dialog">
       {inner}
+      <span className="ui-visually-hidden">{zh ? "：改谁来玩" : ": change who's playing"}</span>
     </button>
   ) : (
     <div className={cls}>{inner}</div>

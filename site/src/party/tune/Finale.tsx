@@ -10,6 +10,7 @@ import { PTS_COLOR, ScoreDisc, type Cut } from "./ScoreDisc";
 import { tuneChoice } from "./parts";
 import type { RoundLog } from "./Table";
 import type { Track } from "./tracks";
+import "../../ui/base.css";
 import "./finale.css";
 
 type Person = { id: string; name: string };
@@ -144,8 +145,9 @@ function SongRow({ track, rec, log, who, look, solo, zh }: { track: Track; rec: 
   return (
     <li>
       {track.link ? (
-        <a href={track.link} target="_blank" rel="noopener noreferrer" aria-label={zh ? `${c.t}，${c.a}，在 Apple Music 听` : `${c.t}, ${c.ae}: hear it on Apple Music`}>
+        <a href={track.link} target="_blank" rel="noopener noreferrer">
           {inner}
+          <span className="ui-visually-hidden">{zh ? "，在 Apple Music 听" : ": hear it on Apple Music"}</span>
         </a>
       ) : (
         <span className="fin-row">{inner}</span>

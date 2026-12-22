@@ -43,7 +43,7 @@ export const levelName = (l: Level, zh: boolean) => {
 export const songsWord = (n: number, zh: boolean) => (zh ? `${n} 首` : `${n} songs`);
 
 /** How it's played, all in one line; a tap opens the rest. `level`: false where there's none to choose (the music box). */
-export function HowPill({ how, onHow, level = true, disabled = false }: { how: How; onHow: (h: How) => void; level?: boolean; disabled?: boolean }) {
+export function HowPill({ how, onHow, level = true, disabled = false, gel }: { how: How; onHow: (h: How) => void; level?: boolean; disabled?: boolean; gel?: string }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
@@ -60,6 +60,7 @@ export function HowPill({ how, onHow, level = true, disabled = false }: { how: H
         onClose={() => setOpen(false)}
         lang={lang}
         title={zh ? "怎么玩" : "How to play"}
+        gel={gel}
         footer={
           <Button size="lg" block onClick={() => setOpen(false)}>
             {zh ? "好了" : "Done"}

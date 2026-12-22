@@ -233,6 +233,11 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
     if (step !== "play") return;
     const look = () => {
       const now = performance.now();
+      // the rules, or ‹ and the tally, over the game: the needle waits
+      if (covered()) {
+        hold();
+        return setStep("paused");
+      }
       if (way === "whole") {
         const s = spent(now);
         setStage(s < PRICE_S[0] ? 0 : s < PRICE_S[1] ? 1 : 2);
@@ -250,8 +255,14 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
 
   const price = Math.max(0, 3 - stage - (solo ? misses : 0));
 
+  /** two hands down in the same instant: the first one has it */
+  const taken = useRef(false);
+  useEffect(() => {
+    if (step === "play") taken.current = false;
+  }, [step]);
   const buzz = (id: string, i: number) => {
-    if (step !== "play" || out.includes(id)) return;
+    if (step !== "play" || taken.current || out.includes(id)) return;
+    taken.current = true;
     hold();
     setWho(id);
     setLeft(ANSWER_MS / 1000);
@@ -411,7 +422,7 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
   go.current = onward;
   useEffect(() => {
     if (step !== "reveal" || !auto || last) return;
-    const id = window.setTimeout(() => go.current(), NEXT_MS);
+    const id = window.setTimeout(() => (covered() ? setAuto(false) : go.current()), NEXT_MS);
     return () => window.clearTimeout(id);
   }, [step, auto, last]);
 
@@ -438,6 +449,25 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
 
   const keep: TableKept = { round, out, tried, misses, stage, spent: step === "play" ? 0 : Math.round(clock.spent * 10) / 10, scored: step === "right" || step === "reveal", log: log.current };
   useKeepProgress(keepWith(keep), true);
+
+  const choices = useMemo(() => (track ? (tune ? track.four.map((c) => tuneChoice(c.id, zh)) : track.four) : []), [track, tune, zh]);
+  const titles = solo || step === "answer" || step === "wrong" || step === "right";
+  // at a computer: 1 to 4 (or A to D) are the titles, and the players' numbers their pads
+  const keys = useRef((_: number) => {});
+  keys.current = (n) => {
+    if (titles) {
+      if (choices[n]) pick(choices[n].id);
+    } else if (people[n]) buzz(people[n].id, n);
+  };
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || covered() || (e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+      const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : /^[a-d]$/i.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
+      if (n >= 0) keys.current(n);
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
 
   /* ---------- a hand on the record ---------- */
 
@@ -487,7 +517,6 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
   const shown = step === "reveal" && track;
   const title = track ? (tune ? tuneChoice(track.id, zh) : { t: track.t, a: track.by, ae: track.byEn }) : null;
   const by = title ? (zh ? title.a : title.ae) : "";
-  const choices = useMemo(() => (track ? (tune ? track.four.map((c) => tuneChoice(c.id, zh)) : track.four) : []), [track, tune, zh]);
   const inside = step === "play" || step === "answer" || step === "wrong" || step === "paused";
   const nameOf = (id: string | null) => people.find((p) => p.id === id)?.name ?? "";
   const streak = solo ? streakOf(log.current) : 0;
@@ -550,7 +579,6 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
       </>
     );
 
-  const titles = solo || step === "answer" || step === "wrong" || step === "right";
   return (
     <div className={`tb ${solo ? "is-solo" : ""} n${people.length}`} style={{ ["--rows" as string]: solo ? 3 : Math.ceil(people.length / padCols(people.length)) } as CSSProperties} data-step={step}>
       <p className="tb-line" role="status" aria-live="polite">
@@ -634,9 +662,15 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
         </TuneAction>
       ) : way === "whole" ? (
         <TuneAction>
-          <button type="button" className="btn btn-ghost btn-lg btn-block" disabled={step !== "play"} onClick={nobody}>
-            {zh ? "想不起来，看答案" : "No idea, show me"}
-          </button>
+          {solo ? (
+            <button type="button" className="btn btn-ghost btn-lg btn-block" disabled={step !== "play"} onClick={nobody}>
+              {zh ? "想不起来，看答案" : "No idea, show me"}
+            </button>
+          ) : (
+            <HoldButton disabled={step !== "play"} onHeld={nobody}>
+              {zh ? "都想不起来？按住看答案" : "Nobody knows? Hold to see"}
+            </HoldButton>
+          )}
         </TuneAction>
       ) : (
         <>
@@ -663,6 +697,56 @@ export function Table({ rec, tracks, rounds, dealt, way, people, scores, setScor
     </div>
   );
 }
+
+/** a sheet over the game (the rules, ‹'s tally): both kinds the site has */
+const covered = () => !!document.querySelector("dialog[open], .sheet-backdrop, .sheet");
+
+/**
+ * Hands are coming down all round the pads, so the button beside them needs meaning it: hold it, and it
+ * fills. A stray slap does nothing.
+ */
+function HoldButton({ onHeld, disabled, children }: { onHeld: () => void; disabled: boolean; children: ReactNode }) {
+  const [held, setHeld] = useState(false);
+  const timer = useRef(0);
+  const act = useRef(onHeld);
+  act.current = onHeld;
+  const stop = () => {
+    window.clearTimeout(timer.current);
+    setHeld(false);
+  };
+  const start = () => {
+    if (disabled) return;
+    setHeld(true);
+    haptic(8);
+    timer.current = window.setTimeout(() => {
+      setHeld(false);
+      act.current();
+    }, HOLD_MS);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (disabled) stop();
+  }, [disabled]);
+  return (
+    <button
+      type="button"
+      className={`btn btn-ghost btn-lg btn-block tb-hold ${held ? "is-held" : ""}`}
+      style={{ ["--hold" as string]: `${HOLD_MS}ms` } as CSSProperties}
+      disabled={disabled}
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onClick={(e) => {
+        // from the keyboard, or a screen reader's double tap: there is nothing to brush against
+        if (e.detail === 0 && !disabled) act.current();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+const HOLD_MS = 650;
 
 /** how many in a row, up to the last song */
 export const streakOf = (log: RoundLog[]) => {
