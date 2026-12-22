@@ -643,7 +643,8 @@
   background: var(--who);
   color: var(--night);
   line-height: 1.36;
-  vertical-align: baseline;
+  /* (the name on the line's own baseline: the coin in front of it has a higher one) */
+  vertical-align: 0.11em;
 }
 .kg-amen {
   justify-self: start;
