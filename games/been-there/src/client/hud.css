@@ -1489,37 +1489,6 @@ html:has(.game) {
 .rival-nums > div:nth-child(3) dd {
   color: var(--gold);
 }
-.rival-cities {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.rival-cities button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--dusk-2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
-  color: var(--moon);
-  font: 700 0.9rem/1.1 var(--font);
-  cursor: pointer;
-}
-.rival-cities button:active {
-  transform: scale(0.96);
-}
-.rival-cities .mort {
-  opacity: 0.5;
-}
-.rival-cities small {
-  color: var(--gold);
-}
 
 /* ==========================================================================
    Before a game (ui/Lobby.tsx): a photograph of the table over the whole screen, and at its foot who's
@@ -3157,7 +3126,6 @@ input.switch:checked::after {
   border-radius: 4px 0 0 0;
   background: #ffe39a;
 }
-/* (over the bar's own buttons) */
 /* (over the bar's left half, clear of the big round button in its middle) */
 .tabs > .tip {
   position: absolute;
@@ -3415,9 +3383,6 @@ input.switch:checked::after {
 
 /* ---------- the end of the game over the living table (ui/Finale.tsx PhoneFinale) ---------- */
 .game.finale {
-  /* (the whole screen, not the column `.over` is on the big one) */
-  max-width: none;
-  margin: 0;
   min-height: 0;
   padding: 0;
 }

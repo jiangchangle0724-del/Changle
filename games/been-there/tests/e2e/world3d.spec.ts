@@ -1373,9 +1373,9 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   await p.page.getByRole("button", { name: "加一个电脑队" }).click();
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(tv.page.locator(".screen .boardwrap.w3d")).toBeVisible({ timeout: 90_000 });
-  // The same room as a phone's (its far wall has a colour of the hour), the picture ending softly at
-  // the board's square, the page having no frame round it there.
-  await expect(tv.page.locator(".screen canvas.world3d.edge-soft")).toHaveCount(1);
+  // The same room as a phone's (its far wall has a colour of the hour), and the whole screen is it.
+  const table = (await tv.page.locator(".screen canvas.world3d").boundingBox())!;
+  expect([table.x, table.y, table.width, table.height].map(Math.round), "the table fills the TV").toEqual([0, 0, 1280, 720]);
   await expect.poll(() => tv.page.evaluate(() => (window as unknown as { __w3dRoom?: { wall: string } }).__w3dRoom?.wall ?? ""), { timeout: 20_000 }).toMatch(/^#[0-9a-f]{6}$/);
   // Noted in the big screen's page, frame by frame: the card off the real deck (what it's doing, how
   // wide it's held), whether the page ever laid its own card or its disc over the middle of the
@@ -1406,10 +1406,11 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   const saw = () => tv.page.evaluate(() => (window as unknown as { __tvSaw: Saw }).__tvSaw);
   expect((await saw()).rest, "the big screen's board leans back at rest").toBeGreaterThan(20);
 
-  // Our throw: the postcard comes off its pile and is held up, three fifths of the board's square wide.
+  // Our throw: the postcard comes off its pile and is held up over the table (three fifths of what the
+  // teams and the side leave free of the screen).
   await p.page.locator(ROLL).click({ timeout: 30_000 });
   await expect.poll(async () => (await saw()).now, { timeout: 30_000, message: "the card is held up" }).toBe("held");
-  const box = (await tv.page.locator(".screen .boardwrap").boundingBox())!;
+  const box = (await tv.page.locator(".screen .board-pan").boundingBox())!;
   const held = await saw();
   expect(held.deck).toBe("postcard");
   expect(held.wide, "held wide enough for a room to read").toBeGreaterThan(box.width * 0.5);

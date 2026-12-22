@@ -117,16 +117,14 @@ export function ReportCard({ v, big, at, save = true }: { v: RoomView; big?: boo
   const tally = v.game?.tally;
   const report = useReport(v);
   if (!tally) return null;
-  const list = awards(tally);
+  // (the big screen has room for four)
+  const list = awards(tally).slice(0, big ? 4 : undefined);
   const dice = diceOf(tally);
-  // (on the big screen, two awards a row: a fifth takes a third, `many`)
-  const cls = `report${big ? " big" : ""}${big && list.length > 4 ? " many" : ""}${at !== undefined ? " report-in" : ""}`;
   return (
     <>
-      <section class={cls} style={at !== undefined ? { "--at": `${at}s` } : undefined} aria-label={t("reportTitle")}>
+      <section class={`report${at !== undefined ? " report-in" : ""}`} style={at !== undefined ? { "--at": `${at}s` } : undefined} aria-label={t("reportTitle")}>
         <h2>{t("reportTitle")}</h2>
         {list.length > 0 && (
-          // (not a <ul>: on the big screen the card sits in the standings' list, whose rows are its <li>s)
           <div class="awards" role="list">
             {list.map((a) => (
               <div key={a.kind} class="award-row" role="listitem">

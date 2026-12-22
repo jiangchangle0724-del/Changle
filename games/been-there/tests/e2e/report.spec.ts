@@ -1,7 +1,7 @@
 // The finale's report card (战报, ui/ReportCard.tsx): on a phone under the standings, with the awards and
 // the dice against the long run, sent or saved as a picture (downloaded where the phone can't share; on an
-// iPhone that can, one button for the share sheet); on the big screen in turn with the standings, and
-// nothing runs off the screen.
+// iPhone that can, one button for the share sheet); on the big screen beside the table, in turn with the
+// standings, and nothing runs off the screen.
 import { readFile } from "node:fs/promises";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { closeAll, createRoom, fits, joinWithTeam, newPhone, playUntil, quizOff } from "./phones";
@@ -37,7 +37,7 @@ const apart = (page: Page, a: string, b: string) =>
     [a, b],
   );
 
-test("战报：结局里手机看到奖项和骰子图，能存成图片；大屏和名次轮流放，回桌子的按钮在角上，1366x768 和 1280x720 都不出屏幕", async ({ browser, request }) => {
+test("战报：结局里手机看到奖项和骰子图，能存成图片；大屏还在桌上，名次和战报轮流放在旁边，1366x768 和 1280x720 都不出屏幕", async ({ browser, request }) => {
   test.setTimeout(240_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   // (four rounds: every team throws three times or more, so the best average throw is always an award)
@@ -97,21 +97,31 @@ test("战报：结局里手机看到奖项和骰子图，能存成图片；大�
   await expect.poll(() => a.page.evaluate(() => (window as unknown as { shared?: string[] }).shared)).toEqual(["trip-report.jpg image/jpeg"]);
   await sheet.getByRole("button", { name: "关上" }).click();
 
-  // The big screen: the standings first, then the report card in their place, beside the winners; the
-  // way back to the table in the corner, clear of the exit stamp.
-  await expect(tv.page.locator(".over.big")).toBeVisible({ timeout: 10_000 });
-  await expect(tv.page.locator(".over.big .over-again .btn")).toBeVisible({ timeout: 10_000 });
+  // The big screen: still the table, and who won over it. Beside it the standings first, then the report
+  // card in their place, and under them the way back to the table.
+  const end = tv.page.locator(".screen.finale");
+  await expect(end.locator(".boardwrap")).toBeVisible({ timeout: 10_000 });
+  await expect(end.locator(".fin-who")).toHaveText(/^(甲|乙)赢了！$/);
+  await expect(end.locator(".tv-side .fin-rank li")).toHaveCount(2);
+  await expect(end.locator(".tv-again .btn")).toBeVisible({ timeout: 10_000 });
   await settled(tv.page);
-  expect(await apart(tv.page, ".over.big .over-again", ".over.big .exit-stamp")).toBe(true);
-  expect(await fitsWindow(tv.page)).toBe(true);
-  await expect(tv.page.locator(".over.big .report")).toBeVisible({ timeout: 30_000 });
-  await expect(tv.page.locator(".over.big .report-slot")).toHaveCount(1);
-  await expect(tv.page.locator(".over.big .report .award-row").first()).toBeVisible();
+  /** The words over the table, what's beside it and the way back: in sight, and clear of each other. */
+  const laidOut = async (what: string) => {
+    expect(await fitsWindow(tv.page), `${what}: nothing runs off the screen`).toBe(true);
+    expect(await apart(tv.page, ".screen.finale .fin-head h1", ".tv-side"), `${what}: the title beside the list`).toBe(true);
+    expect(await apart(tv.page, ".screen.finale .fin-who", ".tv-side"), `${what}: the winner's name beside the list`).toBe(true);
+    const [side, again] = [(await end.locator(".tv-side").boundingBox())!, (await end.locator(".tv-again").boundingBox())!];
+    const { width, height } = tv.page.viewportSize()!;
+    expect(side.x + side.width, `${what}: the list inside the screen`).toBeLessThanOrEqual(width + 1);
+    expect(again.y + again.height, `${what}: the way back inside the screen`).toBeLessThanOrEqual(height + 1);
+  };
+  await laidOut("1366x768, standings");
+  await expect(end.locator(".tv-side .report .award-row").first()).toBeVisible({ timeout: 30_000 });
+  await expect(end.locator(".tv-side .fin-rank")).toHaveCount(0);
   await settled(tv.page);
-  expect(await fitsWindow(tv.page)).toBe(true);
+  await laidOut("1366x768, report");
   await tv.page.setViewportSize({ width: 1280, height: 720 });
   await tv.page.waitForTimeout(400);
-  expect(await fitsWindow(tv.page)).toBe(true);
-  expect(await apart(tv.page, ".over.big .over-again", ".over.big .exit-stamp")).toBe(true);
+  await laidOut("1280x720, report");
   expect([...a.errors, ...b.errors, ...tv.errors]).toEqual([]);
 });

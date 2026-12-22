@@ -6,7 +6,7 @@ import type { ClientMsg } from "../room/protocol";
 import { Room, type RoomState } from "../room/room";
 import { triviaSources } from "../room/trivia";
 import { visit } from "../client/count";
-import { setLang } from "../client/i18n";
+import { setLang, t } from "../client/i18n";
 import { identity, prefs, seenTrivia } from "../client/prefs";
 import { setTriviaSources } from "../client/triviaSources";
 import { installAudioUnlock, setMuted } from "../client/sound";
@@ -46,7 +46,7 @@ function testSettings(): { dice?: number[]; inOrder?: boolean; speed?: number; w
 
 function fresh() {
   room = Room.create("DEMO", env, { hotseat: true, ...testSettings() });
-  room.join(me.cid, me.key, { name: prefs.name || (prefs.lang === "en" ? "Me" : "我"), lang: prefs.lang });
+  room.join(me.cid, me.key, { name: prefs.name || t("me"), lang: prefs.lang });
   room.handle(me.cid, { t: "seen", ids: seenTrivia() });
   room.handle(me.cid, { t: "team", op: "create" });
   room.handle(me.cid, { t: "bot", op: "add", style: "balanced" });

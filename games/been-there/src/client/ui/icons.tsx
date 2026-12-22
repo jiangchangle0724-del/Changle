@@ -121,6 +121,12 @@ export const PlayIcon = (p: P) => (
     <path d="M8 5.200a1 1 0 0 1 1.500-.9l10 6.800a1 1 0 0 1 0 1.700l-10 6.800a1 1 0 0 1-1.500-.9z" />
   </Icon>
 );
+/** Who's in the lead (the big screen's team plates). */
+export const CrownIcon = (p: P) => (
+  <Icon {...p} fill>
+    <path d="M3.4 8.200a1 1 0 0 1 1.600-.900l3.300 2.500 2.900-4.900a.930.930 0 0 1 1.600 0l2.900 4.900 3.300-2.500a1 1 0 0 1 1.600.900l-1.400 8.900a1.300 1.300 0 0 1-1.300 1.100H6.100a1.300 1.300 0 0 1-1.300-1.100z" />
+  </Icon>
+);
 /** The computer: playing for a team that's away, or a team of its own. */
 export const RobotIcon = (p: P) => (
   <Icon {...p}>
