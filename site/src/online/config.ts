@@ -1,4 +1,5 @@
 import { CODE_ALPHABET, CODE_RE } from "../shared/protocol";
+import type { Hat } from "../shared/looks";
 import { phoneId, read, write } from "./phone";
 export { phoneId } from "./phone";
 
@@ -13,7 +14,8 @@ export const dataUrl = (code: string) => `${ROOMS_URL.replace(/^ws/, "http")}/ro
 /** The DJ booth's Lyria stream for a table, asked for by one of its big screens (`sid`). */
 export const lyriaUrl = (code: string, sid: string) => `${ROOMS_URL.replace(/^http/, "ws")}/room/${code}/lyria?sid=${encodeURIComponent(sid)}`;
 
-export type RoomInfo = { exists: boolean; seated: number; online: number; host: string; game: string | null; full: boolean };
+/** `table`: who is there as they look, without their names (an older rooms server sends none). */
+export type RoomInfo = { exists: boolean; seated: number; online: number; host: string; game: string | null; full: boolean; table?: { c: number; h?: Hat; on: boolean; host?: boolean }[] };
 
 export async function fetchInfo(code: string, signal?: AbortSignal): Promise<RoomInfo> {
   const res = await fetch(infoUrl(code), { signal, cache: "no-store" });
@@ -47,8 +49,9 @@ export function cleanCode(raw: string): string {
 
 export const isCode = (c: string) => CODE_RE.test(c);
 
-export function inviteLink(code: string) {
-  return `${window.location.origin}/t/${code}`;
+/** A table's own link; `from` says how it travels, for the count of where people come from (lib/track.ts). */
+export function inviteLink(code: string, from?: "qr" | "friend" | "poster") {
+  return `${window.location.origin}/t/${code}${from ? `?from=${from}` : ""}`;
 }
 
 /* ---------- this phone ---------- */

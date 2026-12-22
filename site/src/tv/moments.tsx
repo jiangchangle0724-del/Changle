@@ -5,7 +5,7 @@ import { playPower } from "../games/rogueSounds";
 import { t } from "../i18n";
 import { gsap, reduced } from "../lib/anim";
 import { sfx } from "../lib/sfx";
-import { useReactionLabel } from "../online/Overlays";
+import { useReactionLabel } from "../online/reactions";
 import { SeatFace } from "../online/People";
 import { useRoom, useRoomEvent } from "../online/RoomContext";
 import { timesOf, type PenaltyEvent, type Reaction, type RoomView, type SeatView } from "../shared/protocol";

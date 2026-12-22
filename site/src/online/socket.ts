@@ -1,6 +1,7 @@
-import type { ClientMsg, ErrorCode, ServerMsg } from "../shared/protocol";
+import { LINE_ASK, LINE_OK, type ClientMsg, type ErrorCode, type ServerMsg } from "../shared/protocol";
 import { wsUrl } from "./config";
 import { sessionToken } from "../lib/api";
+import { helloLook } from "./table/look";
 
 export type Status = "connecting" | "open" | "reconnecting" | "stopped";
 export type Stop = { kind: "error"; code: ErrorCode } | { kind: "replaced" } | { kind: "left" };
@@ -23,6 +24,18 @@ type Handlers = {
 
 const PING_MS = 15_000;
 const SILENT_MS = 40_000;
+// While the page is on screen it asks every few seconds whether the line is still up (LINE_ASK: the
+// answer costs the table nothing). No answer for this long: it's down, whatever the phone thinks.
+const ASK_MS = 4_000;
+const LOST_MS = 9_500;
+// with those answers coming, the clock needs setting only now and then
+const CLOCK_MS = 60_000;
+
+/** How this phone's 团子 looks (`h: null`, nothing on its head, goes without saying). */
+function lookOf() {
+  const { c, h } = helloLook();
+  return { ...(c !== undefined ? { c } : {}), ...(h ? { h } : {}) };
+}
 
 /**
  * One phone's line to its table. Says hello on every (re)connect, keeps the clock in step
@@ -34,6 +47,12 @@ export class RoomSocket {
   private retryTimer: number | null = null;
   private pingTimer: number | null = null;
   private watchdog: number | null = null;
+  private askTimer: number | null = null;
+  /** this line has answered a LINE_ASK (a rooms server from before it never does) */
+  private quick = false;
+  private pinged = 0;
+  /** just back on screen: the line gets this long to answer before it counts as down */
+  private patience = 0;
   private stopped = false;
   private bestRtt = Infinity;
   private lastHeard = 0;
@@ -57,6 +76,7 @@ export class RoomSocket {
     this.stopped = false;
     document.addEventListener("visibilitychange", this.onVisible);
     window.addEventListener("online", this.onOnline);
+    window.addEventListener("offline", this.onOffline);
     this.open();
   }
 
@@ -66,6 +86,7 @@ export class RoomSocket {
     this.clearTimers();
     document.removeEventListener("visibilitychange", this.onVisible);
     window.removeEventListener("online", this.onOnline);
+    window.removeEventListener("offline", this.onOffline);
     const ws = this.ws;
     this.ws = null;
     try {
@@ -115,7 +136,7 @@ export class RoomSocket {
       ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: "", create: this.create, screen: true, game: this.as.game } satisfies ClientMsg));
       return;
     }
-    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth } satisfies ClientMsg));
+    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth, look: lookOf() } satisfies ClientMsg));
   }
 
   /** Try again right away (after "opened elsewhere", or a tap on the banner). */
@@ -159,16 +180,28 @@ export class RoomSocket {
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.lastHeard = Date.now();
+      this.quick = false;
       this.sayHello(ws);
       this.ping();
-      this.pingTimer = window.setInterval(() => this.ping(), PING_MS);
+      this.pingTimer = window.setInterval(() => {
+        if (!this.quick || Date.now() - this.pinged > CLOCK_MS - 1000) this.ping();
+      }, PING_MS);
+      this.askTimer = window.setInterval(() => {
+        if (document.visibilityState === "visible" && ws.readyState === WebSocket.OPEN) ws.send(LINE_ASK);
+      }, ASK_MS);
       this.watchdog = window.setInterval(() => {
-        if (Date.now() - this.lastHeard > SILENT_MS) this.drop();
-      }, 5000);
+        const now = Date.now();
+        const watched = this.quick && document.visibilityState === "visible" && now > this.patience;
+        if (now - this.lastHeard > (watched ? LOST_MS : SILENT_MS)) this.drop();
+      }, 1000);
     };
     ws.onmessage = (e) => {
       if (this.ws !== ws) return;
       this.lastHeard = Date.now();
+      if (e.data === LINE_OK) {
+        this.quick = true;
+        return;
+      }
       if (e.data instanceof ArrayBuffer) {
         this.h.onBytes?.(e.data);
         return;
@@ -235,6 +268,7 @@ export class RoomSocket {
   }
 
   private ping() {
+    this.pinged = Date.now();
     if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: "ping", c: Date.now() } satisfies ClientMsg));
   }
 
@@ -279,6 +313,7 @@ export class RoomSocket {
     // the socket may be a ghost after sleep: if nothing answers soon, redial. Its answer, when it
     // comes, is also what makes the view current again
     const asked = Date.now();
+    this.patience = asked + LOST_MS;
     this.freshAsk = asked;
     this.ping();
     window.setTimeout(() => {
@@ -290,6 +325,11 @@ export class RoomSocket {
     if (!this.ws) this.kick();
   };
 
+  /** The phone itself says it has no network: no need to wait and see. */
+  private onOffline = () => {
+    if (!this.stopped && this.ws) this.drop();
+  };
+
   private clearRetry() {
     if (this.retryTimer !== null) window.clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -299,7 +339,9 @@ export class RoomSocket {
     this.clearRetry();
     if (this.pingTimer !== null) window.clearInterval(this.pingTimer);
     if (this.watchdog !== null) window.clearInterval(this.watchdog);
+    if (this.askTimer !== null) window.clearInterval(this.askTimer);
     this.pingTimer = null;
     this.watchdog = null;
+    this.askTimer = null;
   }
 }

@@ -1,0 +1,371 @@
+/*
+ * The online table (RoundTable.tsx): the home page's lazy Susan (home/table.css), smaller, so its far
+ * rim shows, with people round it. Sizes are in --u, one pixel of a 390px phone at the home page's size.
+ */
+.round-table {
+  --u: calc(min(100vw, 560px) / 390 * 0.77);
+  --hub: 246;
+  height: calc(var(--u) * 470);
+  overflow: visible;
+}
+.rt-seat,
+.rt-over {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * var(--hub));
+}
+/* someone's box, standing on its feet (86.7% down it) at their place */
+.rt-seat {
+  display: block;
+  width: calc(var(--u) * 190);
+  height: calc(var(--u) * 190);
+  margin: calc(var(--u) * 190 * -0.867) 0 0 calc(var(--u) * -95);
+  padding: 0;
+  transform-origin: 50% 86.7%;
+  transform: translate3d(calc(var(--u) * var(--x)), calc(var(--u) * var(--y)), 0) scale(var(--k));
+  /* the box is mostly air: only the body takes a tap (.rt-hit) */
+  pointer-events: none;
+}
+.rt-drop,
+.rt-body {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 86.7%;
+}
+button.rt-seat > .rt-hit {
+  position: absolute;
+  inset: 24% 18% 4%;
+  border-radius: var(--r-tile);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.rt-seat:focus-visible {
+  outline: none;
+}
+.rt-seat:focus-visible .rt-hit {
+  outline: 3px solid var(--color-text);
+}
+.rt-stool img {
+  position: absolute;
+  left: 21%;
+  top: 34%;
+  width: 58%;
+  height: 58%;
+}
+.rt-pow {
+  position: absolute;
+  left: 10%;
+  top: -2%;
+  width: 80%;
+  height: 80%;
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+/* a place kept for whoever is still at the door */
+.rt-seat.is-ghost .rt-body {
+  opacity: 0.62;
+}
+
+/* ---------- names and words, in front of the far dishes ---------- */
+.rt-over {
+  z-index: 46;
+  width: 0;
+  height: 0;
+  transform: translate3d(calc(var(--u) * var(--x)), calc(var(--u) * var(--y)), 0);
+  pointer-events: none;
+}
+.rt-tag {
+  position: absolute;
+  left: 0;
+  /* on the rim in front of them, like a place card */
+  top: calc(var(--u) * 2 * var(--k));
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(var(--u) * var(--w) - 1px);
+  min-height: 20px;
+  padding: 0 clamp(3px, calc(var(--u) * var(--w) * 0.12), 8px);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  color: var(--color-text);
+  font: 700 var(--text-xs) / 20px var(--font-text);
+  white-space: nowrap;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.rt-tag.is-back {
+  top: calc(var(--u) * -128 * var(--k));
+}
+.rt-tag b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+/* a finger is wider than a name */
+button.rt-tag::after {
+  content: "";
+  position: absolute;
+  inset: -4px -4px -20px;
+}
+.rt-tag.is-me {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.rt-tag.is-away {
+  color: var(--color-text-2);
+}
+.rt-tag .avatar {
+  margin-left: -5px;
+}
+.rt-tag-stool {
+  z-index: 46;
+  left: 50%;
+  top: calc(var(--u) * var(--hub));
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  transform: translate(calc(var(--u) * var(--x) - 50%), calc(var(--u) * (var(--y) + 2 * var(--k))));
+  pointer-events: none;
+}
+/* over the head: the game they'd like, or what they just said */
+.rt-want,
+.rt-say {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--u) * 134 * var(--k));
+}
+.rt-want {
+  --size: clamp(30px, calc(var(--u) * 62 * var(--k)), 72px);
+  left: calc(var(--u) * 14 * var(--k));
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color-text);
+  pointer-events: auto;
+}
+.rt-want::before,
+.rt-want::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+.rt-want::before {
+  left: 2%;
+  bottom: -8%;
+  width: 26%;
+  height: 26%;
+}
+.rt-want::after {
+  left: -12%;
+  bottom: -22%;
+  width: 14%;
+  height: 14%;
+}
+.rt-want span {
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.rt-want img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.12);
+}
+.rt-say {
+  z-index: 2;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font: 900 var(--text-md) / 34px var(--font-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.rt-say::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 6px);
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.rt-say-cheers {
+  background: var(--gel-cyan);
+}
+.rt-say-nice {
+  background: var(--gel-mint);
+}
+.rt-say-haha {
+  background: var(--gel-lemon);
+}
+.rt-say-drink {
+  background: var(--gel-amber);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rt-seat,
+  .rt-over,
+  .rt-tag-stool {
+    transition: transform calc(1.5 * var(--dur-emphasis)) var(--ease-out);
+  }
+  /* someone sits down: they drop in, squash and settle */
+  .rt-drop {
+    animation: rt-sit calc(1.5 * var(--dur-emphasis)) linear calc(var(--wait) * 70ms) backwards;
+  }
+  .rt-seat.is-gone .rt-drop {
+    animation: rt-go calc(0.9 * var(--dur-emphasis)) var(--ease-out) forwards;
+  }
+  .rt-seat.is-ghost .rt-body {
+    animation: rt-hover 2.4s ease-in-out infinite;
+  }
+  .rt-pow {
+    animation: rt-pow calc(1.1 * var(--dur-emphasis)) var(--ease-out);
+  }
+  .rt-want {
+    animation:
+      rt-pop var(--dur-emphasis) var(--ease-pop),
+      rt-float 3.2s ease-in-out var(--dur-emphasis) infinite;
+  }
+  .rt-say {
+    animation: rt-say 2.2s var(--ease-out) forwards;
+  }
+}
+.rt-seat.is-gone {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rt-seat.is-gone {
+    opacity: 1;
+  }
+}
+@keyframes rt-sit {
+  0% {
+    opacity: 0;
+    transform: translateY(-95%) scale(0.92, 1.12);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  12% {
+    opacity: 1;
+  }
+  46% {
+    transform: translateY(0) scale(0.94, 1.1);
+    animation-timing-function: ease-out;
+  }
+  58% {
+    transform: scale(1.22, 0.68);
+    animation-timing-function: ease-in-out;
+  }
+  76% {
+    transform: translateY(-5%) scale(0.93, 1.1);
+    animation-timing-function: ease-in-out;
+  }
+  90% {
+    transform: scale(1.03, 0.97);
+  }
+}
+@keyframes rt-go {
+  30% {
+    transform: scale(1.14, 0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14%) scale(0.2);
+  }
+}
+@keyframes rt-hover {
+  50% {
+    opacity: 0.85;
+    transform: translateY(-9%);
+  }
+}
+@keyframes rt-pow {
+  0% {
+    opacity: 1;
+    transform: scale(0.55);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+@keyframes rt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(40%) scale(0.2);
+  }
+}
+@keyframes rt-float {
+  50% {
+    transform: translateY(-7%);
+  }
+}
+@keyframes rt-say {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 60%) scale(0.4);
+  }
+  9% {
+    opacity: 1;
+    transform: translate(-50%, -8%) scale(1.12);
+  }
+  16% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.96);
+  }
+}
+
+/* ---------- 桌号牌, on the hub ---------- */
+.rt-sign {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * var(--hub));
+  z-index: 50;
+  width: calc(var(--u) * 122);
+  height: calc(var(--u) * 122);
+  margin: calc(var(--u) * 122 * -0.76) 0 0 calc(var(--u) * -61);
+  padding: 0;
+  /* the picture is mostly air: only the plaque takes a tap */
+  pointer-events: none;
+}
+button.rt-sign > .rt-sign-code {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.rt-sign img {
+  width: 100%;
+  height: 100%;
+}
+/* the plaque's face, 47.4% down the picture */
+.rt-sign-code {
+  position: absolute;
+  left: 9%;
+  top: 27%;
+  width: 82%;
+  height: 41%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-bg);
+  font: 800 calc(var(--u) * (26 - 2.4 * var(--wide))) / 1 var(--font-display);
+}

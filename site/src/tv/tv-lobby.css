@@ -1,0 +1,166 @@
+/*
+ * The big screen's lobby (TvLobby.tsx), on the 1600x900 canvas (styles/tv.css): the phones' round table
+ * (online/table) on the left, twice as big; the code to scan on the right.
+ */
+.tv-lobby {
+  position: absolute;
+  inset: 0;
+}
+.tv-lobby-light {
+  position: absolute;
+  inset: -80px 380px -60px -120px;
+  background: radial-gradient(50% 52% at 50% 46%, color-mix(in oklab, var(--gel) 44%, transparent) 0%, color-mix(in oklab, var(--gel) 14%, transparent) 55%, transparent 100%);
+}
+.tv-table {
+  position: absolute;
+  left: 60px;
+  top: 0;
+  width: 980px;
+}
+.tv-table .round-table {
+  --u: 1.94px;
+  --hub: 222;
+  height: 780px;
+  margin: 0;
+  cursor: default;
+}
+.tv-table .rt-tag {
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 23px;
+  line-height: 36px;
+}
+.tv-table .rt-tag .avatar {
+  width: 30px !important;
+  height: 30px !important;
+  margin-left: -12px;
+}
+.tv-table .rt-say {
+  padding: 0 24px;
+  border-radius: 24px;
+  font-size: 34px;
+  line-height: 62px;
+}
+.tv-table .rt-say::after {
+  left: calc(50% - 11px);
+  bottom: -9px;
+  width: 22px;
+  height: 22px;
+}
+.tv-up {
+  position: absolute;
+  left: 60px;
+  bottom: 34px;
+  width: 980px;
+  text-align: center;
+}
+.tv-up h2 {
+  margin: 0;
+  font: 900 62px / 1.15 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.tv-up p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 6px 0 0;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.tv-up b {
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 38px;
+}
+.tv-up b.is-ready {
+  background: var(--color-success);
+}
+.tv-up .tv-up-line {
+  min-height: 34px;
+  margin-top: 8px;
+  color: var(--color-text-2);
+  font-size: 23px;
+}
+.tv-side {
+  position: absolute;
+  top: 0;
+  right: 64px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  width: 440px;
+  padding-top: 70px;
+  text-align: center;
+}
+.tv-call {
+  margin: 0;
+  font: 900 42px / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.tv-qr {
+  width: 372px;
+  height: 372px;
+  padding: 30px;
+  border-radius: 40px;
+  background: var(--color-paper);
+  box-shadow:
+    0 0 0 10px color-mix(in oklab, var(--gel) 42%, transparent),
+    0 30px 60px rgba(0, 0, 0, 0.45);
+}
+.tv-qr > div,
+.tv-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tv-qr-fallback {
+  color: var(--color-bg);
+  font-size: 26px;
+  font-weight: 700;
+}
+.tv-or {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 24px;
+  font-weight: 600;
+}
+.tv-or strong {
+  color: var(--color-text);
+  font: 900 92px / 1.05 var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv-lobby-light {
+    transition: background var(--dur-emphasis);
+  }
+  .tv-up:not(.is-turning) h2 {
+    animation: tv-up-in var(--dur-emphasis) var(--ease-pop);
+  }
+  .tv-up-line {
+    animation: tv-line-in var(--dur-emphasis) var(--ease-out);
+  }
+}
+@keyframes tv-up-in {
+  from {
+    transform: scale(0.9);
+  }
+}
+@keyframes tv-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

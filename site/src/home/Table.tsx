@@ -1,33 +1,20 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { GameMeta } from "../games/registry";
 import { ART, art } from "../lib/art";
 import { audioRunning, haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced } from "../lib/motion";
 import { useStore } from "../store";
+import { COS, EYE, FRONT, mod, RING, SEATS, SIN, STEP } from "./round";
 
 /*
  * The lazy Susan: the site's name, and the way to pick a game. It turns under the finger and coasts
  * on; the dish at the front is the game that starts.
  *
- * The pictures (docs/ART.md) were drawn looking down 35 degrees, so the table's top is a flat picture
- * laid back by the other 55 in CSS, and the dishes stand round it as upright pictures placed with the
- * same arithmetic. Seven dishes fit; more games than that come round through the back of the table,
- * behind 骰子团子, so turning goes through all of them and never ends.
+ * Seven dishes fit (round.ts has the arithmetic); more games than that come round through the back of
+ * the table, behind 骰子团子, so turning goes through all of them and never ends.
  */
-const SEATS = 7;
-const STEP = (2 * Math.PI) / SEATS;
-const TILT = (55 * Math.PI) / 180;
-const SIN = Math.sin(TILT);
-const COS = Math.cos(TILT);
-/** the ring the dishes stand on, on a 390px phone; everything below is measured in it */
-const RING = 150;
-/** how far the eye is from the middle of the table, in rings */
-const EYE = 2.8;
-/** how much bigger a dish is at the front than level with the hub */
-const FRONT = EYE / (EYE - SIN);
 /** a dish's picture level with the hub, in rings (table.css has the pixels, and where in it the plate's middle is) */
 const DISH = 0.98;
-const mod = (n: number, m: number) => ((n % m) + m) % m;
 
 type Mood = "idle" | "blink" | "left" | "right" | "wave" | "cheer" | "dizzy" | "wow";
 const MOODS: Mood[] = ["idle", "blink", "left", "right", "wave", "cheer", "dizzy", "wow"];
@@ -40,6 +27,12 @@ export type TableHandle = {
   whirl: () => void;
   /** one dish along */
   step: (by: 1 | -1) => void;
+  /** a long turn that stops on this game: every phone at an online table plays the same one */
+  whirlTo: (index: number) => void;
+  /** round to this game, the short way */
+  go: (index: number) => void;
+  /** where someone else's hand has turned their table: the game nearest the front, how far past it (dishes), how fast (dishes a second) */
+  follow: (index: number, off: number, v: number) => void;
 };
 
 /**
@@ -51,6 +44,7 @@ type Motion =
   | { kind: "rest" }
   | { kind: "drag" }
   | { kind: "coast"; at: number; from: number; to: number; v: number; w: number }
+  | { kind: "follow"; at: number; to: number; v: number }
   | { kind: "whirl"; at: number; from: number; to: number };
 
 const WINDUP = 0.24;
@@ -70,15 +64,22 @@ export const Table = forwardRef<
     games: GameMeta[];
     /** the one at the front when the table is first laid */
     first?: number;
-    /** a new dish is at the front; `still` once it has stopped there */
-    onFront: (index: number, still: boolean) => void;
+    /** a new dish is at the front; `still` once it has stopped there; `mine`: this phone's finger brought it */
+    onFront: (index: number, still: boolean, mine: boolean) => void;
     /** the dish at the front was tapped */
     onOpen: (game: GameMeta) => void;
     /** the first turn of the visit: the table comes round by itself once */
     intro: boolean;
     onTouched?: () => void;
+    /** An online table (online/table): what stands on the hub instead of 骰子团子, and who sits round it, drawn behind the table and over it. */
+    hub?: ReactNode;
+    behind?: ReactNode;
+    children?: ReactNode;
+    className?: string;
+    /** this phone's finger is turning it, or it coasts after one */
+    onTurn?: (pos: number, v: number) => void;
   }
->(function Table({ games, first = 0, onFront, onOpen, intro, onTouched }, handle) {
+>(function Table({ games, first = 0, onFront, onOpen, intro, onTouched, hub, behind, children, className, onTurn }, handle) {
   const { lang, ui } = useStore();
   const n = games.length;
   const stage = useRef<HTMLDivElement>(null);
@@ -90,9 +91,10 @@ export const Table = forwardRef<
   // lids that came off a moment ago: only those dishes pop up, not each one that comes round again
   const fresh = useRef(new Set<string>()).current;
   const unit = useRef(0);
-  const m = useRef({ pos: first, v: 0, motion: { kind: "rest" } as Motion, raf: 0, front: first, moodUntil: 0 }).current;
-  const calls = useRef({ onFront, onOpen, onTouched, games });
-  calls.current = { onFront, onOpen, onTouched, games };
+  const m = useRef({ pos: first, v: 0, motion: { kind: "rest" } as Motion, raf: 0, front: first, moodUntil: 0, last: 0, mine: false }).current;
+  const calls = useRef({ onFront, onOpen, onTouched, onTurn, games });
+  calls.current = { onFront, onOpen, onTouched, onTurn, games };
+  const seated = hub !== undefined;
 
   const feel = useCallback(
     (next: Mood, ms = 0) => {
@@ -136,7 +138,7 @@ export const Table = forwardRef<
     m.motion = { kind: "rest" };
     m.v = 0;
     draw();
-    calls.current.onFront(mod(m.front, calls.current.games.length), true);
+    calls.current.onFront(mod(m.front, calls.current.games.length), true, m.mine);
   }, [draw, m]);
 
   const frame = useCallback(
@@ -144,6 +146,8 @@ export const Table = forwardRef<
       const mo = m.motion;
       if (mo.kind === "rest") return;
       const was = m.pos;
+      const dt = Math.min(0.05, Math.max(0.001, (now - m.last) / 1000));
+      m.last = now;
       let done = false;
       if (mo.kind === "coast") {
         const t = (now - mo.at) / 1000;
@@ -164,17 +168,24 @@ export const Table = forwardRef<
           m.pos = mo.to;
           done = true;
         }
+      } else if (mo.kind === "follow") {
+        // someone else's hand, heard a few times a second: glide to where it will be by now, and when nothing more is heard, settle
+        const t = (now - mo.at) / 1000;
+        m.pos += (mo.to + mo.v * Math.min(t, 0.12) - m.pos) * (1 - Math.exp(-dt / 0.06));
+        m.v = (m.pos - was) / dt;
+        if (t > 0.5) m.motion = { kind: "coast", at: now, from: m.pos, to: Math.round(m.pos), v: 0, w: 1 / 0.17 };
       } else m.v += (0 - m.v) * 0.12; // a finger holding still: the lean straightens up
       const front = Math.round(m.pos);
       if (front !== m.front) {
         m.front = front;
         setFront(front);
-        calls.current.onFront(mod(front, calls.current.games.length), false);
+        calls.current.onFront(mod(front, calls.current.games.length), false, m.mine);
         // (not before the first tap: starting the sound engine takes a slow phone a tenth of a second, for a tick nobody hears)
         if (audioRunning()) sfx.tick(1.15 - Math.min(0.6, Math.abs(m.v) * 0.03));
         haptic(4);
       }
       draw();
+      if (m.mine) calls.current.onTurn?.(m.pos, m.v);
       if (Math.abs(m.pos - was) > 0.02 && !m.moodUntil) setMood(m.v > 0 ? "left" : "right");
       if (done) {
         const whirled = mo.kind === "whirl";
@@ -196,6 +207,7 @@ export const Table = forwardRef<
   const run = useCallback(
     (motion: Motion) => {
       m.motion = motion;
+      m.last = performance.now();
       cancelAnimationFrame(m.raf);
       if (motion.kind !== "rest") m.raf = requestAnimationFrame(frame);
     },
@@ -215,20 +227,62 @@ export const Table = forwardRef<
     [m, run, settle],
   );
 
+  const fling = useCallback(
+    (to: number) => {
+      m.mine = false;
+      loadAll(calls.current.games);
+      if (reduced()) return coast(to);
+      feel("wow", WINDUP * 1000 + 500);
+      haptic(6);
+      run({ kind: "whirl", at: performance.now(), from: m.pos, to });
+    },
+    [coast, feel, m, run],
+  );
   const whirl = useCallback(() => {
     if (m.motion.kind === "whirl") return;
     const from = Math.round(m.pos);
     const size = calls.current.games.length;
     // two rounds of the table and a bit, never back to the game it left
     const to = from + 2 * SEATS + 1 + Math.floor(Math.random() * (size - 1));
-    loadAll(calls.current.games);
-    if (reduced()) return coast(to);
-    feel("wow", WINDUP * 1000 + 500);
-    haptic(6);
-    run({ kind: "whirl", at: performance.now(), from: m.pos, to: (to - from) % size === 0 ? to + 1 : to });
-  }, [coast, feel, m, run]);
+    fling((to - from) % size === 0 ? to + 1 : to);
+  }, [fling, m]);
+  /** the place nearest `at` where this game comes to the front */
+  const nearest = useCallback((index: number, at: number) => {
+    const size = calls.current.games.length;
+    return index + size * Math.round((at - index) / size);
+  }, []);
 
-  useImperativeHandle(handle, () => ({ whirl, step: (by) => coast(Math.round(m.motion.kind === "coast" ? m.motion.to : m.pos) + by) }), [coast, m, whirl]);
+  useImperativeHandle(
+    handle,
+    () => ({
+      whirl,
+      step: (by) => coast(Math.round(m.motion.kind === "coast" ? m.motion.to : m.pos) + by),
+      whirlTo: (index) => {
+        const from = Math.round(m.pos);
+        const size = calls.current.games.length;
+        // the same way round on every phone: at least two rounds of the table
+        let to = from + mod(index - from, size);
+        while (to < from + 2 * SEATS) to += size;
+        fling(to);
+      },
+      go: (index) => {
+        m.mine = false;
+        const to = nearest(index, m.pos);
+        if (Math.round(m.pos) === to && m.motion.kind === "rest") return;
+        coast(to, m.motion.kind === "rest" ? 0 : m.v, 0.2);
+      },
+      follow: (index, off, v) => {
+        // (a finger on this phone's own table wins until it lets go)
+        if (finger.current?.moved || m.motion.kind === "whirl") return;
+        m.mine = false;
+        const to = nearest(index, m.pos - off) + off;
+        if (reduced()) return;
+        if (m.motion.kind === "follow") Object.assign(m.motion, { at: performance.now(), to, v });
+        else run({ kind: "follow", at: performance.now(), to, v });
+      },
+    }),
+    [coast, fling, m, nearest, run, whirl],
+  );
 
   // table.css says how big the table is on each kind of screen; the round part, 426 units across, tells the script
   useLayoutEffect(() => {
@@ -283,7 +337,7 @@ export const Table = forwardRef<
 
   // 骰子团子 blinks, and goes back to itself after a mood
   useEffect(() => {
-    if (reduced()) return;
+    if (reduced() || seated) return;
     let id = 0;
     const live = () => {
       const now = performance.now();
@@ -298,20 +352,22 @@ export const Table = forwardRef<
     };
     id = window.setTimeout(live, 1500);
     return () => window.clearTimeout(id);
-  }, [m, mood]);
+  }, [m, mood, seated]);
 
   // the rest of the pictures once the page has settled (not on a connection that asks for less)
   useEffect(() => {
     const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     const id = window.setTimeout(() => {
-      for (const name of MOODS) new Image().src = art("mascot", name);
+      if (!seated) for (const name of MOODS) new Image().src = art("mascot", name);
       if (!thrifty) loadAll(calls.current.games);
     }, 2200);
     return () => window.clearTimeout(id);
   }, []);
 
   /* ---------- the finger ---------- */
-  const finger = useRef<{ id: number; x: number; y: number; from: number; moved: boolean; caught: boolean; trail: { t: number; x: number }[] } | null>(null);
+  const finger = useRef<{ id: number; x: number; y: number; from: number; moved: boolean; caught: boolean; own: boolean; trail: { t: number; x: number }[] } | null>(null);
+  /** the last touch turned the table, so it wasn't a tap on whatever it began or ended on */
+  const turned = useRef(false);
   const perPx = () => 1 / (RING * unit.current * FRONT * STEP);
 
   const onDown = (e: PointerEvent) => {
@@ -319,7 +375,11 @@ export const Table = forwardRef<
     calls.current.onTouched?.();
     // a touch stops the table wherever it is, and that touch isn't a tap on a dish
     const caught = m.motion.kind !== "rest" && Math.abs(m.v) > 0.6;
-    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: m.pos, moved: false, caught, trail: [{ t: e.timeStamp, x: e.clientX }] };
+    // (someone at the table, the card on the hub: their tap is their own, but a swipe from there turns the table all the same)
+    const own = (e.target as Element).closest("[data-tap]") !== null;
+    turned.current = false;
+    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: m.pos, moved: false, caught, own, trail: [{ t: e.timeStamp, x: e.clientX }] };
+    m.mine = true;
     if (caught) run({ kind: "drag" });
     loadAll(calls.current.games);
   };
@@ -330,6 +390,7 @@ export const Table = forwardRef<
     if (!f.moved) {
       if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - f.y)) return;
       f.moved = true;
+      turned.current = true;
       // from here on, so the table doesn't jump by what the finger has already travelled
       f.x = e.clientX;
       f.from = m.pos;
@@ -350,7 +411,7 @@ export const Table = forwardRef<
     stage.current?.removeAttribute("data-held");
     if (!f.moved) {
       if (f.caught) return coast(Math.round(m.pos), 0);
-      if (e.type !== "pointerup") return;
+      if (e.type !== "pointerup" || f.own) return;
       return tap(e.clientX, e.clientY);
     }
     // where it would coast to at this speed; a quick flick always turns at least one dish along
@@ -364,12 +425,12 @@ export const Table = forwardRef<
 
   /** Which dish is under the finger: the picture's box is square and mostly air, so by the plate and what stands on it, front to back. */
   const tap = (cx: number, cy: number) => {
-    const box = stage.current?.getBoundingClientRect();
+    const box = top.current?.parentElement?.getBoundingClientRect();
     if (!box) return;
     const u = unit.current;
     const seats = Array.from({ length: SEATS }, (_, k) => Math.round(m.pos) + (k % 2 ? (k + 1) / 2 : -k / 2));
     const cxHub = box.left + box.width / 2;
-    const cyHub = box.top + HUB_Y * u;
+    const cyHub = box.top + box.height / 2;
     for (const i of seats) {
       const a = (i - m.pos) * STEP;
       const k = EYE / (EYE - Math.cos(a) * SIN);
@@ -379,7 +440,7 @@ export const Table = forwardRef<
       const onPlate = (dx / 0.44) ** 2 + (dy / 0.27) ** 2 < 1;
       const onToy = Math.abs(dx) < 0.32 && dy < 0 && dy > -0.52;
       // 骰子团子 stands between the front dishes and the back ones: poke it and it picks for you
-      if (Math.cos(a) < 0 && Math.hypot(cx - cxHub, cy - cyHub + 34 * u) < 40 * u) {
+      if (!seated && Math.cos(a) < 0 && Math.hypot(cx - cxHub, cy - cyHub + 34 * u) < 40 * u) {
         sfx.pop();
         return whirl();
       }
@@ -396,12 +457,13 @@ export const Table = forwardRef<
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     calls.current.onTouched?.();
+    m.mine = true;
     coast(Math.round(m.motion.kind === "coast" ? m.motion.to : m.pos) + (e.key === "ArrowRight" ? 1 : -1));
   };
 
   return (
     <div
-      className="lazy-susan"
+      className={className ? `lazy-susan ${className}` : "lazy-susan"}
       ref={stage}
       role="group"
       aria-label={lang === "zh" ? "转桌：左右滑，挑一个游戏" : "The table: swipe to pick a game"}
@@ -410,7 +472,14 @@ export const Table = forwardRef<
       onPointerUp={onUp}
       onPointerCancel={onUp}
       onKeyDown={onKey}
+      onClickCapture={(e) => {
+        if (!turned.current) return;
+        turned.current = false;
+        e.stopPropagation();
+        e.preventDefault();
+      }}
     >
+      {behind}
       <TableTop ref={top} />
       {Array.from({ length: SEATS }, (_, s) => {
         const i = s + SEATS * Math.round((front - s) / SEATS);
@@ -453,13 +522,11 @@ export const Table = forwardRef<
           </button>
         );
       })}
-      <img className="susan-mascot" data-mood={mood} src={art("mascot", mood)} alt="" decoding="sync" draggable={false} />
+      {seated ? hub : <img className="susan-mascot" data-mood={mood} src={art("mascot", mood)} alt="" decoding="sync" draggable={false} />}
+      {children}
     </div>
   );
 });
-
-/** The hub's height in the stage on a 390px phone (table.css has the same number). */
-const HUB_Y = 104;
 
 /** px a millisecond over the last few points, as px a second */
 function speed(trail: { t: number; x: number }[]) {

@@ -1,238 +1,234 @@
-import { Crown, Eye, LogOut, Music, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, LogOut, Music, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
+import { seatColor } from "../account/Avatar";
 import { Sheet } from "../components/Sheet";
-import { LangTab } from "../components/TopBar";
+import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
+import { MAX_SEATS, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
+import { LangSwitch } from "../ui/LangSwitch";
+import { Switch } from "../ui/Switch";
 import { useRoom } from "./RoomContext";
-import { SeatFace } from "./People";
+import { Guest } from "./table/Guest";
+import "./table/sheets.css";
+
+/** Penalties a table can take instead of drinking, ready to tap (24 characters at most, as the server keeps them). */
+const PENALTIES: T[] = [
+  { zh: "十个深蹲", en: "10 squats" },
+  { zh: "学一声猫叫", en: "Meow like a cat" },
+  { zh: "夸右边的人", en: "Praise your neighbour" },
+  { zh: "讲个冷笑话", en: "Tell a bad joke" },
+];
 
 /**
- * Everything about the table that is not the game: who is seated, the host's tools,
- * this phone's name and settings, and the way out.
+ * Everything about the table that is not the game: who is seated (tap someone for more), what a
+ * penalty is here, this phone's sound and language, the TV, and the way out.
  */
-export function TableSheet({ open, onClose, onInvite, onLeave }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void }) {
-  const { room, me, isHost, act, rename } = useRoom();
-  const { ui, sound, setSound, music, setMusic, lang } = useStore();
+export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress }: { open: boolean; onClose: () => void; onInvite: () => void; onLeave: () => void; onPerson: (s: SeatView) => void; onDress: () => void }) {
+  const { room, me, isHost, act } = useRoom();
+  const { ui, sound, setSound, music, setMusic, lang, setLang } = useStore();
   const zh = lang === "zh";
-  const myName = room?.seats.find((s) => s.id === me)?.name ?? "";
-  const [name, setName] = useState(myName);
-  const [penalty, setPenalty] = useState(room?.penalty ?? "");
-  const [confirmKick, setConfirmKick] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      setName(myName);
-      setPenalty(room?.penalty ?? "");
-      setConfirmKick(null);
-    }
-    // refresh the fields each time the sheet opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
   if (!room) return null;
-
   return (
     <Sheet open={open} onClose={onClose} title={`${ui("thisTable")} ${room.code}`}>
-      <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-        <span className="hint">{ui("atTable", { n: room.seats.length })}</span>
-        <button
-          type="button"
-          className="btn btn-gold btn-sm"
-          onClick={() => {
-            onClose();
-            onInvite();
-          }}
-        >
-          <UserPlus size={16} />
-          {ui("invite")}
-        </button>
-      </div>
-
-      <ul className="seat-list" aria-label={ui("players")}>
-        {room.seats.map((s) => {
-          const isMe = s.id === me;
-          const isHostSeat = s.id === room.host;
-          return (
-            <li key={s.id} className={`seat-row ${s.on ? "" : "is-away"}`}>
-              <span className="seat-face">
-                <SeatFace seat={s} size={36} />
-                <span className={`seat-dot ${s.on ? "on" : ""}`} aria-hidden="true" />
-              </span>
-              <span className="seat-row-name">
-                {s.name}
-                {isHostSeat && (
-                  <span className="seat-tag seat-tag-host">
-                    <Crown size={12} strokeWidth={2.6} />
-                    {ui("host")}
-                  </span>
-                )}
-                {isMe && <span className="seat-tag">{ui("you")}</span>}
-                {s.watch && <span className="seat-tag">{zh ? "旁观" : "Watching"}</span>}
-                {!s.on && <span className="seat-tag seat-tag-away">{ui("away")}</span>}
-              </span>
-              {isHost && !isMe && (
-                <span className="seat-row-actions">
-                  {confirmKick === s.id ? (
-                    <>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmKick(null)}>
-                        {ui("stay")}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-porcelain btn-sm"
-                        onClick={() => {
-                          act({ a: "kick", pid: s.id });
-                          setConfirmKick(null);
-                        }}
-                      >
-                        {ui("kick")}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => act({ a: "watch", pid: s.id, on: !s.watch })}>
-                        {s.watch ? (zh ? "上桌" : "Play") : zh ? "旁观" : "Watch"}
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => act({ a: "makeHost", pid: s.id })}>
-                        {ui("makeHost")}
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmKick(s.id)}>
-                        {ui("kick")}
-                      </button>
-                    </>
-                  )}
-                </span>
-              )}
+      <div className="ts">
+        <ul className="ts-people" aria-label={ui("players")}>
+          {room.seats.map((s) => {
+            const mine = s.id === me;
+            const tag = s.id === room.host ? ui("host") : !s.on ? ui("away") : s.watch ? (zh ? "投屏" : "TV") : mine ? ui("you") : "";
+            return (
+              <li key={s.id}>
+                <button type="button" className="ts-person" onClick={() => (mine ? onDress() : onPerson(s))}>
+                  <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
+                  <b>{s.name}</b>
+                  <small>{tag}</small>
+                </button>
+              </li>
+            );
+          })}
+          {room.seats.length < MAX_SEATS && (
+            <li>
+              <button
+                type="button"
+                className="ts-person ts-add"
+                onClick={() => {
+                  onClose();
+                  onInvite();
+                }}
+              >
+                <i>
+                  <UserPlus aria-hidden="true" />
+                </i>
+                <b>{ui("invite")}</b>
+              </button>
             </li>
-          );
-        })}
-      </ul>
+          )}
+        </ul>
 
-      <WatchRow />
+        <Penalty open={open} />
 
-      <div className="settings-row table-tv">
-        <span className="table-tv-text">
-          <span className="table-tv-title">
-            <Tv size={16} />
-            {zh ? "大屏幕" : "Big screen"}
-          </span>
-          <small className="hint">
-            {room.screens
-              ? zh
-                ? "已连上，电视正在显示这桌"
-                : "Connected: a TV is showing this table"
-              : zh
-                ? `电视或电脑的浏览器打开 ${window.location.host}/tv/${room.code}，整局都在大屏幕上看。手机想只看不玩，也打开这个地址，再投屏到电视`
-                : `On a TV or computer, open ${window.location.host}/tv/${room.code} to watch the whole game big. A phone that only wants to watch opens it too, then mirrors to a TV`}
-          </small>
-        </span>
-        {!room.screens && window.matchMedia("(min-width: 900px) and (hover: hover)").matches && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.open(`${window.location.origin}/tv/${room.code}`, "_blank")}>
-            {zh ? "新窗口打开" : "Open it here"}
+        <div className="ts-row">
+          <button
+            type="button"
+            className="ts-toggle"
+            aria-pressed={sound}
+            onClick={() => {
+              setSound(!sound);
+              setSoundEnabled(!sound);
+            }}
+          >
+            {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+            {ui("sound")}
           </button>
-        )}
-      </div>
+          <button type="button" className="ts-toggle" aria-pressed={music && sound} disabled={!sound} onClick={() => setMusic(!music)}>
+            <Music aria-hidden="true" />
+            {ui("music")}
+          </button>
+          <span className="ts-lang">
+            <LangSwitch lang={lang} onSwitch={() => setLang(zh ? "en" : "zh")} />
+          </span>
+        </div>
 
-      {isHost && room.game && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-block"
-          style={{ marginTop: 16 }}
-          onClick={() => {
-            act({ a: "end" });
-            onClose();
-          }}
-        >
-          {ui("endGame")}
-        </button>
-      )}
+        <OnTv />
 
-      <form
-        className="stack"
-        style={{ gap: 8, marginTop: 20 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim() && name.trim() !== myName) rename(name);
-        }}
-      >
-        <span>{ui("rename")}</span>
-        <div className="field">
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={14} autoComplete="nickname" enterKeyHint="done" aria-label={ui("yourName")} />
-          <button type="submit" className="btn btn-gold btn-sm" disabled={!name.trim() || name.trim() === myName}>
-            {ui("save")}
+        <div className="ts-out">
+          {isHost && room.game && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-block"
+              onClick={() => {
+                act({ a: "end" });
+                onClose();
+              }}
+            >
+              {ui("endGame")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-block"
+            onClick={() => {
+              onClose();
+              onLeave();
+            }}
+          >
+            <LogOut size={16} />
+            {ui("leaveTable")}
           </button>
         </div>
-      </form>
+        <p className="hint ts-foot">
+          {ui("adultsOnly")} · {ui("responsible")}
+        </p>
+      </div>
+    </Sheet>
+  );
+}
 
-      {isHost ? (
+/** What losing costs at this table: the host taps one (or writes one); everyone's phone then uses it. */
+function Penalty({ open }: { open: boolean }) {
+  const { room, isHost, act } = useRoom();
+  const { ui, lang } = useStore();
+  const zh = lang === "zh";
+  const now = (room?.penalty ?? "").trim();
+  const ready = PENALTIES.some((p) => p.zh === now || p.en === now);
+  const [own, setOwn] = useState(false);
+  const [text, setText] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    setOwn(!!now && !ready);
+    setText(ready ? "" : now);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const set = (t: string) => act({ a: "penalty", text: t });
+  if (!isHost)
+    return (
+      <p className="ts-penalty-is">
+        {ui("tablePenalty")}
+        <b>{now || ui("penaltyDefault")}</b>
+      </p>
+    );
+  return (
+    <section className="ts-penalty">
+      <h3>{ui("tablePenalty")}</h3>
+      <div className="ts-chips" role="radiogroup" aria-label={ui("tablePenalty")}>
+        <button type="button" role="radio" aria-checked={!now && !own} className="ts-chip" onClick={() => { setOwn(false); set(""); }}>
+          {ui("penaltyDefault")}
+        </button>
+        {PENALTIES.map((p) => (
+          <button key={p.en} type="button" role="radio" aria-checked={!own && (now === p.zh || now === p.en)} className="ts-chip" onClick={() => { setOwn(false); set(p[lang]); }}>
+            {p[lang]}
+          </button>
+        ))}
+        <button type="button" role="radio" aria-checked={own} className="ts-chip" onClick={() => setOwn(true)}>
+          {zh ? "自己写" : "Write one"}
+        </button>
+      </div>
+      {own && (
         <form
-          className="stack"
-          style={{ gap: 8, marginTop: 18 }}
+          className="field"
           onSubmit={(e) => {
             e.preventDefault();
-            act({ a: "penalty", text: penalty });
+            set(text);
+            (document.activeElement as HTMLElement | null)?.blur();
           }}
         >
-          <span>{ui("tablePenalty")}</span>
-          <div className="field">
-            <input value={penalty} onChange={(e) => setPenalty(e.target.value)} placeholder={ui("penaltyCustomPlaceholder")} maxLength={24} aria-label={ui("tablePenalty")} />
-            <button type="submit" className="btn btn-gold btn-sm" disabled={penalty.trim() === (room.penalty ?? "")}>
-              {ui("save")}
-            </button>
-          </div>
-          <p className="hint">{ui("tablePenaltyHelp")}</p>
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={ui("penaltyCustomPlaceholder")} maxLength={24} enterKeyHint="done" aria-label={ui("tablePenalty")} />
+          <button type="submit" className="btn btn-gold btn-sm" disabled={text.trim() === now}>
+            {ui("save")}
+          </button>
         </form>
-      ) : (
-        <div className="settings-row" style={{ marginTop: 14 }}>
-          <span>{ui("tablePenalty")}</span>
-          <span className="table-penalty-text">{room.penalty || ui("penaltyDefault")}</span>
+      )}
+    </section>
+  );
+}
+
+/** The TV: another screen that shows this table, or this very phone mirrored to one. */
+function OnTv() {
+  const { room, me, isHost, act } = useRoom();
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const [more, setMore] = useState(false);
+  if (!room) return null;
+  const watching = !!room.seats.find((s) => s.id === me)?.watch;
+  const address = `${window.location.host.replace(/^www\./, "")}/tv/${room.code}`;
+  return (
+    <section className="ts-tv">
+      <button type="button" className="ts-tv-head" aria-expanded={more} onClick={() => setMore(!more)}>
+        <Tv aria-hidden="true" />
+        <span>
+          <b>{zh ? "放到电视上" : "Put it on a TV"}</b>
+          <small>{room.screens ? (zh ? "电视正在显示这桌" : "A TV is showing this table") : zh ? "整局大家一起看" : "Everyone watches together"}</small>
+        </span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {more && (
+        <div className="ts-tv-more">
+          <p>
+            {zh ? "电视或电脑的浏览器打开" : "On a TV or computer, open"}
+            <b>{address}</b>
+          </p>
+          {window.matchMedia("(min-width: 900px) and (hover: hover)").matches && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.open(`${window.location.origin}/tv/${room.code}`, "_blank")}>
+              {zh ? "在新窗口打开" : "Open it here"}
+            </button>
+          )}
+          <div className="ts-tv-this">
+            <Switch on={watching} onChange={(on) => act({ a: "watch", on })}>
+              {zh ? "这台手机投屏" : "Mirror this phone"}
+            </Switch>
+            <small className="hint">
+              {isHost && !watching
+                ? zh
+                  ? "手机改成大屏画面，你就不参加游戏了；你是主人，最好换一台手机投"
+                  : "It shows the big screen's view and you sit the games out. You host, so another phone is the better pick"
+                : zh
+                  ? "手机改成大屏画面，再投到电视；你不参加游戏"
+                  : "It shows the big screen's view for you to mirror. You sit the games out"}
+            </small>
+          </div>
         </div>
       )}
-
-      <div className="settings-row" style={{ marginTop: 14 }}>
-        <span>{ui("language")}</span>
-        <LangTab />
-      </div>
-      <div className="settings-row">
-        <span>{ui("sound")}</span>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-pressed={sound}
-          onClick={() => {
-            setSound(!sound);
-            setSoundEnabled(!sound);
-          }}
-        >
-          {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          {sound ? ui("soundOn") : ui("soundOff")}
-        </button>
-      </div>
-      <div className="settings-row">
-        <span>{ui("music")}</span>
-        <button type="button" className="btn btn-ghost btn-sm" aria-pressed={music} disabled={!sound} onClick={() => setMusic(!music)}>
-          <Music size={16} />
-          {music && sound ? ui("soundOn") : ui("soundOff")}
-        </button>
-      </div>
-
-      <button
-        type="button"
-        className="btn btn-ghost btn-block"
-        style={{ marginTop: 22 }}
-        onClick={() => {
-          onClose();
-          onLeave();
-        }}
-      >
-        <LogOut size={16} />
-        {ui("leaveTable")}
-      </button>
-      <p className="hint" style={{ marginTop: 14 }}>
-        {ui("adultsOnly")} · {ui("responsible")}
-      </p>
-    </Sheet>
+    </section>
   );
 }
 
@@ -297,40 +293,14 @@ export function LeaveSheet({ open, onClose, onLeave }: { open: boolean; onClose:
         {ui("leaveConfirm")}
       </p>
       <div className="row" style={{ gap: 10 }}>
-        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
-          {ui("stay")}
-        </button>
-        <button type="button" className="btn btn-primary btn-block" onClick={onLeave}>
+        <button type="button" className="btn btn-ghost btn-block" onClick={onLeave}>
           <LogOut size={16} />
           {ui("leaveTable")}
         </button>
+        <button type="button" className="btn btn-primary btn-block" onClick={onClose}>
+          {ui("stay")}
+        </button>
       </div>
     </Sheet>
-  );
-}
-
-/**
- * Just watching: you stay at the table but sit out every game (no turns, no penalties), and your
- * phone shows the game as the big screen does, to mirror to a TV.
- */
-function WatchRow() {
-  const { room, me, act } = useRoom();
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const watching = !!room?.seats.find((s) => s.id === me)?.watch;
-  return (
-    <div className="settings-row table-watch">
-      <span className="table-tv-text">
-        <span className="table-tv-title">
-          <Eye size={16} />
-          {zh ? "我只看，不参加" : "Just watch"}
-        </span>
-        <small className="hint">{zh ? "留在这桌，但每个游戏都不参加，手机显示给大家看的画面，适合投到电视。" : "Stay at the table but sit out every game. Your phone shows the game as the big screen does, for mirroring to a TV."}</small>
-      </span>
-      <button type="button" className="btn btn-ghost btn-sm" aria-pressed={watching} onClick={() => act({ a: "watch", on: !watching })}>
-        <Eye size={16} />
-        {watching ? (zh ? "旁观中" : "Watching") : zh ? "只看" : "Watch"}
-      </button>
-    </div>
   );
 }

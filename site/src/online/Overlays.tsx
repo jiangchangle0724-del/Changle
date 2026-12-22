@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
 import { REACTIONS, type Reaction } from "../shared/protocol";
+import { useReactionLabel } from "./reactions";
 import { usePenaltyText, useStore } from "../store";
-import type { UIKey } from "../i18n";
 import { useRoom, useRoomEvent } from "./RoomContext";
 import { SeatFace } from "./People";
 
@@ -123,31 +123,18 @@ export function NetPenaltyLayer() {
 
 /* ---------------- reactions ---------------- */
 
-export const REACTION_KEY: Record<Reaction, UIKey> = {
-  cheers: "reactCheers",
-  nice: "reactNice",
-  haha: "reactHaha",
-  drink: "reactDrink",
-};
-
-/** A reaction's word; "drink" becomes the penalty call when the table has its own penalty. */
-export function useReactionLabel() {
-  const { ui } = useStore();
-  const custom = usePenaltyText().isCustom;
-  return (r: Reaction) => (r === "drink" && custom ? ui("reactPenalty") : ui(REACTION_KEY[r]));
-}
-
 type Float = { id: number; r: Reaction; name: string; x: number; mine: boolean };
 
 /** Reactions rise from the table edge on every phone, with who threw them. */
 export function ReactionLayer() {
-  const { me, nameOf } = useRoom();
+  const { me, nameOf, room } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
   const [items, setItems] = useState<Float[]>([]);
   const seq = useRef(0);
   useRoomEvent((e) => {
-    if (e.k !== "react") return;
+    // (in the lobby it is said over their own head)
+    if (e.k !== "react" || !room?.game) return;
     const id = ++seq.current;
     const x = 10 + Math.random() * 56;
     setItems((list) => [...list.slice(-7), { id, r: e.r, name: nameOf(e.pid), x, mine: e.pid === me }]);
@@ -209,12 +196,15 @@ export function ToastLayer() {
   const names = useRef(new Map<string, string>());
   // remember names so a departure can still be named after the seat is gone
   const { room } = useRoom();
+  const playing = useRef(false);
+  playing.current = !!room?.game;
   useEffect(() => {
     for (const s of room?.seats ?? []) names.current.set(s.id, s.name);
   }, [room]);
   useRoomEvent((e) => {
     let text = "";
-    if (e.k === "join" && e.pid !== me) text = ui("joinedT", { name: nameOf(e.pid) });
+    // (in the lobby everyone sees them sit down)
+    if (e.k === "join" && e.pid !== me) text = playing.current ? ui("joinedT", { name: nameOf(e.pid) }) : "";
     else if (e.k === "left" && e.pid !== me) text = ui("leftT", { name: names.current.get(e.pid) ?? nameOf(e.pid) });
     else if (e.k === "host") text = e.pid === me ? ui("youHost") : ui("nowHost", { name: nameOf(e.pid) });
     if (!text) return;

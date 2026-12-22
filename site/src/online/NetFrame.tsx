@@ -5,10 +5,13 @@ import { setLight } from "../lib/motion";
 import { Sheet } from "../components/Sheet";
 import { BiTitle } from "../components/TopBar";
 import type { T } from "../i18n";
+import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { watchable } from "../tv/views";
 import { InviteSheet } from "./Invite";
 import { ConnectionBanner, ReactionDock } from "./Overlays";
+import { PersonSheet } from "./People";
+import { DressUp } from "./table/DressUp";
 import { ScreenHints } from "../ui/ScreenHints";
 import { useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
@@ -16,8 +19,8 @@ import { SoundNudge } from "../components/SoundNudge";
 import { LangSwitch } from "../ui/LangSwitch";
 import { useActionsInView, useMoreBelow } from "./useActionsInView";
 
-type Frame = { openInvite: () => void; openTable: () => void };
-const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {} });
+type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this phone's own look and name */ openDress: () => void; openPerson: (s: SeatView) => void };
+const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {} });
 export const useFrame = () => useContext(FrameCtx);
 
 /**
@@ -54,6 +57,8 @@ export function NetFrame({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [dressOpen, setDressOpen] = useState(false);
+  const [person, setPerson] = useState<SeatView | null>(null);
   const online = room?.seats.filter((s) => s.on).length ?? 0;
   const gid = room?.game?.id;
   const gel = gid ? GAME_BY_ID[gid]?.gel : undefined;
@@ -74,7 +79,7 @@ export function NetFrame({
   const more = useMoreBelow(bodyRef, following && dock);
 
   return (
-    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true) }}>
+    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson }}>
       <div
         ref={screenRef}
         className={`screen net-screen ${className}`}
@@ -134,7 +139,9 @@ export function NetFrame({
           <div className="rules-text">{rules}</div>
         </Sheet>
       )}
-      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} />
+      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} />
+      <PersonSheet seat={person} onClose={() => setPerson(null)} />
+      <DressUp open={dressOpen} onClose={() => setDressOpen(false)} />
       {room && <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} code={room.code} />}
       {/* in a game, back means "back to the lobby" (for the host); in the lobby it means leaving */}
       {gid ? <GameExitSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} /> : <LeaveSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} />}

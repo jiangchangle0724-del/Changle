@@ -3,6 +3,7 @@ import type { Action, PenaltyEvent, RoomEvent, RoomView, ServerMsg, Stroke, Stro
 import { clearIntent, keepTablePid, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { RoomSocket, type Status, type Stop } from "./socket";
+import { savedLook, saveLook } from "./table/look";
 
 /** The drawing on the board, kept outside React: points arrive many times a second. */
 export class StrokeStore {
@@ -223,6 +224,11 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     saveName(nameRef.current);
     clearIntent();
   }, [seated, code]);
+  // the first colour a table gives this phone is its own from then on
+  const color = room?.seats.find((s) => s.id === me)?.c;
+  useEffect(() => {
+    if (seated && color !== undefined && savedLook().c === undefined) saveLook({ c: color });
+  }, [seated, color]);
 
   const act = useCallback((a: Action) => {
     if (!fresh.current && inGame(a)) {

@@ -380,48 +380,8 @@
 }
 
 /* ---------- join and notices ---------- */
-.join-screen,
 .notice-screen {
   min-height: 100%;
-}
-.join-card {
-  margin-top: clamp(16px, 8vh, 72px);
-  padding: 28px 22px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.join-head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  white-space: nowrap;
-}
-.join-label {
-  font-size: var(--text-xl);
-  color: var(--haze);
-}
-.join-label.en-display {
-  font-size: var(--text-lg);
-}
-.join-code {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.12em;
-}
-.join-meta {
-  text-align: center;
-  color: var(--haze);
-  font-size: var(--text-md);
-  min-height: 1.5em;
-  margin-top: -2px;
-}
-.join-foot {
-  text-align: center;
-  font-size: var(--text-sm);
 }
 .notice-body {
   flex: 1;
@@ -462,158 +422,6 @@
   font-size: var(--text-md);
   letter-spacing: 0;
   text-transform: none;
-}
-
-/* ---------- lobby ---------- */
-.lobby-title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  font-weight: 700;
-  color: var(--haze);
-  font-size: var(--text-sm);
-}
-.lobby-title strong {
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  letter-spacing: 0.12em;
-  color: var(--moon);
-}
-.lobby {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.lobby-seats {
-  margin: -2px -16px 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.lobby-seats::-webkit-scrollbar {
-  display: none;
-}
-.faces {
-  list-style: none;
-  margin: 0;
-  /* room above for the "you" ring and the host's crown: the scroller clips both axes */
-  padding: 9px 16px 2px;
-  display: flex;
-  gap: 12px;
-  width: max-content;
-}
-.face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  width: 54px;
-}
-.face-dot {
-  position: relative;
-  width: 50px;
-  height: 50px;
-  border-radius: var(--r-pill);
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: var(--text-lg);
-  color: var(--night);
-  background: var(--gel-violet);
-}
-.face.is-me .face-dot {
-  box-shadow:
-    0 0 0 3px var(--night),
-    0 0 0 5px var(--moon);
-}
-.face.is-away .face-dot {
-  filter: grayscale(1) brightness(0.55);
-}
-.face-crown {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-pill);
-  display: grid;
-  place-items: center;
-  background: var(--gel-amber);
-  color: var(--night);
-  box-shadow: 0 0 0 2.5px var(--night);
-}
-.face-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--haze);
-}
-.face-add .face-dot {
-  background: transparent;
-  color: var(--moon);
-  box-shadow: var(--shadow-flat);
-}
-/* a 320px phone: the invite button and four at the table on screen */
-@media (max-width: 359px) {
-  .lobby-seats .faces {
-    gap: 9px;
-  }
-  .lobby-seats .face {
-    width: 50px;
-  }
-}
-/* shorter than the home page's: the whole board fits above the dock with fewer screens of scrolling */
-.lobby .ui-tile {
-  min-height: calc(var(--tap) * 3);
-}
-.lobby-dock {
-  position: sticky;
-  bottom: calc(var(--safe-bottom) + 64px);
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 16px -16px 0;
-  padding: 14px 16px 10px;
-  background: linear-gradient(to top, var(--night) 0, var(--night) calc(100% - 14px), transparent);
-}
-.lobby-actions {
-  display: flex;
-  gap: 10px;
-}
-.lobby-actions .btn-primary {
-  flex: 1;
-}
-.lobby-need {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  color: var(--haze);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: center;
-}
-.lobby-wait {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 54px;
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  background: var(--dusk-2);
-  color: var(--moon);
-  font-weight: 700;
-  font-size: var(--text-md);
-  text-align: center;
-}
-.lobby-wait svg {
-  flex: none;
-  color: var(--gel-amber);
 }
 
 /* ---------- in-game vocabulary ---------- */
@@ -1112,14 +920,6 @@ button.bowl:disabled {
   flex: none;
   font-weight: 800;
 }
-.face-watch {
-  display: block;
-  margin-top: 1px;
-  color: var(--haze);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-
 /* ---------- mirroring: a phone that is the TV ---------- */
 .lobby-cast {
   display: flex;

@@ -2,6 +2,7 @@
 
     python draw.py king dice          these toys: on a plate (dish), alone large (hero) and small (thumb)
     python draw.py mascot             骰子团子's moods
+    python draw.py guests             the people at a table: bodies, arms, faces, hats, the table's number sign
     python draw.py table              the lazy Susan: the disc, its inlay, its bulbs, the lid
     python draw.py all
     python draw.py --draft king       small and quick, into scripts/art/out only
@@ -13,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image
 from kit import *
+from guests import guests
 from inlay import inlay
 from models import ALL, GAMES
 from table import table
@@ -26,7 +28,7 @@ MOODS = dict(
 args = sys.argv[1:]
 draft = "--draft" in args
 names = [a for a in args if not a.startswith("--")]
-if "all" in names: names = ["table", "mascot", *(n for n in ALL if n != "cloche")]
+if "all" in names: names = ["table", "mascot", "guests", *(n for n in ALL if n != "cloche")]
 px, samples = (lambda n: n // 2, 20) if draft else (lambda n: n, 40)
 
 
@@ -57,6 +59,7 @@ for name in names:
         png = f"{OUT}/table.png"; table(png, px(1296), samples * 2); webp(png, "table/base", 1296, 80)
         png = f"{OUT}/cloche.png"; toy("cloche", True, png); webp(png, "table/cloche", 448)
         if not draft: inlay(os.path.join(ART, "table"))
+    elif name == "guests": guests(OUT, webp, draft)
     elif name == "mascot":
         for mood, pose in MOODS.items():
             png = f"{OUT}/mascot-{mood}.png"
