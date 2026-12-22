@@ -55,7 +55,7 @@ export function TvApp({ code: given, game }: { code?: string; game?: GameId }) {
     return () => document.documentElement.classList.remove("tv-mode");
   }, []);
   return (
-    <RoomProvider key={`${table.code}:${table.n}`} code={table.code} name="" create={table.create} screen game={table.create ? game : undefined}>
+    <RoomProvider key={`${table.code}:${table.n}`} code={table.code} name="" create={table.create} screen game={table.create ? game : undefined} onShow={(code) => setTable((t) => ({ code, create: false, n: t.n + 1 }))}>
       <TvScreen
         create={table.create}
         onFresh={() => setTable((t) => ({ code: newCode(), create: true, n: t.n + 1 }))}

@@ -15,7 +15,8 @@ export const PACK_NAMES: Record<Pack, T> = {
 export const DEFAULT_PACKS: Pack[] = ["daily", "table", "vancouver"];
 export const isPack = (p: unknown): p is Pack => typeof p === "string" && (PACKS as readonly string[]).includes(p);
 
-const s = (zh: string, en: string, pack: Pack): T & { pack: Pack } => ({ zh, en, pack });
+/** `drinks`: about drinking, so a family table never meets it */
+const s = (zh: string, en: string, pack: Pack, drinks = false): T & { pack: Pack; drinks: boolean } => ({ zh, en, pack, drinks });
 
 /**
  * Award titles, each in its pack. Everyone votes for who deserves it; the winner takes the award (and the
@@ -27,8 +28,8 @@ const ALL = [
   s("最佳气氛组", "Life of the Party", "table"),
   s("迟到大王", "Fashionably Late Award", "daily"),
   s("最会撩", "Smoothest Talker", "spicy"),
-  s("明天最可能断片", "Most Likely to Forget Tonight", "table"),
-  s("千杯不醉奖", "Iron Liver Award", "table"),
+  s("明天最可能断片", "Most Likely to Forget Tonight", "table", true),
+  s("千杯不醉奖", "Iron Liver Award", "table", true),
   s("自拍冠军", "Selfie Champion", "daily"),
   s("未来网红", "Future Influencer", "daily"),
   s("最容易被骗", "Most Gullible", "daily"),
@@ -59,9 +60,9 @@ const ALL = [
   s("情绪价值担当", "Best Vibes", "daily"),
   s("偷吃最后一块的人", "Takes the Last Slice", "table"),
   s("现在就想回家", "Already Wants to Go Home", "table"),
-  s("最会装醉", "Best Fake Drunk", "table"),
+  s("最会装醉", "Best Fake Drunk", "table", true),
   s("最可能半夜给前任发消息", "Most Likely to Text an Ex at 2 a.m.", "spicy"),
-  s("酒后金句王", "Best Drunk Quotes", "table"),
+  s("酒后金句王", "Best Drunk Quotes", "table", true),
   s("最可能抢着买单", "Grabs the Bill First", "table"),
   s("躺平大师", "Master of Chill", "daily"),
   s("最可能上热搜", "Most Likely to Go Viral", "daily"),
@@ -92,7 +93,7 @@ const ALL = [
   s("奶茶续命", "Runs on Bubble Tea", "table"),
   s("最能吃辣", "Spice Champion", "table"),
   s("冰箱清道夫", "Fridge Raider", "table"),
-  s("最佳酒友", "Best Drinking Buddy", "table"),
+  s("最佳酒友", "Best Drinking Buddy", "table", true),
   s("今晚最佳司机", "Designated Driver of the Year", "table"),
   s("聚会最后一个走", "Last to Leave the Party", "table"),
   s("人形导航", "Human GPS", "daily"),
@@ -118,7 +119,7 @@ const ALL = [
   s("最可能和 Siri 吵架", "Argues with Siri", "daily"),
   s("猫狗见了都亲", "Every Pet's Favorite Human", "daily"),
   // table
-  s("最会调酒", "House Bartender", "table"),
+  s("最会调酒", "House Bartender", "table", true),
   s("最可能偷偷换成水", "Secretly Switches to Water", "table"),
   s("吃完就困", "Food Coma Champion", "table"),
   // vancouver
@@ -180,7 +181,7 @@ const ALL = [
   s("压岁钱一天花光", "Spends the Red Packet Money in a Day", "family"),
   s("爸妈的小棉袄", "Mom and Dad's Favorite", "family"),
   // spicy
-  s("最可能酒后表白", "Confesses Feelings After a Few Drinks", "spicy"),
+  s("最可能酒后表白", "Confesses Feelings After a Few Drinks", "spicy", true),
   s("最可能偷看前任朋友圈", "Still Checks the Ex's Posts", "spicy"),
   s("最可能暗恋在场的人", "Secretly Crushing on Someone Here", "spicy"),
   s("最可能同时聊三个人", "Talking to Three People at Once", "spicy"),
@@ -195,7 +196,7 @@ const ALL = [
   s("最可能为爱搬城市", "Moves Cities for Love", "spicy"),
   s("最会吃醋", "Gets Jealous Fastest", "spicy"),
   s("藏着最大的秘密", "Keeping the Biggest Secret", "spicy"),
-  s("喝多了就唱情歌", "Sings Love Songs When Drunk", "spicy"),
+  s("喝多了就唱情歌", "Sings Love Songs When Drunk", "spicy", true),
   // spicy, 18+
   s("最可能有一夜情", "Most Likely to Have a One-Night Stand", "spicy"),
   s("婚礼上最可能有艳遇", "Hooks Up at a Wedding", "spicy"),
@@ -213,7 +214,7 @@ const ALL = [
   s("最可能和前任复合又分手", "Gets Back with the Ex, Again", "spicy"),
   s("最可能把暧昧消息发错人", "Sends the Spicy Text to the Wrong Person", "spicy"),
   s("黄段子发错家族群", "Posts the Dirty Joke in the Family Chat", "spicy"),
-  s("最可能喝多了亲错人", "Kisses the Wrong Person When Drunk", "spicy"),
+  s("最可能喝多了亲错人", "Kisses the Wrong Person When Drunk", "spicy", true),
   s("最可能和同事有一腿", "The Office Romance", "spicy"),
   s("最可能被爸妈撞见", "Walked In On by the Parents", "spicy"),
   s("公共场合亲热冠军", "PDA Champion", "spicy"),
@@ -224,18 +225,26 @@ const ALL = [
   s("有个没人见过的纹身", "Has a Tattoo Nobody Has Seen", "spicy"),
   s("最可能开房忘带证件", "Forgets ID at the Hotel Check-In", "spicy"),
   s("最可能谈姐弟恋", "Dates Much Younger", "spicy"),
-  s("酒后给暗恋对象打电话", "Drunk-Dials Their Crush", "spicy"),
+  s("酒后给暗恋对象打电话", "Drunk-Dials Their Crush", "spicy", true),
 ];
 
 /** The titles, as the engine and the one-phone game draw them: by place in this list. */
 export const TITLES: T[] = ALL.map(({ zh, en }) => ({ zh, en }));
 /** Which pack each place in TITLES belongs to. */
 export const TITLE_PACK: Pack[] = ALL.map((t) => t.pack);
-/** The places in TITLES that the packs in play cover (none picked: every title). */
-export function deckFor(packs: readonly string[]): number[] {
+/** The packs a table can pick from: in family mode, not the 18+ one. */
+export const packsFor = (family: boolean): Pack[] => PACKS.filter((p) => !family || p !== "spicy");
+/** What a table starts with (in family mode, the family pack too). */
+export const defaultPacks = (family: boolean): Pack[] => (family ? ["family", "daily", "table"] : DEFAULT_PACKS);
+/**
+ * The places in TITLES that the packs in play cover (none picked: every title). In family mode nothing
+ * from the 18+ pack and nothing about drinking, whatever is picked.
+ */
+export function deckFor(packs: readonly string[], family = false): number[] {
   const on = packs.filter(isPack);
-  const places = TITLES.map((_, i) => i);
-  return on.length ? places.filter((i) => on.includes(TITLE_PACK[i])) : places;
+  const places = TITLES.map((_, i) => i).filter((i) => !family || (!ALL[i].drinks && TITLE_PACK[i] !== "spicy"));
+  const picked = on.length ? places.filter((i) => on.includes(TITLE_PACK[i])) : places;
+  return picked.length ? picked : places;
 }
 /** How many titles the packs in play hold. */
-export const countFor = (packs: readonly string[]) => deckFor(packs).length;
+export const countFor = (packs: readonly string[], family = false) => deckFor(packs, family).length;

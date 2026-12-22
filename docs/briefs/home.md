@@ -13,7 +13,8 @@
 - 今晚的人：`site/src/lib/crowd.ts`（几个人、号码位、每人的颜色和帽子，首页第一次下载就带着）、`lib/roster.ts`（名单弹层里改名、换座、加人、先走了）、`lib/regulars.ts`（来过的人，只存在这台手机上）、`lib/people.ts`（`personColor(第几个)`）；画面是 `home/Crew.tsx`（人数栏）、`components/PlayersSheet.tsx`（谁来了）、`components/WhoRing.tsx` 和 `ring.ts`（小圆桌）；团子是联机桌的 `online/table/Guest.tsx`
 - 哪桌人适合玩什么：`site/src/games/menu.ts`（首页转桌的顺序和「下一道」都从这里来）；玩过的几个在 `games/played.ts`；「下一道」是 `games/NextUp.tsx`
 - 网址：`site/src/router.ts`；页面分发：`site/src/App.tsx`（外壳、首页、联机桌、大屏）和 `site/src/screens.tsx`（别的每一个画面，加游戏加页面都在这里；它自己也是按需下载的，首页不用背着 340 个文件的名单）
-- 共用文案：`site/src/i18n.ts`
+- 网站更新和没信号：`site/scripts/keep.ts`（构建最后一步：把前几版的文件一起带上，清单在 changle.ca/kept.json）、`site/src/lib/freshness.ts`（缺了文件怎么办）、`site/src/components/ScreenGuard.tsx`（出问题时显示什么；弹层用里面的 `LateSheet`）
+- 共用文案：`site/src/i18n.ts`；标签页的标题：首页、游戏、桌子在 `router.ts`，别的页面在 `titles.ts`
 - 搜索和分享卡片：`site/scripts/postbuild.ts`
 - CI：`.github/workflows/`
 - 回归测试脚本：`site/scripts/`
@@ -27,7 +28,8 @@
 ## 测试
 
 - `site/tests/routes.test.ts`（每个页面的网址和旧链接）、`collections.test.ts`（场合页和「下一道」挑什么）、`store.test.ts`（惩罚）、`crowd.test.ts`（人数、名字、换座、颜色帽子、小圆桌的位置）
-- `site/tests/visual/phones.spec.ts`（首页在 6 种真手机的可视高度上不遮挡、每个地方记住位置、谁来了、弹层跟手）、`night.spec.ts`（一局接一局）。CI 每次都跑
+- `site/tests/visual/phones.spec.ts`（首页在 6 种真手机的可视高度上不遮挡、每个地方记住位置、谁来了、弹层跟手）、`night.spec.ts`（一局接一局）、`signal.spec.ts`（网站刚更新、文件晚到、没信号）。CI 每次都跑；`keep.test.ts` 管带哪几版的文件
+- CI 的 `check`：慢的十个测试和 tsc 由 `scripts/together.mjs` 同时跑（2026-12-22，约快 1 分钟）。新加的测试超过 5 秒就放进那一步
 - 回归一套：`site/scripts/routes_check.py`、`local_check.py`、`net_test.py`、`party_test.py`、`tv_test.py`（要先在本地跑起房间服务器和网站，见 `HANDOFF.md`）
 
 ## 定过的事
@@ -45,6 +47,8 @@
 - 没人写名字时号码位显示数字，跟着语言走（只在首页换，玩到一半不换），人数随时能加减。号码就是座位：走了一个人、换了座位，后面的号码跟着重排；玩到一半不重排（游戏按名字记人）。
 - 今晚每个人有自己的颜色和帽子，存在名单里（`Person.c`、`Person.h`），换座位、有人先走了都不变；游戏问颜色用 `personColor(第几个)` 或直接看 `c`，问帽子看 `h`。名单的顺序就是大家坐的顺序，从面前那位起顺时针（2026-12-22）。
 - 合并进 `main` 就自动上线，每个 Cloudflare 构建会作为检查挂在合并提交上。
+- 网站更新不打断正在玩的人（2026-12-22）：每次构建都有近 400 个文件换名字，旧的一上线就没了，开着的页面点什么都要重新载入，一天更新 40 次等于人人每小时一次。现在新版带着前 12 版的旧文件（最多 3 天，Pages 上限 2 万个文件，全带上约 6500 个）；再旧的页面，或者新版还没传到附近的机房，就等文件到齐再自己打开；玩到一半，缺的只是海报、声音这类就不重新载入。
+- 没信号：缺文件的地方睡着一个今晚的团子，写「没连上，有信号以后，这里会自己打开」，别的地方照常用。弹层缺文件就在弹层里说，不把整页换掉（2026-12-22）。
 - 第一次打开网站跟手机的第一语言走：第一语言是中文就开中文，否则开英文；之后记住读者自己选的（Steve 11-02 定的，`site/src/store.tsx`）。
 - 「即将上线」（`SOON`）2026-12-21 拿掉了，一直是空的。还没好的游戏在 `registry.ts` 里写 `hidden: true`。
 - 跑在自己的 Worker 上、没有桌上玩法的游戏（一起跳）在 `GAMES` 里带 `stage`（大屏网址和手机网址）：卡片上「电视或电脑当舞台」整页跳过去，手机上说去哪个网址，另有「用手机加入」；`/g/<slug>/play` 也跳过去。它只在主站的 `GameId` 里，不进 `protocol.ts` 的 `GameId`、`ONLINE_GAMES`、`ONLINE_MIN` 和规则引擎的 `GAMES`：房间服务器不认识它，联机桌的转盘和「现在玩这个」都不会落在它上面（2026-11-05，一起跳上线时定的）。

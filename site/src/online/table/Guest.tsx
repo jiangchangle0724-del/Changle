@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
 import { art } from "../../lib/art";
 import { SEAT_COLORS, TUCKED, type Hat } from "../../shared/looks";
 import "./guest.css";
@@ -43,9 +43,12 @@ function useHere(name: string) {
   return isHere(name) ? name : shown;
 }
 
-const Layer = ({ name, className, later, onLoad }: { name: string; className?: string; later?: boolean; onLoad?: () => void }) => (
-  <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} fetchPriority={onLoad && !later ? "high" : undefined} draggable={false} onLoad={onLoad} onError={onLoad} data-main={onLoad && ""} />
-);
+/** (a picture that didn't come leaves its place empty: no frame with a torn corner) */
+const emptyIfLost = (e: SyntheticEvent<HTMLImageElement>) => (e.currentTarget.style.visibility = e.type === "error" ? "hidden" : "");
+const Layer = ({ name, className, later, onLoad }: { name: string; className?: string; later?: boolean; onLoad?: () => void }) => {
+  const came = (e: SyntheticEvent<HTMLImageElement>) => (emptyIfLost(e), onLoad?.());
+  return <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} fetchPriority={onLoad && !later ? "high" : undefined} draggable={false} onLoad={came} onError={came} data-main={onLoad && ""} />;
+};
 
 /**
  * Someone at the table: 骰子团子 in their colour (docs/ART.md, guest). The body, the face, the hat and the
@@ -84,6 +87,9 @@ export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", classNa
     </span>
   );
 });
+
+/** The sleeping face, ahead of time: whoever waits for a signal (components/ScreenGuard) can't fetch it then. */
+export const fetchSleeper = () => hold(`face-${FACE.sleep}`);
 
 /** Every face, ahead of time: a mood must never wait for its picture. */
 export function fetchFaces() {

@@ -1534,6 +1534,10 @@
   font: 800 18px / 1.3 var(--font-text);
 }
 
+/* (nobody clicked for full screen: the asking makes way while the year turns) */
+body:has(.tvx-mid) .tv-gate {
+  visibility: hidden;
+}
 /* the last ten seconds, and the year: behind the front row, over all the rest */
 .tvx-mid {
   position: absolute;

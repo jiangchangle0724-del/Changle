@@ -352,6 +352,11 @@ export class RoomEngine {
     this.out.changed = true;
   }
 
+  /** Whether this table's big screen can show another table instead: there is one (else "screen"), and nobody is at the table it shows (else "taken"; who was there last week doesn't count). */
+  get handOver(): "ok" | "taken" | "screen" {
+    return !(this.d.screens ?? 0) ? "screen" : this.onlineCount() ? "taken" : "ok";
+  }
+
   /** Whether a seat is signed in with one of the site owner's accounts (the rooms server checks). */
   setOwner(pid: string, owner: boolean) {
     const seat = this.d.seats.find((s) => s.id === pid);
@@ -807,6 +812,7 @@ export class RoomEngine {
       host: hostSeat?.name ?? "",
       game: d.game?.id ?? null,
       full: d.seats.length >= MAX_SEATS,
+      screens: d.screens ?? 0,
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),
     };
   }

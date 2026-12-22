@@ -6,7 +6,7 @@ import litWide from "./art/lit-wide.webp";
 import tall from "./art/tall.webp";
 import wide from "./art/wide.webp";
 import type { Mood } from "./faceArt";
-import { hatSheet, paintGuest, paintHat, TALL } from "./guestArt";
+import { hatSheet, paintGuest, paintHat, tallOf } from "./guestArt";
 import { paintSlip, PX, PY, SLIP_FACE, type SlipSide } from "./slipArt";
 import type { Cue, Guest, Show } from "./stage/stage";
 import type { Mark } from "./stage/deal";
@@ -589,7 +589,7 @@ function Person({ g, size, x, y, z, mood, crowned = false, bare = crowned, name 
     if (!c) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(px * 1.5 * dpr);
-    c.height = Math.round(px * TALL * dpr);
+    c.height = Math.round(px * tallOf(g) * dpr);
     const pen = c.getContext("2d")!;
     paintGuest(pen, px * dpr, g, mood);
     if (bare) return;
@@ -601,7 +601,7 @@ function Person({ g, size, x, y, z, mood, crowned = false, bare = crowned, name 
   }, [px, g, mood, bare]);
   return (
     <div className="kf-person" style={{ transform: `translate(${x}px, ${y}px)`, zIndex: z }}>
-      <canvas ref={ref} style={{ width: px * 1.5, height: px * TALL }} />
+      <canvas ref={ref} style={{ width: px * 1.5, height: px * tallOf(g) }} />
       {crowned && <img src={crownPic} alt="" className="kf-worn" style={{ width: px * 0.86, bottom: px * 0.97 }} />}
       {name && <span className="kg-tag" data-on="1" style={{ "--who": g.color, maxWidth: typeof name === "number" ? name : undefined } as CSSProperties}>{g.name}</span>}
     </div>
