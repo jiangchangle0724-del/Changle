@@ -9,7 +9,7 @@ import { expensesOf, paidBy, settlement, type Expense, type Ledger } from "./cor
 import { byKind, type KindSpent } from "./kinds";
 import { dayName, localDay, money, percent } from "./format";
 import type { Category } from "./categories";
-import { CATEGORY_WORD } from "./lines";
+import { calledOf, CATEGORY_WORD } from "./lines";
 import { facesOf, grainOf, SITE, type PictureFace } from "./picture";
 import { say } from "./words";
 import { worldOf } from "./worldname";
@@ -165,7 +165,7 @@ export function reviewPicture(l: Ledger, r: Review, lang: Lang, year: number): R
     kinds,
     ...(r.days > 1 && { day: { label: say(lang, "reviewDaysHead"), what: day(r.topDay.day, true), sum: sum(r.topDay.amount) } }),
     bars: r.bars.map((b) => ({ part: b.amount, top: top(b) })),
-    dearest: { label: say(lang, "reviewDearestHead"), what: r.dearest.note || r.dearest.merchant || say(lang, "noNote"), sum: sum(r.dearest.amount) },
+    dearest: { label: say(lang, "reviewDearestHead"), what: calledOf(r.dearest, lang) ?? say(lang, "reviewMystery"), sum: sum(r.dearest.amount) },
     ...(face && { payer: { label: say(lang, "reviewPayersHead"), what: face.name, sum: percent(r.payers[0].amount, allPaid, lang), face } }),
     end: r.transfers === 0 ? say(lang, "momentNobody") : left === 0 ? (r.transfers === 1 ? say(lang, "momentOne") : say(lang, "momentTransfers", { n: r.transfers })) : left === 1 ? say(lang, "reviewEndLeftOne") : say(lang, "reviewEndLeft", { n: left }),
     square: left === 0,

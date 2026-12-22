@@ -802,6 +802,7 @@ export const W = {
   reviewTopDay: { zh: "{day}花了 {amount}", en: "{amount} on {day}" },
   reviewMonths: { zh: "每个月花了多少", en: "Each month" },
   reviewDearestHead: { zh: "最贵的一笔", en: "The dearest thing" },
+  reviewMystery: { zh: "一笔神秘开销", en: "A mystery expense" },
   reviewDearestOn: { zh: "{paid}，在{day}", en: "{paid}, {day}" },
   reviewPayersHead: { zh: "谁付得最多", en: "Who paid most" },
   reviewPayerTop: { zh: "{who}付了 {share}", en: "{who} paid {share}" },

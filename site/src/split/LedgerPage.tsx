@@ -37,7 +37,7 @@ import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { keptKey, pickUp, startedFrom, type Kept } from "./draft";
 import { WhoStep } from "./Join";
 import { categoryOf } from "./kinds";
-import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, sharedHow, syncLine } from "./lines";
+import { byDay, calledOf, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, sharedHow, syncLine } from "./lines";
 import { nextPayer } from "./next";
 import { Bar, Face, KindMark, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -926,9 +926,9 @@ export function ExpenseList({
       {/* its kind of spending: picked, read off its receipt, or what its words say (kinds.ts) */}
       <KindMark kind={kind} />
       <span className="split-row-text">
-        {/* (what it was for; with no note, where: the business its receipt named) */}
+        {/* (what it was for; with no note, where: the business its receipt named; or its kind) */}
         <span className="split-row-title">
-          <strong className={e.note || e.merchant ? undefined : "is-quiet"}>{e.note || e.merchant || say(lang, "noNote")}</strong>
+          <strong className={calledOf(e, lang) ? undefined : "is-quiet"}>{calledOf(e, lang) ?? say(lang, "noNote")}</strong>
           {/* with receipt photos: a clip, which opening the expense shows */}
           {!!e.files?.length && (
             <>
@@ -977,7 +977,7 @@ export function ExpenseList({
                     {value(e)}
                   </div>
                 ) : onOpen && onAgain && onDelete ? (
-                  <SwipeRow what={e.note || e.merchant || say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
+                  <SwipeRow what={calledOf(e, lang) ?? say(lang, "noNote")} lang={lang} hint={e === firstExpense} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
                     <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
                       {row(e)}
                     </button>

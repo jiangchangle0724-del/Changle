@@ -23,7 +23,7 @@ import { dayName, money, percent } from "./format";
 import { CATEGORY_GEL } from "./categories";
 import { categoryOf } from "./kinds";
 import { throwLights } from "./lights";
-import { CATEGORY_WORD, nameFor, paidBy, spentOn } from "./lines";
+import { calledOf, CATEGORY_WORD, nameFor, paidBy, spentOn } from "./lines";
 import { Bar, Face, FacePile, KindMark, Rolling } from "./parts";
 import { tonesOf } from "./people";
 import { PosterSheet } from "./PosterSheet";
@@ -362,7 +362,7 @@ function Story({ ledger, r, me, lang, year, onSettle, onSend }: { ledger: Ledger
                 <span className="split-review-mark">
                   <KindMark kind={categoryOf(r.dearest)} />
                 </span>
-                <p className="split-review-lead">{r.dearest.note || r.dearest.merchant || say(lang, "noNote")}</p>
+                <p className="split-review-lead">{calledOf(r.dearest, lang) ?? say(lang, "reviewMystery")}</p>
                 <p className={`split-figure ${sizeClass(sum(r.dearest.amount))}`}>{sum(r.dearest.amount)}</p>
                 <p className="split-review-sub">{say(lang, "reviewDearestOn", { paid: paidBy(r.dearest, ledger, me, lang), day: day(spentOn(r.dearest)) })}</p>
               </>
