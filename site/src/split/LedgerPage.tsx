@@ -28,6 +28,7 @@ import { useToast } from "../ui/Toast";
 import { AddExpense } from "./AddExpense";
 import { ClaimSheet } from "./Claim";
 import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger } from "./core";
+import { remember } from "./fly";
 import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
 import { balanceLabel, rowPart } from "./glance";
@@ -106,6 +107,8 @@ export function LedgerPage({ id }: { id: string }) {
   // which side the view on show came in from (the tab's side), for its way in; none at first
   const was = useRef(view);
   const cameFrom = useRef<"start" | "end" | null>(null);
+  // (with faces on their way from one view to the other, the view coming in stays where it is and only they travel)
+  const flew = useRef(false);
   if (was.current !== view) {
     cameFrom.current = view === "settle" ? "end" : "start";
     was.current = view;
@@ -358,13 +361,15 @@ export function LedgerPage({ id }: { id: string }) {
         lang={lang}
         view={view}
         onChange={(v) => {
+          // (the faces on this view go to where they are on the other: fly.ts)
+          flew.current = remember(page.current);
           setLanded(null);
           setView(v);
         }}
       />
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} onSignIn={sync.trouble === "signin" ? () => openSignIn() : undefined} />
       {view === "list" ? (
-        <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
+        <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
           {!locked && hasExpenses && (
             <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(null); setView("settle"); }} />
@@ -394,7 +399,7 @@ export function LedgerPage({ id }: { id: string }) {
           />
         </section>
       ) : (
-        <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
+        <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
           <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
         </section>
       )}
