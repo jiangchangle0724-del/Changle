@@ -26,6 +26,15 @@
   white-space: nowrap;
   border: 0;
 }
+/* a 3D picture (ui/Art.tsx): square, transparent round the toy, as wide as whatever holds it */
+.ui-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  pointer-events: none;
+}
 .ui-category-drink {
   --gel: var(--type-drink);
 }

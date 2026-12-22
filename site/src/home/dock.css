@@ -1,0 +1,139 @@
+/* The bar at the bottom of the site's four places (Dock.tsx): glass, by the thumb; at the top on a computer. */
+.dock {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: max(var(--space-2), calc(var(--safe-bottom) - var(--space-2)));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  width: min(calc(100vw - 2 * var(--space-3)), 480px);
+  height: 62px;
+  padding: 0 var(--space-1);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 78%, transparent);
+  backdrop-filter: var(--blur-glass);
+  -webkit-backdrop-filter: var(--blur-glass);
+  box-shadow: var(--shadow-float), var(--shadow-flat);
+  transform: translateX(-50%);
+}
+.dock-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  height: 62px;
+  padding: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.dock-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 30px;
+  border-radius: var(--r-pill);
+}
+.dock-icon > svg {
+  width: 23px;
+  height: 23px;
+}
+.dock-item[aria-current] {
+  color: var(--color-text);
+}
+.dock-item[aria-current] .dock-icon {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+/* the way to a friend's table stands above the bar */
+.dock-join {
+  color: var(--color-text);
+}
+.dock-join .dock-icon {
+  width: 56px;
+  height: 56px;
+  margin: -34px 0 3px;
+  background: linear-gradient(160deg, var(--gel-honey), var(--gel-tangerine) 46%, var(--gel-pink));
+  color: var(--color-on-accent);
+  outline: 4px solid var(--color-bg);
+  box-shadow: var(--shadow-float);
+}
+.dock-join .dock-icon > svg {
+  width: 28px;
+  height: 28px;
+}
+.dock-badge {
+  position: absolute;
+  top: -5px;
+  right: 2px;
+}
+/* a page with the bar on it keeps its last lines clear of it */
+.app:has(+ .dock) {
+  padding-bottom: calc(var(--safe-bottom) + 62px + var(--space-12));
+}
+
+@media (min-width: 900px) {
+  .dock {
+    top: calc(var(--safe-top) + var(--space-2));
+    bottom: auto;
+    width: 460px;
+    height: 56px;
+    align-items: center;
+  }
+  .dock-item {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-1);
+    height: 48px;
+    border-radius: var(--r-pill);
+    font-size: var(--text-sm);
+  }
+  .dock-icon,
+  .dock-join .dock-icon {
+    width: auto;
+    height: auto;
+    margin: 0;
+    background: none;
+    outline: none;
+    box-shadow: none;
+    color: inherit;
+  }
+  .dock-icon > svg,
+  .dock-join .dock-icon > svg {
+    width: 19px;
+    height: 19px;
+  }
+  .dock-item[aria-current] {
+    background: var(--color-text);
+    color: var(--color-on-accent);
+  }
+  .dock-item[aria-current] .dock-icon {
+    background: none;
+    color: inherit;
+  }
+  .dock-join {
+    background: linear-gradient(100deg, var(--gel-honey), var(--gel-tangerine) 46%, var(--gel-pink));
+    color: var(--color-on-accent);
+  }
+  .app:has(+ .dock) {
+    padding-bottom: var(--space-12);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock-icon {
+    transition:
+      transform var(--dur-enter) var(--ease-pop),
+      background-color var(--dur-enter) var(--ease-out),
+      color var(--dur-enter) var(--ease-out);
+  }
+  .dock-item:active .dock-icon {
+    transform: scale(0.88);
+  }
+}

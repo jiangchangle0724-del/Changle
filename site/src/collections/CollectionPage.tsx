@@ -39,7 +39,7 @@ export default function CollectionPage({ id }: { id: CollectionId }) {
             key={game.id}
             name={game.name}
             lang={lang}
-            icon={game.icon}
+            art={game.id}
             category={game.category}
             players={{ min: game.minPlayers, max: game.maxPlayers }}
             minutes={game.minutes}

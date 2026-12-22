@@ -75,7 +75,9 @@ export function useToolTaps() {
 export function launchTile(id: keyof typeof colors, name: T, icon: LucideIcon, handOff?: () => void) {
   return {
     name,
-    icon,
+    // its picture has the tool's own name (lib/art.ts); the line icon is for the panel, which must need no download
+    art: id,
+    size: "wide" as const,
     onOpen(event?: MouseEvent<HTMLAnchorElement>) {
       if (!event || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const card = event.currentTarget;

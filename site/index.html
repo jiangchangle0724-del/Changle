@@ -15,7 +15,39 @@
     <title>开席 Lazy Susan</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!--
+        The first picture, before any script has run: the bar, the table with its dishes still covered (home/Table.tsx
+        draws the same ones and takes the lids off), the bar at the bottom. React replaces it. Only the home page has
+        it: this file also answers every address without a page of its own (/t/ABCD, /me), so there it goes at once.
+      -->
+      <div id="shell" aria-hidden="true">
+        <div class="room-light"></div>
+        <div class="app"><div class="screen">
+          <div class="screen home">
+            <div class="home-head"><div class="wordmark"><span>changle</span><span class="wordmark-dot">.</span></div></div>
+            <div class="home-panel"><div class="party"><div class="hero">
+              <div class="lazy-susan">
+                <img class="susan-base" src="/art/v1/table/base.webp" alt="" decoding="sync" fetchpriority="high" />
+                <div class="susan-top"><img src="/art/v1/table/inlay.svg" alt="" decoding="sync" /><img class="susan-bulbs" src="/art/v1/table/bulbs.svg" alt="" decoding="sync" /></div>
+                <span class="susan-dish" style="--x: -51.5; --y: -61.3; --k: 0.5599; z-index: 14; filter: brightness(0.60)"><img class="susan-lid" src="/art/v1/table/cloche.webp" alt="" decoding="sync" /></span>
+                <span class="susan-dish" style="--x: 51.5; --y: -61.3; --k: 0.5599; z-index: 14; filter: brightness(0.60)"><img class="susan-lid" src="/art/v1/table/cloche.webp" alt="" decoding="sync" /></span>
+                <span class="susan-dish" style="--x: -137.3; --y: -18.0; --k: 0.6642; z-index: 41; filter: brightness(0.77)"><img class="susan-lid" src="/art/v1/table/cloche.webp" alt="" decoding="sync" /></span>
+                <span class="susan-dish" style="--x: 137.3; --y: -18.0; --k: 0.6642; z-index: 41; filter: brightness(0.77)"><img class="susan-lid" src="/art/v1/table/cloche.webp" alt="" decoding="sync" /></span>
+                <span class="susan-dish" style="--x: -143.4; --y: 65.6; --k: 0.8653; z-index: 75; filter: brightness(0.93)"><img class="susan-lid" src="/art/v1/table/cloche.webp" alt="" decoding="sync" /></span>
+                <span class="susan-dish" style="--x: 143.4; --y: 65.6; --k: 0.8653; z-index: 75; filter: brightness(0.93)"><img class="susan-lid" src="/art/v1/table/cloche.webp" alt="" decoding="sync" /></span>
+                <span class="susan-dish" style="--x: 0.0; --y: 121.6; --k: 1.0000; z-index: 90; filter: brightness(1.00)"><img class="susan-lid" src="/art/v1/table/cloche.webp" alt="" decoding="sync" /></span>
+                <img class="susan-mascot" src="/art/v1/mascot/idle.webp" alt="" decoding="sync" />
+              </div>
+            </div></div></div>
+          </div>
+        </div></div>
+        <div class="dock"></div>
+      </div>
+      <script>
+        if (location.pathname !== "/" || location.hash.startsWith("#/")) document.getElementById("shell").remove();
+      </script>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

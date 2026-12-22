@@ -1,117 +1,167 @@
+/* A game or a tool: its 3D picture on a small stage lit in its kind's color, the names under it (grid) or beside it (wide). */
 .ui-tile {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  width: 100%;
-  min-width: 0;
-  min-height: calc(var(--tap) * 4);
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-3);
-  padding: var(--pad-card);
+  min-width: 0;
+  width: 100%;
+  padding: 0;
   border: 0;
-  border-radius: var(--r-tile);
+  background: none;
+  color: var(--color-text);
   text-align: start;
-  background: var(--gel);
-  color: var(--color-on-accent);
+  text-decoration: none;
   cursor: pointer;
-  transition: transform var(--dur-enter) var(--ease-out);
 }
 .ui-tile:disabled {
   cursor: default;
 }
-/* a card that opens another page at its own address (随便 at /eat) is a link: no underline */
-a.ui-tile {
-  text-decoration: none;
+.ui-tile-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-tile);
+  background:
+    radial-gradient(60% 44% at 50% 74%, color-mix(in oklab, var(--gel) 72%, var(--color-text)) 0%, transparent 100%) 50% 100% / 100% 60% no-repeat,
+    linear-gradient(180deg, color-mix(in oklab, var(--gel) 58%, var(--color-bg)) 0%, color-mix(in oklab, var(--gel) 24%, var(--color-sheet)) 100%);
+  box-shadow: var(--shadow-flat);
 }
-.ui-tile-watermark {
+.ui-tile-tag {
   position: absolute;
-  z-index: -1;
-  width: calc(var(--icon-lg) * 2);
-  height: calc(var(--icon-lg) * 2);
-  right: calc(-1 * var(--space-4));
-  bottom: var(--space-4);
-  opacity: 0.15;
+  z-index: 1;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 800 var(--text-xs) / var(--space-6) var(--font-text);
 }
-.ui-tile-top {
-  display: flex;
-  gap: var(--space-2);
-  align-items: start;
-  min-height: var(--space-6);
-  font-size: var(--text-xs);
-  font-weight: 800;
+.ui-tile-drink {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 5px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 55%, transparent);
+  color: var(--color-text);
+}
+.ui-tile-words {
+  min-width: 0;
 }
 .ui-tile-title {
   display: grid;
-  gap: var(--space-2);
-  margin-top: auto;
-  font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
+  font: 800 var(--text-md) / 1.25 var(--font-text);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .ui-tile-title small {
   color: var(--color-text-2);
-  background: var(--color-bg);
-  border-radius: var(--r-small);
-  padding: var(--space-1) var(--space-2);
-  width: fit-content;
-  max-width: 100%;
   font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: var(--leading);
-}
-/* a card with no players or minutes to show (a tool) has no meta row */
-.ui-tile-meta:empty {
-  display: none;
-}
-/* one line under the names, for a card with no players or minutes to show (a tool) */
-.ui-tile-line {
-  font: 600 var(--text-sm) / var(--leading) var(--font-text);
-  text-wrap: pretty;
-}
-.ui-tile-meta,
-.ui-tile-meta > span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-  font: 700 var(--text-xs) / var(--leading) var(--font-text);
+  font-weight: 600;
 }
 .ui-tile-meta {
-  gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  color: var(--color-text-2);
+  font: 600 var(--text-xs) / var(--leading) var(--font-text);
   font-variant-numeric: tabular-nums;
 }
 .ui-tile-meta svg {
-  width: var(--text-sm);
-  height: var(--text-sm);
+  width: var(--text-xs);
+  height: var(--text-xs);
 }
-/* not playable yet: drawn in its kind's color on the night instead of filled with it (dimming the
-   whole card took its words under 4.5:1); its card still opens (when it's coming, the wishlist) */
-.ui-tile-soon {
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: inset 0 0 0 2px var(--gel);
+.ui-tile-meta .ui-visually-hidden {
+  position: fixed;
 }
-.ui-tile-soon .ui-tile-top,
-.ui-tile-soon .ui-tile-watermark {
-  color: var(--gel);
+.ui-tile-line {
+  color: var(--color-text-2);
+  font: 500 var(--text-sm) / var(--leading) var(--font-text);
+  text-wrap: pretty;
 }
-.ui-tile-lit {
-  outline: 2px solid var(--color-text);
-  outline-offset: 3px;
-  transform: translateY(calc(-1 * var(--space-1) / 2));
+
+/* ---------- grid: the picture above, the names under it ---------- */
+.ui-tile-grid {
+  flex-direction: column;
+  gap: var(--space-2);
 }
-.ui-tile-hero {
-  min-height: calc(var(--tap) * 8);
+.ui-tile-grid .ui-tile-stage {
+  aspect-ratio: 1;
 }
-.ui-tile-hero .ui-tile-title {
-  font-size: var(--text-2xl);
+/* it stands on the stage and its top may reach over the edge */
+.ui-tile-grid .ui-art {
+  width: 104%;
+  margin: -6% -2% 0;
 }
-.ui-tile-hero .ui-tile-title small {
+
+/* ---------- wide: words on the left, the picture on the right ---------- */
+.ui-tile-wide {
+  position: relative;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(2 * var(--space-12) + var(--space-3));
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--r-tile);
+  background: linear-gradient(105deg, var(--color-surface) 40%, color-mix(in oklab, var(--gel) 34%, var(--color-surface)) 100%);
+  box-shadow: var(--shadow-flat);
+}
+.ui-tile-wide .ui-tile-stage {
+  position: static;
+  flex: none;
+  width: calc(2 * var(--space-12));
+  margin-block: calc(-1 * var(--space-3));
+  background: none;
+  box-shadow: none;
+}
+.ui-tile-wide .ui-tile-words {
+  flex: 1;
+  display: grid;
+  gap: var(--space-1);
+}
+.ui-tile-wide .ui-tile-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
   font-size: var(--text-lg);
 }
-@media (prefers-reduced-motion: reduce) {
-  .ui-tile-lit {
-    transform: none;
+.ui-tile-wide .ui-tile-tag {
+  top: var(--space-2);
+  right: var(--space-2);
+  left: auto;
+}
+
+/* ---------- the light during a random pick, and the game that's up on a table ---------- */
+.ui-tile-lit .ui-tile-stage {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-tile,
+  .ui-tile .ui-art {
+    transition: transform var(--dur-enter) var(--ease-out);
+  }
+  .ui-tile .ui-art {
+    transition-duration: var(--dur-emphasis);
+    transition-timing-function: var(--ease-pop);
+  }
+  .ui-tile:not(:disabled):active {
+    transform: scale(0.96);
+    transition-duration: var(--dur-exit);
+  }
+  .ui-tile:not(:disabled):active .ui-art,
+  .ui-tile-lit .ui-art {
+    transform: translateY(-4%) scale(1.08);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ui-tile:not(:disabled):hover .ui-art {
+    transform: translateY(-4%) scale(1.06);
   }
 }

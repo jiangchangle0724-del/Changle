@@ -2,6 +2,7 @@ import { API } from "../../config";
 import { useStore } from "../../store";
 import type { PublicUser } from "../AccountContext";
 import { Avatar, AV_COLORS } from "../Avatar";
+import "../../styles/avatar.css";
 
 /**
  * The face at the top of a profile: someone with an AI-drawn anime figure stands there whole, on a

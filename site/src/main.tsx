@@ -6,7 +6,6 @@ import "./styles/components.css";
 import "./styles/online.css";
 import "./styles/home.css";
 import "./styles/account.css";
-import "./styles/avatar.css";
 import "./styles/figures.css";
 import "./styles/landscape.css";
 import { StrictMode } from "react";

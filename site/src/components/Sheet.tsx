@@ -22,6 +22,7 @@ export function Sheet({
   label,
   children,
   gel,
+  art,
   history = true,
 }: {
   open: boolean;
@@ -32,7 +33,8 @@ export function Sheet({
   children: ReactNode;
   /** the game color this sheet belongs to (primary buttons glow in it) */
   gel?: string;
-  tone?: string;
+  /** a picture standing on the sheet's top edge (a game's card): it rises and falls with the sheet */
+  art?: ReactNode;
   /** false when the page's own address already stands for the sheet (a game's card at /g/<slug>) */
   history?: boolean;
 }) {
@@ -50,6 +52,8 @@ export function Sheet({
   const closing = useRef(false);
   const kept = useRef<ReactNode>(children);
   if (open) kept.current = children;
+  const keptArt = useRef<ReactNode>(art);
+  if (open) keptArt.current = art;
 
   // on an iPhone the backdrop covers the screen by its own numbers, not position: fixed, and a finger
   // on it doesn't scroll the page away underneath (ui/screenAnchor)
@@ -177,6 +181,7 @@ export function Sheet({
         onKeyDown={keepFocus}
         style={gel ? ({ ["--gel" as string]: gel } as React.CSSProperties) : undefined}
       >
+        {open ? art : keptArt.current}
         <div className="sheet-grip" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           <div className="sheet-handle" aria-hidden="true" />
           <div className="sheet-head">

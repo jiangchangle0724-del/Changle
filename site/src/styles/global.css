@@ -267,6 +267,16 @@ p {
   align-items: center;
 }
 
+/* --glow is worked out where it is declared, so on :root (tokens.css) it was the root's own --gel, a
+   plain white: whatever carries a game's color says it again */
+.app,
+.hero,
+.sheet,
+.game-card,
+.tv {
+  --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
+}
+
 /* ---------- buttons ---------- */
 .btn {
   position: relative;
@@ -678,6 +688,7 @@ p {
   justify-content: center;
 }
 .sheet {
+  position: relative;
   width: 100%;
   max-width: 560px;
   /* no taller than its backdrop, which on an iPhone is the screen above the keyboard (ui/screenAnchor) */

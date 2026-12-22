@@ -104,7 +104,7 @@ async function phone(lang: "zh" | "en") {
     await expect(button).toContainText(lang === "zh" ? "玩" : "Play");
     await button.click();
     await expect(page).toHaveURL("/g/" + slug);
-    await expect(page.locator(".game-card-title")).toBeVisible();
+    await expect(page.locator(".game-card-names")).toBeVisible();
     // Post-it starts in solo mode, so the card offers that directly without filling empty seats.
     const start = slug === "post-it" ? (lang === "zh" ? "一部手机玩" : "Play on this phone") : (lang === "zh" ? "马上开始" : "Start now");
     await expect(page.locator(".game-card-modes .mode-primary strong")).toHaveText(start);

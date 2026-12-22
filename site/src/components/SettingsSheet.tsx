@@ -1,7 +1,7 @@
-import { Music, Volume2, VolumeX } from "lucide-react";
 import { sfx, unlockAudio } from "../lib/sfx";
 import { useStore } from "../store";
 import { setSoundEnabled } from "../lib/sound";
+import { Switch } from "../ui/Switch";
 import { Sheet } from "./Sheet";
 import { LangTab } from "./TopBar";
 
@@ -25,41 +25,33 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         <LangTab />
       </div>
       <div className="settings-row">
-        <span>{ui("family")}</span>
-        <button type="button" className="btn btn-ghost btn-sm" aria-label={ui("family")} aria-pressed={family} onClick={() => setFamily(!family)}>
-          {ui(family ? "soundOn" : "soundOff")}
-        </button>
+        <Switch block on={family} onChange={setFamily}>
+          {ui("family")}
+        </Switch>
       </div>
       <div className="settings-row">
-        <span>{ui("sound")}</span>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-pressed={sound}
-          onClick={() => {
-            setSound(!sound);
-            setSoundEnabled(!sound);
-            if (!sound) {
+        <Switch
+          block
+          on={sound}
+          onChange={(on) => {
+            setSound(on);
+            setSoundEnabled(on);
+            if (on) {
               unlockAudio();
               window.setTimeout(() => sfx.clink(), 60);
             }
           }}
         >
-          {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          {sound ? ui("soundOn") : ui("soundOff")}
-        </button>
+          {ui("sound")}
+        </Switch>
       </div>
       <div className="settings-row">
-        <span className="stack" style={{ gap: 2 }}>
+        <Switch block on={music && sound} disabled={!sound} onChange={setMusic}>
           {ui("music")}
-          <span className="hint" style={{ fontSize: "var(--text-sm)" }}>
+          <span className="hint" style={{ display: "block", fontWeight: 500 }}>
             {ui("musicHint")}
           </span>
-        </span>
-        <button type="button" className="btn btn-ghost btn-sm" aria-pressed={music} disabled={!sound} onClick={() => setMusic(!music)}>
-          <Music size={16} />
-          {music && sound ? ui("soundOn") : ui("soundOff")}
-        </button>
+        </Switch>
       </div>
       {sound && (
         <div className="stack" style={{ gap: 8, marginTop: 12 }}>

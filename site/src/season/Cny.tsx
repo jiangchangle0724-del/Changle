@@ -5,6 +5,7 @@ import type { Lang } from "../i18n";
 import { setLight } from "../lib/motion";
 import { back, go } from "../router";
 import { useStore } from "../store";
+import { Art } from "../ui/Art";
 import { Button } from "../ui/Button";
 import { GameHeader } from "../ui/GameHeader";
 import CnyTv, { Cloud, Countdown, dinner, Lantern, lanternCuts } from "./CnyTv";
@@ -22,7 +23,7 @@ function Pick({ game }: { game: GameMeta }) {
   }
   return (
     <article className={`cny-pick ui-category-${game.category}`}>
-      <game.icon className="cny-icon" aria-hidden="true" strokeWidth={1.8} />
+      <Art name={game.id} className="cny-icon" />
       <h3>
         {tr(game.name)}
         <small lang={other === "zh" ? "zh-CN" : "en"}>{game.name[other]}</small>

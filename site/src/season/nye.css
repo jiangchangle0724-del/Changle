@@ -153,7 +153,7 @@
   font: 800 var(--text-3xl) / var(--leading-tight) var(--font-display);
   color: var(--gel);
 }
-.nye-scan strong svg { width: var(--icon-lg); height: var(--icon-lg); }
+.nye-scan strong .ui-art { width: calc(1.6 * var(--icon-lg)); }
 .nye-scan p {
   margin: var(--space-3) 0 0;
   font-size: var(--text-2xl);
@@ -242,8 +242,8 @@
   color: var(--color-on-accent);
 }
 .nye-icon {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
+  width: calc(1.35 * var(--icon-lg));
+  margin: calc(-1 * var(--space-2)) 0;
 }
 .nye-pick h3 {
   margin: 0;
@@ -296,8 +296,7 @@
 }
 .nye-kids h3 { font-size: var(--text-md); }
 .nye-kids .nye-icon {
-  width: var(--space-8);
-  height: var(--space-8);
+  width: calc(1.5 * var(--icon-lg));
 }
 .nye-kids .ui-button { width: calc(100% - var(--space-2)); }
 .nye-tv-link p,
@@ -319,7 +318,7 @@
     gap: var(--space-2);
     padding: var(--space-3);
   }
-  .nye-five .nye-icon { width: var(--space-8); }
+  .nye-five .nye-icon { width: var(--icon-lg); }
   .nye-five h3 { font-size: var(--text-md); }
   .nye-pick .ui-button { padding-inline: var(--space-3); }
 }
