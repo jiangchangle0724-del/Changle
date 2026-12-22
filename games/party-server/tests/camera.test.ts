@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Euler, Object3D, Quaternion, Vector3 } from "three";
 import type { Difficulty } from "../../party-base/src/index";
-import { coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, oneUp, playerBody, raised, type Landmark } from "../src/client/camera/body";
+import { HIGH, coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, oneUp, playerBody, raised, type Landmark } from "../src/client/camera/body";
 import { ALIKE, CameraJudge, decidedAfter, targetOf } from "../src/client/camera/match";
 import { poseOf, type Doing } from "../src/client/coach/moves";
 import { BASE, type Pose } from "../src/client/coach/pose";
@@ -286,6 +286,12 @@ describe("the signs (one phone by itself)", () => {
     assert.equal(oneUp(standing), false);
     assert.equal(oneUp(holding({ 15: 1.4, 13: 0.4 })), false);
     assert.equal(oneUp(holding({ 15: 2.8, 13: 1.4, 16: 0 })), false);
+  });
+  it("hands on the head to catch a breath start no dance over", () => {
+    const resting = holding({ 15: 1.6, 13: 1.1, 16: 1.6, 14: 1.1 });
+    assert.equal(raised(resting), true);
+    assert.equal(raised(resting, HIGH), false);
+    assert.equal(raised(holding({ 15: 2.8, 13: 1.4, 16: 2.8, 14: 1.4 }), HIGH), true);
   });
   it("neither sign is ever the other", () => {
     for (const id of ["raise-arms", "horse-lasso", "clap-2x", "horse-cross"]) for (let p = 0; p < 8; p += 0.125) assert.ok(!(oneUp(pose(id, p)) && raised(pose(id, p))), `${id} at ${p}`);

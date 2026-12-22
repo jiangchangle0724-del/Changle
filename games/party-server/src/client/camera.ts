@@ -99,8 +99,8 @@ export class PhoneCamera {
     return this.sense.level(local);
   }
 
-  /** How long (ms) the player has held up both hands, or one: the signs they give from where they dance. */
-  signs(local = performance.now()): { both: number; one: number } {
+  /** How long (ms) the player has held up both hands (`both`: well over the head), or one: the signs they give from where they dance. */
+  signs(local = performance.now()): { up: number; both: number; one: number } {
     return this.sense.signs(local);
   }
 

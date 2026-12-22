@@ -289,8 +289,8 @@ instead, `site/src/party/dj/`.)
   0.9 s to start** (`raised` in `camera/body.ts`), so nobody runs back from the phone; a bar while it
   plays, with what the camera sees; the results, where nobody has to walk over either: said out loud, how
   it went and the two signs for what's next, **both hands up for the same dance again, one hand
-  (`oneUp`) for the next song**, which starts by itself (1.5 s, from 5 s in: people cheer first; the same
-  two are big buttons for a tap). Without a camera, or by choice, they follow along unscored. An iPhone
+  (`oneUp`) for the next song**, which starts by itself (1.5 s, from 5 s in: people cheer first; arms
+  really up, as hands resting on the head aren't; the same two are big buttons for a tap). Without a camera, or by choice, they follow along unscored. An iPhone
   or Safari asks for one tap on the first song's video, before the player steps back. The camera's files
   (17 MB, about 9 over the line) start coming when a song is tapped, and the page says how far along they
   are; the camera rests 30 s after nobody needs it. A practice dance's minute of winding down is cut

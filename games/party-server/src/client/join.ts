@@ -642,12 +642,12 @@ function go() {
   act({ type: "START_LEARNING", routineId: r.id, mode: r.mode });
   render();
 }
-/** How far along the signs are, 0 to 1 (not from the first moment: a hand on its way past the head is none). */
-function signsNow(ms: number): { both: number; one: number } {
-  if (!cam?.on) return { both: 0, one: 0 };
-  const up = cam.signs();
+/** How far along the signs are, 0 to 1 (not from the first moment: a hand on its way past the head is none). `up` starts a dance; after one, `both` and `one`: arms really up, as hands on the head to catch a breath aren't. */
+function signsNow(ms: number): { up: number; both: number; one: number } {
+  if (!cam?.on) return { up: 0, both: 0, one: 0 };
+  const s = cam.signs();
   const part = (held: number) => Math.min(1, Math.max(0, held - 200) / (ms - 200));
-  return { both: part(up.both), one: part(up.one) };
+  return { up: part(s.up), both: part(s.both), one: part(s.one) };
 }
 /** The next song, or the picked one, got ready on the stage: the camera, the video, its player. */
 function startSolo(id: string, mode: Mode, auto = false) {
@@ -667,7 +667,7 @@ function soloNow(): Solo {
   const after = state?.phase === "results" && cam?.on && !ready ? (performance.now() - phaseAt > CHEER_MS ? signsNow(AGAIN_MS) : { both: 0, one: 0 }) : null;
   return {
     demo: stage()?.demo() ?? null,
-    ready: ready ? { id: ready.id, mode: ready.mode, step: stepNow(video), video, seen, up: round(signsNow(UP_MS).both) } : null,
+    ready: ready ? { id: ready.id, mode: ready.mode, step: stepNow(video), video, seen, up: round(signsNow(UP_MS).up) } : null,
     signs: after && { both: round(after.both), one: round(after.one) },
     scoring: scoring(),
   };
@@ -684,7 +684,7 @@ if (SOLO)
         unready();
       } else {
         const step = stepNow(video);
-        if (step === "wait" || (step === "look" && signsNow(UP_MS).both >= 1)) go();
+        if (step === "wait" || (step === "look" && signsNow(UP_MS).up >= 1)) go();
       }
     } else if (state?.phase === "results" && !sheet && local - phaseAt > CHEER_MS) {
       sayAfter();

@@ -5,7 +5,7 @@
 // turned on.
 
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
-import { angleOf, oneUp, playerBody, raised, type Body, type Landmark } from "./body";
+import { HIGH, angleOf, oneUp, playerBody, raised, type Body, type Landmark } from "./body";
 
 /** Where the camera's files are served (scripts/build.mjs puts them there). */
 const FILES = "/party/camera";
@@ -76,7 +76,8 @@ export class CameraSense {
   private cost = 0;
   private pictures = 0;
 
-  /** the two signs given from across the room: both hands over the head, or one */
+  /** the signs given from across the room: both hands up; both well over the head; one */
+  private readonly up = new Held();
   private readonly both = new Held();
   private readonly one = new Held();
 
@@ -166,9 +167,9 @@ export class CameraSense {
     return this.energy.v * Math.exp(-Math.max(0, local - this.energy.at) / 400);
   }
 
-  /** How long (ms) the player has held up both hands, or one: what they want, told from across the room. */
-  signs(local = performance.now()): { both: number; one: number } {
-    return { both: this.both.ms(local), one: this.one.ms(local) };
+  /** How long (ms) the player has held up both hands (`both`: well over the head), or one: what they want, told from across the room. */
+  signs(local = performance.now()): { up: number; both: number; one: number } {
+    return { up: this.up.ms(local), both: this.both.ms(local), one: this.one.ms(local) };
   }
 
   /** A frame's landmarks (world, then picture), as the model gives them or the checks make them. */
@@ -181,7 +182,8 @@ export class CameraSense {
       this.status = seen(27) || seen(28) ? "ok" : "feet";
     }
     if (body) {
-      this.both.take(raised((picture ?? world)!), local);
+      this.up.take(raised((picture ?? world)!), local);
+      this.both.take(raised((picture ?? world)!, HIGH), local);
       this.one.take(oneUp((picture ?? world)!), local);
     }
     if (body && this.prev && local > this.prev.at) {
