@@ -20,7 +20,7 @@
 - 大屏：`site/src/online/games/TvPrompts.tsx`、`site/src/styles/tv-prompts.css`
 - 玩具：`site/scripts/art/cards.py`（`cozy` `abroad` `desk` `pencil` `oracle` `count-1` 到 `count-3`），其余借派对那套（docs/ART.md）
 - `components.css` 里「prompt decks」那一段（deck-card 等）这个游戏不用了，国王游戏、命运转盘、神回复还在用，别删
-- 首页卡片：`site/src/games/registry.ts` 里 id 是 `prompts` 的那一项（共用文件，只改这一项）
+- 首页卡片：`site/src/games/registry.ts` 里 id 是 `prompts` 的那一项（共用文件，只改这一项）；卡片里「看图就会」的三张图和发链接时的大图用 `site/scripts/art/prompts_how.py` 拍（用的就是游戏里的卡片样式，卡片改了样子要重拍，换新名字）
 
 ## 测试
 
