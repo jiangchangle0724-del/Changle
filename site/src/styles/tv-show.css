@@ -1030,19 +1030,19 @@ html.watch-mode body {
 }
 
 /*
- * Two games' own podiums, from before the steps were round blocks with a medal on them: as tall as their people
- * leave room for. Here and not in the games' own files, which their own chats are redoing.
+ * 最佳称号's own podium, from before the steps were round blocks with a medal on them: as tall as its people
+ * leave room for. Here and not in the game's own file, which its own chat is redoing.
  */
-.tvx :is(.tvs-podium, .tvsf-podium) .tvx-place[data-rank="1"] .tvx-step {
+.tvx .tvs-podium .tvx-place[data-rank="1"] .tvx-step {
   height: 146px;
 }
-.tvx :is(.tvs-podium, .tvsf-podium) .tvx-place[data-rank="2"] .tvx-step {
+.tvx .tvs-podium .tvx-place[data-rank="2"] .tvx-step {
   height: 114px;
 }
-.tvx :is(.tvs-podium, .tvsf-podium) .tvx-place[data-rank="3"] .tvx-step {
+.tvx .tvs-podium .tvx-place[data-rank="3"] .tvx-step {
   height: 88px;
 }
-.tvx :is(.tvs-podium, .tvsf-podium) .tvx-step b {
+.tvx .tvs-podium .tvx-step b {
   font-size: 32px;
 }
 /* 最佳称号's gold dust stays where it is: sliding a background draws the whole wall again for every picture */

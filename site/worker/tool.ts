@@ -7,15 +7,17 @@
  *   "services": [{ "binding": "SITE", "service": "changle-rooms", "entrypoint": "Tool" }]
  *
  * Asking Claude. The key stays here, and so does the reckoning: what a call costs goes toward the
- * site's month (AI_MONTHLY_CAP_USD), and one phone gets the three a day it gets everywhere (ai.ts).
+ * site's month (AI_MONTHLY_CAP_USD), and only members may ask, here as everywhere (docs/membership.md).
  *
- *   const open = await env.SITE.aiOpen(phone);          // { off } or { turn }: may it, now?
+ *   const open = await env.SITE.aiOpen(phone, session); // { off } or { turn }: may it, now?
  *   const got = await env.SITE.aiAsk(ask);              // { value, usage } or { off, usage }
  *   await env.SITE.aiClose(open.turn, [got.usage], ok); // { left }: a use is taken only when `ok`
  *
  * Always close what was opened, with every `usage` that came back: a try that couldn't be shown
  * costs money too. `phone` is a random name the tool's page made up for counting, nothing about
- * the person. What is asked and answered passes through: none of it is stored, or written to a log.
+ * the person; `session` is the site's own sign-in, if the tool's page has it. Without one, or when
+ * the account isn't a member's, the answer is { off: "limit" }: show the way to changle.ca/member
+ * beside whatever is free. What is asked and answered passes through: none of it is stored, or written to a log.
  *
  * Counting (events.ts): daily totals, nothing about anybody.
  *
@@ -79,8 +81,8 @@ export class Tool extends WorkerEntrypoint<ToolEnv> {
     return this.env.HUB.get(this.env.HUB.idFromName("hub"));
   }
 
-  async aiOpen(phone: string): Promise<{ off: Off } | { turn: Turn }> {
-    const open = await this.hub().aiSceneOpen({ token: "", device: String(phone) });
+  async aiOpen(phone: string, session = ""): Promise<{ off: Off } | { turn: Turn }> {
+    const open = await this.hub().aiSceneOpen({ token: String(session), device: String(phone) });
     return "off" in open ? open : { turn: { uid: open.uid, master: open.master } };
   }
 
