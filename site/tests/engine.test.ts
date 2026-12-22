@@ -3044,6 +3044,27 @@ test("limbo: lean to pass, miss and drink, last one wins", () => {
   ok(v.phase === "end" && v.winner === "p1", "time up: p0 misses, p1 wins");
 });
 
+test("limbo: how someone looks is their own to pick, everyone sees it, and it stays for the next game", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  const looks = () => JSON.stringify(t.view<V<"limbo">>("p2").looks);
+  ok(looks() === "{}", "nobody has picked yet");
+  t.g("p1", "look", { n: 7 });
+  ok(looks() === '{"p1":7}', "p1 picks one, and p2's phone sees it");
+  for (const n of [-1, 3.5, 64, "9x", null, undefined]) t.g("p1", "look", { n });
+  ok(looks() === '{"p1":7}', `anything that isn't one of them is let go (${looks()})`);
+  t.g("p1", "look", { n: 4 });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  countedIn(t);
+  t.g("p1", "pass", { deg: 25 });
+  t.g("p0", "fail");
+  t.g("p2", "fail");
+  ok(t.view<V<"limbo">>("p0").phase === "end", "a game played through");
+  t.g("p0", "again");
+  ok(looks() === '{"p1":4}', "and p1 still looks the way they picked");
+});
+
 test("limbo: the bar goes down to the floor, and there the slowest under it is out, so the game ends", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });

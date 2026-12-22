@@ -10,7 +10,8 @@ import type { Grid } from "./coach";
  * then open hats and tom fills, then everything), and from bar 4 goes up a key a bar. The grid is
  * shared: every phone and the TV work the same bar out from the same start time, so they play in
  * time, and the coach's cues land on it. It also makes the band's own noises: the riser under the
- * count-in, the ratchet as the bar comes down, the crowd when a deep bar is cleared.
+ * count-in, the ratchet as the bar comes down, the crowd when a deep bar is cleared, and the water they
+ * all stand on when somebody goes into it.
  */
 
 /** How much quicker than the first bar: 6% a bar, up to 30% quicker from bar 6 on. */
@@ -149,6 +150,35 @@ export function barDrops() {
 }
 
 /** Through a deep bar: the crowd, bigger the deeper it was (nothing for the first two). */
+/** Somebody going over backwards: down, down, down, until the splash (which the stage makes as they land). */
+export function whoops() {
+  const b = bus();
+  if (!b) return;
+  tone(b, { f: 1250, f2: 260, glide: 0.56, type: "triangle", peak: 0.14, attack: 0.04, decay: 0.56, wet: 0.25 });
+}
+/** Into the water: the slap of a back on it, what it throws up, and the drops coming down again. `loud` 0 to 1. */
+export function splash(loud = 1) {
+  const b = bus();
+  if (!b || loud <= 0) return;
+  tone(b, { f: 170, f2: 46, glide: 0.18, peak: 0.55 * loud, attack: 0.002, decay: 0.24, wet: 0.2 });
+  burst(b, { dur: 0.05, attack: 0.002, decay: 0.5, type: "lowpass", f: 6200, f2: 700, q: 0.6, peak: 0.42 * loud, wet: 0.35 });
+  burst(b, { at: 0.05, dur: 0.14, attack: 0.05, decay: 0.75, type: "bandpass", f: 2100, f2: 5200, q: 0.7, peak: 0.16 * loud, wet: 0.45 });
+  for (let i = 0; i < 9; i++) {
+    const f = 620 + Math.random() * 1100;
+    tone(b, { at: 0.36 + i * 0.075 + Math.random() * 0.05, f, f2: f * 1.75, glide: 0.05, peak: 0.055 * loud * (1 - i / 12), attack: 0.002, decay: 0.06, wet: 0.45 });
+  }
+}
+/** The bar into it: a smaller one. */
+export function plop(loud = 1) {
+  const b = bus();
+  if (!b || loud <= 0) return;
+  tone(b, { f: 300, f2: 95, glide: 0.09, peak: 0.26 * loud, attack: 0.002, decay: 0.12, wet: 0.25 });
+  burst(b, { dur: 0.03, attack: 0.002, decay: 0.26, type: "bandpass", f: 2600, f2: 1100, q: 0.7, peak: 0.17 * loud, wet: 0.35 });
+  for (let i = 0; i < 3; i++) {
+    const f = 700 + Math.random() * 700;
+    tone(b, { at: 0.16 + i * 0.09, f, f2: f * 1.7, glide: 0.05, peak: 0.04 * loud, attack: 0.002, decay: 0.05, wet: 0.4 });
+  }
+}
 export function crowdFor(level: number) {
   if (level < 2) return;
   sfx.applause(0.7 + 0.2 * Math.min(level, 6), 0.3 + 0.07 * Math.min(level, 6));

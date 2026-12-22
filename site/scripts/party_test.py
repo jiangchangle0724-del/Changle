@@ -979,6 +979,21 @@ def poses(pg):
     return {p["id"]: p["pose"] for p in (pg.evaluate("() => (window.__limbo3d || {}).poses || []"))}
 
 
+def limbo_poster(pg, tag):
+    """The end as a picture to keep: drawn on this phone, the right shape, with a way to hand it over; and the stage is as it was after."""
+    before = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
+    pg.get_by_role("button", name="存海报").click()
+    ok(until(lambda: pg.locator(".lb-poster img").is_visible(), 15000), f"{tag}: the poster is drawn")
+    size = pg.evaluate("() => { const i = document.querySelector('.lb-poster img'); return [i.naturalWidth, i.naturalHeight, i.src.slice(0, 15), Math.round(i.src.length / 1400)]; }")
+    ok(size[:3] == [1080, 1440, "data:image/jpeg"] and 60 < size[3] < 900, f"{tag}: three by four, a JPEG of {size[3]} KB")
+    ok(pg.locator(".ui-sheet:has(.lb-poster) button", has_text=re.compile("发给朋友|保存图片")).count() == 1, f"{tag}: a share or save button")
+    shot(pg, f"lb-poster-{tag.replace(' ', '-')}")
+    pg.locator(".ui-sheet:has(.lb-poster)").get_by_role("button", name="关闭").last.click()
+    ok(until(lambda: not pg.locator(".lb-poster img").is_visible(), 3000), f"{tag}: and away again")
+    after = pg.evaluate("() => { const c = document.querySelector('canvas.lbs-3d'); return [c.width, c.height]; }")
+    ok(before == after, f"{tag}: the stage is its own size again {after}")
+
+
 def their_turn(pg, name):
     """The giant word says whose turn it is."""
     return until(lambda: pg.locator(".lb-turn-name").count() == 1 and name in pg.locator(".lb-turn-name").inner_text(), 6000)
@@ -1032,6 +1047,7 @@ def t_limbo_single(browser):
     ok("新纪录" in pg.locator(".lb-record").inner_text(), "the first game sets this phone's record")
     pg.wait_for_timeout(600)
     shot(pg, "lb-end")
+    limbo_poster(pg, "one phone")
     pg.get_by_role("button", name="再来一局").click()
     ok(until(lambda: "这部手机的纪录 20°" in said(pg), 3000), "which the start of the next game remembers")
     errors([pg])
@@ -1302,6 +1318,15 @@ def t_limbo_online(browser):
     fake_sensor(mia)
     mia.get_by_role("button", name="开启动作感应").click()
     ok(until(lambda: len(view(host)["sensors"]) == 2), "two phones can measure")
+    # Mia taps herself in the photo for a new look, and everybody's phone has it
+    free = mia.locator(".lb-free").bounding_box()
+    for x in range(90, 320, 28):
+        mia.touchscreen.tap(x, free["y"] + free["height"] * 0.55)
+        if until(lambda: me(mia) in view(host)["looks"], 500):
+            break
+    hair = lambda g, who: next(p["hair"] for p in g.evaluate("() => window.__limbo3d.poses") if p["id"] == me(who))
+    ok(view(host)["looks"].get(me(mia)) == 2 and until(lambda: hair(host, mia) == 2 and hair(mia, mia) == 2 and hair(jay, mia) == 2, 3000), "Mia taps herself: a new look, on everybody's phone")
+    ok(me(host) not in view(host)["looks"] and me(jay) not in view(host)["looks"], "and nobody else's changes")
     ok(until(lambda: start.is_enabled()) and "Jay" in host.locator(".lb-ask").last.inner_text() and "观众" in host.locator(".lb-ask").last.inner_text(), "the host can start, and is told Jay would only watch")
     shot(host, "lb-net-ready")
     start.click()
@@ -1329,6 +1354,7 @@ def t_limbo_online(browser):
     ok(until(lambda: host.locator(".lb-board li").count() == 2, 9000), "and the standings after that")
     shot(host, "lb-net-end")
     ok(view(host)["winner"] == me(host), "Steve wins the limbo")
+    limbo_poster(jay, "online")
     host.get_by_role("button", name="再来一局").click()
     ok(until(lambda: view(jay)["phase"] == "ready" and me(jay) in view(jay)["alive"]), "play again: Jay is back in, and can still turn motion sensing on")
     errors(everyone)

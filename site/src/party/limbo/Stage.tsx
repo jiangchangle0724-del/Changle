@@ -49,6 +49,7 @@ export function LimboStage({
   names = false,
   celebrate = false,
   alone = false,
+  loud = 1,
   free,
   still,
   onPick,
@@ -67,6 +68,8 @@ export function LimboStage({
   celebrate?: boolean;
   /** nothing at the top of the screen just now: the word may have that sky too */
   alone?: boolean;
+  /** how loud a splash is on this screen (0 to 1): the one whose player went in makes it, not the whole room's */
+  loud?: number;
   free: RefObject<HTMLElement | null>;
   /** a picture of everybody as they are now, for a poster (poster.ts); there is none without a stage */
   still?: RefObject<Still | null>;
@@ -188,7 +191,7 @@ export function LimboStage({
           <Scene3D
             key={how}
             drawn={how === "drawn"}
-            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate }}
+            scene={{ angle, side, sway, people, shot, hour, flood, floodTone, names, celebrate, loud }}
             free={free}
             stage={stage}
             backdrop={backdrop}

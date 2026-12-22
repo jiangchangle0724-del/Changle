@@ -140,7 +140,7 @@ type Figure = {
 };
 
 /** `drawn`: painted flat on an ordinary canvas (painter.ts) instead of in 3D by the graphics chip; everything else is the same. */
-export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean; drawn?: boolean }): World {
+export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour: Hour; reduced: boolean; drawn?: boolean; /** something just went into the water: a back, or the bar */ heard?: (what: "splash" | "plop") => void }): World {
   const { reduced } = opts;
   const painter = opts.drawn ? makePainter(canvas) : null;
   const renderer = painter ? null : new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -508,6 +508,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
             fall.wet = true;
             const end = -Math.sign(fall.rz) * (BAR_LEN / 2) * 0.9;
             water.ring(end, 0, now, 1.1);
+            opts.heard?.("plop");
             if (!reduced) bits.burst("drop", { x: end, y: 0.05, z: 0 }, [gelHex, "#ffffff"], 14, { up: 1.7, out: 0.6, spread: 0.3 });
           }
           if (Math.abs(fall.vy) < 0.25) fall.vy = 0;
@@ -603,6 +604,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
             const bx = px - FWD.x * 0.45;
             const bz = pz - FWD.z * 0.45;
             water.ring(bx, bz, now, 1.6);
+            opts.heard?.("splash");
             if (!reduced) bits.burst("drop", { x: bx, y: 0.04, z: bz }, ["#ffffff", "#dff2ff", hour.glow], 46, { up: 2.3, out: 1.5, spread: 0.9 });
           }
         }

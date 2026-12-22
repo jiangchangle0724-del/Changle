@@ -909,7 +909,7 @@ html[data-turned="cw"] .ui-game-menu {
 .lb-poster-frame {
   display: grid;
   place-items: center;
-  width: min(100%, 44dvh);
+  width: min(100%, 41dvh);
   aspect-ratio: 3 / 4;
   overflow: hidden;
   border-radius: var(--r-panel);

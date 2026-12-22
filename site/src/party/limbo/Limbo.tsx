@@ -13,14 +13,14 @@ import { NameFace } from "../common";
 import { enableSensors, sensorStatus, useSensorStatus, useWakeLock } from "../sensors";
 import type { Word } from "./Backdrop";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, useChest, type Reading } from "./Cue";
-import { HowTo, ModePicker, barAsk, barTag, bodyRules, earRules, modeName, modeRules } from "./guide";
+import { HowTo, ModePicker, barAsk, barTag, bodyRules, careRules, earRules, modeName, modeRules, spotLine } from "./guide";
 import { QUIET, coaching, useCoach } from "./coach";
 import { hourOf } from "./hours";
 import { cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
 import { Keepsake } from "./Keepsake";
 import { usePortrait } from "./portrait";
 import type { Poster } from "./poster";
-import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
+import { barDrops, crowdFor, riser, useLimboMusic, whoops } from "./music";
 import { HOLD_MS, StandingNote, blindOff, phoneClock, useBlindLock, useFollow, useLean, usePose, useStanding } from "./parts";
 import { keepStyle, lookOf, nameHue, styled, tableColors } from "./scene3d/looks";
 import type { ShotName } from "./scene3d/shots";
@@ -294,9 +294,11 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       // (a fall is nobody's deepest lean: when nobody gets under, it can't win the bar)
       setBest((b) => ({ ...b, [id]: over ? 0 : (deg ?? Math.round(leanBest.current)) }));
       setScores((sc) => leaned(sc, id, deg ?? Math.round(leanBest.current)));
-      sfx.sadTrombone(0.7);
-      haptic(over ? [90, 50, 60, 40, 60] : [60, 40, 60]);
-      if (!realBar) window.setTimeout(() => (over ? groanForFall() : groanFor()), 700);
+      // (over backwards: down they go, the splash is the stage's as they land, and then "oh no")
+      if (over) whoops();
+      else sfx.sadTrombone(0.7);
+      haptic(over ? [20, 600, 140, 50, 60, 40, 60] : [60, 40, 60]);
+      if (!realBar) window.setTimeout(() => (over ? groanForFall() : groanFor()), over ? 1150 : 700);
     }
     setPhase({ k: "verdict", i, ok, fell: over });
   };
@@ -524,6 +526,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       </p>
       <p>{earRules(zh)}</p>
       <p>{bodyRules(zh)}</p>
+      <p>{careRules(zh)}</p>
       {modeRules(zh, drink, true).map((r) => (
         <p key={r}>{r}</p>
       ))}
@@ -747,7 +750,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
           {phase.k === "ready" && cur && (
             <div className="lb-turn">
-              <p className="lb-do">{chest.can ? (zh ? "手机翻过来贴上胸口，站稳就开始" : "Turn the phone onto your chest and stand still") : zh ? "手机贴在胸口，屏幕朝外" : "Phone on your chest, screen out"}</p>
+              <p className="lb-do">{spotLine(angle, solo, zh) ?? (chest.can ? (zh ? "手机翻过来贴上胸口，站稳就开始" : "Turn the phone onto your chest and stand still") : zh ? "手机贴在胸口，屏幕朝外" : "Phone on your chest, screen out")}</p>
               <p className="lb-ask">{blind ? (zh ? `凭感觉仰到 ${angle}°，停住就锁定。看不到自己的角度` : `Lean to what feels like ${angle}° and hold still. You won't see your angle`) : barAsk(bar, angle, zh)}</p>
               {!realBar && (sensors === "none" || sensors === "denied") && (
                 <p className="lb-note" role="alert">
