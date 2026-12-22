@@ -632,6 +632,8 @@ export type TuneView = {
   seed: number;
   /** at the end of a game of real songs: each song, who scored how much on it, and whether every phone has it (b) */
   log: { id: number; pts: Record<string, number>; b: boolean }[] | null;
+  /** at the end: those songs' names and covers, in the same order (null for one the room no longer has) */
+  cards: (NonNullable<TuneView["song"]> | null)[] | null;
   /** ms into the preview where the reveal picks up */
   revealPos: number;
   /** the next preview, so phones can load it while this one plays */

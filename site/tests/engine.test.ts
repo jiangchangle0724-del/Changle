@@ -49,7 +49,7 @@ import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
 import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
 import { SONG_ROWS } from "../src/data/songs";
-import { CAT_BIT, decoysFor, DEFAULT_POOL, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
+import { CAT_BIT, decoysFor, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
 import { SPECIALS } from "../src/data/songPools";
 import { challengeCode, challengeScore, challengeUrl, readChallenge, seeded } from "../src/party/tune/challenge";
 import { canPlay, DECK_SIZE, FACES, faceOf, type LcColor, type LcKind } from "../src/shared/lastcard/cards";
@@ -3562,6 +3562,9 @@ tuneTest("tune: synced clips, buzz, wrong locks out, points by speed", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "tune" });
   t.g("p0", "mode", { mode: "melody" });
+  t.g("p1", "quiz", { on: false });
+  ok(t.view<V<"tune">>("p0").quiz, "only the host turns it into a race");
+  t.g("p0", "quiz", { on: false });
   t.g("p0", "total", { n: 5 });
   t.g("p0", "go");
   let v = t.view<V<"tune">>("p1");
@@ -3604,9 +3607,15 @@ tuneTest("tune: real songs play in sync, never twice, and the reveal names the s
   const t = setup(3);
   t.act("p0", { a: "start", game: "tune" });
   let v = t.view<V<"tune">>("p1");
-  ok(v.mode === "songs" && v.pool === "zh+en:any" && v.quiz === false, "real songs, both languages, buzzers, by default");
+  ok(v.mode === "songs" && v.pool === "#hits" && v.quiz === true, "real songs everyone knows, everyone answering, by default");
   t.g("p1", "pool", { pool: "zh:any" });
-  ok(t.view<V<"tune">>("p1").pool === "zh+en:any", "only the host picks the songs");
+  ok(t.view<V<"tune">>("p1").pool === "#hits", "only the host picks the songs");
+  t.g("p0", "pool", { pool: "#ktv" });
+  ok(t.view<V<"tune">>("p1").pool === "#ktv", "another record");
+  t.g("p0", "pool", { pool: "#nope" });
+  ok(t.view<V<"tune">>("p1").pool === "#ktv", "a record there isn't: turned away");
+  t.g("p0", "quiz", { on: false });
+  t.g("p0", "pool", { pool: "mix:any" });
   t.g("p0", "pool", { pool: "zh" });
   ok(t.view<V<"tune">>("p1").pool === "zh+en:any", "a pool has languages and categories");
   for (const bad of ["zh:nope", "klingon:any", ":any", "zh+:any", 7, "zh:any:rock"]) t.g("p0", "pool", { pool: bad });
@@ -3666,7 +3675,9 @@ tuneTest("tune: real songs play in sync, never twice, and the reveal names the s
   ok(new Set(s.played).size === s.played.length && s.played.length === 5, "five songs, no repeats");
   t.g("p0", "skip");
   t.advance(10_000);
-  ok(t.view<V<"tune">>("p0").phase === "end", "after five songs: the end");
+  v = t.view<V<"tune">>("p1");
+  ok(v.phase === "end", "after five songs: the end");
+  ok(v.cards?.length === v.log?.length && !!v.cards?.length && v.cards.every((c, i) => c?.id === v.log![i].id && !!c?.t && !!c?.url), "at the end every phone gets the songs' names, to look back at");
 });
 
 tuneTest("tune: the host's phone brings today's charts, and only good rows get in", () => {
@@ -3696,6 +3707,7 @@ tuneTest("tune: pools by language and category, and the quiz where everyone answ
   let v = t.view<V<"tune">>("p1");
   let s = t.eng.d.game!.s as SongS;
   ok(v.quiz && v.phase === "listen" && v.choices?.length === 4 && v.mine === null && v.answered.length === 0, "a quiz: four titles up from the start, nobody has answered");
+  ok(v.stageAt[1] - v.stageAt[0] === 6000 && v.stageAt[2] - v.stageAt[0] === 13_000 && v.endsAt - v.stageAt[0] === 20_000, "20 seconds: 3 points to 6, 2 to 13, then 1");
   ok(s.song.l === 1 && s.song.y < 2000, "an English song from before 2000");
   t.g("p1", "answer", { choice: s.choices[0].id });
   ok(t.view<V<"tune">>("p1").mine === null, "no answers before the song starts");
@@ -3768,6 +3780,7 @@ tuneTest("tune: one second: snippets from the spot the host's phone found, 3 2 1
   t.act("p0", { a: "start", game: "tune" });
   t.g("p1", "snap", { on: true });
   ok(!t.view<V<"tune">>("p0").snap, "only the host turns it on");
+  t.g("p0", "quiz", { on: false });
   t.g("p0", "snap", { on: true });
   t.g("p0", "total", { n: 5 });
   let v = t.view<V<"tune">>("p1");
@@ -3853,7 +3866,7 @@ tuneTest("tune: decades, and a singer special that plays only their songs, then 
   const t = setup(3);
   t.act("p0", { a: "start", game: "tune" });
   t.g("p1", "pool", { pool });
-  ok(t.view<V<"tune">>("p0").pool === DEFAULT_POOL, "only the host picks a singer");
+  ok(t.view<V<"tune">>("p0").pool === "#hits", "only the host picks a singer");
   t.g("p0", "pool", { pool });
   t.g("p0", "total", { n: 20 });
   t.g("p0", "quiz", { on: true });

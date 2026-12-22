@@ -1,6 +1,8 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { DumplingArt } from "../dj/crowd/Dumpling";
 import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
+import { colorOf } from "../dj/crowd/who";
+import type { SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import "../../ui/base.css";
 import "./buzzers.css";
@@ -13,6 +15,15 @@ const COLORS = ["#ff5fa2", "#31b9ff", "#ffb82e", "#4be38f", "#b072ff", "#ff6b5e"
 export function looksOf(ids: string[]): Map<string, Look> {
   const props = propsOf(ids, undefined, isXmas(new Date()));
   return new Map(ids.map((id, i) => [id, { color: COLORS[i % COLORS.length], prop: props.get(id) ?? "sprout" }]));
+}
+/** A table's seats, as they look at the DJ booth and on the big screen: their face's own colour. */
+export function looksOfSeats(seats: SeatView[], host: string | undefined): Map<string, Look> {
+  const props = propsOf(
+    seats.map((s) => s.id),
+    host,
+    isXmas(new Date()),
+  );
+  return new Map(seats.map((s) => [s.id, { color: colorOf(s), prop: props.get(s.id) ?? "sprout" }]));
 }
 export const useLooks = (people: { id: string }[]) => {
   const key = people.map((p) => p.id).join("|");

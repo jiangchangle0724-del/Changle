@@ -40,6 +40,11 @@ type Props = {
   /** one phone: who's playing is up to them. One alone keeps the table's names for next time */
   alone?: boolean;
   onAlone?: (alone: boolean) => void;
+  /** at a table of phones: a race to answer, or everyone picks */
+  race?: boolean;
+  onRace?: (race: boolean) => void;
+  /** how each looks (a table's seats have their own colours) */
+  looksBy?: ReturnType<typeof useLooks>;
   /** only watching (online: the host is choosing) */
   disabled?: boolean;
   children?: ReactNode;
@@ -49,13 +54,14 @@ type Props = {
  * Where a game starts (Dec 21): the crate, one line of settings, and the record player waiting underneath
  * with everyone round it. Two taps to play: the site's card, and 放这张.
  */
-export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, disabled = false, children }: Props) {
+export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, race, onRace, looksBy, disabled = false, children }: Props) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const rec = recs.find((r) => r.id === at) ?? recs[0];
   const [mixing, setMixing] = useState(false);
   const [who, setWho] = useState(false);
-  const looks = useLooks(people);
+  const own = useLooks(people);
+  const looks = looksBy ?? own;
   const special = singer ? specialBy(singer) : null;
   const singerName = special ? specialName(special, zh) : singer;
   const still = useRef(() => ({ turning: false, at: null })).current;
@@ -69,7 +75,7 @@ export function Shelf({ recs, at, onAt, onOpen, how, onHow, singer, onSinger, si
       </div>
       <p className="shf-sub">{say?.[rec.id] ?? (zh ? rec.sub.zh : rec.sub.en)}</p>
       <div className="shf-set">
-        {rec.kind !== "own" && rec.kind !== "daily" && <HowPill how={how} onHow={onHow} level={rec.kind !== "melody"} disabled={disabled} gel={rec.gel} />}
+        {rec.kind !== "own" && rec.kind !== "daily" && <HowPill how={how} onHow={onHow} level={rec.kind !== "melody"} disabled={disabled} gel={rec.gel} race={race} onRace={onRace} />}
         {onAlone && rec.kind !== "daily" && <WhoPill n={people.length} onOpen={() => setWho(true)} />}
         {rec.kind === "singer" && !disabled && (
           <button type="button" className="hw-pill" aria-haspopup="dialog" onClick={() => onSingerOpen(true)}>

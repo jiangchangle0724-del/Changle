@@ -3,7 +3,7 @@ import { RECORD_IDS } from "../../../data/recordIds";
 import type { ListId } from "../../../data/records";
 import { SONG_ROWS } from "../../../data/songs";
 import type { TuneView } from "../../protocol";
-import { cardOf, checkRow, DEFAULT_HOOK_MS, DEFAULT_POOL, fourTitles, fromRow, HOOK_MAX_MS, knowMates, knowRecord, matesOf, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
+import { cardOf, checkRow, DEFAULT_HOOK_MS, fourTitles, fromRow, HOOK_MAX_MS, knowMates, knowRecord, matesOf, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
 import { range, t, type Api, type GameDef } from "../api";
 
 /**
@@ -17,6 +17,8 @@ import { range, t, type Api, type GameDef } from "../api";
  * Hard: the four titles come without their singers, and the wrong ones are the same singer's.
  * One second (snap): every phone plays one second of the song, then three, then the rest, each from
  * the same spot (the hook the host's phone found in the preview); the points go 3, 2, 1 with them.
+ * A record (pool "#<list>", src/data/records.ts): songs picked by hand because everyone knows them; a
+ * table starts on 人人会唱, everyone answering at once.
  * A singer special (pool "@<singer>"): only that singer's songs, the four titles all theirs (so no
  * singer on them). A game never plays a title twice, so a game of a small pool (one singer, a decade
  * in one category) is no longer than the songs it has.
@@ -88,6 +90,8 @@ const SONG_LEAD_MS = 2500;
 const SONG_MS = 29_500;
 /** a quiz round: the four titles are up from the start, so it needn't run the whole preview */
 const QUIZ_MS = 20_000;
+/** ...so its prices last less long too: 3 points for 6 seconds, 2 to 13 */
+const QUIZ_GAPS = [0, 6000, 13_000];
 const QUIZ_MELODY_MS = 16_000;
 const ANSWER_MS = 10_000;
 const DJ_ANSWER_MS = 30_000;
@@ -99,6 +103,8 @@ const HEARD_MAX = 1500;
 
 const CATALOG: Song[] = SONG_ROWS.map(fromRow);
 const CATALOG_IDS = new Set(CATALOG.map((x) => x.id));
+/** what a new table has on: the record everyone knows */
+const FIRST_POOL = "#hits";
 for (const [id, ids] of Object.entries(RECORD_IDS)) knowRecord(id as ListId, ids);
 const ON_RECORDS = new Set(Object.values(RECORD_IDS).flat());
 const mates = new Map<number, Song[]>();
@@ -118,6 +124,12 @@ function pick(s: S, api: Api, exclude: number[] = []) {
   const game = new Set([...(s.game ?? []), ...exclude]);
   return pickSong(songsOf(s), s.pool, new Set(s.heard), played, () => api.rand(), undefined, game);
 }
+
+const byId = new Map(CATALOG.map((x) => [x.id, x]));
+const cardFor = (s: S, id: number) => {
+  const song = byId.get(id) ?? s.extra.find((x) => x.id === id);
+  return song ? cardOf(song) : null;
+};
 
 /** the songs a game plays: as many as the host picked, or all the pool has if fewer (one singer, a small decade) */
 const roundsOf = (s: S) => (s.mode === "songs" && s.size ? Math.min(s.total, s.size) : s.total);
@@ -176,7 +188,7 @@ function go(s: S, api: Api) {
     s.tune = -1;
     const t0 = api.now + SONG_LEAD_MS;
     s.startAt = t0;
-    s.stageAt = (s.snap ? SNAP_GAPS : STAGE_GAPS).map((g) => t0 + g);
+    s.stageAt = (s.snap ? SNAP_GAPS : s.quiz ? QUIZ_GAPS : STAGE_GAPS).map((g) => t0 + g);
     s.endsAt = t0 + (s.snap ? (s.quiz ? SNAP_QUIZ_MS : SNAP_MS) : s.quiz ? QUIZ_MS : SONG_MS);
     s.hook = s.snap ? (s.nextHook?.id === song.id ? s.nextHook.at : DEFAULT_HOOK_MS) : 0;
     s.nextHook = null;
@@ -299,8 +311,8 @@ export const tune: GameDef<S> = {
   init(api) {
     return {
       mode: "songs",
-      pool: DEFAULT_POOL,
-      quiz: false,
+      pool: FIRST_POOL,
+      quiz: true,
       hard: false,
       snap: false,
       hook: 0,
@@ -504,6 +516,7 @@ export const tune: GameDef<S> = {
       seed: s.seed ?? 0,
       // (at the end, for a challenge link: the songs, and who scored on each)
       log: s.phase === "end" && s.mode === "songs" ? (s.log ?? []) : null,
+      cards: s.phase === "end" && s.mode === "songs" ? (s.log ?? []).map((r) => cardFor(s, r.id)) : null,
       phase: s.phase,
       round: s.round,
       // (the setup shows the host's pick; a game of one singer's songs says how many it really is)

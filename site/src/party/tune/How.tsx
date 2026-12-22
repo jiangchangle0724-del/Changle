@@ -42,12 +42,22 @@ export const levelName = (l: Level, zh: boolean) => {
 };
 export const songsWord = (n: number, zh: boolean) => (zh ? `${n} 首` : `${n} songs`);
 
-/** How it's played, all in one line; a tap opens the rest. `level`: false where there's none to choose (the music box). */
-export function HowPill({ how, onHow, level = true, disabled = false, gel }: { how: How; onHow: (h: How) => void; level?: boolean; disabled?: boolean; gel?: string }) {
+/** at a table of phones: everyone answers, or whoever's first */
+const ANSWERS: { race: boolean; zh: string; en: string; say: { zh: string; en: string } }[] = [
+  { race: false, zh: "一起选", en: "Everyone picks", say: { zh: "四个歌名一直在手机上，各选各的，越早越值钱", en: "Four titles on every phone from the start. Sooner scores more." } },
+  { race: true, zh: "抢答", en: "Buzz in", say: { zh: "谁先拍谁答，答错这首就不能再抢", en: "First to slap answers. Wrong, and you're out for that song." } },
+];
+
+/**
+ * How it's played, all in one line; a tap opens the rest. `level`: false where there's none to choose
+ * (the music box). `race`: at a table of phones, whether it's a race to answer or everyone picks.
+ */
+export function HowPill({ how, onHow, level = true, disabled = false, gel, race, onRace }: { how: How; onHow: (h: How) => void; level?: boolean; disabled?: boolean; gel?: string; race?: boolean; onRace?: (race: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
-  const words = level ? `${levelName(how.level, zh)} · ${songsWord(how.total, zh)}` : songsWord(how.total, zh);
+  const answer = ANSWERS.find((a) => a.race === race);
+  const words = [level && levelName(how.level, zh), answer && (zh ? answer.zh : answer.en), songsWord(how.total, zh)].filter(Boolean).join(" · ");
   if (disabled) return <span className="hw-pill is-still">{words}</span>;
   return (
     <>
@@ -87,6 +97,29 @@ export function HowPill({ how, onHow, level = true, disabled = false, gel }: { h
                     <small>{zh ? l.say.zh : l.say.en}</small>
                   </span>
                   <i aria-hidden="true">{how.level === l.id && <Check size={18} strokeWidth={3.2} />}</i>
+                </button>
+              ))}
+            </div>
+          )}
+          {answer && (
+            <div className="hw-levels" role="radiogroup" aria-label={zh ? "怎么答" : "How to answer"}>
+              {ANSWERS.map((a) => (
+                <button
+                  key={a.en}
+                  type="button"
+                  role="radio"
+                  aria-checked={race === a.race}
+                  className="hw-level"
+                  onClick={() => {
+                    sfx.tick(0.8);
+                    onRace?.(a.race);
+                  }}
+                >
+                  <span>
+                    <strong>{zh ? a.zh : a.en}</strong>
+                    <small>{zh ? a.say.zh : a.say.en}</small>
+                  </span>
+                  <i aria-hidden="true">{race === a.race && <Check size={18} strokeWidth={3.2} />}</i>
                 </button>
               ))}
             </div>
