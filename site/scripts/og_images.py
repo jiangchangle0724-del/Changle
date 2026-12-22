@@ -12,6 +12,7 @@ SITE = Path(__file__).resolve().parents[1]
 # these games take their own picture, in the game itself
 OWN = {
     'name-that-tune',  # scripts/art/how_tune.py
+    'superlatives',  # scripts/art/superlatives_how.py
     'hide-in-the-crowd',  # games/hide-crowd/tools/places/pictures.mjs
     'rogue-thirteen',  # scripts/art/rogue_how.py
     'freeze-dance',  # scripts/art/how_freeze.py

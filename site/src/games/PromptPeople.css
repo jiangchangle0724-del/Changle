@@ -18,6 +18,8 @@
 }
 .pd-one {
   position: relative;
+  /* (whoever stands before them is in front: an arm thrown up covers no count) */
+  z-index: calc(20 - var(--i));
   display: grid;
   justify-items: center;
   gap: var(--space-1);
@@ -43,13 +45,55 @@
     inset 0 2px 1px color-mix(in srgb, var(--color-paper) 55%, transparent),
     inset 0 -3px 4px color-mix(in srgb, var(--night) 22%, transparent);
 }
-/* tapped: up out of the row, ringed */
+/* a 骰子团子 fills less of its box than a round face does */
+.pd-one-face.is-doll {
+  width: calc(var(--face) * 1.18);
+  height: calc(var(--face) * 1.18);
+  margin-block: -4px -3px;
+}
+/* (one with a hat: its box has room for it, so what hangs on it is measured from its body) */
+.pd-one-face {
+  --above: 0px;
+  --beside: 0px;
+}
+.pd-one-face.is-guest {
+  --above: calc(var(--face) * 0.5);
+  --beside: calc(var(--face) * 0.36);
+  width: calc(var(--face) * 1.8);
+  height: calc(var(--face) * 1.8);
+  margin: calc(var(--face) * -0.42) calc(var(--face) * -0.4) calc(var(--face) * -0.16);
+}
+/* the light it stands in once it's tapped */
+.pd-one-face.is-doll::before {
+  content: "";
+  position: absolute;
+  right: -20%;
+  bottom: -14%;
+  left: -20%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--stop), transparent);
+  opacity: 0;
+}
+/* tapped: up out of the row, ringed (a dumpling: lit from below) */
 .pd-one.is-on .pd-one-face {
   translate: 0 -6px;
+}
+.pd-one.is-on .pd-one-face:not(.is-doll) {
   box-shadow:
     0 0 0 3px var(--color-bg),
     0 0 0 6px var(--stop),
     0 14px 22px -8px var(--stop);
+}
+.pd-one-face.is-guest::before {
+  right: 8%;
+  bottom: -2%;
+  left: 8%;
+  height: 26%;
+}
+.pd-one.is-on .pd-one-face.is-doll::before {
+  opacity: 0.85;
+  translate: 0 5px;
 }
 .pd-one-name {
   max-width: 100%;
@@ -63,9 +107,12 @@
 .pd-one.is-on .pd-one-name {
   color: var(--stop);
 }
-/* not in it: whoever a card names, everyone but the only one */
+/* not in it: whoever a card names; and a step back, everyone it missed */
+.pd-one.is-sat {
+  opacity: 0.45;
+}
 .pd-one.is-back {
-  opacity: 0.38;
+  opacity: 0.72;
 }
 .pd-one.is-star .pd-one-face {
   scale: 1.14;
@@ -77,6 +124,7 @@
 /* the drink in their hand */
 .pd-one-cup {
   position: absolute;
+  z-index: 1;
   right: -11px;
   bottom: -9px;
   width: 32px;
@@ -84,11 +132,15 @@
   object-fit: contain;
   filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--night) 55%, transparent));
 }
+.is-doll > .pd-one-cup {
+  right: calc(var(--beside) + var(--face) * -0.2);
+  bottom: calc(var(--beside) * 0.3 - 9px);
+}
 /* sips so far */
 .pd-one-n {
   position: absolute;
-  top: -5px;
-  right: -7px;
+  top: calc(var(--above) - 5px);
+  right: calc(var(--beside) - 7px);
   display: grid;
   place-items: center;
   min-width: 21px;
@@ -105,8 +157,8 @@
 /* fingers still up */
 .pd-one-hand {
   position: absolute;
-  top: -14px;
-  right: -7px;
+  top: calc(var(--above) - 14px);
+  right: calc(var(--beside) - 7px);
 }
 .pd-one-hand img {
   display: block;
@@ -141,8 +193,8 @@
 }
 .pd-one-in {
   position: absolute;
-  right: -4px;
-  bottom: -3px;
+  right: calc(var(--beside) - 4px);
+  bottom: calc(var(--beside) * 0.3 - 3px);
   display: grid;
   place-items: center;
   width: 20px;
@@ -179,7 +231,7 @@
 .pd-one-gain {
   position: absolute;
   left: 50%;
-  top: -14px;
+  top: calc(var(--above) - 14px);
   translate: -50% 0;
   color: var(--stop);
   font-size: var(--text-lg);
@@ -204,6 +256,9 @@
       translate 260ms var(--ease-pop),
       scale 320ms var(--ease-pop),
       box-shadow var(--dur-enter) var(--ease-out);
+  }
+  .pd-one-face::before {
+    transition: opacity var(--dur-enter) var(--ease-out);
   }
   .pd-one {
     transition:
@@ -230,8 +285,13 @@
 }
 /* online: the answers turn over one by one, left to right, and what each came to lands with it */
 @media (prefers-reduced-motion: no-preference) {
-  .pd-people.is-flipping .pd-one {
+  .pd-people.is-flipping .pd-one,
+  .pd-people.is-flipping .pd-one-face::before {
     transition-delay: calc(260ms + var(--i) * var(--flip));
+  }
+  /* (nor does the name give it away before its turn) */
+  .pd-people.is-flipping .pd-one-name {
+    transition: color 0s linear calc(260ms + var(--i) * var(--flip));
   }
   .pd-people.is-flipping .pd-one-face {
     transition-delay: calc(260ms + var(--i) * var(--flip));
@@ -280,4 +340,96 @@
   40% {
     transform: translateY(-9px);
   }
+}
+
+/*
+ * ---------- 骰子团子 (TruthDumpling.tsx) ----------
+ * The house's people, the same here as at 真心话大冒险's table (TruthDare.css has these rules too: they come
+ * with that game, and this page doesn't load it). One pose and one face at a time, by `data-face`.
+ */
+.pd-one .td-doll {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pd-one .td-doll > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* (its picture's arms reach past its box) */
+.pd-one .dp-body {
+  position: absolute;
+  top: -25.5%;
+  left: -21.43%;
+  width: 142.86%;
+  max-width: none;
+  height: 142.86%;
+  opacity: 0;
+}
+.pd-one .td-doll[data-body] .dp-flat {
+  display: none;
+}
+.pd-one .td-doll[data-body="rest"] .dp-rest,
+.pd-one .td-doll[data-body="all"]:is([data-face="idle"], [data-face="phew"], [data-face="away"]) .dp-rest,
+.pd-one .td-doll[data-body="all"]:is([data-face="near"], [data-face="hit"], [data-face="picked"]) .dp-wow,
+.pd-one .td-doll[data-body="all"][data-face="laugh"] .dp-up {
+  opacity: 1;
+}
+.pd-one .dp-skin {
+  fill: var(--dp);
+}
+.pd-one .dp-shine {
+  fill: var(--color-paper);
+  opacity: 0.34;
+}
+.pd-one .dp-shade {
+  fill: var(--night);
+  opacity: 0.16;
+}
+.pd-one :is(.dp-pip, .dp-white, .dp-glint) {
+  fill: var(--color-paper);
+}
+.pd-one .dp-cheek {
+  fill: var(--gel-rose);
+}
+.pd-one .dp-ink {
+  fill: var(--night);
+}
+.pd-one .dp-line {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pd-one .dp-tongue {
+  fill: var(--gel-coral);
+}
+.pd-one .dp-drop {
+  fill: var(--gel-aqua);
+}
+/* (watching the card) */
+.pd-one .dp-look {
+  translate: 0 -1.5px;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.pd-one :is(.dp-wide, .dp-glad, .dp-ouch, .dp-shut, .dp-oh, .dp-grin, .dp-wobble, .dp-sweat) {
+  display: none;
+}
+.pd-one .td-doll:not([data-face="idle"]) .dp-look,
+.pd-one .td-doll:not([data-face="idle"], [data-face="away"]) .dp-smile {
+  display: none;
+}
+.pd-one [data-face="near"] :is(.dp-wide, .dp-oh, .dp-sweat),
+.pd-one [data-face="picked"] :is(.dp-wide, .dp-wobble),
+.pd-one :is([data-face="phew"], [data-face="laugh"]) :is(.dp-glad, .dp-grin),
+.pd-one [data-face="hit"] :is(.dp-ouch, .dp-wobble),
+.pd-one [data-face="away"] .dp-shut {
+  display: inline;
 }

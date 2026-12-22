@@ -1,9 +1,10 @@
 // 在线预约 (T80): what only its own pages ask for (ui/Book.tsx, and the shop's ui/Board.tsx and ui/BookSetup.tsx), so
 // that nobody downloads it with their first page. What the shop's page, home and 我的 need of it is in api.ts.
-import type { BoardMoved, BoardPage, BookingPage, BookingSetup, LineMoved } from "../api";
+import type { BoardMoved, BoardPage, BookingPage, BookingSetup, CodesSetup, LineMoved, WantMoved } from "../api";
 import { BASE } from "../base";
 import type { BookingMove, BookingPlan } from "../engine/booking";
 import type { LineMove } from "../engine/line";
+import type { TableCodes, WantMove } from "../engine/table";
 import { ask, BOOKINGS_KEPT, merchant, myBookings, write, type HeldBooking } from "./api";
 
 export interface BookingInput {
@@ -38,3 +39,7 @@ export const addBooking = (slug: string, booking: { key: string; kind: string; p
 export const addToLine = (slug: string, one: { key: string; kind: string; people: number; name: string; phone: string }): Promise<LineMoved> => ask(`/my/shops/${slug}/line`, { method: "POST", body: one, signedIn: true });
 export const moveInLine = (code: string, move: LineMove): Promise<LineMoved> => ask(`/my/line/${code}`, { method: "POST", body: { do: move }, signedIn: true });
 export const moveBooking = (code: string, move: BookingMove): Promise<BoardMoved> => ask(`/my/bookings/${code}`, { method: "POST", body: move, signedIn: true });
+/** 桌码 (T91): what a shop's tables may ask for, and something one asked for, seen to. */
+export const getCodes = (slug: string): Promise<CodesSetup> => merchant(`/my/shops/${slug}/codes`);
+export const saveCodes = (slug: string, codes: Pick<TableCodes, "on" | "menu"> & { /** 换一套码: the ones on the tables stop working */ renew?: true }): Promise<CodesSetup> => ask(`/my/shops/${slug}/codes`, { method: "POST", body: codes, signedIn: true });
+export const seeToWant = (id: string, move: WantMove): Promise<WantMoved> => ask(`/my/wants/${id}`, { method: "POST", body: { do: move }, signedIn: true });

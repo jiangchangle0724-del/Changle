@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
+import { MembersAiLine } from "../member/MembersAi";
 import { useRates, type FxState } from "../tools/fx";
 import { CURRENCIES, isCode, sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
@@ -38,6 +39,7 @@ import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
 import { newId } from "./store";
 import { ClaimList, ClaimNotes, ClaimTotal, WhoPicker } from "./Claim";
 import { linesOf, progressOf, withPortion } from "./items";
+import { useMember } from "./member";
 import { nextPayer } from "./next";
 import { expenseHistory, localCurrency, looksOff, partsNow, preview, suggestNames } from "./smart";
 import { SentenceSheet } from "./Sentence";
@@ -157,6 +159,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   // photos nothing uses (13c).
   const { me: account, status, openSignIn, signInOpen } = useAccount();
   const signedIn = status === "in";
+  const member = useMember();
   const [files, setFiles] = useState<string[]>(() => kept?.files ?? start.files);
   const filesNow = useRef(files);
   filesNow.current = files;
@@ -200,7 +203,8 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   // Google read what was paid; that fills the amount, its currency, an empty note, and the tip and tax
   // in it, for the person to check. Said under the amount: being read, read (until the amount is
   // changed), or nothing read (until a key is pressed). What was typed meanwhile is never replaced.
-  const [reading, setReading] = useState<"busy" | "none" | null>(null);
+  // It is the members': for anyone else, that line says so, and is the way to membership.
+  const [reading, setReading] = useState<"busy" | "none" | "members" | null>(null);
   /** what the reading put in, as "<currency> <amount>": while the draft still says it, it says where it came from */
   const [fromReceipt, setFromReceipt] = useState<string | null>(null);
   /** an amount the reading has just put in: it lights up once as it lands */
@@ -210,11 +214,18 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   draftNow.current = draft;
   const fxNow = useRef(fx);
   fxNow.current = fx;
+  /** not a member's to read, or not any more: said until a key is pressed; the next photo is asked about anew (someone may have become one meanwhile) */
+  const theMembers = () => {
+    readAsked.current = false;
+    setReading(draftNow.current.text ? null : "members");
+  };
   const readIt = async (file: string) => {
+    if (!member) return theMembers();
     readAsked.current = true;
     setReading("busy");
     const got = await readPhoto(ledger.id, file);
     if (left.current) return;
+    if (got === "member") return theMembers();
     const d = draftNow.current;
     // (not to be had on this page: nothing said, and nothing asked again)
     if (got === "off") return setReading(null);
@@ -233,17 +244,19 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   // the photos of one bill (都放在这一笔): each read, then put together when they are one bill (an
   // itemized receipt and the card slip that adds the tip: twins.ts); otherwise the first one read
   const readBill = async (sent: string[]) => {
+    if (!member) return theMembers();
     readAsked.current = true;
     setReading("busy");
     const got = await Promise.all(sent.map((file) => readPhoto(ledger.id, file)));
     if (left.current) return;
     if (got.includes("off")) return setReading(null);
+    if (got.includes("member")) return theMembers();
     const d = draftNow.current;
     if (d.text) return setReading(null);
     const today = localDay(Date.now());
     const read = got.flatMap((g) => {
-      const filled = g && g !== "off" ? readInto(d, g, ledger, fxNow.current?.rates, Date.now(), dayPicked.current) : null;
-      const said = filled && g && g !== "off" ? saidOf(filled, today, g.time) : null;
+      const filled = g && typeof g !== "string" ? readInto(d, g, ledger, fxNow.current?.rates, Date.now(), dayPicked.current) : null;
+      const said = filled && g && typeof g !== "string" ? saidOf(filled, today, g.time) : null;
       return filled && said ? [{ filled, said }] : [];
     });
     if (!read.length) {
@@ -271,7 +284,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
     for (const file of chosen.slice(0, Math.max(0, room))) {
       // a photo that is going to be read: being read from the moment it goes, not once it has got
       // there (the scan starts as the camera closes); put back if it doesn't go, or nobody waits for it
-      const toRead = !readAsked.current && !draftNow.current.text && !editing && readingOn(ledger.id);
+      const toRead = member && !readAsked.current && !draftNow.current.text && !editing && readingOn(ledger.id);
       if (toRead) setReading("busy");
       setSending((n) => n + 1);
       const got = await sendPhoto(ledger.id, file);
@@ -327,7 +340,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
   };
 
   const type = (k: Key) => {
-    setReading((r) => (r === "none" ? null : r));
+    setReading((r) => (r === "none" || r === "members" ? null : r));
     setJustRead(false);
     setDraft((d) => {
       // amounts being added up go on from where they were, while they still come to the amount
@@ -439,6 +452,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
           .trim()
       : null;
   const readLine = comes || twinLine || sumLine ? null : scanning ? say(lang, "readingReceipt") : reading === "none" ? say(lang, "readNothing") : fresh && !aboutSaid ? say(lang, "readFromReceipt") : null;
+  const membersLine = reading === "members" && !draft.text && !comes && !twinLine && !sumLine;
   const extrasLine = comes || reading || twinLine || sumLine ? null : fresh && aboutSaid ? say(lang, "readExtras", { what: aboutSaid }) : amountSaid ? amountSaid.charAt(0).toUpperCase() + amountSaid.slice(1) : null;
   // the 详情 line: the day, then what it was for and where and how it was paid, as far as they go
   // (its kind only when one is picked or read: one it would only count as is the sheet's to say)
@@ -560,6 +574,11 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
             </p>
           )}
           {readLine && <p className="split-add-read">{readLine}</p>}
+          {membersLine && (
+            <div className="split-add-hints is-members">
+              <MembersAiLine>{say(lang, "readMembers")}</MembersAiLine>
+            </div>
+          )}
           {twinLine && (
             <p className="split-add-read is-twin">
               <CircleAlert aria-hidden="true" />
@@ -658,7 +677,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
           </div>
         </div>
         <span className="ui-visually-hidden" role="status">
-          {comes?.loud ? comes.text : sending ? say(lang, "photoSending") : (readLine ?? twinLine ?? (fresh && extrasLine ? extrasLine : ""))}
+          {comes?.loud ? comes.text : sending ? say(lang, "photoSending") : (readLine ?? (membersLine ? say(lang, "readMembers") : null) ?? twinLine ?? (fresh && extrasLine ? extrasLine : ""))}
         </span>
       </div>
       <div className="split-dock">
@@ -686,7 +705,7 @@ export function AddExpense({ ledger, me, editing, payer, like, saying: sayIt, la
         draft={draft}
         onChange={setDraft}
       />
-      <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} live={editing?.items ? editing : undefined} />
+      <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} member={member} live={editing?.items ? editing : undefined} />
       <SentenceSheet
         open={sheet === "sentence"}
         onClose={() => setSheet(null)}
@@ -1196,6 +1215,7 @@ function ShareSheet({
   onChange,
   photo,
   canRead,
+  member,
   live,
 }: {
   open: boolean;
@@ -1210,6 +1230,8 @@ function ShareSheet({
   /** its first receipt photo, and whether it can be read: 按小票 is offered with one */
   photo: string | null;
   canRead: boolean;
+  /** reading its lines is the members' */
+  member: boolean;
   /** the expense being changed, as the ledger has it, when it is kept with its lines: a tap on a line is a claim sent at once (as on ClaimSheet), and the lines show everyone's */
   live?: Expense;
 }) {
@@ -1217,7 +1239,7 @@ function ShareSheet({
   const amount = amountOf(draft, ledger);
   // 按小票: whose taps they are (you, to start with), and how asking for the lines went
   const [who, setWho] = useState(me ?? draft.payer);
-  const [asking, setAsking] = useState<"busy" | "none" | "off" | null>(null);
+  const [asking, setAsking] = useState<"busy" | "none" | "off" | "member" | null>(null);
   useEffect(() => {
     if (open) setWho(me ?? draft.payer);
     else setAsking(null);
@@ -1227,7 +1249,7 @@ function ShareSheet({
     if (!photo) return;
     setAsking("busy");
     const got = await readItems(ledger.id, photo);
-    if (got === "off" || !got) return setAsking(got === "off" ? "off" : "none");
+    if (!got || typeof got === "string") return setAsking(got || "none");
     // (each line an id of its own; a line read with no name is called by its place)
     const read = linesOf(got.items, decimalsOf(draft.currency), (n) => say(lang, "itemNamed", { n }));
     setAsking(read.length ? null : "none");
@@ -1388,11 +1410,15 @@ function ShareSheet({
           // 按小票, its lines not read yet: read them off its photo (the photo is taken with 详情's camera)
           <div className="split-items-ask">
             <p className="split-note">{say(lang, asking === "none" ? "itemsNone" : asking === "off" ? "itemsOff" : photo && canRead ? "itemsHint" : "itemsPhotoFirst")}</p>
-            {photo && canRead && (
-              <Button tone="quiet" icon={ListChecks} busy={asking === "busy"} onClick={() => void askItems()}>
-                {say(lang, "itemsButton")}
-              </Button>
-            )}
+            {photo &&
+              canRead &&
+              (member && asking !== "member" ? (
+                <Button tone="quiet" icon={ListChecks} busy={asking === "busy"} onClick={() => void askItems()}>
+                  {say(lang, "itemsButton")}
+                </Button>
+              ) : (
+                <MembersAiLine>{say(lang, "itemsMembers")}</MembersAiLine>
+              ))}
           </div>
         ) : (
           <>

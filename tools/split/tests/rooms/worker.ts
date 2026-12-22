@@ -5,9 +5,9 @@
 // and nothing else. And as site/worker does when an account is deleted (DELETE /api/me), it tells
 // 两清, through its binding to 两清's `Internal` entrypoint; here it only tells (the account
 // itself is the stand-in's to forget, and it keeps none). Its mail door (`Mail`) keeps what 两清's
-// reminders hand it, and sends nothing.
+// reminders hand it, and sends nothing. Its door on membership (`Member`) says who may use an AI.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { ACCOUNTS, ANYONE, STRANGER, relation } from "../accounts";
+import { ACCOUNTS, ANYONE, memberOf, STRANGER, relation } from "../accounts";
 
 type Env = { SPLIT: { accountGone(account: string): Promise<{ files: number; left: number }> } };
 
@@ -31,6 +31,14 @@ export class Mail extends WorkerEntrypoint {
     if (notice.to.endsWith("@refused.example")) return { status: "failed", why: "to" };
     mails.push(notice);
     return { status: "sent" };
+  }
+}
+
+/** The rooms server's door on membership (site/worker/member.ts), as 两清 asks it before a receipt is read. */
+export class Member extends WorkerEntrypoint {
+  async use(account: string, what: string): Promise<{ ok: boolean; member: boolean; left: number | null }> {
+    const member = what === "ai" && memberOf(account);
+    return { ok: member, member, left: member ? null : 0 };
   }
 }
 

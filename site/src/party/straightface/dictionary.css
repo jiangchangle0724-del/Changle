@@ -172,7 +172,10 @@
 /* ---------- in your hands ---------- */
 .peek-hold {
   --dw: min(72vw, 300px, calc((100svh - var(--peek-rest, 372px)) * 0.75));
+  position: relative;
   display: block;
+  width: var(--dw);
+  aspect-ratio: 3 / 4;
   padding: 0;
   border-radius: var(--r-panel);
   background: none;
@@ -187,8 +190,13 @@
 .peek-hold .dict {
   --dw: inherit;
 }
+/* (--near: how wide it is up at the eyes, Dictionary.tsx) */
 .peek-move {
-  display: block;
+  --dw: var(--near);
+  position: absolute;
+  inset: calc(50% - var(--near) * 2 / 3) auto auto calc(50% - var(--near) / 2);
+  width: var(--near);
+  aspect-ratio: 3 / 4;
 }
 /* the button that holds it open: the finger may slide on it */
 .btn.peek-grip {

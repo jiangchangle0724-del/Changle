@@ -1,7 +1,7 @@
 // The rules alone (src/engine): no database, no network.
 import { pickupMatch } from "../src/engine/areas";
 import { pickupDays, slotDays } from "../src/engine/slots";
-import { LOOK, lookOf, photosOf, readLook } from "../src/engine/look";
+import { LOOK, lookOf, onlyRepeats, photosOf, readLook } from "../src/engine/look";
 import { describe, expect, it } from "vitest";
 import { appliedNotice, DECLARATION, decidedNotice, NOTE_MAX, readApplication, readDecision, REPLY_MAX } from "../src/engine/apply";
 import { caseFill } from "../src/engine/cases";
@@ -876,5 +876,16 @@ describe("T28 · store and group limits", () => {
     expect(take(4, 1000).ok).toBe(true);
     expect(take(5, 1000)).toMatchObject({ error: "many" });
     expect(take(4, 2000)).toMatchObject({ error: "perbuyer", items: [{ id: "millet", left: 0 }] });
+  });
+});
+
+describe("a shop's contact line beside its buttons", () => {
+  const look = { wechat: "eightball-demo", instagram: "eight.ball", phone: "6045550100", email: "hi@example.com" };
+  it("isn't shown when it says the same WeChat or number again, however it's typed", () => {
+    for (const line of ["微信 eightball-demo", "微信：EightBall-Demo", "加微信号 eightball-demo", "电话 604-555-0100", "Call or text (604) 555 0100", "+1 604.555.0100", "微信 eightball-demo，电话 6045550100", "Email: hi@example.com / Instagram @eight.ball"]) expect(onlyRepeats(line, look), line).toBe(true);
+  });
+  it("is, when there's anything more in it, or nothing to press", () => {
+    for (const line of ["微信 eightball-demo，请备注台球", "微信 eightball-demo2", "微信 another-one", "电话 604-555-0199", "店里找老王"]) expect(onlyRepeats(line, look), line).toBe(false);
+    expect(onlyRepeats("微信 eightball-demo", { wechat: "", instagram: "", phone: "", email: "" })).toBe(false);
   });
 });

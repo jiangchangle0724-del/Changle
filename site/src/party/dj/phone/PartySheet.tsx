@@ -18,7 +18,7 @@ export function PartySheet({ v, g, zh, gel, on, close }: { v: DjView; g: G; zh: 
   const [sure, setSure] = useState(false);
   const live = v.phase !== "wait" && v.phase !== "end";
   // (only on the evening before a new year, on or off)
-  const season = (useMidnight()?.left ?? 0) > 0;
+  const season = (useMidnight(false, v.first?.off)?.left ?? 0) > 0;
   const rows: { x: string; on: boolean; icon: LucideIcon; zh: string; en: string; zh2: string; en2: string }[] = [
     { x: "autonext", on: v.autoNext !== false, icon: Repeat, zh: "没人点歌就自动放", en: "Keep the songs coming", zh2: "歌单空了，DJ 照今晚的口味挑", en2: "Nobody asks: the DJ picks something like tonight's" },
     { x: "shuffle", on: v.shuffle, icon: Shuffle, zh: "歌单随机放", en: "Shuffle the playlist", zh2: "关掉就按点的顺序，大家轮着来", en2: "Off: in the order asked, taking turns" },
