@@ -415,6 +415,13 @@ html:has(.game) {
   width: 18px;
   height: 18px;
   flex: none;
+  stroke: currentColor;
+}
+.inforce-chip.bad .world-icon {
+  --world-ink: #ff9a8c;
+}
+.inforce-chip.good .world-icon {
+  --world-ink: #7fe3a2;
 }
 .inforce-chip .num {
   color: var(--gold);
@@ -487,13 +494,13 @@ html:has(.game) {
 }
 .status .feed li,
 .status .feed li:first-child {
-  padding: 0;
-  background: none;
+  padding: 5px 13px;
+  border-radius: 14px;
+  background: rgba(16, 13, 38, 0.66);
   box-shadow: none;
-  color: #dcdaf0;
+  color: #e6e4f7;
   font: 600 0.8rem/1.35 var(--font);
   text-align: center;
-  text-shadow: 0 1px 3px rgba(6, 5, 18, 0.95), 0 0 12px rgba(6, 5, 18, 0.8);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -871,12 +878,12 @@ html:has(.game) {
 /* Something to buy: its picture, its name, its set, what it brings in; its price where the eye ends. */
 .buy {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px 14px;
+  gap: 7px 14px;
 }
 .buy .place-pic {
-  grid-row: 1 / 4;
+  grid-row: 1 / 5;
   width: 78px;
   height: 98px;
   border-width: 3px;
@@ -887,12 +894,15 @@ html:has(.game) {
   border-radius: 9px;
 }
 .buy > .set-dots {
-  grid-column: 2 / 4;
+  grid-column: 2;
 }
+/* (the name keeps clear of the button that puts the card away) */
 .buy-name {
-  display: grid;
-  align-self: start;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  padding-right: 34px;
 }
 .buy-name b {
   font: 800 clamp(1.15rem, 6.2cqi, 1.42rem) / 1.08 var(--font);
@@ -903,21 +913,22 @@ html:has(.game) {
   font: 700 0.8rem/1.1 var(--font);
 }
 .buy-rent {
-  grid-column: 2 / 4;
+  grid-column: 2;
   align-self: start;
   color: #d5d2ec;
   font: 600 0.8rem/1.35 var(--font);
   text-wrap: pretty;
 }
 .buy-price {
-  align-self: start;
-  display: grid;
-  justify-items: end;
-  gap: 4px;
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
 }
 .buy-price b {
-  font: 700 1.45rem/1 var(--ui);
-  letter-spacing: -0.04em;
+  font: 700 1.3rem/1 var(--ui);
+  letter-spacing: -0.03em;
   color: #fff;
 }
 .buy-price .local-money {

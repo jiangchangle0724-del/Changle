@@ -72,10 +72,11 @@ export function useSheetDrag(ref: RefObject<HTMLElement>, close: () => void, on:
           mode = "not";
           return false;
         }
-        from = { x, y, t };
-        last = { y, t };
         begin();
-        put(base);
+        // (all but the little way that told a pull from a tap)
+        from = { x, y: from.y + Math.sign(my) * SLOP, t };
+        last = { y, t };
+        put(Math.max(0, base + y - from.y));
         return true;
       }
       const d = base + my;

@@ -636,6 +636,10 @@ export class Room {
       case "name": {
         const name = clampName(msg.name, m.name);
         if (name !== m.name) {
+          // (a phone has a team before its player has typed a name: a team of one still called by the old
+          // name goes by the new one too)
+          const team = g ? undefined : this.st.teams.find((t) => t.id === m.team);
+          if (team && team.name === m.name && this.teamMembers(team.id).length === 1) team.name = name;
           m.name = name;
           this.dirty = true;
         }

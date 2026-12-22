@@ -110,7 +110,8 @@ test("第二次到开普敦放当地热歌：只在一台设备上放（有大�
   const endTurnIn = async (city: string) => {
     await playUntil([p], async () => (await end.count()) > 0, 90_000, { skip: ["end"] });
     await expect(p.page.locator(".status .feed"), "the phone has told the landing").toContainText(/./, { timeout: 30_000 });
-    expect(await p.page.evaluate(() => (window as unknown as { cards: string[] }).cards), "a postcard from each new city").toContain(city);
+    // (the question is built while the token is still on its way: the postcard comes with the stamp)
+    await expect.poll(() => p.page.evaluate(() => (window as unknown as { cards: string[] }).cards), { message: "a postcard from each new city", timeout: 20_000 }).toContain(city);
     await expect(phoneNow, `no song on a first visit (${city})`).toHaveCount(0);
     await end.click();
     await expect(end).toHaveCount(0);

@@ -2,7 +2,7 @@
 // under a fold that says what's changed; the other phones read it while they wait; with the money
 // hidden, a phone's standings show its own team's money and a "?" for the others'.
 import { devices, expect, test } from "@playwright/test";
-import { closeAll, createRoom, fits, joinWithTeam, newPhone, quizOff } from "./phones";
+import { closeAll, createRoom, fits, flip, joinWithTeam, newPhone, quizOff, withRules } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -16,15 +16,15 @@ test("更多规则：房主选 $2,000、不拍卖、藏起钱；别的手机在�
   await joinWithTeam(b, code);
   await quizOff(a);
 
-  const more = a.page.locator("details.more-rules");
-  await more.locator("summary").click();
-  await more.getByRole("radio", { name: /\$2,000/ }).check();
-  await more.getByRole("checkbox", { name: /^拍卖/ }).uncheck();
-  await more.getByRole("checkbox", { name: /藏起各队的钱/ }).check();
-  const now = "现在：起始资金 $2,000 · 不拍卖 · 藏起钱";
-  await expect(more.locator("summary small")).toHaveText(now);
-  await expect(b.page.getByText(now)).toBeVisible();
-  await fits(a, "大厅，更多规则打开");
+  await withRules(a, async (sheet) => {
+    await sheet.getByRole("radio", { name: /\$2,000/ }).check();
+    await flip(sheet, /^拍卖/, false);
+    await flip(sheet, /藏起各队的钱/, true);
+    await fits(a, "大厅，玩法设置打开");
+  });
+  // The other phones are told what the host changed.
+  await expect(b.page.getByText("现在：起始资金 $2,000 · 不拍卖 · 藏起钱")).toBeVisible();
+  await expect(b.page.getByRole("button", { name: "玩法设置" }), "only the host has the rules").toHaveCount(0);
 
   await a.page.getByRole("button", { name: "开始", exact: true }).click();
   for (const p of [a, b]) await expect(p.page.locator(".game")).toBeVisible({ timeout: 15_000 });

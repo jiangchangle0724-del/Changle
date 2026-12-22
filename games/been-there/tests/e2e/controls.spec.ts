@@ -165,9 +165,12 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
       },
       { steps, up },
     );
-  expect(await pull([[308, 20], [330, 40], [348, 200], [348, 200]], true), "the card goes with the finger").toBeCloseTo(40, 0);
+  const rest = (message: string) => expect.poll(() => win.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).f), { message }).toBeCloseTo(0, 0);
+  await rest("it's all the way up");
+  // (48 px, less the 6 that tell a pull from a tap)
+  expect(await pull([[308, 20], [330, 40], [348, 200], [348, 200]], true), "the card goes with the finger").toBeCloseTo(42, 0);
   await expect(win).toHaveAttribute("data-open", "1");
-  await expect.poll(() => win.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).f), { message: "let go soon, it springs back" }).toBeCloseTo(0, 0);
+  await rest("let go soon, it springs back");
   await pull([[310, 16], [360, 16], [430, 16]], true);
   await expect(win).toHaveAttribute("data-open", "0");
   expect(p.errors).toEqual([]);

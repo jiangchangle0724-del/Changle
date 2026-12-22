@@ -1,5 +1,5 @@
 // Helpers: a "phone" is a separate browser context (its own storage, like its own device).
-import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 export interface Phone {
   name: string;
@@ -109,7 +109,7 @@ export async function createRoom(request: APIRequestContext, body: object): Prom
   return (await res.json()).code;
 }
 
-/** Open the room link, set a name, start a team of one. */
+/** Open the room link (a phone gets a team of its own as it comes in) and type a name, which is the team's too. */
 export async function joinWithTeam(p: Phone, code: string) {
   await p.page.goto(`/trip/r/${code}`);
   try {
@@ -118,11 +118,21 @@ export async function joinWithTeam(p: Phone, code: string) {
     await explain(p, "no lobby");
     throw e;
   }
+  await expect(p.page.locator(".teams li.mine")).toBeVisible();
   const name = p.page.locator(".lobby .field input");
   await name.fill(p.name);
   await name.blur();
-  await p.page.getByRole("button", { name: "新建一队" }).click();
-  await expect(p.page.locator(".teams li.mine")).toBeVisible();
+  await expect(p.page.locator(".teams li.mine b")).toHaveText(p.name.slice(0, 16));
+}
+
+/** Open the lobby's 玩法设置 (on the host's phone), change something in it, and close it. */
+export async function withRules(host: Phone, change: (sheet: Locator) => Promise<void>) {
+  await host.page.getByRole("button", { name: /^(玩法设置|Game rules)$/ }).click();
+  const sheet = host.page.locator(".rules-sheet");
+  await expect(sheet).toBeVisible();
+  await change(sheet);
+  await host.page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
 }
 
 /**
@@ -131,11 +141,18 @@ export async function joinWithTeam(p: Phone, code: string) {
  * quiz's own tests, quiz.spec.ts, cover that).
  */
 export async function quizOff(host: Phone) {
-  const box = host.page.getByRole("checkbox", { name: /城市抢答|City trivia/ });
-  // (the box shows what the room says, which comes back a moment after the tap: tapped, then waited
-  // for; `uncheck` wants it changed the instant it has tapped, and failed on a busy machine)
-  if (await box.isChecked()) await box.click();
-  await expect(box).not.toBeChecked({ timeout: 10_000 });
+  await withRules(host, (sheet) => flip(sheet, /城市抢答|City trivia/, false));
+}
+
+/**
+ * Flip one of the rules' switches. (It shows what the room says, which comes back a moment after the
+ * tap: tapped, then waited for; `uncheck` wants it changed the instant it has tapped, and failed on a
+ * busy machine.)
+ */
+export async function flip(sheet: Locator, name: RegExp, on: boolean) {
+  const box = sheet.getByRole("switch", { name });
+  if ((await box.isChecked()) !== on) await box.click();
+  await expect(box).toBeChecked({ checked: on, timeout: 10_000 });
 }
 
 /**

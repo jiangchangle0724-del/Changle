@@ -433,14 +433,16 @@ input::placeholder {
   vertical-align: -1px;
   flex: none;
 }
+/* (under the teams, clear of the card, the bar and the big button) */
 .toasts {
   position: fixed;
   left: 50%;
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  top: calc(84px + env(safe-area-inset-top, 0px));
   transform: translateX(-50%);
   display: grid;
+  justify-items: center;
   gap: 6px;
-  z-index: 50;
+  z-index: 58;
   width: min(92vw, 420px);
   pointer-events: none;
 }
@@ -457,7 +459,7 @@ input::placeholder {
 @keyframes pop {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(-6px);
   }
 }
 .center-msg {

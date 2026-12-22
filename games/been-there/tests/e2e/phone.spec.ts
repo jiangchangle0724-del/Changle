@@ -449,7 +449,6 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
   await joinWithTeam(a, code);
   await joinWithTeam(b, code);
   await c.page.goto(`/trip/r/${code}`);
-  await c.page.getByRole("button", { name: "New team" }).click();
   await expect(c.page.locator(".teams li.mine")).toBeVisible();
   const phones = [a, b, c];
   for (const p of phones) await fits(p, "lobby");

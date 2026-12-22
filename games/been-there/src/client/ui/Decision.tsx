@@ -308,11 +308,12 @@ function Buy({ v, at, price, seat, act }: { v: RoomView; at: number; price: numb
           <b>{spaceName(at)}</b>
           {otherName(at) && <small>{otherName(at)}</small>}
         </p>
+        <SetDots v={v} at={at} />
+        {/* (in dollars it's on the button; here, what it would be there) */}
         <p class="buy-price">
           <b class="num">{money(price)}</b>
           <LocalMoney city={city?.id} n={price} />
         </p>
-        <SetDots v={v} at={at} />
         <p class="buy-rent">
           {r ? t("rentRange", { a: money(r[0]), b: money(r[6]) }) : route ? t("routeRent", { list: s.cfg.routeRent.map(money).join(" / ") }) : t("serviceRent", { a: s.cfg.serviceTimes[0], b: s.cfg.serviceTimes[1] })}
         </p>

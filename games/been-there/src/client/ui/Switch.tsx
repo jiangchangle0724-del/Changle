@@ -9,7 +9,7 @@ export function Switch({ on, onChange, label, hint, disabled }: { on: boolean; o
         <b>{label}</b>
         {hint && <small>{hint}</small>}
       </span>
-      <input type="checkbox" class="switch" checked={on} disabled={disabled} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+      <input type="checkbox" role="switch" class="switch" checked={on} disabled={disabled} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
     </label>
   );
 }
