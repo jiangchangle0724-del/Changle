@@ -217,9 +217,9 @@ export class Show {
     // ---- the coach
     const feet: [number, number, number][] = [];
     const pose = this.coachPose(m, dt);
+    this.turnRound(m, dt);
     this.coach.rim(this.world.rimA, this.world.rimB, 0.95);
     this.coach.frame(pose, this.fresh ? 0 : dt);
-    this.turnRound(m, dt);
     feet.push([this.coach.mesh.position.x + pose.rx + pose.px, this.coach.mesh.position.z + pose.rz + pose.pz, 0.98 * this.coach.mesh.scale.x]);
 
     // ---- everybody

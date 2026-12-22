@@ -31,6 +31,7 @@ import { TruthRecap } from "./TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
 import { HeatChoice, heatName, TruthSetup } from "./TruthSetup";
+import { useShot, type Kept as ShotCard } from "./TruthShot";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
@@ -486,10 +487,16 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     deal(fate, slots.current[fate] ?? null);
   };
 
+  /** the card as a picture, now or once its round is over (TruthShot.tsx); a whisper is nobody else's business */
+  const shot = useShot();
+  const cardNow = (how?: "done" | "paid"): ShotCard | null =>
+    kind === "secret" || !words || !who ? null : { kind, heat, words, color: colorOf(who.id), name: who.name, how, dry: family || custom };
+
   /** how the one who was up feels about it, back in their seat */
   const mood = useRef<Face>("phew");
-  const nextRound = (face: Face = "phew") => {
+  const nextRound = (face: Face = "phew", how?: "done" | "paid") => {
     mood.current = face;
+    shot.over(how ? cardNow(how) : null);
     setPhase("spin");
     setUp(false);
     setPrompt(null);
@@ -540,14 +547,14 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     if (!who) return;
     count(who.id, "p");
     setPayer(who.id);
-    penalty.show({ who: [who.name], kind: "sip" }, () => nextRound("hit"));
+    penalty.show({ who: [who.name], kind: "sip" }, () => nextRound("hit", "paid"));
   };
   const done = () => {
     if (!who) return;
     count(who.id, kind === "truth" ? "t" : "d");
     if (sound) truthSfx.done();
     setCheer((c) => ({ id: who.id, n: (c?.n ?? 0) + 1 }));
-    nextRound();
+    nextRound("phew", "done");
   };
 
   // the room: dark at the edges while the bottle spins, a flash when it lands, dimmer for a whisper
@@ -576,6 +583,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const whole = useRef<HTMLDivElement>(null);
   useKeyFocus(whole, `${phase}-${showing}-${drawn}-${asked}-${flipping}-${table.spinning}`);
   const doneWord = kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
+  const picture = phase === "card" ? cardNow() : null;
 
   // each moment's buttons, always at the bottom by the thumb (the main one on the right)
   const buttons =
@@ -729,10 +737,11 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             {!family && <HeatChoice heat={heat} onPick={setHeat} />}
             <div className="set-list">
               <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Who came, who left, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
-              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on ? (zh ? "说个主题让 AI 出，或者自己写" : "Name a theme for the AI, or write your own") : zh ? "你们写的先抽到" : "The ones you write come up first"} count={extra} onOpen={ai.show} />
+              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on && ai.status.left !== 0 ? (zh ? "说个主题让 AI 出，或者自己写" : "Name a theme for the AI, or write your own") : zh ? "你们写的先抽到" : "The ones you write come up first"} count={extra} onOpen={ai.show} />
             </div>
           </TruthSetup>
         )}
+        {!arranging && shot.onTable}
 
         <div ref={scene} className="td-scene" aria-live="polite" data-kind={phase === "card" ? kind : undefined}>
           {showing && who && (
@@ -790,6 +799,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                         {zh ? "换一张" : "Swap"}
                       </button>
                     )}
+                    {picture && shot.onCard(picture)}
                   </span>
                 }
                 note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(SAY_NO) : undefined}
@@ -859,6 +869,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         }}
         later={phase !== "spin"}
       />
+      {shot.sheet}
     </GameShell>
   );
 }

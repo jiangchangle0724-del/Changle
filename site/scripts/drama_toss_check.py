@@ -57,11 +57,15 @@ def main():
         calm.wait_for_timeout(200)
         ok(calm.locator(".dm-toss .dm-petal").count() == 0, "and no petals fly")
 
-        # a tap on an actor aims at them; a tomato: a splat that drips, then fades, on the other fan's little stage too
-        aimed = fan.locator(".dm-stagebox button.dm-actor, .dm-stagebox .dm-actor[role=button]")
-        if aimed.count() > 1:
-            aimed.nth(1).click()
-            fan.wait_for_timeout(700)
+        # a tap on someone else on the stage throws at them, and what's thrown next goes there too;
+        # a tomato: a splat that drips, then fades, on the other fan's little stage too
+        fan.wait_for_timeout(500)  # (one throw every 450 ms)
+        away = fan.locator(".dm-stagebox .dm-actor:not(.is-aimed) .dm-actor-pick").first
+        to = away.get_attribute("aria-label")
+        away.click()
+        ok(until(lambda: fan.locator(".dm-stagebox .dm-actor.is-aimed .dm-actor-pick").get_attribute("aria-label") == to, 2000, 40), "a tap on the other actor aims at them")
+        ok(until(lambda: tv.locator(".dm-toss .dm-fly.is-rose").count() == 3, 2000, 40), "and throws them a rose")
+        fan.wait_for_timeout(500)
         fan.locator(".dm-toss-btn.is-tomato").click()
         ok(until(lambda: tv.locator(".dm-toss .dm-splat").count() >= 1, 2000, 40), "a tomato splats on the TV")
         tv.wait_for_timeout(900)

@@ -48,12 +48,14 @@ const LONG_RUN_MS = 1_800;
  * `heeds`: how often it does what the whole crowd does in a moment (the horn, the dance, the call): the rest
  * of the time it walks on, and there it is, for whoever is watching. Measured against make-believe people
  * (2026-12-22): a beginner wins half their rounds at 0, someone who's got the idea about half at 1, a good
- * player a third at 2. In the other modes, `aim`: how often it picks the right body of the few it could be;
+ * player a third at 2; -1 is 闯关's first levels' (levels.ts): it goes after nobody, swings at passers-by all
+ * the time and walks on through every moment (and at thin air: `loose`), for someone who's never played. In the other modes, `aim`: how often it picks the right body of the few it could be;
  * `slow`: how long it takes to see a thing (ms); `slips`: how often it's still walking when the big dumpling
  * turns round.
  */
-export type Level = 0 | 1 | 2;
-const SKILLS: Record<Level, { sure: number; misses: number; wild: number; clumsy: boolean; lieLow: number; pace: number; heeds: number; aim: number; slow: number; slips: number }> = {
+export type Level = -1 | 0 | 1 | 2;
+const SKILLS: Record<Level, { sure: number; misses: number; wild: number; loose?: number; clumsy: boolean; lieLow: number; pace: number; heeds: number; aim: number; slow: number; slips: number }> = {
+  [-1]: { sure: 1e9, misses: 1, wild: 0.6, loose: 0.3, clumsy: true, lieLow: 8_000, pace: 0.5, heeds: 0, aim: 0.22, slow: 1_600, slips: 0.22 },
   0: { sure: 12, misses: 0.8, wild: 0.3, clumsy: true, lieLow: 8_000, pace: 0.5, heeds: 0.35, aim: 0.38, slow: 1_100, slips: 0.12 },
   1: { sure: 6, misses: 0.5, wild: 0.15, clumsy: false, lieLow: 5_000, pace: 0.55, heeds: 0.7, aim: 0.56, slow: 700, slips: 0.07 },
   2: { sure: 2, misses: 0, wild: 0.05, clumsy: false, lieLow: 2_400, pace: 0.65, heeds: 0.95, aim: 0.74, slow: 400, slips: 0.035 }
@@ -316,13 +318,14 @@ export class Computers {
     if (now >= brain.nextLook) {
       // now and then it takes a swing at whoever is in front (and sometimes hits a passer-by)
       brain.nextLook = now + 1_800 + Math.random() * 2_400;
-      const front = game.characters.find((other, index) => {
+      const front = game.characters.filter((other, index) => {
         if (index === at) return false;
         const dx = other.x - body.x;
         const dy = other.y - body.y;
-        return Math.hypot(dx, dy) <= PUNCH_RANGE * 0.8 && angleDiff(Math.atan2(dy, dx), body.facing) <= PUNCH_ARC / 2 && !(skill.clumsy && other.kind === "player");
+        return Math.hypot(dx, dy) <= PUNCH_RANGE * 0.8 && angleDiff(Math.atan2(dy, dx), body.facing) <= PUNCH_ARC / 2;
       });
-      if (front && Math.random() < skill.wild) hands.act(id, "punch");
+      const worth = front.some((other) => !(skill.clumsy && other.kind === "player"));
+      if (Math.random() < (worth ? skill.wild : front.length ? 0 : skill.loose ?? 0)) hands.act(id, "punch");
     }
     return strolling;
   }
@@ -464,7 +467,7 @@ export class Computers {
   /** 木头人: off with the crowd once the dumpling looks away, still once it calls; now and then a beat too late (`slips`). */
   private statues(brain: Brain, computer: Computer, _at: number, body: Character, game: MatchState, hands: Hands, now: number): Vector {
     const skill = SKILLS[computer.level];
-    const beat = statueBeat(game.seed, game.startedAt, now);
+    const beat = statueBeat(game.seed, game.startedAt, now, game.statues?.quick);
     if (now < game.startedAt) return { x: 0, y: 0 };
     if (beat.phase === "go" && brain.turn !== beat.n) {
       brain.turn = beat.n;

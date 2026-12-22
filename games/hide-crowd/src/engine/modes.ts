@@ -76,6 +76,10 @@ export interface HotState {
   /** when the next one lands on someone (null: one is about) */
   nextAt: number | null;
   lives: Record<string, number>;
+  /** how many lives everyone began with */
+  began?: number;
+  /** a level's: its fuse is this long, however many are left */
+  fuse?: number;
 }
 
 // ---------- 抢皇冠 ----------
@@ -122,6 +126,8 @@ export interface StatuesState {
   laps: number;
   /** how many times the dumpling saw each move */
   caught: Record<string, number>;
+  /** a level's: it calls this much quicker (1: as ever) */
+  quick?: number;
 }
 
 export interface Beat {
@@ -133,13 +139,13 @@ export interface Beat {
   endsAt: number;
 }
 
-/** What the big dumpling is doing now, by the round's dice: walk a while, the call, then a stare. */
-export function statueBeat(seed: number, startedAt: number, now: number): Beat {
+/** What the big dumpling is doing now, by the round's dice: walk a while, the call, then a stare. `quick`: how much quicker it calls (and turns away for a little less). */
+export function statueBeat(seed: number, startedAt: number, now: number, quick = 1): Beat {
   let at = startedAt;
   for (let n = 0; ; n++) {
     const random = seeded(Math.imul(seed, 40_503) + n * 7_919);
-    const go = n === 0 ? 3_000 : 1_500 + random() * 2_700;
-    const call = n === 0 ? 1_400 : CALL_MS.least + random() * (CALL_MS.most - CALL_MS.least);
+    const go = n === 0 ? 3_000 : (1_500 + random() * 2_700) / Math.sqrt(quick);
+    const call = (n === 0 ? 1_400 : CALL_MS.least + random() * (CALL_MS.most - CALL_MS.least)) / quick;
     const stop = 1_600 + random() * 1_500;
     if (now < at + go) return { phase: "go", n, since: at, endsAt: at + go };
     at += go;
@@ -151,13 +157,13 @@ export function statueBeat(seed: number, startedAt: number, now: number): Beat {
 }
 
 /** A passer-by walking across with everyone else: its own pace, its own lane, now and then a turn it sits out, and always still in time. */
-export function marchStep(body: Pick<Character, "id" | "x" | "y" | "plan" | "facing">, game: Pick<MatchState, "seed" | "startedAt">, now: number): CrowdStep {
+export function marchStep(body: Pick<Character, "id" | "x" | "y" | "plan" | "facing">, game: Pick<MatchState, "seed" | "startedAt" | "statues">, now: number): CrowdStep {
   const still: CrowdStep = { plan: body.plan, heading: { x: 0, y: 0 }, pace: 0, face: 0, glance: false, leaving: true };
   const own = idHash(body.id);
   if (now < game.startedAt) return { ...still, glance: own % 3 === 0, face: null };
   // (out of the picture: round to the start again, in a hurry)
   if (body.x < -12 || body.x > ARENA.width + 12) return { ...still, heading: { x: 1, y: 0 }, pace: RUN_PACE, face: null };
-  const beat = statueBeat(game.seed, game.startedAt, now);
+  const beat = statueBeat(game.seed, game.startedAt, now, game.statues?.quick);
   const dice = seeded(Math.imul(own, 131) + beat.n * 97 + game.seed);
   const late = dice();
   // (some hang about at the start for a turn or three: there's always a crowd there to get up in)
@@ -191,14 +197,15 @@ const bodyOf = (state: MatchState, owner: string | null) => (owner ? state.chara
 const onFeet = (body: Character | undefined, now: number): body is Character => !!body && now >= body.stunnedUntil && body.hideAt === null;
 
 /** A round's own state for its mode, as it begins. */
-export function modeStart(mode: Mode, players: readonly string[], startedAt: number, options: { keep?: number; laps?: number; goalMs?: number | null }): Partial<MatchState> {
+export function modeStart(mode: Mode, players: readonly string[], startedAt: number, options: { keep?: number; laps?: number; goalMs?: number | null; lives?: number; fuseMs?: number; quick?: number }): Partial<MatchState> {
   if (mode === "classic") return {};
   const base = { mode, roster: [...players], fallen: [], home: [], keep: options.keep ?? 1 };
   if (mode === "hot") {
-    return { ...base, hot: { holder: null, from: null, safeUntil: 0, fuseAt: 0, lasts: 0, latest: 0, nextAt: startedAt + HOT_FIRST_MS, lives: Object.fromEntries(players.map((owner) => [owner, livesFor(players.length)])) } };
+    const lives = options.lives ?? livesFor(players.length);
+    return { ...base, hot: { holder: null, from: null, safeUntil: 0, fuseAt: 0, lasts: 0, latest: 0, nextAt: startedAt + HOT_FIRST_MS, began: lives, lives: Object.fromEntries(players.map((owner) => [owner, lives])), ...(options.fuseMs ? { fuse: options.fuseMs } : {}) } };
   }
   if (mode === "crown") return { ...base, crown: { holder: null, kept: {}, takes: {}, glintAt: 0, goal: options.goalMs === undefined ? CROWN_GOAL_MS : options.goalMs } };
-  return { ...base, statues: { laps: options.laps ?? STATUES_LAPS, caught: {} } };
+  return { ...base, statues: { laps: options.laps ?? STATUES_LAPS, caught: {}, ...(options.quick ? { quick: options.quick } : {}) } };
 }
 
 /** The nearest player the dumpling can be handed to, from whoever has it: which way, and how far (null: nobody has it, or there's nobody to hand it to). */
@@ -352,7 +359,7 @@ function hotTick(state: MatchState, now: number): void {
     if (now < hot.nextAt) return;
     const holder = someone(state, hot.from, now);
     if (!holder) return;
-    const lasts = fuseFor(stillIn(state).length);
+    const lasts = hot.fuse ?? fuseFor(stillIn(state).length);
     state.hot = { ...hot, holder, from: null, safeUntil: 0, fuseAt: now + lasts, lasts, latest: now + lasts + HOT_EXTRA_MS, nextAt: null };
     addEvent(state, "hot", null, holder);
     return;
@@ -422,7 +429,7 @@ export function modeAfter(state: MatchState, inputs: Record<string, Vector>, ela
   }
   const statues = state.statues;
   if (!statues) return;
-  const beat = statueBeat(state.seed, state.startedAt, now);
+  const beat = statueBeat(state.seed, state.startedAt, now, statues.quick);
   const watched = beat.phase === "stop" && now >= beat.since + STOP_GRACE_MS;
   for (const body of state.characters) {
     if (body.kind !== "player" || !body.ownerId || !onFeet(body, now)) continue;
@@ -474,7 +481,7 @@ export function modeTimeUp(state: MatchState, now: number): void {
         state.overtimeAt = now;
         addEvent(state, "overtime", null, null);
       }
-      if (now < state.overtimeAt + OVERTIME_MOST_MS) return;
+      if (now < state.overtimeAt + (state.overtimeMs ?? OVERTIME_MOST_MS)) return;
     }
   }
   modeOver(state);

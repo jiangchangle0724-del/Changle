@@ -112,10 +112,12 @@ def give(pg, tag=None):
     pg.wait_for_selector(".kg-numbers")
     seal = btn(pg, "盖章下旨", "Seal it")
     ok(seal.is_disabled(), "no seal before the numbers are called")
-    want = pg.locator(".kg-order .is-blank").count()
+    # (someone may be in the order twice: as many as it takes, not as many as there are blanks)
+    want = 0
     nums = pg.locator(".kg-numbers button")
-    for i in range(want):
-        nums.nth(i).click()
+    while seal.is_disabled() and want < 3:
+        nums.nth(want).click()
+        want += 1
     ok(pg.locator(".kg-order .is-blank").count() == 0 and nums.locator("visible=true").count() >= 3, f"{want} called, every blank filled")
     ok(pg.locator(".kg-numbers [aria-pressed=true]").count() == want, "and the coins say which")
     if tag:

@@ -49,6 +49,7 @@ import { freshEvents } from "../fresh";
 import { useLanded } from "./useLanded";
 import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
 import type { ScreenPart } from "../camera";
+import { wallNow } from "../now";
 import { openPlayground, type Guest, type Playground } from "../playground";
 import { DEMO_ROUND_MS, openDemo } from "../practice";
 import { reducedNow } from "../prefs";
@@ -167,7 +168,7 @@ function LobbyCrowd(props: { view: RoomView; online: boolean; send: Session["sen
           arena: game.arena,
           drift: game.drift,
           maxSpeed: 0,
-          receivedAt: Date.now(),
+          receivedAt: wallNow(),
           impactId: events.impactId,
           impactType: events.impactType,
           flash: events.flash,
@@ -190,7 +191,7 @@ function LobbyCrowd(props: { view: RoomView; online: boolean; send: Session["sen
       from,
       onFrame: ({ arena, avatars, impact, playing: now }) => {
         setPlaying(now);
-        setShown({ avatars, arena, drift: { x: 0, y: 0 }, maxSpeed: 0, receivedAt: Date.now(), impactId: impact.id, impactType: impact.type, moment: null, clock: { leftMs: MATCH_MS * TITLE_FROM } });
+        setShown({ avatars, arena, drift: { x: 0, y: 0 }, maxSpeed: 0, receivedAt: wallNow(), impactId: impact.id, impactType: impact.type, moment: null, clock: { leftMs: MATCH_MS * TITLE_FROM } });
         if (impact.id === heard) return;
         heard = impact.id;
         if (impact.type === "tag") sfx.bonk();

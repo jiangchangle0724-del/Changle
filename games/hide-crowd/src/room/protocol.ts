@@ -1,6 +1,7 @@
 // What the room's server and the pages say to each other. Every word a player reads is chosen by
 // the page (src/client/i18n.ts) from these keys and numbers, in its own language.
 import type { ArenaId, AwardKey, MatchEvent, Mode, MomentKind, Pose, TagCall } from "../engine";
+import type { GoalNow, Twist } from "./levels";
 
 export type Lang = "zh" | "en";
 /** a phone in someone's hand, or a big screen (a TV, a computer, a phone mirrored to a TV) */
@@ -19,6 +20,8 @@ export type ClientMsg =
   | { t: "vote"; arena: ArenaId }
   /** between rounds: another flavour for your 团子 (the next one nobody has) */
   | { t: "seat" }
+  /** the hat your 团子 has on, won in 闯关 (0: none): only for show, so the phone's word is good enough */
+  | { t: "hat"; hat: number }
   /** the host: start a round (from the lobby, or again after one) */
   | { t: "start" }
   /** the host: back to the lobby after a round (to pick another arena) */
@@ -29,6 +32,8 @@ export type ClientMsg =
   | { t: "match"; on: boolean }
   /** the host: what to play */
   | { t: "play"; play: Play }
+  /** practice only (client practice.ts; a room on the server takes no notice): play this level, its card first or straight on */
+  | { t: "level"; id: number; card: boolean }
   /** the host: everyone goes back to the changle.ca table */
   | { t: "end" }
   | { t: "leave" }
@@ -84,6 +89,8 @@ export interface PlayerView {
   trickster?: number;
   /** a computer, filling an empty place (room/computers.ts) */
   bot?: true;
+  /** the hat their 团子 has on (闯关's, client/dango.ts: 1 to 4; missing: none) */
+  hat?: number;
   /** 烫手团子: how many more times it can go off in their hands; 抢皇冠: how long they've worn it (tenths of a second); 木头人: how many times across */
   lives?: number;
   kept?: number;
@@ -226,6 +233,8 @@ export interface HotView {
   leftMs: number;
   lastsMs: number;
   body: number | null;
+  /** how many lives everyone began with */
+  lives: number;
 }
 
 /** 抢皇冠: who wears it (never which body), and how long wins (null: the round runs its whole time). */
@@ -404,12 +413,28 @@ export interface RoomView {
    * go through from it (1 in the final), the road (8, 5, 3, 1), and this phone: out in which stage, if it is
    */
   knockout: { stage: number; stages: number; through: number; final: boolean; path: number[]; out: number | null; done: boolean; /** 淘汰挑战赛: how each stage is played */ modes?: Mode[]; /** and whether this phone's player can still come back once (missing: nothing to say of it) */ spare?: boolean } | null;
+  /** 闯关 (practice only, room/levels.ts): the level that's on, or just over */
+  level?: LevelView;
   game: GameView | null;
   result: ResultView | null;
   /** the host took everyone back to the table: every page goes there */
   ended: boolean;
   /** the server's clock when it sent this */
   now: number;
+}
+
+/**
+ * A level: its number (1 the first), how its goals stand, what's odd about it, the hearts and the punches left
+ * if it has only so many, the look everyone wears if they all wear one, and once it's over what it came to.
+ */
+export interface LevelView {
+  id: number;
+  goals: GoalNow[];
+  twists: readonly Twist[];
+  hearts?: number;
+  fists?: number;
+  look?: number;
+  end?: { passed: boolean; stars: [boolean, boolean, boolean] };
 }
 
 export interface RoomInfo {

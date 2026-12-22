@@ -8,8 +8,9 @@ import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import type { DramaCall } from "./calls";
 import { ASK_GAP_MS, extraAt, nextTurn, opener, type LiveCue } from "./cues";
+import { Words } from "./Words";
 import { Ktv, ktvMs } from "./Ktv";
-import { canSpeak, speak } from "./narrator";
+import { canSpeak, speak, tongueOf } from "./narrator";
 import { clockText, dressOf, MiniMask, type Actor } from "./parts";
 import { colorOfSeat, Puppet } from "./Puppet";
 import { lookFor, type Mood } from "./puppetArt";
@@ -60,9 +61,9 @@ function Hear({ text, zh }: { text: string; zh: boolean }) {
   );
 }
 
-/** How big the line can be: short ones fill the card, long ones still fit it. */
+/** How big the line can be: short ones fill the card, long ones still fit it. (By its own letters: a scene may be in one language only.) */
 const sizeOf = (text: string, zh: boolean) => {
-  const n = zh ? Array.from(text).length : text.length / 2.4;
+  const n = tongueOf(text, zh ? "zh" : "en") === "zh" ? Array.from(text).length : text.length / 2.4;
   return n <= 18 ? "xl" : n <= 34 ? "lg" : "md";
 };
 
@@ -115,17 +116,17 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
           <span className="dm-cue-tag">{zh ? `剧情第 ${c.i + 1} 步` : `Step ${c.i + 1} of the story`}</span>
           {progress}
         </header>
-        {c.beat && <p className="dm-cue-say" data-size={sizeOf(tx(c.beat), zh)}>{tx(c.beat)}</p>}
+        {c.beat && <p className="dm-cue-say" data-size={sizeOf(tx(c.beat), zh)}><Words text={tx(c.beat)} /></p>}
         {v.twist && c.i === 2 && (
           <p className="dm-cue-ask">
             <span className="dm-cue-to">{zh ? "剧情反转" : "Twist"}</span>
-            {tx(v.twist)}
+            <Words text={tx(v.twist)} />
           </p>
         )}
         {first && (
           <p className="dm-cue-ask">
             <span className="dm-cue-to">{zh ? "你开口第一句" : "You open with"}</span>
-            {tx(first)}
+            <Words text={tx(first)} />
           </p>
         )}
         {mine && !first && <p className="dm-cue-note">{zh ? "用自己的话演，演到差不多了点「下一步」" : "Play it in your own words, then tap Next step"}</p>}
@@ -199,7 +200,9 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
       {extra && (
         <p className="dm-cue-extra">
           <MiniMask culprit={culprit} />
-          <span>{tx(extra)}</span>
+          <span>
+            <Words text={tx(extra)} />
+          </span>
         </p>
       )}
       {/* a duel is all in the how: always there; a role's habit, where there's room (it's on their card too) */}
@@ -248,7 +251,7 @@ function TwistCard({ twist, since }: { twist: T; since: number }) {
     <section className="dm-cue is-twist" ref={ref} role="status">
       <p className="dm-cue-twist-label">{zh ? "剧情反转！" : "Plot twist!"}</p>
       <p className="dm-cue-say" data-size={sizeOf(zh ? twist.zh : twist.en, zh)}>
-        {zh ? twist.zh : twist.en}
+        <Words text={zh ? twist.zh : twist.en} />
       </p>
     </section>
   );
@@ -307,7 +310,7 @@ function Prompt({ v, c, reading, since, who, onTap }: { v: DramaView; c: LiveCue
           if (!reading && i > c.i) return null;
           return (
             <p key={i} className={i < c.i ? "is-done" : i === c.i ? "is-on" : ""} data-on={i === c.i || undefined}>
-              {i === c.i ? <Ktv key={`${v.round}|${i}`} text={text} zh={zh} mode={reading ? "fill" : "reveal"} since={since} /> : text}
+              {i === c.i ? <Ktv key={`${v.round}|${i}`} text={text} zh={zh} mode={reading ? "fill" : "reveal"} since={since} /> : <Words text={text} />}
             </p>
           );
         })}

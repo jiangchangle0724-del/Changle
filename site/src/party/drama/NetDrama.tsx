@@ -69,7 +69,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const actionRow = <div className="dm-dock-row" ref={setActionHost} />;
   const credit = creditOf(v, nameOf, zh, true);
   // 现编一出: the AI writes the next act from everyone's ideas; the host's phone does the asking
-  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own });
+  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own, only: !!v.own?.only && v.own.only === lang });
+  // what this phone reads, for the writer (a room from before this doesn't ask)
+  const tongue = v.own?.tongue;
+  useEffect(() => {
+    if (player && tongue !== undefined && tongue !== lang) g("speak", { lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, tongue, lang]);
   const ideas = (between: boolean) => player && <Ideas v={v} me={me} host={isHost} face={face} ai={isHost ? ai : undefined} between={between} onIdea={(text) => g("idea", { text })} onTake={(n) => g("unidea", { n })} />;
 
   // 全家模式 on the host's phone: nothing spicy at their table
