@@ -13,3 +13,4 @@ __pycache__/
 dist-xhs/
 # 一本正经 checks write their screenshots here
 local-shots/straightface*/
+ios-touch/
