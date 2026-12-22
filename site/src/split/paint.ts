@@ -1,30 +1,39 @@
 /**
- * Draws the 结清图 on a canvas (picture.ts says what is on it): 1080 pixels wide and as tall as it
- * needs, in the page's own night, its own type, the tool's amber and the ledger's face colours,
- * read from the design tokens (src/styles/tokens.css) where the picture is made. Sizes
- * are the page's, three times over: a phone's screen is about 360 wide, a chat app shows the picture
- * about that wide, and the text on it reads at the size it does in 两清.
+ * Draws the three pictures 两清 sends to a group chat, each on a canvas 1080 pixels wide: 结清图 (who
+ * pays whom: picture.ts), 两清图 (the ledger squared: moment.ts) and 回顾图 (its story: review.ts). Those
+ * say what is on each; how it looks is here, in the page's own night, its own type and its people's
+ * colours, read from the design tokens (src/styles/tokens.css) where the picture is made. Sizes are
+ * the page's, three times over: a phone's screen is about 360 wide, a chat app shows the picture
+ * about that wide, and the words on it read at the size they do in 两清.
  *
- * Checked in a browser (scripts/split_check.ts): the picture is saved beside the screens it is shown on.
+ * They are one family (2026-12-21): the ledger's little world stands on each, large, and the night
+ * takes its light; money goes from face to face as it does on 结清; and each ends in the code that
+ * opens 两清. They are what people who have never opened it see first.
+ *
+ * Checked in a browser (scripts/split_check.ts): each picture is saved beside the screens it is shown on.
  */
+import { CATEGORY_GEL, type Category } from "./categories";
 import { qrPath } from "./invite";
 import type { Moment } from "./moment";
-import { POSTER_URL, type Picture, type PictureFace } from "./picture";
-import type { ReviewPicture } from "./review";
+import { POSTER_URL, type Picture, type PictureFace, type PictureRow } from "./picture";
+import type { ReviewPicture, Told } from "./review";
 import { W } from "./words";
+import { large } from "./worldart";
+import type { World } from "./worlds";
 
-/** The page's colours and type, as the picture takes them. */
+/** The page's colours and type, as the pictures take them. */
 const TOKENS = {
   bg: "--color-bg",
   text: "--color-text",
   text2: "--color-text-2",
   text3: "--color-text-3",
   line: "--color-line-soft",
+  surface: "--color-surface",
+  raised: "--color-raised",
   amber: "--type-tool",
   success: "--color-success",
-  // (the 两清 seal's red ink, on the page as on 两清时刻's picture)
+  // (the 两清 seal's red ink, as on the page)
   ink: "--gel-coral",
-  seal: "--gel-vermilion",
   paper: "--color-paper",
   initial: "--color-on-accent",
   display: "--font-display",
@@ -33,33 +42,72 @@ const TOKENS = {
 
 /** The ledger's palette, in .split-face.is-tone-* order. */
 export const FACE_GELS = ["violet", "mint", "amber", "cyan", "pink", "lime", "coral", "periwinkle", "aqua", "tangerine", "orchid", "blue", "lemon", "jade", "rose"];
-export type Look = Record<keyof typeof TOKENS, string> & { faces: string[] };
+export type Look = Record<keyof typeof TOKENS, string> & { faces: string[]; kinds: Record<Category, string>; /** the light of the ledger's world */ world: string };
 
-/** The page's look, from its tokens. */
-export function lookOf(root: Element = document.documentElement): Look {
-  const style = getComputedStyle(root);
+/** The page's look, from its tokens, in a world's light. */
+export function lookOf(world: World): Look {
+  // (its light is its class's, in split.css)
+  const lit = document.createElement("i");
+  lit.className = `is-world-${world}`;
+  lit.hidden = true;
+  document.body.append(lit);
+  const style = getComputedStyle(lit);
   const read = (token: string) => style.getPropertyValue(token).trim();
   const values = Object.fromEntries(Object.entries(TOKENS).map(([k, token]) => [k, read(token)])) as Record<keyof typeof TOKENS, string>;
-  return { ...values, faces: FACE_GELS.map((gel) => read(`--gel-${gel}`)) };
+  const kinds = Object.fromEntries(Object.entries(CATEGORY_GEL).map(([kind, gel]) => [kind, read(gel.replace("is-", "--gel-")) || values.text3])) as Record<Category, string>;
+  const look = { ...values, faces: FACE_GELS.map((gel) => read(`--gel-${gel}`)), kinds, world: read("--world") || values.amber };
+  lit.remove();
+  return look;
 }
 
-/** The picture's width; everything else is the page's size times U. */
+type Ctx = CanvasRenderingContext2D;
+
+/** The pictures' width; everything else is the page's size times U. */
 export const WIDTH = 1080;
 const U = 3;
-const PAD = 28 * U;
+const PAD = 24 * U;
 const INNER = WIDTH - 2 * PAD;
 
 const font = (weight: number, size: number, family: string) => `${weight} ${size * U}px ${family}`;
 
-/** Wait (a little) for the page's fonts in the weights the picture uses: a canvas draws in whatever has loaded. */
-async function fontsFor(look: Look) {
-  const faces = [font(700, 13, look.display), font(800, 30, look.display), font(800, 20, look.display), font(400, 14, look.body), font(500, 17, look.body), font(600, 14, look.body), font(700, 17, look.body), font(800, 14, look.body)];
-  const loading = Promise.all(faces.map((f) => document.fonts.load(f, `${W.name.zh} ${W.name.en} $0.`).catch(() => []))).then(() => document.fonts.ready);
+/** Wait (a little) for the page's fonts in the weights the pictures use: a canvas draws in whatever has loaded. */
+async function fontsFor(look: Look, words: string) {
+  const faces = [700, 800].map((w) => font(w, 20, look.display)).concat([400, 500, 600, 700, 800].map((w) => font(w, 14, look.body)));
+  const loading = Promise.all(faces.map((f) => document.fonts.load(f, `${W.name.zh} ${W.name.en} $0. ${words}`).catch(() => []))).then(() => document.fonts.ready);
   await Promise.race([loading, new Promise((done) => setTimeout(done, 3000))]);
 }
 
+/** A world's picture; none when it doesn't come in time (no signal), and what is sent is made without it. */
+function worldPicture(world: World): Promise<HTMLImageElement | null> {
+  const img = new Image();
+  img.src = large(world);
+  const here = img.decode().then(
+    () => img,
+    () => null,
+  );
+  return Promise.race([here, new Promise<null>((done) => setTimeout(() => done(null), 4000))]);
+}
+
+function canvasOf(height: number): [HTMLCanvasElement, Ctx] {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.textBaseline = "middle";
+  return [canvas, ctx];
+}
+
+// ---------- words ----------
+
+function write(ctx: Ctx, text: string, x: number, y: number, colour: string, align: CanvasTextAlign = "left") {
+  ctx.fillStyle = colour;
+  ctx.textAlign = align;
+  ctx.fillText(text, x, y);
+}
+
 /** Text cut to fit a width, ending in … when it had to be cut. */
-function fit(ctx: CanvasRenderingContext2D, text: string, width: number): string {
+function fit(ctx: Ctx, text: string, width: number): string {
   if (ctx.measureText(text).width <= width) return text;
   let cut = [...text];
   while (cut.length > 1 && ctx.measureText(`${cut.join("").trimEnd()}…`).width > width) cut = cut.slice(0, -1);
@@ -73,491 +121,588 @@ const PIECES = new RegExp(`${W.name.zh}|[${HAN}]|[^\\s${HAN}]+|\\s+`, "gu");
 /** What never starts a line: a comma, a full stop and the like, which stay at the end of the line before. */
 const CLOSING = /^[\u3001\u3002\uff0c\uff1b\uff1a\uff1f\uff01\uff09\u300d\u300f\u300b\u3009\u3011\u2026,.;:?!)]$/u;
 
-/** Text in lines of a width: Chinese breaks between any two characters (not inside 两清, not before a comma or full stop), Latin at spaces; past `most` lines, the last ends in …. */
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, most: number): string[] {
-  const parts = text.match(PIECES) ?? [];
+/** What never ends one: an opening bracket or quotation mark, which goes with what it opens. */
+const OPENING = /[\uff08\u300c\u300e\u300a\u3008\u3010([]$/u;
+
+/** Text in lines of a width: Chinese breaks between any two characters (not inside 两清, not before a comma or full stop, not after an opening bracket), Latin at spaces. */
+function broken(ctx: Ctx, text: string, width: number): string[] {
   const lines: string[] = [];
   let line = "";
-  for (const part of parts) {
+  for (const part of text.match(PIECES) ?? []) {
     if (!line.trim() || CLOSING.test(part) || ctx.measureText(line + part).width <= width) {
       line = line.trim() ? line + part : part.trimStart();
       continue;
     }
-    lines.push(line.trimEnd());
-    line = part.trimStart();
+    const opened = OPENING.exec(line.trimEnd())?.[0] ?? "";
+    lines.push(line.trimEnd().slice(0, opened ? -1 : undefined));
+    line = opened + part.trimStart();
   }
   if (line.trim()) lines.push(line.trimEnd());
+  return lines;
+}
+
+/** Past `most` lines, the last ends in …. */
+function wrap(ctx: Ctx, text: string, width: number, most: number): string[] {
+  const lines = broken(ctx, text, width);
   const kept = lines.slice(0, most).map((l) => fit(ctx, l, width + (CLOSING.test(l.slice(-1)) ? ctx.measureText(l.slice(-1)).width : 0)));
   if (lines.length > most) kept[most - 1] = fit(ctx, `${kept[most - 1]}…`, width);
   return kept;
 }
 
-const SEAL = 86 * U;
-const CODE = 74 * U;
-
-/** Keep the whole amount or caption, down to 30px at the poster's native size. */
-function sized(ctx: CanvasRenderingContext2D, text: string, family: string, size: number, width: number) {
-  ctx.font = font(800, size, family);
-  while (size > 10 && ctx.measureText(text).width > width) ctx.font = font(800, --size, family);
-}
-
-/** The ledger list's tilted seal, clear of even a two-line title. */
-function stamp(ctx: CanvasRenderingContext2D, look: Look) {
-  ctx.save();
-  ctx.translate(WIDTH - PAD - SEAL / 2, PAD + SEAL / 2);
-  ctx.rotate(-Math.PI / 15);
-  ctx.strokeStyle = ctx.fillStyle = look.seal;
-  ctx.lineWidth = 3 * U;
-  ctx.beginPath();
-  ctx.arc(0, 0, (SEAL - ctx.lineWidth) / 2, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.font = font(800, 32, look.display);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(W.name.zh, 0, 0);
-  ctx.restore();
-}
-
-const PAIR = { radius: 14 * U, gap: 6 * U, arrow: 20 * U, inset: 9 * U };
-
-/** Who pays and who gets, as two columns measured once for the whole plan (U8 #17): the arrow stands in
- *  the same place on every line, and a name cut short is cut the same way each time it comes back. Short
- *  names are never cut; when the two widest don't fit side by side, the payers get at most half. */
-function pairColumns(ctx: CanvasRenderingContext2D, look: Look, rows: { from: PictureFace; to: PictureFace }[], width: number) {
-  const { radius, gap, arrow, inset } = PAIR;
-  const room = width - 2 * (2 * radius + gap + inset) - arrow;
-  ctx.font = font(700, 17, look.body);
-  const widest = (names: string[]) => Math.max(0, ...names.map((n) => ctx.measureText(n).width));
-  const from = widest(rows.map((r) => r.from.name));
-  const to = widest(rows.map((r) => r.to.name));
-  if (from + to <= room) return { from, to };
-  const payers = Math.min(from, Math.max(room / 2, room - to));
-  return { from: payers, to: room - payers };
-}
-
-/** Keep both names visible, each in its column. */
-function pair(ctx: CanvasRenderingContext2D, look: Look, from: PictureFace, to: PictureFace, y: number, cols: { from: number; to: number }, paid = false) {
-  const { radius, gap, arrow, inset } = PAIR;
-  const nameFont = font(700, 17, look.body);
-  ctx.font = nameFont;
-  const first = fit(ctx, from.name, cols.from);
-  const second = fit(ctx, to.name, cols.to);
-  const face = (person: PictureFace, name: string, x: number) => {
-    ctx.fillStyle = look.faces[person.tone];
-    ctx.beginPath();
-    ctx.arc(x + radius, y, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = font(800, 14, look.body);
-    ctx.textAlign = "center";
-    ctx.fillStyle = look.initial;
-    ctx.fillText(person.mark, x + radius, y);
-    ctx.font = nameFont;
-    ctx.textAlign = "left";
-    ctx.fillStyle = look.text;
-    ctx.fillText(name, x + 2 * radius + gap, y);
-    return x + 2 * radius + gap + ctx.measureText(name).width;
-  };
-  face(from, first, PAD);
-  const x = PAD + 2 * radius + gap + cols.from + inset;
-  // (the arrow in the colour of whoever pays, as their curve is on the page; a paid one quiet)
-  ctx.strokeStyle = paid ? look.text2 : look.faces[from.tone];
-  ctx.lineWidth = 1.5 * U;
-  ctx.lineJoin = ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + arrow, y);
-  ctx.moveTo(x + arrow - 5 * U, y - 5 * U);
-  ctx.lineTo(x + arrow, y);
-  ctx.lineTo(x + arrow - 5 * U, y + 5 * U);
-  ctx.stroke();
-  face(to, second, x + arrow + inset);
-}
-
-/** Four modules of paper on every side. Whole pixels keep the code crisp when a chat resizes it. */
-function scanBand(ctx: CanvasRenderingContext2D, p: Picture, look: Look, y: number) {
-  const qr = qrPath(POSTER_URL);
-  ctx.save();
-  ctx.strokeStyle = look.text3;
-  ctx.lineWidth = U;
-  ctx.setLineDash([5 * U, 5 * U]);
-  ctx.beginPath();
-  ctx.moveTo(PAD, y);
-  ctx.lineTo(WIDTH - PAD, y);
-  ctx.stroke();
-  const top = Math.round(y + 20 * U);
-  let x = PAD;
-  if (qr && typeof Path2D !== "undefined") {
-    const unit = Math.round(CODE / (qr.size + 8));
-    const side = (qr.size + 8) * unit;
-    ctx.fillStyle = look.paper;
-    ctx.fillRect(x, top, side, side);
-    ctx.save();
-    ctx.translate(x + 4 * unit, top + 4 * unit);
-    ctx.scale(unit, unit);
-    ctx.fillStyle = look.bg;
-    ctx.fill(new Path2D(qr.d));
-    ctx.restore();
-    x += side + 18 * U;
+/** Words as large as they go, whole, in a width and so many lines; at the smallest size, cut. Sets the font. */
+function set(ctx: Ctx, text: string, weight: number, family: string, from: number, to: number, width: number, most = 1): { size: number; lines: string[] } {
+  for (let size = from; ; size--) {
+    ctx.font = font(weight, size, family);
+    const lines = most > 1 ? broken(ctx, text, width) : [text];
+    if (lines.length <= most && lines.every((l) => ctx.measureText(l).width <= width)) return { size, lines };
+    if (size <= to) return { size, lines: wrap(ctx, text, width, most) };
   }
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  sized(ctx, p.scan, look.body, 17, WIDTH - PAD - x);
-  ctx.fillStyle = look.text;
-  ctx.fillText(p.scan, x, top + 25 * U);
-  ctx.font = font(700, 13, look.display);
-  ctx.fillStyle = look.amber;
-  ctx.fillText(p.site, x, top + 49 * U);
-  ctx.restore();
+}
+
+/** The ledger's name, as large as it goes whole: on so many lines, or, smaller, on one more. Cut only past that. */
+function named(ctx: Ctx, look: Look, name: string, from: number, width: number, most: number): { size: number; lines: string[] } {
+  const large = set(ctx, name, 800, look.display, from, 20, width, most);
+  return large.lines.at(-1)?.endsWith("…") && !name.endsWith("…") ? set(ctx, name, 800, look.display, 19, 15, width, most + 1) : large;
+}
+
+// ---------- what they are all made of ----------
+
+/** The page's night, in the light of the ledger's world from where that stands. */
+function night(ctx: Ctx, look: Look, x: number, y: number, r: number) {
+  const { width, height } = ctx.canvas;
+  ctx.fillStyle = look.bg;
+  ctx.fillRect(0, 0, width, height);
+  const glow = (gx: number, gy: number, gr: number, strength: number) => {
+    const light = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    // (falling off as light does: most of it gone half way out)
+    for (const [at, part] of [[0, 1], [0.25, 0.72], [0.5, 0.34], [0.75, 0.09], [1, 0]]) light.addColorStop(at, `${look.world}${Math.round(strength * part * 255).toString(16).padStart(2, "0")}`);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, width, height);
+  };
+  glow(x, y, r, 0.3);
+  glow(0, height, WIDTH * 0.8, 0.09);
+}
+
+/** A panel's outline: every corner round. (roundRect is newer than some phones people keep.) */
+function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function panel(ctx: Ctx, look: Look, x: number, y: number, w: number, h: number) {
+  rounded(ctx, x, y, w, h, 16 * U);
+  ctx.globalAlpha = 0.86;
+  ctx.fillStyle = look.surface;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = look.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+/** One of the ledger's faces, by its middle. */
+function face(ctx: Ctx, look: Look, who: Pick<PictureFace, "mark" | "tone">, x: number, y: number, r: number) {
+  ctx.fillStyle = look.faces[who.tone];
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = `800 ${Math.round(r * 0.86)}px ${look.body}`;
+  write(ctx, who.mark, x, y + r * 0.04, look.initial, "center");
+}
+
+function check(ctx: Ctx, x: number, y: number, h: number, colour: string) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = h * 0.2;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - 0.42 * h, y + 0.02 * h);
+  ctx.lineTo(x - 0.1 * h, y + 0.34 * h);
+  ctx.lineTo(x + 0.45 * h, y - 0.32 * h);
+  ctx.stroke();
+}
+
+/** Numbers that look thrown and are always the same for the same ledger. */
+function dice(seed: number) {
+  let at = seed || 1;
+  return () => (at = (at * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 }
 
 /**
- * The picture laid out from the top: drawn on `ctx` when `draw`, otherwise only measured. Returns
- * how tall it is. (Measured first on a scratch canvas, then drawn on one that tall: setting a
- * canvas's size clears it.)
+ * The 两清 seal, pressed down by hand: a little askew, the ink uneven the way a seal leaves it (the
+ * grain from the ledger's id, so a ledger's seal is always the same), what is under it dimmed so it reads.
  */
-function layout(ctx: CanvasRenderingContext2D, p: Picture, look: Look, draw: boolean): number {
-  let y = PAD;
-  const text = (s: string, x: number, at: number, colour: string, align: CanvasTextAlign = "left") => {
-    if (!draw) return;
-    ctx.fillStyle = colour;
-    ctx.textAlign = align;
-    ctx.fillText(s, x, at);
-  };
-  ctx.textBaseline = "top";
-
-  // the mark, in the tool's light
-  if (p.clear && draw) stamp(ctx, look);
-  const heading = p.clear ? INNER - SEAL - 14 * U : INNER;
-  ctx.font = font(700, 13, look.display);
-  text(p.mark, PAD, y, look.amber);
-  y += 13 * U * 1.2 + 16 * U;
-
-  // the ledger's name, in two lines at most, and how many transfers settle it
-  ctx.font = font(800, 30, look.display);
-  for (const line of wrap(ctx, p.name, heading, 2)) {
-    text(line, PAD, y, look.text);
-    y += 30 * U * 1.15;
-  }
-  y += 8 * U;
-  ctx.font = font(500, 17, look.body);
-  for (const line of wrap(ctx, p.head, heading, 3)) {
-    text(line, PAD, y, look.text2);
-    y += 17 * U * 1.4;
-  }
-  y += 18 * U;
-
-  // the transfers: who pays whom, how much, and whether it is paid
-  const rule = (at: number) => {
-    if (!draw) return;
-    ctx.fillStyle = look.line;
-    ctx.fillRect(PAD, at, INNER, U);
-  };
-  const cols = pairColumns(ctx, look, p.rows, INNER);
-  for (const row of p.rows) {
-    rule(y);
-    ctx.save();
-    ctx.textBaseline = "middle";
-    if (row.paid) ctx.globalAlpha = 0.7;
-    // Names and money never compete: the amount has the whole second line after the status.
-    if (draw) pair(ctx, look, row.from, row.to, y + 28 * U, cols, !!row.paid);
-    y += 62 * U;
-    ctx.font = font(600, 14, look.body);
-    const available = INNER - ctx.measureText(row.status).width - 32 * U;
-    sized(ctx, row.amount, look.display, 20, available);
-    text(row.amount, WIDTH - PAD, y, look.text, "right");
-    ctx.globalAlpha = 1;
-    ctx.font = font(600, 14, look.body);
-    if (row.paid) {
-      const h = 14 * U;
-      if (draw) {
-        ctx.strokeStyle = look.success;
-        ctx.lineWidth = 2.5 * U;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(PAD + 0.1 * h, y);
-        ctx.lineTo(PAD + 0.4 * h, y + 0.3 * h);
-        ctx.lineTo(PAD + 0.95 * h, y - 0.35 * h);
-        ctx.stroke();
-      }
-      text(row.status, PAD + h + 6 * U, y, look.success);
-    } else {
-      text(row.status, PAD, y, look.text2);
-    }
-    ctx.restore();
-    y += 26 * U;
-  }
-  rule(y);
-
-  // 总结: what the ledger came to, a line each, its name on the left and its sum on the right
-  if (p.summary.length) {
-    y += 22 * U;
-    ctx.font = font(600, 14, look.body);
-    text(p.summaryHead, PAD, y, look.text2);
-    y += 14 * U * 1.5 + 4 * U;
-    for (const line of p.summary) {
-      rule(y);
-      y += 12 * U;
-      // A long sum can take its own line. Never cut digits to fit the label beside it.
-      const value = `${line.value} · ${line.more}`;
-      let size = 17;
-      ctx.font = font(700, size, look.body);
-      while (size > 14 && ctx.measureText(line.term + value).width + 12 * U > INNER) ctx.font = font(700, --size, look.body);
-      const stacked = ctx.measureText(line.term + value).width + 12 * U > INNER;
-      ctx.font = font(500, size, look.body);
-      text(line.term, PAD, y, look.text2);
-      if (stacked) y += 20 * U;
-      ctx.font = font(700, size, look.body);
-      if (ctx.measureText(value).width > INNER) {
-        text(fit(ctx, line.value, INNER), WIDTH - PAD, y, look.text, "right");
-        y += 20 * U;
-        text(line.more, WIDTH - PAD, y, look.text, "right");
-      } else {
-        text(value, WIDTH - PAD, y, look.text, "right");
-      }
-      y += size * U * 1.3 + 12 * U;
-    }
-    rule(y);
-  }
-
-  // when it was made, and what to go by after that; and where 两清 lives
-  y += 22 * U;
-  ctx.font = font(400, 14, look.body);
-  for (const line of wrap(ctx, p.asOf, INNER, 4)) {
-    text(line, PAD, y, look.text2);
-    y += 14 * U * 1.5;
-  }
-  y += 16 * U;
-  if (draw) scanBand(ctx, p, look, y);
-  return Math.ceil(y + 20 * U + CODE + PAD);
-}
-
-/** The picture on a canvas of its own, once the page's fonts have loaded (or a few seconds have passed). */
-export async function paint(p: Picture, look: Look): Promise<HTMLCanvasElement> {
-  await fontsFor(look);
-  const scratch = document.createElement("canvas").getContext("2d");
-  if (!scratch) throw new Error("no canvas");
-  const height = layout(scratch, p, look, false);
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.fillStyle = look.bg;
-  ctx.fillRect(0, 0, WIDTH, height);
-  // the room's light, from the top, as the page has it
-  const glow = ctx.createRadialGradient(WIDTH / 2, -WIDTH * 0.2, 0, WIDTH / 2, -WIDTH * 0.2, WIDTH * 0.9);
-  glow.addColorStop(0, look.amber);
-  glow.addColorStop(1, look.bg);
-  ctx.globalAlpha = 0.14;
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, WIDTH, Math.min(height, WIDTH));
-  ctx.globalAlpha = 1;
-  layout(ctx, p, look, true);
-  return canvas;
-}
-
-/** The canvas as a PNG. */
-export const pngOf = (canvas: HTMLCanvasElement): Promise<Blob> => new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/png"));
-
-/** 两清时刻's picture: a poster, 4 by 5, the size a chat shows a photo at its best. */
-export const MOMENT_HEIGHT = 1350;
-
-/**
- * 两清时刻's picture (moment.ts says what is on it), on a canvas of its own: the room's night and
- * light as on 结清图, the 两清 seal in the middle in red ink, tilted as a hand stamps it, the ink
- * uneven the way a seal leaves it (the grain from the ledger's id, so a ledger's seal is always the
- * same), then the ledger's name, what it came to, the days it ran, and where 两清 lives.
- */
-export async function paintMoment(m: Moment, look: Look): Promise<HTMLCanvasElement> {
-  const faces = [font(700, 13, look.display), font(800, 26, look.display), font(800, 76, look.display), font(700, 19, look.display), font(700, 18, look.body), font(500, 16, look.body), font(600, 13, look.body)];
-  const loading = Promise.all(faces.map((f) => document.fonts.load(f, `${m.seal.zh} ${m.seal.en} ${m.name} $0.`).catch(() => []))).then(() => document.fonts.ready);
-  await Promise.race([loading, new Promise((done) => setTimeout(done, 3000))]);
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH;
-  canvas.height = MOMENT_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.fillStyle = look.bg;
-  ctx.fillRect(0, 0, WIDTH, MOMENT_HEIGHT);
-  const glow = ctx.createRadialGradient(WIDTH / 2, -WIDTH * 0.2, 0, WIDTH / 2, -WIDTH * 0.2, WIDTH * 1.1);
-  glow.addColorStop(0, look.amber);
-  glow.addColorStop(1, look.bg);
-  ctx.globalAlpha = 0.16;
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, WIDTH, MOMENT_HEIGHT);
-  ctx.globalAlpha = 1;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  const mid = WIDTH / 2;
-
-  // the mark, in the tool's light
-  ctx.font = font(700, 13, look.display);
-  ctx.fillStyle = look.amber;
-  ctx.fillText(m.mark, mid, PAD + 8 * U);
-
-  // the seal, on a canvas of its own so its ink can be made uneven, then set down tilted
-  const R = 88 * U;
-  const seal = document.createElement("canvas");
-  seal.width = seal.height = 2 * R + 8 * U;
-  const s = seal.getContext("2d");
-  if (!s) throw new Error("no canvas");
-  const c = seal.width / 2;
-  s.strokeStyle = look.ink;
-  s.fillStyle = look.ink;
-  s.lineWidth = 5 * U;
+function seal(ctx: Ctx, look: Look, x: number, y: number, R: number, grain: number) {
+  const pressed = document.createElement("canvas");
+  pressed.width = pressed.height = Math.ceil(2 * R + 8 * U);
+  const s = pressed.getContext("2d");
+  if (!s) return;
+  const c = pressed.width / 2;
+  s.strokeStyle = s.fillStyle = look.ink;
+  s.lineWidth = R * 0.062;
   s.beginPath();
-  s.arc(c, c, R - 2.5 * U, 0, Math.PI * 2);
+  s.arc(c, c, R - s.lineWidth / 2, 0, Math.PI * 2);
   s.stroke();
-  s.lineWidth = 1.5 * U;
+  s.lineWidth = R * 0.018;
   s.beginPath();
-  s.arc(c, c, R - 11 * U, 0, Math.PI * 2);
+  s.arc(c, c, R * 0.87, 0, Math.PI * 2);
   s.stroke();
   s.textAlign = "center";
   s.textBaseline = "middle";
   // (两清 as big as the inner ring takes, whatever face the phone draws Chinese in)
-  let size = 70;
-  s.font = font(800, size, look.display);
-  while (size > 30 && s.measureText(m.seal.zh).width > 1.45 * R) s.font = font(800, (size -= 2), look.display);
-  s.fillText(m.seal.zh, c, c - 10 * U);
-  s.font = font(700, 17, look.display);
-  s.fillText(fit(s, m.seal.en, 1.3 * R), c, c + 46 * U);
-  // (the grain: specks the ink didn't reach, more of them toward the edge, as a seal pressed by hand)
-  let seed = m.grain || 1;
-  const next = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  let size = R * 0.8;
+  s.font = `800 ${size}px ${look.display}`;
+  while (size > R * 0.3 && s.measureText(W.name.zh).width > 1.4 * R) s.font = `800 ${(size *= 0.97)}px ${look.display}`;
+  s.fillText(W.name.zh, c, c - R * 0.11);
+  s.font = `700 ${R * 0.19}px ${look.display}`;
+  s.fillText(W.name.en, c, c + R * 0.51);
+  // (specks the ink didn't reach, more of them toward the edge)
+  const next = dice(grain);
   s.globalCompositeOperation = "destination-out";
   for (let i = 0; i < 420; i++) {
     const a = next() * Math.PI * 2;
     const r = Math.sqrt(next()) * R;
     s.globalAlpha = 0.12 + next() * 0.5 * (r / R) ** 2;
     s.beginPath();
-    s.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, (0.25 + next() * 0.75) * U, 0, Math.PI * 2);
+    s.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, (0.003 + next() * 0.0085) * R, 0, Math.PI * 2);
     s.fill();
   }
-  s.globalAlpha = 1;
-  s.globalCompositeOperation = "source-over";
-  const sealY = PAD + 30 * U + R;
   ctx.save();
-  ctx.translate(mid, sealY);
+  ctx.translate(x, y);
   ctx.rotate((-9 * Math.PI) / 180);
-  ctx.globalAlpha = 0.94;
-  ctx.drawImage(seal, -c, -c);
+  ctx.globalAlpha = 0.66;
+  ctx.fillStyle = look.bg;
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.99, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.96;
+  ctx.drawImage(pressed, -c, -c);
   ctx.restore();
+}
 
-  // the ledger's name, and what it came to
-  let y = sealY + R + 30 * U;
-  ctx.font = font(800, 26, look.display);
-  ctx.fillStyle = look.text;
-  ctx.fillText(fit(ctx, m.name, INNER), mid, y);
-  y += 36 * U;
-  ctx.font = font(700, 18, look.body);
-  ctx.fillText(fit(ctx, m.lines[0], INNER), mid, y);
-  y += 28 * U;
-  ctx.font = font(500, 16, look.body);
-  ctx.fillStyle = look.text2;
-  for (const line of m.lines.slice(1)) {
-    ctx.fillText(fit(ctx, line, INNER), mid, y);
-    y += 24 * U;
-  }
-  if (m.days) {
-    ctx.fillStyle = look.text3;
-    ctx.fillText(fit(ctx, m.days, INNER), mid, y);
-  }
+/** Where a world's turntable is, down the picture of it. (Round it the picture is clear: it may go a little past the edge.) */
+const DISC = 0.62;
+const OVER = 7 * U;
 
-  // where 两清 lives, at the foot
+type Top = { mark: string; name: string; lines: { text: string; colour: string; weight: number }[]; square: boolean; grain: number };
+
+/**
+ * The top of a picture: what it is and the ledger's name on the left, with a line or two under it, the
+ * ledger's world on the right, `stand` large. Returns where it ends; drawn only when `draw`.
+ */
+function top(ctx: Ctx, look: Look, t: Top, world: HTMLImageElement | null, stand: number, draw: boolean): number {
+  const width = INNER - (stand - OVER) * 0.81;
+  const at = 8 * U;
+  if (draw && world) ctx.drawImage(world, WIDTH - stand + OVER, at, stand, stand);
+  if (draw && t.square) seal(ctx, look, WIDTH - PAD - stand * 0.14, at + stand * 0.8, stand * 0.18, t.grain);
+  ctx.font = font(700, 13, look.display);
+  if (draw) write(ctx, t.mark, PAD, PAD + 8 * U, look.amber);
+  // (as many lines under it as leave room for a large one)
+  const name = named(ctx, look, t.name, t.lines.length > 1 ? 26 : 30, width, 2);
+  // (on one line a little smaller, rather than on two with a word left over)
+  const under = t.lines.map((l) => {
+    const one = set(ctx, l.text, l.weight, look.body, 15, 13, width);
+    if (one.lines[0] === l.text) return { ...l, size: one.size, rows: one.lines };
+    ctx.font = font(l.weight, 15, look.body);
+    return { ...l, size: 15, rows: wrap(ctx, l.text, width, 3) };
+  });
+  const NAME = name.size * U * 1.2;
+  const LINE = 15 * U * 1.42;
+  const tall = name.lines.length * NAME + under.reduce((sum, l) => sum + 7 * U + l.rows.length * LINE, 0);
+  // (level with the world, as on the ledger's own page; never up into the mark)
+  let y = Math.max(PAD + 23 * U, at + stand * DISC - tall / 2);
+  ctx.font = font(800, name.size, look.display);
+  for (const line of name.lines) {
+    if (draw) write(ctx, line, PAD, y + NAME / 2, look.text);
+    y += NAME;
+  }
+  for (const l of under) {
+    y += 7 * U;
+    ctx.font = font(l.weight, l.size, look.body);
+    for (const row of l.rows) {
+      if (draw) write(ctx, row, PAD, y + LINE / 2, l.colour);
+      y += LINE;
+    }
+  }
+  return Math.max(y + 12 * U, at + stand + 2 * U);
+}
+
+const CODE = 72 * U;
+
+/** The end of a picture: the code that opens 两清, on its own paper (four modules of it on every side; whole pixels, so it stays crisp when a chat resizes it), and what scanning it is for. */
+function foot(ctx: Ctx, look: Look, scan: string, site: string, y: number, size = CODE) {
+  const qr = qrPath(POSTER_URL);
+  let x = PAD;
+  let side = size;
+  if (qr && typeof Path2D !== "undefined") {
+    const unit = Math.round(size / (qr.size + 8));
+    side = (qr.size + 8) * unit;
+    rounded(ctx, x, y, side, side, 5 * U);
+    ctx.fillStyle = look.paper;
+    ctx.fill();
+    ctx.save();
+    ctx.translate(x + 4 * unit, y + 4 * unit);
+    ctx.scale(unit, unit);
+    ctx.fillStyle = look.bg;
+    ctx.fill(new Path2D(qr.d));
+    ctx.restore();
+    x += side + 16 * U;
+  }
+  const said = set(ctx, scan, 700, look.body, 17, 11, WIDTH - PAD - x);
+  write(ctx, said.lines[0], x, y + side / 2 - 12 * U, look.text);
+  ctx.font = font(700, 13, look.display);
+  write(ctx, site, x, y + side / 2 + 13 * U, look.amber);
+}
+
+// ---------- 结清图 ----------
+
+const ROW = { tall: 82 * U, gap: 8 * U, r: 19 * U, inset: 16 * U };
+/** How large its world stands. */
+const PLAN_STAND = 186 * U;
+
+/**
+ * A transfer, as 结清's own picture has it: from one face to the other, the amount on its way between
+ * them. A name has its own side, cut only when it is longer than that; the amount is never cut. A paid
+ * one is `quiet` beside those still to make.
+ */
+function flow(ctx: Ctx, look: Look, row: PictureRow, y: number, quiet: boolean) {
+  panel(ctx, look, PAD, y, INNER, ROW.tall);
+  const at = y + 31 * U;
+  const from = PAD + ROW.inset + ROW.r;
+  const to = WIDTH - PAD - ROW.inset - ROW.r;
+  const [payer, payee] = [look.faces[row.from.tone], look.faces[row.to.tone]];
+  const start = from + ROW.r + 7 * U;
+  const end = to - ROW.r - 7 * U;
+  ctx.globalAlpha = quiet ? 0.4 : 1;
+  const way = ctx.createLinearGradient(start, 0, end, 0);
+  way.addColorStop(0, payer);
+  way.addColorStop(1, payee);
+  ctx.strokeStyle = way;
+  ctx.lineWidth = 2.5 * U;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(start, at);
+  ctx.lineTo(end - 9 * U, at);
+  ctx.stroke();
+  ctx.fillStyle = payee;
+  ctx.beginPath();
+  ctx.moveTo(end, at);
+  ctx.lineTo(end - 12 * U, at - 7 * U);
+  ctx.lineTo(end - 12 * U, at + 7 * U);
+  ctx.fill();
+  // the amount, on the line, as large as fits between the two
+  const amount = set(ctx, row.amount, 800, look.display, 18, 10, end - start - 26 * U - 2 * 14 * U);
+  const wide = ctx.measureText(amount.lines[0]).width + 2 * 14 * U;
+  const mid = (start + end - 8 * U) / 2;
+  ctx.globalAlpha = 1;
+  rounded(ctx, mid - wide / 2, at - 17 * U, wide, 34 * U, 17 * U);
+  ctx.fillStyle = look.raised;
+  ctx.fill();
+  ctx.globalAlpha = quiet ? 0.4 : 1;
+  ctx.strokeStyle = payer;
+  ctx.lineWidth = 1.5 * U;
+  ctx.stroke();
+  ctx.globalAlpha = quiet ? 0.66 : 1;
+  write(ctx, amount.lines[0], mid, at + U, look.text, "center");
+  face(ctx, look, row.from, from, at, ROW.r);
+  face(ctx, look, row.to, to, at, ROW.r);
+  // each name under its face, and between them whether it is paid
+  const names = y + ROW.tall - 17 * U;
+  ctx.font = font(700, 14, look.body);
+  const room = 100 * U;
+  write(ctx, fit(ctx, row.from.name, room), PAD + ROW.inset, names, look.text);
+  write(ctx, fit(ctx, row.to.name, room), WIDTH - PAD - ROW.inset, names, look.text, "right");
+  ctx.globalAlpha = 1;
   ctx.font = font(600, 13, look.body);
-  ctx.fillStyle = look.text3;
-  ctx.fillText(m.site, mid, MOMENT_HEIGHT - PAD);
+  if (row.paid) {
+    const said = ctx.measureText(row.status).width;
+    check(ctx, mid - said / 2 - 5 * U, names, 11 * U, look.success);
+    write(ctx, row.status, mid + 6 * U, names, look.success, "center");
+  } else write(ctx, row.status, mid, names, look.text2, "center");
+}
+
+/** 总结: what the ledger came to, a line each, on one panel. Returns where it ends. */
+function summary(ctx: Ctx, look: Look, p: Picture, y: number, draw: boolean): number {
+  const inner = INNER - 2 * ROW.inset;
+  const [left, right] = [PAD + ROW.inset, WIDTH - PAD - ROW.inset];
+  // (a long sum takes a line of its own: digits are never cut to fit the word beside them)
+  const lines = p.summary.map((line) => {
+    const more = ` · ${line.more}`;
+    let size = 15;
+    const wide = () => {
+      ctx.font = font(500, size, look.body);
+      const rest = ctx.measureText(line.term + more).width;
+      ctx.font = font(700, size, look.body);
+      return rest + ctx.measureText(line.value).width + 12 * U;
+    };
+    while (wide() > inner && size > 13) size--;
+    const stacked = wide() > inner;
+    ctx.font = font(500, size, look.body);
+    return { ...line, more, size, stacked, room: inner - ctx.measureText(more).width };
+  });
+  const STEP = 33 * U;
+  const tall = lines.reduce((sum, l) => sum + STEP + (l.stacked ? 20 * U : 0), 0) + 8 * U;
+  if (!draw) return y + tall;
+  panel(ctx, look, PAD, y, INNER, tall);
+  let at = y + 4 * U;
+  lines.forEach((l, i) => {
+    if (i) {
+      ctx.fillStyle = look.line;
+      ctx.fillRect(left, at, inner, 2);
+    }
+    let mid = at + STEP / 2;
+    ctx.font = font(500, l.size, look.body);
+    write(ctx, l.term, left, mid, look.text2);
+    if (l.stacked) mid += 20 * U;
+    write(ctx, l.more, right, mid, look.text2, "right");
+    const more = ctx.measureText(l.more).width;
+    ctx.font = font(700, l.size, look.body);
+    write(ctx, fit(ctx, l.value, l.room), right - more, mid, look.text, "right");
+    at += STEP + (l.stacked ? 20 * U : 0);
+  });
+  return y + tall;
+}
+
+/** 结清图 from the top: drawn when `draw`, otherwise only measured. Returns how tall it is. */
+function plan(ctx: Ctx, p: Picture, look: Look, world: HTMLImageElement | null, draw: boolean): number {
+  let y = top(ctx, look, { mark: p.mark, name: p.name, lines: [{ text: p.head, colour: look.text2, weight: 500 }], square: p.clear, grain: p.grain }, world, PLAN_STAND, draw);
+  for (const row of p.rows) {
+    if (draw) flow(ctx, look, row, y, row.paid && !p.clear);
+    y += ROW.tall + ROW.gap;
+  }
+  if (p.summary.length) y = summary(ctx, look, p, y, draw);
+  // when it was made, and what to go by after that
+  y += 14 * U;
+  ctx.font = font(400, 13, look.body);
+  for (const line of wrap(ctx, p.asOf, INNER, 4)) {
+    if (draw) write(ctx, line, PAD, y + 10 * U, look.text2);
+    y += 20 * U;
+  }
+  y += 14 * U;
+  if (draw) foot(ctx, look, p.scan, p.site, Math.round(y));
+  return Math.ceil(y + CODE + PAD);
+}
+
+/** 结清图 on a canvas of its own, as tall as its transfers need, once the page's fonts and its world have loaded (or a few seconds have passed). */
+export async function paint(p: Picture, look: Look): Promise<HTMLCanvasElement> {
+  const [world] = await Promise.all([worldPicture(p.world), fontsFor(look, p.name)]);
+  const [, scratch] = canvasOf(1);
+  const [canvas, ctx] = canvasOf(plan(scratch, p, look, world, false));
+  night(ctx, look, WIDTH - PLAN_STAND / 2, PLAN_STAND * DISC, WIDTH * 0.62);
+  plan(ctx, p, look, world, true);
   return canvas;
 }
 
-/** 账本回顾's picture: 3 by 4, a little taller than 两清时刻's, for its four lines. */
-export const REVIEW_HEIGHT = 1440;
+/** The canvas as a PNG. */
+export const pngOf = (canvas: HTMLCanvasElement): Promise<Blob> => new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/png"));
 
-/**
- * 账本回顾's picture (review.ts, reviewPicture, says what is on it): the room's night with the tool's
- * light at the top, as on 两清时刻's; the ledger's name and its days, what it all came to and each
- * one's part, then four lines (where it went, the dearest day, the dearest thing, who paid most),
- * each under a rule, how few transfers square it (in the seal's red ink once they are all made),
- * and where 两清 lives.
- */
-export async function paintReview(p: ReviewPicture, look: Look): Promise<HTMLCanvasElement> {
-  const faces = [font(700, 13, look.display), font(800, 26, look.display), font(800, 60, look.display), font(700, 20, look.display), font(500, 15, look.body), font(600, 12, look.body), font(700, 17, look.body), font(600, 13, look.body)];
-  const loading = Promise.all(faces.map((f) => document.fonts.load(f, `${p.name} ${p.spent} ${p.mark}`).catch(() => []))).then(() => document.fonts.ready);
-  await Promise.race([loading, new Promise((done) => setTimeout(done, 3000))]);
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH;
-  canvas.height = REVIEW_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.fillStyle = look.bg;
-  ctx.fillRect(0, 0, WIDTH, REVIEW_HEIGHT);
-  const glow = ctx.createRadialGradient(WIDTH / 2, -WIDTH * 0.2, 0, WIDTH / 2, -WIDTH * 0.2, WIDTH * 1.1);
-  glow.addColorStop(0, look.amber);
-  glow.addColorStop(1, look.bg);
-  ctx.globalAlpha = 0.16;
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, WIDTH, REVIEW_HEIGHT);
-  ctx.globalAlpha = 1;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  const mid = WIDTH / 2;
+// ---------- 两清图 ----------
 
-  // the mark, the ledger's name and its days
-  ctx.font = font(700, 13, look.display);
-  ctx.fillStyle = look.amber;
-  ctx.fillText(fit(ctx, p.mark, INNER), mid, PAD + 8 * U);
-  ctx.font = font(800, 26, look.display);
-  ctx.fillStyle = look.text;
-  ctx.fillText(fit(ctx, p.name, INNER), mid, PAD + 44 * U);
-  ctx.font = font(500, 15, look.body);
-  ctx.fillStyle = look.text2;
-  ctx.fillText(fit(ctx, p.days, INNER), mid, PAD + 72 * U);
+/** 两清图 and 回顾图: 3 by 4, whole in a chat and whole on 小红书. */
+export const POSTER_HEIGHT = 1440;
 
-  // what it all came to (as big as fits), and each one's part
-  let size = 60;
-  ctx.font = font(800, size, look.display);
-  while (size > 30 && ctx.measureText(p.spent).width > INNER) ctx.font = font(800, (size -= 2), look.display);
-  ctx.fillStyle = look.text;
-  ctx.fillText(p.spent, mid, PAD + 126 * U);
-  ctx.font = font(500, 15, look.body);
-  ctx.fillStyle = look.text2;
-  ctx.fillText(fit(ctx, p.each, INNER), mid, PAD + 166 * U);
-
-  // four lines, each under a rule: what it is, small; then what it came to
-  ctx.textAlign = "left";
-  let y = PAD + 198 * U;
-  for (const row of p.rows) {
-    ctx.fillStyle = look.line;
-    ctx.fillRect(PAD, y, INNER, U);
-    ctx.font = font(600, 12, look.body);
-    ctx.fillStyle = look.text3;
-    ctx.fillText(fit(ctx, row.label, INNER), PAD, y + 14 * U);
-    ctx.fillStyle = look.text;
-    if (row.parts) {
-      // where it went: each kind and its share whole (U8 #18): smaller rather than cut, and down to 12
-      // (36px, over the poster's 30px floor); still too long, a whole kind is left out, never half of one
-      let shown = row.parts;
-      let size = 17;
-      const line = () => shown.join(" · ");
-      ctx.font = font(700, size, look.body);
-      while (ctx.measureText(line()).width > INNER && size > 12) ctx.font = font(700, --size, look.body);
-      while (ctx.measureText(line()).width > INNER && shown.length > 1) shown = shown.slice(0, -1);
-      ctx.fillText(fit(ctx, line(), INNER), PAD, y + 32 * U);
+/** Lights thrown up around the world, in everyone's colours, as when the seal comes down on the page: inside the picture, and off the mark. */
+function lights(ctx: Ctx, look: Look, tones: number[], x: number, y: number, r: number, seed: number) {
+  const next = dice(seed);
+  for (let i = 0; i < 64; i++) {
+    const a = -Math.PI * (0.02 + 0.96 * next());
+    const far = r * (0.6 + 0.62 * next());
+    const size = (1.6 + 2.4 * next()) * U;
+    const turned = next() * Math.PI;
+    const bright = 0.5 + 0.5 * next();
+    const [lx, ly] = [x + Math.cos(a) * far * 1.08, y + Math.sin(a) * far * 0.96];
+    if (lx < 12 * U || lx > WIDTH - 12 * U || ly < 12 * U || (ly < PAD + 24 * U && lx < x)) continue;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(turned);
+    ctx.globalAlpha = bright;
+    ctx.fillStyle = look.faces[tones[i % tones.length]];
+    if (i % 3) {
+      ctx.beginPath();
+      ctx.arc(0, 0, size, 0, Math.PI * 2);
+      ctx.fill();
     } else {
-      ctx.font = font(700, 17, look.body);
-      ctx.fillText(fit(ctx, row.value, INNER), PAD, y + 32 * U);
+      rounded(ctx, -size * 0.6, -size * 1.9, size * 1.2, size * 3.8, size * 0.6);
+      ctx.fill();
     }
-    y += 46 * U;
+    ctx.restore();
+  }
+}
+
+/** Everyone in the ledger, side by side, one over the next; past `most`, how many more. */
+function pile(ctx: Ctx, look: Look, faces: Pick<PictureFace, "mark" | "tone">[], x: number, y: number, r: number, most: number) {
+  const shown = faces.length > most ? faces.slice(0, most - 1) : faces;
+  const step = r * 1.62;
+  const count = shown.length + (faces.length > most ? 1 : 0);
+  let at = x - ((count - 1) * step) / 2;
+  const ring = () => {
+    ctx.fillStyle = look.bg;
+    ctx.beginPath();
+    ctx.arc(at, y, r + 2.5 * U, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const who of shown) {
+    ring();
+    face(ctx, look, who, at, y, r);
+    at += step;
+  }
+  if (count === shown.length) return;
+  ring();
+  ctx.fillStyle = look.raised;
+  ctx.beginPath();
+  ctx.arc(at, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = `700 ${Math.round(r * 0.78)}px ${look.body}`;
+  write(ctx, `+${faces.length - shown.length}`, at, y, look.text, "center");
+}
+
+/** 两清图: the ledger's world with the seal come down on its edge, everyone's colours in the air, then its name and what it came to. */
+export async function paintMoment(m: Moment, look: Look): Promise<HTMLCanvasElement> {
+  const [world] = await Promise.all([worldPicture(m.world), fontsFor(look, m.name)]);
+  const [canvas, ctx] = canvasOf(POSTER_HEIGHT);
+  const mid = WIDTH / 2;
+  const name = named(ctx, look, m.name, 28, INNER, 1);
+  const two = name.lines.length > 1;
+  const stand = (two ? 232 : 250) * U;
+  const at = 22 * U;
+  night(ctx, look, mid, at + stand * DISC, WIDTH * 0.86);
+  lights(ctx, look, m.faces.map((f) => f.tone), mid, at + stand * 0.62, stand * 0.54, m.grain);
+  if (world) ctx.drawImage(world, mid - stand / 2, at, stand, stand);
+  ctx.font = font(700, 13, look.display);
+  write(ctx, m.mark, PAD, PAD + 8 * U, look.amber);
+  seal(ctx, look, mid + stand * 0.325, at + stand * 0.75, stand * 0.2, m.grain);
+
+  let y = at + stand + 4 * U;
+  pile(ctx, look, m.faces, mid, y, 14 * U, 9);
+  y += (two ? 32 : 36) * U;
+  ctx.font = font(800, name.size, look.display);
+  name.lines.forEach((line, i) => {
+    if (i) y += name.size * U * 1.2;
+    write(ctx, line, mid, y, look.text, "center");
+  });
+  y += (two ? 24 : 27) * U;
+  const total = set(ctx, m.lines[0], 700, look.body, 18, 12, INNER);
+  write(ctx, total.lines[0], mid, y, look.text, "center");
+  for (const line of [m.lines.slice(1).join(" · "), m.days].filter(Boolean)) {
+    y += 21 * U;
+    const small = set(ctx, line, 500, look.body, 14, 10, INNER);
+    write(ctx, small.lines[0], mid, y, look.text2, "center");
+  }
+  foot(ctx, look, m.scan, m.site, POSTER_HEIGHT - PAD - 56 * U, 56 * U);
+  return canvas;
+}
+
+// ---------- 回顾图 ----------
+
+/** 回顾图: the ledger's story on one picture: its world, what it all came to, where it went, and three things worth telling. */
+export async function paintReview(p: ReviewPicture, look: Look): Promise<HTMLCanvasElement> {
+  const [world] = await Promise.all([worldPicture(p.world), fontsFor(look, p.name)]);
+  const [canvas, ctx] = canvasOf(POSTER_HEIGHT);
+  const stand = 158 * U;
+  night(ctx, look, WIDTH - stand / 2, stand * DISC, WIDTH * 0.62);
+  const lines = [
+    { text: p.days, colour: look.text2, weight: 500 },
+    { text: p.end, colour: p.square ? look.ink : look.world, weight: 700 },
+  ];
+  const under = top(ctx, look, { mark: p.mark, name: p.name, lines, square: p.square, grain: p.grain }, world, stand, true);
+  const TALL = 45 * U;
+  const GAP = 7 * U;
+  const code = 56 * U;
+  const end = POSTER_HEIGHT - PAD - code;
+  // (four parts, whatever their heights leave between them: a story of a single day has no days to compare)
+  const parts = { sum: 64 * U, went: 34 * U, told: p.day ? 2 * TALL + GAP : TALL };
+  const room = Math.max(4 * U, (end - under - parts.sum - parts.went - parts.told) / 4.2);
+
+  // what it all came to, as big as fits, and each one's part
+  let y = under + room * 0.6 + 24 * U;
+  const spent = set(ctx, p.spent, 800, look.display, 48, 24, INNER);
+  write(ctx, spent.lines[0], PAD, y, look.text);
+  y += 32 * U;
+  const each = set(ctx, p.each, 500, look.body, 15, 11, INNER);
+  write(ctx, each.lines[0], PAD, y, look.text2);
+
+  // where it went: one bar, each kind its part of it in its own colour, the biggest three named
+  y += 14 * U + room;
+  const all = p.kinds.reduce((sum, k) => sum + k.part, 0);
+  if (all > 0) {
+    ctx.save();
+    rounded(ctx, PAD, y - 6 * U, INNER, 12 * U, 6 * U);
+    ctx.clip();
+    let x = PAD;
+    p.kinds.forEach((k, i) => {
+      const wide = (k.part / all) * INNER;
+      ctx.fillStyle = look.kinds[k.kind];
+      ctx.fillRect(x, y - 6 * U, i < p.kinds.length - 1 ? Math.max(U, wide - 2 * U) : wide, 12 * U);
+      x += wide;
+    });
+    ctx.restore();
+    y += 21 * U;
+    // (each whole, or not named at all: never half a kind)
+    let named = p.kinds.slice(0, 3);
+    ctx.font = font(600, 13, look.body);
+    const wide = () => named.reduce((sum, k) => sum + 27 * U + ctx.measureText(k.said).width, -14 * U);
+    while (named.length > 1 && wide() > INNER) named = named.slice(0, -1);
+    x = PAD;
+    for (const k of named) {
+      ctx.fillStyle = look.kinds[k.kind];
+      ctx.beginPath();
+      ctx.arc(x + 4 * U, y, 4 * U, 0, Math.PI * 2);
+      ctx.fill();
+      write(ctx, k.said, x + 13 * U, y + U * 0.4, look.text);
+      x += 27 * U + ctx.measureText(k.said).width;
+    }
   }
 
-  // how few transfers square it, in the seal's ink once they are all made; and where 两清 lives
-  ctx.textAlign = "center";
-  ctx.font = font(700, 20, look.display);
-  ctx.fillStyle = p.square ? look.ink : look.text;
-  ctx.fillText(fit(ctx, p.end, INNER), mid, y + 26 * U);
-  ctx.font = font(600, 13, look.body);
-  ctx.fillStyle = look.text3;
-  ctx.fillText(p.site, mid, REVIEW_HEIGHT - 18 * U);
+  // three things worth telling, on panels: the day that cost the most among the days it ran, the dearest thing, who paid most
+  y += 7 * U + room;
+  const inset = 14 * U;
+  const told = (t: Told, x: number, w: number) => {
+    ctx.font = font(500, 12, look.body);
+    write(ctx, fit(ctx, t.label, w), x, y + 15 * U, look.text2);
+    // (both whole as large as they go; else what it came to is, and what it was is cut)
+    const gap = 7 * U;
+    const wide = (size: number) => {
+      ctx.font = font(700, size, look.body);
+      return ctx.measureText(t.what).width + gap + ctx.measureText(t.sum).width;
+    };
+    let size = 16;
+    while (size > 13 && wide(size) > w) size--;
+    if (wide(size) > w) size = set(ctx, t.sum, 700, look.body, 14, 10, w * 0.8).size;
+    ctx.font = font(700, size, look.body);
+    const what = fit(ctx, t.what, w - gap - ctx.measureText(t.sum).width);
+    write(ctx, what, x, y + 31 * U, look.text);
+    write(ctx, t.sum, x + ctx.measureText(what).width + gap, y + 31 * U, look.text);
+  };
+  if (p.day) {
+    panel(ctx, look, PAD, y, INNER, TALL);
+    const step = Math.min(13 * U, (112 * U) / p.bars.length);
+    const chart = step * p.bars.length;
+    told(p.day, PAD + inset, INNER - 2 * inset - chart - 10 * U);
+    const most = Math.max(...p.bars.map((b) => b.part), 1);
+    const w = step * 0.7;
+    p.bars.forEach((b, i) => {
+      const h = Math.max(1.5 * U, (b.part / most) * (TALL - 20 * U));
+      ctx.globalAlpha = b.top ? 1 : 0.4;
+      ctx.fillStyle = look.world;
+      rounded(ctx, WIDTH - PAD - inset - chart + i * step + (step - w), y + TALL - 10 * U - h, w, h, Math.min(2.5 * U, w / 2, h / 2));
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    y += TALL + GAP;
+  }
+  const half = p.payer ? (INNER - GAP) / 2 : INNER;
+  panel(ctx, look, PAD, y, half, TALL);
+  told(p.dearest, PAD + inset, half - 2 * inset);
+  if (p.payer) {
+    const x = PAD + half + GAP;
+    panel(ctx, look, x, y, half, TALL);
+    face(ctx, look, p.payer.face, x + inset + 12 * U, y + TALL / 2, 13 * U);
+    told(p.payer, x + inset + 33 * U, half - 2 * inset - 33 * U);
+  }
+  foot(ctx, look, p.scan, p.site, end, code);
   return canvas;
 }

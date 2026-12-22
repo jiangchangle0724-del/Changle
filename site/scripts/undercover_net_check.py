@@ -47,12 +47,15 @@ def page(browser, name, lang, viewport, scale=2, mobile=True, still=False):
     pg = ctx.new_page()
     settings = {"lang": lang, "sound": False, "music": False, "customPenalty": "", "players": []}
     pg.add_init_script("sessionStorage.setItem('lazysusan.entered','1'); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
-    # every frame of the game: nothing may stick out sideways, not even for the moment a stamp lands
+    # every frame of the game: nothing may stick out sideways, not even for the moment a stamp lands;
+    # and what the words over the stage have said (some of it is only there for two seconds)
     pg.add_init_script(
-        """window.__wide = [];
+        """window.__wide = []; window.__said = [];
         addEventListener('DOMContentLoaded', () => {
           const look = () => {
             const e = document.documentElement;
+            const words = document.querySelector('.uc-words, .tvu-words')?.innerText.replace(/\\s+/g, ' ') ?? '';
+            if (words !== __said.at(-1)) __said.push(words);
             if (e.scrollWidth > e.clientWidth + 1 && __wide.length < 5) __wide.push(e.scrollWidth + ' at ' + (document.querySelector('.uc-words')?.innerText ?? '').slice(0, 40));
             requestAnimationFrame(look);
           };
@@ -132,6 +135,11 @@ def sideways(pg):
     return pg.evaluate("() => window.__wide")
 
 
+def said(pg, words):
+    """whether the words over the stage have said this at any moment"""
+    return pg.evaluate("(w) => window.__said.some((t) => t.includes(w))", words)
+
+
 def person(pg, name):
     """someone on the stage, by the name under them"""
     return pg.locator(f".uc-p-hit[aria-label^={json.dumps(name, ensure_ascii=False)}]")
@@ -191,10 +199,13 @@ def main():
         host.locator(".lobby-actions .btn-primary").click()
         ok(all(until(lambda g=g: (view(g) or {}).get("id") == "undercover") for g in phones), "every phone is in the game")
         ok(view(host)["uc"] == 2, f"seven at the table: two undercovers to start ({view(host)['uc']})")
-        press(host, host.get_by_role("button", name="少一个卧底"))
+        press(host, host.locator(".game-setup"))
+        press(host, host.get_by_role("button", name="卧底人数：少一个"))
         ok(until(lambda: view(host)["uc"] == 1), "the host sets one undercover")
-        press(host, host.get_by_role("button", name="白板", exact=True))
+        press(host, host.get_by_role("button", name=re.compile("^加一个白板")))
         ok(until(lambda: view(host)["blank"]), "and a blank")
+        press(host, button(host, "好了", "Done"))
+        ok(until(lambda: "7 人，1 个卧底 · 加一个白板" in text(phones[2])), "everybody's phone says how it's played")
         press(host, button(host, "发词", "Deal the words"))
         ok(all(until(lambda g=g: phase(g) == "word") for g in phones), "the words are dealt")
         first_words = {g._name: json.dumps(view(g)["myWord"], ensure_ascii=False) for g in phones}
@@ -313,7 +324,7 @@ def main():
             vote(by_id[pid], names[a])
         ok(until(lambda: phase(host) == "reveal" and (view(host)["out"] or {}).get("pid") == a), f"the run-off sends {names[a]} out")
         # the count, the lamp out, the lamp on: about five seconds
-        ok(until(lambda: "的真实身份是" in text(host)), "the lamp goes out")
+        ok(until(lambda: said(host, "真实身份是")), "the lamp goes out")
         host.wait_for_timeout(300)
         shot(host, "07b-dark")
         shot(tv, "07b-dark")

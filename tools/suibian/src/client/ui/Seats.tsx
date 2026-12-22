@@ -7,7 +7,7 @@ import { Mascot, type Face } from "../art/mascot";
 import { t } from "../i18n";
 import { buzz, play } from "../motion";
 import { HEAD, MINE, seating } from "../seats";
-import { Avatar, memberName } from "./common";
+import { Avatar, atTable, memberName } from "./common";
 
 export function Seats({ v, face = "hi", tick, onMe, onEmpty }: {
   v: RoomView;
@@ -20,7 +20,7 @@ export function Seats({ v, face = "hi", tick, onMe, onEmpty }: {
   onEmpty?: () => void;
 }) {
   const me = v.members.find((m) => m.id === v.you.id);
-  const others = v.members.filter((m) => m.id !== v.you.id);
+  const others = atTable(v).filter((m) => m.id !== v.you.id);
   const { taken, empty } = seating(others.length);
   // Past ten or so the faces get smaller and stand closer, without their names.
   const all = taken.length + empty.length + 2;

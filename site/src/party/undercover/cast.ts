@@ -1,26 +1,40 @@
 /**
- * 谁是卧底 · who's who at the table: a colour nobody else has (people say "the purple one"), and a hat.
- * Two at the table whose faces have the same colour elsewhere on the site get different ones here.
+ * 谁是卧底 · who's who at the table: everyone's own colour, the one they have everywhere tonight
+ * (people say "the purple one"), and something on their head.
  */
-import { colorFor } from "../../account/Avatar";
+import { seatColor } from "../../account/Avatar";
+import { freeColor, type Hat as Worn } from "../../shared/looks";
 import { isXmas, propsOf, type Prop } from "../dj/crowd/moves";
-import { coloursOf } from "./colours";
 
 export type Hat = Prop;
-export type Member = { id: string; name: string; /** 0 to 14, in the order of AV_COLORS */ color: number; hat: Hat | null };
+export type Member = { id: string; name: string; /** by number, 0 to 14 (shared/looks.ts) */ color: number; hat: Hat | null };
 
 export const UC_ART = "/art/undercover/v1";
 
-/** One phone: colours by seat, so a table's first few are as different as they get. */
+/** What someone chose to wear at the table, as it is called here; a hat that isn't drawn for this stage yet is left off. */
+const WORN: Partial<Record<Worn, Hat>> = { party: "hat", phones: "phones", shades: "shades", bow: "bow", bunny: "bunny", cat: "cat", sprout: "sprout", beanie: "cap", santa: "santa" };
+
+/** One phone: a colour by their place in the list, as on the home page and in every other game (lib/people.ts personColor). */
 export function castOf(players: { id: string; name: string }[], now = new Date()): Member[] {
   const hats = propsOf(players.map((p) => p.id), undefined, isXmas(now));
-  const colours = coloursOf(players.map(() => null));
-  return players.map((p, i) => ({ id: p.id, name: p.name, color: colours[i], hat: hats.get(p.id) ?? null }));
+  const taken: number[] = [];
+  return players.map((p, i) => {
+    const color = freeColor(taken, i);
+    taken.push(color);
+    return { id: p.id, name: p.name, color, hat: hats.get(p.id) ?? null };
+  });
 }
 
-/** Online: the colour of their face everywhere else when it's free, and a crown for the host. */
-export function castOnline(seats: { id: string; name: string; uid?: string | null; ac?: number }[], host: string | undefined, now = new Date()): Member[] {
+type Seat = Parameters<typeof seatColor>[0] & { name: string; h?: Worn };
+
+/** Online: the seat's own colour and what it chose to wear; the host has the crown. (A rooms server from before 2026-12-21 gives no colours: then nobody has the same one here.) */
+export function castOnline(seats: Seat[], host: string | undefined, now = new Date()): Member[] {
   const hats = propsOf(seats.map((s) => s.id), host, isXmas(now));
-  const colours = coloursOf(seats.map((s) => (s.uid ? (s.ac ?? 0) : colorFor(s.id))));
-  return seats.map((s, i) => ({ id: s.id, name: s.name, color: colours[i], hat: hats.get(s.id) ?? null }));
+  const taken: number[] = [];
+  return seats.map((s) => {
+    const color = freeColor(taken, seatColor(s));
+    taken.push(color);
+    const hat = s.h && s.id !== host ? (WORN[s.h] ?? null) : (hats.get(s.id) ?? null);
+    return { id: s.id, name: s.name, color, hat };
+  });
 }

@@ -300,6 +300,12 @@ input {
   font-size: 0.75em;
   opacity: 0.75;
 }
+/* a phone nobody has let follow its player yet (protocol.ts How: none) */
+.adrift {
+  font-size: 0.75em;
+  font-weight: 700;
+  color: var(--gold);
+}
 .kick {
   background: transparent;
   border: 0;

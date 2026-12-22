@@ -36,6 +36,7 @@ export const SELL_STRINGS = {
   sellGetTitle: { zh: "开了店，你就有", en: "With a shop, you get" },
   sellGetPage: { zh: "一个好看的店铺页：封面、颜色、Logo 都能自己换", en: "A shop page that looks good, in your own cover, colour and logo" },
   sellGetAnyDay: { zh: "商品一直摆着随时下单，想凑单时再开团购", en: "Goods buyers can order any day, and group buys when you want them" },
+  sellGetBook: { zh: "台球厅、KTV、美甲也能用：客人看好空位自己约，你在手机上开台、结台", en: "Pool halls, karaoke and salons too: people see what's free and book it, and you run the tables from your phone" },
   sellGetNoApp: { zh: "顾客不用下载 App，微信、小红书里点开就能下单", en: "No app for buyers: they order from WeChat or Xiaohongshu" },
   sellGetRing: { zh: "新订单响一声；打开通知，手机锁着也收得到", en: "New orders ring; turn alerts on and they reach your locked phone" },
   sellGetNumbers: { zh: "收款对账、销售报表、订单从哪来，一眼看清", en: "Payments matched, sales reports, and where your orders come from" },

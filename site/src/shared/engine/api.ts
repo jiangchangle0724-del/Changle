@@ -18,6 +18,8 @@ export interface Api {
   isHost(pid: string): boolean;
   /** Signed in with one of the site owner's accounts (only the rooms server knows; false elsewhere). */
   isOwner(pid: string): boolean;
+  /** local runs only: a new year's midnight on any day (Host.anyDay) */
+  anyDay?: boolean;
   /** The id after `after` in seat order (restricted to `among` when given). */
   next(after: string | null, among?: string[]): string;
   /** The id before `before` in seat order. */
@@ -25,6 +27,8 @@ export interface Api {
   /** `say`: what to do instead of drinking, when the game names it (push-ups, a dare). */
   penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number }): void;
   fx(fx: Fx, pid?: string, data?: number[]): void;
+  /** These players have just won a match of this game (a team, a side, a tie: all of them): tonight's record at the table counts it. */
+  won(pids: string[]): void;
   spin(scope: SpinScope, by: string, index: number, delta: number, duration: number): void;
   /** Set (or replace) a game timer; it fires `timer(key)` on the game. */
   timer(key: string, at: number, data?: unknown): void;

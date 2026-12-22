@@ -10,7 +10,8 @@
 import type { RoomState } from "../../../party-base/src/index";
 import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { SONGS, festiveSeason, type Song } from "../shared/songs";
-import type { HostAction, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
+import { LOOKS, lookName } from "../shared/looks";
+import type { HostAction, How, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runEnd, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
 import { shareButton } from "./share";
 import { starsOf } from "../shared/stars";
@@ -37,7 +38,8 @@ let fatal: Extract<ServerMsg, { t: "fatal" }> | null = null;
 let notice = "";
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 let taps = 0;
-let measure = false;
+/** The timing readouts and the metronome, for the checks and a field test: /party/join?timing */
+const measure = new URLSearchParams(location.search).has("timing");
 let endArmed = false;
 /** The host's choice in the lobby: which dance, learn it first or just dance. */
 let pick = ROUTINES[0]?.id ?? "";
@@ -74,6 +76,48 @@ const motion = new MotionSense((local) => {
 });
 /** When the checks last tapped (partyDebug.tap: this page's clock): the TV's energy for that pretend player. */
 let tappedAt = -1e9;
+
+/** Which 团子 this phone asks for as it joins: the one it had last time, or any. */
+const wishLook = (() => {
+  try {
+    const k = Number(localStorage.getItem("party:look") ?? "x");
+    if (Number.isInteger(k) && k >= 0 && k < LOOKS.length) return k;
+  } catch {
+    // no storage: any
+  }
+  return Math.floor(Math.random() * LOOKS.length);
+})();
+
+/**
+ * How this phone follows its player now. Not at all (none) until they've let it use the sensor or
+ * the camera: then nothing is judged, and nobody is told they missed a beat.
+ */
+function following(): How {
+  if (cam?.on) return "camera";
+  return motion.live || performance.now() - tappedAt < 3000 ? "hand" : "none";
+}
+let toldHow: How | null = null;
+/** The room hears how this phone follows its player whenever that changes; the page shows it. */
+function tellHow() {
+  const h = following();
+  if (h === toldHow || !sock?.isOpen || !state?.players.some((p) => p.id === myId)) return;
+  toldHow = h;
+  sock.send({ t: "how", how: h });
+  render();
+}
+setInterval(tellHow, 500);
+
+/** The motion sensor on, in a tap (iPhones ask in one); quietly: motionSwitch() says so when it can't be. */
+function wakeMotion() {
+  if (motion.on || motion.denied || cam?.on || !MotionSense.supported()) return;
+  void motion.start().then((ok) => {
+    if (ok) motionAsked = performance.now();
+    tellHow();
+    if (sock) render();
+  });
+}
+// (a phone that needn't ask starts by itself; one that must, with whatever tap comes first, a reload's too)
+for (const type of ["pointerup", "touchend"]) document.addEventListener(type, () => sock && wakeMotion(), { capture: true, passive: true });
 
 /**
  * The camera mode (as Just Dance's: the phone stands in front of its player and watches the whole
@@ -159,7 +203,7 @@ function join() {
     // fine
   }
   void awake.on();
-  history.replaceState(null, "", `?code=${code}${TABLE ? `&table=${TABLE}` : ""}`);
+  history.replaceState(null, "", `?code=${code}${TABLE ? `&table=${TABLE}` : ""}${measure ? "&timing" : ""}`);
   try {
     // a reload of this tab goes straight back in
     sessionStorage.setItem("party:room", code);
@@ -167,10 +211,12 @@ function join() {
     // fine: a reload shows the form again
   }
   fatal = null;
-  sock = new RoomSocket(() => wsUrl(code, { id: myId, name: name || tr("玩家", "Player") }), onMsg, (open) => {
+  if (!MotionSense.asks()) wakeMotion();
+  sock = new RoomSocket(() => wsUrl(code, { id: myId, name: name.trim(), look: String(wishLook), lang: getLang() }), onMsg, (open) => {
     if (open) {
       burst(8);
       resend = true;
+      toldHow = null;
       // (the TV speaks the host's language)
       sock?.send({ t: "lang", lang: getLang() });
     }
@@ -375,7 +421,15 @@ let heardBeat: { scored: boolean; stage: RunBeat["stage"] | null } = { scored: f
 
 const running = () => !!state && (state.phase === "learning" || state.phase === "dancing") && tracking.heard.length > 0;
 
+/** A button is being held (holdButton): the page isn't redrawn under the finger, only once it lets go. */
+let held = false;
+let drawAfterHold = false;
+
 function render() {
+  if (held) {
+    drawAfterHold = true;
+    return;
+  }
   app.replaceChildren();
   for (const k of Object.keys(parts) as (keyof typeof parts)[]) parts[k] = undefined;
   shown = "";
@@ -409,13 +463,16 @@ function render() {
   const run = running();
   document.body.classList.toggle("is-run", run);
   const main = el("main", "phone");
-  const line = el("p", "room-line", `${tr("房间", "Room")} ${code} · ${name || tr("玩家", "Player")}${isHost() ? ` · ${tr("主人", "host")}` : ""}`);
+  const called = state?.players.find((p) => p.id === myId)?.name ?? (name.trim() || lookName(wishLook, getLang()));
+  const line = el("p", "room-line", `${tr("房间", "Room")} ${code} · ${called}${isHost() ? ` · ${tr("主人", "host")}` : ""}`);
   // 分两队比赛: which team this phone dances for
   const mine = teams?.[myId];
   if (mine !== undefined) line.append(el("span", `team-chip t${mine}`, teamName(mine)));
   main.append(line);
-  parts.sync = el("p", "sync");
-  main.append(parts.sync);
+  if (measure) {
+    parts.sync = el("p", "sync");
+    main.append(parts.sync);
+  }
   if (run) main.append(dancePanel());
   else {
     main.append(el("h2", "phase", phaseTitle()));
@@ -461,14 +518,6 @@ function topBar(): HTMLElement {
     a.href = back;
     tools.append(a);
   }
-  if (sock) {
-    const m = el("button", "chip", measure ? tr("收起测量", "Hide timing") : tr("测量", "Timing"));
-    m.onclick = () => {
-      measure = !measure;
-      render();
-    };
-    tools.append(m);
-  }
   const lang = el("button", "chip", getLang() === "zh" ? "EN" : "中文");
   lang.onclick = () => {
     setLang(getLang() === "zh" ? "en" : "zh");
@@ -495,11 +544,12 @@ function joinForm(): HTMLElement {
   codeField.append(codeInput);
   form.append(codeField);
   const nameField = el("label", "field");
-  nameField.append(el("span", "", tr("你的名字", "Your name")));
+  nameField.append(el("span", "", tr("你的名字（不填也行）", "Your name (or leave it)")));
   const nameInput = el("input");
   nameInput.id = "name";
   nameInput.value = name;
   nameInput.maxLength = 16;
+  nameInput.placeholder = lookName(wishLook, getLang());
   nameInput.setAttribute("autocomplete", "nickname");
   nameInput.oninput = () => (name = nameInput.value);
   nameField.append(nameInput);
@@ -507,9 +557,12 @@ function joinForm(): HTMLElement {
   const go = el("button", "btn big", tr("加入", "Join"));
   go.type = "submit";
   form.append(go);
+  if (MotionSense.asks()) form.append(el("p", "hint", tr("手机会问能不能用「运动与方向」：点允许，它才知道你在跳。", "Your phone will ask about motion access: allow it, so it can feel you dance.")));
   if (notice) form.append(el("p", "notice", notice));
   form.onsubmit = (e) => {
     e.preventDefault();
+    // (an iPhone asks for the motion sensor in this same tap: nothing else to turn on after it)
+    wakeMotion();
     join();
   };
   return form;
@@ -575,18 +628,27 @@ function dancePanel(): HTMLElement {
   parts.body = el("p", "dance-body");
   parts.count = el("div", "count");
   parts.next = el("p", "dance-next");
-  const pad = el("div", "dance-pad");
-  parts.verdict = el("span", "dance-verdict", verdictText(null));
-  pad.append(parts.verdict);
-  parts.pad = pad;
-  parts.meter = el("p", "dance-meter");
-  box.append(parts.stage, parts.move, parts.body, parts.count, parts.next, pad, parts.meter);
+  box.append(parts.stage, parts.move, parts.body, parts.count, parts.next);
   const m = motionSwitch();
-  if (m) box.append(m);
+  if (following() === "none") {
+    // (nothing is following them: the way to turn it on instead of a verdict on every beat)
+    if (m) box.append(m);
+  } else {
+    const pad = el("div", "dance-pad");
+    parts.verdict = el("span", "dance-verdict", verdictText(null));
+    pad.append(parts.verdict);
+    parts.pad = pad;
+    parts.meter = el("p", "dance-meter");
+    box.append(pad, parts.meter);
+    if (m) box.append(m);
+  }
   const c = cameraSwitch();
   if (c) box.append(c);
   return box;
 }
+
+/** When the sensor was turned on (page clock): readings should come within a moment of it. */
+let motionAsked = Infinity;
 
 /**
  * Hold the phone and dance: the switch for the motion sensor (iPhones ask once, in this tap). The
@@ -595,22 +657,27 @@ function dancePanel(): HTMLElement {
 function motionSwitch(): HTMLElement | null {
   if (!MotionSense.supported() || cam?.on) return null;
   const box = el("div", "motion");
+  if (motion.on && !motion.live && performance.now() - motionAsked > 2500) {
+    box.append(el("p", "hint", tr("这台手机读不到动作：开摄像头跳吧。", "This phone can't feel you move: use its camera.")));
+    return box;
+  }
   if (motion.on) {
-    box.append(el("p", "motion-on", tr("体感开着：手机拿在手里，跟着老师跳就行", "Motion is on: hold your phone and dance with the coach")));
+    box.append(el("p", "motion-on", tr("手机跟上你了：拿在手里，跟着老师跳就行", "Your phone is with you: hold it and dance with the coach")));
     const lv = el("span", "motion-level");
     lv.append(el("i"));
     parts.level = lv;
     box.append(lv);
     return box;
   }
-  const b = el("button", "btn motion-btn", tr("开体感：手机拿在手里跟着跳", "Use motion: hold your phone and dance"));
+  const b = el("button", "btn primary motion-btn", tr("点一下，让手机跟上你", "Tap so your phone can follow you"));
   b.onclick = async () => {
     const ok = await motion.start();
+    if (ok) motionAsked = performance.now();
     if (!ok) say(motion.denied ? tr("没拿到体感权限。可以在设置里允许，或者开摄像头跳。", "No motion access. Allow it in Settings, or use the camera.") : tr("这台手机读不到体感，开摄像头跳也行。", "This phone has no motion sensor: use the camera instead."));
     render();
   };
   box.append(b);
-  if (motion.denied) box.append(el("p", "hint", tr("要用体感：iPhone 设置 → Safari → 运动与方向访问，打开后刷新。", "For motion: iPhone Settings → Safari → Motion & Orientation Access, then reload.")));
+  if (motion.denied) box.append(el("p", "hint", tr("刚才点了不允许：把这个页面关掉，重新扫码进来，再点允许。", "It was turned down: close this page, scan the code again, and allow it this time.")));
   return box;
 }
 
@@ -762,18 +829,27 @@ const HOLD_MS = 700;
 function holdButton(label: string, cls: string, fire: () => void): HTMLButtonElement {
   const b = el("button", `${cls} hold`, `${label}${tr("（按住）", " (hold)")}`);
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const stop = () => {
-    if (timer !== null) clearTimeout(timer);
+  const letGo = () => {
     timer = null;
+    held = false;
     b.classList.remove("is-holding");
+    if (drawAfterHold) {
+      drawAfterHold = false;
+      render();
+    }
+  };
+  const stop = () => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    letGo();
   };
   const start = () => {
-    if (timer !== null) return;
+    if (timer !== null || held) return;
+    held = true;
     b.classList.add("is-holding");
     timer = setTimeout(() => {
-      timer = null;
-      b.classList.remove("is-holding");
       if (b.isConnected) fire();
+      letGo();
     }, HOLD_MS);
   };
   b.addEventListener("pointerdown", (e) => {
@@ -812,7 +888,7 @@ function hostPanel(): HTMLElement {
       box.append(routinePicker());
       button(tr("校准电视延迟", "Calibrate the TV delay"), { type: "START_CALIBRATION" });
       // (the timing test of docs/field-notes/2026-11-01.md)
-      button(tr("开始：120 拍节拍器", "Start: 120 BPM metronome"), { type: "START_LEARNING", routineId: METRONOME_ID }, "btn quiet");
+      if (measure) button(tr("开始：120 拍节拍器", "Start: 120 BPM metronome"), { type: "START_LEARNING", routineId: METRONOME_ID }, "btn quiet");
       break;
     }
     case "calibrating":
@@ -881,7 +957,7 @@ function routinePicker(): HTMLElement {
     b.setAttribute("aria-pressed", String(song.id === pick));
     b.append(el("span", "pick-name", `${songTitle(song)} · ${songArtist(song)}`));
     const own = song.festive ? ` · ${tr("新年舞", "a New Year dance")}` : song.aligned ? ` · ${tr("原版舞", "its own dance")}` : "";
-    b.append(el("span", "pick-meta", `${difficultyName(song.difficulty)} · ${Math.round(song.bpm)} BPM${own}`));
+    b.append(el("span", "pick-meta", `${difficultyName(song.difficulty)}${own}`));
     b.onclick = () => openSheet(song.id);
     songs.append(b);
   }
@@ -893,7 +969,7 @@ function routinePicker(): HTMLElement {
     b.setAttribute("aria-pressed", String(r.id === pick));
     b.append(el("span", "pick-name", routineName(r)));
     const show = buildShow(r.id, mode);
-    b.append(el("span", "pick-meta", `${difficultyName(r.difficulty)} · ${styleName(r.style)} · ${r.bpm} BPM${show ? ` · ${showMinutes(show)}` : ""}`));
+    b.append(el("span", "pick-meta", `${difficultyName(r.difficulty)} · ${styleName(r.style)}${show ? ` · ${showMinutes(show)}` : ""}`));
     b.onclick = () => openSheet(r.id);
     list.append(b);
   }
@@ -950,8 +1026,8 @@ function danceSheet(): HTMLElement {
   const title = song ? `${songTitle(song)} · ${songArtist(song)}` : r ? routineName(r) : danceName(pick) ?? "";
   box.setAttribute("aria-label", title);
   box.append(el("p", "sheet-title", title));
-  if (song) box.append(el("p", "sheet-meta", `${difficultyName(song.difficulty)} · ${Math.round(song.bpm)} BPM${song.aligned ? ` · ${tr("原版舞", "its own dance")}` : ""}`));
-  else if (r) box.append(el("p", "sheet-meta", `${difficultyName(r.difficulty)} · ${styleName(r.style)} · ${r.bpm} BPM`));
+  if (song) box.append(el("p", "sheet-meta", [difficultyName(song.difficulty), song.festive ? tr("新年舞", "a New Year dance") : song.aligned ? tr("原版舞", "its own dance") : ""].filter(Boolean).join(" · ")));
+  else if (r) box.append(el("p", "sheet-meta", `${difficultyName(r.difficulty)} · ${styleName(r.style)}`));
   for (const [m, label] of [
     ["learn", tr("先学再跳", "Learn it first")],
     ["dance", tr("直接跳", "Just dance")],
@@ -1182,7 +1258,8 @@ setInterval(() => {
   if (!running() || !sock?.isOpen) return;
   const e = Math.round(energyNow() * 100) / 100;
   const j = tracking.last;
-  const fresh = j && j.i !== pulse.judged ? j : null;
+  // (a phone that isn't following its player has nothing to say about their beats)
+  const fresh = j && j.i !== pulse.judged && following() !== "none" ? j : null;
   const now = performance.now();
   if (parts.level) {
     const fill = parts.level.firstElementChild as HTMLElement | null;

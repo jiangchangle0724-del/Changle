@@ -12,7 +12,7 @@
 - 桌子上的接入：`site/src/party/hide/`（`link.ts`、`NetHide.tsx`、`HideSolo.tsx`、`TvHide.tsx`），样式 `site/src/styles/hide.css`
 - 桌子上的替身规则：`site/src/shared/engine/games/hide.ts`
 - 共用文件里只加了自己那一行：`registry.ts`（卡片）、`protocol.ts`（`HideView`、`ONLINE_GAMES` 最后一个）、`games/index.ts`、`App.tsx`、`NetGame.tsx`、`TvApp.tsx`、`router.ts`（`/hide` 不归网站管）、`vite.config.ts`（本地代理）
-- 3D 布景的 Blender 脚本：`games/hide-crowd/tools/blender/generate_arena_dressing.py`
+- 四个场地：`games/hide-crowd/tools/places/`（`python3 tools/places/build_places.py`，半分钟重建；大厅的四张图用 `pictures.mjs` 在游戏里拍）。一局从下午到夜里的光在 `src/client/daylight.ts`，灯在 `ui/night.ts`。以前的 Blender 布景和脚本留在 `tools/blender/`
 - 3D 人物：`games/hide-crowd/src/client/people.ts`（打扮、动作怎么混合），文件由 `tools/blender/build_crowd_people.py` 生成（要先下载 Quaternius 的两个免费动作库，脚本开头写了在哪下、怎么跑）
 - 路人怎么走、全场的时刻、称号：`games/hide-crowd/src/engine/index.ts`（`crowdStep`、`nextPlan`、`crowdMoment`、`roundAwards`）
 - 声音：`games/hide-crowd/src/client/sound.ts`（全在页面里合成），什么时候放：`src/client/ui/roundFx.tsx`（也管一起出拳的倒数）；打击感（停顿、镜头一震、火花、扬尘、慢放）在 `src/client/ui/Arena3D.tsx`，出拳弧光、眩晕星星、跑步扬尘在 `src/client/ui/effects.ts`，镜头的大动作（开局、分心时看一眼、赢家特写、被打中的彩带）在 `src/client/ui/cinema.ts`，夜市的鞭炮在 `src/client/ui/crackers.ts`（规则在 `src/engine` 的 `throwCrackers`、`crackerFlight`、`blast`）
@@ -326,8 +326,11 @@
 - 2026-12-02 小修 #1179：晋级赛中途进来、只当过捣蛋鬼的人，结算称号不再给「隐身大师」（以前因为一次没被认出），只可能拿「捣蛋鬼王」。
 - 2026-12-21 Steve 说「用最新的模型对这个小程序进行完整的扫描，找出问题以及可以优化的地方，对这个程序进行迭代大升级……设计美观，触摸交互，用户体验，是否使用简单轻松易懂」。我把每一屏截下来过了一遍，定的（我定、跟 Steve 说了）分几个 PR 一块块上：
   - 人物重做（#1821，已上线）：32 个从零雕的玩具小人（`tools/people`），两头大小的帽子发型颜色各不一样，人群铺满全场。
-  - 每人一颗团子（这个 PR）：每个玩家一个颜色一张脸（`dango.ts`，8 种口味，大厅里点自己换），大厅、顶栏、播报、惩罚、结算、回放都是它；自己手机上团子浮在自己身体上，被打中会飞到新身体；够得着谁谁脚下有圈。开局先倒数 4 秒让人找到自己（`READY_MS`，规则里这时不能出拳）；摇杆拇指落在哪就在哪，中间一圈就是路人的速度；全场事件变成手机底下一条短命令，做完告诉你跟没跟上；规则改成三张图；第一局的提示一句一句出，会了就不再出，桌上的局也有；大厅竖着拿也能用，一局里才要横过来；iPhone 全屏指南不再自己弹。大屏顶上两边是大团子、中间是时间，大厅是大二维码加八个座位；回放挑看得清的一边拍，两个人头上写名字。
+  - 每人一颗团子（#1832，已上线）：每个玩家一个颜色一张脸（`dango.ts`，8 种口味，大厅里点自己换），大厅、顶栏、播报、惩罚、结算、回放都是它；自己手机上团子浮在自己身体上，被打中会飞到新身体；够得着谁谁脚下有圈。开局先倒数 4 秒让人找到自己（`READY_MS`，规则里这时不能出拳）；摇杆拇指落在哪就在哪，中间一圈就是路人的速度；全场事件变成手机底下一条短命令，做完告诉你跟没跟上；规则改成三张图；第一局的提示一句一句出，会了就不再出，桌上的局也有；大厅竖着拿也能用，一局里才要横过来；iPhone 全屏指南不再自己弹。大屏顶上两边是大团子、中间是时间，大厅是大二维码加八个座位；回放挑看得清的一边拍，两个人头上写名字。
+  - 赢的那一刻（#1838，已上线）：打完全场围成一圈跳舞（`ui/party.ts`），赢家在中间转过来对着镜头，头上一束自己颜色的光，彩带一直落，全场欢呼，大屏放一段这个场地的舞曲；结算不再盖住场地，赢家在一边跳，成绩在另一边，称号写在名字旁边，主按钮写清楚下一场去哪。手机上能一键出战报（`poster.ts`：现场照片、每个人的分和称号、二维码），发微信、小红书或存相册。大厅的第一个空位是加号「叫人来」，还差人时主按钮也是它（二维码、房间号、转发链接）。图、字体、拆开的脚本在手机上存一年，改了才重新下（`_headers`，`art()`）。声音加了限幅，播报和别的声音差距小了 8 分贝。网站规则页的「先到 3 分」改成 5 分。数「再来一局」和「分享」（`track.ts`，不记人）。
   - 顺手定的：出拳后马上掉线，这一拳照算（房间已经收了；`tests/stress.test.ts`）。
+  - 场地重做（#1862）：四个场地从零建模，一直建到背后的城市（`tools/places`，Python 加一个算光的 C 程序，不用 Blender）；一局从下午打到夜里，太阳落下去、灯从左到右一盏盏亮，最后半分钟和结算都是夜景（`daylight.ts`，规则不知道现在几点，每块屏幕按同一个钟算，任何时候都够亮，测试会查）；路灯照得到人（着色器里算，不加 three.js 的灯，一局里不重新编着色器）；赢家特写和回放的镜头放低，背后是夜景。大屏的大厅：每个场地是一张标题画面（镜头低低地在人群边上慢慢晃）。大厅的四张小图换成游戏自己的画面，练习选场地用同样的大卡片。人的头发、眼睛、雨衣、鞋有玩具的光泽，黑头发夜里也看得出形状。
+  - 场地顺手修的：对你说的话（底下的命令、提示）不再挡住你自己的身体（你站在最前排中间时，它们到上面去）；小手机上英文结算表的「总分」不再被切掉；下一个场地在大厅和结算时就下载好，一开局场地就在。
 
 ## 还剩什么
 
@@ -348,7 +351,7 @@
 - 真手机上看站厅停电：黑得够不够（`DARK_KEEPS`）、手机光在手机上看不看得清、黑里还在走的人显不显眼。
 - 真手机上看海堤的自行车：地上的箭头够不够显眼、来不来得及让（铃响到车到场地边 1.4 秒）、撞人时镜头震得会不会太多、多久撞倒一个路人合不合适（`bikeReaction`，四个里一个听晚了）。
 - 动作还能加：第一个动作包里有坐着（坐下、坐着聊天）和聊天手势，但那个包的 Godot 版骨头名字和方向都不一样，要换算才能用（坐长椅的场边的人）；它的 Unreal 版是 FBX，要能读 FBX。
-- 场地还能更好：布景里的东西是平的颜色（Blender 脚本里加贴图或细节要重建布景）；真的阴影（人投在地上的）手机上太贵，现在是画的影子。
+- 真手机上看新场地：一局里天黑得是不是太快、夜里看人清不清楚、灯亮起来好不好看，帧数（`?fps=1`，一个场地 4 万到 7 万 5 千个三角形）。
 - 更多动作（坐长椅、聊天手势、靠栏杆、拍手）要 Quaternius 的动作库和 Blender（下载几百 MB），要 Steve 同意。
 - 真手机上玩几局 3 分钟的：长度合不合适（练习两分钟左右分出胜负，朋友一起玩多半打满 3 分钟），先到 5 分会不会太难；不合适就改 `MATCH_MS`、`SCORE_TO_WIN`，或者以后让房主自己选一局多长。
 - 真手机上看夜市的鞭炮：圈够不够显眼、来不来得及躲（落地到炸 1.5 秒）、炸的时候镜头震得会不会太多；每次倒一个路人左右合不合适（`crackerReaction` 里七个里有一个）。
@@ -373,7 +376,9 @@
 
 提交记录原文，最新的在上面。
 
-- 2026-12-21 hide-crowd: everyone's a 团子 (identity, a count to find yourself, a stick with the crowd's pace, one place for words, a new lobby and big screen)
+- 2026-12-21 hide-crowd: the four places built anew, and a round goes from the afternoon to the night (#1862)
+- 2026-12-21 hide-crowd: the crowd rings the winner, a match poster to share, and asking someone in from the lobby (#1838)
+- 2026-12-21 hide-crowd: everyone's a 团子 (identity, a count to find yourself, a stick with the crowd's pace, one place for words, a new lobby and big screen) (#1832)
 - 2026-12-21 hide-crowd: little toy people, sculpted from scratch, all over the floor (#1821)
 - 2026-11-26 藏在人群里：晋级赛（8 人：5 → 3 → 1）(#866)
 - 2026-11-26 藏在人群里：英雄联盟式语音播报（First Blood、Double Kill……）(#856)

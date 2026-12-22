@@ -2,11 +2,13 @@
 // penalty and the result. Back buttons lead to the changle.ca table the game came from; when the
 // host takes everyone back, every page follows by itself.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ARENAS } from "../../engine";
 import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/protocol";
 import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
 import { afterGap } from "../fresh";
 import { t } from "../i18n";
 import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
+import { usePlacesAhead } from "../placeFiles";
 import { openPractice } from "../practice";
 import { identity, savedName } from "../prefs";
 import { IconButton, Rules, Sheet, TopBar } from "./chrome";
@@ -220,7 +222,7 @@ export interface PageProps {
 function useSoundReady(): void {
   useEffect(() => {
     installAudioUnlock();
-    loadVoices(BASE);
+    loadVoices();
   }, []);
 }
 
@@ -231,6 +233,10 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   const { view } = session;
   const table = tableFrom(view);
   useWakeLock(props.role === "screen" || view?.phase === "playing");
+  // the next round's place, fetched while everyone's still in the lobby or on the results
+  const next = view?.result?.knockout?.next ?? view?.result?.match?.next ?? null;
+  const picked = view && view.phase === "lobby" ? ARENAS.filter((arena) => view.arenaVotes[arena] > 0).sort((a, b) => view.arenaVotes[b] - view.arenaVotes[a]) : [];
+  usePlacesAhead(!!view && view.phase !== "playing", next ? [next] : picked);
   // a big screen tells the room whether its sound can be heard (it has been clicked, and is on), now
   // and after every reconnection: the phones say the announcer's calls for one that can't
   const online = session.status === "online";
@@ -399,16 +405,17 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const result = view.result;
   // (the last blow lands, in slow motion, before the penalty and the results cover the arena)
   const stamp = view.phase === "over" && landed && result?.penalty && stampSeen !== result.round;
+  const results = view.phase === "over" && landed && !stamp;
   return (
     <>
     <main class="room-play" inert={upright}>
-      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} fullGuide={home.wanted ? home.show : undefined}>
+      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} results={results} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
             {t("reconnecting")}
           </p>
         )}
-        {view.phase === "over" && landed && !stamp && <Result view={view} send={send} onTable={props.practice ? undefined : table ? leave : undefined} practice={props.practice} />}
+        {results && <Result view={view} send={send} onTable={props.practice ? undefined : table ? leave : undefined} practice={props.practice} />}
       </Play>
       {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} table={inRound(view)} custom={custom} onDone={() => setStampSeen(result.round)} />}
       {sheets}

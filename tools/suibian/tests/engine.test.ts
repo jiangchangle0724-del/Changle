@@ -265,6 +265,15 @@ const KNOWN: [name: string, primary: string, types: string[], text: string, cuis
   ["Earls Kitchen + Bar", "american_restaurant", ["american_restaurant", "bar", "restaurant"], "", "western", []],
   ["Cactus Club Cafe", "american_restaurant", ["american_restaurant", "restaurant"], "", "western", []],
   ["Cactus Club Cafe", "restaurant", ["american_restaurant", "restaurant"], "", "western", []],
+  // A bit of everything on the menu, and Google's tags to match (2026-12-21: this Earls came first, as
+  // "日料 · 寿司、素食", for a table near Metrotown that wanted hot pot and Japanese).
+  ["Earls Kitchen + Bar", "restaurant", ["sushi_restaurant", "vegetarian_restaurant", "seafood_restaurant", "bar", "restaurant"], "", "western", []],
+  ["JOEY Burnaby", "american_restaurant", ["american_restaurant", "sushi_restaurant", "steak_house"], "Upscale chain with sushi, steaks and cocktails.", "western", []],
+  ["Harbour Grill", "bar_and_grill", ["bar_and_grill", "sushi_restaurant", "seafood_restaurant", "steak_house", "restaurant"], "", "western", []],
+  ["The Corner Room", "american_restaurant", ["american_restaurant", "sushi_restaurant", "restaurant"], "", "western", []],
+  // Its name or Google's words say Asian: that's what it is, a bar tag or not.
+  ["Tokyo Kitchen", "bar_and_grill", ["bar_and_grill", "japanese_restaurant", "seafood_restaurant", "steak_house"], "Izakaya with sushi and skewers.", "japanese", ["steak", "izakaya"]],
+  ["Joey's Seafood", "fish_and_chips_restaurant", [], "", "seafood", []],
   ["The Keg Steakhouse + Bar", "steak_house", [], "", "steak", []],
   ["Memphis Blues Barbeque House", "barbecue_restaurant", [], "Southern-style BBQ: brisket, ribs and pulled pork.", "steak", []],
   ["Bodega on Main", "spanish_restaurant", [], "", "french", []],
@@ -303,6 +312,22 @@ test("Metrotown is the mall: The Meat Up BBQ, all you can eat by Google's buffet
   assert.ok(distanceMeters(metrotown, meatUpAt) < RANGES.walk15.meters, "the old point was 1.3 km from it, past the 1.2 km circle");
   const meatUp = cuisineGuess("The Meat Up BBQ", "barbecue_restaurant", ["barbecue_restaurant", "buffet_restaurant", "hot_pot_restaurant", "restaurant", "food"]);
   assert.ok(foundBy(meatUp, "ayce").also?.includes("ayce"));
+});
+
+test("a grill with a long menu: not what a table that wants Japanese gets first, but its sushi and seafood count for allergies (2026-12-21)", () => {
+  const tags = ["sushi_restaurant", "vegetarian_restaurant", "seafood_restaurant", "bar", "restaurant"];
+  const g = cuisineGuess("Earls Kitchen + Bar", "restaurant", tags);
+  assert.deepEqual(g.menu, ["japanese", "vegetarian", "seafood"]);
+  const earls = place({ cuisine: g.cuisine, also: g.also, menu: g.menu, rating: 4.7, ratings: 10_864 });
+  const sushi = place({ cuisine: "japanese", rating: 4.2, ratings: 400 });
+  const pot = place({ cuisine: "hotpot", rating: 4.1, ratings: 900 });
+  const ids = rank({ places: [earls, sushi, pot], limits: NO_LIMITS, likes: { hotpot: 1, japanese: 1 }, bans: {}, center, range: "walk20", now: NOW, occasion: "casual" });
+  assert.equal(ids[2], earls.id, "the best rated, and still after both");
+  const shellfish = { ...NO_LIMITS, allergies: { shellfish: "severe" as const } };
+  assert.deepEqual(check(earls, shellfish).concerns, [{ k: "allergy", allergen: "shellfish", level: "severe" }]);
+  assert.deepEqual(check(place({ cuisine: "western" }), shellfish).concerns, []);
+  // An american_restaurant with one sushi tag: the same.
+  assert.deepEqual([cuisineGuess("The Corner Room", "american_restaurant", ["american_restaurant", "sushi_restaurant"]).menu], [["japanese"]]);
 });
 
 test("a cuisine search tells what a vague place is, whatever search found it first; it never overrides what's known", () => {
@@ -604,6 +629,9 @@ test("what a place mainly serves comes from its name and Google type, at most th
   assert.deepEqual(dishesFor("Kintaro Ramen", ["ramen_restaurant"], "ramen"), ["ramen"]);
   assert.deepEqual(dishesFor("Seoul Table BBQ", ["korean_restaurant"], "korean"), ["kbbq"]);
   assert.deepEqual(dishesFor("HK BBQ Master", ["chinese_restaurant"], "cantonese"), ["siu_mei"]);
+  assert.deepEqual(dishesFor("Earls Kitchen + Bar", ["sushi_restaurant", "seafood_restaurant"], "western"), [], "a bit of everything: mainly nothing");
+  assert.deepEqual(dishesFor("Harbour Grill", ["bar_and_grill", "sushi_restaurant", "seafood_restaurant", "steak_house"], "western"), []);
+  assert.deepEqual(dishesFor("Blue Water Cafe", ["seafood_restaurant", "restaurant"], "seafood"), ["seafood"]);
   assert.deepEqual(dishesFor("Harbour Oyster Bar", ["seafood_restaurant"]), ["oysters"]);
   assert.deepEqual(dishesFor("小龙虾 Crawfish House", []), ["crawfish"]);
   assert.deepEqual(dishesFor("Golden Dragon", ["chinese_restaurant"]), [], "a name that says nothing more: nothing guessed");

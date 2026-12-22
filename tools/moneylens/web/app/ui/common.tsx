@@ -60,7 +60,7 @@ export function TopBar({ backToApp = false, language = false }: { backToApp?: bo
     <header class="bar">
       {(backToApp || !standalone()) && <a class="bar-back" href={backToApp ? "/" : "https://changle.ca/tools"}>
         <IconBack />
-        {t(backToApp ? "back" : "backToTools")}
+        <span class="bar-back-words">{t(backToApp ? "back" : "backToTools")}</span>
       </a>}
       <span class="bar-brand">
         <svg class="bar-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16" /><circle cx="28" cy="28" r="13" /><path d="M38 38l12 12" /></svg>
@@ -141,19 +141,20 @@ export const sentences = (...said: string[]): string => said.join(getLang() === 
  * An amount of money in the smallest unit of its currency (cents), as it is written in Canada whichever language the
  * page is in: "-$4.50" for Canadian dollars, "-US$4.50" for American ones.
  */
-export function moneyText(minor: number, currency: string): string {
-  // as many decimals as the readers count in this currency (core/money.ts), whatever the browser's own table says:
-  // the amount shown before saving is the amount saved
-  const digits = exponentOf(currency);
-  const shown = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay: "exceptZero", minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return shown.format(minor / 10 ** digits);
-}
+export const moneyText = (minor: number, currency: string): string => written(minor, currency, "exceptZero");
 
 /** An amount with no plus sign: how much came in or went out, rather than which way it went ("$4.50"; "-$4.50" below zero). */
-export function amountText(minor: number, currency: string): string {
-  const digits = exponentOf(currency);
-  const shown = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay: "auto", minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return shown.format(minor / 10 ** digits);
+export const amountText = (minor: number, currency: string): string => written(minor, currency, "auto");
+
+// (a browser takes far longer to make one of these than to use it, and a page of transactions uses hundreds)
+const formats = new Map<string, Intl.NumberFormat>();
+function written(minor: number, currency: string, signDisplay: "auto" | "exceptZero"): string {
+  // as many decimals as the readers count in this currency (core/money.ts), whatever the browser's own table says:
+  // the amount shown before saving is the amount saved
+  const digits = exponentOf(currency), key = currency + signDisplay;
+  let format = formats.get(key);
+  if (!format) formats.set(key, (format = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay, minimumFractionDigits: digits, maximumFractionDigits: digits })));
+  return format.format(minor / 10 ** digits);
 }
 
 /** What went wrong, what was done, or what to know, in a line with a sign. Read out when it appears. */

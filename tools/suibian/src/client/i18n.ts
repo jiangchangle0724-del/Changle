@@ -194,7 +194,7 @@ const S = {
   note_vegUnsure: ["有人吃素：Google 没说这家有没有素菜，最好先问。", "Someone is vegetarian: Google doesn't say if there are vegetarian dishes, so ask first."],
   note_ban1: ["有人不想吃这类，排在后面。", "Someone said no to this kind of food, so it's further down."],
   note_banN: ["{n} 人不想吃这类，排在后面。", "{n} people said no to this kind of food, so it's further down."],
-  lastOrder: ["还能点 {n} 分钟", "Kitchen open {n} min more"],
+  lastOrderBy: ["点到 {time}", "till {time}"],
   closesLate: ["开到很晚", "Open late"],
   // The card's strip (Steve, 2026-12-02: Apple's style): short words under the numbers.
   noRating: ["暂无评分", "No rating"],

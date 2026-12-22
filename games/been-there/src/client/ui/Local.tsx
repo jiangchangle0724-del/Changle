@@ -102,15 +102,16 @@ function Disc() {
   );
 }
 
-/** "Now playing": the song for this landing (`land`, its feed id), with where it's playing and the way to hear all of it. */
-export function NowPlaying({ v, land, big }: { v: RoomView; land: number; big?: boolean }) {
+/** "Now playing": the song for this landing (`land`, its feed id; left out, whichever plays now), with where
+ * it's playing and the way to hear all of it. */
+export function NowPlaying({ v, land, big }: { v: RoomView; land?: number; big?: boolean }) {
   const cue = cueNow(v);
   const key = cue ? `${v.code}:${cue.key}` : null;
   const state = useSongState(key);
   // (nothing tells the landing before its stamp: it shows as the song comes in)
   const from = cue ? cue.at - AFTER_STAMP : 0;
   useAt(from);
-  if (!cue || cue.key !== land || serverNow() < from) return null;
+  if (!cue || (land !== undefined && cue.key !== land) || serverNow() < from) return null;
   const lang = getLang();
   const { title, artist } = songText(cue.song, lang);
   const player = songPlayer(v, cue.seat);
@@ -156,6 +157,37 @@ function rentHere(v: RoomView, land: number, seat: number): number | null {
     if (f.e.t === "rent" && f.e.p === seat) return f.e.amount;
   }
   return null;
+}
+
+/** The place as it is right now, for a city's sheet: hello and how to say it, the time and the weather
+ * there, its money. */
+export function CityNow({ city: id }: { city: string }) {
+  const city = CITIES.find((c) => c.id === id)!;
+  const lang = getLang();
+  const hello = HELLO[id];
+  const say = hello?.say[lang];
+  const wx = useWeather(id);
+  useMinute();
+  const clock = localClock(id, serverNow());
+  const rate = rateLine(id, lang);
+  return (
+    <div class="city-now">
+      <p class="arrival-hello">
+        <span lang="und">{city.greeting.text}</span>
+        {city.greeting.roman && <i>{city.greeting.roman}</i>}
+      </p>
+      {hello && <p class="arrival-say">{say ? t("helloSay", { say, means: hello.means[lang] }) : t("helloMeans", { means: hello.means[lang] })}</p>}
+      <p class="arrival-now">
+        {clock && <span class="arrival-time">{t("localTime", { time: clock.time })}</span>}
+        {clock && wx && " · "}
+        {wx && <span class="arrival-wx">{t("wxNow", { wx: weatherLabel(wx) })}</span>}
+      </p>
+      <p class="arrival-cur">
+        {tx(city.currency)}
+        {rate && <small class="local-money">{rate}</small>}
+      </p>
+    </div>
+  );
 }
 
 /**

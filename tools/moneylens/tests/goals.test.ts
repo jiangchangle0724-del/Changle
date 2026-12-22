@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fillDemo } from "../src/app/demo";
 import { settingsJson } from "../src/app/export";
-import { goalAccounts, goalsOf, monthsBetween, progressOf, removeGoal, setGoal, type Goal } from "../src/app/goals";
-import { accounts, BOOK } from "../src/app/ledger";
+import { cushionOf, goalAccounts, goalsOf, monthsBetween, progressOf, removeGoal, setGoal, type Goal } from "../src/app/goals";
+import { accounts, BOOK, groupOf } from "../src/app/ledger";
 import { MemoryCache } from "../src/vault/memory";
 import type { Value } from "../src/vault/records";
 import { Store } from "../src/vault/sync";
@@ -218,4 +218,18 @@ test("the demo has one goal on its savings account: above its balance, by a day 
   const p = progressOf(g!, store, TODAY);
   assert.equal(p.state, "plan");
   assert.ok(p.state === "plan" && p.saved < g!.target && p.left > 0);
+});
+
+test("money for emergencies: three months of what is usually spent, in round figures, once three months are known", async () => {
+  const store = await Store.open(await testVault(), new MemoryCache());
+  const account = idOf(70);
+  assert.ok(store.add("account", BOOK, { id: account, currency: "CAD", kind: "chequing", name: "Invented account" }).ok);
+  const spend = (n: number, posted: string, amount: number): void => {
+    assert.ok(store.add("txn", groupOf(account), { id: idOf(700 + n), account, posted, amount, description: "Invented shop", category: "groceries" }).ok);
+  };
+  spend(1, "2026-08-05", -200000); spend(2, "2026-10-05", -250000);
+  assert.equal(cushionOf(store, "2026-11-15", "CAD"), null);
+  spend(3, "2026-09-05", -210000);
+  assert.deepEqual(cushionOf(store, "2026-11-15", "CAD"), { month: 220000, amount: 700000 }); // $6,600, by the $500
+  assert.equal(cushionOf(store, "2026-11-15", "USD"), null);
 });

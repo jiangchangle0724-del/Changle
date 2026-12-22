@@ -87,7 +87,7 @@ export function ReviewPage({ ledger, me, lang, onClose, onSettle }: { ledger: Le
           content={content}
           make={async () => {
             const picture = reviewPicture(ledger, r, lang, year);
-            return { canvas: await paintReview(picture, lookOf()), text: picture.text };
+            return { canvas: await paintReview(picture, lookOf(picture.world)), text: picture.text };
           }}
         />
       )}

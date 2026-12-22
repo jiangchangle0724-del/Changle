@@ -17,7 +17,7 @@ import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
 import { GST_RATE, PST_RATE } from "../../engine/tax";
 
-const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", other: "kindOther" };
+const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", play: "kindPlay", salon: "kindSalon", other: "kindOther" };
 /** What kind of shop it is, in words. */
 export const kindWord = (kind: ShopKind): string => t(KIND_WORDS[kind] ?? "kindOther");
 
@@ -129,6 +129,20 @@ const KIND_DRAWINGS: Record<ShopKind | "all", ComponentChildren> = {
       <path d="M4.5 15.5h15" />
       <path d="m5 11 4-7" />
       <path d="m9 11 1 9" />
+    </>
+  ),
+  play: (
+    <>
+      <circle cx="12" cy="12" r="9.5" />
+      <circle cx="12" cy="10" r="4.7" />
+      <path d="M12 9.9a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zM12 12.9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+    </>
+  ),
+  salon: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M8.12 8.12 12 12M20 4 8.12 15.88M14.8 14.8 20 20" />
     </>
   ),
   other: (
@@ -695,12 +709,12 @@ export function Roll({ text }: { text: string }) {
   );
 }
 
-export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canMore = true, large = false, arrives = false }: { text: string; lessLabel: string; moreLabel: string; onLess: () => void; onMore: () => void; canMore?: boolean; large?: boolean; arrives?: boolean }) {
+export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canLess = true, canMore = true, large = false, arrives = false }: { text: string; lessLabel: string; moreLabel: string; onLess: () => void; onMore: () => void; canLess?: boolean; canMore?: boolean; large?: boolean; arrives?: boolean }) {
   // (whether it arrived is settled when it first draws: a stepper that was there all along never pops)
   const [arrived] = useState(arrives);
   return (
     <div class={`stepper${large ? " stepper-lg" : ""}${arrived ? " stepper-new" : ""}`}>
-      <button type="button" class="step" aria-label={lessLabel} onClick={onLess}>
+      <button type="button" class="step" aria-label={lessLabel} onClick={onLess} disabled={!canLess}>
         <IconMinus size={large ? 22 : 18} />
       </button>
       <output class="step-n" aria-live="polite">
@@ -718,7 +732,7 @@ export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canMore = 
  * pressed, selected and copied by hand.
  */
 /** A button that copies `text`. With an `icon`, it's a tile in a grid of things to do (the merchant's group buy page). */
-export function CopyButton({ text, label, icon }: { text: string; label: string; icon?: ComponentChildren }) {
+export function CopyButton({ text, label, icon, short = false }: { text: string; label: string; icon?: ComponentChildren; /** beside the very thing it copies: 复制 is enough to read, and what it copies is said */ short?: boolean }) {
   useLang();
   const [state, setState] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
@@ -728,9 +742,9 @@ export function CopyButton({ text, label, icon }: { text: string; label: string;
   }, [state]);
   return (
     <div class="copy">
-      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
+      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} aria-label={short && state !== "done" ? label : undefined} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
         {state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
-        <span aria-live="polite">{state === "done" ? t("copied") : label}</span>
+        <span aria-live="polite">{state === "done" ? t("copied") : short ? t("copyShort") : label}</span>
       </button>
       {state === "manual" && (
         <label class="copy-manual">
@@ -753,7 +767,7 @@ export function Copyable({ text, copy = text, label }: { text: string; copy?: st
   return (
     <div class="copyable">
       <Lines text={text} />
-      <CopyButton text={copy} label={label} />
+      <CopyButton text={copy} label={label} short />
     </div>
   );
 }

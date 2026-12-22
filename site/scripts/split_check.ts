@@ -476,7 +476,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await sheet.getByRole("button", { name: t("startIt"), exact: true }).click();
   // it comes up with its invitation open: the friend picked is invited as soon as the server has the ledger
   if (local) {
-    await page.locator("dialog[open] .split-person", { hasText: "Jason" }).getByRole("button", { name: t("friendInvited"), exact: true }).waitFor({ timeout: 15_000 });
+    await page.locator("dialog[open] .split-friend-row").getByRole("button", { name: `Jason ${t("friendInvited")}`, exact: true }).waitFor({ timeout: 15_000 });
     await page.locator("dialog[open] .split-qr").waitFor();
   } else await page.locator("dialog[open] .split-invite-all").waitFor();
   await shot("02b-started");
@@ -3252,7 +3252,8 @@ async function friends() {
   const waitingFor = async (page: Page, account: string) =>
     ((await page.evaluate(`fetch("/split/api/me/invites", { headers: { authorization: "Bearer ${sessionOf(account)}" } }).then((r) => r.json())`)) as { invites: { ledger: string; name: string; member?: string; from: { id: string; name: string } }[] }).invites;
   const sheet = (page: Page) => page.locator("dialog[open]");
-  const row = (page: Page, name: string) => sheet(page).locator(".split-person", { hasText: name });
+  /** a friend's face in the invitation: one button, their name and what it says */
+  const friendly = (page: Page, name: string, said: "friendInvited" | "inviteShort") => sheet(page).locator(".split-friend-row").getByRole("button", { name: `${name} ${t(said)}`, exact: true });
 
   const ctx = await phone(390, 664, "zh");
   const steve = await signIn(ctx);
@@ -3277,9 +3278,8 @@ async function friends() {
   await starting.getByRole("button", { name: t("startIt"), exact: true }).click();
 
   // it comes up with the invitation open: the two picked are invited as the server has the ledger, and told in the chat
-  await row(page, "阿美").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor({ timeout: 15_000 });
-  await sheet(page).getByRole("button", { name: t("friendsMore").replace("{n}", "2"), exact: true }).click();
-  await row(page, "Mia").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
+  await friendly(page, "阿美", "friendInvited").waitFor({ timeout: 15_000 });
+  await friendly(page, "Mia", "friendInvited").waitFor();
   const kept = await keptBy(page);
   const ledger = kept.held[0].server;
   const idOf = (name: string) => ledger.members.find((m) => m.name === name)?.id;
@@ -3293,15 +3293,15 @@ async function friends() {
   ok(told.length === 2 && told.some((c) => c.to === amy) && told.some((c) => c.to === mia) && told.every((c) => c.body.includes("周五火锅")), `and each is told once in the site's chat (${told.length})`);
 
   // one invited from the sheet: someone who isn't in the ledger, so nobody in it is said for them
-  await row(page, "小王").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await row(page, "小王").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
-  ok((await row(page, "小王").getByRole("button").isDisabled()) && (await waitingFor(page, wang))[0]?.member === undefined, "邀请 on a friend's line: invited (and the button says so, and can't be pressed again); nobody in the ledger is said for them");
+  await friendly(page, "小王", "inviteShort").click();
+  await friendly(page, "小王", "friendInvited").waitFor();
+  ok((await friendly(page, "小王", "friendInvited").isDisabled()) && (await waitingFor(page, wang))[0]?.member === undefined, "a friend's face tapped: invited (it says so, and can't be tapped again); nobody in the ledger is said for them");
   ok(chats.filter((c) => c.from === steve && c.to === wang).length === 1, "told in the chat too");
   // a friend who isn't one any more, as the server says
   await page.route("**/split/api/ledgers/*/invites", (route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "friends" }) }));
-  await row(page, "Jason").getByRole("button", { name: t("inviteShort"), exact: true }).click();
+  await friendly(page, "Jason", "inviteShort").click();
   await sheet(page).getByText(t("friendNotFriend").replace("{who}", "Jason")).waitFor();
-  ok((await row(page, "Jason").getByRole("button", { name: t("inviteShort"), exact: true }).isEnabled()) && !chats.some((c) => c.to === friendOf(steve, "Jason")), "not a friend any more: said under the list, by name; the line can be tried again, and nobody is told");
+  ok((await friendly(page, "Jason", "inviteShort").isEnabled()) && !chats.some((c) => c.to === friendOf(steve, "Jason")), "not a friend any more: said under the faces, by name; it can be tried again, and nobody is told");
   await page.unroute("**/split/api/ledgers/*/invites");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3314,7 +3314,7 @@ async function friends() {
   await page.keyboard.press("Escape");
   await closed(page);
   await page.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await row(page, "小王").getByRole("button", { name: t("friendInvited"), exact: true }).waitFor();
+  await friendly(page, "小王", "friendInvited").waitFor();
   ok(true, "邀请 opens the invitation, and a friend invited earlier is still said to be");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3369,7 +3369,7 @@ async function friends() {
   await page.getByRole("button", { name: re(t("rekey")) }).click();
   await page.getByRole("dialog").getByRole("button", { name: t("rekeyYes"), exact: true }).click();
   await page.getByRole("dialog").getByText(t("rekeyDone")).waitFor({ timeout: 15_000 });
-  await row(page, "小王").getByRole("button", { name: t("inviteShort"), exact: true }).waitFor();
+  await friendly(page, "小王", "inviteShort").waitFor();
   ok(true, "the link changed: the friends invited with the old one can be invited again");
   await page.keyboard.press("Escape");
   await closed(page);
@@ -3391,7 +3391,7 @@ async function friends() {
   await closed(page);
   ok((await page.locator(".split-seats > .is-empty").count()) === 0 && (await page.locator(".split-seat").count()) > 1, "a locked ledger: the faces, and no 邀请");
 
-  // an account with no friends on changle.ca: nothing to pick, and the invitation says where friends come from
+  // an account with no friends on changle.ca: nothing to pick, and the invitation is the ticket alone
   const lone = await phone(390, 664, "zh");
   await signIn(lone, `lone${randomBytes(6).toString("hex")}`);
   const lp = await open(lone);
@@ -3403,8 +3403,9 @@ async function friends() {
   await closed(lp);
   await start(lp, "独自", ["阿甲"]).catch(() => undefined);
   await lp.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();
-  await sheet(lp).getByText(t("friendsNone")).waitFor();
-  ok(true, "and the invitation says friends there can be invited here");
+  await sheet(lp).locator(".split-ticket .split-qr svg").waitFor();
+  await lp.waitForTimeout(800);
+  ok((await sheet(lp).locator(".split-friends").count()) === 0 && (await sheet(lp).locator(".split-ticket").innerText()).includes("独自"), "and the invitation is the ticket alone: the ledger's name, and the code");
   for (const c of [ctx, wangs, mias, amys, lone]) await c.close();
 }
 
@@ -4815,28 +4816,29 @@ async function momenting() {
   const img = sheet.locator(".split-picture img");
   await img.waitFor({ timeout: 15_000 });
   const poster = await img.evaluate((e) => ({ w: (e as HTMLImageElement).naturalWidth, h: (e as HTMLImageElement).naturalHeight, alt: (e as HTMLImageElement).alt, src: (e as HTMLImageElement).src }));
-  ok(poster.w === 1080 && poster.h === 1350 && poster.alt.split("\n")[0] === "惠斯勒周末" && poster.alt.includes(say("zh", "momentSpent", { amount: "$90.00" })) && poster.alt.includes(say("zh", "momentTransfers", { n: 2 })), `发两清图: a poster, 1080 by 1350, that says the ledger, what it came to and how few transfers (${poster.alt.split("\n").join(" / ")})`);
+  ok(poster.w === 1080 && poster.h === 1440 && poster.alt.split("\n")[0] === "惠斯勒周末" && poster.alt.includes(say("zh", "momentSpent", { amount: "$90.00" })) && poster.alt.includes(say("zh", "momentTransfers", { n: 2 })), `发两清图: a poster, 1080 by 1440, that says the ledger, what it came to and how few transfers (${poster.alt.split("\n").join(" / ")})`);
   writeFileSync(join(out, "moment-poster-zh.png"), Buffer.from(poster.src.split(",")[1], "base64"));
-  // (on the poster: the seal's red ink in its upper half, and light text under it)
+  // (on the poster: its world, lit, with the seal's red ink on its edge; light words under it; and the code's paper at the foot)
   // (no functions of its own inside: the build would carry its helpers into the page)
   const inked = await img.evaluate((e) => {
     const c = document.createElement("canvas");
     c.width = 1080;
-    c.height = 1350;
+    c.height = 1440;
     const x = c.getContext("2d")!;
     x.drawImage(e as HTMLImageElement, 0, 0);
-    const top = x.getImageData(0, 150, 1080, 600).data;
-    const name = x.getImageData(0, 770, 1080, 44).data;
-    const sum = x.getImageData(0, 880, 1080, 40).data;
-    let red = 0;
-    let named = 0;
-    let summed = 0;
-    for (let i = 0; i < top.length; i += 4) if (top[i] > 200 && top[i + 1] < 140 && top[i + 2] < 130) red++;
-    for (let i = 0; i < name.length; i += 4) if (name[i] > 200 && name[i + 1] > 200 && name[i + 2] > 200) named++;
-    for (let i = 0; i < sum.length; i += 4) if (sum[i] > 200 && sum[i + 1] > 200 && sum[i + 2] > 200) summed++;
-    return { red: red / (top.length / 4), name: named / (name.length / 4), sum: summed / (sum.length / 4) };
+    const share = { world: 0, red: 0, name: 0, sum: 0, paper: 0 };
+    const places: [keyof typeof share, number, number, number, number][] = [["world", 220, 160, 420, 520], ["red", 634, 479, 300, 300], ["name", 300, 900, 480, 70], ["sum", 300, 996, 480, 44], ["paper", 76, 1204, 160, 160]];
+    for (const [what, left, top, width, height] of places) {
+      const at = x.getImageData(left, top, width, height).data;
+      for (let i = 0; i < at.length; i += 4) {
+        const [r, g, b] = [at[i], at[i + 1], at[i + 2]];
+        if (what === "red" ? r > 200 && g < 140 && b < 130 : what === "world" ? r + g + b > 240 : r > 200 && g > 200 && b > 200) share[what] += 4 / at.length;
+      }
+    }
+    return share;
   });
-  ok(inked.red > 0.04 && inked.name > 0.02 && inked.sum > 0.02, `and it is painted so: red ink where the seal is (${(inked.red * 100).toFixed(1)}%), the name under it (${(inked.name * 100).toFixed(1)}%), then what it came to (${(inked.sum * 100).toFixed(1)}%)`);
+  const part = (n: number) => `${(n * 100).toFixed(1)}%`;
+  ok(inked.world > 0.3 && inked.red > 0.1 && inked.name > 0.06 && inked.sum > 0.06 && inked.paper > 0.4, `and it is painted so: its world lit (${part(inked.world)}), red ink where the seal is (${part(inked.red)}), the name under it (${part(inked.name)}), then what it came to (${part(inked.sum)}), and the code on its paper (${part(inked.paper)})`);
   await pa.waitForTimeout(300);
   await pa.screenshot({ path: join(out, "moment-sheet-zh-390x664.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));

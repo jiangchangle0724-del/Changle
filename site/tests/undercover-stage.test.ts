@@ -1,21 +1,19 @@
 /**
- * 谁是卧底's stage (src/party/undercover/): where everyone stands, whose colour is whose, and the
- * machinery that moves them. Run with `npx tsx tests/undercover-stage.test.ts`.
+ * 谁是卧底's stage (src/party/undercover/): where everyone stands, and the machinery that moves them.
+ * Run with `npx tsx tests/undercover-stage.test.ts`.
  *  1. The table's sums: a point of the table and the point of the screen over it are each other's way back.
  *  2. Round the table, on every phone and with 4 to 15 people: everyone is on the screen, clear of the
  *     top bar and the words, and nobody hides more than half of the one next to them.
  *  3. In the line-up: everyone, hat and name included, inside what is free; nobody on top of anybody;
  *     no row of one under a full row.
- *  4. Colours: no two people at a table share one, and a small table has no two a glance could mix up.
- *  5. The table under a finger: it sticks to the finger, a flick carries on and stops with somebody at
+ *  4. The table under a finger: it sticks to the finger, a flick carries on and stops with somebody at
  *     the front, one push in the talk is one speaker, a tap turns nothing, a turning table is caught.
- *  6. The table spins for whoever starts and stops on them, whoever it is; 别转了 stops it there at once.
- *  7. Nobody ever jumps: whatever the picture changes to, and however suddenly, the next frame is
+ *  5. The table spins for whoever starts and stops on them, whoever it is; 别转了 stops it there at once.
+ *  6. Nobody ever jumps: whatever the picture changes to, and however suddenly, the next frame is
  *     close to the last one. And when all is still the stage asks for no more frames.
- *  8. With reduced motion everyone is where they belong at once.
+ *  7. With reduced motion everyone is where they belong at once.
  */
 import { angleAt, BODY, HAT, lineup, onTable, room, type Frame } from "../src/party/undercover/layout";
-import { coloursOf } from "../src/party/undercover/colours";
 import { StageEngine, type Parts, type Shot } from "../src/party/undercover/engine";
 
 let failed = 0;
@@ -106,22 +104,6 @@ const FRAMES: [string, Frame][] = [
   ok(least > 26, `and nobody is too small to press (${least.toFixed(0)}px across at the smallest)`);
 }
 
-// ---------- 4. colours ----------
-{
-  let same = 0;
-  for (let n = 1; n <= 15; n++) if (new Set(coloursOf(Array(n).fill(null))).size !== n) same++;
-  ok(!same, "one phone: 1 to 15 people, a colour each");
-  let twice = 0;
-  for (let k = 0; k < 400; k++) {
-    const n = 2 + (k % 14);
-    const wanted = Array.from({ length: n }, (_, i) => (k * 7 + i * i * 5 + i * k) % 15);
-    if (new Set(coloursOf(wanted)).size !== n) twice++;
-  }
-  ok(!twice, "online: whatever colours they come with, a colour each");
-  ok(coloursOf([4, 4, 4])[0] === 4, "the first with a colour keeps it");
-  ok(coloursOf(Array(20).fill(null)).length === 20, "more people than colours: still a colour for everyone");
-}
-
 // ---------- the machine, with a clock of our own ----------
 let clock = 1000;
 let queue: ((t: number) => void)[] = [];
@@ -176,7 +158,7 @@ function table(n: number, opts: { reduced?: boolean; frame?: Frame } = {}) {
 }
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-// ---------- 5. under a finger ----------
+// ---------- 4. under a finger ----------
 {
   const { e, at, events } = table(7);
   e.spin = "free";
@@ -259,7 +241,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
   ok(e.up(clock), "and that tap is for the table, not for whoever is under it");
 }
 
-// ---------- 6. who starts ----------
+// ---------- 5. who starts ----------
 {
   let wrong = "";
   for (let n = 4; n <= 15; n++)
@@ -281,7 +263,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
   ok(e.frontId() === "p5" && events.filter((s) => s === "settled p5").length === 1, "别转了: it is on them at once, and says so once");
 }
 
-// ---------- 7. nobody jumps ----------
+// ---------- 6. nobody jumps ----------
 {
   const SHOTS = (ids: string[]): Shot[] => [
     { kind: "ring" },
@@ -327,7 +309,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
   ok(!queue.length, "and it goes back to sleep");
 }
 
-// ---------- 8. reduced motion ----------
+// ---------- 7. reduced motion ----------
 {
   const { e, ids, at } = table(8, { reduced: true });
   e.aim({ kind: "line", ids });

@@ -1,4 +1,3 @@
-import { Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { pick, shuffle } from "../lib/random";
@@ -8,6 +7,7 @@ import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
 import { reduced } from "../lib/motion";
 import { castOf, type Member } from "../party/undercover/cast";
+import { Choices, saysOf } from "../party/undercover/Choices";
 import type { StageEngine, Shot } from "../party/undercover/engine";
 import type { FaceName } from "../party/undercover/Face";
 import { HoldButton } from "../party/undercover/HoldButton";
@@ -513,56 +513,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     </button>
   );
   const say = (() => {
-    if (phase === "setup")
-      return (
-        <Say
-          k="setup"
-          head={
-            zh ? (
-              <>
-                {players.length} 个人里，混进了 {undercovers} 个卧底{blankIn ? "和 1 个白板" : ""}
-              </>
-            ) : (
-              <>
-                {players.length} at the table, {undercovers} undercover{blankIn ? " and 1 blank" : ""}
-              </>
-            )
-          }
-          sub={
-            adult
-              ? zh
-                ? "成人档：性、约会、夜生活和喝酒，尺度大，只给成年人玩。"
-                : "Adults-only words: sex, dating, nights out and drinking. Strictly for grown-ups."
-              : blankIn
-                ? zh
-                  ? "白板没有词，跟卧底一伙，全靠听和演。"
-                  : "The blank gets no word and sides with the undercover: listen and bluff."
-                : zh
-                  ? "大家的词都一样，只有卧底的差一点点。"
-                  : "Everyone gets the same word. The undercover's is a little off."
-          }
-        >
-          <div className="uc-chips">
-            <span className="uc-chip is-count">
-              <button type="button" onClick={() => setChosen(Math.max(1, undercovers - 1))} disabled={undercovers <= 1} aria-label={zh ? "少一个卧底" : "One undercover fewer"}>
-                <Minus size={18} />
-              </button>
-              <span>{zh ? "卧底" : "Undercover"}</span>
-              <b className="tabular">{undercovers}</b>
-              <button type="button" onClick={() => setChosen(Math.min(maxUndercovers, undercovers + 1))} disabled={undercovers >= maxUndercovers} aria-label={zh ? "多一个卧底" : "One undercover more"}>
-                <Plus size={18} />
-              </button>
-            </span>
-            <button type="button" className="uc-chip" aria-pressed={blankIn} disabled={!blankFits} onClick={() => setWithBlank((v) => !v)}>
-              {zh ? "白板" : "Blank"}
-              {!blankFits && <small>{zh ? "7 人起" : "7+ people"}</small>}
-            </button>
-            <button type="button" className="uc-chip" aria-pressed={adult} aria-label={zh ? "成人档" : "Adults-only words"} onClick={() => setAdult((v) => !v)}>
-              {zh ? "成人档" : "18+"}
-            </button>
-          </div>
-        </Say>
-      );
+    if (phase === "setup") return <Say k="setup" head={zh ? "你们当中，混进了卧底" : "Someone here is undercover"} sub={zh ? "大家的词都一样，只有卧底的差一点点。" : "Everyone gets the same word. The undercover's is a little off."} />;
     if (phase === "deal" && turnSeat) {
       const c = cardOf(turnSeat);
       const w = who(turnSeat.player.id)!;
@@ -775,6 +726,10 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       </>
     ) : undefined;
 
+  // before the words are dealt: one line says how, a sheet changes it (as in every game)
+  const now = { people: players.length, uc: undercovers, blank: blankIn, adult };
+  const setup = phase === "setup" ? { says: saysOf(now, zh), children: <Choices now={now} max={maxUndercovers} blankFits={blankFits} zh={zh} onUc={setChosen} onBlank={setWithBlank} onAdult={setAdult} /> } : undefined;
+
   const lines = zh
     ? ["每人按住卡片看一个词。大多数人的词一样，卧底的差一点点。", "轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮，又平了就没人出局。", `卧底全部出局，平民赢；卧底人数追平平民，卧底赢。输的一方${custom ? "受罚" : "喝"}。`, "加了白板：白板没有词，跟卧底一伙。白板出局时能猜一次平民的词，猜中他一个人赢。"]
     : ["Everyone holds the card to see a word. Most share the same one; the undercover's is a little off.", "Take turns describing your word in one sentence. Don't say the word itself.", "Three, two, one: everyone points at a suspect. Most fingers is out. A tie means a run-off; tied again and nobody goes.", `All undercovers out: civilians win. Undercovers as many as civilians: undercovers win. The losing side ${custom ? "takes the penalty" : "drinks"}.`, "With a blank: it has no word and sides with the undercover. Voted out, it gets one guess at the civilians' word and wins alone if it's right."];
@@ -790,7 +745,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   );
 
   return (
-    <GameShell title={UI.gameUndercover} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={inGame && phase !== "end" ? { kind: "round", current: round } : undefined} actions={actions}>
+    <GameShell title={UI.gameUndercover} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={inGame && phase !== "end" ? { kind: "round", current: round } : undefined} actions={actions} setup={setup}>
       <div className="uc-fill" style={{ "--below": `${free.bottom}px` } as CSSProperties} onClick={dark ? truth.skip : undefined}>
         <Stage
           cast={cast}

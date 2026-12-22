@@ -1,10 +1,10 @@
-import { Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { UI } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
 import { reduced } from "../../lib/motion";
 import { castOnline, type Member } from "../../party/undercover/cast";
+import { Choices, ChoicesLine, saysOf } from "../../party/undercover/Choices";
 import type { StageEngine, Shot } from "../../party/undercover/engine";
 import type { FaceName } from "../../party/undercover/Face";
 import { Left } from "../../party/undercover/Left";
@@ -237,61 +237,29 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   const left = v.alive.length;
   const say = (() => {
     if (v.phase === "setup") {
-      const canBlank = v.maxSide >= 2;
+      const now = { people: players.length, uc: v.uc, blank: v.blank, adult: v.adult };
+      // a blank sits on the undercovers' side of the table, so it may take the place of one
+      const blankFits = v.maxSide >= 2;
       return (
         <Say
           k="setup"
-          head={
-            zh ? (
-              <>
-                {players.length} 个人里，混进了 {v.uc} 个卧底{v.blank ? "和 1 个白板" : ""}
-              </>
-            ) : (
-              <>
-                {players.length} at the table, {v.uc} undercover{v.blank ? " and 1 blank" : ""}
-              </>
-            )
-          }
-          sub={
-            players.length < 4
-              ? zh
-                ? "4 个人就能开"
-                : "Four people and you can start"
-              : v.adult
-                ? zh
-                  ? "成人档：性、约会、夜生活和喝酒，尺度大，只给成年人玩。"
-                  : "Adults-only words: sex, dating, nights out and drinking. Strictly for grown-ups."
-                : v.blank
-                  ? zh
-                    ? "白板没有词，跟卧底一伙，全靠听和演。"
-                    : "The blank gets no word and sides with the undercover: listen and bluff."
-                  : zh
-                    ? "大家的词都一样，只有卧底的差一点点。"
-                    : "Everyone gets the same word. The undercover's is a little off."
-          }
+          over={isHost ? undefined : saysOf(now, zh).filter(Boolean).join(" · ")}
+          head={zh ? "你们当中，混进了卧底" : "Someone here is undercover"}
+          sub={players.length < 4 ? (zh ? `4 个人就能开，还差 ${4 - players.length} 个` : `Four people and you can start: ${4 - players.length} more`) : zh ? "大家的词都一样，只有卧底的差一点点。" : "Everyone gets the same word. The undercover's is a little off."}
         >
           {isHost ? (
             <>
-              <div className="uc-chips">
-                <span className="uc-chip is-count">
-                  <button type="button" onClick={() => g("config", { uc: v.uc - 1 })} disabled={v.uc <= 1} aria-label={zh ? "少一个卧底" : "One undercover fewer"}>
-                    <Minus size={18} />
-                  </button>
-                  <span>{zh ? "卧底" : "Undercover"}</span>
-                  <b className="tabular">{v.uc}</b>
-                  <button type="button" onClick={() => g("config", { uc: v.uc + 1 })} disabled={v.uc >= Math.min(3, v.maxSide - (v.blank ? 1 : 0))} aria-label={zh ? "多一个卧底" : "One undercover more"}>
-                    <Plus size={18} />
-                  </button>
-                </span>
-                {/* a blank sits on the undercovers' side of the table, so it may take the place of one */}
-                <button type="button" className="uc-chip" aria-pressed={v.blank} disabled={!canBlank} onClick={() => g("config", { blank: !v.blank, ...(!v.blank && v.uc + 1 > v.maxSide ? { uc: v.maxSide - 1 } : {}) })}>
-                  {zh ? "白板" : "Blank"}
-                  {!canBlank && <small>{zh ? "7 人起" : "7+ people"}</small>}
-                </button>
-                <button type="button" className="uc-chip" aria-pressed={v.adult} aria-label={zh ? "成人档" : "Adults-only words"} onClick={() => g("config", { adult: !v.adult })}>
-                  {zh ? "成人档" : "18+"}
-                </button>
-              </div>
+              <ChoicesLine says={saysOf(now, zh)} lang={lang}>
+                <Choices
+                  now={now}
+                  max={Math.min(3, v.maxSide - (v.blank ? 1 : 0))}
+                  blankFits={blankFits}
+                  zh={zh}
+                  onUc={(uc) => g("config", { uc })}
+                  onBlank={(on) => g("config", { blank: on, ...(on && v.uc + 1 > v.maxSide ? { uc: v.maxSide - 1 } : {}) })}
+                  onAdult={(on) => g("config", { adult: on })}
+                />
+              </ChoicesLine>
               <div className="uc-buttons">
                 <button type="button" className={big} onClick={() => g("deal")} disabled={players.length < 4}>
                   {zh ? "发词" : "Deal the words"}
@@ -454,7 +422,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
           {nextButton()}
         </Say>
       );
-    if (showing && step === "dark") return <Say k="dark" head={zh ? <><N id={outId} /> 的真实身份是…</> : <><N id={outId} /> is really…</>} />;
+    if (showing && step === "dark") return <Say k="dark" head={outId === me ? (zh ? "你的真实身份是…" : "You are really…") : zh ? <><N id={outId} /> 的真实身份是…</> : <><N id={outId} /> is really…</>} />;
     if (v.phase === "guess" && v.out)
       return (
         <Say
@@ -523,7 +491,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
           sub={!v.out ? (zh ? "有人离开了桌子，这局提前结束" : "Someone left the table, so this game ended early") : undefined}
         >
           <WordPairCards civ={v.pair.civ} uc={v.pair.uc} lang={lang} delay={0.35} />
-          <div className="uc-chips">
+          <div className="uc-links">
             <ShareCase
               make={() => {
                 if (!v.pair || !v.roles) return null;

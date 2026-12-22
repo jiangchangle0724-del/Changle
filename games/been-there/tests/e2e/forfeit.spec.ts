@@ -2,7 +2,7 @@
 // Immigration; its forfeit comes up as a notice on both phones and the big screen, the other team
 // can't move meanwhile, and play goes on only when the team doing it taps Done (a real tap).
 import { devices, expect, test } from "@playwright/test";
-import { closeAll, createRoom, joinWithTeam, newPhone, tap, track, watch, type Phone } from "./phones";
+import { closeAll, createRoom, flip, joinWithTeam, newPhone, tap, track, watch, withRules, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -22,7 +22,7 @@ test("派对惩罚：游戏停下来，等做惩罚的队点「做完了」才�
   const b = await newPhone(browser, "乙", phone);
   await joinWithTeam(a, code);
   await joinWithTeam(b, code);
-  await a.page.getByRole("checkbox", { name: /派对惩罚/ }).check();
+  await withRules(a, (sheet) => flip(sheet, /派对惩罚/, true));
   await a.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(a.page.locator(".game")).toBeVisible();
 

@@ -9,6 +9,7 @@ import type { Day } from "../core/dates";
 import { toDecimalString } from "../core/money";
 import type { Store } from "../vault/sync";
 import { textCell, type Lang } from "./export";
+import { onceFor } from "./once";
 import { accounts, bookOf, txns } from "./ledger";
 import { overviewData } from "./overview";
 
@@ -42,7 +43,9 @@ const monthRange = (year: string, i: number): { from: Day; to: Day } => {
 const compare = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
 /** The year asked for when it has lines, else the newest that has; and the years that have lines, newest first. */
-export function reportOf(store: Store, year?: string): Report {
+export const reportOf = (store: Store, year?: string): Report => onceFor(store, `report ${year ?? ""}`, () => draw(store, year));
+
+function draw(store: Store, year?: string): Report {
   const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
   const lines = txns(store).filter((t) => kept.has(t.account));
   const years = [...new Set(lines.map((t) => t.posted.slice(0, 4)))].sort().reverse();

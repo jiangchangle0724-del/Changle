@@ -12,7 +12,9 @@ test("practice: pick a place, then one phone against three computer rivals hidde
   await me.goto("/hide/practice?flat=1");
   // it opens on the four places, and waits
   await expect(me.getByRole("heading", { name: "选个地方练手" })).toBeVisible();
-  await expect(me.locator(".pick-option")).toHaveCount(4);
+  await expect(me.locator(".pick-options .arena-option")).toHaveCount(4);
+  // (all four in sight at once, held sideways)
+  expect(await me.locator(".pick-options .arena-option").last().evaluate((card) => innerHeight - card.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
   await expect(me.locator(".practice-pick .hint")).toContainText("一局 3 分钟，先到 5 分的赢");
   await until(me, (v) => v.phase === "lobby" && v.players.length === 4);
   await noSideScroll(me);
@@ -71,8 +73,18 @@ test("the lobby works either way up: a guest scans the code with the phone uprig
   const mia = await phone(browser, "Mia", "en", { size: { width: 360, height: 640 } });
   await steve.goto(`/hide/r/${code}?flat=1`);
   await expect(steve.locator(".lobby")).toBeVisible();
+  // one short: the button calls them, with a code to scan and the link
+  await steve.getByRole("button", { name: "还差 1 人，叫人来" }).click();
+  await expect(steve.locator(".invite .qr")).toBeVisible();
+  expect(await steve.locator(".invite .qr").getAttribute("aria-label")).toMatch(new RegExp(`/hide/r/${code}$`));
+  await expect(steve.locator(".invite")).toContainText(code);
+  await bigTargets(steve);
+  await sheetReady(steve);
+  await steve.keyboard.press("Escape");
+  await expect(steve.locator(".sheet")).toHaveCount(0);
   await mia.goto(`/hide/r/${code}?flat=1`);
   await expect(steve.locator(".seats")).toContainText("Mia");
+  await expect(steve.getByRole("button", { name: "开始" })).toBeVisible();
   for (const page of [steve, mia]) {
     await expect(page.locator(".turn-layer")).toHaveCount(0);
     await expect(page.locator(".seat")).toHaveCount(8);

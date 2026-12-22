@@ -21,6 +21,7 @@ import { Heads, useFaces } from "./Heads";
 import { Order } from "./Order";
 import { QUESTS } from "./quest";
 import { Ready, useReady } from "./Ready";
+import { Victory } from "./Result";
 import {
   arenaEvents,
   useFinalCall,
@@ -31,6 +32,7 @@ import {
   CalloutBanner,
   DrillCall,
   INTRO_WINDOW_MS,
+  clockOf,
   named,
   useCallout,
   useDrill,
@@ -204,6 +206,11 @@ export function useClock(game: GameView | null, receivedAt: number): number {
   return Math.max(0, game.remainingMs - Math.max(0, Date.now() - receivedAt - game.readyMs));
 }
 
+/** the crowd's front row, in the middle: who stands there stands behind what's said at the foot of a phone (world units) */
+const FOOT_ROW = 43;
+const FOOT_MIDDLE = 47;
+const FOOT_HALF = 21;
+
 export function Play(props: {
   reconnecting: boolean;
   generation: number;
@@ -221,6 +228,8 @@ export function Play(props: {
   fullscreen: { on: boolean; toggle: () => void } | null;
   /** the place's music too (practice: this phone is the only screen) */
   music?: boolean;
+  /** the results are up beside the arena: the winner's shot makes room for them, the top bar's points and clock go */
+  results?: boolean;
   /** an iPhone in Safari: the full-screen guide, for the line about hiding Safari's bars */
   fullGuide?: () => void;
   children?: ComponentChildren;
@@ -259,7 +268,7 @@ export function Play(props: {
   }, []);
   const remaining = useClock(game, props.receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final });
+  useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
   const me = game.me;
   const shown = arenaEvents(game);
   // (the camera's opening sweep when the arena comes up: only if the round has just begun, not for a
@@ -297,6 +306,12 @@ export function Play(props: {
   );
   const quested = useJustChanged(me?.bites ?? 0, 2_600);
   const atSpot = !!mine && besideSpot(mine) >= 0;
+  // what's said to you stands at the foot of the screen, unless that's where you are: then it's over the
+  // crowd's heads instead (decided as it comes up, so it doesn't hop about while it's read)
+  const talking = ordered || !!notice || tip === "quest" || atSpot || quested;
+  const talk = useRef({ up: false, on: false });
+  if (!talk.current.on || !talking) talk.current.up = !!mine && mine.y > FOOT_ROW && Math.abs(mine.x - FOOT_MIDDLE) < FOOT_HALF;
+  talk.current.on = talking;
   const arenaProps = {
     avatars: named(game.avatars),
     arena: game.arena,
@@ -312,13 +327,16 @@ export function Play(props: {
     moment: game.moment,
     glance: game.glance ?? null,
     lights: game.lights ?? null,
+    clock: clockOf(view, game),
     intro,
     ready: game.readyMs > 0,
+    // (beside the card, or held upright, above it)
+    aside: props.results ? (innerHeight > innerWidth ? { x: 0, y: 0.3 } : { x: -0.56, y: -0.32 }) : null,
     you: me ? { seat, mood: moodOf(mine, faces.get(seat)) } : null,
     aiming: reach && !!me && Date.now() + props.serverOffset >= me.punchReadyAt
   } as const;
   return (
-    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${tip ? ` has-tip-${tip}` : ""}`}>
+    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${tip ? ` has-tip-${tip}` : ""}${game.phase === "over" ? " is-over" : ""}${props.results ? " is-done" : ""}${talk.current.up ? " talk-up" : ""}`}>
       <div class="play-arena">
         <Arena {...arenaProps} label={t(game.arena)} youLabel={t("marker")} fallback={<ArenaFallback {...arenaProps} />} />
       </div>
@@ -347,6 +365,7 @@ export function Play(props: {
         )}
       </header>
       <Ready game={game} left={ready} />
+      {game.phase === "over" && !props.results && <Victory view={view} />}
       {!!me && !trickster && <Order game={game} />}
       {/* (a word about your own punch takes the count's place) */}
       {!notice && <DrillCall drill={drill} />}

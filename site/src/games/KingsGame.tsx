@@ -10,7 +10,7 @@ import { Cloche } from "../components/Cloche";
 import { DareTimer } from "../components/DareTimer";
 import { durationOf } from "../lib/duration";
 import { PlayerPicker } from "../components/PlayerPicker";
-import { PorcelainDefs } from "../components/Dish";
+import { StickCup } from "./StickCup";
 import { UI, fill } from "../i18n";
 
 type Token = "K" | number;
@@ -56,9 +56,6 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     const i = tokens.indexOf("K");
     return i >= 0 ? players[i] : null;
   }, [tokens, players]);
-
-  const sticks = useMemo(() => Array.from({ length: players.length }, (_, i) => ({ i, h: 150 + ((i * 37) % 5) * 6, x: 60 + (240 / Math.max(1, players.length - 1)) * i })), [players.length]);
-  const hit = Math.min(24, 120 / Math.max(1, players.length - 1));
 
   const pull = (stickIndex: number) => {
     if (pulled !== null || taken.includes(stickIndex)) return;
@@ -116,8 +113,9 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
 
   // each moment's buttons, at the bottom by the thumb (the main one on the right)
   const actions =
-    phase === "draw" && revealed ? (
-      <motion.button key={dealIndex} type="button" className="btn btn-primary btn-lg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} onClick={confirm}>
+    phase === "draw" ? (
+      // (its room is kept while the stick is being pulled, so the cup never jumps)
+      <motion.button key={dealIndex} type="button" className="btn btn-primary btn-lg" initial={false} animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} disabled={!revealed} aria-hidden={!revealed} style={{ pointerEvents: revealed ? "auto" : "none" }} onClick={confirm}>
         {ui("gotIt")}
       </motion.button>
     ) : phase === "king" && king ? (
@@ -162,76 +160,32 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       <AnimatePresence mode="wait">
         {phase === "draw" && current && (
           <motion.div key={`draw-${dealIndex}`} className="stack" style={{ gap: 12 }} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-            <p className="turn-line">
-              <span className="hint">{ui("passPhone")}</span>
-              <span className="turn-name">{current.name}</span>
-              <span className="hint tabular">
-                {dealIndex + 1} / {players.length}
-              </span>
-            </p>
-            <p className="hint" style={{ textAlign: "center" }}>
-              {pulled === null ? (lang === "zh" ? "抽一支签，只能自己看" : "Draw a stick. Your eyes only.") : revealed ? (lang === "zh" ? "记住号码" : "Remember your number") : ""}
-            </p>
-
-            <svg viewBox="0 0 360 300" className="holder-svg">
-              <PorcelainDefs />
-              {/* the cup of sticks: back of the rim first, sticks, then the front face in front of them */}
-              <ellipse cx={180} cy={170} rx={140} ry={16} fill="var(--dusk-3)" />
-              <ellipse cx={180} cy={170} rx={132} ry={11} fill="var(--night)" />
-              {sticks.map((s) => {
-                const gone = taken.includes(s.i);
-                const isPulled = pulled === s.i;
-                return (
-                  <motion.g
-                    key={s.i}
-                    style={{ cursor: gone || pulled !== null ? "default" : "pointer" }}
-                    initial={false}
-                    animate={{ y: isPulled ? -150 : gone ? 40 : 0, opacity: gone ? 0 : 1, rotate: isPulled ? -3 : 0 }}
-                    transition={{ type: "spring", stiffness: 220, damping: 20 }}
-                    onClick={() => pull(s.i)}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Enter" && e.key !== " ") return;
-                      e.preventDefault();
-                      pull(s.i);
-                    }}
-                    role="button"
-                    tabIndex={!(gone || pulled !== null) ? 0 : -1}
-                    aria-label={lang === "zh" ? `第 ${s.i + 1} 支签` : `Stick ${s.i + 1}`}
-                    aria-disabled={gone || pulled !== null}
-                  >
-                    {/* a finger-wide target round the thin stick (as wide as the gap to the next one allows) */}
-                    <rect x={s.x - hit} y={170 - s.h - 12} width={hit * 2} height={s.h + 122} fill="transparent" />
-                    <rect x={s.x - 5} y={170 - s.h} width={10} height={s.h + 110} rx={4} fill="url(#bamboo)" />
-                    {/* hidden end: number band or the king's red band */}
-                    <AnimatePresence>
-                      {isPulled && revealed && (
-                        <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                          <rect x={s.x - 9} y={170 + 60} width={18} height={46} rx={5} fill={myToken === "K" ? "var(--gel)" : "var(--moon)"} />
-                          <text x={s.x} y={170 + 84} textAnchor="middle" dominantBaseline="central" fontSize={myToken === "K" ? 14 : 15} fontWeight={800} fill="var(--night)" style={{ fontFamily: "var(--font-display)" }}>
-                            {myToken === "K" ? "♛" : myToken}
-                          </text>
-                        </motion.g>
-                      )}
-                    </AnimatePresence>
-                  </motion.g>
-                );
-              })}
-              <path d="M 40 170 L 320 170 L 300 290 L 60 290 Z" fill="url(#plate)" filter="url(#dishShadow)" />
-              <path d="M 40 170 A 140 16 0 0 0 320 170" fill="var(--dusk-3)" />
-              <path d="M 52 184 L 308 184" stroke="var(--gel)" strokeWidth={2} opacity={0.9} />
-              <path d="M 56 196 L 304 196" stroke="var(--gel)" strokeWidth={1} opacity={0.5} />
-              <path d="M 70 276 L 290 276" stroke="var(--line)" strokeWidth={1} opacity={0.7} />
-            </svg>
-
-            <AnimatePresence>
-              {revealed && (
-                <motion.div key="tok" className="porcelain reveal-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
-                  <p className={`word-big ${myToken === "K" ? "zh-display king-red" : "en-display"}`}>
-                    {myToken === "K" ? (lang === "zh" ? "国王" : "King") : lang === "zh" ? `${myToken}号` : `No. ${myToken}`}
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {/* two lines of the same height either way, so the cup stays where it is */}
+            {revealed ? (
+              <>
+                <p className="turn-line">
+                  <span className="hint">{lang === "zh" ? `${current.name}，你是` : `${current.name}, you are`}</span>
+                  <span className="turn-name">{myToken === "K" ? (lang === "zh" ? "国王" : "the King") : lang === "zh" ? `${myToken} 号` : `No. ${myToken}`}</span>
+                </p>
+                <p className="hint" style={{ textAlign: "center" }}>
+                  {myToken === "K" ? (lang === "zh" ? "先别出声，等大家都抽完" : "Not a word until everyone has drawn") : lang === "zh" ? "记住号码，别说出来" : "Remember it. Tell no one."}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="turn-line">
+                  <span className="hint">{ui("passPhone")}</span>
+                  <span className="turn-name">{current.name}</span>
+                  <span className="hint tabular">
+                    {dealIndex + 1} / {players.length}
+                  </span>
+                </p>
+                <p className="hint" style={{ textAlign: "center" }}>
+                  {pulled === null ? (lang === "zh" ? "抽一支签，只能自己看" : "Draw a stick. Your eyes only.") : "\u00a0"}
+                </p>
+              </>
+            )}
+            <StickCup count={players.length} gone={(i) => taken.includes(i)} pulled={pulled} token={myToken ?? null} held={revealed} onPull={pull} />
           </motion.div>
         )}
 

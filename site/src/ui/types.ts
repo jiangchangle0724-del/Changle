@@ -168,6 +168,8 @@ export type RosterChipProps = {
   lang: Lang;
   /** the face (today's <Avatar> or <SeatFace>); without one, the first letter on a color */
   face?: ReactNode;
+  /** that color (lib/people.ts personColor: the same one everywhere tonight) */
+  color?: string;
   /** turn: bigger and ringed in the game's color; out: faded and struck through */
   state?: "idle" | "turn" | "out";
   /** drinks so far, as small dots */
@@ -176,7 +178,8 @@ export type RosterChipProps = {
   presence?: "here" | "away" | "gone";
   host?: boolean;
   me?: boolean;
-  size?: "sm" | "md" | "lg";
+  /** seat: the name under the face, the count on its corner (the row under a game's top bar) */
+  size?: "sm" | "md" | "lg" | "seat";
   onClick?: () => void;
   /** shows a remove button */
   onRemove?: () => void;
@@ -279,8 +282,8 @@ export type GameHeaderProps = {
   title: T;
   lang: Lang;
   onBack: () => void;
-  /** round 3 of 10, or seconds left (Stop Red from urgentAt down, default 10) */
-  status?: { kind: "round"; current: number; total?: number } | { kind: "timer"; secondsLeft: number; urgentAt?: number };
+  /** round 3 of 10 (`label`: a game's own word for it, 第 {n} 幕), or seconds left (Stop Red from urgentAt down, default 10) */
+  status?: { kind: "round"; current: number; total?: number; label?: T } | { kind: "timer"; secondsLeft: number; urgentAt?: number };
   sound?: { on: boolean; onToggle: () => void };
   /** opens the TV view (?view=tv) */
   onTv?: () => void;

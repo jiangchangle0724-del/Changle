@@ -297,6 +297,7 @@ function finish(s: S, api: Api) {
   const losers = Object.keys(s.roles).filter((id) => (s.winner === "civ" ? s.roles[id] !== "civ" : s.winner === "blank" ? s.roles[id] !== "blank" : s.roles[id] === "civ"));
   api.penalty(losers, "sip", s.winner === "civ" ? WIN_CIV : s.winner === "blank" ? WIN_BLANK : WIN_UC, { delay: PAY_MS });
   api.fx("win");
+  api.won(Object.keys(s.roles).filter((id) => !losers.includes(id)));
 }
 
 export const undercover: GameDef<S> = {
