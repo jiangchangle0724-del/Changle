@@ -3,8 +3,9 @@
 import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { renderOffline, renderPage, TOKENS } from "../src/page";
-import { APP_SCRIPT, KEEP_PAGES, KEPT_PAGE, SERVICE_WORKER } from "../src/pwa";
+import names from "../dist/names.json";
+import { renderOffline, renderPage, TOKENS } from "../src/hub";
+import { KEEP_PAGES, KEPT_PAGE, SERVICE_WORKER } from "../src/pwa";
 import { LIVE_KEY } from "../src/publish";
 import type { Published } from "../src/types";
 
@@ -35,29 +36,31 @@ describe("the manifest, the icons, the offline page", () => {
     expect((await SELF.fetch("https://changle.ca/go/icon-64.png")).status).toBe(404);
   });
 
-  it("the offline page: says so in both languages, with the saved list there from the phone", async () => {
-    const zh = renderOffline("zh", NOW);
-    expect(zh).toContain("没有网络，这一页还没存在手机上。");
-    expect(zh).toContain('class="saved-open"');
-    expect(zh).toContain('new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver"})');
-    expect(renderOffline("en", NOW)).toContain("No network, and this page isn't kept on your phone yet.");
+  it("the offline page: says so in each language, with the way to try again", async () => {
+    expect(renderOffline("zh")).toContain("打开过的页面没网也能看，这一页还没存在手机上。");
+    expect(renderOffline("en")).toContain("The pages you've opened can be read offline");
+    // it needs nothing but what the service worker keeps with it: no script, no other picture
+    const html = renderOffline("zh");
+    expect(html).not.toContain("/go/a/app");
+    expect([...html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/go/a/v1/mascot/look.webp"]);
     const res = await SELF.fetch("https://changle.ca/go/offline?lang=en");
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('<a class="lang" href="/go/offline?lang=zh"');
+    expect(await res.text()).toContain('href="/go/?lang=en">Try again</a>');
   });
 
-  it("every page links the manifest and the iPhone's icon, registers the worker, and has the hidden button to add it", async () => {
+  it("every page links the manifest and the iPhone's icon, and has the button to add it, hidden until it can be", async () => {
     const page = renderPage(pub, new URLSearchParams(), "zh", NOW);
     expect(page).toContain('<link rel="manifest" href="/go/manifest.webmanifest?lang=zh">');
     expect(page).toContain('<link rel="apple-touch-icon" href="/go/apple-touch-icon.png">');
     expect(page).toContain('<meta name="apple-mobile-web-app-title" content="玩什么">');
-    expect(page).toContain(APP_SCRIPT);
-    expect(page).toContain('<p class="install" hidden><button type="button">');
+    expect(page).toContain('<button type="button" class="install" hidden>');
     expect(page).toContain("装到手机桌面，像 App 一样打开");
-    expect(renderPage(pub, new URLSearchParams(), "en", NOW)).toContain("Add it to your home screen, open it like an app");
-    expect(APP_SCRIPT).toContain('navigator.serviceWorker.register("/go/sw.js",{scope:"/go/",updateViaCache:"none"})');
-    // not in WeChat's browser, where it can't be done
-    expect(APP_SCRIPT).toContain("/MicroMessenger/i.test(ua))return");
+    expect(renderPage(pub, new URLSearchParams(), "en", NOW)).toContain("Add it to your home screen");
+  });
+
+  it("the page's script is asked for by what's in it, so a new page never runs an old one", () => {
+    expect(names).toEqual({ app: expect.stringMatching(/^app-[A-Z0-9]{8}\.js$/), weekly: expect.stringMatching(/^weekly-[A-Z0-9]{8}\.js$/) });
+    expect(renderPage(pub, new URLSearchParams(), "zh", NOW)).toContain(`<script type="module" src="/go/a/${names.app}"></script>`);
   });
 });
 
@@ -172,6 +175,33 @@ describe("the service worker", () => {
     expect(network).not.toHaveBeenCalled();
   });
 
+  it("the two weeks' data from the network first, with the last copy when there's none; it isn't one of the forty pages", async () => {
+    let online = true;
+    const sw = load(async (r) => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return new Response(`data ${new URL(r.url).search}`);
+    });
+    expect(await (await sw.go("https://changle.ca/go/api/deck?lang=zh", "cors"))!.text()).toBe("data ?lang=zh");
+    online = false;
+    expect(await (await sw.go("https://changle.ca/go/api/deck?lang=zh", "cors"))!.text()).toBe("data ?lang=zh");
+    expect((await sw.go("https://changle.ca/go/api/deck?lang=en", "cors"))!.type).toBe("error");
+    online = true;
+    for (let i = 0; i < KEEP_PAGES + 3; i++) await sw.go(`https://changle.ca/go/e/e${i}`);
+    online = false;
+    expect(await (await sw.go("https://changle.ca/go/api/deck?lang=zh", "cors"))!.text()).toBe("data ?lang=zh");
+  });
+
+  it("the city and the toys are kept once; a new deploy's script takes the last one's place, its pieces with it", async () => {
+    let asked = 0;
+    const sw = load(async (r) => (asked++, new Response(`file ${new URL(r.url).pathname}`)));
+    for (let i = 0; i < 2; i++) await sw.go("https://changle.ca/go/a/v1/city/w-m/12.webp", "no-cors");
+    expect(asked).toBe(1);
+    await sw.go("https://changle.ca/go/a/app-AAAAAAAA.js", "cors");
+    await sw.go("https://changle.ca/go/a/c-AAAA.js", "cors");
+    await sw.go("https://changle.ca/go/a/app-BBBBBBBB.js", "cors");
+    expect(sw.store.all.get("go-files-v2")!.map(([u]) => u)).toEqual(["https://changle.ca/go/a/v1/city/w-m/12.webp", "https://changle.ca/go/a/app-BBBBBBBB.js"]);
+  });
+
   it("keeps the map's library once; keeps at most forty pages, the oldest going first", async () => {
     let asked = 0;
     const sw = load(async (r) => (asked++, new Response(`file ${new URL(r.url).pathname}`)));
@@ -179,7 +209,7 @@ describe("the service worker", () => {
     await sw.go("https://changle.ca/go/assets/leaflet-1.9.4.js", "no-cors");
     expect(asked).toBe(1);
     for (let i = 0; i < KEEP_PAGES + 5; i++) await sw.go(`https://changle.ca/go/e/e${i}`);
-    const pages = sw.store.all.get("go-pages-v1")!.map(([u]) => u);
+    const pages = sw.store.all.get("go-pages-v2")!.map(([u]) => u);
     expect(pages.filter((u) => u.includes("/go/e/"))).toHaveLength(KEEP_PAGES);
     expect(pages).not.toContain("https://changle.ca/go/e/e0");
     expect(pages).toContain(`https://changle.ca/go/e/e${KEEP_PAGES + 4}`);
@@ -187,7 +217,7 @@ describe("the service worker", () => {
 
   it("a new version's activation clears the old caches, never the site's", async () => {
     const sw = load(async () => new Response("x"));
-    await (await sw.store.api.open("go-pages-v0")).put("https://changle.ca/go/", new Response("old"));
+    await (await sw.store.api.open("go-pages-v1")).put("https://changle.ca/go/", new Response("old"));
     await (await sw.store.api.open("lazysusan-v12")).put("https://changle.ca/", new Response("site"));
     await sw.life("activate");
     expect(await sw.store.api.keys()).toEqual(["lazysusan-v12"]);

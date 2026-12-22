@@ -7,8 +7,10 @@
   "scripts": {
     "dev": "wrangler dev --test-scheduled --var ALLOW_TEST:1",
     "types": "wrangler types",
-    "typecheck": "wrangler types > /dev/null && tsc --noEmit",
-    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "typecheck": "node scripts/build.mjs > /dev/null && wrangler types > /dev/null && tsc --noEmit && tsc -p tsconfig.client.json && tsc -p tsconfig.e2e.json",
+    "test": "node scripts/build.mjs > /dev/null && vitest run",
+    "test:e2e": "playwright test",
     "deploy": "wrangler deploy",
     "eval": "tsx scripts/eval.ts",
     "libraries": "tsx scripts/libraries.ts",
@@ -20,10 +22,13 @@
     "ical.js": "2.2.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@cloudflare/vitest-plugin": "1.11.1",
+    "@playwright/test": "1.63.0",
     "@types/node": "22.20.8",
     "esbuild": "0.28.2",
     "leaflet": "1.9.4",
+    "qrcode-generator": "2.0.4",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.4.2",
