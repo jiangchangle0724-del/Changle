@@ -1,8 +1,10 @@
-// Opening a gathering: its shape comes first, and after two seconds the page says the network is
-// slow (the site's rule for loading). Then the grid is in reach without scrolling.
+// Opening a gathering: it comes with its page, whole, before the server is asked anything
+// (src/client/given.ts, 2026-12-22). A phone that has to ask sees its shape first, and after two
+// seconds that the network is slow (the site's rule for loading). Then the grid is in reach without
+// scrolling.
 import { expect, test } from "@playwright/test";
 import type { Part } from "../../src/engine";
-import { ahead, closePhones, edit, on, open, phone, plan, savedAs, slot, type Plan } from "./helpers";
+import { act, ahead, bare, become, closePhones, done, edit, hold, on, open, phone, plan, savedAs, sit, slot, type Plan } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -11,13 +13,9 @@ test.afterEach(async ({ browser }) => {
 test("opening shows the page's shape, and says so when the network is slow", async ({ browser, request }) => {
   const p = await plan(request, "周末火锅");
   const page = await phone(browser);
+  await bare(page);
   // every look at the gathering waits until the test lets it go (WebKit looks twice on opening)
-  let release!: () => void;
-  const released = new Promise<void>((ready) => (release = ready));
-  await page.route("**/when/api/e/*", async (route) => {
-    if (route.request().method() === "GET") await released;
-    await route.continue();
-  });
+  const release = await hold(page);
   await page.goto(p.url);
   await expect(page.locator(".skeleton")).toBeVisible();
   await expect(page.locator(".skeleton")).toHaveAttribute("aria-busy", "true");
@@ -33,12 +31,8 @@ test("someone with a seat at the table sees it at once, by name, and people sit 
   const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:0"), 阿May: on(days, "eve:0") } });
   const page = await open(browser, p, "阿May");
   await expect(page.locator(".everyone")).toBeVisible();
-  let release!: () => void;
-  const released = new Promise<void>((ready) => (release = ready));
-  await page.route("**/when/api/e/*", async (route) => {
-    if (route.request().method() === "GET") await released;
-    await route.continue();
-  });
+  await bare(page);
+  const release = await hold(page);
   await page.reload();
   await expect(page.locator(".skeleton svg.table")).toBeVisible();
   await expect(page.locator(".skeleton .sk-cell")).toHaveCount(0);
@@ -46,6 +40,71 @@ test("someone with a seat at the table sees it at once, by name, and people sit 
   release();
   await expect(page.locator("svg.table .seat[data-sits] .seat-face")).toHaveCount(2);
   await expect(page.locator(".skeleton")).toHaveCount(0);
+});
+
+test("a friend who opens the link can fill in before the server has been asked anything", async ({ browser, request }) => {
+  const days = ahead(7);
+  const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:0"), 阿May: on(days, "eve:0") } });
+  const page = await phone(browser);
+  const release = await hold(page);
+  await page.goto(p.url);
+  await expect(page.locator(".head h1")).toHaveText("周末火锅");
+  await expect(page.locator(".head")).toContainText("2 个人填好了");
+  await expect(page.locator(".skeleton")).toHaveCount(0);
+  await slot(page, days[2], "eve").click();
+  await expect(slot(page, days[2], "eve")).toHaveAttribute("aria-pressed", "true");
+  release();
+  await sit(page, "小北");
+  await savedAs(request, p.code, "小北", on(days, "eve:2"));
+  // and from then on the page opens on their own table, by name
+  const again = await hold(page);
+  await page.reload();
+  await expect(page.locator(".everyone")).toBeVisible();
+  await expect(page.locator("svg.table .seat-face[data-me]")).toHaveCount(1);
+  again();
+});
+
+test("what this phone is to the gathering comes from the phone: the host's tools are there at once, and where it doesn't know it asks", async ({ browser, request }) => {
+  const days = ahead(7);
+  const p = await plan(request, "周末火锅", { days, people: { 佳佳: on(days, "eve:0"), 老王: on(days, "eve:0") }, host: "佳佳" });
+  const page = await open(browser, p, "host");
+  await expect(page.locator(".everyone")).toBeVisible();
+  let release = await hold(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "管理" })).toBeVisible();
+  await expect(page.locator(".foot .btn-ink")).toContainText("就定");
+  release();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // a phone that was here before this was kept: it has a seat, and which one isn't known
+  await page.addInitScript(() => localStorage.setItem("when.recent", localStorage.getItem("when.recent")!.replace(/,"me":"[a-z0-9]+"/g, "")));
+  release = await hold(page);
+  await page.reload();
+  await expect(page.locator(".skeleton svg.table")).toBeVisible();
+  release();
+  await expect(page.locator(".everyone")).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // someone whose row the host has taken out since: they fill in as anyone new
+  const other = await open(browser, p, "老王");
+  await expect(other.locator(".everyone")).toBeVisible();
+  const row = (await (await request.get(`/when/api/e/${p.code}`)).json()).state.people.find((x: { name: string }) => x.name === "老王").id;
+  await act(request, p, { do: "remove", id: row });
+  await other.reload();
+  await expect(other.locator(".fill")).toBeVisible();
+});
+
+test("a chat's link preview gets what the link says and nobody's name; words that look like a tag are only words", async ({ browser, request }) => {
+  const days = ahead(3);
+  const title = "</script><b id=x>火锅</b>";
+  const p = await plan(request, title, { days, people: { 佳佳: on(days, "eve:0") } });
+  const preview = await (await request.get(p.url)).text();
+  expect(preview).toContain("火锅");
+  expect(preview).not.toContain("佳佳");
+  const page = await phone(browser);
+  await become(page, p);
+  await page.goto(p.url);
+  await expect(page.locator("h1")).toHaveText(title);
+  await expect(page.locator("#x")).toHaveCount(0);
+  await expect(page.locator(".fill")).toBeVisible();
 });
 
 /** What browsers leave of a phone: an iPhone's Safari with both its bars, WeChat, an iPhone SE's Safari, a small Android, the smallest there is. */

@@ -95,15 +95,6 @@
   box-shadow: var(--shadow-flat);
   touch-action: pan-x pan-y;
 }
-.mine .plate,
-.wheel-dish .plate,
-.wheel-dish::before {
-  transition: transform var(--dur-emphasis) var(--ease-pop);
-}
-/* picked up, while its page is on the way: it goes there from here (carry.ts) */
-.mine [data-lift] .plate {
-  transform: translateY(-3px) scale(1.12);
-}
 .mine .plate {
   flex: none;
 }
@@ -207,6 +198,11 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+/* picked up, while the gathering is being made: it goes to its page from here */
+.wheel-dish .plate,
+.wheel-dish::before {
+  transition: transform var(--dur-emphasis) var(--ease-pop);
 }
 .wheel[data-lift] .wheel-dish[aria-pressed="true"] .plate {
   transform: translateY(-9px) scale(1.05);

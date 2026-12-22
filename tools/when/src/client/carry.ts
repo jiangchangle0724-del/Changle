@@ -1,44 +1,16 @@
 // From one of the tool's pages to the next, without a cut (2026-12-22). They are separate pages:
 // WeChat's own share sends the address a page was opened with, so a gathering has to be opened, not
-// drawn over the home page. What goes across goes two ways:
-//   what is known   the gathering as the page before had it, so the next one is whole at once
-//                   instead of asking the server first (it asks all the same, and takes what's newer)
-//   what is seen    the dish flies to where it stands on the next page, its title with it, and the
-//                   turntable's amber draws in under it: into the round table, into the plate beside
-//                   the title, or out over the page where the ticket lies. The browser does the
-//                   carrying (view transitions between pages: Chrome 126, Safari 18.2); one that
-//                   can't changes pages as pages always have.
-// The server lets a page come to from here wait for its script (src/server/worker.ts, fromHere): the
-// browser carries things to where they stand in the page's very first frame.
+// drawn over the home page. So things are carried across: the dish flies to where it stands on the
+// next page, its title with it, and the turntable's amber draws in under it, into the round table,
+// into the plate beside the title, or out over the page where the ticket lies; and back again. The
+// browser does the carrying (view transitions between pages: Chrome 126, Safari 18.2); one that
+// can't changes pages as pages always have.
+// It carries things to where they stand in the page's very first frame, so that has to be whole:
+// the server writes the gathering into its page (given.ts), and lets a page come to from here wait
+// for its script (src/server/worker.ts, fromHere).
 import { BASE, ours } from "../base";
 import { activityOf } from "../engine";
-import type { Snapshot } from "../room/protocol";
 import { DISH_R, TABLE_R, VIEW } from "./seats";
-
-const KEY = "when.brought";
-/** What was brought is for the page being opened now, not for one opened later. */
-const FRESH_MS = 15_000;
-
-/** On the way to a gathering's page: it as this page knows it. */
-export function bring(code: string, snap: Snapshot): void {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify({ code, at: Date.now(), snap }));
-  } catch {
-    // no storage: its page asks the server, as it does for anyone
-  }
-}
-/** A gathering's page opening: it as the page before knew it, if it was brought along. Taken once. */
-export function brought(code: string): Snapshot | null {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { code: string; at: number; snap: Snapshot } | null;
-    sessionStorage.removeItem(KEY);
-    return kept && kept.code === code && Math.abs(Date.now() - kept.at) < FRESH_MS && kept.snap?.state?.code === code ? kept.snap : null;
-  } catch {
-    return null;
-  }
-}
-
-// ---------- what is seen ----------
 
 /** A place on the page: a circle, by its middle. */
 type Spot = { x: number; y: number; r: number };
@@ -92,10 +64,7 @@ const sameWords = (left: Left | null, title: string): boolean => !left || left.t
 
 /** The gathering tapped in the home page's list: its own small dish and title go across, not the turntable's. */
 let tapped: HTMLElement | null = null;
-export function tap(el: HTMLElement | null): void {
-  tapped?.removeAttribute("data-lift");
-  tapped = el;
-}
+export const tap = (el: HTMLElement | null): void => void (tapped = el);
 /** A gathering in that list, where it can be seen. */
 function listed(code: string | undefined): HTMLElement | null {
   const el = code ? $(`.mine a[href="${BASE}/${code}"]`) : null;

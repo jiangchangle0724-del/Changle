@@ -3,7 +3,7 @@
 // flying is the browser's own (view transitions between pages), looked at here in Chromium; that
 // the page is whole at once holds in every browser.
 import { expect, test, type Page } from "@playwright/test";
-import { act, ahead, become, closePhones, hero, on, open, phone, plan, sheet } from "./helpers";
+import { act, ahead, bare, closePhones, hero, hold, on, open, phone, plan, sheet } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -71,17 +71,17 @@ test("a gathering tapped in the list opens whole, one with a time set too, and t
   const page = await open(browser, p, "host");
   await expect(page.locator(".ticket")).toBeVisible();
   await film(page);
-  let asked = 0;
-  await page.route(/\/api\/e\/[a-z0-9]+$/, async (route) => (asked++, await new Promise((go) => setTimeout(go, 150)), await route.continue()));
+  // whole before the server has been asked anything
+  const release = await hold(page);
   await page.goto("/when");
   const mine = page.locator(".mine a");
   await expect(mine).toContainText("周末火锅");
-  await page.waitForTimeout(400);
-  expect(asked, "a time is set: nothing to look up until it is tapped").toBe(0);
   await mine.click();
   await expect(page).toHaveURL(GATHERING);
   const there = await firstOf(page);
   expect(there).toMatchObject({ waiting: false, title: "周末火锅" });
+  await expect(page.locator(".ticket")).toBeVisible();
+  release();
   await page.locator(".bar-back").click();
   await expect(page).toHaveURL(/\/when\/?$/);
   const back = await firstOf(page);
@@ -94,36 +94,20 @@ test("a gathering tapped in the list opens whole, one with a time set too, and t
   expect(await page.locator('.wheel-dish[aria-pressed="true"]').evaluate((x) => (x as HTMLElement).style.transform)).toBe(back.front);
 });
 
-test("a slow network: the page opens without what it would show, and says it is opening", async ({ browser, request }) => {
+test("a page that has to ask: the turntable goes down out of it, and nothing is left behind", async ({ browser, browserName, request }) => {
   const p = await plan(request, "周五唱歌", { days, people: { 佳佳: eve, 老王: eve } });
   const page = await open(browser, p, "佳佳");
   await film(page);
-  let release!: () => void;
-  const released = new Promise<void>((ready) => (release = ready));
-  await page.route(/\/api\/e\/[a-z0-9]+$/, async (route) => (await released, await route.continue()));
+  await bare(page);
+  const release = await hold(page);
   await page.goto("/when");
   await page.locator(".mine a").click();
-  await expect(page, "it doesn't wait for long").toHaveURL(GATHERING, { timeout: 5000 });
-  expect((await firstOf(page)).waiting).toBe(true);
+  await expect(page).toHaveURL(GATHERING);
+  const first = await firstOf(page);
+  expect(first.waiting).toBe(true);
+  if (browserName === "chromium") expect(first.flew).toContain("disc");
   release();
   await expect(hero(page)).toContainText("晚上");
-  await landed(page);
-});
-
-test("what an earlier page knew isn't shown later, nor for another gathering", async ({ browser, request }) => {
-  const p = await plan(request, "周末火锅", { days, people: { 佳佳: eve } });
-  const page = await phone(browser);
-  await become(page, p);
-  await film(page);
-  const state = { code: p.code, v: 99, title: "旧的名字", days, grain: "periods", people: [], created: 0 };
-  for (const [code, ago] of [[p.code, 60_000], ["aaaaaaaa", 0]] as const) {
-    await page.goto("/when");
-    await page.evaluate(([code, at, state]) => sessionStorage.setItem("when.brought", JSON.stringify({ code, at, snap: { state, host: true, me: null } })), [code, Date.now() - ago, state] as const);
-    await page.goto(p.url);
-    expect((await firstOf(page)).title).not.toContain("旧的名字");
-    await expect(page.locator(".head h1")).toHaveText("周末火锅");
-    expect(await page.evaluate(() => sessionStorage.getItem("when.brought"))).toBeNull();
-  }
 });
 
 test("only a page come to from here waits for its script", async ({ request }) => {

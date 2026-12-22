@@ -11,7 +11,7 @@ import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engin
 import type { HostAction } from "../room/event";
 import type { Snapshot } from "../room/protocol";
 import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, storedKey } from "./api";
-import { brought } from "./carry";
+import { given } from "./given";
 import type { Key } from "./i18n";
 import { watch } from "./live";
 
@@ -62,8 +62,8 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   });
   // which key the page looks and listens with: a key taken later opens the live line again
   const [keyTurn, setKeyTurn] = useState(0);
-  // the gathering as the page before this one knew it (carry.ts): the page is whole at once, and asks the server all the same
-  const [had] = useState(() => (moving ? null : brought(code)));
+  // the gathering as the page came with it: the page is whole at once, and asks the server all the same
+  const [had] = useState(() => (moving ? null : given(code)));
   const [snap, setSnap] = useState<Snapshot | null>(had);
   // who else has the page open: the newest the page was told, by the server's clock
   const [here, setHere] = useState<Here | null>(had?.here ?? null);
@@ -124,7 +124,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
         // "this row is yours", not "you manage this".
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
-        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, n: fresh.state.people.length });
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length });
         look(fresh);
       },
       (error) => {

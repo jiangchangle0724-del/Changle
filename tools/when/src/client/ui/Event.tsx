@@ -148,7 +148,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const had = useRef<boolean | null>(null);
   useEffect(() => {
     if (!state) return;
-    if (g.me) seated(code);
+    if (g.me) seated(code, g.me.id);
     if (had.current === false && g.me) {
       if (!g.host) (track("join"), track("fill"));
       setSitDown("me");
