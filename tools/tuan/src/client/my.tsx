@@ -13,6 +13,8 @@
 //   /tuan/my/s/<shop>/pay        收款对账: the bank's notices pasted, matched to its orders, marked paid together
 //   /tuan/my/s/<shop>/bookings   预约和开台: a day's bookings and every table, for the desk
 //   /tuan/my/s/<shop>/booking    在线预约: what can be booked there, when, and by which rules
+//   /tuan/my/s/<shop>/customs    定制: what it's been asked to make, and /customs/<code>, one of them
+//   /tuan/my/s/<shop>/custom     定制的设置: what it makes to order, and what it asks about it
 //   /tuan/my/s/<shop>/words      中英对照: what the shop wrote and how it reads in the other language
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { render, type VNode } from "preact";
@@ -20,8 +22,10 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
-import { address, navigate, partsOf } from "./nav";
-import { getBoard, getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown } from "./api";
+import { address, inMy, navigate, partsOf } from "./nav";
+import { merchantDrawable, warmMerchant } from "./nav-my";
+import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown } from "./api";
+import { getBoard } from "./api-book";
 import { clearPacking, forget } from "./kept";
 import { ownWords, t, type Key } from "./i18n";
 import "./saying";
@@ -39,7 +43,7 @@ if (!lookingAt()) ownWords();
 const TABS: ReadonlySet<MerchantRoute> = new Set(["home", "list", "goods", "mine", "site"]);
 const TITLES: Partial<Record<MerchantRoute, Key>> = { home: "wbToday", list: "wbOrders", goods: "wbGoods", mine: "wbShop", site: "wbSite" };
 
-async function openPage(route: MerchantRoute | null, id: string, query: URLSearchParams) {
+async function openPage(route: MerchantRoute | null, id: string, query: URLSearchParams, last = "") {
   switch (route) {
     case "home": {
       const { Today } = await import("./ui/Today");
@@ -110,6 +114,18 @@ async function openPage(route: MerchantRoute | null, id: string, query: URLSearc
       const { BookSetup } = await import("./ui/BookSetup");
       return <BookSetup slug={id} />;
     }
+    case "customs": {
+      const { Customs } = await import("./ui/CustomDesk");
+      return <Customs slug={id} />;
+    }
+    case "custom": {
+      const { CustomOne } = await import("./ui/CustomDesk");
+      return <CustomOne key={last} slug={id} code={last} query={query} />;
+    }
+    case "makes": {
+      const { CustomSetup } = await import("./ui/CustomSetup");
+      return <CustomSetup slug={id} />;
+    }
     case "words": {
       const { Words } = await import("./ui/Words");
       return <Words slug={id} />;
@@ -163,7 +179,7 @@ const dictionary = import("./i18n-my");
 // Start resolving the first route before mounting the shell. Later navigations
 // use the same imports, with the browser reusing modules it already loaded.
 const initial = partsOf(location.pathname);
-let firstPage: Promise<VNode> | undefined = openPage(merchantRoute(initial), initial[2], new URLSearchParams(location.search));
+let firstPage: Promise<VNode> | undefined = openPage(merchantRoute(initial), initial[2], new URLSearchParams(location.search), initial[4]);
 
 function MyPage({ path }: { path: string }) {
   useLang();
@@ -176,7 +192,7 @@ function MyPage({ path }: { path: string }) {
   useLayoutEffect(() => {
     let gone = false;
     void dictionary.then(() => { if (!gone) setTranslated(true); }, () => {});
-    const view = firstPage ?? openPage(route, parts[2], url.searchParams);
+    const view = firstPage ?? openPage(route, parts[2], url.searchParams, parts[4]);
     firstPage = undefined;
     void Promise.all([ready, view, dictionary]).then(([token, view]) => {
       if (gone) return;
@@ -216,13 +232,13 @@ function fetchPlaces() {
 
 function MyApp() {
   const [path, show] = useState(address);
-  useLayoutEffect(() => navigate(show), []);
+  useLayoutEffect(() => navigate(show, inMy, warmMerchant, merchantDrawable), []);
   // (示例店的商家后台: said above every page, once the merchant's words have come)
   const looking = lookingAt();
   const [words, setWords] = useState(false);
   useLayoutEffect(() => { if (looking) void dictionary.then(() => setWords(true), () => {}); }, []);
   return <>
-    {looking && words && <LookBar slug={looking} play={["bookings", "list"].includes(merchantRoute(partsOf(path.split("?")[0])) ?? "")} />}
+    {looking && words && <LookBar slug={looking} play={["bookings", "list", "customs", "custom"].includes(merchantRoute(partsOf(path.split("?")[0])) ?? "")} />}
     <MyPage key={path} path={path} />
   </>;
 }

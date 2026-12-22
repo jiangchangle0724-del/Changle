@@ -30,7 +30,9 @@ export function drawMechanics(g: Graphics, sim: SimView, reduced: boolean): void
     };
     // Bowl rim / steamer lid / ice slab / upholstered sofa / station spring plate.
     const corners = [at(-b.w / 2, -7), at(b.w / 2, -7), at(b.w / 2, 7), at(-b.w / 2, 7)];
-    g.poly(corners.flatMap((p) => [p.x, p.y])).fill(style.board).stroke({ color: style.rim, width: 4 });
+    g.poly(corners.flatMap((p) => [p.x, p.y])).fill(style.board).stroke({ color: OUTLINE, width: 7, join: 'round' });
+    g.poly(corners.flatMap((p) => [p.x, p.y])).fill(style.board).stroke({ color: style.rim, width: 3, join: 'round' });
+    line([at(-b.w / 2 + 6, -4), at(b.w / 2 - 6, -4)], 0xffffff, 2);
     if (world === 'table' || world === 'kitchen') {
       const a = at(-b.w / 2, 5), z = at(b.w / 2, 5), bottom = at(0, 32);
       g.moveTo(a.x, a.y).quadraticCurveTo(bottom.x, bottom.y, z.x, z.y).stroke({ color: style.rim, width: 8 });
@@ -54,15 +56,29 @@ export function drawMechanics(g: Graphics, sim: SimView, reduced: boolean): void
     const speed = Math.hypot(d.vx, d.vy) || 1;
     const x = d.vx / speed, y = d.vy / speed;
     const pulse = reduced ? 1 : 0.65 + 0.35 * Math.sin(sim.time * 32) ** 2;
-    if (warn) g.circle(d.x, d.y, 25).fill({ color: 0xffd166, alpha: pulse * 0.3 });
-    g.circle(d.x, d.y, 15).fill(style.board).stroke({ color: warn ? 0xffd166 : style.rim, width: warn ? 5 : 3 });
-    g.moveTo(d.x - x * 8, d.y - y * 8).lineTo(d.x + x * 18, d.y + y * 18).stroke({ color: OUTLINE, width: 8, cap: 'round' });
+    // A little cannon on a riveted plate: barrel, highlight, muzzle ring; it glows before it fires.
+    const at = (f: number, s: number): [number, number] => [d.x + x * f - y * s, d.y + y * f + x * s];
+    const bar = (f0: number, s0: number, f1: number, s1: number, color: number | string, width: number, alpha = 1): void => {
+      g.moveTo(...at(f0, s0)).lineTo(...at(f1, s1)).stroke({ color, width, alpha, cap: 'round' });
+    };
+    if (warn) g.circle(...at(12, 0), 38).fill({ color: 0xffd166, alpha: pulse * 0.32 });
+    g.circle(d.x, d.y, 19).fill(style.board).stroke({ color: OUTLINE, width: 4 });
+    g.circle(d.x, d.y, 14).stroke({ color: style.rim, width: 3 });
+    for (let k = 0; k < 4; k++) g.circle(d.x + Math.cos(k * 1.571 + 0.785) * 14, d.y + Math.sin(k * 1.571 + 0.785) * 14, 2.4).fill(OUTLINE);
+    bar(-3, 0, 26, 0, OUTLINE, 24);
+    bar(-3, 0, 26, 0, style.rim, 16);
+    bar(-2, -4, 22, -4, 0xffffff, 3, 0.6);
+    bar(-2, 5, 22, 5, OUTLINE, 3, 0.25);
+    bar(29, -11, 29, 11, OUTLINE, 12);
+    bar(29, -10, 29, 10, warn ? 0xffd166 : style.board, 5);
   }
   for (const d of sim.darts ?? []) {
     const speed = Math.hypot(d.vx, d.vy) || 1, x = d.vx / speed, y = d.vy / speed;
     if (world === 'snow') {
-      g.circle(d.x, d.y, 7).fill(style.dart).stroke({ color: style.rim, width: 2 });
+      g.circle(d.x, d.y, 8).fill(style.dart).stroke({ color: OUTLINE, width: 3 });
+      g.circle(d.x - 2, d.y - 2.5, 2.2).fill(0xffffff);
     } else {
+      g.moveTo(d.x - x * 25, d.y - y * 25).lineTo(d.x, d.y).stroke({ color: OUTLINE, width: 8.5, cap: 'round' });
       g.moveTo(d.x - x * 25, d.y - y * 25).lineTo(d.x, d.y).stroke({ color: style.dart, width: 4, cap: 'round' });
       g.moveTo(d.x - x * 14 - y * 4, d.y - y * 14 + x * 4).lineTo(d.x - x * 24 - y * 4, d.y - y * 24 + x * 4)
         .stroke({ color: world === 'house' ? style.dart : style.rim, width: 2 });

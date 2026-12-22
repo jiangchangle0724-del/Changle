@@ -43,14 +43,17 @@ const steps = {
 };
 type EventName = keyof typeof metrics;
 type StepName = keyof typeof steps;
-type Total = { day: string; e: EventName | StepName; n: number };
+/** "step": how far people get inside a tool on its own address (worker/tool.ts); it has its own list below. */
+type Total = { day: string; e: EventName | StepName | "step"; n: number };
 type Report = {
   today: string;
   totals: Total[];
   rows: (Total & { i: string; m: "one" | "net" | "tv" | "-"; s: string })[];
+  /** each step's whole count, however long ago (a server from before this has none) */
+  steps?: { i: string; n: number }[];
 };
 
-function summarize({ today, totals, rows }: Report) {
+function summarize({ today, totals, rows, steps: inside = [] }: Report) {
   // Use the server's Vancouver calendar dates. Subtracting hours in local time would cross DST.
   const first = new Date(today);
   first.setUTCDate(first.getUTCDate() - 6);
@@ -58,12 +61,13 @@ function summarize({ today, totals, rows }: Report) {
   const counts = () => ({ visit: 0, start: 0, again: 0, join: 0, share: 0, pay: 0 });
   const now = counts(), recent = counts(), prior = counts();
   for (const { day, e, n } of totals) {
-    if (e === "open" || e === "fill" || e === "set") continue; // a tool's own steps: their place is further down
+    if (e === "open" || e === "fill" || e === "set" || e === "step") continue; // a tool's own steps: their place is further down
     if (day === today) now[e] += n;
     (day >= week ? recent : prior)[e] += n;
   }
   const starts = new Map<string, { total: number; one: number; net: number; tv: number }>();
   const visits = new Map<string, number>();
+  const stepped = new Map<string, number>();
   const walks = new Map<string, Record<StepName, number>>();
   for (const { e, i } of rows) if (e === "open" || e === "fill" || e === "set") walks.set(i, { start: 0, open: 0, fill: 0, set: 0, share: 0 });
   for (const { day, e, i, m, s, n } of rows) {
@@ -73,6 +77,7 @@ function summarize({ today, totals, rows }: Report) {
     const step = e === "again" ? "start" : e;
     if (walk && step in walk) walk[step as StepName] += n;
     if (e === "visit") visits.set(s, (visits.get(s) ?? 0) + n);
+    if (e === "step") stepped.set(i, (stepped.get(i) ?? 0) + n);
     if (e === "start") {
       const game = starts.get(i) ?? { total: 0, one: 0, net: 0, tv: 0 };
       game.total += n;
@@ -84,6 +89,7 @@ function summarize({ today, totals, rows }: Report) {
     periods: [now, recent, prior],
     games: [...starts].sort((a, b) => b[1].total - a[1].total).slice(0, 10),
     traffic: [...visits].sort((a, b) => b[1] - a[1]),
+    inside: inside.map(({ i, n }) => ({ id: i, recent: stepped.get(i) ?? 0, whole: n })),
     walks: [...walks].filter(([, walk]) => Object.values(walk).some(Boolean)).sort((a, b) => b[1].start - a[1].start),
   };
 }
@@ -125,7 +131,7 @@ function Bars({ rows, of }: { rows: { key: string; name: string; n: number; note
 
 function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
   const zh = lang === "zh";
-  const { periods, games, traffic, walks } = useMemo(() => summarize(report), [report]);
+  const { periods, games, traffic, walks, inside } = useMemo(() => summarize(report), [report]);
   const nameOf = (id: string) => GAMES.find((game) => game.id === id)?.name[lang] ?? tools[id]?.[lang] ?? (id === "other" ? sources.other[lang] : id);
   const percent = new Intl.NumberFormat(zh ? "zh-CN" : "en-CA", { style: "percent", maximumFractionDigits: 1 });
   const heading = { fontSize: "var(--text-md)", marginTop: "var(--space-4)", marginBottom: "var(--space-2)" };
@@ -172,6 +178,21 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
       {traffic.length ? (
         <Bars of={periods[1].visit} rows={traffic.map(([source, n]) => ({ key: source, name: (sources[source] ?? sources.other)[lang], n }))} />
       ) : <p style={muted}>{zh ? "这 7 天还没有访问。" : "No visits in the last 7 days."}</p>}
+
+      {inside.length > 0 && (
+        <>
+          <h3 style={heading}>{zh ? "工具里走到哪一步" : "Steps inside tools"}</h3>
+          <NumbersTable headings={zh ? ["步子", "近 7 天", "一共"] : ["Step", "Last 7 days", "In all"]} highlight={2}>
+            {inside.map(({ id, recent, whole }) => (
+              <tr key={id}>
+                <th scope="row" style={label}>{id}</th>
+                <td>{recent}</td>
+                <td style={accent}>{whole}</td>
+              </tr>
+            ))}
+          </NumbersTable>
+        </>
+      )}
     </>
   );
 }

@@ -5,11 +5,9 @@
 import type { MyOffer } from "../../api";
 import { BASE } from "../../base";
 import { can } from "../../engine/helpers";
-import { weighed } from "../../engine/types";
 import { savedDraft } from "../api";
-import { t, unitName, type Key } from "../i18n";
-import { qtyText } from "./common";
-import { Desk, type DeskAt } from "./Desk";
+import { amountOf, t, type Key } from "../i18n";
+import { Columns, Desk, useWide, type DeskAt } from "./Desk";
 import { IconBox, IconHourglass } from "./icons-my";
 import { offerState } from "./My";
 import { OfferRow, StoreWay } from "./Lists";
@@ -26,6 +24,7 @@ export function MyGoods() {
 }
 
 function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
+  const wide = useWide();
   const shelf = shop.offers.find((offer) => offer.kind === "store");
   const groups = shop.offers.filter((offer) => offer !== shelf);
   const by = (state: ReturnType<typeof offerState>) => groups.filter((offer) => offerState(offer, now) === state);
@@ -44,7 +43,7 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
     { word: "stateDraft", offers: by("draft") },
   ];
   const { low, best } = can(shop.rights, "numbers") ? shop.pulse : { low: [], best: [] };
-  return (
+  const lists = (
     <>
       {!looking && (
         <div class="wb-ways">
@@ -102,6 +101,10 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
         </section>
       )}
       {!shelf && !groups.length && <p class="hint">{t("noOffers")}</p>}
+    </>
+  );
+  const numbers = (
+    <>
       {low.length > 0 && (
         <section class="wb-part" aria-labelledby="wb-low">
           <h2 class="wb-part-title" id="wb-low">
@@ -111,7 +114,7 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
             {low.map((good) => (
               <li key={good.name}>
                 <span>{good.name}</span>
-                <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: `${qtyText(good.unit, good.left)}${weighed(good.unit) ? "" : ` ${unitName(good.unit)}`}` })}</strong>
+                <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: amountOf(good.unit, good.left) })}</strong>
               </li>
             ))}
           </ul>
@@ -134,4 +137,5 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
       )}
     </>
   );
+  return <>{wide && (low.length > 0 || best.length > 0) ? <Columns main={lists} side={numbers} /> : [lists, numbers]}</>;
 }

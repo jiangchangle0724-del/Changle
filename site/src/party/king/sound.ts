@@ -48,6 +48,9 @@ export function playCue(c: Cue, k = 0, sound = true) {
     case "flip":
       haptic(6);
       break;
+    case "seal":
+      haptic(35);
+      break;
     case "land":
       haptic([40, 30, 80]);
       break;

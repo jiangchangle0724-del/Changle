@@ -939,17 +939,22 @@ export class Hub extends DurableObject<HubEnv> {
    * 现编一出 (aiScene.ts): may this phone's table have a scene written now? The Worker does the
    * writing; until it settles up, this holds back enough of the month's money for it.
    */
-  async aiSceneOpen(g: { token: string; device: string }): Promise<{ off: Off } | { uid: string; master: boolean }> {
+  async aiSceneOpen(g: { token: string; device: string; hold?: number; ms?: number }): Promise<{ off: Off } | { uid: string; master: boolean }> {
     const me = g.token ? await this.session(g.token) : null;
     const master = !!me && this.isMaster(me);
     if (!master && (this.paused || (g.device && this.isBanned(`d:${g.device}`)))) return { off: "error" };
-    const r = openCall(this.sql, this.env, me?.id, master, g.device, Date.now(), 8_000, 60_000);
+    const r = openCall(this.sql, this.env, me?.id, master, g.device, Date.now(), g.hold ?? 8_000, g.ms ?? 60_000);
     return "off" in r ? r : { uid: r.uid, master };
   }
 
   /** What it came to: the cost, and a use of the day's if a scene arrived. */
   async aiSceneClose(g: { uid: string; master: boolean; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }> {
     return closeCall(this.sql, g.uid, g.usage, g.ok, g.master, Date.now());
+  }
+
+  /** A tool on its own address counts one of its events (tool.ts, events.ts). */
+  async toolEvent(ip: string, event: Record<string, unknown>): Promise<void> {
+    recordEvent(this.sql, ip, event, true);
   }
 
   /** The figure someone chose, to redraw from (the phone needn't fetch and send it back). */

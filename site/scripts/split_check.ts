@@ -30,7 +30,7 @@
  *   npx tsx scripts/split_check.ts read     a receipt read for its amount, by the stand-in for Google (the
  *                                           server run with --var FAKE_READ:1): read and said so, not read
  *                                           over what was typed, nothing on it, another currency, none to be had
- *   npx tsx scripts/split_check.ts sheet    the sheets under a finger (sheetdrag.ts): dragged by the handle and by a
+ *   npx tsx scripts/split_check.ts sheet    the sheets under a finger (ui/sheetdrag.ts): dragged by the handle and by a
  *                                           list at its top, followed and brightening the page behind; put down and
  *                                           sprung back, thrown and gone (its back entry with it), pulled up, caught
  *                                           while it springs, a list scrolled down scrolls, a mouse by the handle,
@@ -1642,7 +1642,7 @@ async function photoView(pa: Page) {
   await f.up(0);
   await nap(1000);
   const tile = (await pa.evaluate(`document.activeElement === document.querySelector("dialog[open] .split-photo-tile")`)) as boolean;
-  const sheet = (await pa.evaluate(`(() => { const d = document.querySelector("dialog.ui-sheet[open]"); return d && !d.classList.contains("split-sheet-held") && getComputedStyle(d).translate === "none"; })()`)) as boolean;
+  const sheet = (await pa.evaluate(`(() => { const d = document.querySelector("dialog.ui-sheet[open]"); return d && !d.classList.contains("sheet-held") && getComputedStyle(d).translate === "none"; })()`)) as boolean;
   ok(going.y > 100 && going.s < 1 && (await pa.locator("dialog.split-view[open]").count()) === 0 && tile && sheet, `pulled down it follows (${going.y.toFixed(0)}px, ${going.s.toFixed(2)}), let go it closes; the sheet under it didn't move, and the focus is on the photo's tile`);
 
   // Esc closes it; axe on it
@@ -5990,7 +5990,7 @@ async function sheeting() {
   ok(!!going && going.y > 1 && going.y < 79, `let go after holding still, it goes back up, not at once (${going?.y.toFixed(1)}px down 60ms on)`);
   await wait(700);
   const back = await sheetSeen(pa);
-  ok(!!back && Math.abs(back.y) < 0.5 && back.backdrop > 0.99 && back.cls.includes("split-sheet-calm") && !back.cls.includes("split-sheet-held"), `...and is back where it stood, the page behind as dark as before (${JSON.stringify(back)})`);
+  ok(!!back && Math.abs(back.y) < 0.5 && back.backdrop > 0.99 && back.cls.includes("sheet-calm") && !back.cls.includes("sheet-held"), `...and is back where it stood, the page behind as dark as before (${JSON.stringify(back)})`);
   ok(/"sheet"/.test(String(await pa.evaluate("JSON.stringify(history.state)"))), "...still open, its back entry still there");
   const replays = (await pa.evaluate(`document.querySelector("dialog[open]").getAnimations({ subtree: true }).map((x) => x.animationName ?? "?")`)) as string[];
   ok(!replays.length, `...and its way in didn't play a second time once it was back (${JSON.stringify(replays)})`);

@@ -26,7 +26,8 @@ import { reducedMotion } from "../motion";
 import { mapCam, type MapHand } from "./mapView";
 import { BEAT, noteStamp, stride, type RidePlan } from "./ridePlan";
 import { shotAt, type Shot } from "./rideCam";
-import { stage } from "./stage3d";
+import { realStamp, stage } from "./stage3d";
+import { paintStamp } from "./stampPaint";
 import { DoublesCall, doublesKind } from "./Doubles";
 
 const N = BOARD.length;
@@ -419,7 +420,7 @@ export function Ride({
   const group = land ? GROUPS.find((g) => g.id === land.group) : null;
   const still = reducedMotion();
   const phone = mode !== "tv";
-  const dbl = plan.rolled ? doublesKind({ doubles: plan.doubles, steps: plan.thrown, jail: plan.fromJail }) : null;
+  const dbl = plan.rolled ? doublesKind({ doubles: plan.doubles, jail: plan.fromJail, third: plan.third }) : null;
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -462,6 +463,16 @@ export function Ride({
     noteStamp(plan.seat, plan.start + T.land, landsAt);
     el.dataset.land = String(Math.round(landsAt));
     const reduced = reducedMotion();
+    // (with the 3D board a real stamp comes down beside the token and leaves its ink on the board:
+    // world3d/stamp.ts. What it prints is painted now, the token still on its way, a moment after the
+    // throw's own work)
+    const painting = window.setTimeout(() => {
+      const drawing = el.querySelector<SVGSVGElement>(".ride-ink svg");
+      const painted = stage.room && drawing ? paintStamp(drawing, plan.key) : null;
+      if (!painted) return;
+      const [x, y] = xy(angleOf(landAt), TOKEN_R);
+      stage.stamp = { key: plan.key, x, y, land: startPerf + T.land - shift, quiet: reduced, ...painted };
+    }, 60);
     // Choose once so the camera doesn't switch paths as models finish loading.
     const ride3d = !reduced && plan.legs[0].steps > 0 && wrapEl?.classList.contains("w3d");
     const turnMs = (360 / N) * 1000 / TURN.max;
@@ -598,6 +609,7 @@ export function Ride({
         flatCut = true;
         snapFlat = true;
       }
+      if (stage.stamp?.key === plan.key) stage.stamp.land = now - (t - T.land);
       if (yaw === null) yaw = r.rotation();
       if (Number.isNaN(drawn)) drawn = r.rotation();
       const cam = flatCut && mode === "fp" ? "flat" : mode;
@@ -849,6 +861,7 @@ export function Ride({
       // out again every time.)
       if ((ink || stamp) && t >= T.land)
         once("stamped", () => {
+          if (realStamp(plan.key)) return;
           const [ix, iy] = xy(angleOf(landAt), INK_R);
           const ip = project(ix, iy, c, size);
           ip.x += box.x;
@@ -891,6 +904,7 @@ export function Ride({
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(painting);
       sized.disconnect();
       if (stage.ride?.seat === plan.seat) stage.ride = null;
       if (stage.dice?.key === plan.key) stage.dice = null;
@@ -972,7 +986,10 @@ export function Ride({
       )}
       {plan.rolled && (
         <div class={`ride-dice${still ? " still" : ""}`}>
-          <p class="dice-sum num">{plan.thrown}</p>
+          <p class="dice-sum num">
+            {plan.thrown}
+            {plan.banned && <small>{t("banShort")}</small>}
+          </p>
           <Dice dice={plan.dice} seed={plan.key} size={mode === "tv" ? 64 : 40} />
         </div>
       )}
