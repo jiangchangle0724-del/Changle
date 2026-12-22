@@ -2,7 +2,8 @@
 
 usage: python3 scripts/king_check.py [base_url] [zh|en] [one] [net] [3d]
   one   one phone: a slip pulled with a finger (scrubbed, pulled, held, let go), the passing on, the drum,
-        an order picked, numbers called, the seal, the ones called, a refusal, a revolt, the next round;
+        an order picked, numbers called, the seal, the ones called, the edict's picture (留影), a refusal,
+        a revolt, the next round;
         coming back to a round left halfway; a small phone and a phone on its side
   net   three phones, one that only watches and a TV: whose number is whose stays on its own phone
         until the lamps find them, and every screen plays the same show
@@ -10,7 +11,7 @@ usage: python3 scripts/king_check.py [base_url] [zh|en] [one] [net] [3d]
         draws the pictures' version, which is what the two above see)
 Without any of the three: one and net. Against the local dev servers (HANDOFF.md). Pictures go to $SHOTS.
 """
-import json, os, re, sys, time
+import base64, json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 import king_moves as K
@@ -124,6 +125,34 @@ def give(pg, tag=None):
     return want
 
 
+def keepsake(pg, tag=None):
+    """留影: the edict as a picture, with a photo of the real thing in it, saved, and away again."""
+    src = lambda: pg.locator(".kg-keep img").get_attribute("src") if pg.locator(".kg-keep img").count() else None
+    pg.locator(".kg-keepit button").click()
+    first = until(src, 30000)
+    size = pg.evaluate("() => { const i = document.querySelector('.kg-keep img'); return [i.naturalWidth, i.naturalHeight]; }")
+    ok(bool(first) and size == [1080, 1440], f"the edict as a picture ({size}, {len(first or '') * 3 // 4096} KB)")
+    if tag:
+        pg.wait_for_timeout(700)
+        shot(pg, tag + "-picture")
+        reads(pg, "its picture")
+        # (a stand-in photo: a plain gradient, larger than it needs to be and on its side)
+        photo = pg.evaluate("() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const g = c.getContext('2d'); const s = g.createLinearGradient(0, 0, 2400, 1800); s.addColorStop(0, '#f6b26b'); s.addColorStop(1, '#3d85c6'); g.fillStyle = s; g.fillRect(0, 0, 2400, 1800); return c.toDataURL('image/jpeg').split(',')[1]; }")
+        with pg.expect_file_chooser() as chosen:
+            btn(pg, "拍现场", "Real photo").click()
+        chosen.value.set_files({"name": "photo.jpg", "mimeType": "image/jpeg", "buffer": base64.b64decode(photo)})
+        ok(bool(until(lambda: src() not in (None, first), 30000)), "with a photo of it being done instead of the court")
+        pg.wait_for_timeout(700)
+        shot(pg, tag + "-photo")
+        btn(pg, "换回大殿", "The court").click()
+        ok(bool(until(lambda: src() == first, 30000)), "and the court again")
+        with pg.expect_download() as saved:
+            btn(pg, "保存图片", "Save it").click()
+        ok(re.fullmatch(r"changle-king-\d{4}-\d\d-\d\d\.jpg", saved.value.suggested_filename) is not None, f"saved as {saved.value.suggested_filename}")
+    pg.keyboard.press("Escape")
+    ok(until(lambda: pg.locator(".ui-sheet[open]").count() == 0), "put away")
+
+
 def one(browser):
     pg = page(browser, "phone", players=NAMES)
     pg.goto(BASE + "g/kings-game/play", wait_until="domcontentloaded")
@@ -184,6 +213,7 @@ def one(browser):
     shot(pg, "6-called")
     reads(pg, "the order read out")
     ok(pg.locator(".kg-order .kg-who").count() == pg.locator(".kg-order .kg-coin.is-tiny").count() > 0, "and the edict has their names in it")
+    keepsake(pg, "6")
 
     btn(pg, "有人不做", "Refused").click()
     pg.wait_for_selector(".kg-judge")
@@ -302,6 +332,7 @@ def net(browser):
     shot(tv, "n5-called")
     who = [g for g in players if me(g) in [c["id"] for c in called]]
     ok(until(lambda: all(re.search(L("是你|你自己", "It's you|yourself"), g.locator(".kg-say").last.inner_text()) for g in who), 20000), "and their own phones tell them")
+    keepsake(watcher)
     away.reload(wait_until="domcontentloaded")
     ok(until(lambda: away.locator(".kg-order .kg-who").count() == want, 20000), "a phone that comes back now finds things as they stand")
     rebel = next((g for g in who if g is not king), None)

@@ -185,3 +185,22 @@ export function playUnroll() {
   burst(b, { dur: 0.36, attack: 0.05, f: 2200, f2: 900, q: 0.7, hp: 500, peak: 0.12, wet: 0.2 });
   [67, 72, 76].forEach((m, i) => note(b, "pluck", { f: midiHz(m), at: 0.08 + i * 0.07, peak: 0.1, dur: 0.4 }));
 }
+
+/** 留影: the shutter. */
+export function playShutter(sound: boolean) {
+  haptic(14);
+  const b = sound ? bus() : null;
+  if (!b) return;
+  burst(b, { dur: 0.004, decay: 0.03, type: "highpass", f: 3400, q: 0.8, peak: 0.3, wet: 0.1 });
+  clack(b, 1.5, 0.16);
+  burst(b, { at: 0.07, dur: 0.006, decay: 0.045, type: "bandpass", f: 2100, q: 0.9, peak: 0.26, wet: 0.12 });
+  clack(b, 1.15, 0.12, 0.072);
+}
+
+/** The picture's ready: a seal on paper, softly. */
+export function playDevelop(sound: boolean) {
+  haptic(10);
+  const b = sound ? bus() : null;
+  if (!b) return;
+  [76, 81, 84].forEach((m, i) => note(b, "pluck", { f: midiHz(m), at: i * 0.06, peak: 0.1, dur: 0.4 }));
+}

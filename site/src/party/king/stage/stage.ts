@@ -34,6 +34,8 @@ export type Show =
 export type Cue = DealCue | "hop" | "whirl" | "land" | "sit" | "neon" | "beam" | "found" | "step" | "toss" | "catch" | "seal";
 
 export type Stage = ReturnType<typeof makeStage>;
+/** a photograph of the court, and whose name goes under whom in it */
+export type Still = { canvas: HTMLCanvasElement; tags: { name: string; color: string; x: number; y: number }[] };
 
 /** (`least`: how much of the picture's height it takes, even where the page leaves less) */
 type Shot = { x: number; y: number; z: number; yaw: number; pitch: number; w: number; h: number; least?: number };
@@ -886,6 +888,52 @@ export function makeStage(o: {
       );
     },
     lost: () => renderer.getContext().isContextLost(),
+    /**
+     * A photograph of what's on this moment, in a shape of its own (the edict's picture): the camera
+     * steps back to where that shape shows it all, one picture's taken, and it's back where it was
+     * before the next frame. `tags`: whose name goes where in it.
+     */
+    picture(w: number, h: number, room: { t: number; r: number; b: number; l: number }): Still {
+      const all = [eye.look.x, eye.look.y, eye.look.z, eye.yaw, eye.pitch, eye.dist, eye.sx, eye.sy, keyAt.x, keyAt.y, keyAt.z];
+      const was = { W, H, wide, inset, shot, sharp: renderer.getPixelRatio(), all: all.map((q) => [q.x, q.v, q.to, q.freq] as const), jolt: shake.x };
+      const film = (across: number, down: number, k: number, sharp: number) => {
+        W = across;
+        H = down;
+        wide = k;
+        camera.aspect = W / H;
+        camera.fov = lens();
+        camera.updateProjectionMatrix();
+        renderer.setDrawingBufferSize(W, H, sharp);
+      };
+      film(w, h, 0, 1);
+      inset = room;
+      shake.x = 0;
+      // (all of the slips they hold up, and a king who's one of them holds theirs over the crown)
+      const s = now;
+      if (s?.at === "call") frame({ ...callShot(s.called.length), ...(s.called.some((c) => c.id === s.king) ? { y: 1.36, h: 3.8 } : { y: 1.2, h: 3.4 }) }, 1, true);
+      else frame(shot, 1, true);
+      aim(0);
+      renderer.render(scene, camera);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d")!.drawImage(renderer.domElement, 0, 0, w, h);
+      const tags = [...tagged].flatMap((id) => {
+        const p = people.get(id);
+        const g = order.find((x) => x.id === id);
+        if (!p || !g) return [];
+        V.set(p.root.position.x, p.root.position.y - 0.1, p.root.position.z + 0.45).project(camera);
+        return [{ name: g.name, color: g.color, x: ((V.x + 1) / 2) * w, y: ((1 - V.y) / 2) * h }];
+      });
+      film(was.W, was.H, was.wide, was.sharp);
+      inset = was.inset;
+      shot = was.shot;
+      shake.x = was.jolt;
+      all.forEach((q, i) => ([q.x, q.v, q.to, q.freq] = was.all[i]));
+      aim(t);
+      renderer.render(scene, camera);
+      return { canvas, tags };
+    },
     /** everything it will ever draw, made ready before it's seen */
     async ready() {
       const hid: THREE.Object3D[] = [];

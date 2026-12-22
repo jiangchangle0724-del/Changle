@@ -16,6 +16,7 @@ import { Choose } from "./Choose";
 import { Court, type CourtRef, type Mark } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
+import { useKeep } from "./Keep";
 import { Peek } from "./Peek";
 import { Rules } from "./Rules";
 import { useKingShow } from "./useKingShow";
@@ -83,6 +84,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
 
   const people: Named[] = s.called.map((c) => ({ n: c.n, name: c.id === me ? ui("you") : nameOf(c.id), color: s.colorOf(c.id) }));
   const words = v.cmd?.raw ?? v.cmd?.text ?? null;
+  const [camera, keepsake] = useKeep(court);
   const seconds = v.cmd ? durationOf(v.cmd.text) : null;
   const left = [...new Set(s.called.map((c) => c.id))].filter((id) => !v.refused.includes(id));
   const Name = ({ id }: { id: string | null | undefined }) => <b style={{ color: s.colorOf(id) }}>{id === me ? ui("you") : nameOf(id)}</b>;
@@ -184,6 +186,8 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
               ))}
             </p>
           )}
+          {/* (in the picture everyone goes by their name, whoever's phone it is) */}
+          {camera(s.beat === "call" && s.found && words && v.king ? { words, people: v.cmd?.raw ? people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) })) : [], king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called } : null)}
         </div>
 
         <Court
@@ -308,6 +312,7 @@ export function NetKing({ v, onLeave }: { v: KingView; onLeave: () => void }) {
                 : look && inRound && inDock(peeking(zh ? "按住看我的签" : "Hold to see my stick")))}
       </div>
       <Peek mark={mark} open={peek} lang={lang} />
+      {keepsake}
 
       {/* (a king with the order in hand has enough to press) */}
       {!(s.beat === "order" && amKing) && (

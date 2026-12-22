@@ -13,6 +13,7 @@ import { Choose, type Given } from "./Choose";
 import { Court, type CourtRef, type Show } from "./Court";
 import { Edict, OrderClock, OrderWords, plainWords, type Named } from "./Edict";
 import { HoldButton } from "./HoldButton";
+import { useKeep } from "./Keep";
 import { Rules } from "./Rules";
 import { colorsHere } from "./colors";
 import { dealHand, holderOf, kingOf, most, type Hand } from "./table";
@@ -170,6 +171,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const called = (g.order?.nums ?? []).map((x) => ({ n: x, id: holderOf(g.hand, x)! })).filter((c) => c.id);
   const people: Named[] = called.map((c) => ({ n: c.n, name: nameOf(c.id), color: colors[c.id] }));
   const [found, setFound] = useState(false);
+  const [camera, keepsake] = useKeep(court);
   useEffect(() => {
     if (g.phase === "order" || g.phase === "draw") setFound(false);
   }, [g.phase]);
@@ -320,6 +322,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
               ))}
             </p>
           )}
+          {camera(g.phase === "call" && found && words && king ? { words, people, king: { id: king, name: nameOf(king) }, guests, called } : null)}
         </div>
 
         <Court
@@ -432,6 +435,7 @@ function KingGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             {zh ? "都做，返回" : "They'll do it. Back"}
           </button>,
         )}
+      {keepsake}
     </GameShell>
   );
 }

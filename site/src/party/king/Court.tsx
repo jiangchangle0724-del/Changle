@@ -6,9 +6,9 @@ import { giveUp3D, testSharp, want3D } from "./gl";
 import { playCue, playDrum } from "./sound";
 import type { Booted } from "./stage/boot";
 import type { Mark } from "./stage/deal";
-import type { Cue, Guest, Show } from "./stage/stage";
+import type { Cue, Guest, Show, Still } from "./stage/stage";
 
-export type { Cue, Guest, Show, Summoned } from "./stage/stage";
+export type { Cue, Guest, Show, Still, Summoned } from "./stage/stage";
 export type { Mark } from "./stage/deal";
 
 export type CourtRef = {
@@ -20,7 +20,12 @@ export type CourtRef = {
   handOver: (id: string, done: () => void) => void;
   /** a beat of the drum, from the button */
   drum: () => void;
+  /** the court as it stands this moment, for the edict's picture (null: it's drawn, not in 3D) */
+  picture: () => Still | null;
 };
+
+/** The edict's picture: three by four, how 小红书 and 朋友圈 show one whole, and what of it the edict and its foot take. */
+export const PICTURE = { w: 1080, h: 1440, room: { t: 44, r: 50, b: 694, l: 50 } };
 
 /** a phone that loses its 3D (put away for a while, it takes the picture back) gets it again, this often */
 const AGAIN = 3;
@@ -288,6 +293,13 @@ export function Court({
     drum: () => {
       const r = win.current?.getBoundingClientRect();
       if (r) beat(r.left + r.width * (0.35 + Math.random() * 0.3), r.top + r.height * (0.5 + Math.random() * 0.25));
+    },
+    picture: () => {
+      try {
+        return booted.current?.stage.picture(PICTURE.w, PICTURE.h, PICTURE.room) ?? null;
+      } catch {
+        return null;
+      }
     },
   }));
 

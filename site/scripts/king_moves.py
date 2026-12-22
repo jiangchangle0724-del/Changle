@@ -42,7 +42,10 @@ def paid(pages):
     while quiet < 5:
         up = [b for b in (g.locator(".stamp-layer button") for g in pages) if b.count()]
         for b in up:
-            b.first.dispatch_event("click")
+            try:
+                b.first.dispatch_event("click", timeout=1500)
+            except Exception:
+                pass  # (it had just gone by itself)
         quiet = 0 if up else quiet + 1
         time.sleep(0.3)
 

@@ -10,7 +10,7 @@
  */
 import { existsSync } from "node:fs";
 import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor } from "../src/data/king";
-import { plainWords } from "../src/party/king/words";
+import { bitsOf, linesOf, plainWords } from "../src/party/king/words";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
 import { dress, PEOPLE, spread, WEARS } from "../src/party/king/who";
 import { HATS } from "../src/shared/looks";
@@ -100,6 +100,24 @@ const own = ownText("站起来转一圈", 2);
 ok(plainWords(own, "zh", [1, 2]) === "1号、2号：站起来转一圈" && plainWords(own, "en", [1, 2]) === "Nos. 1 and 2: 站起来转一圈", "the king's own words after the numbers");
 ok(plainWords(ownText("", 1), "en", [4]) === "No. 4, do as the king says", "nothing typed: he says it");
 ok(commandText(COMMANDS.find((c) => c.id === "s-one-two")!, true).zh === "{a}号受罚一次，{b}号受罚两次。", "a table with its own penalty reads its own words");
+
+// the same words in lines, for the picture of an edict: every one of them, in both languages
+for (const lang of ["zh", "en"] as const) {
+  const bad: string[] = [];
+  for (const c of COMMANDS) {
+    const bits = bitsOf(c, lang, true);
+    const wide = bits.map((b) => (b.k === undefined ? [...b.s].length * (lang === "zh" ? 1 : 0.55) : 4));
+    const lines = linesOf(bits, wide, 0.3, 14);
+    const said = lines.flat().map((i, at) => (at && bits[i].gap ? " " : "") + (bits[i].k === undefined ? bits[i].s : ["Ann", "小明", "Cat"][bits[i].k!])).join("");
+    const names = ["Ann", "小明", "Cat"].map((name, n) => ({ n, name, color: "#fff" }));
+    const whole = said === plainWords(c, lang, [1, 2, 3], names).replace(/\s+/g, " ").trim();
+    const width = (l: number[]) => l.reduce((x, i, at) => x + wide[i] + (at && bits[i].gap ? 0.3 : 0), 0);
+    if (!whole || lines.some((l) => width(l) > 14.01 || /^[，。！？、：；”》）]/.test(bits[l[0]].s))) bad.push(`${c.id}: ${lines.map((l) => l.map((i) => bits[i].s || "#").join("|")).join(" / ")}`);
+  }
+  ok(!bad.length, `${lang}: every order's words go in lines, whole, none too wide, none starting with a comma ${bad.slice(0, 4).join("; ")}`);
+}
+const even = linesOf(["a", "b", "c", "d", "e"].map((s) => ({ s, glue: false, gap: false })), [3, 3, 3, 3, 3], 0, 12);
+ok(even.length === 2 && even[0].length === 3, `two lines, as even as they go: ${JSON.stringify(even)}`);
 
 // 6. colours and hats
 const crowd = people(15).map((id) => ({ id }));

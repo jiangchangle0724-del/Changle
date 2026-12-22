@@ -7,26 +7,16 @@ import { haptic, sfx } from "../../lib/sfx";
 import { useWakeLock } from "../sensors";
 import { CROWN_LINE } from "./slipArt";
 import { playUnroll } from "./sound";
-import { wordsOf, type Named } from "./words";
+import { breaks, pieces, wordsOf, type Named } from "./words";
 
 export { plainWords, type Named } from "./words";
 
-/** Chinese has no spaces to break at: where a word ends, a line may (where the browser knows words; elsewhere only after a comma). */
-type Cutter = { segment(s: string): Iterable<{ segment: string }> };
-let cutter: Cutter | null | undefined;
-function pieces(s: string): string[] {
-  if (cutter === undefined) {
-    const S = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: "word" }) => Cutter }).Segmenter;
-    cutter = S ? new S("zh", { granularity: "word" }) : null;
-  }
-  return cutter ? [...cutter.segment(s)].map((x) => x.segment) : [s];
-}
 const flow = (s: string, lang: Lang, key: number) =>
   lang === "zh" ? (
     <Fragment key={key}>
       {pieces(s).map((w, i, all) => (
         <Fragment key={i}>
-          {i > 0 && !/^[，。！？、：；”》）]/.test(w) && !/[“《（]$/.test(all[i - 1]) && <wbr />}
+          {i > 0 && breaks(all[i - 1], w) && <wbr />}
           {w}
         </Fragment>
       ))}
