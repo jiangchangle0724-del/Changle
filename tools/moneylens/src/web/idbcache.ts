@@ -39,17 +39,37 @@ const isBlob = (x: unknown): x is Uint8Array => x instanceof Uint8Array;
 
 /** Opens the cache. Use `holdCache` in a page: this alone does not stop a second tab. */
 export async function openCache(name: string): Promise<Cache & { close(): void }> {
-  const opening = indexedDB.open(name, 1);
-  opening.onupgradeneeded = () => {
-    opening.result.createObjectStore(META);
-    opening.result.createObjectStore(CHUNKS, { keyPath: "id" });
+  let shut = false;
+  const connect = async (): Promise<IDBDatabase> => {
+    const opening = indexedDB.open(name, 1);
+    opening.onupgradeneeded = () => {
+      opening.result.createObjectStore(META);
+      opening.result.createObjectStore(CHUNKS, { keyPath: "id" });
+    };
+    const made = await asked(opening);
+    // another page asking for a newer layout must not wait on this one for ever
+    made.onversionchange = () => made.close();
+    return made;
   };
-  const db = await asked(opening);
-  // another page asking for a newer layout must not wait on this one for ever
-  db.onversionchange = () => db.close();
+  let db = await connect();
+  /**
+   * One piece of work on the storage. A phone may close the storage of a page left in the background for long; the page
+   * still holds the copy (`holdCache`), so it is opened again, once, and the work done there. The work starts its
+   * transaction before it waits for anything: a connection that was closed refuses that, and nothing was begun.
+   */
+  const on = async <T>(work: (db: IDBDatabase) => Promise<T>): Promise<T> => {
+    try {
+      return await work(db);
+    } catch (error) {
+      if (shut || !(error instanceof DOMException) || error.name !== "InvalidStateError") throw error;
+      db = await connect();
+      if (shut) db.close(); // (let go of meanwhile: the work below is refused, as it would have been)
+      return work(db);
+    }
+  };
 
   return {
-    async load() {
+    load: () => on(async (db) => {
       const tx = db.transaction([META, CHUNKS], "readonly");
       const [meta, chunks] = await Promise.all([asked(tx.objectStore(META).get(IT) as IDBRequest<Meta | undefined>), asked(tx.objectStore(CHUNKS).getAll() as IDBRequest<unknown[]>)]);
       if (!meta || typeof meta.vault !== "string") return null;
@@ -60,10 +80,10 @@ export async function openCache(name: string): Promise<Cache & { close(): void }
         kept.push({ id: c.id as string, version: c.version as number, ...(isBlob(c.base) ? { base: c.base } : {}), ...(isBlob(c.local) ? { local: c.local } : {}), ...(isBlob(c.sent) ? { sent: c.sent } : {}) });
       }
       return { vault: meta.vault, cursor: meta.cursor, chunks: kept };
-    },
+    }),
 
     /** One transaction: all of it is written or none of it. It is on disk when this returns. */
-    async save(vault, change) {
+    save: (vault, change) => on(async (db) => {
       const tx = db.transaction([META, CHUNKS], "readwrite", { durability: "strict" });
       const end = finished(tx);
       const meta = tx.objectStore(META);
@@ -88,17 +108,18 @@ export async function openCache(name: string): Promise<Cache & { close(): void }
       } catch (error) {
         throw failure ?? error;
       }
-    },
+    }),
 
-    async clear() {
+    clear: () => on(async (db) => {
       const tx = db.transaction([META, CHUNKS], "readwrite", { durability: "strict" });
       const end = finished(tx);
       tx.objectStore(META).clear();
       tx.objectStore(CHUNKS).clear();
       await end;
-    },
+    }),
 
     close() {
+      shut = true;
       db.close();
     },
   };
