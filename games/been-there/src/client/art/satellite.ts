@@ -3,7 +3,7 @@
 // /trip/map. Which side of the world is in daylight is the real one, from where the sun is right now
 // (globe/sun.ts), with a soft dusk between: the lights come on as the sun goes down. A phone or a laptop
 // draws it flat (art/RoundBoard.tsx); the big screen wraps the same pictures round its globe.
-import { BASE } from "../base";
+import { file } from "../base";
 import { subsolar } from "../globe/sun";
 import { WORLD_LAT_MIN } from "./world";
 
@@ -86,7 +86,7 @@ export const MAP_FILES = {
   globe: { 4096: ["globe-day-4096.webp", "globe-night-4096.webp"], 2048: ["globe-day-2048.webp", "globe-night-2048.webp"] },
 } as const;
 
-export const mapUrl = (file: string) => `${BASE}/map/${file}`;
+export const mapUrl = (name: string) => file(`map/${name}`);
 
 type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
 

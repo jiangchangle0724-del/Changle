@@ -6,7 +6,7 @@ import type { Mood } from "../art/characters";
 import { Dice } from "../art/dice";
 import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
 import type { Flight } from "../art/RouteMap";
-import { BASE } from "../base";
+import { file } from "../base";
 import { getLang, money, t, tx, type Key } from "../i18n";
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
 import { TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
@@ -279,11 +279,12 @@ export function flightToFly(v: RoomView): Flight | null {
 }
 
 /**
- * How far the board leans back at rest (degrees), as a board on a table seen from a chair: the big
- * screen's a little more, a phone's or a laptop's at every size of its map (a bigger map is the same
- * table seen closer, dragged round as it shows: ui/mapView.ts).
+ * How far the board leans back at rest (degrees), as a board on a table seen from a chair: a phone's
+ * or a laptop's at every size of its map (a bigger map is the same table seen closer, dragged round as
+ * it shows: ui/mapView.ts), and the big screen's, whose drawn board leans as far as a phone's 3D one
+ * (a wide screen has the room beside it, not above). `finale`: at the end, down by the winner.
  */
-export const LEAN = { tv: 30, table: 26, table3d: 38, finale: 50 };
+export const LEAN = { tv: 38, table: 26, table3d: 38, finale: 50 };
 /**
  * How much bigger a phone's or a laptop's board is drawn than it shows, shrunk back by its own
  * transform (ui/Ride.tsx viewBoard): leaning back in perspective, a browser paints the board at one
@@ -307,11 +308,13 @@ export const LEAN_RANGE = { min: 12, max: 50 };
  * turns. The big screen (and a phone with no team) turns the team on turn to the bottom when the
  * turn passes, not while a token is walking.
  */
-function useFocus(v: RoomView, tv: boolean): { focus: number; at: number } {
+function useFocus(v: RoomView, tv: boolean, winner: number | null): { focus: number; at: number } {
   const s = v.game!.s;
   const mine = v.you.seats;
   const seatRef = useRef<number | null>(null);
   const turnRef = useRef<{ turn: number; pos: number } | null>(null);
+  // (the end of the game: the winner comes round to the front, the globe behind, a little to a side)
+  if (winner !== null && ridesOn()) return { focus: s.ps[winner]?.pos ?? 0, at: tv ? 214 : 270 };
   if (!tv && mine.length) {
     if (!ridesOn()) return { focus: 0, at: 180 };
     const seat = mine.includes(s.turn) ? s.turn : seatRef.current !== null && mine.includes(seatRef.current) ? seatRef.current : mine[0];
@@ -463,7 +466,7 @@ export function Board({
   // The big screen's globe is up: it stands under the board where the flat map was, so the tokens
   // stand on it (and the flat map steps aside).
   const [globeOn, setGlobeOn] = useState(false);
-  const { focus, at: focusAt } = useFocus(v, !!big);
+  const { focus, at: focusAt } = useFocus(v, !!big, finale);
   const rig = useRef<Rig | null>(null);
   const throwing = useThrowing();
   useRentFx(v, rig, !!big);
@@ -517,23 +520,12 @@ export function Board({
   const view = useRef<HTMLDivElement>(null);
   const zoomable = !big;
   const size: MapSize = zoomable ? prefs.mapSize : "s";
-  // (on a player's own screen the table fills it: the board's square on it, and what's free of it now)
+  // (the table fills the screen: the board's square on it, and what's free of it now)
   const side = useSide();
   // (a space's own sheet is up over the table's lower half too)
-  const { frame, free } = useHud(wrap, zoomable, open !== null ? "sheet" : (covered ?? null), side);
+  const { frame, free } = useHud(wrap, big ? null : open !== null ? "sheet" : (covered ?? null), side, big, finale !== null);
   useEffect(() => onSheet?.(open !== null), [open !== null]);
-  // (the big screen's: the width of its box, read when it changes)
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = wrap.current;
-    if (!el || zoomable) return;
-    const read = () => setWidth(Math.round(el.clientWidth));
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const boardAt = zoomable ? frame.size : width;
+  const boardAt = frame.size;
   // (how far the board leans back: the layout's, or as this phone's two fingers last set it)
   const [tilt, setTilt] = useState<number | null>(() => (zoomable ? prefs.tilt : null));
   // Real travelers stand on the leaning board where the screen can draw them (ui/World3D.tsx); the 2D
@@ -544,8 +536,11 @@ export function Board({
   const [no3d, setNo3d] = useState(false);
   // (with the 3D board up, a phone looks at the table from lower down, `LEAN.table3d`: people stand
   // on it, and the room shows beyond its far edge. It eases there as the 3D picture comes up.)
-  const ending = finale !== null && !big;
-  const lean = ending && w3d ? LEAN.finale : (tilt ?? (w3d && !big ? LEAN.table3d : boardLean(!!big)));
+  const ending = finale !== null;
+  const lean = ending && w3d ? LEAN.finale : (tilt ?? (w3d ? LEAN.table3d : boardLean(!!big)));
+  // (the big screen's own globe, a layer under the board: where the 3D board, which has one, isn't)
+  // (at the end the view goes down by the winner: the flat map goes with it, a layer of its own wouldn't)
+  const ownGlobe = !!globe && !ending && (!w3dWanted || no3d);
   // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
   const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
   /** Ends a game's opening shot, while one plays (below). */
@@ -597,7 +592,7 @@ export function Board({
   const ownFlight = Math.max(0, ...v.you.seats.map((seat) => straight[seat] ?? 0));
   // The big screen's globe shows the real world itself; anywhere else (and on a big screen that can't
   // show the globe) the board draws it flat, under the ring.
-  const sat = !(globe && globeWanted());
+  const sat = !(ownGlobe && globeWanted());
   let table = (
     <RoundBoard
       marks={marks}
@@ -606,7 +601,7 @@ export function Board({
       active={s.ps[s.turn]?.pos}
       turn={s.turn}
       tokenScale={tokenScale}
-      flight={globe && globeOn ? null : flightToFly(v)}
+      flight={ownGlobe && globeOn ? null : flightToFly(v)}
       onPick={ride ? undefined : setOpen}
       reduced={reducedMotion()}
       rig={rig}
@@ -637,7 +632,7 @@ export function Board({
   const moving = !!ride || throwing;
   const onTurn = s.ps[s.turn] && !s.ps[s.turn].out ? s.turn : null;
   // (a card drawn is held up in the middle of what's free: world3d/cards.ts)
-  stage.cover = zoomable && wrap.current ? Math.max(0, Math.round(wrap.current.clientHeight - free.y - free.h / 2)) : 0;
+  stage.free = free;
   const map = useMapView(wrap, pan, rig, {
     frame,
     free,
@@ -653,7 +648,7 @@ export function Board({
     look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
-    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : null,
+    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : null,
     // (where a point of the board shows in its square, the board leaning back as it rests)
     place: (x, y, rot) => {
       const p = project(x, y, rest(rot + (ending ? live.current.yaw : 0), lean), 1000);
@@ -784,24 +779,25 @@ export function Board({
       el.classList.remove("easing");
     };
   }, [ride, lean, boardAt, globeOn]);
+  const square = { left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.size}px`, height: `${frame.size}px` };
   const pick = (next: MapSize) => {
     setMapSize(next);
     map.recentre();
     hint.show(next);
   };
   return (
-    <div class={`boardwrap${ride ? " on-ride" : ""}${zoomable ? " zoomable" : ""}${zoomable && size !== "s" && !moving ? " zoomed" : ""}${globe && globeOn ? " globe-on" : ""}${w3d ? " w3d" : ""}${w3d && globe3d ? " globe3d" : ""}`} ref={wrap} data-map={size}>
+    <div class={`boardwrap${ride ? " on-ride" : ""}${zoomable ? " zoomable" : ""}${zoomable && size !== "s" && !moving ? " zoomed" : ""}${ownGlobe && globeOn ? " globe-on" : ""}${w3d ? " w3d" : ""}${w3d && globe3d ? " globe3d" : ""}`} ref={wrap} data-map={size}>
       {/* (behind the board: the sky the board leans back into on a ride) */}
       {ride && <div class="ride-sky" key={`sky-${ride.key}`} />}
       {/* (the big screen's globe, under the board where its flat map is, moving with the camera on a move;
           a flight on it waits for the token to land) */}
-      {globe && (
-        <div class="board-cam board-under">
+      {ownGlobe && (
+        <div class="board-cam board-under" style={square}>
           <GlobeLayer flight={ride ? null : flightToFly(v)} focus={CITY_AT[focus]?.id ?? null} onOn={setGlobeOn} busy={!!ride} />
         </div>
       )}
       {/* (the map's size and where it's dragged to: ui/mapView.ts) */}
-      <div class="board-pan" ref={pan} style={zoomable ? { left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.size}px`, height: `${frame.size}px` } : undefined}>
+      <div class="board-pan" ref={pan} style={square}>
         {/* (the frame a move's camera moves, and the board leans back in at rest: ui/Ride.tsx; another
             team's landing stamps the board itself, so it lies on the board as it leans) */}
         <div class={`board-view${lean ? " leaning" : ""}`} ref={view} data-draw={zoomable ? DRAW : undefined} style={zoomable ? { "--draw": DRAW } : undefined}>
@@ -811,11 +807,11 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={party ?? cheer} onShown={setW3d} onGone={() => setNo3d(true)} onGlobe={setGlobe3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} teams={v.teams} globe={{ focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={party ?? cheer} onShown={setW3d} onGone={() => setNo3d(true)} onGlobe={setGlobe3d} />}
       {zoomable && w3dWanted && <Curtain up={!w3d && !no3d && !ride && !throwing} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
-        <div class="board-cam">
+        <div class="board-cam" style={square}>
           <div class="center-disc">{center}</div>
         </div>
       )}
@@ -840,7 +836,8 @@ export function Board({
           <Dice dice={[3, 5]} seed={7} size={40} />
         </div>
       )}
-      {over}
+      {/* (what the big screen lays over its board is placed on the board's square) */}
+      {over && (big ? <div class="board-over" style={square}>{over}</div> : over)}
       {zoomable && !moving && !ending && <MapSizeButton size={size} onPick={pick} />}
       {zoomable && !moving && hint.text && (
         <p class="map-hint" key={hint.key} aria-hidden="true">
@@ -852,9 +849,9 @@ export function Board({
   );
 }
 
-/** The end of the game: how close the view comes to the winner, how far round it goes each way (degrees)
+/** The end of the game: how close the view comes to the winner (on the big screen, seen from further off, less), how far round it goes each way (degrees)
  * and how long there and back takes (ms); the fireworks, one lot every so often, so many in all. */
-const FINALE = { zoom: 3.5, swing: 16, ms: 18_000, fireEvery: 2600, fires: 7 };
+const FINALE = { zoom: 3.5, far: 2.1, swing: 16, ms: 18_000, fireEvery: 2600, fires: 7 };
 /** A dance with no end to it. */
 const ALWAYS: DanceView = { seat: 0, at: 0, count: 0, ms: 1e12, short: false, auto: null };
 
@@ -893,7 +890,7 @@ function Curtain({ up }: { up: boolean }) {
   }, [lifting]);
   if (gone) return null;
   return (
-    <div class={`curtain${lifting ? " lift" : ""}`} aria-hidden="true" style={{ "--tall": `url(${BASE}/3d/table-tall.webp)`, "--wide": `url(${BASE}/3d/table-wide.webp)` }}>
+    <div class={`curtain${lifting ? " lift" : ""}`} aria-hidden="true" style={{ "--tall": `url(${file("3d/table-tall.webp")})`, "--wide": `url(${file("3d/table-wide.webp")})` }}>
       <p>{t("layingTable")}</p>
     </div>
   );

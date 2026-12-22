@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { COLLECTIONS } from "../src/games/collections";
 import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
+import { RULES_TEXT } from "../src/lib/ahead";
 import { gameTitle, pathOf } from "../src/router";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
@@ -125,9 +126,9 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprint of the script written in index.html itself: any other
-// script written into a page doesn't run.
-const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+// The pages' policy (csp.ts), with the fingerprints of the script written in index.html itself and of the
+// Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)
