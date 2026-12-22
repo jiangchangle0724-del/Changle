@@ -6,9 +6,9 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { dayLabel, deadlineLabel, inviteText, linkCard, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
+import { activityOf, dayLabel, deadlineLabel, inviteText, linkCard, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
-import { crews, moveLink, recents } from "../api";
+import { crews, moveLink, recents, seated } from "../api";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
@@ -95,8 +95,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const g = useGathering(code, moving, {
     say: (key, vars) => say(key, vars),
     first: (state, mine) => {
-      // someone coming back to look, or a time already set: the table first
-      if (state.settled || mine) setStage("all");
+      // someone coming back to look, a time already set, or days that have all gone by: the table first
+      const now = Date.now();
+      if (state.settled || mine || slotsOf(state.days, state.grain).every((slot) => (({ day, part }) => slotOver(day, part, state.grain, now))(parseSlot(slot)!))) setStage("all");
     },
     moveAsk: (ask) => setOpen({ kind: "moveAsk", ...ask }),
   });
@@ -118,6 +119,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const had = useRef<boolean | null>(null);
   useEffect(() => {
     if (!state) return;
+    if (g.me) seated(code);
     if (had.current === false && g.me) {
       track("join");
       setSitDown("me");
@@ -145,6 +147,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (says) document.title = says;
   }, [says]);
 
+  // opened on this phone before: its name is known already, and whether the table comes first
+  const [known] = useState(() => recents().find((r) => r.code === code));
   // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -204,24 +208,42 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       </div>
     );
   if (!state || ticket === null)
-    // the page's shape while it opens, as Crab Fit and Rallly show theirs
+    // the page's shape while it opens, as Crab Fit and Rallly show theirs: the table, where this phone
+    // has a seat at it (people sit down a moment later), or the grid someone new fills in
     return (
       <div class="page">
-        <TopBar title="" back={home} backLabel={t("backHome")} />
+        <TopBar title={known?.title ?? ""} back={home} backLabel={t("backHome")} />
         <div class="skeleton" aria-busy="true">
           <p class="sr-only" role="status">
             {t("loading")}
           </p>
-          <div class="sk-head">
-            <span class="sk sk-plate" />
-            <span class="sk sk-title" />
-          </div>
-          <span class="sk sk-line" />
-          <div class="sk-grid">
-            {Array.from({ length: 28 }, (_, i) => (
-              <span class="sk sk-cell" key={i} />
-            ))}
-          </div>
+          {known?.seat ? (
+            <div class="hero sk-hero">
+              <span class="sk sk-when" />
+              <span class="sk sk-who" />
+              <RoundTable guests={[]} activity={activityOf(known.title)} label="" />
+            </div>
+          ) : (
+            <>
+              <div class="sk-head">
+                <span class="sk sk-plate" />
+                <span class="sk sk-title" />
+              </div>
+              <span class="sk sk-line" />
+              {(["brush", "chip"] as const).map((of) => (
+                <div class="sk-row" key={of}>
+                  {Array.from({ length: of === "brush" ? 2 : 3 }, (_, i) => (
+                    <span class={`sk sk-${of}`} key={i} />
+                  ))}
+                </div>
+              ))}
+              <div class="sk-grid">
+                {Array.from({ length: 28 }, (_, i) => (
+                  <span class="sk sk-cell" key={i} />
+                ))}
+              </div>
+            </>
+          )}
           {slow && (
             <p class="loading" role="status">
               {t("loadingSlow")}
@@ -398,11 +420,11 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const inBar = !wide && !showTicket && (stage === "fill" || g.proxy ? tight : true);
   const tally = (slot: SlotKey) => view.tallyOf(slot);
   return (
-    <div class={`page page-event ${wide && !(showTicket && view.done) ? "page-wide" : ""}`}>
+    <div class={`page page-event ${wide && !view.done ? "page-wide" : ""}`}>
       <TopBar title={state.title} back={home} backLabel={t("backHome")} heading={inBar} under={inBar ? undefined : title} />
       {wide ? (
         <div class="sides">
-          {!(showTicket && view.done) && fill}
+          {!view.done && fill}
           {table}
         </div>
       ) : stage === "fill" || g.proxy ? (

@@ -233,9 +233,9 @@ export function Home() {
             if (day < today || day > last) return <span class="cal-gap" key={day} />;
             const date = Number(day.slice(8, 10));
             return (
-              <button type="button" class="cal-day" key={day} data-day={day} data-today={day === today ? "" : undefined} aria-pressed={picked.has(day)} aria-label={dayLabel(day, lang)} style={{ "--i": String(i % 7) }} onClick={() => toggle(day)}>
-                <b>{date}</b>
-                {(day === today || date === 1) && <small>{day === today ? t("todayShort") : lang === "zh" ? `${Number(day.slice(5, 7))}月` : dateLabel(day, "en").slice(0, 3)}</small>}
+              <button type="button" class="cal-day" key={day} data-day={day} data-today={day === today ? "" : undefined} aria-pressed={picked.has(day)} aria-label={day === today ? `${t("todayShort")}, ${dayLabel(day, lang)}` : dayLabel(day, lang)} style={{ "--i": String(i % 7) }} onClick={() => toggle(day)}>
+                <b aria-hidden="true">{date}</b>
+                {(day === today || date === 1) && <small aria-hidden="true">{day === today ? t("todayShort") : lang === "zh" ? `${Number(day.slice(5, 7))}月` : dateLabel(day, "en").slice(0, 3)}</small>}
               </button>
             );
           })}

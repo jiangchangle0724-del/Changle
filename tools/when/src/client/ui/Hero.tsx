@@ -6,12 +6,15 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { Activity } from "../../engine";
 import { t } from "../i18n";
+import { useRoom, viewHeight } from "../room";
 import { seatAt, seatPlan, VIEW } from "../seats";
 import { IconBack, still, useLang } from "./common";
 import { RoundTable, type Guest } from "./Table";
 
 /** How far the turntable goes round from one time to the next, in degrees. */
 const TURN = 120;
+/** The smallest the table gets where there's little height: the names round it can still be read. */
+const TABLE_LEAST = 300;
 
 export type HeroTime = { key: string; head: ComponentChildren; label: string };
 
@@ -56,6 +59,21 @@ export function Hero({ times, at, onAt, guests, mine, activity, sitDown, onGuest
   }, [times.map((time) => time.key).join()]);
   useEffect(() => void (shown.current = times[at]?.key));
 
+  // where there's little height, the table takes what's left between the words (the longest of the
+  // three) and the button, so everyone's seat is in sight, the nearest one too
+  const room = useRoom();
+  const words = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = words.current!;
+    el.style.removeProperty("--table-w");
+    const foot = document.querySelector<HTMLElement>(".foot-in");
+    if (room === "plenty" || !foot) return;
+    const head = Math.max(...[...el.querySelectorAll<HTMLElement>(".hero-head")].map((x) => x.offsetHeight));
+    const button = foot.offsetHeight + parseFloat(getComputedStyle(foot.parentElement!).paddingBottom);
+    const fits = Math.floor(((viewHeight() - button - (el.getBoundingClientRect().top + scrollY) - head) * VIEW.w) / VIEW.h);
+    if (fits < holder.current!.querySelector("svg")!.clientWidth) el.style.setProperty("--table-w", `${Math.max(TABLE_LEAST, fits)}px`);
+  });
+
   /** The pages lie over the table, so a swipe anywhere moves them: a tap on a person is worked out from where it is. */
   const tapped = (e: MouseEvent) => {
     const box = holder.current?.querySelector("svg")?.getBoundingClientRect();
@@ -66,11 +84,11 @@ export function Hero({ times, at, onAt, guests, mine, activity, sitDown, onGuest
   };
 
   return (
-    <section class="hero" data-many={times.length > 1 ? "" : undefined}>
+    <section class="hero" ref={words} data-many={times.length > 1 ? "" : undefined}>
       <div class="hero-table" ref={holder}>
         <RoundTable guests={guests} mine={mine} activity={activity} label={times[at]?.label ?? ""} susan={susan} sitDown={sitDown} />
       </div>
-      <div class="hero-track" ref={track} onScroll={scrolled} onClick={tapped}>
+      <div class="hero-track" ref={track} onScroll={scrolled} onClick={tapped} {...(times.length > 1 ? { role: "group", tabIndex: 0, "aria-label": t("heroTimes") } : {})}>
         {/* a page is a place, not a time: the browser keeps to the element it stands on when they change places */}
         {times.map((time, i) => (
           <div class="hero-page" key={i} aria-hidden={i === at ? undefined : "true"}>

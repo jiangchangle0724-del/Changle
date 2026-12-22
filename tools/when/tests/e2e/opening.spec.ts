@@ -28,6 +28,26 @@ test("opening shows the page's shape, and says so when the network is slow", asy
   await expect(page.locator(".skeleton")).toHaveCount(0);
 });
 
+test("someone with a seat at the table sees it at once, by name, and people sit down when they come in", async ({ browser, request }) => {
+  const days = ahead(7);
+  const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:0"), 阿May: on(days, "eve:0") } });
+  const page = await open(browser, p, "阿May");
+  await expect(page.locator(".everyone")).toBeVisible();
+  let release!: () => void;
+  const released = new Promise<void>((ready) => (release = ready));
+  await page.route("**/when/api/e/*", async (route) => {
+    if (route.request().method() === "GET") await released;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.locator(".skeleton svg.table")).toBeVisible();
+  await expect(page.locator(".skeleton .sk-cell")).toHaveCount(0);
+  await expect(page.locator(".bar-title")).toHaveText("周末火锅");
+  release();
+  await expect(page.locator("svg.table .seat[data-sits] .seat-face")).toHaveCount(2);
+  await expect(page.locator(".skeleton")).toHaveCount(0);
+});
+
 /** What browsers leave of a phone: an iPhone's Safari with both its bars, WeChat, an iPhone SE's Safari, a small Android, the smallest there is. */
 const PHONES = [
   { width: 390, height: 664 },

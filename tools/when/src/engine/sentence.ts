@@ -5,7 +5,8 @@
 // later clauses win where they overlap. "除了…" and "…除外" take slots out, "只有…" starts from
 // nothing. Rules, not a model: the same words always mean the same thing, and the page says back
 // what was understood before anything is filled in.
-import { dateLabel, PART_HOURS, partHeading, partRange, partsOf, slotKey, weekdayLabel } from "./slots";
+import { spanLabel } from "./minutes";
+import { clock, dateLabel, PART_HOURS, partHeading, partRange, partsOf, slotKey, weekdayLabel } from "./slots";
 import { addDays, weekday } from "./time";
 import type { Answer, Answers, Day, Grain, Lang, Part, SlotKey, Times } from "./types";
 
@@ -533,8 +534,7 @@ function daysLabel(days: readonly Day[] | null, ctx: SentenceContext, lang: Lang
     zh ? "、" : ", ",
   );
 }
-const clockOf = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
-/** "晚上", "下午、晚上", "20:00 以后" / "evening", "after 20:00"; nothing for the whole day. */
+/** "晚上", "下午、晚上", "20:00 以后" / "evening", "after 8 pm"; nothing for the whole day. */
 function partsLabel(seg: Seg, lang: Lang): string {
   const zh = lang === "zh";
   const names = seg.parts.map((p) => (zh ? partHeading(p, lang) : (PART_EN_PLAIN[p] ?? p)));
@@ -542,7 +542,7 @@ function partsLabel(seg: Seg, lang: Lang): string {
   const all = day.every((p) => seg.parts.includes(p as Part)) && seg.parts.length === 4;
   const out = all ? [zh ? "全天" : "all day"] : [...new Set(names)];
   for (const [from, to] of seg.windows)
-    out.push(from === 0 ? (zh ? `${clockOf(to)} 以前` : `before ${clockOf(to)}`) : to >= 24 * 60 ? (zh ? `${clockOf(from)} 以后` : `after ${clockOf(from)}`) : `${clockOf(from)}–${clockOf(to)}`);
+    out.push(from === 0 ? (zh ? `${clock(to, lang)} 以前` : `before ${clock(to, lang)}`) : to >= 24 * 60 ? (zh ? `${clock(from, lang)} 以后` : `after ${clock(from, lang)}`) : spanLabel([from, to], lang));
   return out.join(zh ? "、" : ", ");
 }
 const PART_EN_PLAIN: Partial<Record<Part, string>> = { dawn: "early hours", morning: "morning", noon: "midday", afternoon: "afternoon", eve: "evening" };

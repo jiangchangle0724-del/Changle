@@ -5,8 +5,9 @@ import type { Day, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from ".
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
 import type { Guest } from "./Table";
+import { inReach } from "./Weather";
 
-export function viewOf(g: Gathering, forecast: Forecast, lang: Lang, now: number) {
+export function viewOf(g: Gathering, { forecast, asking }: { forecast: Forecast; asking: boolean }, lang: Lang, now: number) {
   const state = g.state!;
   const { days, grain, settled } = state;
   const people = g.everyone;
@@ -62,6 +63,8 @@ export function viewOf(g: Gathering, forecast: Forecast, lang: Lang, now: number
     },
     /** The weather at a time, where the forecast reaches it. */
     weatherOf: (day: Day, part: Part, from?: number, to?: number): Weather | null => weatherAt(forecast, { day, grain, part, from, to }, now),
+    /** The forecast is on its way, and will reach this day. */
+    weatherSoon: (day: Day): boolean => asking && inReach(vancouverDay(now), day),
   };
 }
 export type View = ReturnType<typeof viewOf>;

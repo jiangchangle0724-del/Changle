@@ -107,7 +107,7 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
             </span>
           </p>
           {long && <p class="ticket-hours ticket-hours-line">{hours}</p>}
-          <WeatherLine as="p" weather={weather} />
+          <WeatherLine as="p" weather={weather} soon={!past && view.weatherSoon(settled.day)} />
           {state.starts.length > 0 && (
             <StartPoll times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => void g.vote(starts)} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
           )}

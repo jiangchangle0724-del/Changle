@@ -73,7 +73,7 @@ export function Everyone({
           <Keep text={dateAndHours(view, x.day, x.part, lang, x.meet?.from, x.meet?.to)} />
         </p>
         <p class="hero-who">{whoLine(x, view, lang)}</p>
-        <WeatherLine as="p" weather={weather[i]} />
+        <WeatherLine as="p" weather={weather[i]} soon={view.weatherSoon(x.day)} />
       </>
     ),
   }));
@@ -108,7 +108,7 @@ export function Everyone({
     <section class="everyone">
       {(!wide || g.host) && (
         <div class="all-top">
-          {!wide ? (
+          {!wide && !view.done ? (
             <button type="button" class="chip" onClick={onFill}>
               <Pencil size={16} strokeWidth={2.4} aria-hidden="true" focusable="false" />
               {t(g.me ? "modeEdit" : "modeFill")}

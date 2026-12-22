@@ -2,7 +2,7 @@
 // along next time: under more options on the home page, in the list's sheet, and from the old
 // gathering's own "do it again".
 import { expect, test } from "@playwright/test";
-import { act, ahead, closePhones, manage, on, open, plan, sheet, stateOf } from "./helpers";
+import { act, ahead, become, closePhones, manage, on, open, phone, plan, sheet, stateOf } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -58,4 +58,20 @@ test("a gathering that has been: its page offers to do it again, with its title 
   await expect(host.locator('input[name="title"]')).toHaveValue("周末火锅");
   await expect(host.locator(".home-more .chip").last()).toHaveText("叫上次那 1 个人");
   await expect(host.locator('.wheel-dish[aria-pressed="true"]')).toHaveAccessibleName("吃火锅");
+});
+
+test("days that have all gone by, with no time set: whoever opens it sees so, and can start again", async ({ browser, request }) => {
+  const days = ahead(3);
+  const p = await plan(request, "周末桌游", { days, people: { Steve: on(days, "eve:0-2"), 小王: on(days, "eve:1") }, host: "Steve" });
+  for (const who of ["host", "小王", undefined]) {
+    const page = await phone(browser);
+    await become(page, p, who);
+    await page.clock.install({ time: Date.now() + 6 * 86_400_000 });
+    await page.goto(p.url);
+    // nothing to fill in any more, for someone new either
+    await expect(page.locator(".hero-page")).toContainText("这几天都过了");
+    await expect(page.locator(".fill")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /我的时间$/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "再约一次" })).toHaveAttribute("href", `/when/?again=${p.code}`);
+  }
 });

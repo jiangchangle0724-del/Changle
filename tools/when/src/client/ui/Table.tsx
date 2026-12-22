@@ -53,7 +53,7 @@ export function RoundTable({ guests, mine = false, activity, label, susan, sitDo
   });
   const s = plan.scale;
   return (
-    <svg class={`table ${name}`} viewBox={`${-VIEW.w / 2} ${-VIEW.h / 2} ${VIEW.w} ${VIEW.h}`} role="img" aria-label={label}>
+    <svg class={`table ${name}`} viewBox={`${-VIEW.w / 2} ${-VIEW.h / 2} ${VIEW.w} ${VIEW.h}`} role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : "true"}>
       <defs>
         <pattern id="try" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="7" height="7" class="table-page" />

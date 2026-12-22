@@ -65,6 +65,23 @@ test("the best times, a time's sheet and the ticket say the weather, with its so
   await expect(host.locator(".wx-credit a")).toHaveText("Licence");
 });
 
+test("a forecast that comes in late moves nothing: its line was kept free", async ({ browser, request }) => {
+  const p = await plan(request, "看天气", { days, people: { Steve: on(days, "eve:0,1"), 阿May: on(days, "eve:0,1") }, host: "Steve" });
+  const host = await phone(browser);
+  let send!: () => void;
+  const sent = new Promise<void>((go) => (send = go));
+  await host.route("**/when/api/weather", async (route) => (await sent, route.fulfill({ json: forecast() })));
+  await host.addInitScript(([code, key]) => localStorage.setItem(`when.k.${code}`, key), [p.code, p.host] as const);
+  await host.goto(p.url);
+  const table = host.locator("svg.table");
+  await expect(hero(host)).toContainText("2 个人都能来");
+  await expect(host.locator(".wx")).toHaveCount(0);
+  const before = await table.boundingBox();
+  send();
+  await expect(hero(host).locator(".wx")).toHaveText("有雨 · 最低 4°，适合室内");
+  expect(await table.boundingBox()).toEqual(before);
+});
+
 test("nothing about the weather where the forecast doesn't reach, and no asking when every day is weeks off", async ({ browser, request }) => {
   const far = [day(20), day(21)];
   const p = await plan(request, "三周以后", { days: far, people: { Steve: on(far, "eve:0"), 阿May: on(far, "eve:0") }, host: "Steve" });

@@ -93,8 +93,8 @@ export function keptDraft(code: string, state: Pick<EventState, "days" | "grain"
 export const keepAdminCode = (code: string, adminCode: string): void => write(`when.admin.${code}`, adminCode);
 export const adminCodeOf = (code: string): string | null => read(`when.admin.${code}`);
 
-/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. */
-export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day };
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). `settled` (since 2026-12-21): the day it was set for. `seat`: this phone has answered, so the table comes first when it opens again. */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain; settled?: Day; seat?: boolean };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");
@@ -109,6 +109,11 @@ export function remember(entry: Recent): void {
   const fresh = [entry, ...others.filter((r) => entry.at - r.at < 60 * 86_400_000)].slice(0, 12);
   for (const { code } of others) if (!fresh.some((r) => r.code === code)) tidy(code);
   write("when.recent", JSON.stringify(fresh));
+}
+/** This phone has a seat at this one's table now. */
+export function seated(code: string): void {
+  const list = recents();
+  if (list.some((r) => r.code === code && !r.seat)) write("when.recent", JSON.stringify(list.map((r) => (r.code === code ? { ...r, seat: true } : r))));
 }
 const tidy = (code: string): void => (drop(`when.draft.${code}`), drop(`when.admin.${code}`));
 export const forget = (code: string): void => (tidy(code), write("when.recent", JSON.stringify(recents().filter((r) => r.code !== code))));

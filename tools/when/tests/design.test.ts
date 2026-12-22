@@ -25,7 +25,8 @@ test("no color is written out: every one comes from a token", () => {
 });
 
 test("type sizes come from the tokens", () => {
-  const sizes = [...styles.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1].trim()).filter((value) => !/^var\(--text-[a-z0-9]+\)$/.test(value));
+  // (the words round the grid have a ceiling too, their column's share of the screen: with the browser's text made larger they grow no wider than that)
+  const sizes = [...styles.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1].trim()).filter((value) => !/^(var\(--text-[a-z0-9]+\)|min\(var\(--text-[a-z0-9]+\), [\d.]+vw\))$/.test(value));
   assert.deepEqual(sizes, [], "font sizes use --text-*");
   const fonts = [...styles.matchAll(/\bfont:\s*([^;]+);/g)].map((m) => m[1].trim()).filter((value) => value !== "inherit");
   assert.deepEqual(fonts, [], "no font shorthand but inherit");

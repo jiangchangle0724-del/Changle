@@ -46,6 +46,20 @@ test("side by side: the table changes as I paint, before I've said who I am; my 
   await expect(page.locator(".you")).toContainText("阿May");
 });
 
+test("more weeks than fit: my times scroll inside their side, and every way of filling in is there", async ({ browser, request }) => {
+  const p = await plan(request, "周末火锅", { days: ahead(21), people: { Steve: on(days, "eve:1") }, host: "Steve" });
+  const page = await open(browser, p, undefined, COMPUTER);
+  for (const name of ["晚上都行", "周末都行", "全都行", "说一句"]) {
+    const chip = (await page.locator(".fill").getByRole("button", { name }).boundingBox())!;
+    expect(chip.height, name).toBeGreaterThanOrEqual(44);
+  }
+  await page.locator(".fill").getByRole("button", { name: "晚上都行" }).click();
+  await expect(page.locator(".grid-fill .cell[data-mine=yes]")).toHaveCount(21);
+  await page.locator(`.grid-fill .cell[data-slot="${ahead(21)[20]}:eve"]`).scrollIntoViewIfNeeded();
+  await expect(page.locator(".fill").getByRole("button", { name: "填好了" })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test("the time set: the ticket comes up on the right, and my times stay on the left", async ({ browser, request }) => {
   const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:1"), 小王: on(days, "eve:1") }, host: "Steve" });
   const page = await open(browser, p, "host", COMPUTER);

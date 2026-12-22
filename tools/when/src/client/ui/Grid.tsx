@@ -69,10 +69,11 @@ function Frame({ days, grain, parts, today, class: name, dayAs, partAs, cell, ch
             {cols.map((day, c) => {
               if (!day) return null;
               const noted = notes.some((x) => x.day === day);
+              // where a day or a period is a button, its label says all of it
               const inner = (
                 <>
-                  <small>{day === today ? t("todayShort") : WEEK_SHORT[lang][weekday(day)]}</small>
-                  <b>{Number(day.slice(8, 10))}</b>
+                  <small aria-hidden={dayAs ? "true" : undefined}>{day === today ? t("todayShort") : WEEK_SHORT[lang][weekday(day)]}</small>
+                  <b aria-hidden={dayAs ? "true" : undefined}>{Number(day.slice(8, 10))}</b>
                   {noted && <i class="grid-dot" />}
                 </>
               );
@@ -87,12 +88,8 @@ function Frame({ days, grain, parts, today, class: name, dayAs, partAs, cell, ch
               const range = partRange(grain, part);
               const inner = (
                 <>
-                  {lang === "zh" ? (
-                    <b>{part === "day" ? t("wholeDay") : partHeading(part, lang)}</b>
-                  ) : (
-                    <b>{part === "day" ? t("wholeDay") : partHeadingShort(part, lang)}</b>
-                  )}
-                  {range && <small>{hoursLabel(range, lang)}</small>}
+                  <b aria-hidden={partAs ? "true" : undefined}>{part === "day" ? t("wholeDay") : lang === "zh" ? partHeading(part, lang) : partHeadingShort(part, lang)}</b>
+                  {range && <small aria-hidden={partAs ? "true" : undefined}>{hoursLabel(range, lang)}</small>}
                 </>
               );
               return [
@@ -530,7 +527,7 @@ export function HeatGrid({
             {maybe > 0 && <i class="cup cup-try" style={{ transform: level((yes + maybe) / total) }} />}
             <i class="cup" style={{ transform: level(total ? yes / total : 0) }} />
             {yes + maybe > 0 && (
-              <span class="cell-n" data-crowd={yes > 9 && maybe > 0 ? "" : undefined}>
+              <span class="cell-n" aria-hidden="true" data-crowd={yes > 9 && maybe > 0 ? "" : undefined}>
                 {yes > 0 && <Count n={yes} />}
                 {maybe > 0 && <small>+{maybe}</small>}
               </span>

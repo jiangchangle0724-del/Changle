@@ -179,6 +179,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding-bottom: 10px;
   animation: rise var(--dur-emphasis) var(--ease-out);
 }
 .hero-kick {
@@ -213,7 +214,8 @@
 :lang(zh) .hero-who {
   word-break: keep-all;
 }
-.hero-page .wx {
+.hero-page .wx,
+.hero-page .wx-soon {
   margin-top: 2px;
 }
 .hero-dots {

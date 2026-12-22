@@ -111,9 +111,10 @@ export function useMedia(query: string): boolean {
 export function LangSwitch() {
   const lang = useLang();
   return (
-    <button type="button" class="bar-lang" aria-label={t("switchLang")} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
+    <button type="button" class="bar-lang" onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
       <span data-on={lang === "zh" ? "" : undefined}>中</span>
       <span data-on={lang === "en" ? "" : undefined}>EN</span>
+      <span class="sr-only">{t("switchLang")}</span>
     </button>
   );
 }
@@ -298,6 +299,9 @@ export function Sheet({ title, sub, onClose, children, footer, class: name = "" 
     // something inside it that already has it (a field someone is typing in)
     const el = panel.current;
     if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[data-autofocus]") ?? el).focus({ preventScroll: true });
+    // more words than fit and nothing among them to press: the arrow keys still have to reach them
+    const body = el?.querySelector<HTMLElement>(".sheet-body");
+    if (body && body.scrollHeight > body.clientHeight && !body.querySelector("a, button, input, select, textarea")) body.tabIndex = 0;
     return () => {
       window.removeEventListener("popstate", back);
       document.removeEventListener("keydown", key);
