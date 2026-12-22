@@ -941,11 +941,11 @@ export class Hub extends DurableObject<HubEnv> {
    * 现编一出 (aiScene.ts): may this phone's table have a scene written now? The Worker does the
    * writing; until it settles up, this holds back enough of the month's money for it.
    */
-  async aiSceneOpen(g: { token: string; device: string }): Promise<{ off: Off } | { uid: string; master: boolean }> {
+  async aiSceneOpen(g: { token: string; device: string; hold?: number; ms?: number }): Promise<{ off: Off } | { uid: string; master: boolean }> {
     const me = g.token ? await this.session(g.token) : null;
     const master = !!me && this.isMaster(me);
     if (!master && (this.paused || (g.device && this.isBanned(`d:${g.device}`)))) return { off: "error" };
-    const r = openCall(this.sql, this.env, me?.id, master, g.device, Date.now(), 8_000, 60_000);
+    const r = openCall(this.sql, this.env, me?.id, master, g.device, Date.now(), g.hold ?? 8_000, g.ms ?? 60_000);
     return "off" in r ? r : { uid: r.uid, master };
   }
 

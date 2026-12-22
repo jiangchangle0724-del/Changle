@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { setLight } from "../lib/motion";
 import { back, go, mark } from "../router";
 import { useStore } from "../store";
@@ -7,10 +7,13 @@ import "../ui/base.css";
 import { Currency } from "./Currency";
 import { useRates } from "./fx";
 import { TOOLS, type ToolId } from "./ids";
-import { UnitPrice } from "./UnitPrice";
 import { WorldClock } from "./WorldClock";
 // the tools' styles come with the page, not with the home page
 import "../styles/tools.css";
+
+// 哪个更划算 is a page of its own looks and a picture that moves: it comes by itself, when it is opened
+export const loadPrice = () => import("./price/PricePage");
+const PricePage = lazy(loadPrice);
 
 /** ‹ goes back where you came from, or to the Tools tab when the page was opened from a link */
 const leave = () => (mark()?.inSite ? back() : go({ kind: "home", tab: "tools" }, true));
@@ -25,10 +28,16 @@ export function ToolPage({ id }: { id: ToolId }) {
     const amber = getComputedStyle(document.documentElement).getPropertyValue("--type-tool").trim();
     if (amber) setLight(amber);
   }, []);
+  if (id === "price")
+    return (
+      <Suspense fallback={null}>
+        <PricePage onBack={leave} />
+      </Suspense>
+    );
   return (
     <div className="screen tool-page ui-category-tool">
       <GameHeader title={TOOLS[id]} lang={lang} onBack={leave} onLang={() => setLang(lang === "zh" ? "en" : "zh")} />
-      {id === "currency" ? <CurrencyTool /> : id === "clock" ? <WorldClock /> : <PriceTool />}
+      {id === "currency" ? <CurrencyTool /> : <WorldClock />}
     </div>
   );
 }
@@ -36,8 +45,4 @@ export function ToolPage({ id }: { id: ToolId }) {
 // (the rates load only on the pages that use them)
 function CurrencyTool() {
   return <Currency fx={useRates()} />;
-}
-
-function PriceTool() {
-  return <UnitPrice fx={useRates()} />;
 }
