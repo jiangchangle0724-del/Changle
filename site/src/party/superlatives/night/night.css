@@ -17,6 +17,7 @@
   --aw-plum: #4a1030;
   --aw-slip: #fffaf0;
   --aw-tomato: #e8301f;
+  --aw-pulp: #ff7a4d;
 }
 
 /* ------------------------------------------------------------------ the theatre */
@@ -30,9 +31,15 @@
   /* edge to edge: the stage is wider than the page's own margins */
   margin-inline: calc(-1 * var(--gutter));
   padding-inline: var(--gutter);
+  /* (a trophy swinging past the edge would make a phone's whole page wider, and the picture with it) */
+  overflow-x: clip;
   --aw-dark: 0;
+  /* a hundredth of the screen (the big screen's canvas says its own) and how wide the people may stand */
+  --vw: 1vw;
+  --vh: 1dvh;
+  --room: calc(min(100 * var(--vw), var(--page-max)) - 2 * var(--gutter));
   /* the picture: as wide as the screen, and tall enough to reach its top; its front edge just over the buttons */
-  --aw-w: max(100vw, 50dvh);
+  --aw-w: max(calc(var(--vw) * 100), calc(var(--vh) * 50));
   --aw-h: calc(var(--aw-w) * 2.0556);
   --aw-lip: 0.155;
   --aw-foot: 112px;
@@ -81,11 +88,17 @@
   z-index: 6;
 }
 
+/* (the second button is only an outline: it needs a dark of its own over the footlights) */
+.game-screen:has(.aw) > .game-foot .btn-ghost,
+.aw-foot .btn-ghost {
+  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+}
+
 /* two lamps, slow; they meet on the winner */
 .aw-beam {
   position: absolute;
   top: -8%;
-  width: max(62vw, 34dvh);
+  width: max(calc(var(--vw) * 62), calc(var(--vh) * 34));
   height: 96%;
   opacity: 0.5;
   background: linear-gradient(to bottom, color-mix(in oklab, var(--aw-lamp) 46%, transparent), color-mix(in oklab, var(--aw-lamp) 10%, transparent) 72%, transparent);
@@ -130,7 +143,8 @@
 .aw-drapes {
   position: fixed;
   inset: 0;
-  z-index: 1;
+  /* in front of everything that stands on the stage; what is said while it is shut is in front of it (.aw-pass, .aw-wait) */
+  z-index: 4;
   overflow: hidden;
   pointer-events: none;
 }
@@ -139,7 +153,7 @@
   top: -1%;
   bottom: -1%;
   width: 53%;
-  background: url("/art/v1/awards/drape.webp") 50% 100% / 100% 100%;
+  background: var(--aw-velvet) url("/art/v1/awards/drape.webp") 50% 100% / 100% 100%;
   transition: transform 0.62s cubic-bezier(0.6, 0.02, 0.24, 1);
 }
 .aw-drapes > .is-l {
@@ -150,18 +164,25 @@
 .aw-drapes > .is-r {
   right: 0;
   transform-origin: 100% 50%;
-  transform: translate3d(104%, 0, 0) scaleX(-0.55);
+  transform: translate3d(104%, 0, 0) scaleX(0.55);
 }
-.aw[data-shut] .aw-drapes > .is-l {
+.aw[data-shut] .aw-drapes > i {
   transform: none;
 }
-.aw[data-shut] .aw-drapes > .is-r {
-  transform: scaleX(-1);
+/* the top bar's words stand on the dark, whatever hangs behind them */
+.aw::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  height: calc(var(--safe-top, 0px) + 92px);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--color-bg) 88%, transparent) 30%, transparent);
+  pointer-events: none;
 }
 .aw-paper {
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 3;
   width: 100%;
   height: 100%;
   pointer-events: none;
@@ -173,11 +194,11 @@
   z-index: 2;
   align-self: center;
   flex: none;
-  width: min(100%, 44dvh, 380px);
+  width: min(100%, calc(var(--vh) * 44), 380px);
   margin-top: calc(-1 * var(--space-1));
 }
 .aw-sign.is-small {
-  width: min(66%, 30dvh, 260px);
+  width: min(66%, calc(var(--vh) * 30), 260px);
 }
 .aw-sign-board {
   position: relative;
@@ -247,6 +268,14 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+/* one word stays on one line (words.ts) */
+.aw-word {
+  white-space: nowrap;
+}
+/* a sign that says one thing, on one line */
+.aw-sign.is-line .aw-sign-main {
+  white-space: nowrap;
+}
 .aw-sign-main:lang(en) {
   overflow-wrap: break-word;
 }
@@ -256,6 +285,12 @@
   color: var(--aw-ink-2);
   font: 700 max(12px, 4.1cqw) / 1.2 var(--font-text);
   text-wrap: balance;
+}
+
+/* one step back, beside the main button: only as wide as its arrow */
+.game-actions > .aw-step-back {
+  flex: 0 0 var(--btn-lg, 60px);
+  padding: 0;
 }
 
 /* what hangs under it: swap the title, write one */
@@ -274,22 +309,23 @@
 
 /* ------------------------------------------------------------------ the cast */
 .aw-cast {
-  --cell: calc((min(100vw, var(--page-max)) - 2 * var(--gutter)) / var(--across));
+  --cell: calc(var(--room) / var(--across));
   /* how tall each of them stands, head to foot */
-  --d: min(calc(var(--cell) * 0.72), calc(27dvh / var(--rows)), 96px);
+  --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 27) / var(--rows)), 96px);
   position: relative;
   z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-2) 0;
-  justify-items: center;
 }
 .aw-star {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 100%;
+  flex: none;
+  width: calc(100% / var(--across));
   min-width: 0;
   padding: var(--space-1) 0;
   color: var(--color-text);
@@ -358,11 +394,18 @@
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--color-bg) 82%, transparent);
   font: 800 var(--text-sm) / 1.25 var(--font-text);
-  text-overflow: ellipsis;
   white-space: nowrap;
   transition:
     background-color var(--dur-enter),
     color var(--dur-enter);
+}
+.aw-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aw-name.is-long {
+  padding-inline: 7px;
+  font-size: var(--text-xs);
 }
 .aw-name > svg {
   flex: none;
@@ -437,7 +480,7 @@ button.aw-star:disabled {
 .aw-win-scene {
   position: relative;
   container-type: inline-size;
-  width: min(100%, 47dvh, 420px);
+  width: min(100%, calc(var(--vh) * 47), 420px);
   aspect-ratio: 1 / 0.98;
 }
 .aw-ring {
@@ -472,8 +515,8 @@ button.aw-star:disabled {
   inset: 0;
   display: flex;
   justify-content: center;
-  /* the feet, on the podium's upper step */
-  --size: 112cqw;
+  /* the feet, on the podium's upper step (the cup reaches 53% of the picture to the right of them: no wider than the screen) */
+  --size: 97cqw;
 }
 .aw-win-one {
   position: relative;
@@ -481,20 +524,25 @@ button.aw-star:disabled {
   width: 0;
 }
 [data-n="2"] .aw-win-row {
-  --size: 78cqw;
-  gap: 39cqw;
+  --size: 68cqw;
+  gap: 34cqw;
 }
 [data-n="3"] .aw-win-row {
-  --size: 64cqw;
-  gap: 32cqw;
+  --size: 53cqw;
+  gap: 26cqw;
 }
 [data-n="4"] .aw-win-row {
-  --size: 52cqw;
-  gap: 25cqw;
+  --size: 46cqw;
+  gap: 18cqw;
 }
 [data-n="5"] .aw-win-row {
-  --size: 45cqw;
-  gap: 20cqw;
+  --size: 44cqw;
+  gap: 15cqw;
+}
+/* from four on, every other one stands a step down, in front */
+.aw-winner:is([data-n="4"], [data-n="5"]) .aw-win-one:nth-child(even) {
+  z-index: 1;
+  translate: 0 9cqw;
 }
 /* (in the picture the feet are at 42.8% across and 81% down) */
 .aw-win-fall {
@@ -561,7 +609,7 @@ button.aw-star:disabled {
   max-width: 100%;
   margin: calc(-1 * var(--space-2)) 0 0;
   overflow: hidden;
-  font: 800 clamp(2rem, 11.5vw, 3.25rem) / 1.12 var(--font-display);
+  font: 800 clamp(2rem, calc(var(--vw) * 11.5), 3.25rem) / 1.12 var(--font-display);
   letter-spacing: -0.02em;
   text-align: center;
   text-shadow: 0 4px 22px var(--color-bg);
@@ -569,7 +617,7 @@ button.aw-star:disabled {
   overflow-wrap: anywhere;
 }
 .aw-winner:not([data-n="1"]) .aw-win-name {
-  font-size: clamp(1.5rem, 7.5vw, 2.25rem);
+  font-size: clamp(1.5rem, calc(var(--vw) * 7.5), 2.25rem);
 }
 /* what they won, on a gold band */
 .aw-ribbon {
@@ -598,6 +646,13 @@ button.aw-star:disabled {
 .aw-said > * {
   margin: 0;
 }
+.aw-flavor {
+  padding: 2px 12px 3px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--aw-gold) 50%, transparent);
+  color: var(--aw-lamp);
+}
 .aw-said .is-quiet {
   color: var(--color-text-2);
 }
@@ -620,7 +675,7 @@ button.aw-star:disabled {
   opacity: 0;
 }
 .aw-house-row {
-  --fan: min(84px, calc((min(100vw, var(--page-max)) - 8px) / var(--n)));
+  --fan: min(84px, calc((var(--room) + 2 * var(--gutter) - 8px) / var(--n)));
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -630,15 +685,22 @@ button.aw-star:disabled {
   position: relative;
   flex: none;
   width: var(--fan);
-  height: calc(min(84px, max(var(--fan), 58px)) * 0.94);
+  height: calc(min(84px, max(var(--fan), 54px)) * 0.94);
   padding: 0;
   color: var(--color-on-accent);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   animation: aw-arrive 0.5s var(--ease-pop) calc(0.55s + var(--i) * 45ms) both;
 }
+.aw-house[data-rows="2"] .aw-house-row {
+  --fan: min(58px, calc((var(--room) + 2 * var(--gutter) - 8px) / var(--n)));
+}
 .aw-house[data-rows="2"] .aw-fan {
-  height: 58px;
+  height: 54px;
+}
+/* two rows of house: the winner's scene gives up the room */
+.aw:has(.aw-house[data-rows="2"]) .aw-win-scene {
+  width: min(100%, calc(var(--vh) * 40), 420px);
 }
 @keyframes aw-arrive {
   from {
@@ -649,7 +711,7 @@ button.aw-star:disabled {
   position: absolute;
   left: 50%;
   bottom: -16%;
-  width: calc(max(var(--fan), 58px) * 1.32);
+  width: calc(max(var(--fan), 54px) * 1.32);
   height: auto;
   max-width: none;
   translate: -50% 0;
@@ -667,6 +729,12 @@ button.aw-star:disabled {
   text-align: center;
   text-overflow: clip;
   white-space: nowrap;
+}
+/* (a long name runs round the side of them) */
+.aw-back-name.is-long {
+  text-align: left;
+  -webkit-mask-image: linear-gradient(90deg, black 74%, transparent);
+  mask-image: linear-gradient(90deg, black 74%, transparent);
 }
 .aw-back-n {
   position: absolute;
@@ -700,7 +768,7 @@ button.aw-star:disabled {
   top: 0;
   aspect-ratio: 1;
   height: auto;
-  margin: -26px 0 0 -26px;
+  translate: -50% -50%;
   will-change: transform;
 }
 .aw-splat {
@@ -708,10 +776,13 @@ button.aw-star:disabled {
   left: 0;
   top: 0;
   aspect-ratio: 1;
-  margin: -30px 0 0 -30px;
+  translate: -50% -50%;
   border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
   background:
-    radial-gradient(circle at 34% 30%, color-mix(in oklab, white 55%, transparent) 0 6%, transparent 7%),
+    radial-gradient(circle at 40% 34%, var(--aw-lamp) 0 3%, transparent 4%),
+    radial-gradient(circle at 60% 44%, var(--aw-lamp) 0 3%, transparent 4%),
+    radial-gradient(circle at 44% 62%, var(--aw-lamp) 0 3%, transparent 4%),
+    radial-gradient(circle at 50% 50%, var(--aw-pulp) 0 27%, transparent 34%),
     radial-gradient(circle at 50% 50%, var(--aw-tomato) 0 44%, transparent 45%),
     radial-gradient(circle at 12% 40%, var(--aw-tomato) 0 10%, transparent 11%),
     radial-gradient(circle at 84% 24%, var(--aw-tomato) 0 11%, transparent 12%),
@@ -734,7 +805,7 @@ button.aw-star:disabled {
 .aw-env-body {
   position: relative;
   container-type: inline-size;
-  width: min(86%, 42dvh, 350px);
+  width: min(86%, calc(var(--vh) * 42), 350px);
   aspect-ratio: 3.44 / 2.39;
   perspective: 900px;
   cursor: grab;
@@ -802,7 +873,6 @@ button.aw-star:disabled {
 .aw-env-flap > .is-in {
   /* the same flap from inside: over the edge it lies the right way up */
   transform-origin: 50% 7.6%;
-  transform: rotateX(180deg) translateY(84.8%);
   transform: rotateX(180deg) translateY(-84.8%);
 }
 .aw-env-flap > .aw-env-seal {
@@ -836,23 +906,15 @@ button.aw-star:disabled {
   filter: brightness(calc(0.86 + 0.14 * var(--out)));
 }
 .aw-env-hint {
-  position: absolute;
-  bottom: calc(100% - var(--space-2));
-  left: 50%;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  margin: 0;
+  order: -1;
+  margin: 0 0 var(--space-3);
   color: var(--aw-lamp);
   font: 800 var(--text-md) / 1.2 var(--font-text);
-  white-space: nowrap;
-  translate: -50% 0;
-}
-.aw-env-hint {
-  position: static;
-  order: -1;
-  translate: none;
-  margin-bottom: var(--space-3);
+  text-align: center;
+  text-shadow: 0 1px 10px var(--color-bg);
   transition: opacity var(--dur-enter);
 }
 .aw-env-hint > svg {
@@ -1032,9 +1094,12 @@ button.aw-star:disabled {
 }
 
 /* ------------------------------------------------------------------ handing the phone over, in front of the closed curtain */
-.aw-pass {
+.aw-pass,
+.aw-wait {
   position: relative;
-  z-index: 2;
+  z-index: 5;
+}
+.aw-pass {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1045,7 +1110,7 @@ button.aw-star:disabled {
   text-align: center;
 }
 .aw-pass > .aw-doll {
-  --d: min(24dvh, 170px);
+  --d: min(calc(var(--vh) * 24), 170px);
   margin-bottom: var(--space-2);
 }
 .aw-pass-lead {
@@ -1057,7 +1122,7 @@ button.aw-star:disabled {
   max-width: 100%;
   margin: 0;
   overflow: hidden;
-  font: 800 clamp(2.25rem, 13vw, 3.5rem) / 1.1 var(--font-display);
+  font: 800 clamp(2.25rem, calc(var(--vw) * 13), 3.5rem) / 1.1 var(--font-display);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   text-shadow: 0 4px 24px color-mix(in oklab, var(--color-bg) 80%, transparent);
@@ -1070,6 +1135,45 @@ button.aw-star:disabled {
   background: color-mix(in oklab, var(--color-bg) 72%, transparent);
   font-size: var(--text-sm);
   font-weight: 700;
+}
+
+/* before the show, in front of the shut curtain: the game's toy on its plate, its line on the dark */
+.aw-wait {
+  display: grid;
+  flex: 1;
+  place-content: center;
+}
+.aw-wait .game-toy-line {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  font-weight: 700;
+}
+.aw-pass-name.is-wide {
+  font-size: clamp(2rem, calc(var(--vw) * 11), 3rem);
+  white-space: normal;
+}
+.aw-doors-cup {
+  width: min(calc(var(--vh) * 46), calc(var(--vw) * 74), 320px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* 偷偷问: whose name was said */
+.aw-named {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  text-align: center;
+}
+.aw-named > .aw-doll {
+  --d: min(calc(var(--vh) * 20), 150px);
+  margin: var(--space-3) 0 var(--space-2);
 }
 
 /* ------------------------------------------------------------------ lines and layout */
@@ -1093,7 +1197,7 @@ button.aw-star:disabled {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  margin: 0;
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1118,12 +1222,32 @@ button.aw-star:disabled {
 /* ------------------------------------------------------------------ wider and shorter screens */
 @media (min-aspect-ratio: 7/10) {
   .aw {
-    --aw-w: max(100vw, calc(100dvh * 16 / 9));
+    --aw-w: max(calc(var(--vw) * 100), calc(calc(var(--vh) * 100) * 16 / 9));
     --aw-h: calc(var(--aw-w) * 0.5625);
     --aw-lip: 0.12;
   }
   .aw-beam {
-    width: 34vw;
+    width: calc(var(--vw) * 34);
+  }
+  .game-screen:has(.aw) > .game-foot,
+  .aw-foot {
+    background: none;
+  }
+}
+
+/* a phone in Safari, its bars showing: the sign and the people give up a little of their height */
+@media (max-height: 720px) and (max-aspect-ratio: 7/10) {
+  .aw-sign:not(.is-small) {
+    width: min(100%, calc(var(--vh) * 40), 380px);
+  }
+  .aw[data-scene="ballot"] .aw-sign:not(.is-small) {
+    width: min(100%, calc(var(--vh) * 36), 380px);
+  }
+  .aw-cast {
+    --d: min(calc(var(--cell) * 0.72), calc(calc(var(--vh) * 24) / var(--rows)), 96px);
+  }
+  .aw-ask {
+    margin: var(--space-1) 0;
   }
 }
 
@@ -1149,15 +1273,26 @@ button.aw-star:disabled {
 
 /* ------------------------------------------------------------------ the finale: everyone, and what they go home as */
 .aw-finale {
-  --cell: calc((min(100vw, var(--page-max)) - 2 * var(--gutter)) / var(--across));
-  --d: min(calc(var(--cell) * 0.6), 13dvh, 88px);
+  --across: var(--up);
+  --cell: calc(var(--room) / var(--across));
+  --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 13), 88px);
   position: relative;
   z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
-  gap: var(--space-3) var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) 0;
   margin: auto 0 0;
   padding-top: var(--space-4);
+}
+.aw-last-cell {
+  flex: none;
+  width: calc(100% / var(--across));
+  padding-inline: 2px;
+}
+/* one row of people has room to stand taller */
+.aw-finale[data-rows="1"] {
+  --d: min(calc(var(--cell) * 0.7), calc(var(--vh) * 19), 130px);
 }
 .aw-flash {
   position: fixed;
@@ -1189,37 +1324,49 @@ button.aw-star:disabled {
 button.aw-last:active .aw-last-doll {
   scale: 1.08 0.88;
 }
-.aw-last-win {
-  position: relative;
-  display: block;
-  /* (the body is 38.6% of this picture's width: as big as the others beside it) */
-  width: calc(var(--d) * 2.62);
-  height: var(--d);
-  margin-inline: -20%;
-}
-.aw-last-win > .aw-win-arm,
-.aw-last-win > img {
+/* what they won, standing at their feet */
+.aw-last-cups {
   position: absolute;
-  inset: auto auto -48% 7.2%;
-  width: 100%;
+  left: 50%;
+  /* (an eighth of the picture under the cup is empty) */
+  bottom: calc(var(--d) * -0.29);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  translate: -50% 0;
+}
+.aw-last-cups > img {
+  flex: none;
+  width: calc(var(--d) * 0.74);
   height: auto;
   aspect-ratio: 1;
+  margin-inline: calc(var(--d) * -0.15);
 }
-.aw-last-win > .aw-win-arm > img {
-  width: 100%;
-  height: 100%;
-  transform-origin: 57.5% 62%;
-  animation: aw-wave 1.4s ease-in-out infinite;
+.aw-last-cups[data-n="4"] > img {
+  width: calc(var(--d) * 0.64);
 }
-.aw-last-n {
-  position: absolute;
-  right: calc(50% - var(--d) * 0.98);
-  top: 34%;
-  padding: 1px 7px 2px;
+.aw-last-cups > b {
+  align-self: center;
+  padding: 1px 6px 2px;
   border-radius: var(--r-pill);
   background: var(--aw-gold);
   color: var(--aw-ink);
-  font: 800 var(--text-sm) / 1.2 var(--font-display);
+  font: 800 var(--text-xs) / 1.2 var(--font-display);
+}
+/* whoever took the most stands in the light */
+.is-best .aw-last-doll::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6%;
+  z-index: -1;
+  width: calc(var(--d) * 2);
+  height: calc(var(--d) * 2.5);
+  translate: -50% 0;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--aw-lamp) 50%, transparent));
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
 }
 .aw-last-words {
   position: relative;
@@ -1228,7 +1375,7 @@ button.aw-last:active .aw-last-doll {
   align-items: center;
   gap: 1px;
   width: 100%;
-  margin-top: 5px;
+  margin-top: calc(var(--d) * 0.2 + 2px);
 }
 .aw-last-name {
   max-width: 100%;
@@ -1247,7 +1394,8 @@ button.aw-last:active .aw-last-doll {
   font: 800 var(--text-sm) / 1.22 var(--font-text);
   text-shadow: 0 1px 8px var(--color-bg);
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .is-won .aw-last-title {
   color: var(--aw-gold);
@@ -1259,12 +1407,190 @@ button.aw-last:active .aw-last-doll {
   text-shadow: 0 1px 8px var(--color-bg);
   text-wrap: balance;
 }
-.aw-finale[data-rows="3"] .aw-last-why,
-.aw-finale[data-rows="4"] .aw-last-why {
+/* three rows and more: smaller, edge to edge, and without the reasons */
+.aw-finale:is([data-rows="3"], [data-rows="4"]) {
+  --cell: calc((var(--room) + 2 * var(--gutter) - 8px) / var(--across));
+  --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 9.5), 80px);
+  gap: var(--space-2) 0;
+  margin-inline: calc(4px - var(--gutter));
+  padding-top: var(--space-2);
+}
+.aw-finale:is([data-rows="3"], [data-rows="4"]) .aw-last-why {
   display: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .aw-last-win > .aw-win-arm > img {
-    animation: none;
+.aw-finale:is([data-rows="3"], [data-rows="4"]) .aw-last-title {
+  font-size: var(--text-xs);
+}
+.aw:has(.aw-finale:is([data-rows="3"], [data-rows="4"])) .aw-sign.is-small {
+  width: min(56%, calc(var(--vh) * 25), 240px);
+}
+
+/* ------------------------------------------------------------------ a phone on its side */
+@media (orientation: landscape) and (max-height: 520px) {
+  .aw {
+    --aw-foot: 66px;
+    --room: calc(var(--vw) * 56 - var(--gutter));
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    grid-auto-rows: min-content;
+    align-content: center;
+    column-gap: var(--space-4);
+  }
+  :is(.game-screen, .net-screen) :is(.game-body, .net-body) > .aw.aw {
+    width: auto;
+    max-width: none;
+    margin-inline: calc(-1 * var(--gutter));
+  }
+  .aw > * {
+    grid-column: 2;
+  }
+  .aw > :is(.aw-set, .aw-drapes, .aw-paper) {
+    grid-column: 1 / -1;
+  }
+  .aw-gap {
+    display: none;
+  }
+  .aw::before {
+    height: 62px;
+  }
+  /* the sign, and what hangs under it, on the left; the people beside it */
+  .aw > .aw-sign,
+  .aw > .aw-sign.is-small {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    align-self: center;
+    justify-self: center;
+    width: min(100%, calc(var(--vh) * 74));
+  }
+  .aw-cast {
+    --d: min(calc(var(--cell) * 0.6), calc(40 * var(--vh) / var(--rows)), 96px);
+  }
+  /* (a line over them takes its share) */
+  .aw:is([data-scene="pick"], [data-scene="ballot"]) .aw-cast {
+    --d: min(calc(var(--cell) * 0.6), calc(33 * var(--vh) / var(--rows)), 96px);
+  }
+  /* before the show: the site's own picture on the left, line on the right (GameToy.css) */
+  .aw[data-scene="wait"] {
+    position: static;
+    display: flex;
+    overflow: visible;
+  }
+  .aw-wait {
+    position: static;
+  }
+  .aw-wait :is(.game-toy-art, .game-toy-line) {
+    z-index: 5;
+  }
+  .aw-wait .game-toy-line {
+    position: relative;
+  }
+  .aw-wait .game-toy-art {
+    margin-block: auto;
+  }
+  /* whose turn: them on the left, the words on the right */
+  .aw > .aw-pass {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    min-height: 0;
+  }
+  .aw-pass > * {
+    grid-column: 2;
+  }
+  .aw-pass > :is(.aw-doll, .aw-doors-cup) {
+    --d: calc(var(--vh) * 40);
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    align-self: center;
+  }
+  .aw-pass > .aw-doors-cup {
+    width: calc(var(--vh) * 62);
+  }
+  /* the envelope beside its sign, small enough for the card to come all the way out */
+  .aw-env-body {
+    width: calc(var(--vh) * 44);
+  }
+  .aw-env {
+    align-self: end;
+    padding-bottom: var(--space-1);
+  }
+  .aw-env-hint {
+    margin-bottom: var(--space-1);
+  }
+  /* the winner on the left; the name, the ribbon and the house on the right */
+  .aw > .aw-winner {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    column-gap: var(--space-4);
+  }
+  .aw-winner > * {
+    grid-column: 2;
+  }
+  .aw-winner > .aw-win-scene {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    width: min(100%, calc(var(--vh) * 68));
+  }
+  .aw-win-name {
+    margin-top: 0;
+    font-size: clamp(2rem, calc(var(--vh) * 12), 3.25rem);
+  }
+  .aw > .aw-house {
+    grid-row: 1;
+    align-self: end;
+  }
+  .aw-house-row {
+    --fan: min(62px, calc(var(--room) / var(--n)));
+    margin-inline: 0;
+  }
+  .aw-fan {
+    height: 56px;
+  }
+  /* a big house: one row over the whole width, and the scene above it */
+  .aw > .aw-house[data-rows="2"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .aw-house[data-rows="2"] .aw-house-row {
+    --fan: min(60px, calc((100 * var(--vw) - 2 * var(--gutter)) / (2 * var(--n))));
+  }
+  .aw:has(.aw-house[data-rows="2"]) .aw-win-scene {
+    width: min(100%, calc(var(--vh) * 48));
+  }
+  .aw:has(.aw-house[data-rows="2"]) :is(.aw-said, .aw-house-hint) {
+    display: none;
+  }
+  .aw-named {
+    align-self: center;
+  }
+  .aw-named > .aw-doll {
+    --d: calc(var(--vh) * 24);
+    margin: var(--space-2) 0 var(--space-1);
+  }
+  /* everyone in one row, or two: the photograph is the whole width, and needs no sign */
+  .aw[data-scene="photo"] > .aw-sign {
+    display: none;
+  }
+  .aw > .aw-finale.aw-finale {
+    --across: var(--beside);
+    --room: calc(var(--vw) * 100 - 2 * var(--gutter));
+    --cell: calc(var(--room) / var(--across));
+    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 30), 130px);
+    grid-column: 1 / -1;
+    margin-block: auto;
+    margin-inline: 0;
+    padding: 0;
+  }
+  .aw > .aw-finale[data-beside="2"] {
+    --d: min(calc(var(--cell) * 0.6), calc(var(--vh) * 13));
+  }
+  .aw > .aw-finale[data-beside="2"] .aw-last-why {
+    display: none;
   }
 }

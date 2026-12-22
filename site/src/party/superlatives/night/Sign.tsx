@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { gsap, reduced } from "../../../lib/anim";
 import { piece } from "../art";
+import { Words as Broken } from "./Words";
 import "./night.css";
 
 /** the largest the words on the panel are set, and the smallest, in hundredths of the sign's width */
-const MOST = 14.5;
+const MOST = 20;
 const LEAST = 4.6;
 
 /** Words as large as their box takes: set at the top size, then taken down a step at a time until nothing sticks out. */
@@ -38,13 +39,14 @@ type Words = { main: string; second?: string };
  * The lightbox over the stage, with the title on it: it comes down on its ropes, stops short and sways;
  * another title pulls it up and lets down the next. `under` hangs from its lower edge.
  */
-export function Sign({ main, second, under, className = "", onDown }: Words & { under?: ReactNode; className?: string; onDown?: () => void }) {
+export function Sign({ main, second, under, className = "", onDown, late = 0 }: Words & { under?: ReactNode; className?: string; onDown?: () => void; /** seconds before the first one comes down (the curtain is still opening) */ late?: number }) {
   const [shown, setShown] = useState<Words>({ main, second });
   const board = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLDivElement>(null);
   const run = useRef<gsap.core.Timeline | null>(null);
   const down = useRef(onDown);
   down.current = onDown;
+  const wait = useRef(late);
   useFit(face, `${shown.main}|${shown.second ?? ""}`);
 
   // another title: up with this one first
@@ -63,12 +65,13 @@ export function Sign({ main, second, under, className = "", onDown }: Words & { 
   useLayoutEffect(() => {
     const el = board.current;
     if (!el || reduced()) return;
-    down.current?.();
     run.current?.kill();
     run.current = gsap
-      .timeline()
+      .timeline({ delay: wait.current, onStart: () => down.current?.() })
       .fromTo(el, { yPercent: -150, rotate: 0 }, { yPercent: 0, duration: 0.46, ease: "back.out(1.35)" })
       .fromTo(el, { rotate: 2.4 }, { rotate: 0, duration: 1.5, ease: "elastic.out(1.1, 0.32)", clearProps: "transform" }, 0.16);
+    gsap.set(el, { yPercent: -150 });
+    wait.current = 0;
     return () => {
       run.current?.kill();
     };
@@ -82,8 +85,10 @@ export function Sign({ main, second, under, className = "", onDown }: Words & { 
         <img src={piece("sign")} alt="" width={1200} height={826} decoding="sync" draggable={false} />
         <i className="aw-sign-lit" aria-hidden="true" />
         <i className="aw-sign-lit is-odd" aria-hidden="true" />
-        <div className="aw-sign-face award-title" ref={face}>
-          <span className="aw-sign-main">{shown.main}</span>
+        <div className="aw-sign-face" ref={face}>
+          <span className="aw-sign-main">
+            <Broken>{shown.main}</Broken>
+          </span>
           {shown.second && shown.second !== shown.main && <span className="aw-sign-second">{shown.second}</span>}
         </div>
       </div>

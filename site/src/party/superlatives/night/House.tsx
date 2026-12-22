@@ -6,7 +6,7 @@ import { haptic } from "../../../lib/sfx";
 import { art } from "../../../lib/art";
 import { backArt, piece } from "../art";
 import { play, type Thrown } from "../sounds";
-import type { Star } from "./Cast";
+import { isLong, type Star } from "./Cast";
 import type { WinnerHandle } from "./Winner";
 import "./night.css";
 
@@ -64,7 +64,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
       el.alt = "";
       el.className = "aw-thrown";
       // (as big as the hand that throws it: the big screen's canvas is scaled, this layer isn't)
-      el.style.width = `${Math.max(34, Math.min(130, a.width * 0.6))}px`;
+      el.style.width = `${Math.max(44, Math.min(170, a.width * 0.92))}px`;
       layer.appendChild(el);
       flying.current.push(el);
       while (flying.current.length > MOST) {
@@ -79,7 +79,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
       };
       gsap.set(el, { x: x0, y: y0, scale: 1.15, rotate: Math.random() * 60 - 30 });
       gsap.to(el, { x: x1, duration: t, ease: "none" });
-      gsap.to(el, { rotate: `+=${(Math.random() < 0.5 ? -1 : 1) * (kind === "slipper" ? 720 : 260)}`, scale: 0.62, duration: t, ease: "none" });
+      gsap.to(el, { rotate: `+=${(Math.random() < 0.5 ? -1 : 1) * (kind === "slipper" ? 720 : 260)}`, scale: 0.74, duration: t, ease: "none" });
       gsap
         .timeline()
         .to(el, { y: high, duration: t * 0.5, ease: "power2.out" })
@@ -91,7 +91,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
             // it falls at their feet, and stays there
             const at = target.current?.at() ?? to;
             const floor = at.bottom + 6 + Math.random() * at.height * 0.32;
-            gsap.to(el, { x: at.left + at.width * (Math.random() * 1.9 - 0.45), y: floor, rotate: Math.random() * 180 - 90, scale: 0.5, duration: 0.42, ease: "bounce.out" });
+            gsap.to(el, { x: at.left + at.width * (Math.random() * 1.9 - 0.45), y: floor, rotate: Math.random() * 180 - 90, scale: 0.66, duration: 0.42, ease: "bounce.out" });
             lying.current.push(el);
             drop();
             while (lying.current.length > LYING) {
@@ -144,7 +144,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
           const inside = (
             <>
               <img className="aw-back" src={backArt(p.color)} alt="" width={240} height={240} draggable={false} />
-              <span className="aw-back-name">{p.name}</span>
+              <span className={`aw-back-name ${isLong(p.name, 6) ? "is-long" : ""}`}>{p.name}</span>
               {!!count[p.id] && (
                 <span key={count[p.id]} className="aw-back-n tabular" aria-hidden="true">
                   {count[p.id]}

@@ -10,6 +10,9 @@ export type Star = { id: string; name: string; color: number };
 /** How many side by side, so the rows come out even, as everywhere people are picked (components/PlayerPicker.tsx). */
 export const across = (n: number) => (n <= 4 ? Math.max(n, 3) : n <= 6 || n === 9 ? 3 : n <= 12 ? 4 : 5);
 
+/** a name too long to be set at full size under someone: a Chinese character takes nearly two letters */
+export const isLong = (name: string, most = 8) => Array.from(name).reduce((n, c) => n + (c > "\u2e80" ? 1.8 : 1), 0) > most;
+
 /** a steady number from an id, so nobody breathes in time with anybody else */
 const beatOf = (id: string) => {
   let h = 7;
@@ -65,15 +68,15 @@ export function Cast({
         const inside = (
           <>
             <Doll star={p} mood={on ? "wow" : mood} />
-            <span className="aw-name">
+            <span className={`aw-name ${isLong(p.name) ? "is-long" : ""}`}>
               {done.includes(p.id) && <Check size={14} strokeWidth={3.4} aria-hidden="true" />}
-              {you?.id === p.id ? you.label : p.name}
+              <span>{you?.id === p.id ? you.label : p.name}</span>
             </span>
           </>
         );
         const style = { "--tc": AV_COLORS[p.color], "--i": i } as CSSProperties;
         return onPick ? (
-          <button key={p.id} type="button" className={`aw-star nominee ${on ? "is-on" : ""}`} aria-pressed={on} disabled={off === p.id} style={style} onClick={() => onPick(p.id)}>
+          <button key={p.id} type="button" className={`aw-star ${on ? "is-on" : ""}`} aria-pressed={on} disabled={off === p.id} style={style} onClick={() => onPick(p.id)}>
             {inside}
           </button>
         ) : (

@@ -6,6 +6,7 @@ import { haptic } from "../../../lib/sfx";
 import type { SeatView } from "../../../shared/protocol";
 import { armArt, piece, winArt } from "../art";
 import type { Star } from "./Cast";
+import { Words } from "./Words";
 import { play, type Thrown } from "../sounds";
 import "./night.css";
 
@@ -84,8 +85,8 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
   }));
 
   return (
-    <div className="aw-winner award-reveal" data-n={few.length} ref={root} style={{ "--tc": AV_COLORS[few[0]?.color ?? 0] } as CSSProperties}>
-      <div className="aw-win-scene side-picture" aria-hidden="true">
+    <div className="aw-winner" data-n={few.length} ref={root} style={{ "--tc": AV_COLORS[few[0]?.color ?? 0] } as CSSProperties}>
+      <div className="aw-win-scene" aria-hidden="true">
         <span className="aw-ring">
           <img src={piece("halo-0")} alt="" draggable={false} />
           <img className="is-odd" src={piece("halo-1")} alt="" draggable={false} />
@@ -120,8 +121,10 @@ export const Winner = forwardRef<WinnerHandle, { stars: WinnerStar[]; names: str
           ))}
         </span>
       </div>
-      <p className="aw-win-name winners">{names}</p>
-      <p className="aw-ribbon">{title}</p>
+      <p className="aw-win-name">{names}</p>
+      <p className="aw-ribbon">
+        <Words>{title}</Words>
+      </p>
       {said && <div className="aw-said">{said}</div>}
     </div>
   );

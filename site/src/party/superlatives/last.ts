@@ -1,7 +1,7 @@
 import type { T } from "../../i18n";
 
-/** A title someone won, with how many votes it took (none when the table pointed). */
-export type Won = T & { n?: number };
+/** A title someone won, with how many votes it took (none when the table pointed), or who said it was them (偷偷问). */
+export type Won = T & { n?: number; by?: string };
 
 export type NightSoFar = {
   /** everyone at the table, in seat order */
@@ -63,7 +63,7 @@ export function lastTitles(s: NightSoFar): Record<string, LastTitle> {
       continue;
     }
     const best = mine.reduce((a, b) => ((b.n ?? 0) >= (a.n ?? 0) ? b : a));
-    const why = mine.length > 1 ? t(`拿了 ${mine.length} 个奖`, `${mine.length} awards`) : best.n ? t(`${best.n} 票当选`, `${best.n} vote${best.n > 1 ? "s" : ""}`) : t("全场公认", "By popular demand");
+    const why = mine.length > 1 ? t(`拿了 ${mine.length} 个奖`, `${mine.length} awards`) : best.n ? t(`${best.n} 票当选`, `${best.n} vote${best.n > 1 ? "s" : ""}`) : best.by ? t(`${best.by} 说的`, `Says ${best.by}`) : t("全场公认", "By popular demand");
     out[id] = { title: { zh: best.zh, en: best.en }, why, won: true };
   }
   /** the one with the most of something, first in seat order when they tie; nobody under `least` */
@@ -73,7 +73,7 @@ export function lastTitles(s: NightSoFar): Record<string, LastTitle> {
     return who;
   };
   const near = top(s.nods, 2);
-  if (near) out[near] = { title: t("差一点就拿奖", "So Close"), why: t(`一共 ${s.nods[near]} 票，次次差一点`, `${s.nods[near]} votes and no cup`), won: false };
+  if (near) out[near] = { title: t("差一点就拿奖", "So Close"), why: t(`一共拿了 ${s.nods[near]} 票`, `${s.nods[near]} votes, no cup`), won: false };
   const mind = top(s.hits, 2);
   if (mind) out[mind] = { title: t("读心术大师", "Mind Reader"), why: t(`${s.rounds} 个奖猜中 ${s.hits[mind]} 个`, `Called ${s.hits[mind]} of ${s.rounds}`), won: false };
   const loud = top(s.threw, 3);
@@ -91,8 +91,9 @@ export function lastTitles(s: NightSoFar): Record<string, LastTitle> {
   return out;
 }
 
-/** Whoever took the most awards, everyone who ties for it; nobody before the first. */
+/** Whoever the night belonged to: the most awards, at least two of them (one each is nobody's night), and no more than two people sharing it. */
 export function bestOf(s: Pick<NightSoFar, "ids" | "awards">): string[] {
   const most = Math.max(0, ...s.ids.map((id) => s.awards[id]?.length ?? 0));
-  return most ? s.ids.filter((id) => (s.awards[id]?.length ?? 0) === most) : [];
+  const them = s.ids.filter((id) => (s.awards[id]?.length ?? 0) === most);
+  return most >= 2 && them.length <= 2 ? them : [];
 }
