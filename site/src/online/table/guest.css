@@ -191,8 +191,8 @@
 }
 /* (at the table its rim hides the rest of them; anywhere else they end in a soft edge) */
 .mini:not(.rt-seat *) .guest-body {
-  -webkit-mask-image: linear-gradient(#000 80%, transparent 94%);
-  mask-image: linear-gradient(#000 80%, transparent 94%);
+  -webkit-mask-image: linear-gradient(black 80%, transparent 94%);
+  mask-image: linear-gradient(black 80%, transparent 94%);
 }
 /* the host's crown, on top of whatever this one wears (moods.ts, CROWN) */
 .mini-crown {
