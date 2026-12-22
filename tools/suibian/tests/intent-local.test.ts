@@ -21,7 +21,7 @@ for (const fixture of fixtures.filter((f) => f.local !== false)) {
   });
 }
 
-// Five hundred things people say here, read on Tuesday 22 December 2026 at 14:10 and each looked over by eye that
+// Nine hundred things people say here, read on Tuesday 22 December 2026 at 14:10 and each looked over by eye that
 // day: dates and holidays, prices, what someone can't eat (never to be looked for), traditional characters and
 // Cantonese, places we don't know, what people say about a place that is no food (有面子, "quiet place to talk"). The whole answer is compared, so nothing may creep in either.
 const TUESDAY = vancouverMs({ y: 2026, m: 12, d: 22 }, 14 * 60 + 10);
@@ -82,7 +82,32 @@ test("local intent: clocks, meal words and Chinese numbers", () => {
   for (const [line, minutes] of [["下午两点", 840], ["中午1点", 780], ["中午12点", 720], ["晚上七点十五分", 1155], ["明天二十点四十分", 1240], ["明天7:05pm", 1145], ["12am", 0], ["12pm", 720], ["明天9am", 540], ["今晚", 1110], ["明天早午餐", 660], ["晚上七点一个人吃", 1140]] as const) {
     assert.equal(readLine(line, NOW).minutes, minutes, line);
   }
-  for (const line of ["brunch", "早餐", "早茶", "半夜", "宵夜", "late night", "25:00", "13:99"]) assert.equal(readLine(line, NOW).minutes, undefined, line);
+  for (const line of ["brunch", "早餐", "早茶", "25:00", "13:99"]) assert.equal(readLine(line, NOW).minutes, undefined, line);
+});
+
+test("local intent: late at night, and after midnight", () => {
+  const when = (line: string, h: number, m = 0) => {
+    const { day, minutes } = readLine(line, vancouverMs({ y: 2026, m: 12, d: 22 }, h * 60 + m));
+    return minutes === undefined ? day : `${day} ${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+  };
+  // Asked in the afternoon it's tonight's; late in the evening it's now.
+  assert.equal(when("列治文 宵夜", 14), "0 22:30");
+  assert.equal(when("列治文 宵夜", 22), undefined);
+  assert.equal(when("宵夜", 0, 20), undefined);
+  assert.equal(when("周六宵夜", 14), "4 22:30");
+  assert.equal(when("今晚宵夜 烧烤", 14), "0 22:30", "not at dinner");
+  // One in the morning is that night's, whatever day the calendar says.
+  assert.equal(when("凌晨一点还开门的", 14), "1 1:00");
+  assert.equal(when("凌晨一点还开门的", 22), "1 1:00");
+  assert.equal(when("凌晨一点还开门的", 0, 20), "0 1:00");
+  assert.equal(when("今晚一点 烧烤", 21), "1 1:00");
+  assert.equal(when("周六晚上一点", 14), "5 1:00", "Saturday night's one o'clock is on Sunday");
+  assert.equal(when("周六凌晨一点", 14), "4 1:00");
+  assert.equal(when("晚上12点", 14), "1 0:00");
+  assert.equal(when("friday 12am", 14), "4 0:00", "Friday night's midnight");
+  assert.equal(when("friday 1am", 14), "3 1:00");
+  assert.equal(when("半夜还开着的", 14), "1 0:00");
+  assert.equal(when("跨年夜 十二点", 14), "10 0:00", "New Year's Eve at midnight");
 });
 
 test("local intent: distance is explicit or nearby without an area", () => {

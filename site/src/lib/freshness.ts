@@ -2,9 +2,17 @@
 // files of the last few versions stay (scripts/keep.ts), but not for ever, and then every game fails until the page
 // is loaded afresh. Or the connection was away for a moment, or a new version is still on its way to the nearest
 // data centre. A screen that needs the file waits until loading afresh helps, and then does (ScreenGuard); what
-// only runs beside a game never takes the game away. At most once a minute, so a version that is really broken
-// can't keep a phone reloading.
+// only runs beside a game never takes the game away.
+//
+// Loading afresh once isn't always enough: for the 40 seconds or so an update takes to get around, the old and the
+// new version answer in turns (measured on 2026-12-22, a day of 94 updates), so the page that opens can miss a file
+// too. The next time it wants to hear the same good answer three times running, then five, then seven; and after
+// four times in three minutes it says so, so a version that is really broken can't keep a phone reloading.
 const KEY = "changle:new-version-at";
+const WITHIN = 180_000;
+const MOST = 4;
+/** When this tab did that lately. (Throws without session storage: it couldn't tell a second time from the first, so it doesn't try.) */
+const lately = () => ([JSON.parse(sessionStorage.getItem(KEY) ?? "[]")].flat() as number[]).filter((at) => Date.now() - at < WITHIN);
 let leaving = false;
 /**
  * A page that mustn't reload now: the DJ's speaker while it plays (Steve on Nov 21, the shared phone
@@ -39,7 +47,7 @@ const newest = (files: string[]) => Array.from(document.scripts).some((s) => fil
  * Loads the site afresh once that helps: there is a connection, and the version that is live is there with its files
  * (or, when this page is of that version, the file that was missing). `tell` hears whether it's the connection that
  * is waited for, and says whether the screen is still waiting. False: it won't (ten seconds went by with a
- * connection and without the files, or it did so within the last minute).
+ * connection and without the files, longer when it isn't the first time; or it did so four times just now).
  */
 export async function loadAfresh(error?: unknown, tell: (offline: boolean) => boolean = () => true): Promise<boolean> {
   if (held) {
@@ -49,7 +57,16 @@ export async function loadAfresh(error?: unknown, tell: (offline: boolean) => bo
   // (Safari doesn't say which file it was: one of the last it was told to fetch)
   const named = /\/assets\/[\w.-]+/.exec(error instanceof Error ? error.message : "");
   const late = named ? [named[0]] : Array.from(document.querySelectorAll<HTMLLinkElement>("link[href*='/assets/']"), (l) => l.href).slice(-9);
-  for (let tries = 0; tries < 12; await new Promise((r) => setTimeout(r, 800))) {
+  let before: number[];
+  try {
+    before = lately();
+  } catch {
+    return false;
+  }
+  if (before.length >= MOST) return false;
+  let sure = 0;
+  let last = "";
+  for (let tries = 0; tries < 12 * (1 + before.length); await new Promise((r) => setTimeout(r, 800))) {
     let files: string[] | null = null;
     let all = false;
     try {
@@ -62,14 +79,11 @@ export async function loadAfresh(error?: unknown, tell: (offline: boolean) => bo
     }
     if (leaving) return true;
     if (!tell(!files)) return false;
-    if (!all) continue;
-    try {
-      if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return false;
-      sessionStorage.setItem(KEY, String(Date.now()));
-    } catch {
-      // (no session storage: it couldn't tell a second time from the first, so it doesn't try)
-      return false;
-    }
+    const says = files?.join() ?? "";
+    sure = !all ? 0 : says === last ? sure + 1 : 1;
+    last = says;
+    if (sure < 1 + 2 * before.length) continue;
+    sessionStorage.setItem(KEY, JSON.stringify([...before, Date.now()]));
     leaving = true;
     location.reload();
     return true;
