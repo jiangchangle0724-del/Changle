@@ -40,10 +40,10 @@ MOODS = dict(
 args = sys.argv[1:]
 draft = "--draft" in args
 names = [a for a in args if not a.startswith("--")]
-if "all" in names: names = ["table", "mascot", "guests", "deck", "records", "props", *(n for n in ALL if n != "cloche")]
-if "records" in names: names = [n for n in names if n != "records"] + [f"record:{n}" for n in RECORDS]
+if "all" in names: names = ["table", "mascot", "props", *(n for n in ALL if n != "cloche")]
+names = [m for n in names for m in ([n] if n != "records" else [f"record:{r}" for r in RECORDS])] + (["deck", *(f"record:{r}" for r in RECORDS)] if "all" in args else [])
 if "props" in names: names = [n for x in names for n in ([f"prop:{p}" for p in PROPS] if x == "props" else [x])]
-names = [f"prop:{n}" if n in PROPS and n not in ALL and n not in ("table", "deck") else n for n in names]
+names = [f"prop:{n}" if n in PROPS and n not in ALL and n != "table" else n for n in names]
 px, samples = (lambda n: n // 2, 20) if draft else (lambda n: n, 40)
 
 
@@ -69,21 +69,23 @@ def toy(name, on_plate, png):
 
 os.makedirs(OUT, exist_ok=True)
 for name in names:
+    if name == "guests" or (name == "mascot" and "all" in args): guests(OUT, webp, draft)
+    if name == "guests": continue
+    if name == "deck":
+        for part, (fn, size) in PARTS.items():
+            png = f"{OUT}/deck-{part}.png"; fn(png, px(size), samples); webp(png, f"deck/{part}", size, 80)
+        continue
+    if name.startswith("record:"):
+        what = name[7:]; png = f"{OUT}/record-{what}.png"
+        reset(); studio()
+        with Collect() as c: RECORDS[what]()
+        group([o for o in c.objs if o.parent is None]); bounce(); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 120, "#ffffff", 4.0); camera(20, 2.7, (0, 0, 0.84)); render(png, px(720), samples)
+        webp(png, f"record/{what}", 480); webp(png, f"label/{what}", 200, 74); continue
     start = time.time()
     if name == "table":
         png = f"{OUT}/table.png"; table(png, px(1296), samples * 2); webp(png, "table/base", 1296, 80)
         png = f"{OUT}/cloche.png"; toy("cloche", True, png); webp(png, "table/cloche", 448)
         if not draft: inlay(os.path.join(ART, "table"))
-    elif name == "deck":
-        for part, (fn, size) in PARTS.items():
-            png = f"{OUT}/deck-{part}.png"; fn(png, px(size), samples); webp(png, f"deck/{part}", size, 80)
-    elif name.startswith("record:"):
-        what = name[7:]; png = f"{OUT}/record-{what}.png"
-        reset(); studio()
-        with Collect() as c: RECORDS[what]()
-        group([o for o in c.objs if o.parent is None]); bounce(); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 120, "#ffffff", 4.0); camera(20, 2.7, (0, 0, 0.84)); render(png, px(720), samples)
-        webp(png, f"record/{what}", 480); webp(png, f"label/{what}", 200, 74)
-    elif name == "guests": guests(OUT, webp, draft)
     elif name.startswith("prop:"):
         name = name[5:]; make, big, small = PROPS[name]
         png = f"{OUT}/prop-{name}.png"; reset(); make(); render(png, px(big), samples)

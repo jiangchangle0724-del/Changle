@@ -7,6 +7,7 @@ import { cardName, Face } from "./Cards";
 import { useWhisper } from "./coach";
 import { Ask, askOf, Bids, ledSuit, Row } from "./Dock";
 import { Engine, type How, type Pose } from "./engine";
+import { loadReport } from "./Finale";
 import { Hand, type Thrown } from "./Hand";
 import { Markers, Score, Sockets, TablePic } from "./Hud";
 import { flyPoints, HandEnd, Named, slam } from "./Moments";
@@ -15,6 +16,7 @@ import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
 import { besideRail, EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
+import { afterTick, Tick } from "./Tick";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
@@ -112,7 +114,14 @@ export function Table({
     ro.observe(spot.parentElement!);
     return () => ro.disconnect();
   }, [tv, holds]);
-  useEffect(() => afterTable(() => warm(cardPics())), []);
+  useEffect(
+    () =>
+      afterTable(() => {
+        warm(cardPics());
+        if (!tv) void loadReport().catch(() => {});
+      }),
+    [tv],
+  );
   // held upright the table is at its biggest: no hint to turn the phone (ui/ScreenHints.tsx); held sideways, the one about the toolbar may come
   useEffect(() => {
     if (tv) return;
@@ -532,7 +541,8 @@ export function Table({
   const trumpShown = v.trump;
   // while hearts are only on offer, the hand shows what they'd be worth
   const wouldBe = v.trump ?? (v.phase === "bid1" && v.upcard && up ? (v.upcard.slice(-1) as ESuit) : v.phase === "setup" ? "H" : null);
-  const ask = myTurn ? `${askOf(v, lang, who(v.dealer).name)}${flick ? (zh ? "。点一下，或往上一甩" : ". Tap it, or flick it up") : ""}` : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
+  const solo = bidding && alone ? (zh ? "单干：队友歇着，五墩全拿得 4 分" : "Alone: your partner sits out. All five tricks score 4.") : null;
+  const ask = myTurn ? `${solo ?? askOf(v, lang, who(v.dealer).name)}${flick ? (zh ? "。点一下，或往上一甩" : ". Tap it, or flick it up") : ""}` : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
   // (what it said stays on it while it fades)
   const asked = useRef<Omit<Parameters<typeof Ask>[0], "L" | "lang" | "no" | "coach"> | null>(null);
   if (ask) asked.current = { ask, advice: myTurn && advice ? whisper(advice, lang) : null, go: advice?.move.t !== "pass", onCoach: myTurn ? onCoach : undefined, up: bidding };
@@ -608,7 +618,8 @@ export function Table({
             {myTurn && bidding && <Bids v={v} lang={lang} alone={alone} setAlone={setAlone} onMove={send} advice={advice} L={L} />}
             {ended && next && !children && (
               <Row L={L} className="is-next">
-                <button type="button" className="eu-btn is-main" onClick={next.onPress}>
+                <button type="button" className="eu-btn is-main" onClick={() => afterTick(next.onPress)}>
+                  <Tick />
                   {next.label}
                 </button>
               </Row>

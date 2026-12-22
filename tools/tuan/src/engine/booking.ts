@@ -71,6 +71,8 @@ export interface BookingPlan {
   ask: boolean;
   /** true: its page says how many are free right now (true only where the shop also puts walk-ins on the board) */
   live: boolean;
+  /** 排队等位 (T85, src/engine/line.ts): with every one of them taken, whoever is there may take a number and wait */
+  line: boolean;
   /** where to come: a street address, or "" */
   address: string;
   /** what people should know before they come */
@@ -141,7 +143,9 @@ export function readBookingPlan(input: unknown): BookingPlan | PlanError {
   if (!Array.isArray(shut) || shut.length > BOOKING_SHUT_MAX || !shut.every((day): day is string => typeof day === "string" && DAY_RE.test(day))) return "bad";
   const shared = raw.shared === undefined ? 0 : raw.shared;
   if (!whole(shared, 0, BOOKING_COUNT_MAX)) return "count";
-  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, live: raw.live, address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
+  // (a plan from before there were lines has none)
+  if (raw.line !== undefined && typeof raw.line !== "boolean") return "bad";
+  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, live: raw.live, line: raw.line === true, address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
 }
 
 /** A plan as the database keeps it (JSON, "" for none): the same rules, and none for one that doesn't hold. */
@@ -160,20 +164,20 @@ export function bookingPlanIn(kept: unknown): BookingPlan | null {
 /** 台球厅, KTV, 桌游和剧本杀, 餐厅留位, 美甲美发, 球场, anything else: what a shop picks the first time, instead of an empty form. */
 export const BOOKING_PRESETS = ["pool", "ktv", "games", "tables", "beauty", "court", "other"] as const;
 export type BookingPreset = (typeof BOOKING_PRESETS)[number];
-interface Preset extends Pick<BookingPlan, "unit" | "shared" | "step" | "least" | "most" | "lead" | "hold" | "gap" | "live"> {
+interface Preset extends Pick<BookingPlan, "unit" | "shared" | "step" | "least" | "most" | "lead" | "hold" | "gap" | "live" | "line"> {
   hours: BookingHours;
   /** (their names are the shop's language: BookSetup.tsx has them, in this order) */
   kinds: Pick<BookingKind, "count" | "seats" | "minutes">[];
 }
 const HOURS = (from: number, to: number): BookingHours => ({ from: from * 60, to: to * 60 });
 const PRESETS: Record<BookingPreset, Preset> = {
-  pool: { unit: "table", shared: 0, kinds: [{ count: 6, seats: 0, minutes: null }, { count: 2, seats: 0, minutes: null }], hours: HOURS(12, 26), step: 30, least: 60, most: 240, lead: 0, hold: 15, gap: 0, live: true },
-  ktv: { unit: "room", shared: 0, kinds: [{ count: 4, seats: 6, minutes: null }, { count: 2, seats: 12, minutes: null }], hours: HOURS(14, 26), step: 30, least: 120, most: 360, lead: 0, hold: 15, gap: 0, live: true },
-  games: { unit: "desk", shared: 0, kinds: [{ count: 4, seats: 8, minutes: null }, { count: 2, seats: 8, minutes: 240 }], hours: HOURS(12, 24), step: 30, least: 120, most: 480, lead: 0, hold: 15, gap: 0, live: true },
-  tables: { unit: "desk", shared: 0, kinds: [{ count: 6, seats: 4, minutes: 90 }, { count: 2, seats: 8, minutes: 120 }], hours: HOURS(11, 22), step: 30, least: 60, most: 180, lead: 30, hold: 15, gap: 0, live: false },
-  beauty: { unit: "seat", shared: 1, kinds: [{ count: 1, seats: 1, minutes: 90 }, { count: 1, seats: 1, minutes: 150 }], hours: HOURS(10, 19), step: 30, least: 60, most: 180, lead: 120, hold: 10, gap: 0, live: false },
-  court: { unit: "court", shared: 0, kinds: [{ count: 4, seats: 0, minutes: null }], hours: HOURS(9, 23), step: 60, least: 60, most: 180, lead: 0, hold: 15, gap: 0, live: true },
-  other: { unit: "room", shared: 0, kinds: [{ count: 1, seats: 0, minutes: null }], hours: HOURS(10, 20), step: 30, least: 60, most: 180, lead: 60, hold: 15, gap: 0, live: false },
+  pool: { unit: "table", shared: 0, kinds: [{ count: 6, seats: 0, minutes: null }, { count: 2, seats: 0, minutes: null }], hours: HOURS(12, 26), step: 30, least: 60, most: 240, lead: 0, hold: 15, gap: 0, live: true, line: true },
+  ktv: { unit: "room", shared: 0, kinds: [{ count: 4, seats: 6, minutes: null }, { count: 2, seats: 12, minutes: null }], hours: HOURS(14, 26), step: 30, least: 120, most: 360, lead: 0, hold: 15, gap: 0, live: true, line: true },
+  games: { unit: "desk", shared: 0, kinds: [{ count: 4, seats: 8, minutes: null }, { count: 2, seats: 8, minutes: 240 }], hours: HOURS(12, 24), step: 30, least: 120, most: 480, lead: 0, hold: 15, gap: 0, live: true, line: true },
+  tables: { unit: "desk", shared: 0, kinds: [{ count: 6, seats: 4, minutes: 90 }, { count: 2, seats: 8, minutes: 120 }], hours: HOURS(11, 22), step: 30, least: 60, most: 180, lead: 30, hold: 15, gap: 0, live: false, line: true },
+  beauty: { unit: "seat", shared: 1, kinds: [{ count: 1, seats: 1, minutes: 90 }, { count: 1, seats: 1, minutes: 150 }], hours: HOURS(10, 19), step: 30, least: 60, most: 180, lead: 120, hold: 10, gap: 0, live: false, line: false },
+  court: { unit: "court", shared: 0, kinds: [{ count: 4, seats: 0, minutes: null }], hours: HOURS(9, 23), step: 60, least: 60, most: 180, lead: 0, hold: 15, gap: 0, live: true, line: true },
+  other: { unit: "room", shared: 0, kinds: [{ count: 1, seats: 0, minutes: null }], hours: HOURS(10, 20), step: 30, least: 60, most: 180, lead: 60, hold: 15, gap: 0, live: false, line: false },
 };
 /** The plan a kind of place starts from, its prices left for the shop to say. `names`: its kinds', in the order above. */
 export function presetPlan(preset: BookingPreset, names: readonly string[], address = ""): BookingPlan {
@@ -647,12 +651,38 @@ const SAMPLE_NAMES = ["王小明", "李阿姨", "Kevin", "陈太", "阿杰", "Sa
 export const besides = (samples: readonly Booking[], real: readonly Pick<Booking, "status" | "kind" | "place" | "at" | "end">[], shared = false): Booking[] =>
   samples.filter((one) => !real.some((other) => (standing(other) || other.status === "done") && (shared || other.kind === one.kind) && other.place === one.place && other.at < one.end && other.end > one.at));
 
+/** Where an example shop has a line (排队等位, T85), what people wait for there: the kind it has the fewest of, its tables always taken while it's open. */
+export function fullKind(plan: Pick<BookingPlan, "kinds" | "shared" | "line">): BookingKind | null {
+  return plan.line && !plan.shared ? plan.kinds.reduce((least, one) => (one.count <= least.count ? one : least)) : null;
+}
+/** Each of those tables is somebody's for this long, then somebody else's. */
+const FULL_TURN = 100 * MINUTE;
+
 /**
  * 示例店: a day on an example shop's board, made up: the same for everyone who looks, busiest in the
  * evening, and always as the hour has it (some tables in use, some booked, some done). Nothing of it
  * is kept: it's worked out from the date.
  */
 export function sampleBookings(plan: BookingPlan, shopId: string, day: string, now: number): Booking[] {
+  const made = sampleDay(plan, shopId, day, now);
+  const kind = fullKind(plan);
+  const open = openAt(plan, now);
+  if (!kind || !open.open || dayNow(plan, now) !== day) return made;
+  const opened = momentOf(day, hoursOn(plan, day)!.from);
+  return Array.from({ length: kind.count }, (_, n) => n + 1).reduce((all, place) => {
+    // (the tables change hands at different times, so one is never far from free)
+    const shift = Math.round((FULL_TURN / kind.count) * (place - 1));
+    const turn = Math.floor((now - opened + shift) / FULL_TURN);
+    const at = Math.max(opened, opened + turn * FULL_TURN - shift);
+    const end = Math.min(open.until, opened + (turn + 1) * FULL_TURN - shift);
+    const sat: Booking = {
+      code: `F${day.slice(8)}${place}`, shopId, kind: kind.id, what: kind.name, price: kind.price, whole: kind.minutes !== null, place, at, end, loose: false, people: 2, name: "", phone: "", note: "",
+      status: "here", source: "walkin", hereAt: at, doneAt: null, byShop: false, rev: 0, createdAt: at, updatedAt: at,
+    };
+    return [...all.filter((one) => one.kind !== kind.id || one.place !== place || one.end <= at || one.at >= end), sat];
+  }, made);
+}
+function sampleDay(plan: BookingPlan, shopId: string, day: string, now: number): Booking[] {
   const hours = hoursOn(plan, day);
   if (!hours) return [];
   const out: Booking[] = [];

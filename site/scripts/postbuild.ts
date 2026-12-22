@@ -7,7 +7,7 @@
  * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break. The
  * folders that hold only files each have one of their own: see "Missing files" below.)
  *
- * A share picture is used when there is one: public/og/<slug>.jpg or .png, else public/og/default.jpg.
+ * A share picture is used when there is one: public/og/<slug>.png or .jpg, else public/og/default.png.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -31,7 +31,7 @@ const html = readFileSync(join(dist, "index.html"), "utf8");
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const picture = (name: string) => {
-  const file = [`${name}.jpg`, `${name}.png`].find((f) => existsSync(join(root, "public/og", f)));
+  const file = [`${name}.png`, `${name}.jpg`].find((f) => existsSync(join(root, "public/og", f)));
   return file ? `${SITE}/og/${file}` : null;
 };
 
@@ -45,9 +45,9 @@ const SHELL = /<div id="root">[\s\S]*?<\/script>\s*<\/div>/;
 if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in #root: did index.html change?");
 
 /**
- * index.html with this page's head: title, description, canonical, Open Graph and Twitter card.
+ * index.html with this page's head: title, description, canonical, Open Graph and Twitter card, after whatever tags of its own it has (`head`).
  * (`path` null: a page that stands in for many addresses says none, or a chat app reads the card off the one it says.)
- * `head`: more tags of its own, first of all. `bright`: a page in daylight (/tools/price), marked so its wall and the phone's status bar are right from the first paint.
+ * `bright`: a page in daylight (/tools/price), marked so its wall and the phone's status bar are right from the first paint.
  */
 function page(p: { title: string; description: string; path: string | null; image: string | null; head?: string[]; bright?: { mark: string; bar: string } }) {
   const tags = [

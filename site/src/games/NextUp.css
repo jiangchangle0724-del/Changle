@@ -1,0 +1,64 @@
+/* 下一道 (NextUp.tsx): three games on their small stages and the way to all of them, four across */
+.next-up > h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-2);
+  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+}
+.next-up-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.next-up-dish {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1.25 var(--font-text);
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.next-up-dish .ui-tile-stage {
+  aspect-ratio: 1.12;
+  border-radius: var(--r-field);
+}
+.next-up-dish .ui-art {
+  width: 100%;
+  margin: -10% 0 -4%;
+}
+.next-up-all .ui-tile-stage {
+  background: var(--color-surface);
+}
+.next-up-all svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+/* a phone on its side has no height to give: lower stages, and their name for the section goes */
+@media (orientation: landscape) and (max-height: 520px) {
+  .next-up > h3 {
+    display: none;
+  }
+  .next-up-dish .ui-tile-stage {
+    aspect-ratio: 2.4;
+  }
+  .next-up-dish .ui-art {
+    width: 52%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .next-up-dish,
+  .next-up-dish .ui-art {
+    transition: transform var(--dur-enter) var(--ease-out);
+  }
+  .next-up-dish:active {
+    transform: scale(0.95);
+  }
+  .next-up-dish:active .ui-art {
+    transform: translateY(-4%) scale(1.08);
+  }
+}

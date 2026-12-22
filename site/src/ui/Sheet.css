@@ -32,6 +32,22 @@
 .ui-sheet.ui-sheet-leaving::backdrop {
   animation: ui-sheet-fade var(--dur-exit) var(--ease-out) reverse both;
 }
+/* it follows the finger (ui/sheetdrag). Held, its own way in and out don't run over where the finger has
+   it; let go and back where it was, its way in doesn't play a second time (its way out still can);
+   thrown out, it goes the way it was thrown, and the backdrop fades with it. Nothing here moves by
+   itself, so less motion changes nothing: move.ts doesn't glide then */
+.ui-sheet.sheet-held,
+.ui-sheet.sheet-held::backdrop,
+.ui-sheet.sheet-flung {
+  animation: none;
+}
+.ui-sheet.sheet-held {
+  will-change: transform;
+}
+.ui-sheet.sheet-calm:not(.ui-sheet-leaving),
+.ui-sheet.sheet-calm:not(.ui-sheet-leaving)::backdrop {
+  animation: none;
+}
 .ui-sheet-handle {
   display: grid;
   place-items: center;
@@ -71,6 +87,7 @@
   align-self: center;
   font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .ui-sheet-heading .ui-button {
   margin-left: auto;

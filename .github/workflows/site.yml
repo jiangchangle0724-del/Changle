@@ -41,7 +41,6 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx tsx tests/engine.test.ts
-      - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/straightface.test.ts
@@ -53,9 +52,11 @@ jobs:
       - run: npx tsx tests/hide.test.ts
       - run: npx tsx tests/stage.test.ts
       - run: npx tsx tests/draw.test.ts
+      - run: npx tsx tests/drawboard.test.ts
       - run: npx tsx tests/rules.test.ts
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts
+      - run: npx tsx tests/table.test.ts
       - run: npx tsx tests/performer.test.ts
       - run: npx tsx tests/tune.test.ts
       - run: npx tsx tests/tokens.test.ts
@@ -101,6 +102,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-line.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-songs.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts
       - run: npx tsx tests/email-change.test.ts
       - run: npx tsx tests/delete-wait.test.ts

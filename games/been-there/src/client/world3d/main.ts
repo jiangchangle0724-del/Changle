@@ -66,6 +66,7 @@ import { Town } from "./town";
 import { Lamps, lampAt } from "./night";
 import { Coins, GAP_S, coinsFor, type End } from "./coins";
 import { Pins, type OwnerIn } from "./pins";
+import { INK, Stamp3D, type StampIn } from "./stamp";
 import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
 import { askOnly, askScene, askShadows, built, open, pictures, sliceFor } from "./warm";
@@ -165,6 +166,8 @@ export interface FrameIn {
   cheer?: { key: string; colors: string[]; at: number } | null;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
+  /** The latest landing (stamp.ts): a rubber stamp comes down beside the token and leaves its ink. */
+  stamp?: StampIn | null;
   print?: PrintIn;
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
    * with the board by that much, where otherwise it stays put on the screen as the board turns. */
@@ -874,6 +877,16 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // A pin in every place a team owns (pins.ts).
   const pins = new Pins();
   scene.add(pins.root);
+  // "Been here": the stamp that comes down beside a token as it lands (stamp.ts).
+  const stamper = new Stamp3D(Math.min(4, renderer.capabilities.getMaxAnisotropy()), (t) => {
+    try {
+      if (!disposed) renderer.initTexture(t);
+    } catch {
+      // (then with the frame it first shows in)
+    }
+  });
+  scene.add(stamper.root);
+  const inked = new Color();
   // Money changing hands: coins from the payer's traveler to the receiver's (coins.ts).
   const coins = new Coins(o.colors.coin);
   scene.add(coins.mesh);
@@ -1020,6 +1033,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         !!f.draw ||
         sparks.busy ||
         pins.busy ||
+        stamper.busy ||
         [...travelers.values()].some(
           (t) =>
             t.baseNow !== "idle" ||
@@ -1136,6 +1150,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if (cheered.length > 12) cheered.shift();
       sparks.fireworks(clock / 1000, f.cheer.colors.map((c) => new Color(c)));
     }
+    if (stamper.update(f.stamp ?? null, f.tokens, dice.lying, camYaw, dt) && f.stamp) {
+      const at = stamper.debug().at;
+      sparks.stamp(at[0], at[1], INK, inked.set(f.stamp.color));
+    }
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dStamp: unknown }).__w3dStamp = stamper.debug();
     sparks.update(clock / 1000, pxK, dpr);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dSparks: unknown }).__w3dSparks = { ...sparks.count, busy: sparks.busy };
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();

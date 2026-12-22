@@ -100,7 +100,7 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
         <Arm down={!start} />
       </div>
       <div className="tvx-idle-side">
-        <h1>{up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song. It plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
+        <h1 className={!zh && !up && players ? "is-lines" : undefined}>{up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song.\nIt plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
         <p>
           {up
             ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，${up.find ? "正在找视频" : "马上开始"}`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, ${up.find ? "finding the video" : "coming right up"}`)
@@ -208,7 +208,7 @@ export function NowStrip({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (p
             {place.len ? ` / ${clockOf(place.len)}` : ""}
           </span>
         )}
-        {h.r && !held && (big ? <strong className="tvx-now-call">{h.r.sing && <Mic size={26} aria-hidden="true" />}{callOf(h.r, zh, nameOf)}</strong> : <By r={h.r} zh={zh} nameOf={nameOf} size={34} />)}
+        {h.r && !held && (big ? <strong className="tvx-now-call">{h.r.sing && <Mic size={26} aria-hidden="true" />}<RowName text={callOf(h.r, zh, nameOf)} room={h.r.sing ? 306 : 340} /></strong> : <By r={h.r} zh={zh} nameOf={nameOf} size={34} />)}
       </span>
     </section>
   );
