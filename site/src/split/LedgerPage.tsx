@@ -1000,32 +1000,13 @@ export function ExpenseList({
 
 /**
  * 账目 and 结清: the site's tabs, with a line under the one on show that slides to the other as it
- * changes (the tabs' own line jumps). It's put where the tab is once the page has its size, and
- * slides from then on; with less motion it's simply there.
+ * changes (the tabs' own line jumps). The two are as wide as each other, so split.css knows where it
+ * goes and nothing has to be measured as a tab is tapped.
  */
 export function ViewTabs({ lang, view, onChange }: { lang: Lang; view: View; onChange: (v: View) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const ink = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const place = () => {
-      const tab = box.current?.querySelector<HTMLElement>('.ui-tab[aria-selected="true"]');
-      const line = ink.current;
-      if (!tab || !line || !box.current) return;
-      const r = tab.getBoundingClientRect();
-      const b = box.current.getBoundingClientRect();
-      line.style.width = `${r.width}px`;
-      line.style.transform = `translateX(${r.left - b.left}px)`;
-      // (placed once without sliding: from then on it slides)
-      if (!line.classList.contains("is-placed")) requestAnimationFrame(() => line.classList.add("is-placed"));
-    };
-    place();
-    const watch = new ResizeObserver(place);
-    if (box.current) watch.observe(box.current);
-    return () => watch.disconnect();
-  }, [view, lang]);
   return (
-    <div className="split-tabs" ref={box}>
-      <Tabs<View>
+    <div className="split-tabs">
+      <Tabs
         label={say(lang, "views")}
         value={view}
         onChange={onChange}
@@ -1034,7 +1015,7 @@ export function ViewTabs({ lang, view, onChange }: { lang: Lang; view: View; onC
           { key: "settle", label: say(lang, "settle"), panelId: "split-settle" },
         ]}
       />
-      <span className="split-tab-ink" ref={ink} aria-hidden="true" />
+      <span className={`split-tab-ink${view === "settle" ? " is-settle" : ""}`} aria-hidden="true" />
     </div>
   );
 }

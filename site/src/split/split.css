@@ -2150,19 +2150,20 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-tabs .ui-tab[aria-selected="true"] {
   box-shadow: none;
 }
+/* (as wide as a tab: the two share the row, less the tabs' own gap between them) */
 .split-tab-ink {
   position: absolute;
   bottom: 0;
   left: 0;
+  width: calc(50% - var(--space-1) / 2);
   height: 2px;
   border-radius: var(--r-pill);
   background: var(--color-text);
   pointer-events: none;
+  transition: transform var(--dur-enter) var(--ease-out);
 }
-.split-tab-ink.is-placed {
-  transition:
-    transform var(--dur-enter) var(--ease-out),
-    width var(--dur-enter) var(--ease-out);
+.split-tab-ink.is-settle {
+  transform: translateX(calc(100% + var(--space-1)));
 }
 .split-panel.is-from-end {
   animation: split-panel-from-end var(--dur-enter) var(--ease-out) both;
@@ -5063,7 +5064,7 @@ dialog.ui-sheet.split-sheet-calm:not(.ui-sheet-leaving)::backdrop {
   .split-square.is-stamping .split-seal::after {
     animation: none;
   }
-  .split-tab-ink.is-placed {
+  .split-tab-ink {
     transition: none;
   }
   .split-swipe-act:active {
