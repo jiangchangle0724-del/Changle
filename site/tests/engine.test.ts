@@ -73,7 +73,8 @@ import { INK_NAMES } from "../src/components/plateLabels";
 import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
 import { PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
-import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
+import { bankOf, enPieces } from "../src/shared/engine/games/drawBank";
+import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
 import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "../src/online/games/drawHint";
 
 let clock = 1_000_000;
@@ -1395,7 +1396,12 @@ test("draw: word only for drawer, guess scoring, timeout penalty", () =>
     relay = t.eng.flush().relay;
     const rub = relay[0]?.op as { c: string; w: number } | undefined;
     ok(rub?.c === INK_ERASER && rub.w === 0.06, `the eraser's stroke goes through, no wider than the widest brush (${JSON.stringify(rub)})`);
-    ok(INK_COLORS.length === 6 && INK_NAMES.length === INK_COLORS.length, "every ink has a name for a screen reader");
+    ok(INK_COLORS.length === 7 && INK_NAMES.length === INK_COLORS.length, "every ink has a name for a screen reader");
+    // a page opened before the inks changed still draws in its own red and pink
+    for (const c of INK_BEFORE) {
+      t.eng.stroke("p0", { o: "b", id: `old${c}`, c, w: 0.02, p: [0.4, 0.4] });
+      ok((t.eng.flush().relay[0]?.op as { c: string } | undefined)?.c === c, `the old ${c} is still ink`);
+    }
     t.g("p1", "guess", { text: "not it" });
     t.g("p1", "guess", { text: dv.word!.en.toUpperCase() });
     const after = t.view<Extract<GameView, { id: "draw" }>>("p2");
@@ -1409,7 +1415,7 @@ test("draw: word only for drawer, guess scoring, timeout penalty", () =>
     ok(t.view<Extract<GameView, { id: "draw" }>>("p0").drawer === "p1", "next drawer");
     t.g("p1", "pick", { d: 2 });
     t.advance(81_000);
-    t.advance(1000);
+    t.advance(2000);
     ok(t.pens().some((p) => p.who.includes("p1")), "nobody guessed: drawer drinks");
   }),
 );
@@ -1541,6 +1547,38 @@ test("draw: more of the hint goes up as the round runs down: the kind halfway, a
   }),
 );
 
+test("draw: from halfway, pieces to tap: they make the answer, and only the ones still guessing get them", () =>
+  keepSeed(() => {
+    type V = Extract<GameView, { id: "draw" }>;
+    // every word there is: the pieces hold the answer, however often a character comes in it, among others
+    const dice = { int: (n: number) => Math.floor(host.rand() * n), shuffle: <T>(a: T[]) => a.map((x) => ({ x, k: host.rand() })).sort((p, q) => p.k - q.k).map((p) => p.x) };
+    const bad: string[] = [];
+    for (const w of DRAW_WORDS) {
+      const b = bankOf(w, dice);
+      for (const [pieces, n, answer] of [
+        [b.zh, b.zhN, w.zh],
+        [b.en, b.enN, w.en],
+      ] as const) {
+        const mine = pieces === b.zh ? [...answer].filter((c) => /[\p{L}\p{N}]/u.test(c)) : enPieces(answer);
+        const left = [...pieces];
+        const has = mine.every((p) => left.includes(p) && left.splice(left.indexOf(p), 1));
+        if (!has || mine.length !== n || pieces.length < n + 4 || pieces.length > 16 || !drawMatches(mine.join(""), w)) bad.push(`${answer} ${pieces.join("|")}`);
+      }
+    }
+    ok(!bad.length, `the pieces of all ${DRAW_WORDS.length} words make the word, and tapped in order they're a right guess (${bad.slice(0, 3).join("; ")})`);
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "draw" });
+    t.g("p0", "pick", { k: 1 });
+    ok(!t.view<V>("p1").bank, "none at first");
+    t.g("p2", "guess", { text: t.view<V>("p0").word!.zh });
+    t.advance(DRAW_ROUND_MS / 2 + 5);
+    const [d, g, done] = ["p0", "p1", "p2"].map((id) => t.view<V>(id));
+    ok(!!g.bank && !d.bank && !done.bank, "from halfway the ones still guessing have them; the drawer and whoever got it don't");
+    ok(done.word?.zh === d.word!.zh && !g.word, "whoever got it sees the word; the others don't");
+    t.act("p3", { a: "watch", on: true });
+    ok(!t.view<V>("p3").bank, "nor does a seat that only watches");
+  }));
+
 test("draw: a guess that's nearly right says so, to the one who typed it and to the drawer only", () =>
   keepSeed(() => {
     type V = Extract<GameView, { id: "draw" }>;
@@ -1602,7 +1640,7 @@ test("draw: a lap: everyone draws once, then the podium, the awards and the lap'
     // p1 draws: nobody gets it
     t.g("p1", "pick", { k: 0 });
     t.g("p1", "giveup");
-    t.advance(1000);
+    t.advance(2000);
     ok(t.view<V>("p1").upnext === "p2", "then p2");
     t.g("p1", "next");
     // p2 draws: p1 gets it first after 2 seconds, then p0
@@ -1641,7 +1679,7 @@ test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, t
     for (const d of ["p0", "p1"]) {
       t.g(d, "pick", { d: 1 });
       t.g(d, "giveup");
-      t.advance(1000);
+      t.advance(2000);
       t.g(d, "next");
     }
     ok(t.view<V>("p0").drawer === "p2", "p2 draws the third round");
@@ -1866,7 +1904,7 @@ function nobodyLeft() {
   let v = t.view<V>("p0");
   ok(v.phase === "result" && v.alone && !!v.word && !v.solved.length && v.left === null, "the round is over at once: the word goes up, and it says nobody was left to guess");
   t.advance(DRAW_ROUND_MS + 1000);
-  t.advance(1000);
+  t.advance(2000);
   ok(!t.pens().length, "nobody drinks for it, then or when the minute would have run out");
   t.g("p0", "next");
   ok(t.view<V>("p0").phase === "final", "p0 has drawn and nobody else is here: the lap's end");
@@ -1876,14 +1914,14 @@ function nobodyLeft() {
   // drawing with nobody to guess: the minute runs out, or the drawer ends it, and nobody drinks
   t.g("p0", "pick", { d: 1 });
   t.advance(DRAW_ROUND_MS + 1000);
-  t.advance(1000);
+  t.advance(2000);
   v = t.view<V>("p0");
   ok(v.phase === "result" && v.alone && !t.pens().length, "the minute runs out: no penalty");
   t.g("p0", "next");
   t.g("p0", "again");
   t.g("p0", "pick", { d: 1 });
   t.g("p0", "giveup");
-  t.advance(1000);
+  t.advance(2000);
   ok(t.view<V>("p0").alone && !t.pens().length, "the drawer ends it: no penalty");
 
   // three at the table: one guesser leaves, one is still guessing, so the round goes on; nobody
@@ -1894,7 +1932,7 @@ function nobodyLeft() {
   u.act("p2", { a: "leave" });
   ok(u.view<V>("p0").phase === "draw", "p1 is still guessing");
   u.advance(DRAW_ROUND_MS + 1000);
-  u.advance(1000);
+  u.advance(2000);
   const uv = u.view<V>("p0");
   ok(uv.phase === "result" && !uv.alone && u.pens().some((p) => p.who.includes("p0")), "nobody got it: the drawer drinks");
 
