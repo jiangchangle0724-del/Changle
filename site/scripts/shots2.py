@@ -49,7 +49,7 @@ with sync_playwright() as p:
         pg.locator(".game-actions .btn-primary").click(), pg.wait_for_timeout(5200),
         pg.locator(".game-actions .btn-porcelain").click(), pg.wait_for_timeout(700)))
     shot(ctx, "#/g/prompts", "m2-prompts.png", actions=lambda pg: (pg.locator(".btn-primary").last.click(), pg.wait_for_timeout(900)))
-    shot(ctx, "#/g/prompts", "m2-prompts-likely.png", actions=lambda pg: (pg.locator(".heat-tab button").nth(1).click(), pg.wait_for_timeout(300), pg.locator(".btn-primary").last.click(), pg.wait_for_timeout(900)))
+    shot(ctx, "#/g/prompts", "m2-prompts-likely.png", actions=lambda pg: (pg.locator(".game-setup").click(), pg.locator(".seg button").nth(1).click(), pg.locator("dialog[open] button").last.click(), pg.wait_for_timeout(500), pg.locator(".btn-primary").last.click(), pg.wait_for_timeout(900)))
     shot(ctx, "#/g/king", "m2-king.png", actions=lambda pg: (pg.locator(".holder-svg g[role=button]").nth(2).click(), pg.wait_for_timeout(1300)))
     shot(ctx, "#/g/wheel", "m2-wheel.png", actions=lambda pg: (pg.locator(".btn-primary").last.click(), pg.wait_for_timeout(5200)))
     shot(ctx, "#/g/undercover", "m2-undercover-closed.png", actions=lambda pg: (pg.locator(".btn-primary").last.click(), pg.wait_for_timeout(700)))

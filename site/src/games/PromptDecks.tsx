@@ -118,9 +118,10 @@ function Layer({
   const glareX = useMotionValue(0);
   const glareY = useMotionValue(0);
   const dragging = useRef(false);
-  // (motion calls a drag that ends on the card a tap too)
-  const dragged = useRef(false);
   const from = useRef(0);
+  // where the finger came down, for a tap (motion's own would make every card a stop for the Tab key,
+  // and calls a drag that ends on the card a tap)
+  const down = useRef<{ x: number; y: number } | null>(null);
   const hold = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - box.left) / box.width - 0.5;
@@ -146,7 +147,7 @@ function Layer({
       drag={can ? "x" : false}
       dragMomentum={false}
       onPointerDown={(e) => {
-        dragged.current = false;
+        down.current = can ? { x: e.clientX, y: e.clientY } : null;
         if (!can) return;
         const box = e.currentTarget.getBoundingClientRect();
         if (Math.abs(place.x.get()) < 4) grip.current = e.clientY - box.top > box.height * 0.6 ? -1 : 1;
@@ -155,16 +156,23 @@ function Layer({
       onPointerMove={(e) => {
         if (can && (e.buttons || e.pointerType === "touch")) hold(e);
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
         letGo();
-        // caught on its way home and let go again without a drag
-        if (can && !dragging.current && Math.abs(place.x.get()) > 0.5) home(place);
+        const at = down.current;
+        down.current = null;
+        if (!can || dragging.current || !at) return;
+        // caught on its way home and let go again without a drag, or just tapped
+        if (Math.abs(place.x.get()) > 0.5) home(place);
+        else if (Math.hypot(e.clientX - at.x, e.clientY - at.y) < 8) onTouch();
       }}
-      onPointerCancel={letGo}
+      onPointerCancel={() => {
+        down.current = null;
+        letGo();
+      }}
       onPointerLeave={letGo}
       onDragStart={() => {
         dragging.current = true;
-        dragged.current = true;
+        down.current = null;
         place.y.stop();
         from.current = place.y.get();
       }}
@@ -176,9 +184,6 @@ function Layer({
         const back = Math.sign(velocity.x) !== Math.sign(x) && Math.abs(velocity.x) > 250;
         if (!back && (Math.abs(x) > Math.min(FAR, width * 0.3) || (Math.abs(velocity.x) > FAST && Math.abs(x) > 10))) onThrow(Math.sign(x), velocity);
         else home(place, velocity);
-      }}
-      onTap={() => {
-        if (can && !dragged.current) onTouch();
       }}
     >
       {children(toy)}
@@ -225,7 +230,8 @@ function Countdown({ go, toy, sound, still, onDone }: { go: string; toy: string;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [beat, sound]);
   return (
-    <motion.button type="button" className="pd-count" onClick={finish} aria-label={go} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+    <motion.button type="button" className="pd-count" onClick={finish} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+      <span className="ui-visually-hidden">{go}</span>
       <AnimatePresence initial={false}>
         {beat >= 0 && (
           <motion.span
@@ -742,8 +748,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           toyStyle={toy}
           how={
             g.mode === "never"
-              ? pen.line({ zh: "念出来，做过的点自己的脸，喝", en: "Read it out. Done it? Tap your face and drink." }, { zh: "念出来，做过的点自己的脸，受罚", en: "Read it out. Done it? Tap your face and pay." })
-              : pen.line({ zh: "念出来，数到三一起指，被指最多的喝", en: "Read it out, point on three. The most pointed-at drinks." }, { zh: "念出来，数到三一起指，被指最多的受罚", en: "Read it out, point on three. The most pointed-at pays." })
+              ? pen.line({ zh: "念出来，做过的人点自己的脸，喝一口", en: "Read it out. Done it? Tap your face and drink." }, { zh: "念出来，做过的人点自己的脸，受罚", en: "Read it out. Done it? Tap your face and pay." })
+              : pen.line({ zh: "念出来，数到三一起指，被指最多的喝一口", en: "Read it out, point on three. The most pointed-at drinks." }, { zh: "念出来，数到三一起指，被指最多的受罚", en: "Read it out, point on three. The most pointed-at pays." })
           }
         />
       );

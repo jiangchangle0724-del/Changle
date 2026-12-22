@@ -12,7 +12,8 @@ type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; d
  * build passed or failed on that one title. The title is hidden, not masked: a mask is drawn the size of
  * the title, and that changes with the award. The rest of the screen still counts.
  */
-const HIDE: Record<string, string[]> = { superlatives: ['.award-title'] };
+/* (我从来没有 lies face up under its cover: the edge of the next card peeks out in the color of whatever was drawn) */
+const HIDE: Record<string, string[]> = { superlatives: ['.award-title'], 'never-have-i-ever': ['.pd-layer.is-next'] };
 const screens: Screen[] = [
   ...(['zh', 'en'] as const).flatMap(lang => [
     { name: `home-${lang}`, path: '/', ready: '.board', lang },

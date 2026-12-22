@@ -10,6 +10,12 @@
   margin-inline: calc(-1 * var(--space-2));
   justify-self: center;
 }
+/* (a glove stands higher than a face: clear of the name in the row above) */
+@media (min-height: 600px) {
+  .pd-people.has-hands {
+    row-gap: 9px;
+  }
+}
 .pd-one {
   position: relative;
   display: grid;
@@ -99,28 +105,35 @@
 /* fingers still up */
 .pd-one-hand {
   position: absolute;
-  top: -11px;
-  right: -17px;
-  display: flex;
-  align-items: center;
+  top: -14px;
+  right: -7px;
 }
 .pd-one-hand img {
-  width: 30px;
-  height: 30px;
+  display: block;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
   filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--night) 55%, transparent));
 }
 .pd-one-hand b {
-  margin-left: -6px;
-  font-size: var(--text-sm);
-  font-weight: 800;
-  text-shadow: 0 1px 3px var(--night);
+  position: absolute;
+  right: -1px;
+  bottom: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  outline: 2px solid var(--color-bg);
+  background: var(--moon);
+  color: var(--night);
+  font: 800 var(--text-xs) / 18px var(--font-text);
+  text-align: center;
 }
 .pd-one-hand.is-last b {
-  color: var(--warn);
+  background: var(--warn);
 }
 .pd-one.is-out .pd-one-hand b {
-  color: var(--stop);
+  background: var(--stop);
 }
 /* online: this phone's own player; has answered (not what); who pointed at them */
 .pd-one.is-me .pd-one-name {

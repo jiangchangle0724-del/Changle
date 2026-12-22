@@ -123,6 +123,7 @@
 
 /* what it says, standing on its bottom edge */
 .pd-face {
+  --pad: clamp(14px, 5.6cqmin, 40px);
   position: absolute;
   inset: 0;
   display: flex;
@@ -130,7 +131,7 @@
   align-items: flex-start;
   justify-content: flex-end;
   gap: 6px;
-  padding: clamp(14px, 5.6cqmin, 40px);
+  padding: var(--pad);
   text-align: start;
 }
 .pd-face > p {
@@ -139,8 +140,8 @@
 }
 .pd-cat {
   position: absolute;
-  top: clamp(14px, 5.6cqmin, 40px);
-  left: clamp(14px, 5.6cqmin, 40px);
+  top: var(--pad);
+  left: var(--pad);
   padding: 0.5em 0.8em;
   border-radius: var(--r-pill);
   background: var(--ink);
@@ -161,7 +162,8 @@
 }
 .pd-text {
   font-family: var(--font-text);
-  font-size: calc(var(--fs) * var(--k, 1));
+  /* (--w: a line of two halves, small enough for the longer one to stay whole) */
+  font-size: min(calc(var(--fs) * var(--k, 1)), calc((100cqw - 2 * var(--pad)) / var(--w, 1) * 0.99));
   font-weight: 900;
   line-height: 1.22;
   letter-spacing: -0.01em;
@@ -256,8 +258,8 @@
 .pd-face > .pd-twist {
   position: relative;
   max-width: calc(100% + 12px);
-  margin: 0 0 6px calc(-7px - clamp(14px, 5.6cqmin, 40px));
-  padding: 8px 18px 8px clamp(18px, calc(5.6cqmin + 4px), 40px);
+  margin: 0 0 6px calc(-7px - var(--pad));
+  padding: 8px 18px 8px calc(var(--pad) + 7px);
   border-radius: 4px var(--r-pill) var(--r-pill) 4px;
   background: var(--moon);
   box-shadow: 0 8px 16px -6px color-mix(in srgb, var(--night) 60%, transparent);
@@ -296,6 +298,9 @@
 .pd-stamp:lang(en) {
   font-family: var(--font-display);
   font-size: clamp(1.375rem, 9cqmin, 5rem);
+}
+.pd-bang {
+  margin-inline-end: -0.48em;
 }
 
 /* ---------- the cover ---------- */
@@ -455,95 +460,6 @@
   cursor: default;
 }
 
-/* ---------- everyone's fingers ---------- */
-.pd-hands {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-3) var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pd-hand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 68px;
-  max-width: 96px;
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.pd-gloves {
-  display: flex;
-}
-.pd-gloves img {
-  width: 56px;
-  height: 56px;
-}
-.pd-gloves img + img {
-  margin-left: -24px;
-}
-.pd-hand-line {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  max-width: 100%;
-}
-.pd-hand-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--who, var(--color-text));
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pd-hand-n {
-  color: var(--color-text);
-}
-.pd-hand.is-last .pd-hand-n {
-  color: var(--warn);
-}
-.pd-hand.is-out .pd-gloves {
-  opacity: 0.55;
-}
-.pd-hand.is-out .pd-hand-name {
-  color: var(--color-text-2);
-  text-decoration: line-through;
-}
-.pd-hand.is-out .pd-hand-n {
-  color: var(--stop);
-}
-.pd-hand.is-hot .pd-gloves {
-  animation: pd-fold var(--dur-emphasis) var(--ease-pop) both;
-}
-@keyframes pd-fold {
-  from {
-    scale: 1.5;
-    rotate: -12deg;
-  }
-}
-
-/* ---------- this game is over ---------- */
-.pd-out {
-  text-align: center;
-}
-.pd-out-kicker {
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.pd-out-who {
-  margin: 0;
-  color: var(--stop);
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: 800;
-  line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
-}
-
 /* ---------- 这局小结: a title, who has it, how many times ---------- */
 .pd-recap {
   display: grid;
@@ -595,9 +511,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pd-hand.is-hot .pd-gloves {
-    animation: none;
-  }
   .pd-pick:active:not(:disabled) {
     scale: none;
   }

@@ -4,15 +4,14 @@ import { CATS, type Cat, type Mode } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import { art } from "../lib/art";
 import type { PromptsTally } from "../shared/protocol";
-import { awardsOf, fillWho, fingersLeft, WHO, type Fingers, type Twist } from "../shared/prompts";
+import { awardsOf, fillWho, WHO, type Twist } from "../shared/prompts";
 import { usePenaltyText, useStore } from "../store";
-import { prop } from "../ui/props";
 import "./PromptCard.css";
 
 /*
  * 我从来没有's table, the same on one phone (PromptDecks.tsx), on every phone online
- * (online/games/NetPrompts.tsx) and on the big screen (TvPrompts.tsx): the cards, the 分类 to pick,
- * everyone's fingers and the titles at the end. Every 分类 is a color and a toy of its own, so the
+ * (online/games/NetPrompts.tsx) and on the big screen (TvPrompts.tsx): the cards, the 分类 to pick
+ * and the titles at the end. Every 分类 is a color and a toy of its own, so the
  * whole room knows what's coming before anyone has read a word; 辣 is the black one.
  */
 
@@ -44,7 +43,8 @@ export function words(text: string): string[] {
   let open = "";
   for (const { segment } of new Intl.Segmenter("zh", { granularity: "word" }).segment(text)) {
     if (LEADS.test(segment)) open += segment;
-    else if (out.length && !open && HANGS.test(segment)) out[out.length - 1] += segment;
+    // (刚认识的人: the one word 的 leads to stays with it)
+    else if (out.length && !open && (HANGS.test(segment) || (segment.length === 1 && out[out.length - 1].endsWith("的")))) out[out.length - 1] += segment;
     else {
       out.push(open + segment);
       open = "";
@@ -104,10 +104,26 @@ export const TOY: Record<Look, string> = {
   titles: "superlatives",
 };
 
-/** How big a line prints, from 1 (a word or two) to 5: by how much room it takes, a Latin letter being about half a Chinese one. */
+/** How much room a line takes, in Chinese characters (a Latin letter is about half of one). */
+const wide = (text: string) => [...text].reduce((n, c) => n + (/[⺀-￯“”…—]/.test(c) ? 1 : 0.55), 0);
+/** How big a line prints, from 1 (a word or two) to 5. */
 export function sizeOf(text: string) {
-  const w = [...text].reduce((n, c) => n + (/[⺀-￯“”…—]/.test(c) ? 1 : 0.5), 0);
+  const w = wide(text);
   return w <= 4 ? 1 : w <= 8 ? 2 : w <= 13 ? 3 : w <= 19 ? 4 : 5;
+}
+/** What a line of two halves holds at each size, printed a little smaller than usual at the most. */
+const HALF = [0, 5, 8, 10.4, 13, 15];
+/**
+ * A Chinese line of two halves (把快递藏起来，怕家里人说我又乱买) breaks at its comma, as it's said, and
+ * prints small enough that the longer half stays whole (`w`: how wide that is). Null when it isn't one,
+ * or a half is too long for that.
+ */
+export function halves(text: string, name = ""): { a: string; b: string; w: number } | null {
+  const at = text.indexOf("，");
+  if (at < 2 || at !== text.lastIndexOf("，") || text.length - at < 4) return null;
+  const [a, b] = [text.slice(0, at + 1), text.slice(at + 1)];
+  const w = Math.max(wide(a.replace(WHO, name)), wide(b.replace(WHO, name)));
+  return w <= HALF[sizeOf(text.replace(WHO, name))] ? { a, b, w } : null;
 }
 
 /** What every card is made of: its color, the light behind its toy, and the toy, which stands out over the top edge. */
@@ -147,6 +163,7 @@ export function PromptCard({
   const look: Look = from === "deck" ? (card.cat ?? "life") : from;
   const text = zh ? card.zh : card.en;
   const label = name || (zh ? "TA" : "them");
+  const two = zh ? halves(text, label) : null;
   const kind = from === "own" ? (zh ? "你们写的" : "Yours") : from === "ai" ? (zh ? "AI 出的" : "From AI") : card.cat ? catName(card.cat, lang) : "";
   return (
     <Stock look={look} toyStyle={toyStyle}>
@@ -154,8 +171,16 @@ export function PromptCard({
         {kind && <span className="pd-cat">{kind}</span>}
         {twist && <TwistTag mode={mode} twist={twist} lang={lang} />}
         <p className="pd-lead">{leadOf(mode, lang)}</p>
-        <p className="pd-text" data-size={sizeOf(text.replace(WHO, label))} lang={zh ? "zh-CN" : "en"}>
-          <Named text={text} name={label} lang={lang} />
+        <p className="pd-text" data-size={sizeOf(text.replace(WHO, label))} style={two ? ({ "--w": two.w } as CSSProperties) : undefined} lang={zh ? "zh-CN" : "en"}>
+          {two ? (
+            <>
+              <Named text={two.a} name={label} lang={lang} />
+              <br />
+              <Named text={two.b} name={label} lang={lang} />
+            </>
+          ) : (
+            <Named text={text} name={label} lang={lang} />
+          )}
         </p>
         {/* (what the table wrote is in one language only) */}
         {card.zh !== card.en && (
@@ -218,8 +243,9 @@ export function TwistTag({ mode, twist, lang }: { mode: Mode; twist: Twist; lang
   );
 }
 
-/** The ink stamp on a card that's been paid for. */
-export function Stamp({ still, children }: { still: boolean; children: ReactNode }) {
+/** The ink stamp on a card that's been paid for. (A Chinese ！ is half empty: that half goes, or the word sits off center.) */
+export function Stamp({ still, children }: { still: boolean; children: string }) {
+  const bang = children.endsWith("！");
   return (
     <motion.span
       className="pd-stamp"
@@ -228,7 +254,8 @@ export function Stamp({ still, children }: { still: boolean; children: ReactNode
       animate={{ opacity: 1, scale: 1, rotate: -13 }}
       transition={{ type: "spring", stiffness: 900, damping: 40, mass: 0.9, opacity: { duration: 0.06 } }}
     >
-      {children}
+      {bang ? children.slice(0, -1) : children}
+      {bang && <span className="pd-bang">！</span>}
     </motion.span>
   );
 }
@@ -284,47 +311,6 @@ export function CatTiles({ packs, onToggle, disabled = false, own = 0, onWrite }
 
 /** The chosen 分类 with `c` turned on or off, in the order they're shown in. */
 export const toggled = (packs: readonly Cat[], c: Cat): Cat[] => CATS.map((k) => k.id).filter((id) => (id === c ? !packs.includes(c) : packs.includes(id)));
-
-/**
- * 数手指: everyone's glove with as many fingers up as they have left (two gloves while there are more
- * than five). One folds as its owner is caught (`hot`).
- */
-export function Hands({ people, fingers, lost, lang, hot = [] }: { people: { id: string; name: string; color?: string }[]; fingers: number; lost: Record<string, number>; lang: Lang; hot?: string[] }) {
-  const zh = lang === "zh";
-  return (
-    <ul className="pd-hands" aria-label={zh ? "每人还剩几根手指" : "Fingers still up"}>
-      {people.map((p) => {
-        const n = fingersLeft(fingers, lost, p.id);
-        return (
-          <li key={p.id} className={`pd-hand${n === 0 ? " is-out" : n === 1 ? " is-last" : ""}${hot.includes(p.id) ? " is-hot" : ""}`} style={p.color ? ({ "--who": p.color } as CSSProperties) : undefined}>
-            <span key={n} className="pd-gloves" aria-hidden="true">
-              {fingers > 5 && <img src={prop(`hand-${Math.max(0, n - 5)}`)} alt="" width={288} height={288} />}
-              <img src={prop(`hand-${Math.min(5, n)}`)} alt="" width={288} height={288} />
-            </span>
-            <span className="pd-hand-line">
-              <span className="pd-hand-name">{p.name}</span>
-              <span className="pd-hand-n tabular">
-                {n}
-                <span className="ui-visually-hidden">{zh ? " 根" : n === 1 ? " finger" : " fingers"}</span>
-              </span>
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** Who just folded their last finger: this game is over. */
-export function OutLine({ names, fingers, lang }: { names: string[]; fingers: Fingers; lang: Lang }) {
-  const zh = lang === "zh";
-  return (
-    <div className="pd-out" role="status">
-      <p className="pd-out-kicker">{zh ? `${fingers} 根手指都弯下去了` : `All ${fingers} fingers down`}</p>
-      <p className="pd-out-who">{zh ? `${names.join("、")} 输了` : `${names.join(", ")} ${names.length > 1 ? "are" : "is"} out`}</p>
-    </div>
-  );
-}
 
 /** 这局小结 (the game's recap, and the gold card): only what happened, ties name everyone tied. */
 export function PromptsRecap({ lang, people, tally }: { lang: Lang; people: { id: string; name: string; color?: string }[]; tally: Record<string, PromptsTally> }) {

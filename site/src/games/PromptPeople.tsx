@@ -83,7 +83,7 @@ export function PromptPeople({
   const most = across(n) >= 5 || n > 6 ? 3 : 5;
   return (
     <div
-      className={`pd-people${calling ? " is-calling" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}`}
+      className={`pd-people${calling ? " is-calling" : ""}${flipping ? " is-flipping" : ""}${voters ? " has-voters" : ""}${fingers ? " has-hands" : ""}`}
       style={{ "--across": across(n), "--across-short": acrossShort(n), "--short": faceShort(n) / size, "--flip": `${PROMPTS_FLIP}ms` } as CSSProperties}
       role="group"
       aria-label={zh ? "谁" : "Who"}
@@ -104,7 +104,6 @@ export function PromptPeople({
             className={`pd-one${on ? " is-on" : ""}${back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}`}
             style={{ "--who": p.color, "--i": i } as CSSProperties}
             aria-pressed={onTap && !sits ? on : undefined}
-            aria-label={so ? `${p.name}${zh ? "，" : ", "}${so}` : p.name}
             aria-disabled={!onTap || sits || undefined}
             onClick={() => {
               if (onTap && !sits) onTap(p.id);
@@ -133,6 +132,12 @@ export function PromptPeople({
               {gain > 0 && cup && !fingers && <b className="pd-one-gain tabular">+{gain}</b>}
             </span>
             <span className="pd-one-name">{sits ? (zh ? "说的是 TA" : "it's them") : p.name}</span>
+            {(sits || so) && (
+              <span className="ui-visually-hidden">
+                {sits ? ` ${p.name}` : ""}
+                {so && `${zh ? "，" : ", "}${so}`}
+              </span>
+            )}
             {voters && (
               <span className="pd-one-from" aria-label={from.length ? (zh ? `${from.map((x) => x.name).join("、")} 选的` : `picked by ${from.map((x) => x.name).join(", ")}`) : undefined}>
                 {from.slice(0, from.length > most ? most - 1 : most).map((x, k) => (
