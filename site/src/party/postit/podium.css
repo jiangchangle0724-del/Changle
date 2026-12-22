@@ -1,0 +1,92 @@
+/* 额头便利贴: the end of a round, everyone with their notes piled on their head (Podium.tsx). */
+.pi-podium {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 112px));
+  justify-content: center;
+  align-items: end;
+  gap: var(--space-4) var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pi-podium > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+/* room for the tallest pile and the crown, so nothing moves as they grow */
+.pi-podium-pile {
+  position: relative;
+  z-index: 1;
+  width: 62%;
+  height: calc(var(--step) * var(--tall) + 34px);
+  margin-bottom: -34%;
+}
+.pi-podium-pile > img {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--i) * var(--step));
+  width: 118%;
+  height: auto;
+  translate: -50% 38%;
+  transform: perspective(420px) rotateX(64deg) rotateZ(var(--r));
+  animation: pi-podium-land var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-podium-land {
+  from {
+    opacity: 0;
+    translate: -50% -26%;
+  }
+}
+.pi-podium-pile > .pi-podium-crown {
+  width: 132%;
+  translate: -50% 26%;
+  transform: none;
+  animation: pi-podium-crown var(--dur-emphasis) var(--ease-pop);
+}
+@keyframes pi-podium-crown {
+  from {
+    opacity: 0;
+    translate: -50% -40%;
+    rotate: -18deg;
+  }
+}
+.pi-podium-who {
+  display: block;
+  width: 100%;
+}
+.pi-podium-who > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pi-podium-score {
+  margin-top: -8%;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.pi-podium > .is-top .pi-podium-score {
+  color: var(--gel-lemon);
+}
+.pi-podium-name {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-podium > .is-low .pi-podium-who {
+  filter: saturate(0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-podium-pile > img,
+  .pi-podium-pile > .pi-podium-crown {
+    animation: none;
+  }
+}

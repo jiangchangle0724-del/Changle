@@ -73,6 +73,17 @@ product's name or picture as a reference. The prompts' main points are recorded 
 属于 **AI 生成图片**。提示词只描述要画的东西，不使用其他产品的名称或图片作参考；提示词要点
 记录在 `tools/when/src/client/art/README.md`。
 
+# 额头便利贴 · Post-it Note: the marker pen, the paper and the pictures
+
+* **The marker pen** the notes are written with (`site/src/party/postit/paper/marker*.woff2`, since
+  2026-12-22) is [霞鹜漫黑 LXGW Marker Gothic](https://github.com/lxgw/LxgwMarkerGothic), SIL Open Font
+  License 1.1 (`paper/OFL-LXGWMarkerGothic.txt`), cut down by `site/scripts/marker_font.py` to the
+  characters the game writes. The font names no reserved name.
+* **The paper** is the site's own code (`paper/shaders.ts`), its sounds the site's own synthesised ones
+  (`feel.ts`): no pictures of paper, no recordings.
+* **The figures, the pads and the notes** (`site/public/art/v1/postit/`) are the site's own, modelled and
+  drawn by `site/scripts/art/postit.py`. The words in the decks are names and titles, nothing more.
+
 # 打碟 · DJ Booth: two skills for the assistant (not the site)
 
 Instructions an AI assistant reads while it works on the booth's sound (Nov 5; Steve asked for DJ and

@@ -4,6 +4,9 @@ with 骰子团子's face), and the paper: pads and single notes in the decks' co
     python postit.py animals food …    these decks' figures
     python postit.py decks             all of them
     python postit.py paper             the pads and the notes
+    python postit.py who               the players' 团子 in their 15 colours, hands up to a note on the forehead
+                                       (who-<colour>), and the note itself in each paper (stuck-<paper>): two
+                                       pictures of one size, laid on each other
     python postit.py --draft spicy     small and quick, into scripts/art/out only
 
 They go to site/public/art/v1/postit/. One already live never changes in place (phones keep it a year): a
@@ -15,6 +18,7 @@ sys.path.insert(0, HERE)
 from PIL import Image
 from models import *
 from party import cake as cake_toy, grown, sd_path, small_heart, xmas as xmas_tree
+from rogue import COLORS, doll
 
 OUT, ART = os.path.join(HERE, "out", "postit"), os.path.join(HERE, "../../public/art/v1/postit")
 R = math.radians
@@ -448,6 +452,18 @@ def pad(name):
 def one_note(name): sheet(1.80, 1.80, 0.006, paper_mat(name), bow=0.15, corner=0.36, rr=0.16, wrap=1.6); catcher()
 
 
+# ---------------------------------------------------------------- the players, a note on their forehead
+HOLD = [[(-0.55, -0.02, 0.58), (-0.90, -0.16, 0.76), (-0.52, -0.44, 1.06)], [(0.55, -0.02, 0.58), (0.90, -0.16, 0.76), (0.52, -0.44, 1.06)]]
+def who(i, mood="googly+smile", look=((0.25, 1.0), (-0.25, 1.0))): return doll(color=COLORS[i], pip=None, shoes="#f7f5ff", arms=HOLD, mood=mood, look=look)
+def stuck(name):
+    """the note, and the shade it throws on whoever wears it (they are there only to catch it)"""
+    who(0)
+    for o in bpy.data.objects:
+        if o.type in ("MESH", "CURVE"): o.is_shadow_catcher = True
+    with Collect() as c: sheet(0.86, 0.64, 0.0, paper_mat(name), bow=0.45, corner=0.14, rr=0.065, wrap=1.7)
+    group(c.objs, (0.0, -0.50, 1.10), (72, 0, 3), 1.0)
+
+
 DECKS = dict(animals=animals, food=food, act=act, people=people, places=places, things=things, movies=movies, office=office, childhood=childhood,
              spicy=spicy, **{"good-times": good_times}, funny=funny, xmas=xmas, cny=cny,
              china=china, japan=japan, korea=korea, **{"southeast-asia": southeast_asia}, india=india, **{"middle-east": middle_east}, italy=italy, france=france, latin=latin, canada=canada, vancouver=vancouver,
@@ -465,12 +481,16 @@ if __name__ == "__main__":
     args = sys.argv[1:]; draft = "--draft" in args; names = [a for a in args if not a.startswith("--")]
     if "decks" in names: names = [*DECKS, *(n for n in names if n != "decks")]
     if "paper" in names: names = [*(n for n in names if n != "paper"), *(f"{k}-{p}" for k in ("pad", "note") for p in PAPERS)]
+    if "who" in names: names = [*(n for n in names if n != "who"), *(f"who-{i}" for i in range(len(COLORS))), *(f"stuck-{p}" for p in PAPERS)]
     px, samples = (int(os.environ.get("PX", 300)), 18) if draft else (720, 44)
     os.makedirs(OUT, exist_ok=True); os.makedirs(ART, exist_ok=True)
     for name in names:
         start = time.time(); reset(); kind, _, which = name.partition("-")
         if kind in ("pad", "note") and which in PAPERS:
             (pad if kind == "pad" else one_note)(which); lit(); camera(68, 2.20, (0, -0.02, 0.10)); png, size, q = f"{OUT}/{name}.png", 480 if kind == "pad" else 320, 82
+        elif kind in ("who", "stuck"):
+            studio(key=430, rim=430); bounce(color="#8f86c8"); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 30, "#ffffff", 4.0)
+            who(int(which)) if kind == "who" else stuck(which); camera(20, 2.14, (0, 0, 0.70)); png, size, q = f"{OUT}/{name}.png", 480, 82
         else:
             studio(key=560)
             with Collect() as c: DECKS[name]()

@@ -8407,7 +8407,9 @@ test("postit: every one-phone deck reads in both languages, on a shelf, with no 
     ok(d.words.length >= 25, `${d.id} has enough words for a few turns (${d.words.length})`);
     for (const w of d.words) {
       ok(!!w.zh.trim() && !!w.en.trim() && w.zh === w.zh.trim() && w.en === w.en.trim(), `${d.id}: a word in both languages (${JSON.stringify(w)})`);
-      // (the same word in two decks would come up twice for a table that plays both)
+      // (the same word in two decks would come up twice for a table that plays both; a holiday's deck
+      // is that holiday, whatever else has it: party/postit/words.ts keeps a word from coming twice in a night)
+      if (d.season) continue;
       for (const k of [w.zh, w.en.toLowerCase()]) {
         const was = seen.get(k);
         ok(!was || was === d.id, `${k} is in one deck only (${was}, ${d.id})`);

@@ -15,52 +15,52 @@ export type Face =
 export const sameFace = (a: Face, b: Face) =>
   a.k === b.k && (a.k === "word" && b.k === "word" ? a.t.zh === b.t.zh && a.t.en === b.t.en : a.k === "digit" && b.k === "digit" ? a.n === b.n : a.k === "raise" && b.k === "raise" ? a.big === b.big : true);
 
-/** A little drawing in the same pen: someone with the phone up on their forehead. */
+/** A little drawing in the same pen: someone holding the phone across their forehead, screen out. */
 function raiseDoodle(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
+  const curve = (...p: number[]) => {
+    ctx.beginPath();
+    ctx.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 4) ctx.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]);
+    ctx.stroke();
+  };
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(s, s);
   ctx.strokeStyle = ctx.fillStyle = INK;
   ctx.lineCap = ctx.lineJoin = "round";
-  ctx.lineWidth = 0.07;
-  // the face
-  ctx.beginPath();
-  ctx.moveTo(-0.62, 0.02);
-  ctx.bezierCurveTo(-0.66, 0.62, -0.36, 0.98, 0.01, 0.98);
-  ctx.bezierCurveTo(0.4, 0.98, 0.67, 0.6, 0.62, 0.0);
-  ctx.stroke();
-  for (const x of [-0.25, 0.25]) {
-    ctx.beginPath();
-    ctx.arc(x, 0.36, 0.055, 0, 7);
-    ctx.fill();
-  }
-  ctx.beginPath();
-  ctx.moveTo(-0.17, 0.6);
-  ctx.quadraticCurveTo(0, 0.78, 0.18, 0.59);
-  ctx.stroke();
-  // the phone, and what it says
+  ctx.lineWidth = 0.075;
+  // the head, a tuft on top, ears
+  curve(-0.6, -0.42, -0.5, -1.02, 0.02, -1.03, 0.55, -1.02, 0.62, -0.4);
+  curve(-0.1, -1.02, -0.12, -1.26, 0.1, -1.3);
+  curve(0.06, -1.03, 0.1, -1.2, 0.3, -1.2);
+  curve(-0.66, 0.2, -0.62, 0.95, 0.0, 0.97, 0.62, 0.95, 0.67, 0.2);
+  // the phone across the forehead
   ctx.save();
-  ctx.rotate(-0.05);
+  ctx.rotate(-0.04);
   ctx.beginPath();
-  ctx.roundRect(-0.72, -0.72, 1.44, 0.82, 0.15);
+  ctx.roundRect(-0.94, -0.42, 1.88, 0.62, 0.13);
   ctx.stroke();
   ctx.restore();
-  line(ctx, "?", 0, -0.32, 0.6);
-  // hands
-  for (const sx of [-1, 1]) {
+  line(ctx, "? ? ?", 0, -0.1, 0.36);
+  // the face under it
+  for (const x of [-0.24, 0.25]) {
     ctx.beginPath();
-    ctx.moveTo(sx * 0.98, 0.66);
-    ctx.quadraticCurveTo(sx * 1.12, 0.2, sx * 0.78, -0.18);
-    ctx.stroke();
+    ctx.arc(x, 0.42, 0.058, 0, 7);
+    ctx.fill();
   }
-  // up it goes
-  for (const sx of [-1, 1]) {
+  curve(-0.18, 0.62, 0.01, 0.84, 0.2, 0.61);
+  // a hand at each end
+  for (const d of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(sx * 1.16, -0.38);
-    ctx.lineTo(sx * 1.2, -0.92);
-    ctx.moveTo(sx * 1.2 - 0.14, -0.76);
-    ctx.lineTo(sx * 1.2, -0.94);
-    ctx.lineTo(sx * 1.2 + 0.15, -0.77);
+    ctx.ellipse(d * 1.0, -0.08, 0.15, 0.23, 0, 0, 7);
+    ctx.stroke();
+    curve(d * 1.06, 0.16, d * 1.2, 0.6, d * 0.98, 1.0);
+    // and up it goes
+    curve(d * 1.36, -0.42, d * 1.37, -0.7, d * 1.36, -0.98);
+    ctx.beginPath();
+    ctx.moveTo(d * 1.36 - 0.14, -0.83);
+    ctx.lineTo(d * 1.36, -1.0);
+    ctx.lineTo(d * 1.36 + 0.14, -0.83);
     ctx.stroke();
   }
   ctx.restore();
@@ -77,8 +77,8 @@ export function writeFace(w: number, h: number, dpr: number, face: Face, zh: boo
     else if (face.k === "raise") {
       const big = fit(ctx, pieces(face.big.replaceAll("｜", ""), face.big), { w: tall ? box.w : box.w * 0.52, h: h * (tall ? 0.2 : 0.42) }, w * 0.2, 2);
       const small = fit(ctx, pieces(face.small.replaceAll("｜", ""), face.small), { w: tall ? box.w * 0.92 : box.w * 0.5, h: h * (tall ? 0.09 : 0.2) }, big.size * 0.5, 2);
-      const d = tall ? Math.min(w * 0.27, h * 0.17) : h * 0.27;
-      raiseDoodle(ctx, tall ? w / 2 : w * 0.25, tall ? h * 0.36 : h * 0.5, d);
+      const d = tall ? Math.min(w * 0.25, h * 0.15) : h * 0.27;
+      raiseDoodle(ctx, tall ? w / 2 : w * 0.25, tall ? h * 0.38 : h * 0.53, d);
       const x = tall ? w / 2 : w * 0.68;
       let y = tall ? h * 0.62 : h * 0.5 - (big.lines.length * big.size * 1.12 + small.lines.length * small.size * 1.3) / 2;
       for (const l of big.lines) {

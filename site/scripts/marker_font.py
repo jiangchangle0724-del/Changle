@@ -25,7 +25,7 @@ if not os.path.exists(src):
 print(os.path.basename(src), hashlib.sha256(open(src, "rb").read()).hexdigest()[:16])
 
 text = "".join(open(f, encoding="utf8").read() for f in [os.path.join(SITE, "src/data/postit.ts"), *glob.glob(GAME + "/**/*.ts*", recursive=True)])
-used = {c for c in text if "\u3000" <= c <= "\u9fff" or "\uff00" <= c <= "\uffef"} | set(map(chr, range(0x20, 0x7F))) | set("éèêñçüöá·…—“”‘’✓×")
+used = {c for c in text if "\u3000" < c < "\u9fff" or "\uff00" <= c <= "\uffef"} | set(map(chr, [*range(0x20, 0x7F), *range(0xC0, 0x100)])) | set("·…—“”‘’✓×")
 common = {bytes((r, c)).decode("gb2312", "ignore") for r in range(0xB0, 0xD8) for c in range(0xA1, 0xFF)} - {""}
 
 
