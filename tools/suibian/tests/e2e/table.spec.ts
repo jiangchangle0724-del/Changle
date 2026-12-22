@@ -1043,7 +1043,7 @@ test("a line can name a day weeks ahead, a price and what someone doesn't eat; a
   await expect(page.locator(".hours-note")).toHaveCount(0);
   await page.locator(".topbar .back").click();
   await say(page, "找个安静的地方聊天");
-  await expect(page.locator(".hours-note")).toHaveText("这一点我还挑不出来，先按评分和远近排");
+  await expect(page.locator(".hours-note")).toHaveText("「安静」我还挑不出来，先按评分和远近排");
   await page.locator(".topbar .back").click();
 
   // Ten days ahead, by its date: the hours are the usual ones, and it says so.
