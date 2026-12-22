@@ -91,7 +91,7 @@ export interface MapViewOptions {
   /** The space the question in play is about (ui/aim.ts: where a jump would land), looked at for as long
    * as the question is up, with the zoom `push` at least, in place of the token; keyed by the question.
    * On the phone asked (`mine`), even after a drag. */
-  aim?: { at: number; key: string; push: number; mine: boolean } | null;
+  aim?: { at: number; key: string; push: number; mine: boolean; /** Where on it (board units from the middle; none: between its buildings and its name). */ r?: number } | null;
   /** Where a point of the board (board units, before the table turns) shows in its square, the table
    * turned to `rot`: board units from the square's middle (the board leaning back as it rests: the map
    * is the board as it shows). None: the table only turns. */
@@ -127,6 +127,8 @@ export interface MapHand {
 export interface MapView extends Omit<MapHand, "zoom"> {
   /** Follow the team on turn again (after a drag). */
   recentre(): void;
+  /** Look again where what's followed is, this frame (the table is being turned under it). */
+  watch(): void;
 }
 
 /** What the map remembers between frames. Board units: the board is -500..500 across, as turned on screen. */
@@ -234,7 +236,7 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       }
       const aim = opts.current.aim;
       if (r && aim) {
-        const [x, y] = xy(angleOf(aim.at), LOOK_R);
+        const [x, y] = xy(angleOf(aim.at), aim.r ?? LOOK_R);
         return shown(x, y, r);
       }
       if (seat === null || !r) return null;
@@ -659,6 +661,7 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       v.vx = v.vy = 0;
       kick.current(WATCH_MS);
     },
+    watch: () => kick.current(),
     release: () => {
       const v = view.current;
       const z = v.z;

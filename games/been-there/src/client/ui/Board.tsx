@@ -1,15 +1,16 @@
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOARD, CITY_AT, GROUPS, JOURNEY_CARDS, POSTCARDS, ROUTES, ROUTE_SPACES, SERVICES, groupAt, priceOf, rentAt, type GameEvent } from "../../engine";
-import type { FeedItem, RoomView } from "../../room/protocol";
+import { CITY_AT, GROUPS, JOURNEY_CARDS, POSTCARDS, ROUTE_SPACES, type GameEvent } from "../../engine";
+import type { DanceView, FeedItem, RoomView } from "../../room/protocol";
 import type { Mood } from "../art/characters";
 import { Dice } from "../art/dice";
 import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, angleOf, rentSpace, xy, type BoardFx, type Fallen, type Rig, type SpaceMark, type TokenMark, type WorldMark } from "../art/RoundBoard";
 import type { Flight } from "../art/RouteMap";
 import { BASE } from "../base";
-import { colon, getLang, groupName, money, spaceName, t, tx, type Key } from "../i18n";
+import { getLang, money, t, tx, type Key } from "../i18n";
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
-import { GroupIcon, Money, SeatChip, Sheet, TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
+import { TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
+import { CitySheet } from "./CitySheet";
 import { GlobeLayer } from "./GlobeLayer";
 import { useHud, useSide, type Covered } from "./floats";
 import { TURN_PUSH, ZOOM, useMapView } from "./mapView";
@@ -17,8 +18,6 @@ import { LATE_MS, litSets, useNewSets } from "./Sets";
 import { currentNews, newsTag } from "./News";
 import { reducedMotion } from "../motion";
 import { serverNow, update } from "../store";
-import { CityNow, LocalMoney } from "./Local";
-import { SheetFrame } from "./Photo";
 import { LandStamp, Ride, leanFit, mix, placeCamLayers, project, rest, viewBoard } from "./Ride";
 import { stage, type DrawNow, type TossNow } from "./stage3d";
 import { CARD_DRAW } from "../world3d/beats";
@@ -284,7 +283,7 @@ export function flightToFly(v: RoomView): Flight | null {
  * screen's a little more, a phone's or a laptop's at every size of its map (a bigger map is the same
  * table seen closer, dragged round as it shows: ui/mapView.ts).
  */
-export const LEAN = { tv: 30, table: 26, table3d: 38 };
+export const LEAN = { tv: 30, table: 26, table3d: 38, finale: 50 };
 /**
  * How much bigger a phone's or a laptop's board is drawn than it shows, shrunk back by its own
  * transform (ui/Ride.tsx viewBoard): leaning back in perspective, a browser paints the board at one
@@ -431,6 +430,9 @@ export function Board({
   onRideReady,
   onRideDone,
   covered,
+  onSheet,
+  onWant,
+  finale = null,
 }: {
   v: RoomView;
   /** The big screen. */
@@ -438,6 +440,12 @@ export function Board({
   /** On a phone, what's up over the bottom of the board (ui/Game.tsx): the play window, or a sheet that
    * leaves the board to be seen above it (Mine, the trades). The map keeps what it follows above it. */
   covered?: Covered;
+  /** A space's sheet came up, or went (ui/CitySheet.tsx); and its owner is to be asked for it. */
+  onSheet?: (up: boolean) => void;
+  onWant?: (at: number) => void;
+  /** The game is over (a player's own screen): the table looks at the winner, who dances, from low down
+   * and going slowly round, with fireworks over the board. */
+  finale?: number | null;
   center?: ComponentChildren;
   globe?: boolean;
   over?: ComponentChildren;
@@ -495,7 +503,7 @@ export function Board({
     if (p.out && !walking(seat)) return [];
     const team = teamOf(v, seat);
     const kind = team?.color ?? 0;
-    return [{ seat, at: p.pos, kind, mood: moodOf(v, seat), badge: { color: TEAM_COLORS[kind], letter: TEAM_LETTERS[kind] } }];
+    return [{ seat, at: p.pos, kind, mood: finale === seat ? "happy" : moodOf(v, seat), badge: { color: TEAM_COLORS[kind], letter: TEAM_LETTERS[kind] } }];
   });
   const tokenScale = big ? TOKEN_SCALE.tv : TOKEN_SCALE.phone;
   // A world event as it comes, and the city one in force has struck (a meteor's crater, a city locked down).
@@ -511,7 +519,9 @@ export function Board({
   const size: MapSize = zoomable ? prefs.mapSize : "s";
   // (on a player's own screen the table fills it: the board's square on it, and what's free of it now)
   const side = useSide();
-  const { frame, free } = useHud(wrap, zoomable, covered ?? null, side);
+  // (a space's own sheet is up over the table's lower half too)
+  const { frame, free } = useHud(wrap, zoomable, open !== null ? "sheet" : (covered ?? null), side);
+  useEffect(() => onSheet?.(open !== null), [open !== null]);
   // (the big screen's: the width of its box, read when it changes)
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -534,7 +544,8 @@ export function Board({
   const [no3d, setNo3d] = useState(false);
   // (with the 3D board up, a phone looks at the table from lower down, `LEAN.table3d`: people stand
   // on it, and the room shows beyond its far edge. It eases there as the 3D picture comes up.)
-  const lean = tilt ?? (w3d && !big ? LEAN.table3d : boardLean(!!big));
+  const ending = finale !== null && !big;
+  const lean = ending && w3d ? LEAN.finale : (tilt ?? (w3d && !big ? LEAN.table3d : boardLean(!!big)));
   // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
   const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
   /** Ends a game's opening shot, while one plays (below). */
@@ -562,7 +573,11 @@ export function Board({
   // (the 3D board's globe has come up in the middle: the flat map steps aside)
   const [globe3d, setGlobe3d] = useState(false);
   // (the team dancing Rio's samba dances it on the board too: the layer reads the lesson's clock itself)
-  const dance = v.game?.dance ?? null;
+  // (and at the end of the game the winner does, for as long as anyone looks)
+  const overAt = useRef(0);
+  if (ending && !overAt.current) overAt.current = serverNow();
+  const dance = ending ? { ...ALWAYS, seat: finale!, at: overAt.current } : (v.game?.dance ?? null);
+  const party = useFireworks(v, ending && w3d ? finale : null);
   // (a full set just made lights up its spaces: ui/Sets.tsx; and over the middle of the 3D board,
   // fireworks in the team's colour and the set's, as the spaces light up: world3d/sparks.ts)
   const sets = useNewSets(v);
@@ -638,10 +653,10 @@ export function Board({
     look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
-    aim: zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : null,
+    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : null,
     // (where a point of the board shows in its square, the board leaning back as it rests)
     place: (x, y, rot) => {
-      const p = project(x, y, rest(rot, lean), 1000);
+      const p = project(x, y, rest(rot + (ending ? live.current.yaw : 0), lean), 1000);
       return [p.x - 500, p.y - 500];
     },
     // Two fingers: a pinch picks the size it left the map nearest; a twist turns the table (till the turn
@@ -724,7 +739,26 @@ export function Board({
     };
     return () => endOpening.current?.();
   }, [w3d, started, !!ride, lean]);
-  const hint = useMapHint(zoomable && size !== "s" && !moving);
+  // The end of the game: slowly round the winner, one way and back (not with reduced motion).
+  useEffect(() => {
+    if (!ending || !w3d || reducedMotion()) return;
+    const t0 = performance.now();
+    let raf = 0;
+    const frame = (now: number) => {
+      live.current.yaw = FINALE.swing * Math.sin(((now - t0) / FINALE.ms) * 2 * Math.PI);
+      stage.orbit = live.current.yaw;
+      restView();
+      map.watch();
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      live.current.yaw = 0;
+      stage.orbit = 0;
+    };
+  }, [ending, w3d, lean]);
+  const hint = useMapHint(zoomable && size !== "s" && !moving && !ending);
   // Between moves the board rests as it lies (a move's camera has it meanwhile: ui/Ride.tsx), and on
   // the big screen its globe and centre card stand over its middle. Only a new lean eases over
   // (`.easing`, styles.css): the board handed back by a move's camera (one cut short too) is at rest at
@@ -777,7 +811,7 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={cheer} onShown={setW3d} onGone={() => setNo3d(true)} onGlobe={setGlobe3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={party ?? cheer} onShown={setW3d} onGone={() => setNo3d(true)} onGlobe={setGlobe3d} />}
       {zoomable && w3dWanted && <Curtain up={!w3d && !no3d && !ride && !throwing} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
@@ -807,15 +841,33 @@ export function Board({
         </div>
       )}
       {over}
-      {zoomable && !moving && <MapSizeButton size={size} onPick={pick} />}
+      {zoomable && !moving && !ending && <MapSizeButton size={size} onPick={pick} />}
       {zoomable && !moving && hint.text && (
         <p class="map-hint" key={hint.key} aria-hidden="true">
           {hint.text}
         </p>
       )}
-      {open !== null && <SpaceSheet v={v} at={open} onClose={() => setOpen(null)} />}
+      {open !== null && <CitySheet v={v} at={open} onClose={() => setOpen(null)} onWant={onWant} />}
     </div>
   );
+}
+
+/** The end of the game: how close the view comes to the winner, how far round it goes each way (degrees)
+ * and how long there and back takes (ms); the fireworks, one lot every so often, so many in all. */
+const FINALE = { zoom: 2.7, swing: 16, ms: 18_000, fireEvery: 2600, fires: 7 };
+/** A dance with no end to it. */
+const ALWAYS: DanceView = { seat: 0, at: 0, count: 0, ms: 1e12, short: false, auto: null };
+
+/** Fireworks over the board for the winner, in the team's colour, gold and white (world3d/sparks.ts). */
+function useFireworks(v: RoomView, seat: number | null) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (seat === null) return;
+    const id = window.setInterval(() => setN((x) => x + 1), FINALE.fireEvery);
+    return () => clearInterval(id);
+  }, [seat]);
+  if (seat === null || n >= FINALE.fires) return null;
+  return { key: `finale${n}`, colors: [TEAM_COLORS[teamOf(v, seat)?.color ?? 0], "#ffd166", "#fff4d6"], at: 0 };
 }
 
 /** How long the table's photograph waits for the 3D table at most (ms): on a very slow connection the
@@ -938,69 +990,5 @@ function OtherStamp({ rig, seat, at, land }: { rig: { current: Rig | null }; sea
         <LandStamp at={at} />
       </svg>
     </div>
-  );
-}
-
-/** Everything about one space: the city card (rule, the real fact behind it, greeting, currency, rents). */
-export function SpaceSheet({ v, at, onClose }: { v: RoomView; at: number; onClose: () => void }) {
-  const s = v.game!.s;
-  const sp = BOARD[at];
-  const city = CITY_AT[at];
-  const deed = s.deeds[at];
-  return (
-    <Sheet title={spaceName(at)} onClose={onClose}>
-      {city && (
-        <div class="citycard">
-          <SheetFrame id={city.id} />
-          <p class="group">
-            <GroupIcon group={city.group} size={14} /> {groupName(city.group)}
-          </p>
-          <p>
-            <b>{tx(city.rule.title)}</b>{colon()}{tx(city.rule.text)}
-          </p>
-          <p class="muted">
-            {t("realBasis")}{colon()}{tx(city.basis)}{" "}
-            <a href={city.source} target="_blank" rel="noopener noreferrer">
-              {t("source")}
-            </a>
-          </p>
-          <CityNow city={city.id} />
-          <p class="num">
-            {t("emptyRent", {
-              a: money(s.cfg.rents[city.id][0]),
-              b: money(s.cfg.rents[city.id][1]),
-              c: s.cfg.rents[city.id].slice(2, 6).map(money).join(" / "),
-              d: money(s.cfg.rents[city.id][6]),
-            })}
-          </p>
-        </div>
-      )}
-      {sp.k === "route" && (
-        <p>
-          {tx(ROUTES.find((r) => r.id === sp.id)!.name)} · {t("routeRent", { list: s.cfg.routeRent.map(money).join(" / ") })}
-        </p>
-      )}
-      {sp.k === "service" && (
-        <p>
-          {tx(SERVICES.find((r) => r.id === sp.id)!.name)} · {t("serviceRent", { a: s.cfg.serviceTimes[0], b: s.cfg.serviceTimes[1] })}
-        </p>
-      )}
-      {deed && (
-        <p>
-          {t("price")} <Money n={priceOf(s, at)} />
-          <LocalMoney city={city?.id} n={priceOf(s, at)} /> · {t("owner")}{colon()}
-          {deed.owner >= 0 ? <SeatChip v={v} seat={deed.owner} /> : t("unowned")}
-          {deed.owner >= 0 && !deed.mort && (
-            <>
-              {" "}
-              · {t("rentNow", { rent: money(rentAt(s, at, 7)) })}
-              <LocalMoney city={city?.id} n={rentAt(s, at, 7)} />
-            </>
-          )}
-          {deed.mort && ` · ${t("mortgaged")}`}
-          {groupAt(at) === null && null}
-        </p>
-      )}
-    </Sheet>
   );
 }

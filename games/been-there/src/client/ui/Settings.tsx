@@ -160,7 +160,6 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
         </div>
         {watch && v && <WatchTv v={v} open onOpen={() => {}} />}
         <section class="set-group">
-          <h3>{t("setSound")}</h3>
           <Switch on={!prefs.muted} onChange={toggleMute} label={t("sound")} hint={matchMedia("(pointer: fine)").matches ? t("muteHint") : undefined} />
           <Switch
             on={prefs.music && !prefs.muted}

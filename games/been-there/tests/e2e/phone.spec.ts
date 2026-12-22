@@ -136,8 +136,8 @@ test("地图大小：小、中、大，记在这台手机上；大地图用手�
   await expect(p.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", "l");
   await expect.poll(async () => (await board(p.page)).zoom, { timeout: 5_000 }).toBeCloseTo(2.2, 1);
   // (out of the way: the play window, and the hint that shows the first time)
-  if ((await p.page.locator('.playwin[data-open="1"]').count()) > 0) await p.page.locator(".playwin-x").click();
-  await expect(p.page.locator('.playwin[data-open="1"]')).toHaveCount(0);
+  if ((await p.page.locator('.playwin:not(.bare)[data-open="1"]').count()) > 0) await p.page.locator(".playwin-x").click();
+  await expect(p.page.locator('.playwin:not(.bare)[data-open="1"]')).toHaveCount(0);
   await p.page.waitForTimeout(800);
 
   // A tap on a city in sight opens its sheet, as on the whole board. (The map eases over to the team on
@@ -523,7 +523,9 @@ test("手机逐屏：大厅、自己的回合、别人的回合、抢答、拍�
       if (s.quiet && !done.has("trade") && (await p.page.locator("nav.tabs .tab-trade").click({ timeout: 5_000 }).then(() => true, () => false))) {
         const sheet = open.locator(".sheet");
         await expect(sheet.locator(".composer")).toBeVisible();
-        await sheet.locator(".composer .choices .btn").first().click();
+        // (whom to trade with: with one other team there's nobody to pick)
+        await sheet.locator(".partner").first().click();
+        await expect(sheet.locator(".sides")).toBeVisible();
         await p.page.waitForTimeout(300);
         await fits(p, "trade", ".sheet-bg:not([hidden]) .sheet .x");
         await p.page.keyboard.press("Escape");
@@ -570,7 +572,6 @@ test("键盘弹出来时，交易金额那一格在键盘上面，交易单不�
   await startWithComputer(p, code);
   await p.page.locator("nav.tabs .tab-trade").click();
   const sheet = p.page.locator(".sheet-bg:not([hidden]) .sheet");
-  await sheet.locator(".composer .choices .btn").first().click();
   const cash = sheet.locator(".sides input[type=number]").first();
   await cash.click();
   await p.page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(280));

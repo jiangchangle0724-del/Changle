@@ -54,7 +54,8 @@ function measure(w: number, h: number, covered: Covered, side: boolean): { rest:
   }
   if (side) rest.bottom = 10;
   const now = { ...rest };
-  const up = upNow(covered);
+  // (the end of the game: its card is what's up, on the right where the screen is wider than tall)
+  const up = upNow(covered) ?? (side ? document.querySelector<HTMLElement>(".game > .fin-card") : null);
   if (up?.offsetHeight) {
     const r = laid(up);
     if (!side) now.bottom = Math.max(0, h - r.top);

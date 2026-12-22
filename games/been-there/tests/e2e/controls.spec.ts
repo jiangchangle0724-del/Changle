@@ -30,6 +30,8 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
     });
   });
   const throws = () => rolls.size;
+  // (a phone that has played before: its first throws say it can be shaken; the very first says to throw)
+  await p.page.addInitScript(() => localStorage.setItem("bt.told", '{"throw":1}'));
   // Each question of ours as it comes up: would a tap reach its buttons straight away?
   await p.page.addInitScript(() => {
     const w = window as unknown as { fresh: string[] };

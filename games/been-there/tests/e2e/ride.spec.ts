@@ -229,7 +229,8 @@ test("关掉第一视角，或手机设了减少动态：同样的节拍在静�
   expect(await read<number>(p, "lean"), "the board never leaned back further than it rests").toBeLessThanOrEqual(rest.lean + 0.01);
 
   // Reduced motion (the phone's setting), with first-person on again: still as it rests, the dice don't
-  // tumble.
+  // tumble. (The question that came back is put away to get at the bar.)
+  if (await p.page.locator('.playwin:not(.bare)[data-open="1"]').count()) await p.page.locator(".playwin-x").click();
   await p.page.locator(".menu-btn").click();
   await p.page.getByRole("switch", { name: /第一视角走棋/ }).check();
   await p.page.keyboard.press("Escape");

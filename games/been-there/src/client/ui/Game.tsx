@@ -12,6 +12,7 @@ import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, hostOf, moneyOrHi
 import { Decision, isBare } from "./Decision";
 import { useSheetDrag } from "./drag";
 import { feedText } from "./feedText";
+import { PhoneFinale } from "./Finale";
 import { ForfeitHold } from "./Forfeit";
 import { FullscreenButton, FullscreenGuide } from "./Fullscreen";
 import { useHeld, useRerenderAt } from "./held";
@@ -72,6 +73,7 @@ export function Game({ v }: { v: RoomView }) {
   const [rival, setRival] = useState<number | null>(null);
   const [dealWith, setDealWith] = useState<DealWith | null>(null);
   const [menu, setMenu] = useState(false);
+  const [place, setPlace] = useState(false);
   const [fsGuide, setFsGuide] = useState(false);
   const mySeat = useMySeat(v);
   const myMove =
@@ -112,8 +114,10 @@ export function Game({ v }: { v: RoomView }) {
   const open = asked && (!riding || urgent);
   // (only the big round button: no card over the table)
   const bare = open && isBare(v);
+  // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
+  const sheetUp = panel !== null || rival !== null || place;
   // (a new player's tips, one at a time, while nothing else is up)
-  const quiet = riding || !!ride || panel !== null || rival !== null || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
+  const quiet = riding || !!ride || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
   const [tip, hideTip] = useTip(s, mySeat, quiet);
   const card = useRef<HTMLElement>(null);
   useSheetDrag(card, () => setAway(askKey), open && !bare && !side);
@@ -130,8 +134,6 @@ export function Game({ v }: { v: RoomView }) {
     setDealWith({ seat: s.deeds[at]!.owner, want: at, key: (dealWith?.key ?? 0) + 1 });
     show("trade");
   };
-  // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
-  const sheetUp = panel !== null || rival !== null;
   // What this phone has to answer is always first on the card. Each part is keyed, so it keeps its state (a half-made bid, a chosen option). (The quiz here
   // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
   const parts: Record<Part, preact.JSX.Element | null> = {
@@ -144,9 +146,22 @@ export function Game({ v }: { v: RoomView }) {
   useEffect(() => {
     if (askKey && playBody.current) playBody.current.scrollTop = 0;
   }, [askKey]);
+  // The end: the table stays where it is (the same one, not built again), its camera on the winner.
+  if (v.phase === "over")
+    return (
+      <div class={`game finale over ${side ? "side-by" : "stacked"}`}>
+        <main class="stage" key="stage">
+          <Board v={v} finale={s.winner ?? 0} />
+        </main>
+        <PhoneFinale v={v} />
+        {side && <FullscreenButton onGuide={() => setFsGuide(true)} />}
+        {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
+        <SpeedMeter />
+      </div>
+    );
   return (
     <div
-      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}`}
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}`}
     >
       <main class="stage" key="stage">
         <Board
@@ -157,6 +172,8 @@ export function Game({ v }: { v: RoomView }) {
           onRideReady={setReadyKey}
           onRideDone={rideDone}
           covered={sheetUp ? "sheet" : open && !bare ? "play" : null}
+          onSheet={setPlace}
+          onWant={mySeat !== undefined ? askFor : undefined}
           over={
             <>
               <JailFx v={v} ride={ride} />

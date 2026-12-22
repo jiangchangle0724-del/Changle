@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { GROUPS, STYLES, type Shape } from "../../engine";
 import type { RoomView, TeamView } from "../../room/protocol";
 import { CHARACTERS, CharacterArt, type Mood } from "../art/characters";
@@ -8,6 +8,10 @@ import { world3dWanted } from "./want3d";
 import { getLang, money, other, t, tx, type Key } from "../i18n";
 import { getState, serverNow } from "../store";
 import { shakeState, watchShake } from "../controls";
+import { useBackCloses } from "./back";
+import { useSheetDrag } from "./drag";
+import { useSide } from "./floats";
+import { CloseIcon } from "./icons";
 
 /** Whether shaking rolls the dice, kept up to date (the phone's yes can come from a tap anywhere, or later). */
 export function useShakeState() {
@@ -235,10 +239,16 @@ export function GameTitle() {
   );
 }
 
-/** A sheet rising from the bottom. `hidden` keeps it built while closed (a half-made offer survives).
- * `half`: on a phone held upright it rises only over the bottom of the screen, the board still to be seen
- * above it (Mine and the trades: a city tapped in them lights up there, ui/spot.ts). */
+/**
+ * A sheet, `hidden` while closed where a half-made offer is to survive it: up from the bottom over the page (`half`: over the table's lower part only, which stays in
+ * sight; `tall`: most of the way up), or, on a screen wider than tall, a half one is a drawer on the
+ * left. It goes with the finger (ui/drag.ts), and with the back button, Escape, or a tap beside it.
+ */
 export function Sheet({ title, onClose, children, hidden, half, tall }: { title: string; onClose: () => void; children: ComponentChildren; hidden?: boolean; half?: boolean; tall?: boolean }) {
+  const el = useRef<HTMLDivElement>(null);
+  const side = useSide();
+  useSheetDrag(el, onClose, !hidden && !(half && side));
+  useBackCloses(!hidden, onClose);
   useEffect(() => {
     if (hidden) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -247,11 +257,11 @@ export function Sheet({ title, onClose, children, hidden, half, tall }: { title:
   }, [onClose, hidden]);
   return (
     <div class={half ? "sheet-bg half" : "sheet-bg"} hidden={hidden} onClick={onClose}>
-      <div class={`sheet${half ? " half" : ""}${tall ? " tall" : ""}`} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div ref={el} class={`sheet${half ? " half" : ""}${tall ? " tall" : ""}`} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{title}</h2>
           <button type="button" class="x" aria-label={t("close")} onClick={onClose}>
-            ×
+            <CloseIcon size={22} />
           </button>
         </header>
         {children}

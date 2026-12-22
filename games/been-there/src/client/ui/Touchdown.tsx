@@ -65,6 +65,8 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   const seen = useRef(land?.id ?? 0);
   const timers = useRef<number[]>([]);
   const [show, setShow] = useState<Landing | null>(null);
+  /** The landing whose scene or postcard is on, or on its way. */
+  const playing = useRef<Landing | null>(null);
   // The newest view, for the timers below.
   const latest = useRef(v);
   latest.current = v;
@@ -87,8 +89,15 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   useEffect(() => {
     if (!land || land.id <= seen.current) return;
     seen.current = land.id;
-    // One at a time: a landing while another is showing just gets its arrival card.
-    if (timers.current.length || reducedMotion() || serverNow() - land.at > STALE) return;
+    if (reducedMotion() || serverNow() - land.at > STALE) return;
+    // One at a time: on the big screen a landing while another is showing just gets its arrival card,
+    // unless it's the same team's, thrown again already (doubles). A phone's own next postcard always
+    // takes the place of the last.
+    if (timers.current.length) {
+      if (big && !(playing.current && threwSince(v, playing.current))) return;
+      stop();
+    }
+    playing.current = land;
     const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms));
     // The city's recording plays a few seconds from now: start fetching it.
     preloadCity(land.city);

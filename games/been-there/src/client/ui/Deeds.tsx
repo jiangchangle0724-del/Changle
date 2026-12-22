@@ -62,6 +62,43 @@ export function mayManage(v: RoomView, seat: number): "all" | "debt" | null {
   return pd.k === "debt" ? "debt" : pd.k === "roll" || pd.k === "end" ? "all" : null;
 }
 
+/** What team `seat` can do with a place of its own just now: build here, sell, mortgage, pay it off; or
+ * why nothing. */
+export function DeedActs({ v, seat, at }: { v: RoomView; seat: number; at: number }) {
+  const s = v.game!.s;
+  const d = s.deeds[at]!;
+  const may = mayManage(v, seat);
+  const manage = (k: Manage) => {
+    spot([at]);
+    send({ t: "manage", k, at, seat });
+  };
+  const acts = may
+    ? [
+        may === "all" && canBuild(s, seat, at) && (
+          <Btn key="b" onClick={() => manage("build")}>
+            {t("buildHere", { cost: money(buildCost(s, at)) })}
+          </Btn>
+        ),
+        canSell(s, seat, at) && (
+          <Btn key="s" onClick={() => manage("sell")}>
+            {t("sell", { cost: money(Math.round(houseCostAt(s, at) / 2)) })}
+          </Btn>
+        ),
+        canMortgage(s, seat, at) && (
+          <Btn key="m" onClick={() => manage("mortgage")}>
+            {t("mortgage", { amount: money(priceOf(s, at) / 2) })}
+          </Btn>
+        ),
+        may === "all" && d.mort && (
+          <Btn key="u" disabled={s.ps[seat].cash < unmortgageCost(s, at)} onClick={() => manage("unmortgage")}>
+            {t("unmortgage", { amount: money(unmortgageCost(s, at)) })}
+          </Btn>
+        ),
+      ].filter(Boolean)
+    : [];
+  return acts.length > 0 ? <div class="choices deed-acts">{acts}</div> : <p class="hint">{may ? t("nothingHere") : t("onlyYourTurn")}</p>;
+}
+
 /** `onWant`: ask the team that has this city for it (the trade sheet opens with it on the table). */
 export function Deeds({ v, seat, onWant }: { v: RoomView; seat: number; onWant?: (at: number) => void }) {
   const g = v.game!;
@@ -123,39 +160,14 @@ export function Deeds({ v, seat, onWant }: { v: RoomView; seat: number; onWant?:
   /** What can be done with the card that's open, under its shelf. */
   const drawer = (spaces: number[]) => {
     if (open === null || !spaces.includes(open) || !has(open) || !own) return null;
-    const at = open;
-    const d = s.deeds[at]!;
-    const acts = may
-      ? [
-          may === "all" && canBuild(s, seat, at) && (
-            <Btn key="b" onClick={() => manage("build", at)}>
-              {t("buildHere", { cost: money(buildCost(s, at)) })}
-            </Btn>
-          ),
-          canSell(s, seat, at) && (
-            <Btn key="s" onClick={() => manage("sell", at)}>
-              {t("sell", { cost: money(Math.round(houseCostAt(s, at) / 2)) })}
-            </Btn>
-          ),
-          canMortgage(s, seat, at) && (
-            <Btn key="m" onClick={() => manage("mortgage", at)}>
-              {t("mortgage", { amount: money(priceOf(s, at) / 2) })}
-            </Btn>
-          ),
-          may === "all" && d.mort && (
-            <Btn key="u" disabled={me.cash < unmortgageCost(s, at)} onClick={() => manage("unmortgage", at)}>
-              {t("unmortgage", { amount: money(unmortgageCost(s, at)) })}
-            </Btn>
-          ),
-        ].filter(Boolean)
-      : [];
+    const d = s.deeds[open]!;
     return (
-      <div class="deed-open" key={at}>
+      <div class="deed-open" key={open}>
         <p>
-          <b>{spaceName(at)}</b>
-          <span>{d.mort ? t("mortNote") : d.houses === 5 ? t("hotel") : d.houses > 0 ? t("houses", { n: d.houses }) : t("rentNow", { rent: money(rentAt(s, at, 7)) })}</span>
+          <b>{spaceName(open)}</b>
+          <span>{d.mort ? t("mortNote") : d.houses === 5 ? t("hotel") : d.houses > 0 ? t("houses", { n: d.houses }) : t("rentNow", { rent: money(rentAt(s, open, 7)) })}</span>
         </p>
-        {acts.length > 0 ? <div class="choices">{acts}</div> : <p class="hint">{may ? t("nothingHere") : t("onlyYourTurn")}</p>}
+        <DeedActs v={v} seat={seat} at={open} />
       </div>
     );
   };
@@ -178,8 +190,8 @@ export function Deeds({ v, seat, onWant }: { v: RoomView; seat: number; onWant?:
               {full ? (
                 <em>{t("setFull")}</em>
               ) : want !== null ? (
-                <Btn class="slim" onClick={() => onWant!(want)}>
-                  {t("askFor", { space: spaceName(want) })}
+                <Btn class="slim" title={spaceName(want)} onClick={() => onWant!(want)}>
+                  {t("askFor")}
                 </Btn>
               ) : (
                 own && missing.length === 1 && <em class="soon">{t("oneMissing")}</em>

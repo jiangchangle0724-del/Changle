@@ -220,7 +220,7 @@ function Composer({ v, seat, dealWith }: { v: RoomView; seat: number; dealWith?:
         <div class={`partners choices${to !== null ? " picked" : ""}`} role="group" aria-label={t("tradeWith")}>
           {others.map((q) => (
             <button type="button" key={q} class="btn partner" aria-pressed={to === q} onClick={() => to !== q && start(q)}>
-              <FaceRing color={teamOf(v, q)?.color ?? 0} size={to === null ? 48 : 34} p={null} />
+              <FaceRing color={teamOf(v, q)?.color ?? 0} size={to === null ? 48 : 30} p={null} />
               <b>{seatName(v, q)}</b>
             </button>
           ))}
