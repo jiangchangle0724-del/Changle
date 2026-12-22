@@ -17,6 +17,7 @@ OWN = {
     'limbo',  # scripts/art/how_limbo.py
     'kings-game',  # scripts/art/king_how.py
     'superlatives',  # scripts/art/superlatives_how.py
+    'in-all-seriousness',  # scripts/art/serious_how.py
 }
 
 

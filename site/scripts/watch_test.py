@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(__file__))
 import king_moves as K  # noqa: E402
 import party_test as P  # noqa: E402
+import slow  # noqa: E402
 import truth_play as TD  # noqa: E402
 from party_test import me, ok, phone, room, until, view  # noqa: E402
 
@@ -68,6 +69,7 @@ def screen(browser, name, w, h, code, path=None, click=True):
     """A big screen (a TV, or a computer) showing the table."""
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
     pg = ctx.new_page()
+    slow.ease(pg, 600)
     settings = {"lang": LANG, "sound": True, "music": False, "customPenalty": "", "players": []}
     pg.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps(settings)))
     errs = []
@@ -148,7 +150,7 @@ class Table:
         self.host.locator(".topbar .icon-btn").first.click()
         self.host.wait_for_timeout(400)
         # (the sheet's: 戏精大赏 has one on the page as well)
-        self.host.get_by_role("button", name=L("回大厅", "To the lobby")).last.click()
+        self.host.get_by_role("button", name=L("回到桌上", "To the table")).last.click()
         ok(until(lambda: not view(self.host), 5000), "back to the lobby")
         self.host.wait_for_timeout(500)
 
@@ -980,40 +982,51 @@ def t_wheel(t):
 
 
 def t_dice(t):
+    """(the game itself is walked through by dice_check.py)"""
     t.start("dice")
     ok(t.wait_phase("roll"), "dice: the dice wait")
     t.tv.wait_for_timeout(1200)
     shot(t.screens, "dc-01-roll")
-    ok(t.tv.locator(".tvdc-dice .die").count() == 2 and t.tv.locator(".tvdc-rules li").count() == 5, "dice: two dice, the glass, the rules along the bottom")
+    ok(t.tv.locator(".tvdc .dc-box").count() == 1 and t.tv.locator(".tvdc-rules li").count() == 5, "dice: the table, and what each throw does along the bottom")
     for r in range(4):
-        clear_stamps(t.players)
         before = view(t.host)["roll"]
         turn = by_pid(t, view(t.host)["turn"])
-        turn.get_by_role("button", name=L("掷骰子", "Roll")).last.click()
-        ok(until(lambda: view(t.tv)["roll"] == before + 1, 4000), f"dice: roll {r}")
+        until(lambda: turn.locator(".dc-throw:not([aria-disabled])").count() == 1, 9000)
+        turn.locator(".dc-throw").click()
+        ok(until(lambda: view(t.tv)["roll"] == before + 1, 4000), f"dice: throw {r}")
         if r == 0:
             t.tv.wait_for_timeout(300)
-            shot([t.tv], "dc-02-rolling")
+            shot([t.tv], "dc-02-flying")
         ok(until(lambda: t.tv.locator(".tvdc-sum").count() == 1, 6000), f"dice: the dice land ({r})")
         v = view(t.tv)
-        ok(t.tv.locator(".tvdc-sum").inner_text() == str(sum(v["dice"])) and t.tv.locator(".tvdc-rules li.is-now").count() == 1, f"dice: {v['dice']} and what it means ({v['outcome']})")
+        a, b = v["dice"]
+        says = "1+1" if v["outcome"] == "ones" else f"{a}+{b}" if v["outcome"] == "double" else str(a + b)
+        ok(t.tv.locator(".tvdc-sum").inner_text() == says and t.tv.locator(".tvdc-rules li.is-now").count() == (0 if v["outcome"] == "safe" else 1), f"dice: {v['dice']} and what it means ({v['outcome']})")
         if r < 2:
             t.tv.wait_for_timeout(600)
             shot(t.screens if r == 0 else [t.tv], f"dc-0{3 + r}-{v['outcome']}")
         if r == 1:
             # the watching phone held upright: the stage lies on its side
             t.watcher.set_viewport_size({"width": 390, "height": 844})
-            ok(until(lambda: t.watcher.locator(".watch-turn.is-turned .tvdc-dice").count() == 1, 3000), "dice: held upright, the watching phone lays the stage on its side")
+            ok(until(lambda: t.watcher.locator(".watch-turn.is-turned .tvdc .dc-box").count() == 1, 3000), "dice: held upright, the watching phone lays the stage on its side")
             t.watcher.wait_for_timeout(400)
             shot([t.watcher], "dc-05-upright")
             t.watcher.set_viewport_size({"width": 844, "height": 390})
+        if v["phase"] == "pour":
+            at = turn.locator(".dc-hold").bounding_box()
+            turn.mouse.move(at["x"] + 40, at["y"] + 20)
+            turn.mouse.down()
+            turn.wait_for_timeout(400)
+            shot([t.tv], "dc-06-pour")
+            turn.mouse.up()
         if v["phase"] == "assign":
-            shot([t.tv], "dc-ones")
-            turn.locator(".picker .chip").nth(1).click()
-            until(lambda: view(t.tv)["phase"] == "result", 4000)
-        clear_stamps(t.players)
-        turn.get_by_role("button", name=L("下一个", "Next")).first.click()
-        until(lambda: view(t.tv)["phase"] == "roll", 4000)
+            turn.locator(".who:not([disabled])").first.click()
+        until(lambda: view(t.tv)["phase"] == "roll" or any(g.locator(".dc-drink").count() for g in t.players), 9000)
+        for g in t.players:
+            if g.locator(".dc-drink").count():
+                shot([t.tv], "dc-07-drink")
+                g.locator(".dc-drink").click()
+        ok(until(lambda: view(t.tv)["phase"] == "roll", 12000), f"dice: on to the next throw ({r})")
     t.end()
 
 
@@ -1445,24 +1458,33 @@ def t_euchre(t):
 # ------------------------------------------------------------------ draw
 
 def ink(pg):
-    return pg.evaluate("""() => { const c = document.querySelector('.plate-canvas'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }""")
+    """How many lines are on this screen's wall (the light board says so while developing)."""
+    return pg.evaluate("() => (window.__neon ? window.__neon.lines.length : -1)")
+
+
+def say(pg, text):
+    """Type a guess. Past halfway the pieces to tap are up instead of the field: their last key brings it back."""
+    if pg.locator(".dg-guess input").count() == 0:
+        pg.locator(".dg-tile.is-key").last.click()
+    pg.locator(".dg-guess input").fill(text)
+    pg.locator(".dg-guess input").press("Enter")
 
 
 def t_draw(t):
     t.start("draw")
-    ok(t.wait_phase("pick"), "draw: the drawer picks how hard")
+    ok(t.wait_phase("pick"), "draw: the drawer picks a word")
     drawer = by_pid(t, view(t.host)["drawer"])
     guessers = [g for g in t.players if g is not drawer]
     t.tv.wait_for_timeout(900)
     ok(drawer._name in t.tv.locator(".tvdr-head").inner_text(), "draw: whose turn to draw")
     shot(t.screens, "dr-01-pick")
     before = {pg._name: page_text(pg) for pg in t.screens}
-    drawer.get_by_role("button", name=re.compile(L("简单", "Easy"))).click()
+    drawer.locator(".draw-choice").first.click()
     ok(t.wait_phase("draw"), "draw: drawing")
     w = view(drawer)["word"]
     secret = [w["zh"], w["en"]]
     ok(all((view(pg) or {}).get("word") is None for pg in t.screens), "draw: the word isn't in the screens' copy of the game")
-    box = drawer.locator(".plate-canvas").bounding_box()
+    box = drawer.locator(".dg-pad").bounding_box()
     cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     drawer.mouse.move(cx - 70, cy - 30)
     drawer.mouse.down()
@@ -1470,15 +1492,13 @@ def t_draw(t):
         drawer.mouse.move(cx - 70 + i * 9, cy - 30 + ((i % 4) - 2) * 12)
         drawer.wait_for_timeout(16)
     drawer.mouse.up()
-    ok(until(lambda: all(ink(pg) > 200 for pg in t.screens), 4000), f"draw: the stroke shows on the screens as it's drawn {[ink(pg) for pg in t.screens]}")
-    guessers[0].get_by_placeholder(L("猜是什么", "Your guess")).fill(L("完全不对", "nothing like it"))
-    guessers[0].get_by_role("button", name=L("猜", "Guess"), exact=True).click()
+    ok(until(lambda: all(ink(pg) == 1 for pg in t.screens), 6000), f"draw: the stroke shows on the screens as it's drawn {[ink(pg) for pg in t.screens]}")
+    say(guessers[0], L("完全不对", "nothing like it"))
     ok(until(lambda: L("完全不对", "nothing like it") in t.tv.locator(".tvdr-guesses").inner_text(), 3000), "draw: a wrong guess shows as it comes in")
     no_secrets(t, secret, "draw: drawing", before)
     t.tv.wait_for_timeout(600)
     shot(t.screens, "dr-02-draw")
-    guessers[1].get_by_placeholder(L("猜是什么", "Your guess")).fill(w["zh"] if ZH else w["en"])
-    guessers[1].get_by_role("button", name=L("猜", "Guess"), exact=True).click()
+    say(guessers[1], w["zh"] if ZH else w["en"])
     ok(until(lambda: t.tv.locator(".tvdr-guesses li.is-ok").count() == 1, 3000), "draw: a right guess says who, not what")
     ok(t.tv.locator(".tvdr-solved .tvx-face-in").count() == 1, "draw: who has it")
     no_secrets(t, secret, "draw: after a right guess", before)
@@ -1489,9 +1509,11 @@ def t_draw(t):
     t.watcher.wait_for_timeout(500)
     shot([t.watcher], "dr-03b-upright")
     t.watcher.set_viewport_size({"width": 844, "height": 390})
-    drawer.get_by_role("button", name=re.compile(L("结束这轮", "End this round"))).click()
+    # the time is a button on the drawer's phone: tapped twice, the round is over
+    drawer.locator(".dg-clock").click()
+    drawer.locator(".dg-clock").click()
     ok(t.wait_phase("result"), "draw: the round's over")
-    ok(until(lambda: w["zh"] in t.tv.locator(".tvdr-word").inner_text() and w["en"] in t.tv.locator(".tvdr-word").inner_text(), 3000), "draw: now the word, in both languages")
+    ok(until(lambda: w["zh"] in t.tv.locator(".tvdr-word").inner_text() and w["en"] in t.tv.locator(".tvdr-word").inner_text(), 9000), "draw: once the lights are up, the word, in both languages")
     ok(t.tv.locator(".tvdr-scores li").count() == 3, "draw: everyone's score")
     t.tv.wait_for_timeout(900)
     clear_stamps(t.players)

@@ -39,17 +39,28 @@
   transform-origin: 50% 60%;
 }
 .dm-backdrop.is-live .dm-backdrop-img {
-  /* the stage lights come up, then the set drifts slowly */
-  animation:
-    dm-lights-up 1.8s var(--ease-out) both,
-    dm-drift 26s ease-in-out infinite alternate;
+  /* the set drifts slowly */
+  animation: dm-drift 26s ease-in-out infinite alternate;
+}
+/*
+ * The stage lights come up: a dark sheet over the set (the actors stand in front of it) that clears.
+ * It was a filter on the picture itself, on top of the drift: Safari's engine crashed on the two
+ * together about every other time the curtain opened (WebKit 26.6, Dec 22). Never animate a filter
+ * and a transform on one element.
+ */
+.dm-backdrop.is-live::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--night);
+  opacity: 0;
+  pointer-events: none;
+  animation: dm-lights-up 1.8s var(--ease-out);
 }
 @keyframes dm-lights-up {
   from {
-    filter: brightness(0.3) saturate(0.5);
-  }
-  to {
-    filter: none;
+    opacity: 0.72;
   }
 }
 @keyframes dm-drift {
@@ -818,6 +829,10 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* a Chinese word, in one piece (Words.tsx) */
+.dm-word {
+  white-space: nowrap;
+}
 .dm-title {
   margin: 0;
   font-family: var(--font-display);
@@ -1492,6 +1507,7 @@ li.is-ready .dm-roster-state {
 @media (prefers-reduced-motion: reduce) {
   .dm-backdrop.is-live .dm-backdrop-img,
 .dm-backdrop.is-live .dm-backdrop-light,
+.dm-backdrop.is-live::after,
 .dm-actor,
 .dm-truths li,
 .dm-headline,

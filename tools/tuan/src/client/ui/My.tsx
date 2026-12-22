@@ -115,3 +115,15 @@ export const offerState = (offer: Pick<MyOffer, "status" | "closesAt"> & { opens
 export const stateLine = (offer: Pick<MyOffer, "closesAt"> & { opensAt?: number | null }, state: "draft" | "soon" | "open" | "closed"): string =>
   `${stateWord(state)} · ${state === "soon" && offer.opensAt != null ? t("opensAt", { when: whenText(offer.opensAt) }) : t("closesAt", { when: whenText(offer.closesAt) })}`;
 export const stateWord = (state: "draft" | "soon" | "open" | "closed"): string => t(state === "draft" ? "stateDraft" : state === "soon" ? "stateSoon" : state === "open" ? "stateOpen" : "stateClosed");
+
+/** The site's owner on a phone his key hasn't opened (Me.locked): the main site's back office opens it, and leads back here. */
+export function OwnerLocked() {
+  return (
+    <p class="hint">
+      {t("ownerLocked")}{" "}
+      <a class="btn btn-quiet btn-sm" href={`/admin?next=${location.pathname}`}>
+        {t("ownerUnlock")}
+      </a>
+    </p>
+  );
+}

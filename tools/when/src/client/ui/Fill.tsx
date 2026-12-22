@@ -5,7 +5,7 @@
 import { ChevronRight, MessageCircle, Moon, Send } from "lucide-preact";
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { deadlineLabel, parseSlot, partRange, quickSlots, spanLabel } from "../../engine";
+import { deadlineLabel, deadlineSoon, parseSlot, partRange, quickSlots, spanLabel } from "../../engine";
 import type { Answer, Answers, SlotKey, Times } from "../../engine";
 import type { Gathering, Row } from "../gathering";
 import { t } from "../i18n";
@@ -179,7 +179,7 @@ export function Fill({
   const meta = (
     <p class="meta">
       <span>{view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}</span>
-      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}</span>}
+      {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: deadlineSoon(state.deadline, Date.now(), lang) }) : t("deadlineMeta", { when: deadlineLabel(state.deadline, lang) })}</span>}
     </p>
   );
   const see =

@@ -35,7 +35,16 @@ if (flags.includes("--play")) {
   const host = people[0];
   // (someone real sits down first: everyone there is one more than the made-up ones)
   while ((host.room?.seats.filter((s) => s.on).length ?? 0) <= people.length) await wait(200);
-  await wait(6000);
+  await wait(2500);
+  // the host's hand on the table: two dishes along and back, told as often as a real one's (Lobby.tsx, TELL_MS)
+  const near = ["truth", "undercover", "draw"];
+  for (let i = 0; i <= 28; i++) {
+    const at = 2 * Math.sin((Math.PI * i) / 28);
+    const next = 2 * Math.sin((Math.PI * Math.min(28, i + 1)) / 28);
+    host.act({ a: "turn", g: near[Math.round(at)], f: at - Math.round(at), v: (next - at) / 0.09 });
+    await wait(90);
+  }
+  await wait(1200);
   host.act({ a: "spin", scope: "lobby", index: 4, delta: 1, duration: 3.24 });
   await wait(5500);
   people[3]?.act({ a: "react", r: "cheers" });

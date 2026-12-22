@@ -34,7 +34,7 @@ export function roundLines(f: RoundFacts, name: (id: string) => string): { preLi
   // Before the reveal: what everyone did. Nothing here depends on who was honest.
   preLines.push(t(`${judge} 指认了 ${accused}`, `${judge} accused ${accused}`));
   if (f.suspectId) {
-    preLines.push(t(`疑点贴在了 ${name(f.suspectId)} 身上`, `The tag was on ${name(f.suspectId)}`));
+    preLines.push(t(`问号贴在了 ${name(f.suspectId)} 脸上`, `The question mark was on ${name(f.suspectId)}`));
   }
   const betEntries = Object.entries(f.bets).filter(([bettor]) => bettor !== f.judgeId);
   if (betEntries.length > 0) {
@@ -50,8 +50,8 @@ export function roundLines(f: RoundFacts, name: (id: string) => string): { preLi
   else lines.push(t(`${accused} 一本正经地骗过了 ${judge}，${accused} +${L}，${judge} 0 分`, `${accused} kept a straight face and fooled ${judge}: ${accused} +${L}, ${judge} 0`));
   if (f.suspectId) {
     const suspect = name(f.suspectId);
-    if (f.suspectId === f.honestId) lines.push(t(`疑点打在了老实人 ${suspect} 身上，${judge} −2`, `The tag landed on the honest ${suspect}: ${judge} −2`));
-    else lines.push(t(`疑点命中：${suspect} 在瞎编，${judge} +1，${suspect} −1`, `Tag hit: ${suspect} was bluffing. ${judge} +1, ${suspect} −1`));
+    if (f.suspectId === f.honestId) lines.push(t(`问号贴在了老实人 ${suspect} 脸上，${judge} −2`, `The question mark was on the honest ${suspect}: ${judge} −2`));
+    else lines.push(t(`问号贴对了：${suspect} 在瞎编，${judge} +1，${suspect} −1`, `Good eye: ${suspect} was bluffing. ${judge} +1, ${suspect} −1`));
   }
   if (betEntries.length > 0) {
     const winners = betWinners(f);

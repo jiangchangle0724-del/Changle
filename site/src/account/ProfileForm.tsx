@@ -1,8 +1,10 @@
 import { Camera, Sparkles, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Choices } from "../shared/draw";
 import { useStore } from "../store";
+import { isBirthday, type Age } from "../shared/profile";
 import type { Gender } from "./AccountContext";
+import { AgePicker, birthdayDone, BirthdayPicker, GenderPicker } from "./AboutYou";
 import { Avatar, AV_COLORS } from "./Avatar";
 import { AvatarMaker, type Drawn } from "./avatar/Maker";
 import { useToast } from "../ui/Toast";
@@ -13,7 +15,7 @@ export type FaceKind = "anime" | "photo" | "none";
 /** The maker's first "draw me as" from the profile's gender (every choice stays open to everyone). */
 const styleFor = (g: Gender | ""): string => (g === "female" ? "f" : g === "male" ? "m" : g === "nonbinary" ? "x" : "keep");
 
-export type ProfileValues = { name: string; phone: string; city: string; gender: Gender | ""; bio: string; ac: number };
+export type ProfileValues = { name: string; phone: string; city: string; gender: Gender | ""; bio: string; ac: number; age: Age | ""; birthday: string };
 
 const CITIES = ["Vancouver", "Burnaby", "Richmond", "Surrey", "Coquitlam", "North Vancouver", "New Westminster", "Victoria", "Toronto", "Calgary", "Montreal", "Seattle", "Beijing", "Shanghai", "Shenzhen", "Guangzhou", "Hong Kong", "Taipei"];
 
@@ -41,15 +43,13 @@ export async function toAvatarBlob(file: File): Promise<Blob> {
   }
 }
 
+/** 编辑资料, on /me. (Signing up asks less: SignUpForm.tsx.) */
 export function ProfileForm({
   initial,
-  mode,
   show,
   figure,
   hasFigure,
   choices,
-  ticket,
-  photo,
   uid,
   av,
   busy,
@@ -61,7 +61,6 @@ export function ProfileForm({
   onSubmit,
 }: {
   initial: ProfileValues;
-  mode: "signup" | "edit";
   /** the face others see */
   show: FaceKind;
   /** the anime figure while it's the face: its round crop and the whole picture */
@@ -70,10 +69,6 @@ export function ProfileForm({
   hasFigure?: boolean;
   /** what was picked for it */
   choices?: Choices | null;
-  /** a sign-up in progress, so the AI can draw before there's an account */
-  ticket?: string;
-  /** a picked photo not uploaded yet (sign-up) */
-  photo?: Blob | null;
   uid?: string;
   av?: number;
   busy?: boolean;
@@ -84,42 +79,23 @@ export function ProfileForm({
   onUseFigure: () => void;
   onPhoto: (b: Blob) => void;
   onRemovePhoto?: () => void;
-  onSubmit: (v: ProfileValues, adult: boolean) => void;
+  onSubmit: (v: ProfileValues) => void;
 }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [making, setMaking] = useState(false);
   const toast = useToast();
   const [v, setV] = useState<ProfileValues>(initial);
-  const [adult, setAdult] = useState(mode === "edit");
-  const [preview, setPreview] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const set = (p: Partial<ProfileValues>) => setV((x) => ({ ...x, ...p }));
 
-  useEffect(() => {
-    if (!photo) {
-      setPreview(null);
-      return;
-    }
-    const u = URL.createObjectURL(photo);
-    setPreview(u);
-    return () => URL.revokeObjectURL(u);
-  }, [photo]);
-
-  const genders: { id: Gender; zh: string; en: string }[] = [
-    { id: "female", zh: "女", en: "Female" },
-    { id: "male", zh: "男", en: "Male" },
-    { id: "nonbinary", zh: "非二元", en: "Non-binary" },
-    { id: "private", zh: "不透露", en: "Prefer not to say" },
-  ];
   // what's still needed, said next to the button instead of a button that just won't work
+  const digits = (v.phone.match(/\d/g) ?? []).length;
   const missing = [
-    !v.name.trim() && (zh ? "名字" : "your name"),
-    (v.phone.match(/\d/g) ?? []).length < 7 && (zh ? "手机号" : "a phone number"),
-    !v.city.trim() && (zh ? "城市" : "your city"),
+    !v.name.trim() && (zh ? "昵称" : "your name"),
+    digits > 0 && digits < 7 && (zh ? "手机号没写完" : "the rest of the phone number"),
     !v.gender && (zh ? "性别" : "a gender option"),
-    mode !== "edit" && !v.bio.trim() && (zh ? "简介" : "a line about you"),
-    !adult && (zh ? "确认满 19 岁" : "the 19+ box"),
+    !birthdayDone(v.birthday) && (zh ? "生日是几号" : "the day of your birthday"),
   ].filter(Boolean) as string[];
   const valid = missing.length === 0;
 
@@ -128,7 +104,7 @@ export function ProfileForm({
       className="profile-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid && !busy) onSubmit(v, adult);
+        if (valid && !busy) onSubmit(v);
       }}
     >
       <div className="pf-face" style={{ ["--av" as string]: AV_COLORS[v.ac % AV_COLORS.length] } as React.CSSProperties}>
@@ -140,8 +116,6 @@ export function ProfileForm({
         >
           {show === "anime" && figure ? (
             <img src={figure.round} alt="" className="avatar" style={{ width: 92, height: 92 }} />
-          ) : show === "photo" && preview ? (
-            <img src={preview} alt="" className="avatar" style={{ width: 92, height: 92 }} />
           ) : (
             <Avatar uid={show === "photo" ? uid : undefined} name={v.name || "?"} av={show === "photo" ? av : 0} ac={v.ac} size={92} />
           )}
@@ -183,7 +157,6 @@ export function ProfileForm({
         />
         <AvatarMaker
           open={making}
-          ticket={ticket}
           figureUrl={show === "anime" ? figure?.full : null}
           choices={choices}
           backdrop={v.ac}
@@ -199,21 +172,18 @@ export function ProfileForm({
       </div>
 
       <label className="field-label" htmlFor="pf-name">
-        {zh ? "名字" : "Name"}
+        {zh ? "昵称" : "Name"}
       </label>
       <div className="field">
         <input id="pf-name" value={v.name} onChange={(e) => set({ name: e.target.value })} maxLength={20} autoComplete="nickname" placeholder={zh ? "大家怎么叫你" : "What friends call you"} />
       </div>
 
-      <label className="field-label" htmlFor="pf-phone">
-        {zh ? "手机号" : "Phone"}
-      </label>
-      <div className="field">
-        <input id="pf-phone" value={v.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={24} inputMode="tel" autoComplete="tel" placeholder="+1 604 555 0123" />
-      </div>
+      <AgePicker value={v.age} onChange={(age) => set({ age })} zh={zh} />
+      <GenderPicker value={v.gender} onChange={(gender) => set({ gender })} zh={zh} />
+      <BirthdayPicker value={v.birthday} kept={isBirthday(initial.birthday)} onChange={(b) => set({ birthday: b })} zh={zh} />
 
       <label className="field-label" htmlFor="pf-city">
-        {zh ? "居住城市" : "City"}
+        {zh ? "城市（不填也行）" : "City (if you like)"}
       </label>
       <div className="field">
         <input id="pf-city" value={v.city} onChange={(e) => set({ city: e.target.value })} maxLength={40} list="pf-cities" autoComplete="address-level2" placeholder={zh ? "比如：Vancouver" : "e.g. Vancouver"} />
@@ -224,33 +194,25 @@ export function ProfileForm({
         </datalist>
       </div>
 
-      <span className="field-label">{zh ? "性别" : "Gender"}</span>
-      <div className="picker pf-genders" role="group">
-        {genders.map((g) => (
-          <button key={g.id} type="button" className="chip" aria-pressed={v.gender === g.id} onClick={() => set({ gender: g.id })}>
-            {zh ? g.zh : g.en}
-          </button>
-        ))}
+      <label className="field-label" htmlFor="pf-phone">
+        {zh ? "手机号（不填也行）" : "Phone (if you like)"}
+      </label>
+      <div className="field">
+        <input id="pf-phone" value={v.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={24} inputMode="tel" autoComplete="tel" placeholder="+1 604 555 0123" />
       </div>
 
       <label className="field-label" htmlFor="pf-bio">
-        {zh ? "个人简介" : "Bio"}
+        {zh ? "简介（不填也行）" : "Bio (if you like)"}
       </label>
       <div className="field">
         <textarea id="pf-bio" rows={3} value={v.bio} onChange={(e) => set({ bio: e.target.value })} maxLength={200} placeholder={zh ? "爱好、酒量、拿手游戏……" : "What you're into, your go-to drink, your best game…"} />
       </div>
 
-      {mode === "signup" && (
-        <label className="pf-check">
-          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-          <span>{zh ? "我已满 19 岁" : "I'm 19 or older"}</span>
-        </label>
-      )}
-      <p className="hint pf-privacy">{zh ? "手机号和邮箱只有你自己看得到。名字、头像、城市、性别和简介会显示在你的主页上。" : "Only you can see your phone and email. Your name, photo, city, gender and bio show on your profile."}</p>
+      <p className="hint pf-privacy">{zh ? "邮箱、手机号、年龄和生日只有你自己看得到。昵称、头像、城市、性别和简介会显示在你的主页上。" : "Only you can see your email, phone, age and birthday. Your name, photo, city, gender and bio show on your page."}</p>
       {error && <p className="form-error">{error}</p>}
-      {!valid && (mode === "edit" || !!(v.name || v.phone || v.city || v.gender || v.bio)) && <p className="hint">{zh ? `还差：${missing.join("、")}` : `Still needed: ${missing.join(", ")}`}</p>}
+      {!valid && <p className="hint">{zh ? `还差：${missing.join("、")}` : `Still needed: ${missing.join(", ")}`}</p>}
       <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!valid || busy}>
-        {busy ? (zh ? "保存中" : "Saving") : mode === "signup" ? (zh ? "完成注册" : "Create my profile") : zh ? "保存" : "Save"}
+        {busy ? (zh ? "保存中" : "Saving") : zh ? "保存" : "Save"}
       </button>
     </form>
   );

@@ -3,7 +3,7 @@
  * frozen moments (人生四格) in a wooden frame to keep or send (the picture itself: stripPoster.ts).
  */
 import { Download, Share2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { track } from "../../lib/track";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
@@ -28,7 +28,7 @@ function Photo({ shot }: { shot: Shot }) {
   );
 }
 
-export function FreezeEnd({ winner, people, rounds, shots, mode, net = false }: { winner: string | null; people: Fallen[]; rounds: number; shots: Shot[]; mode: "out" | "drink"; net?: boolean }) {
+export function FreezeEnd({ winner, people, rounds, shots, mode, net = false, children }: { winner: string | null; people: Fallen[]; rounds: number; shots: Shot[]; mode: "out" | "drink"; net?: boolean; /** what comes after the photos */ children?: ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const four = useMemo(() => bestShots(shots), [shots]);
@@ -78,6 +78,7 @@ export function FreezeEnd({ winner, people, rounds, shots, mode, net = false }: 
           )}
         </>
       )}
+      {children}
     </div>
   );
 }

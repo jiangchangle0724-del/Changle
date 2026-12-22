@@ -66,8 +66,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     how: t("四个人两队，每人五张牌，一人出一张，最大的拿走这一墩，叫主的一队抢到三墩就得分，先到 10 分赢。人不够电脑来坐。不会也没关系，轮到你时队友悄悄教你。", "Two teams of two, five cards each. Everyone plays one and the highest takes the trick; the team that names trump needs three to score. First to 10 wins. Computers fill the empty chairs, and if you're new to it your partner whispers what to do."),
   },
   dice: {
-    how: t("掷出七往公杯里倒酒，八喝一半，九全喝，双一指定别人喝完。", "Roll a seven, top up the shared glass. Eight, drink half. Nine, drink it all. Snake eyes, pick someone to finish it."),
-    custom: t("掷出七罚池加码，八罚一半，九全罚，双一指定别人全罚。", "Roll a seven and the shared pot grows. Eight, take half of it. Nine, take it all. Snake eyes, pick someone to take the lot."),
+    how: t("掷到七往公杯里倒酒，倒多少自己定，溢出来自己喝光。八喝一半，九全喝，双一点别人喝。谁喝了谁接着掷。", "Throw a seven and pour into the shared glass, as much as you dare: spill it, and you drink it all. Eight, drink half. Nine, drink it all. Snake eyes, pick who drinks. Whoever drank throws next."),
+    custom: t("掷到七往杯里放糖，几颗糖罚几次，装不下全归你。八罚一半，九全罚，双一点别人罚。谁受罚谁接着掷。", "Throw a seven and drop sweets in the glass, one for each time of the penalty: too many, and they're all yours. Eight, take half. Nine, take them all. Snake eyes, pick who takes them. Whoever took it throws next."),
   },
   freeze: {
     how: t("音乐响就跳，突然停下时所有人定住不动。动了的人喝。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves, drinks. Online, every phone stops at the same moment."),
@@ -77,16 +77,16 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
   },
   undercover: {
-    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover."),
+    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. Play with everyday words, Vancouver ones, or your own."),
   },
   straightface: {
     how: t(
-      "每轮一个裁判、一个冷门词。只有老实人看过真释义，其他人现编。大家轮流一本正经地解释，裁判追问、贴疑点，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。",
-      "Each round: a judge and an obscure word. Only the honest one has read the real meaning; everyone else makes one up. Explain it in turn with a straight face; the judge asks, tags a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink.",
     ),
     custom: t(
-      "每轮一个裁判、一个冷门词。只有老实人看过真释义，其他人现编。大家轮流一本正经地解释，裁判追问、贴疑点，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。",
-      "Each round: a judge and an obscure word. Only the honest one has read the real meaning; everyone else makes one up. Explain it in turn with a straight face; the judge asks, tags a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it.",
     ),
   },
   tune: {

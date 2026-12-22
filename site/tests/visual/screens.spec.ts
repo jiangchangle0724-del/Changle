@@ -4,7 +4,7 @@ import { axeKnown } from './axe-known';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert'; hide?: string[] };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'clock-meet' | 'clock-cities' | 'currency-till'; hide?: string[] };
 /**
  * What a game draws at random on its opening screen, by the game's address. Math.random is seeded here, but
  * when the loading shape's file lands while the game's first render is under way, React starts that render
@@ -27,10 +27,18 @@ const screens: TableScreen[] = [
     { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
     { name: `price-${lang}`, path: '/tools/price', ready: '.shop-main', lang },
     { name: `price-convert-${lang}`, path: '/tools/price', ready: '.unit-list', lang, action: 'price-convert' as const },
+    { name: `clock-${lang}`, path: '/tools/clock', ready: '.window canvas', lang },
+    { name: `currency-${lang}`, path: '/tools/currency?a=12.99&f=CAD&c=CAD,CNY,USD,HKD', ready: '.note .roll', lang },
   ]),
   { name: 'price-typing', path: '/tools/price', ready: '.pad-go', action: 'price-typing' },
   { name: 'price-answer', path: '/tools/price', ready: '.tag-sticker', action: 'price-answer' },
   { name: 'price-desktop', path: '/tools/price', ready: '.shop-main', desktop: true },
+  { name: 'clock-meet', path: '/tools/clock', ready: '.clock-offer', action: 'clock-meet' },
+  // the New Year reaching China: fireworks over it (a still of them, as for anyone who asks for less motion)
+  { name: 'clock-newyear', path: '/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney', ready: '.window canvas' },
+  { name: 'clock-cities', path: '/tools/clock', ready: '.arrange', action: 'clock-cities' },
+  { name: 'clock-desktop', path: '/tools/clock', ready: '.window canvas', desktop: true },
+  { name: 'currency-till', path: '/tools/currency', ready: '.till-total', action: 'currency-till' },
   { name: 'wishlist', path: '/wish', ready: '.wish' },
   { name: 'players', path: '/', ready: '.sheet', action: 'players' },
   { name: 'settings', path: '/settings', ready: '.sheet' },
@@ -88,6 +96,15 @@ for (const screen of screens) {
     if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();
     if (screen.action === 'price-convert') await page.locator('.shop-modes button').nth(1).tap();
+    if (screen.action === 'clock-meet') await page.locator('.day-main').tap();
+    if (screen.action === 'clock-cities') await page.locator('.day-tool').first().tap();
+    if (screen.action === 'currency-till') {
+      // 42.99 on the keypad, by finger (the key that takes it lies over the one that's seen), then a restaurant's tax and a tip
+      for (const k of ['4', '2', '.', '9', '9']) await page.locator('.key-cell', { has: page.locator(`[data-key="${k}"]`) }).tap();
+      await page.locator('.day-tool').first().tap();
+      await page.locator('.till-pick').first().locator('button').nth(1).tap();
+      await page.locator('.till-pick').nth(1).locator('button').nth(2).tap();
+    }
     if (screen.action === 'price-typing' || screen.action === 'price-answer') {
       // two bags of beef off their tags, by finger: 12.99 a pound, and 21.99 for a kilo
       const key = (k: string) => page.locator(`.pad-key[data-key="${k}"]`).tap();

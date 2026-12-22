@@ -188,7 +188,7 @@ function Photo({ v, sound, face, name, art }: { v: RogueView; sound: boolean; fa
   if (it?.kind !== "camera") return null;
   return (
     <div className={`tvr-stop is-camera is-${it.phase}`} key={`cam-${it.by}`}>
-      <i className="tvr-flash" key={it.phase} aria-hidden="true" />
+      <i className="tvr-flash" key={`flash-${it.phase}`} aria-hidden="true" />
       <div className="rg-photo tvr-photo" key={it.phase}>
         <div className="rg-photo-pic">
           {it.phase === "freeze" ? (

@@ -47,21 +47,24 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   // a game's own forfeit (Drama's) comes first, as on the phones; then the host's own penalty
   const custom = cur ? (cur.say ? t(lang, cur.say) : room.penalty.trim()) : "";
   const safe = cur?.kind === "safe";
-  const glass = !!cur && !safe && !custom;
+  // 七八九 shows it itself, behind the words
+  const scene = !!(cur?.glass || cur?.times) && room.playing === "dice";
+  const glass = !!cur && !safe && !custom && !scene;
   useLayoutEffect(() => {
     if (!cur) return;
-    setLevel(1);
     const kind = cur.kind;
+    const [from, to] = cur.glass ?? [1, kind === "safe" ? 1 : kind === "full" ? 0.02 : kind === "two" ? 0.5 : 0.72];
+    setLevel(from);
     const timers: number[] = [];
     if (sound) {
       if (kind === "safe") timers.push(window.setTimeout(() => sfx.safe(), 120));
       else {
         timers.push(window.setTimeout(() => sfx.stamp(0.7), 90));
         if (kind === "everyone") timers.push(window.setTimeout(() => sfx.clink(0.6), 560));
-        if (!custom) timers.push(window.setTimeout(() => sfx.pour(kind === "full" ? 1.2 : kind === "two" ? 0.8 : 0.55, 0.6), 760));
+        if (!custom && !scene) timers.push(window.setTimeout(() => sfx.pour(kind === "full" ? 1.2 : kind === "two" ? 0.8 : 0.55, 0.6), 760));
       }
     }
-    timers.push(window.setTimeout(() => setLevel(kind === "safe" ? 1 : kind === "full" ? 0.02 : kind === "two" ? 0.5 : 0.72), 700));
+    timers.push(window.setTimeout(() => setLevel(to), 700));
     const el = ref.current;
     const still = reduced();
     const tl = gsap.timeline();
@@ -97,14 +100,14 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   // done once, twice for two sips, or as many times as the game says (7-8-9's pot); a named forfeit once
   const n = timesOf(cur);
   const big = safe ? ui("safe") : custom || (lang === "zh" ? "喝" : "Drink");
-  const second = safe ? (lang === "zh" ? "Safe" : "免罪") : custom ? (n > 1 ? `×${n}` : "") : cur.kind === "full" ? ui("finish") : everyone ? ui("everyoneDrinks") : cur.kind === "two" ? ui("twoSips") : ui("sip");
+  const second = safe ? (lang === "zh" ? "Safe" : "免罪") : custom ? (n > 1 ? `×${n}` : "") : cur.much ? t(lang, cur.much) : cur.kind === "full" ? ui("finish") : everyone ? ui("everyoneDrinks") : cur.kind === "two" ? ui("twoSips") : ui("sip");
   const seats = cur.who.map((pid) => room.seats.find((s) => s.id === pid)).filter(Boolean) as SeatView[];
   const done = drank[cur.id] ?? [];
   const mark = custom ? ui("doneMark") : ui("drankMark");
-  // 流氓十三张, 最佳称号 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass (as on the phones)
-  const colors = (room.playing === "rogue" || room.playing === "superlatives" || room.playing === "truth") && !safe ? tableColors(playersOf(room.seats)) : null;
+  // 流氓十三张, 最佳称号, 真心话大冒险 and 国王游戏 show whoever it landed on, drinking, in place of the glass (as on the phones)
+  const colors = (room.playing === "rogue" || room.playing === "superlatives" || room.playing === "truth" || room.playing === "king") && !safe ? tableColors(playersOf(room.seats)) : null;
   return (
-    <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom && !safe ? "is-custom" : ""}`} ref={ref} role="status">
+    <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom && !safe ? "is-custom" : ""} ${scene ? "is-scene" : ""}`} ref={ref} role="status">
       <i className="tv-stamp-flash" aria-hidden="true" />
       <div className="tv-stamp-names">
         {everyone ? (
@@ -223,17 +226,6 @@ export function useScreenFx(on: boolean) {
       case "grab":
         sfx.pluck(Math.min(10, Math.max(0, (e.data?.[0] ?? 2) - 2)), 0.9);
         return;
-      case "dice": {
-        sfx.dice(0.95, 0.9);
-        const [a, b] = e.data ?? [0, 0];
-        window.setTimeout(() => {
-          if (a === 1 && b === 1) sfx.gong("small");
-          else if (a + b === 7) sfx.pour(0.6);
-          else if (a + b === 8 || a + b === 9) sfx.drum();
-          else sfx.settle();
-        }, 980);
-        return;
-      }
       // 林波舞: everyone got under the bar
       case "level":
         sfx.lift();

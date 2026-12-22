@@ -525,6 +525,11 @@ button.pl-answer:disabled {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  /* notes fly in from past the edges, and the page must not get any wider for it: Chrome on Android lays
+     the whole of it out again as wide as that, with the button at the bottom under the edge of the screen */
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  overflow-x: clip;
 }
 /* ---------- name that tune ---------- */
 .dm-center,

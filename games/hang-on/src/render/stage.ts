@@ -14,7 +14,7 @@ import type { SimView } from './view';
 import { DEFAULT_LOOK, type Look } from '../look';
 import { EMOTE_SHOW_S, emoteWords, FART_REACH, FART_STINK_S } from '../emotes';
 import { tr } from '../i18n';
-import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
+import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, picTexture, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
 import { Backdrop } from './backdrop';
 import { Darkness } from './dark';
 import { Depth } from './depth';
@@ -33,6 +33,7 @@ import { drawBoulder } from './boulder';
 import { chaseColors, drawChase, drawChaseHint } from './chase';
 import { drawChaseBarrel } from './chase-barrel';
 import { drawCrafts } from './crafts';
+import { FACES, tint } from '../ui/pics';
 import { drawClaw, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
 import { clawHead } from '../physics/mechanics-c';
 import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
@@ -246,6 +247,10 @@ export class Stage {
 
   /** 这一关台子的贴图都到了没有（拍关卡图的时候要等它）。 */
   painted: Promise<unknown> = Promise.resolve();
+  /** 远景画和台子的贴图都到了（或者确定到不了）：第一眼就是整张好看的画面。 */
+  get dressed(): Promise<unknown> {
+    return Promise.all([this.backdrop?.ready, this.painted]);
+  }
 
   /** 画面多宽（CSS 像素）：声音偏左偏右照它算。 */
   get width(): number {
@@ -288,37 +293,20 @@ export class Stage {
 
   // ---------------------------------------------------------------- 关卡和人
 
-  /** 换关：重建背景、关卡画面、深渊。 */
-  setLevel(level: Level): void {
+  /**
+   * 换关：重建背景、关卡画面、深渊。
+   * edit：编辑器里挪了几块台子，还是这一关：世界没换就留着远景、近景和镜头，只重做台子那几层（拖着改的时候每帧都叫）。
+   */
+  setLevel(level: Level, edit = false): void {
     this.painted = loadPaint(paintsOf(level));
-    this.world_ = worldOf(level.world);
-    this.pal = PALETTES[this.world_];
-    this.backdrop?.destroy();
+    const world = worldOf(level.world);
+    const rain = world === 'van' && (level.teaches === 'ice' || level.rects.some((r) => r.material === 'ice'));
+    const keep = edit && this.world_ === world && this.backdrop?.rain === rain;
+    this.world_ = world;
+    this.pal = PALETTES[world];
     this.depth?.view.destroy({ children: true });
     this.terrain?.view.destroy({ children: true });
-    // 节日关有自己的远景画就用它（圣诞关的雪山小镇）；节日那几天，同一个世界的别的关也用
-    const festPlate = level.fest ?? (this.fest === 'xmas' && this.world_ === 'snow' ? this.fest : null);
-    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, (festPlate && this.plates[festPlate]) || this.plates[this.world_]);
-    this.backdrop.rain = this.world_ === 'van' && (level.teaches === 'ice' || level.rects.some((r) => r.material === 'ice'));
-    this.backdrop.resize(this.W, this.H);
-    this.backdrop.light = this.detail === 2;
-    this.root.addChildAt(this.backdrop.view, 0);
-    // 节日装饰（11-26）：压在远景前面、背景粒子和关卡后面
-    this.festive?.destroy();
-    const fest = level.fest ?? this.fest;
-    this.festive = fest ? new Festive(fest, this.world_, this.screenFx, this.reduced, this.detail < 2) : null;
-    if (this.festive) {
-      this.festive.resize(this.W, this.H);
-      this.root.addChildAt(this.festive.view, 1);
-    }
-    this.fore?.destroy();
-    this.fore = null;
-    this.watch.reset();
-    if (this.detail === 2) {
-      this.fore = new Foreground(this.world_, this.reduced);
-      this.fore.resize(this.W, this.H);
-      this.root.addChildAt(this.fore.view, this.root.getChildIndex(this.world) + 1);
-    }
+    if (!keep) this.setScene(level, rain);
     // 2.5D：台子后面露出来的侧面画在正面下面（A8）
     this.depth = new Depth(level, this.world_);
     this.depth.view.visible = this.detail > 0;
@@ -341,6 +329,7 @@ export class Stage {
     const rise = level.tide ? Math.max(0, level.deathY - (level.tide.top ?? level.goal.y)) : 0;
     a.rect(-3000, level.deathY - 8, level.w + 6000, 1400 + rise).fill(this.abyssGrad);
     this.abyssBody.y = 0;
+    if (edit) return;
     // 场地（坐不住、抢金元宝）只有一屏：镜头一开始就看全场，抢元宝每局换场地时不从边上摇过来
     if (level.arena) {
       this.cam.x = level.w / 2;
@@ -352,6 +341,34 @@ export class Stage {
     }
     this.screenFx.clear();
     this.fx.clear();
+  }
+
+  /** 台子后面和前面的：远景画、节日装饰、近景的光斑。 */
+  private setScene(level: Level, rain: boolean): void {
+    this.backdrop?.destroy();
+    // 节日关有自己的远景画就用它（圣诞关的雪山小镇）；节日那几天，同一个世界的别的关也用
+    const festPlate = level.fest ?? (this.fest === 'xmas' && this.world_ === 'snow' ? this.fest : null);
+    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, (festPlate && this.plates[festPlate]) || this.plates[this.world_]);
+    this.backdrop.rain = rain;
+    this.backdrop.resize(this.W, this.H);
+    this.backdrop.light = this.detail === 2;
+    this.root.addChildAt(this.backdrop.view, 0);
+    // 节日装饰（11-26）：压在远景前面、背景粒子和关卡后面
+    this.festive?.destroy();
+    const fest = level.fest ?? this.fest;
+    this.festive = fest ? new Festive(fest, this.world_, this.screenFx, this.reduced, this.detail < 2) : null;
+    if (this.festive) {
+      this.festive.resize(this.W, this.H);
+      this.root.addChildAt(this.festive.view, 1);
+    }
+    this.fore?.destroy();
+    this.fore = null;
+    this.watch.reset();
+    if (this.detail === 2) {
+      this.fore = new Foreground(this.world_, this.reduced);
+      this.fore.resize(this.W, this.H);
+      this.root.addChildAt(this.fore.view, this.root.getChildIndex(this.world) + 1);
+    }
   }
 
   /** 玩家数量跟着 sim 走；样子（名字、颜色、帽子）另外给。 */
@@ -385,6 +402,8 @@ export class Stage {
    * 坐不住的场地一屏就看全了，减弱动效时不扫。
    */
   intro(seconds = 2.6): void {
+    this.photo = null;
+    this.wonT = 0;
     if (this.reduced) return;
     this.introDur = seconds;
     this.introT = seconds;
@@ -552,7 +571,7 @@ export class Stage {
         case 'emote': {
           // 表情（11-25）：那个人头顶冒一句（各自的手机用各自的语言）
           const w = emoteWords(ev.emote);
-          this.dumplings[ev.player]?.emote(tr(w.zh, w.en), EMOTE_SHOW_S);
+          this.dumplings[ev.player]?.emote(tr(w.zh, w.en), EMOTE_SHOW_S, picTexture(tint(FACES[ev.emote], this.styles[ev.player]?.color ?? '')));
           break;
         }
         case 'achv': {
@@ -929,6 +948,67 @@ export class Stage {
     this.dark?.update(sim, this.world, dt);
     drawFogAndRings(this.fogG, sim, this.W, this.H, p => this.world.toGlobal(p), this.world.scale.x, this.reduced);
     this.app.renderer.render(this.app.stage);
+    // 晒图用：到顶以后纸屑撒开、大家跳起来的那一下，自己拍一张。刚画完马上拿，画布上才还有东西
+    if (sim.won && !this.photo && !this.home) {
+      this.wonT += dt;
+      if (this.wonT > 0.75) this.snap(sim);
+    }
+  }
+
+  /** 到顶那一刻的画面（晒图用，src/ui/share-card.ts），宽 : 高 = 1.6；下一局开局扔掉。 */
+  photo: HTMLCanvasElement | null = null;
+  private wonT = 0;
+  private snap(sim: SimView): void {
+    const src = this.app.canvas;
+    const k = src.width / Math.max(1, this.W);
+    const ps = sim.players.filter((p) => !p.dead);
+    const xs = ps.map((p) => p.body.x);
+    const ys = ps.map((p) => p.body.y);
+    const at = ps.length ? this.toScreen({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }) : { x: this.W / 2, y: this.H / 2 };
+    const spread = ps.length ? Math.max(...xs) - Math.min(...xs) : 0;
+    // 大家占多宽就裁多宽，四周留一圈；不超出画面
+    const w = Math.max(Math.min(this.W, 360), Math.min(this.W, this.H * 1.6, (spread + 560) * this.cam.z));
+    const h = w / 1.6;
+    const x = Math.max(0, Math.min(this.W - w, at.x - w / 2));
+    const y = Math.max(0, Math.min(Math.max(0, this.H - h), at.y - h * 0.58));
+    const c = document.createElement('canvas');
+    c.width = 1056;
+    c.height = 660;
+    const g = c.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, x * k, y * k, w * k, h * k, 0, 0, c.width, c.height);
+    this.photo = c;
+  }
+
+  /** 编辑器里放下一样东西：四边冒一小圈灰，几颗星。 */
+  pop(x: number, y: number, w: number, h: number): void {
+    this.fx.burst({ x, y: y + h / 2, n: this.reduced ? 3 : 9, texture: 'puff', colors: [0xffffff], speed: [50, 60 + w * 0.7], angle: -Math.PI / 2, spread: 1.5, life: [0.25, 0.5], size: [18, 34], grow: 1.8, alpha: 0.55, drag: 3, jitter: Math.min(12, w / 24) });
+    this.fx.burst({ x, y, n: this.reduced ? 2 : 6, texture: 'star', colors: STAR_COLORS, speed: [120, 260], life: [0.25, 0.5], size: [7, 12], spin: 9, drag: 2 });
+  }
+
+  /** 给一整关拍张照（编辑器分享用）：box 这一块放满，四周留一点远景；宽 : 高 = 16 : 9。画完镜头放回去。 */
+  shoot(sim: SimView, box: { x: number; y: number; w: number; h: number }, wide = 1120): HTMLCanvasElement {
+    const was = { ...this.cam };
+    // 画布里正中最大的一块 16:9
+    const vw = Math.min(this.W, (this.H * 16) / 9);
+    const vh = (vw * 9) / 16;
+    this.cam.z = Math.min(vw / box.w, vh / box.h) * 0.97;
+    this.cam.x = box.x + box.w / 2;
+    this.cam.y = box.y + box.h / 2;
+    this.cam.trauma = 0;
+    this.draw(sim, 0);
+    const c = document.createElement('canvas');
+    c.width = wide;
+    c.height = Math.round((wide * 9) / 16);
+    const g = c.getContext('2d');
+    const k = this.app.canvas.width / Math.max(1, this.W);
+    if (g) {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(this.app.canvas, ((this.W - vw) / 2) * k, ((this.H - vh) / 2) * k, vw * k, vh * k, 0, 0, c.width, c.height);
+    }
+    Object.assign(this.cam, was);
+    return c;
   }
 
   /** 一直掉帧：降一级（先关近景光斑和斜光，再不画台子的侧面）。截图、测试用的无头浏览器不降，画面才稳。 */

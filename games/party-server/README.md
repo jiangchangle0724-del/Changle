@@ -286,16 +286,23 @@ instead, `site/src/party/dj/`.)
   the songs under the coach showing them off (a tap on the stage picks the one it's showing); getting
   ready, with the camera: the phone stood up, its player far enough back to be seen head to toe (said
   out loud too, by the browser's own voice, as they're across the room), **both hands over the head for
-  0.9 s to start** (`raised` in `camera/sense.ts`), so nobody runs back from the phone; a bar while it
-  plays, with what the camera sees; the results, where both hands up again (1.5 s, from 5 s in: people
-  cheer first) dance it once more. Without a camera, or by choice, they follow along unscored. An iPhone
-  or Safari asks for one tap on the first song's video, before the player steps back. The camera rests
-  30 s after nobody needs it.
+  0.9 s to start** (`raised` in `camera/body.ts`), so nobody runs back from the phone; a bar while it
+  plays, with what the camera sees; the results, where nobody has to walk over either: said out loud, how
+  it went and the two signs for what's next, **both hands up for the same dance again, one hand
+  (`oneUp`) for the next song**, which starts by itself (1.5 s, from 5 s in: people cheer first; arms
+  really up, as hands resting on the head aren't; the same two are big buttons for a tap). Without a camera, or by choice, they follow along unscored. An iPhone
+  or Safari asks for one tap on the first song's video, before the player steps back. The camera's files
+  (17 MB, about 9 over the line) start coming when a song is tapped, and the page says how far along they
+  are; the camera rests 30 s after nobody needs it. A practice dance's minute of winding down is cut
+  short after 9 s: its player can't reach 看结果 from there.
   Upright (`src/client/tv/solo.css`): the video across the top (never under 200 px, nothing over it: the
   frame is only a bar while a song plays), the move and what's next under it, the coach head to toe in
   what's left (`Moment.heights`, measured from the page), the bar. On its side it's laid out as the TV.
 - **`/party`** (`src/client/start.tsx`): on this device by itself, or on the TV with everyone; whichever
   this device is better at comes first.
+- **The stars each song has had** on this phone are on its cover, kept in its own storage and nowhere
+  else (`phone/best.ts`); the results say 新纪录 when they beat it, and one phone by itself counts them
+  all at the top.
 - **The pictures** are the stage's own dancer, photographed: `node scripts/covers.cjs [ids…]` (software
   3D in Chromium, a few minutes) draws `assets/covers/<song>.webp` and the 16 players' portraits,
   `assets/people/<look>.webp` (face), `-a` (waving), `-b` (cheering), from `art/covers.ts`. Add a song:
@@ -380,8 +387,9 @@ the tally kept in the lobby, turning it off, and no page errors. About a minute.
 `scripts/solo-check.cjs` (the same Worker) dances on one phone by itself with a pretend YouTube player and
 a pretend camera. Checked: one player, the host; it waits for the sign, and both hands up start the
 song; the video in sight, 200 px high or more, with nothing of ours over it; a word and the stars for the
-beats; a player like the coach scores; both hands up again after the results; Safari's one tap on the
-video asked for before the first song; no page errors. About a minute and a half.
+beats; a player like the coach scores; after the results both hands up dance it again, and one hand
+starts the next song, the one offered; the kept stars on the covers; Safari's one tap on the video asked
+for before the first song; no page errors. About two minutes.
 
 `scripts/camera-check.cjs` (the same Worker) dances the short test dance in the camera mode: Ann's
 and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), Ann dancing the
@@ -392,10 +400,14 @@ most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob f
 with a word over Ann, the results' highlight is Ann's (played back), Ann's five stars lit, no page errors. Screenshots of the phones in the folder
 given. About a minute.
 
-`scripts/ios-look.mjs` plays a short dance in Apple's own Safari, an iPad simulator as the TV and an
-iPhone simulator as the host's phone, and photographs each step. It needs a Mac: put the label
-`party-look` on a pull request and GitHub runs it (`.github/workflows/party-look.yml`); the pictures are
-the run's artifact.
+`scripts/ios-look.mjs` plays a short dance in Apple's own Safari, the Mac's as the TV and an iPhone
+simulator as the host's phone, then as one phone by itself, and photographs each step (that last one is
+filmed too). It needs a Mac: put the label `party-look` on a pull request and GitHub runs it
+(`.github/workflows/party-look.yml`); the pictures are the run's artifact. Nobody can tap a simulator
+from a script, so pages built with `LOOK=1` play themselves (`scripts/ios-look-page.js`: a scene a
+visit). On anything but a Mac the same scenes play in Playwright's WebKit (`npx playwright install
+webkit`), Safari's engine without the iPhone around it: two minutes, where the queue for GitHub's Macs can
+be an hour.
 
 The dancer's model is made by code: `art/` (Blender as a Python package: `pip install bpy numpy pillow scikit-image`,
 Python 3.11). `python art/pack.py` models, rigs, dresses and packs the whole of it into

@@ -45,7 +45,12 @@ installs on its own. Node 22, as in CI.
 4. The rooms Worker's Cloudflare settings: root directory `/site`, no build command, deploy command
    `npx wrangler deploy -c worker/wrangler.jsonc`, build watch paths `site/worker/*`,
    `site/src/shared/*`, `site/src/data/*`, `site/src/i18n.ts`, `site/package-lock.json`. If the
-   worker starts bundling another file, add its path there. By hand, if ever needed:
+   worker starts bundling another file, add its path there. The apps' Workers watch their own folder
+   and what they share (set 2026-12-22): `site/worker/guard.ts` every one but MoneyLens;
+   `site/scripts/headers.mjs` too for 随便, 到此一游, 藏在人群里 and 一起跳; `site/src/lib/door.ts` and
+   `site/src/shared/doors.ts` too for 随便, 玩什么 and 温村好物; `site/src/account/google.ts` too for 随便.
+   An app that starts using another file of the site's needs that path added, or a change there isn't
+   deployed. (A merge of twenty commits or more builds every Worker, whatever it changed.) By hand, if ever needed:
    `cd site && npx wrangler login && npx wrangler deploy -c worker/wrangler.jsonc`, or on the
    owner's Windows PC `site/deploy/pc-deploy.cmd` (installs, builds, deploys the rooms Worker and
    uploads the site).
@@ -93,6 +98,8 @@ npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
 npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
+npx tsx tests/clock.test.ts     # 世界时间: the sun and moon over 44 cities, words that read on every sky, a time for everyone, the drag
+npx tsx tests/money.test.ts     # 汇率: its keypad, tax and tip, the year behind a rate
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
 npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
@@ -200,18 +207,46 @@ a D1 database (and KV for pictures), like 玩什么, and pages built like 约时
 Worker with one Durable Object per ledger; its brief is `docs/briefs/split.md`. Tools
 without a Worker of their own (exchange rates, world clock, 哪个更划算) live in `site/src/tools/`;
 each is an amber card on the Tools tab that opens its page inside the site, /tools/<id>
-(`ToolPage.tsx`, under the games' header). A new one: its id and names in `tools/ids.ts`, its card's
+(`ToolPage.tsx`, under the games' header; 汇率 and 世界时间 are bright, `styles/day.css`, and each tool is a
+file of its own that loads when its page opens). A new one: its id and names in `tools/ids.ts`, its card's
 line in `ToolsTab.tsx`, its screen in `ToolPage.tsx`, and its share description in
 `scripts/postbuild.ts`. The rates come from the rooms server's `/api/fx` (`site/worker/index.ts`),
-with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
+with open.er-api.com as the browser's fallback; the year behind a rate comes from the Bank of Canada, straight
+to the browser, when 走势 is shown. Their brief: `docs/briefs/tools.md`; 哪个更划算 (/tools/price, a bright
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
 load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
 `dist/_headers` by the build: something new from outside (a picture, a sound, an API) is let in there,
-and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. Each Worker sets
-its own on its page. Never load a script from another address without adding it there first.
+and `node site/scripts/csp_check.mjs` opens every page and lists what was turned away. An app beside the
+site writes its own in its build, with `site/scripts/headers.mjs` (`games/*/scripts`, `tools/suibian/scripts/build.mjs`);
+约时间, 温村好物, 玩什么 and MoneyLens set theirs in the Worker. Never load a script from another address without
+adding it there first.
+
+Every server has the same guard at its door, `site/worker/guard.ts`: how often one network may ask, before
+a room is woken (`mayPass` with the `ratelimits` in its `wrangler.jsonc`; each `namespace_id` is used once
+across changle.ca: 7301-7302 MoneyLens, 7401-7403 the rooms server, 7501-7516 the others), how fast a live
+line may talk (`Pace`), the keys to a room's seats (`SeatKeys`), how long a body may be (`smallBody`), and
+what an answer says of itself (`sealed`). A new Worker starts with it: copy how `games/hide-crowd` does.
+
+The back office can be locked with a passkey (`site/worker/passkeys.ts`; the owner adds one in 后台 →
+安全): from then on a sign-in alone opens none of it, on any phone, till his face or fingerprint has,
+once a day. `GET /api/me` says `owner: true, master: false` on a phone still locked: an app with pages
+for the owner (`tools/tuan`, `tools/events`) goes by `master`, and sends him to `/admin?next=<its
+page>`. Every key lost: the secret `PASSKEYS_OFF` = `1` on `changle-rooms` lets a fresh sign-in take the
+old key off and add a new one; then delete the secret. What's changed in the back office is written
+down there (这里做过的事).
+
+Signing in is an emailed code, or Google (`GOOGLE_SIGN_IN` in `site/src/config.ts`). Google sends people
+back to one address, 随便's (`/eat/auth/callback`), whose Worker holds the key; it hands who they are to
+the rooms server (the `SignIn` entrypoint, `site/worker/signIn.ts`), and `/signin` gets a code good once
+(`site/worker/googleIn.ts`). An app sends someone to sign in with `/signin?next=<its page>`: a page of
+changle.ca, never another site. The tools whose doors Steve can shut (后台 → 进门先登录) are in
+`site/src/shared/doors.ts`; which are shut now: `GET https://rooms.changle.ca/api/doors`. Each tool's front
+page asks as it opens (`site/src/lib/door.ts`), and a link somebody shared never does. A new account
+gives a nickname, an age and a gender (`src/shared/profile.ts`; both can be 不想说), and a birthday if they
+like, told once.
 
 A file of the site's that isn't there answers 404 and nobody keeps the answer (`site/scripts/postbuild.ts`,
 "Missing files"; `node site/scripts/missing_files_check.mjs` asks, the live site too). Until 2026-12-22 it answered
@@ -222,7 +257,7 @@ for everyone near that data centre. A page that arrives before the app's files l
 
 | App | Secrets (Cloudflare) | Other variables |
 | --- | --- | --- |
-| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_FAKE_TAG`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
+| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md), `PASSKEYS_OFF` (only when every passkey is lost, see above) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_FAKE_TAG`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
 | site front end | none | `VITE_ROOMS_URL` (local dev: where the rooms server is) |
 | 随便 (`tools/suibian`) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `GOOGLE_PLACES_KEY` | `ALLOW_TEST_SETTINGS` (tests only) |
 | 约时间 (`tools/when`) | none | `ALLOW_TEST_SETTINGS` (local and tests only: lifts the daily allowances) |
@@ -261,21 +296,22 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the plan: the DJ's brain (A4), songs players describe (A5); Codex's cards are in
   `docs/codex-tasks/dj/` (C1 presets is done).
 
-* 一本正经 · In All Seriousness (`docs/straight-face.md`, brief `docs/briefs/straightface.md`): the
-  engine (`site/src/shared/straightface/`, a pure reducer with `privateView` / `publicView`), 400
-  cards in 21 packs (eleven for Chinese tables, six for English tables, four for any table; a table
-  starts with its own language's packs), pictures drawn with ChatGPT (pack icons, the three parts, the
-  room) and synthesised sound cues, on the board since 2026-11-05. One phone passed round, or online
-  with every phone its own and a big-screen view (A3: the rules on the rooms server in
-  `site/src/shared/engine/games/straightface.ts`, the screens `NetStraightFace.tsx` and
-  `TvStraightFace.tsx` in `site/src/party/straightface/`). Each card's numbers and the cards players
-  flag live in the users' hub (`site/worker/straightface.ts`, three tables, hooked into `hub.ts` with
-  one line each); the owner reads and decides them in the back office (`AdminCards.tsx`). The end
-  screen gives tonight's titles and a picture to share (`share.tsx`, drawn in the phone by
-  `picture.ts`). 自己出题: each player can write a word of their own before the game (`own.tsx`; the
-  engine deals them first, never to their writer's round). Online, more than nine at the table or late
-  arrivals are the audience: they back the honest one from their phones, on a board of their own.
-
+* 一本正经 · In All Seriousness (brief `docs/briefs/straightface.md`, first plan `docs/straight-face.md`):
+  everyone holds a 3D dictionary and only the honest one's has the meaning in it. The engine
+  (`site/src/shared/straightface/`, a pure reducer with `privateView` / `publicView`, and the reveal's
+  running order in `show.ts`), 400 cards in 21 packs (eleven for Chinese tables, six for English
+  tables, four for any table; a table starts with its own language's packs), 3D things of its own
+  (`site/scripts/art/serious.py`) and synthesised sound cues. One phone passed round, or online with
+  every phone its own and a big-screen view (the rules on the rooms server in
+  `site/src/shared/engine/games/straightface.ts`; `StraightFace.tsx`, `NetStraightFace.tsx` and
+  `TvStraightFace.tsx` in `site/src/party/straightface/`, the round's screens shared in `Round.tsx`).
+  Each card's numbers and the cards players flag live in the users' hub (`site/worker/straightface.ts`,
+  three tables, hooked into `hub.ts` with one line each); the owner reads and decides them in the back
+  office (`AdminCards.tsx`). It ends in tonight's dictionary, with everyone at the table in it
+  (`Night.tsx`), and a picture of it to share (`share.tsx`, drawn in the phone by `picture.ts`).
+  自己出题: each player can write a word of their own before the game (`own.tsx`; the engine deals them
+  first, never to their writer's round). Online, more than nine at the table or latecomers are the
+  audience and back whom they believe.
 * 最后一张 · Last Card (brief `docs/briefs/lastcard.md`): a shedding card game under our own name
   and card faces, online only (rules `site/src/shared/engine/games/lastcard.ts`, screens and the
   big screen in `site/src/party/lastcard/`), done 2026-11-05 and hidden from the board:
