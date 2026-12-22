@@ -696,6 +696,8 @@ test("an iPhone's first screen in round 2 has a whole place on it, its two answe
         ws.send(JSON.stringify(msg));
       });
     });
+    // (a real table has no line about demo data above the cards either)
+    await p.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>.demo{display:none}</style>")));
     await p.reload();
     await expect(p.locator(".susan")).toBeVisible();
   });
