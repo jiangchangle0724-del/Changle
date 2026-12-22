@@ -3,8 +3,8 @@
 # filled in, set, and the home page between them. The run's summary says how each page came (carried across,
 # whole in its first frame, how long after the tap); its artifact has a film of the screen, and one with what
 # flies between the pages at a fifth of its speed (`gh run download`). Chromium and WebKit on Linux can't show
-# what only an iPhone does. Free on a public repository; the Macs are few and every chat waits for them.
-# Nothing here blocks a merge.
+# what only an iPhone does. Free on a public repository. On an Intel Mac: every chat waits for the others,
+# and on 2026-12-22 none came for 25 minutes, so the run was given up. Nothing here blocks a merge.
 name: when ios
 
 on:
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   look:
     if: github.event.label.name == 'ios-when' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - name: Take the label off, so putting it on again runs this again
