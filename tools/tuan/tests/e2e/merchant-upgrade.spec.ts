@@ -23,7 +23,7 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       let reads = 0;
       page.on("request", req => { if (req.url().includes("/api/offers/")) reads++; });
       await page.goto(`/tuan/my?shop=${slug}`);
-      const row = page.locator(`.mine a[href="/tuan/my/t/${id}"]`);
+      const row = page.locator(`.wb-lists a[href="/tuan/my/t/${id}"]`);
       await expect(row).toContainText(en ? "Estimate $24.00" : "预估 $24.00");
       await row.click();
       await page.getByRole("button", { name: en ? "Weigh first" : "先称重", exact: true }).click();
@@ -44,7 +44,7 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       await expect(page.locator(".toast")).toHaveText(en ? "✓ Weight saved" : "✓ 称重已保存");
       await page.goto(`/tuan/my?shop=${slug}`);
       await expect(row).toContainText(en ? "1 order · $26.00 due" : "1 单 · 应收 $26.00");
-      await expect(page.locator(".pulse-num").first()).toContainText("$26.00");
+      await expect(page.locator(".wb-sales-now")).toContainText("$26.00");
       expect(reads).toBe(0);
     });
 
@@ -53,7 +53,7 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       let live = false;
       await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [live ? shop : { ...shop, status: "pending", application }] } }));
       await page.goto("/tuan/my");
-      const panel = page.locator("section.panel").filter({ hasText: shop.name });
+      const panel = page.locator(".page-desk").filter({ hasText: shop.name });
       await expect(panel).toContainText(en ? "Save a draft now. Sell after approval." : "可以先存草稿，审核通过后才能卖");
       const startDraft = panel.getByRole("link", { name: en ? "Start a draft" : "先写草稿" });
       await expect(startDraft).toHaveAttribute("href", "/tuan/my/new/snow-pear");
@@ -65,11 +65,13 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       const resume = panel.getByRole("link", { name: en ? "Resume draft" : "接着写" });
       await expect(resume).toBeVisible();
       await expect(panel.locator('[href="/tuan/my/new/snow-pear"]')).toHaveCount(1);
-      await expect(panel.locator(".boost, .acts:visible")).toHaveCount(0);
+      await expect(panel.locator(".boost, .acts")).toHaveCount(0);
       await expect(panel.getByRole("button", { name: en ? "Sell every day" : "每天都卖" })).toBeVisible();
       await fits(page, "setup");
-      await panel.getByText(en ? "Design and more tools" : "装修和更多工具").click();
+      await panel.locator(".tabbar-tab", { hasText: en ? "Shop" : "店铺" }).click();
       await expect(panel.locator('[href="/tuan/my/s/snow-pear"]').first()).toBeVisible();
+      await fits(page, "the shop");
+      await panel.locator(".tabbar-tab", { hasText: en ? "Today" : "今天" }).click();
       await resume.click();
       await expect(page.locator("[name=title]")).toHaveValue("Silver weekend");
       await page.evaluate(() => localStorage.removeItem("tuan.new.snow-pear"));
@@ -153,7 +155,7 @@ for (const en of [false, true]) for (const width of [320, 390]) {
     test("05 oldest link, distinct review actions, conflict and empty queue", async ({ browser }) => {
       const page = await phone(browser, { ...options, session: SESSION.owner });
       let attempts = 0;
-      const oldest = { kind: "application", name: shop.name, slug: shop.slug, ageMs: 7200000, href: "/tuan/my#review-snow-pear" };
+      const oldest = { kind: "application", name: shop.name, slug: shop.slug, ageMs: 7200000, href: "/tuan/my/owner#review-snow-pear" };
       await page.route("**/api/my", route => route.fulfill({ json: { now: now + attempts, me: { ...me, owner: true },
         shops: [], applications: attempts === 2 ? [] : [{ ...application, revision: "pear-" + attempts }] } }));
       await page.route("**/api/owner/tasks", route => route.fulfill({ json: {
@@ -163,7 +165,7 @@ for (const en of [false, true]) for (const width of [320, 390]) {
         expect(route.request().postDataJSON()).toEqual({ do: "accept", revision: "pear-" + attempts });
         return ++attempts === 1 ? route.fulfill({ status: 409, json: { error: "busy" } }) : route.fulfill({ json: { slug: shop.slug } });
       });
-      await page.goto("/tuan/my");
+      await page.goto("/tuan/my/owner");
       const tasks = page.locator("[aria-labelledby=tasks-title]");
       const next = tasks.getByRole("link").first();
       await expect(next).toContainText(en ? "Review next · Waiting 2 hours" : "先看这家 · 等了 2 小时");

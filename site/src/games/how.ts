@@ -29,7 +29,14 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     custom: t("每轮一个称号，大家投票选人，票最多的拿奖也受罚。也能玩偷偷问：一个人看题当众点名，被点名的受罚才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the penalty. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. Awards ceremony at the end."),
   },
   king: {
-    how: t("每人抽一支签，抽到王冠的是国王。国王点号码下命令，被点到的号码必须照做。", "Everyone draws a stick. The crown is the king, who calls out numbers and gives orders. Numbers must obey."),
+    how: t(
+      "每人拔一支签，按住才看得到。拔到王冠的是国王：从三道圣旨里挑一道，点几个号码，点到谁谁照做，不做就喝。多出来那支签是国王自己的号码，所以国王也会点到自己。不服可以造反，抛皇冠定输赢，输的喝两口。",
+      "Everyone pulls a stick; it shows only while you hold it. The crown is king: pick one of three orders and call numbers. Whoever's called does it, or drinks. The spare stick is the king's own number, so a king can call himself. Won't bow? Revolt: toss the crown, and the loser drinks two.",
+    ),
+    custom: t(
+      "每人拔一支签，按住才看得到。拔到王冠的是国王：从三道圣旨里挑一道，点几个号码，点到谁谁照做，不做就受罚。多出来那支签是国王自己的号码，所以国王也会点到自己。不服可以造反，抛皇冠定输赢，输的受罚两次。",
+      "Everyone pulls a stick; it shows only while you hold it. The crown is king: pick one of three orders and call numbers. Whoever's called does it, or takes the penalty. The spare stick is the king's own number, so a king can call himself. Won't bow? Revolt: toss the crown, and the loser takes it twice.",
+    ),
   },
   drama: {
     how: t(
@@ -50,7 +57,7 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     custom: t("念一句“我曾经……”，做过的人受罚。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has takes the penalty. Switch to Most Likely To and everyone points at once."),
   },
   euchre: {
-    how: t("24 张牌，叫主、跟牌、抢墩，先到 10 分的队赢。人不够四个，电脑补位。", "24 cards. Call trump, follow suit, take tricks. First team to 10 wins. Short of four? Bots fill the seats."),
+    how: t("四个人两队，每人五张牌，一人出一张，最大的拿走这一墩，叫主的一队抢到三墩就得分，先到 10 分赢。人不够电脑来坐。不会也没关系，轮到你时队友悄悄教你。", "Two teams of two, five cards each. Everyone plays one and the highest takes the trick; the team that names trump needs three to score. First to 10 wins. Computers fill the empty chairs, and if you're new to it your partner whispers what to do."),
   },
   dice: {
     how: t("掷出七往公杯里倒酒，八喝一半，九全喝，双一指定别人喝完。", "Roll a seven, top up the shared glass. Eight, drink half. Nine, drink it all. Snake eyes, pick someone to finish it."),

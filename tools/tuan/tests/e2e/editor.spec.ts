@@ -38,7 +38,7 @@ test("保存，再加一个 and inline pickup shorten the first group buy with t
     addEventListener("pointerdown", () => sessionStorage.taps = String(Number(sessionStorage.taps || 0) + 1), true);
   });
   await page.goto(`/tuan/my?shop=${slug}`);
-  await page.locator(".panel", { hasText: name }).getByRole("link", { name: "周末卖一批" }).click();
+  await page.locator(".page-desk", { hasText: name }).getByRole("link", { name: "周末卖一批" }).click();
   await field(page, "title").click();
   await field(page, "title").fill("周末饺子团");
   await page.getByRole("button", { name: "加商品", exact: true }).click();
@@ -136,8 +136,10 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   const { slug, name } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto("/tuan/my");
-  const shop = page.locator(".panel", { hasText: name });
+  const shop = page.locator(".page-desk", { hasText: name });
+  await shop.locator(".tabbar-tab", { hasText: "商品" }).click();
   await expect(shop.getByText("还没有开过团。")).toBeVisible();
+  await shop.locator(".tabbar-tab", { hasText: "今天" }).click();
   await shop.getByRole("link", { name: "周末卖一批" }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/my/new/${slug}$`));
   await expect(page.locator(".hero h1")).toHaveText("开一个团");
@@ -444,7 +446,7 @@ test("changing one that has orders: what an order names can change but not go, a
   // someone who doesn't run the shop is told so, here as on every merchant's page
   const other = await phone(browser, { session: SESSION.visitor });
   await other.goto(`/tuan/my/t/${id}/edit`);
-  await expect(other.locator(".empty p")).toHaveText("这个账号不管这个团。");
+  await expect(other.locator(".empty p")).toHaveText("这个账号没有权限看这一页。");
   await other.goto("/tuan/my/new/no-such-shop");
   await expect(other.locator(".empty p")).toHaveText("这个账号没有这家店。");
   await expect(other.locator('[name="title"]')).toHaveCount(0);
@@ -549,18 +551,19 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   const { slug, name } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto("/tuan/my");
-  const shop = page.locator(".panel", { hasText: name });
-  // A new shop starts with selling. Design and poster tools are still available.
+  const shop = page.locator(".page-desk", { hasText: name });
+  // A new shop starts with selling. Design and poster tools are under 店铺.
   const setup = shop.locator(".setup");
   await expect(setup.locator(".setup-count")).toHaveText("做好 0/3");
   await expect(setup.getByRole("progressbar", { name: "开店准备" })).toHaveAttribute("aria-valuenow", "0");
   await expect(setup.getByRole("link", { name: "周末卖一批" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
-  await shop.getByText("装修和更多工具").click();
+  await shop.locator(".tabbar-tab", { hasText: "店铺" }).click();
   await expect(shop.getByRole("link", { name: "装修店铺" })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
   await shop.getByRole("button", { name: "店铺海报" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await shop.locator(".tabbar-tab", { hasText: "今天" }).click();
   await setup.getByRole("button", { name: "每天都卖" }).click();
   await expect(page).toHaveURL(/\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
   await expect(page.locator(".hero h1")).toHaveText("店里的商品");
@@ -581,12 +584,14 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   // paused rather than closed, and nothing to start again from
   await expect(page.getByRole("button", { name: "暂停接单" })).toBeVisible();
   await expect(page.getByRole("link", { name: "再开一团" })).toHaveCount(0);
-  // the button to list them is gone from the card, its row there first; one step done
+  // one step done, and they're on sale; under 商品, the way to change them in place of the way to list them
   await page.goto("/tuan/my");
-  await expect(shop.getByRole("button", { name: "上架商品，随时接单" })).toHaveCount(0);
   await expect(setup.locator(".setup-count")).toHaveText("做好 1/3");
   await expect(setup.locator(".setup-step[data-done]")).toHaveText("上架商品（做好了）");
-  await expect(shop.locator(".mine li").first()).toContainText("店里的商品");
+  await expect(shop.locator(".wb-lists li").first()).toContainText("店里的商品");
+  await shop.locator(".tabbar-tab", { hasText: "商品" }).click();
+  await expect(shop.getByRole("link", { name: /^改商品和库存/ })).toHaveAttribute("href", /\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
+  await expect(shop.getByRole("button", { name: /^上架商品/ })).toHaveCount(0);
 
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
@@ -1576,7 +1581,7 @@ test("定时开团: the merchant sets a time for a group buy to open; buyers see
   expect(message).toContain("【" + (await offerOf(request, id)).shop.name + "】周六草莓团");
   expect(message.slice(1, 3)).toEqual([expect.stringMatching(new RegExp(`^开团：.* ${clock}（到点才能下单，可以先点链接设提醒）$`)), expect.stringMatching(/前下单$/)]);
   await page.goto("/tuan/my");
-  await expect(page.locator(".mine li", { hasText: "周六草莓团" })).toContainText(`${clock} 开团`);
+  await expect(page.locator(".wb-lists li", { hasText: "周六草莓团" })).toContainText(`${clock} 开团`);
 
   // a buyer: when it opens and how long that is, the goods and prices, nothing to add, the two ways to be reminded
   const buyer = await phone(browser);
