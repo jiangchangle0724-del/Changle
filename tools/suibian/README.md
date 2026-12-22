@@ -135,7 +135,7 @@ account (its last search, a pick to ask about) goes the next time its person ope
 
 **When** is asked with what it's for, on the home page (the host can change both in the lobby):
 now, today's or tomorrow's lunch (12:00) or dinner (18:30) while they're still
-ahead, or any half hour in the four weeks ahead (`PLAN_DAYS`; 2026-12-22, it was one week, and 「下周三」 or
+ahead, or any half hour in the four weeks ahead, a day's going on to 4:30 the next morning (`PLAN_DAYS`; 2026-12-22, it was one week, and 「下周三」 or
 「跨年」 in a line quietly meant now). A planned meal checks each place against its opening
 hours then: for today and the next six days Google's own for those very dates, holidays and all
 (`currentOpeningHours`); after that its usual week (`regularOpeningHours`, `Place.week`), and the page says so. On a
@@ -155,9 +155,15 @@ name; the day by a weekday, a date or a holiday, and the time; the area; who wit
 we know or not (「不吃牛蛙」, "allergic to kiwi"); what they don't want tonight (「昨天刚吃过火锅」, "anywhere but downtown"); a price
 (「人均30以内」, "cheap"); how far; only what's open. Traditional characters and Cantonese are read as the same words
 (「聽日夜晚食火鍋」). What it can't do it says, and stays where it is: a day more than four weeks ahead, a place that isn't
-one of the areas (「Whistler」), or 「别去 downtown」 with downtown on the capsule and no other area named (`Intent.not`). 「随便」, 「饿了」 and 「评分高的」 are answers too: the best
-nearby. So is 「安静一点」, with a line on the list that this can't be picked by yet (`Intent.any`, `cant`). Five hundred lines with their answers are in
-`tests/fixtures/`: add the one that was read wrong before changing a rule.
+one of the areas (「Whistler」), or 「别去 downtown」 with downtown on the capsule and no other area named (`Intent.not`).
+「随便」, 「饿了」 and 「评分高的」 are answers too: the best nearby (`Intent.any`). What nothing we have tells (安静, 好停车, 有包间:
+`CANT` in `intent.ts`) is named in a line on the list, next to a food or by itself. 宵夜 is half past ten, or now when it
+is asked late; after midnight is that night's (「周六晚上一点」 is Sunday 1:00, 「周六凌晨一点」 Saturday 1:00).
+
+What is left of a line is searched for only when it can be a food or a place's name: it follows 吃, "craving" or "try",
+or it is all there is, and it's written like a dish or a name, not like the rest of a sentence (「老板请客」, "before the
+canucks game"; `unknownFood`, `SENTENCE`, `COMMON`). Nine hundred lines with their answers are in `tests/fixtures/`: add
+the one that was read wrong before changing a rule.
 
 **Where**: an area is that area and nowhere else (Steve, 2026-12-21: 「我都说了在richmond，结果出来的餐厅到处都是」).
 `src/engine/areas.ts` has 29 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a

@@ -100,7 +100,7 @@ write("tools.html", page({ title: `工具 Tools · ${NAME}`, description: "随�
 const TOOL_WORDS: Record<ToolId, string> = {
   currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
   clock: "世界时间：每个城市一扇窗，看得到那边的天和灯。拖一下全世界一起转，一键找出大家都醒着的时间。World clock: a window on every city's sky. Drag to turn the world, or find when everyone is awake.",
-  price: "两样东西哪个更划算：照着价签打数字，或者拍一张，马上知道买哪个、省多少。斤、磅、公斤、毫升的单价也能换。Type two price tags, or snap them, and see which is the better buy. Any price per kg, lb, jin or litre too.",
+  price: "两样东西哪个更划算：照着价签打数字，马上知道买哪个、省多少。常买的记一次价，下次看到特价就知道是不是真便宜。斤、磅、公斤、毫升的单价也能换。Type two price tags and see which is the better buy; note what you usually pay, and know a real sale when you see one. Any price per kg, lb, jin or litre too.",
 };
 const toolIds = Object.keys(TOOLS) as ToolId[];
 // (their walls: src/styles/day.css, and src/tools/price/price.css for 哪个更划算)
@@ -210,6 +210,7 @@ const version = createHash("sha256").update(JSON.stringify(revisions)).update(re
 const shell = ["/index.html", ...Array.from(html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(\/assets\/[^\"]+\.(?:js|css))"/g), (match) => match[1])];
 const worker = readFileSync(join(root, "scripts/sw.template.js"), "utf8")
   .replace("__VERSION__", JSON.stringify(version))
-  .replace("__SHELL__", JSON.stringify([...new Set(shell)]));
+  .replace("__SHELL__", JSON.stringify([...new Set(shell)]))
+  .replace("__FILES__", JSON.stringify(revisions.map(([path]) => /^assets\/([^/]+)$/.exec(path.replace(/\\/g, "/"))?.[1]).filter((f) => f && f !== "404.html").join(" ")));
 write("sw.js", worker);
 console.log(`postbuild: sitemap (${paths.length} URLs), service worker ${version} (${shell.length} shell files)`);

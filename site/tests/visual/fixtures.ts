@@ -1,6 +1,8 @@
 import { test as base, expect } from '@playwright/test';
 import { me, table, tables } from './tables';
 
+/** The moment every picture is taken at. */
+export const NOW = Date.parse('2026-11-01T19:00:00Z');
 export const players = ['小明', 'Ann', 'Ben', '小雨', 'Cathy'].map((name, i) => ({ id: `p${i}`, name }));
 /** A jar with something in it: made up for these pictures. */
 const wish = (id: number, text: string, more: Record<string, unknown> = {}) => ({ id, text, desc: '', rules: '', kind: 'game', paper: id % 7, name: '', votes: 0, status: 'new', at: 1793480000000 + id * 60_000, voted: false, mine: false, ...more });
@@ -67,7 +69,7 @@ export const test = base.extend<{ isolatedNetwork: void }>({
         }));
       });
     });
-    await page.clock.setFixedTime(new Date('2026-11-01T19:00:00Z'));
+    await page.clock.setFixedTime(new Date(NOW));
     await context.addInitScript(() => {
       let seed = 20261101;
       Math.random = () => {

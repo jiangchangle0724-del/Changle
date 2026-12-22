@@ -22,7 +22,7 @@ import { lookOf, useShout } from "./people";
 import { EuchreRules } from "./Rules";
 import { seatOf } from "./scene";
 import { Body, tagAt } from "./Seat";
-import { seen, type Layout, type Rel } from "./space";
+import { beside, seen, type Layout, type Rel } from "./space";
 import { Table, type Who } from "./Board";
 
 /** The game is over: how long the last hand's points take to land before the end is shown. */
@@ -97,6 +97,7 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
         next={isHost && v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: () => g("next") } : null}
         waiting={v.phase !== "hand" ? undefined : zh ? "下一手马上发" : "Next hand coming up"}
         shout={shout}
+        note={v.phase === "setup" || ended ? undefined : wait}
         chairs={v.phase !== "setup" || watching || v.seats.every((s, seat) => s.pid || seat === v.mySeat) ? null : v.mySeat === null && !v.seats[0].pid ? "all" : "far"}
         corner={v.phase === "setup" || ended ? null : <Reactions />}
       >
@@ -118,7 +119,6 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
               )
             : undefined}
       </Table>
-      {wait && v.phase !== "setup" && !ended && <p className="eu-note">{wait}</p>}
     </NetFrame>
   );
 }
@@ -224,7 +224,7 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
           );
         })}
       {/* (held sideways, beside the table: where a bid's buttons will be) */}
-      <div className="eu-lobby" style={L.wide ? { left: L.cx + L.R * 1.22 + 14, right: 16 } : undefined}>
+      <div className="eu-lobby" style={L.wide ? beside(L) : undefined}>
         {v.mySeat === null && !free && <p>{zh ? "四个座位都有人了，你这局在旁边看" : "All four seats are taken. You're watching this one."}</p>}
         {isHost ? (
           <>

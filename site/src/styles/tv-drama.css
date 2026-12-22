@@ -996,6 +996,28 @@ html:lang(en) .tvd-sub-say.is-ask {
   font-size: 44px;
   font-weight: 900;
 }
+/* what the papers said: a clipping */
+.tvd-roll-paper {
+  width: fit-content;
+  max-width: 900px;
+  margin: 0 auto 22px;
+  padding: 12px 26px 14px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--moon) 58%, var(--marquee));
+  color: var(--night);
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", Georgia, "Times New Roman", serif;
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.25;
+  text-wrap: balance;
+  rotate: -1.2deg;
+}
+:lang(en) .tvd-roll-paper {
+  font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+}
+.tvd-roll-block:nth-child(odd) .tvd-roll-paper {
+  rotate: 1deg;
+}
 .tvd-roll-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

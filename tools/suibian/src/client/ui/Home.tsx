@@ -6,7 +6,7 @@
 import { KeyRound } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, mergeLimits, planUntil, shares, vancouverMs, type Center, type CuisineId, type Intent, type Limits, type OccasionId, type RangeId } from "../../engine";
+import { CUISINES, NO_LIMITS, OCCASIONS, RANGES, areaOf, cleanAt, intentAt, isOccasion, mergeLimits, planUntil, shares, vancouverMs, type CantId, type Center, type CuisineId, type Intent, type Limits, type OccasionId, type RangeId } from "../../engine";
 import { askedTable, draft, keepLikes, opening } from "../draft";
 import { dishName, getLang, hoodShort, t, tx, type Key } from "../i18n";
 import { buzz, play, slide } from "../motion";
@@ -40,7 +40,7 @@ interface Start {
   /** Without the closed ones. */
   open?: boolean;
   /** It asked for something we can't pick by. */
-  cant?: boolean;
+  cant?: CantId;
 }
 
 /** What 约时间 sends along with its 「去随便挑餐厅」: the day, the time and what it's for (docs/briefs/when.md). */
@@ -128,7 +128,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     const limits = theirs ? { ...mergeLimits([card, theirs]), budget: theirs.budget || card.budget } : card;
     const body = JSON.stringify({ cid, key, go: true, name: prefs.name, lang: getLang(), limits, ...rest });
     const sit = (code: string) => {
-      Object.assign(opening, { code, openOnly: !!open, cant: !!cant });
+      Object.assign(opening, { code, openOnly: !!open, cant: cant ?? "" });
       go(`/r/${code}`, true);
     };
     const mine = askedTable.get();

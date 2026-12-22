@@ -41,7 +41,7 @@ import "./states.css";
  * A few buttons fade in at a tap: play (back to a seat in the game), sound, language.
  */
 export default function Watch({ v }: { v?: GameView }) {
-  const { room, act, status, code, me } = useRoom();
+  const { room, act, status, me } = useRoom();
   const { lang, setLang, sound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
@@ -94,9 +94,9 @@ export default function Watch({ v }: { v?: GameView }) {
           <div className="watch-behind" style={stageOf(W, H, false)}>
             <Room gel={gel} soft={!!v} />
           </div>
-          <div className="watch-canvas" style={{ ...stageOf(W, H, !!v), ["--gel" as string]: gel } as CSSProperties}>
+          <div className={`watch-canvas ${v ? "" : "is-loose"}`} style={{ ...stageOf(W, H, !!v), ["--gel" as string]: gel } as CSSProperties}>
             {body}
-            {v && v.id !== "dj" && v.id !== "trip" && v.id !== "hide" && v.id !== "dance" && v.id !== "hangon" && <TvCorner code={code} />}
+            {room && <TvCorner room={room} on={v?.id ?? null} chip={!!v && !["dj", "trip", "hide", "dance", "hangon"].includes(v.id)} gel={gel} sound={false} />}
             <Shouts />
             <Fireworks screen />
             {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}

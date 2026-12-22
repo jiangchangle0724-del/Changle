@@ -1516,6 +1516,34 @@ function fakeStripe(live: boolean) {
   ok("the owner's account on a phone it has never been on: he hears at every address of his, once");
 }
 
+// ---- 记价本: the price book on the account (src/shared/priceBook.ts) ----
+{
+  const { hub, s } = await hubOn();
+  const ann = await join(hub, "ann@example.test");
+  const ben = await join(hub, "ben@example.test", "ben-phone-0001");
+  const now = Date.now();
+  const thing = (id: string, name: string, price: string, ago: number, more: Row = {}) => ({ id, name, made: now - 9e8, t: now - ago, seen: [{ at: now - ago, price, qty: "12", unit: "each", cur: "CAD" }], ...more });
+  const put = (book: unknown, token = ann.token) => req(hub, "PUT", "/me/prices", { book }, token);
+  const get = async (token = ann.token) => (await req(hub, "GET", "/me/prices", {}, token)).json.book as ReturnType<typeof thing>[];
+  assert.deepEqual([(await req(hub, "GET", "/me/prices")).status, (await put([], "")).status], [401, 401]);
+  assert.deepEqual(await get(), []);
+  assert.deepEqual((await put([thing("eggs", "鸡蛋", "4.99", 5000)])).json.book, await get());
+  // another phone, which hasn't heard of the eggs, sends its milk; and later the eggs, taken out there
+  assert.deepEqual(((await put([thing("milk", "牛奶", "6.29", 4000)])).json.book as Row[]).map((i) => i.name), ["鸡蛋", "牛奶"]);
+  await put([{ id: "eggs", name: "", made: now - 9e8, t: now, seen: [], gone: true }]);
+  assert.deepEqual((await get()).map((i) => [i.id, (i as Row).gone ?? false]), [["eggs", true], ["milk", false]]);
+  ok("记价本: each phone sends its own, and the account has them all together; what one takes out is gone for all");
+  assert.deepEqual([(await put("x")).status, (await put(undefined)).status, (await put([{ ...thing("eggs", "x", "1", 0), junk: "y".repeat(100_000) }])).status], [400, 400, 400]);
+  await put([thing("oil0", "<script>", "4.99", 1, { admin: true }), { id: "../../x", name: "x" }, null, thing("free", "x", "free", 1)]);
+  assert.deepEqual((await get()).map((i) => i.name), ["", "牛奶", "<script>"]);
+  assert.deepEqual(Object.keys((await get())[2]), ["id", "name", "made", "t", "seen"]);
+  ok("记价本: too much is turned away, and only what the book's own rules can read is kept");
+  assert.deepEqual(await get(ben.token), []);
+  assert.equal((await req(hub, "DELETE", "/me", {}, ann.token)).status, 200);
+  assert.equal(Number((s.db.prepare("SELECT COUNT(*) AS n FROM price_books").get() as Row).n), 0);
+  ok("记价本: nobody else sees it, and it goes with the account");
+}
+
 // ---- 公仔 (toys.ts) ----
 {
   const { hub, s } = await hubOn();

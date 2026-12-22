@@ -15,7 +15,7 @@ import { Ranks } from "./Ranks";
 import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf, sceneOf, seatOf, socketOf, TURN_AT, wonPose, type Sprite } from "./scene";
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
-import { besideRail, EYE, layoutOf, scoreAt, TRICK, type Layout, type Rel } from "./space";
+import { beside, besideRail, EYE, layoutOf, scoreAt, TRICK, type Layout, type Rel } from "./space";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
@@ -51,6 +51,7 @@ export function Table({
   onHurry,
   next,
   waiting,
+  note,
   corner,
   shout,
   chairs = null,
@@ -73,6 +74,8 @@ export function Table({
   next?: { label: string; onPress: () => void } | null;
   /** ...or what everyone is waiting for */
   waiting?: string;
+  /** a line at the foot of the screen, for someone who didn't get a chair */
+  note?: string;
   corner?: ReactNode;
   /** something a person has just called out: said from their chair */
   shout?: Shout | null;
@@ -105,11 +108,13 @@ export function Table({
       // (under the bar, and the line a host who only watches gets; not under "no sound yet", which comes and goes)
       const bars = tv ? [] : [...(spot.closest(".screen")?.querySelectorAll(":scope > header, :scope > .watch-strip") ?? [])];
       const top = tv ? 26 : Math.round(Math.max(0, ...bars.map((b) => b.getBoundingClientRect().bottom)) + 4);
-      const safe = parseFloat(getComputedStyle(spot).paddingBottom) || 0;
-      const sig = [w, h, top, safe, holds].join();
+      const keeps = getComputedStyle(spot);
+      const safe = parseFloat(keeps.paddingBottom) || 0;
+      const ends = Math.max(parseFloat(keeps.paddingLeft) || 0, parseFloat(keeps.paddingRight) || 0);
+      const sig = [w, h, top, safe, ends, holds].join();
       if (!w || !h || sig === last) return;
       last = sig;
-      setL(layoutOf({ w, h, top, safe }, { hand: holds, tv }));
+      setL(layoutOf({ w, h, top, safe, ends }, { hand: holds, tv }));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -614,7 +619,7 @@ export function Table({
             {me !== null && <div className={`eu-asks ${ask && !named ? "is-on" : ""}`}>{asked.current && <Ask L={L} {...asked.current} coach={coach} no={no?.text ?? null} lang={lang} />}</div>}
             {myTurn && bidding && <Bids v={v} lang={lang} alone={alone} setAlone={setAlone} onMove={send} advice={advice} L={L} />}
             {ended && next && !children && (
-              <Row L={L} className="is-next">
+              <Row L={L} next>
                 <button type="button" className="eu-btn is-main" onClick={() => afterTap(next.onPress)}>
                   <Tick />
                   {next.label}
@@ -622,10 +627,16 @@ export function Table({
               </Row>
             )}
             {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} who={who} us={us} />}
+            {/* (held sideways a bid's buttons stand in two rows: over both) */}
             {corner && (
-              <div className="eu-corner" style={L.wide ? { right: 16, bottom: L.h - L.dock.top + 10 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
+              <div className="eu-corner" style={L.wide ? { right: L.side, bottom: L.h - L.dock.top + 66 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
                 {corner}
               </div>
+            )}
+            {note && (
+              <p className="eu-note" style={L.wide ? beside(L) : undefined}>
+                {note}
+              </p>
             )}
             {children?.(L)}
           </>

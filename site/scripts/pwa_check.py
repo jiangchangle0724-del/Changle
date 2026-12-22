@@ -100,7 +100,7 @@ def main():
         pg.reload()
         pg.wait_for_function('navigator.serviceWorker.controller !== null')
         pg.wait_for_selector('.board .ui-tile')
-        await_assets = """async () => { await document.fonts.ready; const c=await caches.open((await caches.keys()).find(k=>k.startsWith('changle-shell-'))); return (await c.keys()).map(r=>new URL(r.url).pathname); }"""
+        await_assets = """async () => { await document.fonts.ready; const names=(await caches.keys()).filter(k=>k.startsWith('changle-shell-')||k==='changle-used'); return (await Promise.all(names.map(async n=>(await (await caches.open(n)).keys()).map(r=>new URL(r.url).pathname)))).flat(); }"""
         first_keys = pg.evaluate(await_assets)
         assert '/index.html' in first_keys and any(k.endswith('.js') for k in first_keys) and any(k.endswith('.css') for k in first_keys)
         assert pg.evaluate("caches.keys().then(async ks => !(await (await caches.open(ks.find(k=>k.startsWith('changle-shell-')))).match('/index.html')).redirected)")
@@ -128,7 +128,7 @@ def main():
         pg.goto(base + '/t/ABCD')
         expect(pg.get_by_text('连不上联机服务，检查一下网络。')).to_be_visible(timeout=15000)
         keys = pg.evaluate(await_assets)
-        assert all(path == '/index.html' or path.startswith('/assets/') for path in keys)
+        assert all(path == '/index.html' or path.startswith(('/assets/', '/art/')) for path in keys)
         passed('offline table shows existing connection error; no APIs, tables or Worker pages cached')
         ctx.set_offline(False)
         if args.skip_update:

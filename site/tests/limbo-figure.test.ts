@@ -657,7 +657,32 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
         }
         after = Math.min(after, k);
       }
+    // waiting behind the bar and going down to it, however low it is: nothing to duck under yet, and the hat isn't in it on the way
+    let standing = { k: 1, bar: 0 };
+    let going = { d: -Infinity, at: "" };
+    for (const bar of [20, 25, 30, 38, 45, 51, 60, 67, 73, 78, 82, 86, 90]) {
+      const y = barHeight(bar);
+      const { slot, depth } = placesFor(1)[0];
+      for (let deg = 0; deg <= bar; deg++) {
+        const cur = leaning(deg, 0);
+        cur.z = Z_BEFORE;
+        applyJoints(rig, cur, 1, 0);
+        const p = standAt(cur, slot, depth);
+        rig.root.position.set(p.x, 0, p.z);
+        rig.root.updateMatrixWorld(true);
+        const k = press(kind, rig.meshes[3].matrixWorld, () => y - BAR_R);
+        if (deg === 0 && k < standing.k) standing = { k, bar };
+        hatOn(at, rig.meshes[3].matrixWorld, kind, k);
+        for (let i = 0; i < corners.count; i++) {
+          v.fromBufferAttribute(corners, i).applyMatrix4(at);
+          const d = BAR_R - Math.hypot(v.y - y, v.z);
+          if (d > going.d) going = { d, at: `${deg}° back behind the ${bar}° bar, pressed to ${k.toFixed(2)}` };
+        }
+      }
+    }
     const name = kind === "xmas" ? "a Santa hat" : "a paper cone";
+    ok(standing.k > 0.97, `${name} stands up while whoever wears it stands behind the bar (${standing.k.toFixed(2)} of its height${standing.bar ? ` at the ${standing.bar}° bar` : ""})`);
+    ok(going.d < 0, `and it isn't in the bar on the way down to it: ${cm(-going.d)} cm off it at the nearest (${going.at})`);
     ok(worst.d < 0, `${name} is never in the bar: ${cm(-worst.d)} cm off it at the nearest (${worst.at}); left standing it would be ${cm(free)} cm in`);
     ok(flattest < 0.6 && after > 0.97, `it is pressed down to ${flattest.toFixed(2)} of its height, and stands again after (${after.toFixed(2)})`);
   }

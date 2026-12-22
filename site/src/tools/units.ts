@@ -79,9 +79,10 @@ export function plainFigure(v: number, decimals: number) {
 /**
  * A pack on the shelf: its price, its size in one of the units (a multipack as it's printed: "12×355"),
  * and its own currency when that isn't the first one's. `count` is from before 2026-12-22, when how many
- * came in a multipack had a field of its own: still read, never written.
+ * came in a multipack had a field of its own: still read, never written. `memo`: it isn't in front of anyone, it
+ * is a price out of the price book, seen at this time and in this shop, so nobody types over it.
  */
-export type Pack = { price: string; qty: string; unit: string; count?: string; cur?: string };
+export type Pack = { price: string; qty: string; unit: string; count?: string; cur?: string; memo?: number; where?: string };
 
 /** A size as typed, as one number: "750" is 750, "12×355" is 4260, and 0 while it isn't a size yet ("", "12×", "0"). */
 export function sizeOf(text: string) {

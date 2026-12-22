@@ -1,5 +1,5 @@
 import { useReducedMotion } from "motion/react";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
@@ -9,6 +9,8 @@ import { bringDumplings, Dumpling, type Face } from "./TruthDumpling";
 import "./PromptPeople.css";
 
 export type One = { id: string; name: string; color: string };
+/** (one face changes: the others aren't drawn again) */
+const Doll = memo(Dumpling);
 
 /** How many side by side: one row up to six (on a short phone up to eight), two rows for more. */
 const across = (n: number) => (n <= 6 ? n : Math.ceil(n / 2));
@@ -159,7 +161,7 @@ export function PromptPeople({
             }}
           >
             <span className={`pd-one-face${own ? "" : stand ? " is-doll is-guest" : " is-doll"}`} aria-hidden="true">
-              {own ?? stand?.(p.id, moodOf(p.id, i)) ?? <Dumpling color={p.color} face={moodOf(p.id, i)} />}
+              {own ?? stand?.(p.id, moodOf(p.id, i)) ?? <Doll color={p.color} face={moodOf(p.id, i)} />}
               {cup && <img className="pd-one-cup" src={art("thumb", custom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />}
               {answered?.includes(p.id) && (
                 <span className="pd-one-in">
