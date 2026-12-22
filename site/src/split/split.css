@@ -188,6 +188,47 @@
 :is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-pink { --gel: var(--gel-pink); }
 :is(.split-ledger, .split-kind-mark, .split-kind-choice, .split-review-bar).is-cyan { --gel: var(--gel-cyan); }
 :is(.split-kind-choice, .split-review-bar).is-neutral { --gel: var(--color-text-3); }
+/* where you stand over all of them, on top of the list: what comes in, what goes out, side by side while both fit */
+.split-together {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.split-together h2 {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+}
+.split-together-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.split-together-sums > div {
+  --sum: var(--color-success);
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--sum) 12%, var(--color-surface));
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.split-together-sums > .is-owing {
+  --sum: var(--gel-coral);
+}
+.split-together-sums strong {
+  color: var(--sum);
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+/* (a second currency, and on: smaller, under the first) */
+.split-together-sums strong ~ strong {
+  font-size: var(--text-md);
+}
 .split-ledgers {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -840,6 +881,8 @@
   display: grid;
   align-items: center;
   min-height: calc(var(--space-12) * 4);
+  /* (its words never touch the tabs over them) */
+  padding-block-start: var(--space-2);
 }
 /* (words turn before the world; an amount, which can't turn, may lie over its faded edge) */
 .split-hero > :is(.split-hero-said, .split-standing) {
@@ -3243,6 +3286,17 @@ html[data-split-turn="down"]::view-transition-new(root) {
 .split-dock-row > .ui-button {
   flex: 1;
   min-width: 0;
+  /* (a word is never broken in two to fit) */
+  overflow-wrap: normal;
+}
+@media (max-width: 359px) {
+  :lang(en) .split-dock-row > .split-dock-way ~ .ui-button {
+    padding-inline: var(--space-2);
+  }
+  /* (its words say it: the room goes to them) */
+  :lang(en) .split-dock-row > .split-dock-way ~ .ui-button svg {
+    display: none;
+  }
 }
 .split-day-button {
   display: inline-flex;

@@ -422,6 +422,24 @@ async function walk(lang: Lang, width: number, height: number) {
       return found;
     });
     for (const s of small) findings.push(`${name}: smaller than 44px: ${s}`);
+    // what a button or a tab says: turned at a space if it must be, never in the middle of a word ("Add expens e", 2026-12-21)
+    const broken = await on.evaluate(() => {
+      const found: string[] = [];
+      const range = document.createRange();
+      const walker = document.createTreeWalker(document.querySelector("dialog[open]") ?? document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const text = walker.currentNode as Text;
+        const el = text.parentElement;
+        if (!el?.closest(".ui-button, [role=tab], [role=radio], .split-dock-way") || el.closest(".ui-visually-hidden")) continue;
+        for (const word of text.data.matchAll(/[A-Za-z][A-Za-z']{2,}/g)) {
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(`"${word[0]}" of "${text.data}"`);
+        }
+      }
+      return found;
+    });
+    for (const b of broken) findings.push(`${name}: a word broken in two: ${b}`);
   };
 
   /** 开一个账本's sheet, filled in (`press`: opened by its button; or already open) */
@@ -1293,7 +1311,7 @@ async function walk(lang: Lang, width: number, height: number) {
   await shot("49b-rate-none");
 
   const unique = [...new Set(findings)];
-  ok(!unique.length, `${lang} ${width}x${height}: ${shots} screens, nothing found by axe, nothing too wide, nothing too small to press${unique.length ? `\n     ${unique.join("\n     ")}` : ""}`);
+  ok(!unique.length, `${lang} ${width}x${height}: ${shots} screens, nothing found by axe, nothing too wide, nothing too small to press, no word broken in two${unique.length ? `\n     ${unique.join("\n     ")}` : ""}`);
   await ctx.close();
 }
 
