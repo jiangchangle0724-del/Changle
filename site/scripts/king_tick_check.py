@@ -195,10 +195,12 @@ def main():
         pg.wait_for_selector(".kg-numbers")
         pg.wait_for_timeout(300)
         check([t["why"] for t in ticks(pg)] == ["tap"], "an order ticks as it's picked")
-        want = pg.locator(".kg-order .is-blank").count()
-        for i in range(want):
-            pg.locator(".kg-numbers button").nth(i).tap()
+        # (someone may be in the order twice: as many as it takes, not as many as there are blanks)
+        want = 0
+        while pg.get_by_role("button", name=K.SEAL).is_disabled() and want < 3:
+            pg.locator(".kg-numbers button").nth(want).tap()
             pg.wait_for_timeout(150)
+            want += 1
         check(pg.locator(".kg-numbers button[aria-pressed=true]").count() == want, "a coin tapped once is picked once")
         check([t["why"] for t in ticks(pg)] == ["tap"] * want, "each coin ticks")
         pg.get_by_role("button", name=K.SEAL).tap()
