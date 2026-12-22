@@ -1,0 +1,320 @@
+/*
+ * 戏精大赏 · 客厅日报 (Paper.tsx, Dec 22): the front page, over the stage. Everything in it is sized by the
+ * paper's own width, so it's the same page on a phone and on the big screen.
+ */
+
+.dm-paper {
+  /* newsprint and ink (night, on the marquee's cream) */
+  --newsprint: color-mix(in oklab, var(--moon) 58%, var(--marquee));
+  --ink: var(--night);
+  --press: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", Georgia, "Times New Roman", serif;
+  container-type: size;
+  position: absolute;
+  z-index: 9;
+  inset: 1.5% 2%;
+  overflow: hidden;
+  border-radius: 2px;
+  /* (a corner of the page is turned up: .dm-paper-ear) */
+  background: linear-gradient(315deg, transparent 14.5px, var(--newsprint) 15px);
+  color: var(--ink);
+  font-family: var(--press);
+  box-shadow: 0 18px 40px -8px rgba(0, 0, 0, 0.75);
+  rotate: -1.3deg;
+  /* (what the critic has room for, and nothing smaller than fine print) */
+  --fine: max(var(--text-xs), 3.4cqw);
+  animation: dm-paper-in 0.75s cubic-bezier(0.2, 0.75, 0.35, 1) backwards;
+  transition:
+    transform var(--dur-emphasis) var(--ease-out),
+    opacity var(--dur-enter) linear,
+    visibility 0s;
+}
+/* folded up, into the corner it comes back from */
+.dm-paper.is-away {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(43%, -42%) rotate(12deg) scale(0.1);
+  transition:
+    transform var(--dur-emphasis) var(--ease-out),
+    opacity var(--dur-enter) linear 0.12s,
+    visibility 0s var(--dur-emphasis);
+}
+@keyframes dm-paper-in {
+  from {
+    opacity: 0;
+    transform: rotate(-1080deg) scale(0.04);
+  }
+  30% {
+    opacity: 1;
+  }
+  92% {
+    transform: rotate(2deg) scale(1.03);
+  }
+}
+/* (an English face first: a Chinese one gives a quotation mark a whole square) */
+:lang(en) .dm-paper {
+  --press: Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+}
+.dm-paper > * {
+  margin-inline: 3cqw;
+}
+.dm-paper header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 1.6cqw 0 1cqw;
+  border-bottom: max(1px, 0.5cqw) double var(--ink);
+}
+.dm-paper header strong {
+  font-size: 5cqw;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+}
+:lang(en) .dm-paper header strong {
+  letter-spacing: 0;
+}
+.dm-paper header span {
+  font-size: var(--fine);
+  font-weight: 700;
+}
+.dm-paper h3 {
+  display: grid;
+  align-items: center;
+  height: 24cqh;
+  margin-block: 0;
+  font-family: var(--press);
+  font-size: 6.6cqw;
+  font-weight: 900;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+}
+.dm-paper h3[data-size="lg"] {
+  font-size: 8.2cqw;
+}
+.dm-paper h3[data-size="sm"] {
+  font-size: 5.6cqw;
+}
+.dm-paper-main {
+  display: grid;
+  grid-template-columns: 39cqw minmax(0, 1fr);
+  gap: 3cqw;
+  padding-top: 1.4cqw;
+  border-top: max(1px, 0.25cqw) solid var(--ink);
+}
+.dm-paper figure {
+  margin: 0;
+}
+.dm-paper-photo {
+  position: relative;
+  height: 34cqh;
+  overflow: hidden;
+  filter: grayscale(1) contrast(1.12);
+}
+.dm-paper-photo .dm-backdrop {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+.dm-paper-photo .dm-backdrop-img {
+  opacity: 0.55;
+}
+.dm-paper-who {
+  position: absolute;
+  /* (head and shoulders: the rest is below the edge of the picture) */
+  --fig-h: 49cqh;
+  bottom: -15cqh;
+  left: 50%;
+  width: calc(var(--fig-h) * 0.8);
+  height: var(--fig-h);
+  translate: -50% 0;
+}
+.dm-paper-who .pp-actor {
+  height: 100%;
+}
+.dm-paper-who i {
+  position: absolute;
+  z-index: 2;
+  top: 24.5%;
+  left: 24%;
+  right: 24%;
+  height: 11%;
+  background: var(--ink);
+}
+/* (it's a photograph: nobody in it sways or blinks) */
+.dm-paper-who * {
+  animation: none !important;
+  transition: none !important;
+}
+/* the dots it was printed with */
+.dm-paper-photo::after {
+  content: "";
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  background: radial-gradient(circle, var(--ink) 30%, transparent 34%) 0 0 / 0.9cqw 0.9cqw;
+  opacity: 0.16;
+}
+.dm-paper figcaption {
+  padding-top: 0.6cqw;
+  overflow: hidden;
+  font-size: var(--fine);
+  font-style: italic;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:lang(zh) .dm-paper figcaption {
+  font-style: normal;
+}
+.dm-paper-says {
+  display: grid;
+  align-content: center;
+  gap: 1.4cqw;
+}
+.dm-paper blockquote {
+  margin: 0;
+  font-size: max(var(--text-xs), 4.3cqw);
+  font-weight: 700;
+  line-height: 1.38;
+}
+:lang(en) .dm-paper blockquote {
+  font-size: max(var(--text-xs), 4.1cqw);
+  line-height: 1.3;
+}
+.dm-paper-says p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 2cqw;
+  margin: 0;
+  font-size: var(--fine);
+}
+.dm-paper-stars {
+  letter-spacing: 0.05em;
+}
+.dm-paper footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 1cqw 18px 1.4cqw;
+  overflow: hidden;
+  border-top: max(1px, 0.25cqw) solid var(--ink);
+  font-size: var(--fine);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the corner of the page, turned up: tap it (or anywhere on the paper) and it folds away */
+.dm-paper-ear {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.dm-paper-ear::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 21px;
+  height: 21px;
+  background: linear-gradient(135deg, color-mix(in oklab, var(--newsprint) 82%, var(--night)) 0 20%, var(--newsprint) 48%, transparent 50%);
+  box-shadow: -2px -2px 5px rgba(0, 0, 0, 0.28);
+}
+/* what's left of it, in the corner of the stage */
+.dm-paper-back {
+  position: absolute;
+  z-index: 9;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.6);
+  transition:
+    transform var(--dur-enter) var(--ease-pop),
+    opacity var(--dur-exit) linear,
+    visibility 0s var(--dur-enter);
+}
+.dm-paper-back.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0.18s, 0.18s, 0s;
+}
+.dm-paper-back i {
+  width: 34px;
+  height: 26px;
+  border-radius: 1px;
+  /* a masthead, a headline, a photograph and two columns */
+  background:
+    linear-gradient(var(--night) 0 0) 3px 3px / 13px 3px no-repeat,
+    linear-gradient(var(--night) 0 0) 3px 9px / 28px 1px no-repeat,
+    linear-gradient(var(--night) 0 0) 3px 12px / 12px 11px no-repeat,
+    repeating-linear-gradient(var(--night) 0 1px, transparent 1px 4px) 18px 13px / 13px 10px no-repeat,
+    color-mix(in oklab, var(--moon) 58%, var(--marquee));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  rotate: 7deg;
+}
+.dm-paper-back:active i {
+  scale: 0.94;
+}
+
+/* the smallest phones */
+@container (max-width: 300px) {
+  .dm-paper-by {
+    display: none;
+  }
+  .dm-paper-photo {
+    height: 31cqh;
+  }
+  .dm-paper-says {
+    gap: 1px;
+  }
+  .dm-paper blockquote {
+    line-height: 1.24;
+  }
+  :lang(en) .dm-paper blockquote {
+    line-height: 1.18;
+  }
+}
+
+/* the big screen: over the stage, a moment to laugh, and off it goes */
+.tvd .dm-paper {
+  background: var(--newsprint);
+  inset: 14px 30px 14px 30px;
+  rotate: -1.8deg;
+  animation-duration: 0.95s;
+}
+.tvd .dm-paper.is-away {
+  transform: translate(-30%, -120%) rotate(-24deg);
+  transition:
+    transform 0.55s ease-in,
+    opacity 0.2s linear 0.35s,
+    visibility 0s 0.55s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dm-paper {
+    animation: none;
+  }
+  .dm-paper,
+  .dm-paper.is-away {
+    transform: none;
+  }
+}

@@ -75,28 +75,23 @@
   position: absolute;
   inset: -20% -10% 0;
   z-index: -1;
-  background: radial-gradient(38% 55% at var(--spot-x, 50%) 0%, color-mix(in oklab, #fff1c9 42%, transparent), transparent 70%);
-  mix-blend-mode: screen;
+  background: radial-gradient(38% 55% at 50% 0%, color-mix(in oklab, #fff1c9 42%, transparent), transparent 70%);
   opacity: 0.55;
   pointer-events: none;
 }
+/* (the light itself moves: a gradient whose middle moves is painted again, over the whole set, for every picture) */
 .dm-backdrop.is-live .dm-backdrop-light {
   animation: dm-sweep 9s ease-in-out infinite alternate;
 }
 @keyframes dm-sweep {
   from {
-    --spot-x: 30%;
+    transform: translate3d(-20%, 0, 0);
     opacity: 0.45;
   }
   to {
-    --spot-x: 70%;
+    transform: translate3d(20%, 0, 0);
     opacity: 0.7;
   }
-}
-@property --spot-x {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 50%;
 }
 .dm-backdrop-shade {
   position: absolute;

@@ -20,6 +20,7 @@ import { Dock, HoldButton, NextButton, StageBill, StageCut, useActCue, useTalkin
 import { BallotForm } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { Press } from "./press";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
 import { useBook } from "./book";
@@ -481,7 +482,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
 
         {v.phase === "reveal" && v.result && !v.own?.writing && (
           <>
-            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf}>
+            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} paper={<Press key={v.round} v={v} table={players.map((s) => s.id)} actors={actors} nameOf={nameOf} sound={sound && !screen} voice={sound && !screen && isHost && v.voice !== false} />}>
               {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} />}
               {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} />}
               {v.round < v.total && v.own && ideas(true)}
