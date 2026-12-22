@@ -29,7 +29,7 @@ export function Research({ask,store,signedOut}: {ask:Ask;store:Store;signedOut:(
   return <section class="panel privacy-section research-privacy" aria-labelledby="research-title" id="research">
     <h2 class="sub" id="research-title">{t("researchTitle")}</h2>
     {again && <p role="status">{t("researchAgain")}</p>}
-    <details open={again}><summary>{t("researchRead")}</summary>{partsOf(lang==="zh"?zh:en).parts.map((p,i)=><p key={i}>{p.text}</p>)}</details>
+    <details class="chart-details" open={again}><summary>{t("researchRead")}</summary>{partsOf(lang==="zh"?zh:en).parts.map((p,i)=><p key={i}>{p.text}</p>)}</details>
     {again && <div class="row"><button class="btn btn-primary" disabled={busy} onClick={()=>void change(false)}>{t("researchAgreeAgain")}</button><button class="btn btn-quiet" disabled={busy} onClick={()=>{setConfirm(true);setDone(false);}}>{t("researchLeaveAgain")}</button></div>}
     {!again && <label class="survey-choice"><input type="checkbox" role="switch" aria-label={t("researchSwitch")} checked={joined===true} disabled={busy || joined===null} onChange={()=>{setConfirm(true);setDone(false);}}/><span>{t("researchSwitch")}</span></label>}
     {confirm && <div><p>{t(joined?"researchLeaveConfirm":"researchJoinConfirm")}</p><div class="row"><button class="btn btn-primary" disabled={busy} onClick={()=>void change()}>{t(busy?"working":joined?"researchLeave":"researchJoin")}</button><button class="btn btn-quiet" disabled={busy} onClick={()=>setConfirm(false)}>{t("syncCancel")}</button></div></div>}

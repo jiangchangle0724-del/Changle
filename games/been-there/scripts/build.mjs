@@ -1,5 +1,5 @@
-// Build the web pages: dist/client/trip (the online game, served at changle.ca/trip) and
-// dist/demo.html (single-file, single-device demo, also served at changle.ca/trip/demo).
+// Build the web pages: dist/client/trip (the online game and the one-phone game, served at
+// changle.ca/trip and changle.ca/trip/demo) and dist/demo.html (the one-phone game in a single file).
 //   node scripts/build.mjs           build once
 //   node scripts/build.mjs --watch   rebuild on change
 import * as esbuild from "esbuild";
@@ -33,32 +33,51 @@ const common = {
   jsxImportSource: "preact",
   legalComments: "none",
   logLevel: "info",
-  define: { __BUILD__: JSON.stringify(BUILD) },
 };
 
-// globe.js (three.js) is its own file: only the big screen loads it.
-const client = await esbuild.context({ ...common, entryPoints: { app: "src/client/main.tsx", globe: "src/client/globe/main.ts", world3d: "src/client/world3d/main.ts" }, outdir: out, format: "iife" });
-// app.html, not index.html: on changle.ca the bare /trip leads to the game's card, which the worker
-// decides, so no file may answer it first. The worker serves app.html for room and big-screen links.
-await copyFile("src/client/index.html", `${out}/app.html`);
+/** A short mark of what's in some files: it goes into their addresses (`?v=`), so a browser can keep them
+ * without asking again (the `_headers` file below), and fetches them anew only when they change. */
+const markOf = (...parts) => {
+  const h = createHash("sha1");
+  for (const p of parts) h.update(p);
+  return h.digest("hex").slice(0, 8);
+};
+/** The marks, by folder and by script (src/client/base.ts `file`). */
+const marks = {};
+const defines = (own = marks) => ({ __BUILD__: JSON.stringify(BUILD), __FILES__: JSON.stringify(own) });
+
 // The web app manifest: added to a Home Screen from a game page, changle.ca opens as an app.
 await copyFile("src/client/app.webmanifest", `${out}/app.webmanifest`);
 
 // One stylesheet: the fonts (made by scripts/fonts.mjs), the art, then the screens.
 const FONT_FILES = ["unbounded.woff2", "figtree.woff2", "zcool.woff2", "bigshoulders.woff2", "spacemono-400.woff2", "spacemono-700.woff2"];
+const fontMark = markOf(...(await Promise.all(FONT_FILES.map((f) => readFile(`src/client/fonts/${f}`)))));
 const appCss = async () =>
-  (await readFile("src/client/fonts/fonts.css", "utf8")) + (await readFile("src/client/art/art.css", "utf8")) + (await readFile("src/client/styles.css", "utf8")) + (await readFile("src/client/hud.css", "utf8"));
+  (await readFile("src/client/fonts/fonts.css", "utf8")) + (await readFile("src/client/art/art.css", "utf8")) + (await readFile("src/client/styles.css", "utf8")) + (await readFile("src/client/hud.css", "utf8")) + (await readFile("src/client/tv.css", "utf8"));
 await mkdir(`${out}/fonts`, { recursive: true });
 for (const f of FONT_FILES) await copyFile(`src/client/fonts/${f}`, `${out}/fonts/${f}`);
-await writeFile(`${out}/app.css`, await appCss());
+const css = (await appCss()).replace(/url\((fonts\/[\w-]+\.woff2)\)/g, `url($1?v=${fontMark})`);
+await writeFile(`${out}/app.css`, css);
+marks["app.css"] = markOf(css);
 // The city photos and recordings (credited in src/client/media.ts), the satellite map's pictures
 // (scripts/satellite.mjs, credited on the credits page) and the game's music (scripts/music.mjs).
 // Pages fetch them when they're needed, so they ship as files beside the game and stay out of the
 // single-file pages.
 for (const kind of ["photos", "sounds", "map", "music", "3d"]) {
   await mkdir(`${out}/${kind}`, { recursive: true });
-  for (const f of await readdir(`src/client/media/${kind}`)) if (!f.startsWith(".")) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
+  const names = (await readdir(`src/client/media/${kind}`)).filter((f) => !f.startsWith(".")).sort();
+  for (const f of names) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
+  marks[kind] = markOf(...(await Promise.all(names.map((f) => readFile(`src/client/media/${kind}/${f}`)))));
 }
+// What a browser may keep, and how long. A file's address changes when what's in it does, so none of
+// these is ever out of date for longer than it takes to open the page (which is always asked for anew).
+await writeFile(
+  "dist/client/_headers",
+  [
+    ...["3d", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
+    ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
+  ].join("\n"),
+);
 /** The same stylesheet with the fonts inside it, for the single-file pages. */
 async function inlineCss() {
   let css = await appCss();
@@ -144,14 +163,14 @@ async function headers(demoScript) {
 // Inside a claude.ai artifact the page is wrapped for us and :root already clears the phone's
 // notch and home bar, so the screens drop their own top inset there.
 const ARTIFACT_CSS = `
-.home, .lobby, .over { padding-top: 24px; }
+.home { padding-top: 24px; }
 .top { top: env(safe-area-inset-top, 0px); padding-top: 8px; }
 .top::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--night); }
 `;
 
 async function demo() {
   // One self-contained page: the same client, with the room running inside the page.
-  const res = await esbuild.build({ ...common, entryPoints: ["src/local/demo.tsx"], write: false, format: "iife" });
+  const res = await esbuild.build({ ...common, define: defines({}), entryPoints: ["src/local/demo.tsx"], write: false, format: "iife" });
   const js = res.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
   const css = await inlineCss();
   const body = `<div id="app"></div><script>${js}</script>${licenceBlock()}`;
@@ -159,8 +178,6 @@ async function demo() {
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0e0c22"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="开席"><link rel="manifest" href="/trip/app.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
   const html = `<!doctype html><html lang="zh-CN"><head>${head}<title>到此一游试玩版</title><style>${css}</style></head><body>${body}</body></html>`;
   await writeFile("dist/demo.html", html);
-  // changle.ca/trip/demo: a game's "one phone" way to play.
-  await writeFile(`${out}/demo.html`, html);
   // Artifact page (the artifact service adds the document skeleton).
   const artifact = `<title>到此一游试玩版</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>${css}${ARTIFACT_CSS}</style>\n${body}\n`;
   await writeFile("dist/demo.artifact.html", artifact);
@@ -182,12 +199,38 @@ async function samples() {
   console.log(`dist/styles.html ${((head.length + body.length) / 1024).toFixed(0)} KB`);
 }
 
+/** The game's page (src/client/index.html) with its first picture (boot.html), for one of its scripts. */
+async function page(name, js) {
+  const [head, body] = (await readFile("src/client/boot.html", "utf8")).split("<!-- body -->");
+  const at = (path, mark) => `/trip/${path}?v=${mark}`;
+  const logo = JSON.parse(await readFile("src/client/art/logo.json", "utf8"));
+  const drawn = `<path d="${logo.zh.d}" transform="translate(${(330 - logo.zh.w) / 2} 0)" /><path d="${logo.enSmall.d}" transform="translate(${(330 - logo.enSmall.w) / 2} 105)" opacity="0.82" />`;
+  let html = (await readFile("src/client/index.html", "utf8")).replace("%BOOT_HEAD%", () => head.trim()).replace("%BOOT_BODY%", () => body.trim());
+  for (const [k, v] of Object.entries({ "%LOGO%": drawn, "%TABLE_TALL%": at("3d/table-tall.webp", marks["3d"]), "%TABLE_WIDE%": at("3d/table-wide.webp", marks["3d"]), "%SHARE%": at("3d/share.jpg", marks["3d"]), "%CSS%": at("app.css", marks["app.css"]), "%JS%": at(js, marks[js] ?? BUILD) }))
+    html = html.replaceAll(k, v);
+  await writeFile(`${out}/${name}`, html);
+}
+// The scripts a page loads later first (globe.js, three.js for the big screen only; world3d.js, the 3D
+// table): the pages' own scripts name them by their marks. Then those: app.js (a room's phone and big
+// screen) and demo.js (one phone, no server; changle.ca/trip/demo).
+const later = { ...common, define: defines({}), entryPoints: { globe: "src/client/globe/main.ts", world3d: "src/client/world3d/main.ts" }, outdir: out, format: "iife" };
+const pages = () => ({ ...common, define: defines(), entryPoints: { app: "src/client/main.tsx", demo: "src/local/demo.tsx" }, outdir: out, format: "iife" });
+// app.html, not index.html: on changle.ca the bare /trip leads to the game's card, which the worker
+// decides, so no file may answer it first. The worker serves app.html for room and big-screen links.
+const writePages = async () => {
+  await page("app.html", "app.js");
+  await page("demo.html", "demo.js");
+};
 if (watch) {
-  await client.watch();
+  await writePages();
+  for (const o of [later, pages()]) await (await esbuild.context(o)).watch();
   console.log("watching…");
 } else {
-  await client.rebuild();
-  await client.dispose();
+  await esbuild.build(later);
+  for (const f of ["globe.js", "world3d.js"]) marks[f] = markOf(await readFile(`${out}/${f}`));
+  await esbuild.build(pages());
+  for (const f of ["app.js", "demo.js"]) marks[f] = markOf(await readFile(`${out}/${f}`));
+  await writePages();
   await demo();
   await samples();
 }

@@ -117,6 +117,12 @@ async function report(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   return new Response(null, { status: 204 });
 }
 
+/** A room's link, sent to someone: its preview says which room it's an invitation to. */
+const invitation = (page: Response, room: string) =>
+  new HTMLRewriter()
+    .on('meta[property="og:title"]', { element: (el) => void el.setAttribute("content", `到此一游，房间 ${room}，来一起玩 · Join room ${room}`) })
+    .transform(page);
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
@@ -136,7 +142,11 @@ export default {
     // Room and big-screen links (and the start page) are the app's page. Serve it for them directly
     // rather than relying on the browser sending Sec-Fetch-Mode (older iPhones don't), so a scanned
     // QR code always opens. (The file is app.html, served at /trip/app.)
-    if (path === "/" || /^\/(r\/\d{4}|tv(\/\d{4})?)\/?$/.test(path)) return pageFor(req, await env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req)));
+    if (path === "/" || /^\/(r\/\d{4}|tv(\/\d{4})?)\/?$/.test(path)) {
+      const page = await env.ASSETS.fetch(new Request(new URL(`${BASE}/app`, url), req));
+      const room = path.match(/^\/r\/(\d{4})/)?.[1];
+      return pageFor(req, room && page.ok ? invitation(page, room) : page);
+    }
     const parts = path.split("/").filter(Boolean);
     if (parts[0] !== "api") return pageFor(req, await env.ASSETS.fetch(req));
     // The guard at the door: before a room is woken, or a code tried.
