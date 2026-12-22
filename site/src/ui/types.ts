@@ -279,8 +279,8 @@ export type GameHeaderProps = {
   title: T;
   lang: Lang;
   onBack: () => void;
-  /** round 3 of 10, or seconds left (Stop Red from urgentAt down, default 10) */
-  status?: { kind: "round"; current: number; total?: number } | { kind: "timer"; secondsLeft: number; urgentAt?: number };
+  /** round 3 of 10 (`label`: a game's own word for it, 第 {n} 幕), or seconds left (Stop Red from urgentAt down, default 10) */
+  status?: { kind: "round"; current: number; total?: number; label?: T } | { kind: "timer"; secondsLeft: number; urgentAt?: number };
   sound?: { on: boolean; onToggle: () => void };
   /** opens the TV view (?view=tv) */
   onTv?: () => void;
