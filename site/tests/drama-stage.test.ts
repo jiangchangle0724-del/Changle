@@ -135,13 +135,13 @@ test("the paper has a front page for every act that was seen to the end, in both
   ok(told(act(pk)) === "pk a" && told(act({ ...pk, best: ["a", "b"] })) === "tie a" && told(act({ ...pk, best: [] })) === "tie a", "a duel, won or drawn");
   ok(told(act({ ...pk, mode: "classic" })) === "classic a", "a famous scene, stolen");
   ok(told(act({ ...pk, mode: "read", cast: cast.slice(0, 1) })) === "read a" && told(act({ ...pk, mode: "read", cast: cast.slice(2) })) === "polite c", "a reading, moving or not");
-  ok(told(act({ cast: [] })) === null && frontPage(act({ culprit: "gone" }), "t", nameOf) === null, "nobody left to photograph: no paper");
+  ok(told(act({ cast: [] })) === null && frontPage(act({ culprit: "gone" }), nameOf) === null, "nobody left to photograph: no paper");
 
   const stories: Partial<Story>[] = [{}, { caught: false }, framed, { quiet: true }, alone, { ...alone, caught: false }, pk, { ...pk, best: ["a", "b"] }, { ...pk, mode: "classic" }, { ...pk, mode: "read", cast: cast.slice(0, 1) }, { ...pk, mode: "read", cast: cast.slice(2) }, { ...pk, thrown: { a: [7, 1] } }, { ...pk, thrown: { a: [0, 6] } }];
   const seen = new Set<string>();
   for (const more of stories)
     for (let no = 1; no <= 20; no++) {
-      const page = frontPage(act(more, no), "a,b,c", nameOf)!;
+      const page = frontPage(act(more, no), nameOf)!;
       const texts = [page.head, page.caption, page.quote, page.critic, page.filler];
       for (const t of texts) for (const x of [t.zh, t.en]) ok(!!x && !/[{}]|undefined|NaN|\bthe the\b|  /i.test(x), `something's missing: ${x}`);
       ok(!/\b(the|a) [a-z]/.test(page.head.en), `a headline in capitals: ${page.head.en}`);
@@ -150,8 +150,8 @@ test("the paper has a front page for every act that was seen to the end, in both
       ok(Array.from(page.head.zh).length <= 28 && page.head.en.length <= 58, `a long headline: ${page.head.zh} / ${page.head.en}`);
       ok(Array.from(page.quote.zh).length <= 36 && page.quote.en.length <= 96, `a long quote: ${page.quote.zh} / ${page.quote.en}`);
       ok(Array.from(page.filler.zh).length <= 24 && page.filler.en.length <= 54, `a long line at the bottom: ${page.filler.zh} / ${page.filler.en}`);
-      const next = frontPage(act(more, no + 1), "a,b,c", nameOf)!;
-      ok(JSON.stringify(page) === JSON.stringify(frontPage(act(more, no), "a,b,c", nameOf)), "the same on every screen");
+      const next = frontPage(act(more, no + 1), nameOf)!;
+      ok(JSON.stringify(page) === JSON.stringify(frontPage(act(more, no), nameOf)), "the same on every screen");
       if (beatOf(act(more, no))!.beat === beatOf(act(more, no + 1))!.beat) ok(page.head.zh !== next.head.zh, `twice running: ${page.head.zh}`);
       ok(page.filler.zh !== next.filler.zh, `twice running: ${page.filler.zh}`);
       seen.add(page.head.zh);

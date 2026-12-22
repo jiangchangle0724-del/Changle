@@ -41,7 +41,7 @@ const INNER = W - PAD * 2;
 
 type Ctx = CanvasRenderingContext2D;
 
-function load(src: string): Promise<HTMLImageElement | null> {
+export function load(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -63,7 +63,7 @@ function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number
 }
 
 /** The largest size from `start` down to `min` at which the text fits on one line (cut short below that). */
-function fit(ctx: Ctx, text: string, weight: number, family: string, max: number, start: number, min: number): string {
+export function fit(ctx: Ctx, text: string, weight: number, family: string, max: number, start: number, min: number): string {
   let size = start;
   for (; size > min; size -= 2) {
     ctx.font = `${weight} ${size}px ${family}`;
@@ -74,6 +74,19 @@ function fit(ctx: Ctx, text: string, weight: number, family: string, max: number
   let cut = Array.from(text);
   while (cut.length > 1 && ctx.measureText(cut.join("") + "…").width > max) cut = cut.slice(0, -1);
   return cut.join("") + "…";
+}
+
+/** A code to scan, in a square of `size` at (x, y). */
+export function drawCode(ctx: Ctx, url: string, x: number, y: number, size: number, ink: string) {
+  const qr = QRCode.create(url, { errorCorrectionLevel: "M" });
+  const n = qr.modules.size;
+  const cell = Math.floor(size / n);
+  const x0 = x + Math.round((size - cell * n) / 2);
+  const y0 = y + Math.round((size - cell * n) / 2);
+  ctx.fillStyle = ink;
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) if (qr.modules.get(row, col)) ctx.fillRect(x0 + col * cell, y0 + row * cell, cell, cell);
+  }
 }
 
 /** The three blocks: how wide, how far apart, and for each place how high it is and how tall its puppet. */
@@ -322,15 +335,7 @@ export async function drawPoster(p: Poster): Promise<HTMLCanvasElement> {
   ctx.fillStyle = C.text;
   rounded(ctx, PAD, fy, FOOT, FOOT, 24);
   ctx.fill();
-  const qr = QRCode.create(p.url, { errorCorrectionLevel: "M" });
-  const n = qr.modules.size;
-  const cell = Math.floor(200 / n);
-  const q0 = PAD + (FOOT - cell * n) / 2;
-  const q1 = fy + (FOOT - cell * n) / 2;
-  ctx.fillStyle = C.night;
-  for (let row = 0; row < n; row++) {
-    for (let col = 0; col < n; col++) if (qr.modules.get(row, col)) ctx.fillRect(q0 + col * cell, q1 + row * cell, cell, cell);
-  }
+  drawCode(ctx, p.url, PAD + (FOOT - 200) / 2, fy + (FOOT - 200) / 2, 200, C.night);
   const fx = PAD + FOOT + 44;
   ctx.fillStyle = C.text;
   ctx.fillText(fit(ctx, p.scan, 700, display, W - PAD - fx, 48, 30), fx, fy + 104);

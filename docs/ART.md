@@ -58,6 +58,7 @@
   国王游戏的三张和它的分享图（`public/og/kings-game.png`）是游戏自己的 3D 大殿摆好了拍的（`scripts/art/king_how.py`，没有显卡也能跑，一分钟）。
   抓紧了的三张和它的分享图（`public/og/hang-on.jpg`）是游戏自己的画面，照验收用的回放摆好了拍（`games/hang-on/scripts/pictures.mjs`，2026-12-22）。
   一本正经的三张和它的分享图是用它自己的词典、讲台和团子摆的（`scripts/art/serious_how.py`，2026-12-22）。
+  戏精大赏的三张和它的分享图（`public/og/drama-queens.png`）是游戏自己的布景、幕布、纸偶和番茄摆的（`scripts/art/drama_how.py`，舞台在 `drama_stage.tsx`，十秒，2026-12-22）。
 - `prop/` 里一本正经的东西（`scripts/art/serious.py`）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
 - 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。

@@ -8,6 +8,7 @@ import { awardCount, HOUSE, ranking, tonightsParts, type Award } from "./awards"
 import { Backdrop, Cast, Curtain, TrophyArt, useSweep, type Actor, type Face } from "./parts";
 import { ActorFigure } from "./Puppet";
 import { hash, type Mood } from "./puppetArt";
+import { dramaSfx } from "./sound";
 import "./gala.css";
 
 /*
@@ -61,8 +62,16 @@ export function Opening({ v, ids, guest, intro, sound }: { v: DramaView; ids: st
   const [down, setDown] = useState(intro);
   useEffect(() => {
     const id = window.setTimeout(() => setDown(true), 80);
-    return () => window.clearTimeout(id);
-  }, []);
+    // (the house claps as they bow: gala.css has them lean out 2.15 s in)
+    const clap = sound && !intro ? window.setTimeout(() => sfx.applause(3.2, 0.75), reduced() ? 300 : 2300) : 0;
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(clap);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (intro && sound) dramaSfx.chimes();
+  }, [intro]); // eslint-disable-line react-hooks/exhaustive-deps
   const moods = Object.fromEntries(cast.map((a, i) => [a.pid, (["proud", "laugh", "love"] as const)[i % 3]])) as Record<string, Mood>;
   return (
     <div className={`dm-gala side-picture is-opening ${intro ? "is-intro" : ""}`}>
