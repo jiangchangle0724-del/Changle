@@ -29,6 +29,7 @@ import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type Ac
 import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, type FileInfo, type Logged, type Meta, type Store, type StoredFile, type Usage } from "../room/ledger";
 import { nextNight } from "../room/nightly";
 import { doorOf, type Sent as Mailed } from "./mail";
+import { mayUseAi } from "./member";
 import { newPhone, PHONE_DAYS, phoneOf, withPhone } from "./phone";
 import { fakeItems, fakeRead, monthOf, READ_BUDGET, READS_PER_DAY, readItems, readReceipt, type ItemsReply, type ReadReply } from "./read";
 import {
@@ -71,6 +72,8 @@ export interface Env {
   FILES: R2Bucket;
   /** the rooms server's door for mail (site/worker/mail.ts), its `Mail` entrypoint: reminders by mail (src/server/mail.ts) */
   MAIL?: Fetcher;
+  /** the rooms server's door on membership (site/worker/member.ts), its `Member` entrypoint: who may have a receipt read (src/server/member.ts) */
+  MEMBER?: Fetcher;
   /** local runs and tests only: "1" lifts a network's daily allowances (not an account's) */
   ALLOW_TEST_SETTINGS?: string;
   /** with ALLOW_TEST_SETTINGS only: an account's room for files, in bytes, smaller than QUOTA, for the tests to fill */
@@ -476,8 +479,9 @@ async function myInvites(req: Request, env: Env, ctx: ExecutionContext, ledger: 
 
 /**
  * One of a ledger's files read as a receipt: the total, its currency, the shop (src/server/read.ts),
- * for the phone to fill in and the person to check. Signed in, with the key. Each account has
- * READS_PER_DAY a day ("limit", 429), and the month READ_BUDGET ("budget", 429: nothing more is
+ * for the phone to fill in and the person to check. Signed in, with the key. It is the members' and
+ * the owner's ("member", 403, for anyone else; "down", 503, when the rooms server can't say), each
+ * READS_PER_DAY a day ("limit", 429), and the month has READ_BUDGET ("budget", 429: nothing more is
  * read until the month is over). Without Google's key nothing is read ("off", 403). What Google
  * couldn't do is "failed" (502). The file goes to Google only for this, and nothing is kept.
  * `items` (…/items, 小票逐项分, 2026-11-27): its lines instead, each with what it came to, counted
@@ -497,6 +501,8 @@ async function readFile(req: Request, env: Env, ctx: ExecutionContext, stub: Dur
   if (!there.ok) return failed(there);
   const month = monthOf(Date.now());
   if (!(await budget(env).mayRead(month, budgetOf(env)))) return refuse("budget", 429);
+  const may = await mayUseAi(env.MEMBER, who.id);
+  if (!may) return may === null ? refuse("down", 503) : refuse("member", 403);
   if (!(await accountOf(env, who.id).mayRead(today(), READS_PER_DAY))) return refuse("limit", 429);
   const object = await env.FILES.get(fileKey(ledger, id));
   if (!object) return refuse("gone", 404);
