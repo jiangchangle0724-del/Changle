@@ -24,7 +24,7 @@
 - 图：`site/public/art/v1/rogue/`（2.2 MB；`card/` 每条规矩一张，`shade/` 影子，`seat/` 十五色团子的几种表情，`garden/`，`round-table`、`crown`），代码画的：`site/scripts/art/rogue.py`、`rogue_table.py`（用法和 docs/ART.md 一样）。`cup` 画好了还没用（国王杯玩法留的）
 - 主持人的声音：`site/src/games/rogueHost.ts`（什么时候说、谁的手机说），`rogueHostLines.ts` 和 `site/public/sounds/rogue/host-*.mp3` 是 `site/scripts/rogue_voice.py` 生成的，别手改
 - 录音：`site/public/sounds/rogue/`（来源和处理写在那里的 README）
-- 首页那张卡上的三张照片：`site/public/art/v1/how/rogue-*.webp`，`site/scripts/art/rogue_how.py` 从真游戏里拍的（`site/src/games/rules/frames.ts` 里 `rogue` 那一段）
+- 首页那张卡上的三张照片：`site/public/art/v1/how/rogue-*.webp`，`site/scripts/art/rogue_how.py` 从真游戏里拍的（`site/src/games/rules/frames.ts` 里 `rogue` 那一段）；分享链接带的图 `site/public/og/rogue-thirteen.png` 也是它拍的
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `rogue` 的那一项（共用文件，只改这一项）
 - 共用文件里为它加的几行：`store.tsx` 的 `swapPlayers`，`GameShell.tsx` 的 roster `hidden` 和 `figure`，`PenaltyStamp.tsx` 的 `figure`，`online/Overlays.tsx`、`tv/moments.tsx`（罚单上换成喝酒的团子；下一张牌一抽，别人的罚单让开）
 
