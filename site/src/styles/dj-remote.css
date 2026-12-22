@@ -2246,6 +2246,14 @@
     transform: translateY(120px) rotate(-18deg) scale(0.7);
   }
 }
+/* what the DJ will say as it starts */
+.djr-plan-line {
+  margin: 0;
+  color: var(--color-text);
+  font: 700 var(--text-lg) / 1.4 var(--font-text);
+  text-align: center;
+  text-wrap: balance;
+}
 .djr-plan-note {
   margin: 0;
   color: var(--color-text-2);

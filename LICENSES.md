@@ -70,6 +70,14 @@ with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent a
 the wood drawn over it are the site's own code. The people in the tests' pictures
 (`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
 
+# 流氓十三张 · Rogue Thirteen: the host's voice and the pictures
+
+The host's lines (`site/public/sounds/rogue/host-*.mp3`, since 2026-12-22) were made by
+`site/scripts/rogue_voice.py` the same way as 木头人蹦迪's above: the same two Kokoro models (Apache
+License 2.0), their own stock voices, the site's own words. `hi.mp3` beside them is a CC0 recording (the
+README there). The game's pictures (`site/public/art/v1/rogue/`) are the site's own, modelled and
+rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing bought, nothing borrowed.
+
 # 约时间 · When Works: the pictures
 
 The four pictures in `tools/when/src/client/art/` are **AI-made**, drawn with OpenAI's built-in
