@@ -9823,9 +9823,10 @@ test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song
   const left = () => (v().plan?.songs ?? []).map((x) => x[1].slice(5)).join();
   ok(v().plan === null, "none to start with");
   ok(nothing(g("p2", "plan", {})) && nothing(g("p2", "plan", { songs: [] })) && nothing(g("p2", "plan", { songs: [["bad", "x", "y"], "no", null] })) && nothing(g("p2", "unplan")), "nonsense, or none to drop: nothing");
-  const said = g("p2", "plan", { songs: [...songs(1, 2, 2, 3, 4, 5), ["nope", "x", "y"]], name: ["傻逼 爸妈也会唱", "Mom knows this one"] });
+  const said = g("p2", "plan", { songs: [...songs(1, 2, 2, 3, 4, 5), ["nope", "x", "y"]], name: ["傻逼 爸妈也会唱", "Mom knows this one"], say: ["先放爸妈的老歌", "Mom and Dad first"] });
   ok(said.events.some((x) => x.k === "fx" && x.fx === "plan" && x.pid === "p2"), "the room hears of it");
   ok(v().plan!.n === 5 && v().plan!.by === "p2" && v().plan!.name?.zh === "** 爸妈也会唱" && v("p3").plan!.name?.en === "Mom knows this one", "each song once, only real ones; its name, word-filtered, everyone's to see");
+  ok(v("p3").plan!.say?.zh === "先放爸妈的老歌" && v().plan!.say?.en === "Mom and Dad first", "and what the DJ says about it");
   ok(deck().up?.yt === vid(1) && deck().up?.auto === true && deck().up?.plan === true && left() === "2,3,4,5", `with nothing on, its first is up at once (${left()})`);
   land();
   ok(deck().song?.yt === vid(1) && deck().up?.yt === vid(2) && left() === "3,4,5", "on whole, the next up behind it");
@@ -9856,7 +9857,7 @@ test("dj: DJ 配歌 (Dec 21): a list someone had the DJ pick plays while no song
   // a new one takes its place, without what the table's heard
   ok(nothing(g("p3", "unplan")), "someone else can't drop it");
   g("p3", "plan", { songs: songs(1, 2, 6, 7, 8, 9) });
-  ok(v().plan!.by === "p3" && v().plan!.name === null && v().plan!.n === 4 && deck().up?.yt === vid(6) && !deck().reqs.some((r) => r.plan) && left() === "7,8,9", `in its place, the old one's gone, none heard tonight (${left()})`);
+  ok(v().plan!.by === "p3" && v().plan!.name === null && v().plan!.say === null && v().plan!.n === 4 && deck().up?.yt === vid(6) && !deck().reqs.some((r) => r.plan) && left() === "7,8,9", `in its place, the old one's gone, none heard tonight (${left()})`);
   ok(nothing(g("p2", "unplan", { yt: vid(7) })), "not Ben's now");
   g("p3", "unplan", { yt: vid(7) });
   ok(left() === "8,9" && nothing(g("p3", "unplan", { yt: vid(7) })), "one song off it, by whoever had it picked");
