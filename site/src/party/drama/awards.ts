@@ -1,3 +1,5 @@
+import { READ_DRESS, READ_KINDS } from "../../data/dramaReadings";
+import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
 import type { DramaView } from "../../shared/protocol";
 
@@ -99,6 +101,13 @@ export function nightAwards(v: Pick<DramaView, "acts" | "night">, ids: string[])
   return out;
 }
 
+/** The night's order: most points first, and the place each one has (level points share it). */
+export function ranking(v: Pick<DramaView, "scores">, ids: string[]) {
+  const score = (pid: string) => v.scores[pid] ?? 0;
+  const ranked = ids.slice().sort((a, b) => score(b) - score(a));
+  return { ranked, score, place: (pid: string) => 1 + ranked.filter((x) => score(x) > score(pid)).length };
+}
+
 /** The night in numbers, for the credits and the poster. */
 export function nightNumbers(v: Pick<DramaView, "acts" | "night">) {
   const acts = v.acts ?? [];
@@ -110,6 +119,30 @@ export function nightNumbers(v: Pick<DramaView, "acts" | "night">) {
   }
   const actors = new Set(acts.flatMap((a) => a.cast.map((c) => c.pid)));
   return { acts: acts.length, roses, tomatoes, actors: actors.size };
+}
+
+/** The part someone comes to the curtain call in: what it was, and what they wore, as a role's name (`palace`: in the palace's clothes, if it has none of its own). */
+export type Part = { role: T; wears: T; palace?: boolean };
+
+/** Whoever never went on comes as the audience. */
+export const HOUSE: Part = { role: { zh: "观众", en: "The audience" }, wears: { zh: "观众", en: "Audience" } };
+
+/** What someone had on in an act (a reader has no role: they dress for how they read). */
+export function partIn(a: ActLog, c: ActLog["cast"][number]): Part {
+  const kind = a.mode === "read" ? READ_KINDS.find((k) => k.name.zh === c.role.zh)?.key : undefined;
+  return { role: c.role, wears: kind ? READ_DRESS[kind] : isDress(c.dress) ? dressRole(c.dress) : c.role, palace: a.palace };
+}
+
+/** The part each player was best in tonight, or else their last. */
+export function tonightsParts(v: Pick<DramaView, "acts">): Record<string, Part> {
+  const out: Record<string, Part & { best: boolean }> = {};
+  for (const a of v.acts ?? [])
+    for (const c of a.cast) {
+      const best = a.best.includes(c.pid);
+      if (out[c.pid]?.best && !best) continue;
+      out[c.pid] = { ...partIn(a, c), best };
+    }
+  return out;
 }
 
 /**

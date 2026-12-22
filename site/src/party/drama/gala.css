@@ -601,12 +601,26 @@
   height: 200px;
 }
 
-/* sideways, the awards stand beside what's said */
-@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .dm-gala .dm-backdrop {
+/* a phone held sideways: the stage on the left, what's said on the right (landscape.css, .side-picture) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .side-picture.dm-gala .dm-backdrop {
     aspect-ratio: auto;
-    height: calc(100svh - 72px);
+    height: 100%;
     max-height: none;
+  }
+  .side-picture.dm-gala .dm-gala-title {
+    top: 12.5%;
+    gap: 0;
+  }
+  .side-picture.dm-gala .dm-gala-title strong {
+    font-size: var(--text-xl);
+  }
+  .side-picture.dm-gala .dm-cast,
+  .side-picture.dm-gala .dm-cast.n1 {
+    --fig-h: 31svh;
+  }
+  .side-picture.dm-gala .dm-bows {
+    --fig-h: 25svh;
   }
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, SCENES, type DramaKind, type PkStyle } from "../../data/drama";
 import { DRAWN_ART } from "../../data/dramaArt";
 import { CLASSIC_TIPS, CSET_NAME } from "../../data/dramaClassics";
-import { READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadings";
+import { READ_DRESS, READ_KINDS, READ_PASS, READ_TIPS, readKind, RSET_NAME, type ReadKind } from "../../data/dramaReadings";
 import { FIRST_TIME_TIPS, STARTER_TIP } from "../../data/dramaTips";
 import type { RoleScript } from "../../data/dramaScripts";
 import { dressRole, isDress } from "../../data/dramaSets";
@@ -169,21 +169,6 @@ export function creditOf(v: Pick<DramaView, "credit">, nameOf: (pid: string) => 
 
 /** A role's costume, when its scene says (现编一出: the AI picks one for each). */
 export const dressIn = (c: DramaView["cast"][number]): { dress?: T } => (isDress(c.dress) ? { dress: dressRole(c.dress) } : {});
-
-/** What a reader dresses as, for each way of reading (a reading has no role to go by). */
-export const READ_DRESS: Record<ReadKind, T> = {
-  cry: { zh: "新娘", en: "Bride" },
-  deadpan: { zh: "老师", en: "Teacher" },
-  breakup: { zh: "前任", en: "Ex" },
-  court: { zh: "礼部侍郎", en: "Minister" },
-  anchor: { zh: "主持人", en: "Host" },
-  rant: { zh: "实习生", en: "Intern" },
-  melodrama: { zh: "霸总", en: "The CEO" },
-  sell: { zh: "带货主播", en: "Streamer" },
-  sorry: { zh: "明星", en: "Star" },
-  voice: { zh: "导演", en: "Director" },
-  deep: { zh: "新郎", en: "Groom" },
-};
 
 /** Who the puppets dress as, where the plaque isn't a role: a reading goes by its kind. */
 export function dressOf(v: Pick<DramaView, "mode" | "read">): T | undefined {

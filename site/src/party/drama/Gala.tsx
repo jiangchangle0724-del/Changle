@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, type AnimationEvent, type CSSProperties, type ReactNode } from "react";
-import { READ_KINDS } from "../../data/dramaReadings";
-import { dressRole, isDress } from "../../data/dramaSets";
-import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
 import type { DramaView, SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { awardCount, type Award } from "./awards";
-import { Backdrop, Cast, Curtain, READ_DRESS, TrophyArt, useSweep, type Actor, type Face } from "./parts";
+import { awardCount, HOUSE, ranking, tonightsParts, type Award } from "./awards";
+import { Backdrop, Cast, Curtain, TrophyArt, useSweep, type Actor, type Face } from "./parts";
 import { ActorFigure } from "./Puppet";
 import { hash, type Mood } from "./puppetArt";
 import "./gala.css";
@@ -18,31 +15,6 @@ import "./gala.css";
  * on the stage they played on: the awards, the bows and the poster (poster.ts) all have their people
  * from here, on a phone and on the big screen alike.
  */
-
-/** The part someone comes to the curtain call in: what it was, and what they wore, as a role's name (`palace`: in the palace's clothes, if it has none of its own). */
-export type Part = { role: T; wears: T; palace?: boolean };
-
-const HOUSE: Part = { role: { zh: "观众", en: "The audience" }, wears: { zh: "观众", en: "Audience" } };
-
-type Act = NonNullable<DramaView["acts"]>[number];
-
-/** What someone had on in an act (a reader has no role: they dress for how they read). */
-export function partIn(a: Act, c: Act["cast"][number]): Part {
-  const kind = a.mode === "read" ? READ_KINDS.find((k) => k.name.zh === c.role.zh)?.key : undefined;
-  return { role: c.role, wears: kind ? READ_DRESS[kind] : isDress(c.dress) ? dressRole(c.dress) : c.role, palace: a.palace };
-}
-
-/** The part each player was best in tonight, or else their last. Whoever never went on comes as the audience. */
-export function tonightsParts(v: Pick<DramaView, "acts">): Record<string, Part> {
-  const out: Record<string, Part & { best: boolean }> = {};
-  for (const a of v.acts ?? [])
-    for (const c of a.cast) {
-      const best = a.best.includes(c.pid);
-      if (out[c.pid]?.best && !best) continue;
-      out[c.pid] = { ...partIn(a, c), best };
-    }
-  return out;
-}
 
 /** Everyone at the table, dressed for the curtain call: the plaque has their own name, and the part under it. */
 export function useGuests(v: Pick<DramaView, "acts">, ids: string[], nameOf: (pid: string) => string, seatOf: (pid: string) => SeatView | undefined, face: Face): (pid: string) => Actor {
@@ -98,7 +70,7 @@ export function AwardScene({ a, i, n, open, guest, icon, cheer }: { a: Award; i:
   const won: Mood = a.key === "tomato" ? "sad" : "proud";
   const moods = Object.fromEntries(people.map((p) => [p.pid, open ? (a.winners.includes(p.pid) ? won : "sly") : "shy"])) as Record<string, Mood>;
   return (
-    <div className={`dm-gala ${open ? "is-open" : ""} ${secret && !open ? "is-secret" : ""}`} data-award={a.key}>
+    <div className={`dm-gala side-picture ${open ? "is-open" : ""} ${secret && !open ? "is-secret" : ""}`} data-award={a.key}>
       <Backdrop live>
         <div className="dm-gala-title">
           <small>{awardCount(i, n, zh)}</small>
@@ -166,7 +138,7 @@ export function Bows({ v, ids, guest, beside, sound, title, onLand }: { v: Drama
     );
   };
   return (
-    <div className="dm-gala is-bows" style={{ ["--flash" as string]: `${FLASH_S}s` } as CSSProperties} onAnimationStart={moved}>
+    <div className="dm-gala side-picture is-bows" style={{ ["--flash" as string]: `${FLASH_S}s` } as CSSProperties} onAnimationStart={moved}>
       <Backdrop live>
         {title && (
           <div className="dm-gala-title">
@@ -185,11 +157,4 @@ export function Bows({ v, ids, guest, beside, sound, title, onLand }: { v: Drama
       </Backdrop>
     </div>
   );
-}
-
-/** The night's order: most points first, and the place each one has (level points share it). */
-export function ranking(v: Pick<DramaView, "scores">, ids: string[]) {
-  const score = (pid: string) => v.scores[pid] ?? 0;
-  const ranked = ids.slice().sort((a, b) => score(b) - score(a));
-  return { ranked, score, place: (pid: string) => 1 + ranked.filter((x) => score(x) > score(pid)).length };
 }
