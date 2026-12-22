@@ -6,7 +6,7 @@
  */
 import { ClipboardPaste, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ytIdOf, type YtHit } from "../../../shared/dj/youtube";
+import { lengthOf, ytIdOf, type YtHit } from "../../../shared/dj/youtube";
 import { useStore } from "../../../store";
 import { Button } from "../../../ui/Button";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -100,7 +100,7 @@ function Body({ need, ask, zh }: { need: Need; ask: Ask; zh: boolean }) {
       ) : (
         hit && (
           <p className={ok ? "is-ok" : undefined} aria-live="polite">
-            {hit === "finding" ? (zh ? "在看这个链接…" : "Checking the link…") : ok ? (zh ? `找到了：${ok.t}` : `Found: ${ok.t}`) : zh ? "这个链接放不了，换一个试试" : "That link can't play here. Try another"}
+            {hit === "finding" ? (zh ? "在看这个链接…" : "Checking the link…") : ok ? (zh ? `找到了：${ok.t}` : `Found: ${ok.t}`) + (ok.s ? ` (${lengthOf(ok.s)})` : "") : zh ? "这个链接放不了，换一个试试" : "That link can't play here. Try another"}
           </p>
         )
       )}

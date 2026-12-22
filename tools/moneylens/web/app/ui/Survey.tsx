@@ -4,7 +4,8 @@ import type { Ask } from "../../../src/app/door";
 import { SURVEY, SHOWN_FROM, type Answers, type Question, type SurveyTotals } from "../../../src/server/survey-schema";
 import { t, type Key } from "../i18n";
 import { BarList } from "./bars";
-import { Note, Shell, useLang } from "./common";
+import { Note, Shell, todayHere, useLang } from "./common";
+import { dayText } from "./meters";
 import { countUsage } from "./usage";
 
 const LABELS = {
@@ -193,7 +194,7 @@ export function SurveyPrivacy({ask, signedOut, edit}: {ask: Ask; signedOut: () =
   return <section class="panel survey-privacy" aria-labelledby="survey-privacy-title">
     <h2 class="sub" id="survey-privacy-title">{t("surveySaved")}</h2>
     {problem && <><Note tone="error">{t("surveyLoadFailed")}</Note><button class="btn btn-quiet" onClick={() => void load()}>{t("retry")}</button></>}
-    {saved && <>{saved.day && <p class="hint">{t("surveyDay",{day:saved.day})}</p>}
+    {saved && <>{saved.day && <p class="hint">{t("surveyDay", { day: dayText(saved.day, todayHere()) })}</p>}
       {saved.day !== null && <dl class="survey-answers">{ORDER.filter(q => picked(saved.answers, q).length).map(q => <div key={q}>
         <dt>{questionLabel(q)}</dt><dd>{picked(saved.answers, q).map(c => choiceLabel(q,c)).join(" · ")}</dd>
       </div>)}</dl>}

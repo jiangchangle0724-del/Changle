@@ -51,7 +51,9 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
           document.documentElement.lang = zh ? "zh-CN" : "en";
           var code = (at[1] || "").toUpperCase(), sign = shell.querySelector(".rt-sign-code");
           sign.textContent = code;
-          sign.style.setProperty("--wide", (code.match(/[MWQ]/g) || []).length);
+          var run = 0;
+          for (var i = 0; i < code.length; i++) run += code[i] === "W" ? 1.4 : code[i] === "M" ? 1.26 : "ACDGHNQVY".indexOf(code[i]) >= 0 ? 0.98 : 0.9;
+          if (run) sign.style.setProperty("--run", run.toFixed(2));
           var say = function (where, cn, en) { shell.querySelector(where).textContent = zh ? cn : en; };
           ${words}
           new MutationObserver(function (_, watch) {
@@ -67,7 +69,15 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
       <script>${js}</script>
     </div>`;
 
-  const slow = (where: string) => `setTimeout(function () { say("${where}", "网有点慢，马上就好", "Slow connection, nearly there"); }, 3000);`;
+  // (once the picture has gone, these change nothing that anyone sees)
+  const slow = (where: string) => `setTimeout(function () { say("${where}", "网有点慢，马上就好", "Slow connection, nearly there"); }, 3000);
+          setTimeout(function () {
+            if (!shell.isConnected) return;
+            say("${where}", "还没连上，点一下屏幕再试", "Not getting through. Tap to try again");
+            var again = function () { if (shell.isConnected) location.reload(); };
+            shell.onclick = again;
+            addEventListener("keydown", again);
+          }, 15000);`;
   const tableScript = script(String.raw`/^\/t\/([a-z0-9]{4})$/i`, ".screen > *", `say(".pick-name", "正在入座", "Sitting down");
           ${slow(".pick-line")}`);
   // (the stage is 1600 by 900 and scaled to the screen, the room behind it too: src/tv/Frame.tsx, Room.tsx)

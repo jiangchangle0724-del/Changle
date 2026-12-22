@@ -212,7 +212,8 @@
 }
 .tv-or strong {
   color: var(--color-text);
-  font: 900 84px / 1.05 var(--font-display);
+  /* (four Ws would run off the column) */
+  font: 900 min(84px, 400px / var(--run, 3.6)) / 1.05 var(--font-display);
   letter-spacing: 0.03em;
 }
 /* a table that is open already: only before anyone has sat down at this one */

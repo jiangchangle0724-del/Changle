@@ -15,6 +15,7 @@ import type { TvViewProps } from "../../tv/views";
 import { SeatFace } from "../People";
 import { useReached } from "../RoomContext";
 import "../../styles/tv-truth.css";
+import { warm } from "../../ui/props";
 
 /** how far the beam runs: to the faces round the table (43% of the box out) */
 const REACH = 160;
@@ -209,6 +210,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
     </TvShow>
   );
 }
+TvTruth.ahead = () => warm(["table", "bottle"]);
 
 /**
  * The card under its cover, the phones' own (components/Cloche: a dish under its lid):

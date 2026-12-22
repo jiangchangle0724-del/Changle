@@ -141,7 +141,7 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   brief = sent.system[0].text;
   assert.match(brief, /馆长 SAYS: （清嗓子）.* \|\| .*\nASKS 安保员: /);
   const [asked, reminder] = String(sent.messages[0].content).split("\n");
-  assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, table: "Chinese" });
+  assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, phones: "most in Chinese, some in English" });
   assert.match(reminder, /^3 actors, .* 12 SAYS lines in all.* 中文 \|\| English\.$/);
   console.log("ok   The title, the roles, line by line, then the scene; one use, and what it cost.");
 }
@@ -155,6 +155,9 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.equal(again.length, 1);
   assert.equal(again[0].fault, "form");
   assert.equal(again[0].why, "gaps: step 4, 4.1, 4.2, 4.3, slip 2, slip 3");
+  // the second is told what was wrong with the first, which had nothing to be told
+  const [first, second] = await Promise.all(requests.slice(-2).map(async (x) => String((await x.clone().json()).messages[0].content)));
+  assert.ok(!first.includes("last try") && second.endsWith("The last try left lines out. Not this time."), second.slice(-120));
   assert.equal(lines[lines.length - 1].left, 1);
   assert.deepEqual(uses(), [2]);
   assert.equal(spent(), 6300);
@@ -240,6 +243,17 @@ console.log("ok   Bad tables and ideas that can't be used never leave the Worker
   assert.ok("scene" in told && told.gaps.join() === "1 secret" && told.scene.roles[0].alibi.zh === "", JSON.stringify(told).slice(0, 200));
   const named = check(but(/^SLIP 2/, "SLIP 2: 第二步老板说话时，你咳嗽一声。 || In step 2, cough when the boss speaks."));
   assert.ok("scene" in named && named.gaps.join() === "slip 2" && !named.scene.lines!.culprit[0].zh.includes("老板"));
+  // the English first, as it likes to for an English table: the same scene, whoever is named in either
+  const turned = good.split("\n").map((x) => x.replace(/^([^:]*): (.*) \|\| (.*)$/, "$1: $3 || $2").replace(/^老板 SAYS/, "Boss SAYS")).join("\n");
+  assert.ok(turned.includes("Boss SAYS: ") && !/^SETUP: [㐀-鿿]/m.test(turned));
+  assert.deepEqual(fine(turned), whole);
+  assert.deepEqual(check(turned, { ...three, lang: "en" }), check(good, { ...three, lang: "en" }));
+  // the odd line with only the table's own language is no reason to have everyone wait for another scene
+  const says = (n: number, to: string) => { let k = 0; return but(/ SAYS:/, (x) => (k++ < n ? x.replace(/^(.*?): (.*) \|\| (.*)$/, to) : x)); };
+  fine(says(8, "$1: $2 || $2"));
+  assert.ok("scene" in check(says(8, "$1: $3 || $3"), { ...three, lang: "en" }));
+  bad("language", /^zh 8, en 0$/, says(8, "$1: $3 || $3"));
+  bad("language", /^zh 0, en 8$/, says(8, "$1: $2 || $2"), { ...three, lang: "en" });
   // an English table's scene with no Chinese in it: written again, and if that's no better, played as it is
   const english = but(/ \|\| /, (x) => x.replace(/^([A-Z0-9 ]+|.* SAYS|ASKS .*?): .* \|\| (.*)$/, "$1: $2 || $2"), but(/^ROLE /, (x) => x));
   const en = { ...three, lang: "en" as const };

@@ -8,8 +8,8 @@ import { test, expect } from '@playwright/test';
  */
 const PARTS = ['.susan-base', '.susan-top', '.susan-dish[data-front], .susan-dish:nth-of-type(7)', '.rt-sign', '.rt-sign-code'];
 const pages = [
-  { path: '/t/KQ7B', file: 'dist/t.html', parts: [...PARTS, '.topbar', '.lobby-light', '.pick-name'], says: ['.pick-name', '正在入座', 'Sitting down'] },
-  { path: '/tv/KQ7B', file: 'dist/tv.html', parts: [...PARTS, '.tv-wordmark', '.room-walls', '.room-lantern', '.tv-neon', '.tv-neon h2', '.tv-qr'], says: ['.tv-neon h2', '正在摆桌子', 'Laying the table'] },
+  { path: '/t/WQ7B', file: 'dist/t.html', parts: [...PARTS, '.topbar', '.lobby-light', '.pick-name'], says: ['.pick-name', '正在入座', 'Sitting down'] },
+  { path: '/tv/WQ7B', file: 'dist/tv.html', parts: [...PARTS, '.tv-wordmark', '.room-walls', '.room-lantern', '.tv-neon', '.tv-neon h2', '.tv-qr'], says: ['.tv-neon h2', '正在摆桌子', 'Laying the table'] },
 ];
 const sizes = [
   { width: 390, height: 664, isMobile: true, lang: 'zh' },
@@ -29,22 +29,41 @@ for (const { path, file, parts, says } of pages)
         await page.route(/rooms\.changle\.ca/, route => route.abort());
         // the table never answers: the app goes on waiting
         await page.routeWebSocket('**/*', () => {});
-        if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, route => route.abort());
-        await page.goto(path);
+        // (held back, not failed: index.html opens a page again when a file of its own fails)
+        if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
+        await page.goto(path, { waitUntil: 'commit' });
         await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
         await expect(page.locator(says[0])).toHaveText(says[lang === 'zh' ? 1 : 2]);
-        await expect(page.locator('.rt-sign-code')).toHaveText('KQ7B');
+        await expect(page.locator('.rt-sign-code')).toHaveText('WQ7B');
         await page.evaluate(() => document.fonts.ready);
         const boxes = await page.evaluate(selectors => selectors.map(selector => {
           const box = document.querySelector(selector)?.getBoundingClientRect();
           return box ? [box.left, box.top, box.width, box.height].map(Math.round) : null;
         }), parts);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+        const number = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.rt-sign-code')!).fontSize));
         await context.close();
-        return { boxes: Object.fromEntries(parts.map((part, i) => [part, boxes[i]])), wide };
+        return { boxes: Object.fromEntries(parts.map((part, i) => [part, boxes[i]])), wide, number };
       };
       const [first, app] = [await look(false), await look(true)];
       expect(Object.values(first.boxes).every(Boolean), JSON.stringify(first.boxes)).toBe(true);
       for (const part of parts) for (const i of [0, 1, 2, 3]) expect(Math.abs(first.boxes[part]![i] - app.boxes[part]![i]), `${part}: ${first.boxes[part]} and ${app.boxes[part]}`).toBeLessThanOrEqual(1);
+      expect(first.number, 'the number, as big in both').toBeCloseTo(app.number, 1);
       expect(first.wide || app.wide, 'no wider than the screen').toBe(false);
     });
+
+for (const { path, file } of pages)
+  test(`${path}: when the site's script never comes, a tap tries again`, async ({ page }) => {
+    let opened = 0;
+    await page.clock.install();
+    await page.route(url => url.pathname === path, route => { opened++; return route.fulfill({ path: file, contentType: 'text/html' }); });
+    await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(page.locator('.rt-sign-code')).toHaveText('WQ7B');
+    await page.clock.fastForward(4_000);
+    await expect(page.locator('#shell')).toContainText('网有点慢');
+    await page.clock.fastForward(12_000);
+    await expect(page.locator('#shell')).toContainText('点一下屏幕再试');
+    await page.mouse.click(180, 400);
+    await expect.poll(() => opened).toBe(2);
+  });

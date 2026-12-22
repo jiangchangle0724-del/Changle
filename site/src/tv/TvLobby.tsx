@@ -11,7 +11,7 @@ import { useCrowd } from "../online/table/useCrowd";
 import { useTurning } from "../online/table/useTurning";
 import { RoundTable } from "../online/table/RoundTable";
 import { useLastLook } from "../online/table/Serve";
-import { TableSign } from "../online/table/TableSign";
+import { runOf, TableSign } from "../online/table/TableSign";
 import { ONLINE_MIN, type RoomView } from "../shared/protocol";
 import { usePenaltyText, useStore } from "../store";
 import { JoinForm } from "./JoinForm";
@@ -154,7 +154,7 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Scan to sit down"}</h1>
         <p className="tv-or">
           {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
-          <strong className="tv-code" aria-label={code.split("").join(" ")}>{code}</strong>
+          <strong className="tv-code" style={{ ["--run" as string]: runOf(code).toFixed(2) }} aria-label={code.split("").join(" ")}>{code}</strong>
         </p>
       </aside>
       {ask && (nobody || asks) ? (

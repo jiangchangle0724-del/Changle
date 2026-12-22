@@ -53,6 +53,11 @@
   font: 800 var(--text-md) / 1 var(--font-display);
   color: var(--color-text-2);
 }
+/* (at the right end of the row they rise from the middle, not off the screen: RoundTable.tsx) */
+.rt-seat.is-end .guest-zzz {
+  left: 42%;
+  top: 6%;
+}
 .guest-zzz i {
   position: relative;
   font-style: normal;

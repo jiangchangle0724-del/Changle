@@ -4,7 +4,7 @@ import { axeKnown } from './axe-known';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn; `seat`: the name this phone sits down with */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'table' | 'dress' | 'night' | 'cast'; hide?: string[]; seat?: string };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; sideways?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'table' | 'dress' | 'night' | 'cast'; hide?: string[]; seat?: string };
 /**
  * 最佳称号 opens on an award drawn at random. Math.random is seeded here, but when the loading shape's
  * file lands while the game's first render is under way, React starts that render over and the deck is
@@ -30,8 +30,9 @@ const screens: Screen[] = [
     'post-it', 'limbo', 'never-have-i-ever', 'seven-eight-nine', 'freeze-dance',
     'wheel-of-fate', 'undercover', 'name-that-tune', 'punchline', 'draw-and-guess',
   ].map(slug => ({ name: `game-${slug}`, path: `/g/${slug}/play`, ready: '.game-body', hide: HIDE[slug] })),
-  { name: 'tv', path: '/tv', ready: '.tv-code' },
-  { name: 'tv-desktop', path: '/tv', ready: '.tv-code', desktop: true },
+  // (a table with a number: a new one's is drawn at random, after however many draws the page has made by then)
+  { name: 'tv', path: '/tv/2874', ready: '.tv-code' },
+  { name: 'tv-desktop', path: '/tv/2874', ready: '.tv-code', desktop: true },
   // an online table's lobby on a phone (the tables are fixtures.ts's)
   { name: 'table-host', path: '/t/HHHH', ready: '.lobby .rt-seat', seat: '小明' },
   { name: 'table-host-desktop', path: '/t/HHHH', ready: '.lobby .rt-seat', seat: '小明', lang: 'en', desktop: true },
@@ -39,6 +40,8 @@ const screens: Screen[] = [
   { name: 'table-alone', path: '/t/SSSS', ready: '.call-card', seat: '小明' },
   { name: 'table-full', path: '/t/FFFF', ready: '.lobby .rt-seat', seat: 'Ken' },
   { name: 'table-door', path: '/t/DDDD', ready: '.join-card' },
+  { name: 'table-door-sideways', path: '/t/DDDD', ready: '.join-card', sideways: true },
+  { name: 'table-nobody', path: '/t/NNNN', ready: '.sit-code' },
   { name: 'table-people', path: '/t/HHHH', ready: '.sheet', seat: '小明', action: 'table' },
   { name: 'table-dress', path: '/t/HHHH', ready: '.dress', seat: '小明', action: 'dress' },
   { name: 'table-cast', path: '/t/HHHH', ready: '.cast', seat: '小明', action: 'cast' },
@@ -54,6 +57,7 @@ for (const screen of screens) {
     if (screen.desktop) {
       await page.setViewportSize({ width: 1280, height: 800 });
     }
+    if (screen.sideways) await page.setViewportSize({ width: 844, height: 390 });
     await context.addInitScript(({ lang, roster, seat }) => {
       if (seat) localStorage.setItem('lazysusan.name', seat);
       // (already dressed: no 点我换装 over their own head)
