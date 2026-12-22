@@ -439,7 +439,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
-      roster={{ turn: me?.id }}
+      // (nobody's turn yet until the first spin: whoever only came to look leaves without a tally; the button has the name)
+      roster={{ turn: played ? me?.id : undefined }}
       actions={actions}
       recap={<WheelRecap stats={stats} lang={lang} />}
     >
