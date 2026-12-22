@@ -119,7 +119,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
       const clear = p.pad + (wide ? 58 : 0);
       if (p.sweep === slot) {
         if (p.tv) move(".pn-sweep", (x0 + x1) / 2 + rw * 0.25, y1 - foot * 0.56);
-        else if (wide) move(".pn-sweep", slot ? x0 + clear + 62 * kf + p.word.w / 2 : x1 - clear - 62 * kf - p.word.w / 2, y1 - foot * 0.56);
+        else if (wide) move(".pn-sweep", slot ? x0 + clear + 62 * kf + p.word.w / 2 : x1 - clear - 62 * kf - p.word.w / 2, y1 - foot * 0.5);
         else move(".pn-sweep", w / 2, y1 - foot - word / 2 - 4);
       }
       const act = p.act * kf;
@@ -175,7 +175,7 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const bh = bubble?.offsetHeight ?? 0;
     const bubbleTop = tv ? 26 : box.top + (wide ? 0 : 4);
     if (bubble) bubble.style.top = `${bubbleTop}px`;
-    const word = el.querySelector<HTMLElement>(".pn-word");
+    const word = el.querySelector<HTMLImageElement>(".pn-word");
     // (what the table should do hangs on the bubble's edge: on a phone on its side the words start under that)
     const top = bubbleTop + bh + (tv ? 18 : wide ? (tally && !desk ? 20 : 8) : 15);
     const bottom = tv ? h : box.bottom - 6;
@@ -195,6 +195,9 @@ export function Duel({ v, m, who, now, sound, voice = false, tx, mode, me, lang,
     const short = !tv && foot < 76;
     el.dataset.short = short ? "1" : "0";
     el.style.setProperty("--name-up", `${Math.max(9, Math.min(20, foot - (short ? 48 : 56)))}px`);
+    // (side by side the sticker stands in the foot, next to the votes: a phone on its side has little height for it)
+    el.style.setProperty("--note", wide ? `${bottom - foot * (tv ? 0.62 : 0.5)}px` : "50%");
+    if (word) word.style.width = wide && !tv ? `${Math.min(w * 0.34, 300, (Math.min(foot * 1.2, half * 0.44) * 0.92 * word.width) / word.height)}px` : "";
     plan.current = { wide, w, h, top, bottom, lean, foot, act, pad, tv, text, sweep: m.sweep ?? -1, word: { w: word?.offsetWidth ?? 0, h: (word?.offsetHeight ?? 0) + (wide ? 0 : (word?.offsetWidth ?? 0) * 0.07) }, votes: [0, 1].map((slot) => (tally && !shown ? tally.counts[slot] : counts[slot]) > 0), names: [0, 1].map((slot) => el.querySelector<HTMLElement>(`.pn-act[data-slot="${slot}"] .pn-name`)?.offsetWidth ?? 0), grip };
     el.style.setProperty("--grip", `${gripOf(box)}px`);
     el.style.setProperty("--act", `${act}px`);

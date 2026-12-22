@@ -23,7 +23,7 @@
   - 写答案的聊天、骰子、幕布 `parts.tsx`；这局怎么玩的那几个选项 `HowForm.tsx`（单机和联机共用）；这台手机记住的选择和出过的题 `piles.ts`；主按钮 `ShellActions.tsx`
   - 海报 `Keepsake.tsx`（弹出来的那页）、`poster.ts`（画图，用到才下载）
   - 舞台 `show/`（单机、联机、大屏共用）：入口 `Stage.tsx`；两个答案对决 `Duel.tsx`；最后一轮 `Final.tsx`；等大家写 `Backstage.tsx`；比分 `Race.tsx`；颁奖 `Ending.tsx`；小零件 `pieces.tsx`；字号和舞台大小 `fit.ts`；中文在哪里能换行 `words.ts`；跟着房间的钟走的动画 `clock.ts`；举手数票 `hands.ts`；念题 `voice.ts`；开口说的倒计时和提示 `Turn.tsx`；桌上有人点「哈哈」`laughs.ts`；名字和头像 `who.tsx`
-  - 开发时的预览页 `show/Preview.tsx`：`/dev/show?scene=result&mode=tv&t=5&hold=1`，`scene` 有 write、write2、present、vote、result、sweep、fpresent、fvote、fresult、scores、end，加 `&worst=1` 是最长的字、最长的名字、写满八个人
+  - 开发时的预览页 `show/Preview.tsx`：`/dev/show?scene=result&mode=tv&t=5&hold=1`，`scene` 有 write、write2、present、vote、result、sweep、fpresent、fvote、fresult、scores、end，加 `&worst=1` 是最长的字、最长的名字、写满八个人，`&votes=2,2` 是平局
 - 样式：`site/src/styles/show.css`（`.pn-` 开头，整套）；手机横拿时的几条在 `landscape.css`（共用文件，只改 `.pn` 那几段）。`party.css` 里 `.pl-` 开头的几段现在是别的游戏在用
 - 内容：`site/src/data/punchline.ts`：对决题 200 道（每道属于一个题包：脑洞、网上冲浪、打工人、谈恋爱、家里人、温哥华、过年），点名题 36 道（`{A}` 换成在座的人），决赛题 16 道，骰子的现成答案 90 句，主持人的写作提示，称号。加题只往每组最后加，不改原来的顺序，开着的桌发到一半的牌才不会乱
 - 图：`site/public/art/v1/show/`（两个演员各 5 个表情、金话筒、王冠、拐杖、幕布、VS、「神回复」和三轮的立体字），用 `site/scripts/art/show.py` 画（docs/ART.md）
@@ -60,7 +60,7 @@
 ## 现在
 
 - 2026-12-22 上线 2.0：单机、联机、大屏都换成新舞台。规则测试、`party_test.py punchline`、`tv_test.py`、`watch_test.py zh punchline` 都过；单机在 390×664、375×547、320×568、390×844、横屏 844×350、电脑 1280×720 上从头玩到海报，中英文、减少动态、自定义惩罚、写满 80 个字都走过，开口说也在这几种屏幕上走过（3 到 9 人）；联机走过 3、4、10 人，有大屏和没大屏，有人交白卷。
-- 2026-12-22 又用 Safari 的内核从头玩了一遍（单机、五人和七人联机、大屏，中英文，390×664、375×553、320×568），修了只有在 iPhone 那么矮的画面上才看得出的几处：中间那块「数完了」压住字、等大家写的人挤到幕布底下、输的那句太小、名字压住贴纸。
+- 2026-12-22 又用 Safari 的内核从头玩了一遍（单机、五人和七人联机、大屏，中英文，390×664、375×553、320×568），横着拿的 844×340、667×331 和 iPad 也走了，修了只有在 iPhone 那么矮的画面上才看得出的几处：中间那块「数完了」压住字、等大家写的人挤到幕布底下、输的那句太小、名字压住贴纸、横过来时贴纸和「平局」压住答案。
 - 要在真手机上看的（云端试不了）：iPhone 上幕布拉开时键盘跟不跟着出来、念题的声音好不好听、拖那条线的手感。
 
 ## 还剩什么

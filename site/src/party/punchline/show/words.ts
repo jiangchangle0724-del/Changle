@@ -72,7 +72,8 @@ function find(text: string): string[] {
   parts.forEach((w, i) => {
     const n = out.length - 1;
     const last = out[n];
-    const leads = LEADS.test(w);
+    // (一只 counts, it doesn't mean 只 here)
+    const leads = LEADS.test(w) && !COUNTS.test(w);
     if (last === undefined) {
       out.push(w);
       open = leads || w.length === 1;
