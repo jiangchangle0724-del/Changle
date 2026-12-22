@@ -5,7 +5,9 @@
  * a download takes it.
  */
 import encodeQR from "qr";
+import type { Lang } from "../../i18n";
 import { art } from "../../lib/art";
+import { handOut } from "../../lib/handOut";
 import { isRed, rankOf, suitOf, team } from "../../shared/euchre";
 import type { ECard, EuchreView } from "../../shared/protocol";
 import { botPic, courtPic, suitPic, tablePic, type BotId } from "./art";
@@ -310,25 +312,5 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
   return blob;
 }
 
-/** Hand the picture on: the phone's share sheet where there is one (WeChat is in it), a download otherwise. True if it went. */
-export async function sharePicture(blob: Blob): Promise<boolean> {
-  const file = new File([blob], "changle-euchre.png", { type: "image/png" });
-  try {
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file] });
-      return true;
-    }
-  } catch (error) {
-    // (closing the sheet is not a share, and must not start a download)
-    if (error instanceof DOMException && error.name === "AbortError") return false;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
-}
+/** Hand the picture on (lib/handOut). True if it went. */
+export const sharePicture = (blob: Blob, lang: Lang): Promise<boolean> => handOut(new File([blob], "changle-euchre.png", { type: "image/png" }), { lang });

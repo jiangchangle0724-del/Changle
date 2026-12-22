@@ -8,6 +8,8 @@
  */
 import encodeQR from "qr";
 import { AV_COLORS } from "../account/Avatar";
+import type { Lang } from "../i18n";
+import { handOut } from "../lib/handOut";
 import { ROGUE_ART, seatArt, type Mood } from "./rogueArt";
 import type { Person } from "./rogueLog";
 import type { Award } from "./rogueTitles";
@@ -286,24 +288,4 @@ export async function renderReport(input: ReportInput): Promise<Blob> {
   return blob;
 }
 
-/** Hand the picture on: the phone's share sheet where there is one (WeChat is in it), a download otherwise. */
-export async function sharePicture(blob: Blob, name: string) {
-  const file = new File([blob], `${name}.png`, { type: "image/png" });
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (nav.share && nav.canShare?.({ files: [file] })) {
-    try {
-      await nav.share({ files: [file] });
-    } catch {
-      /* the sheet was closed */
-    }
-    return;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
+export const sharePicture = (blob: Blob, name: string, lang: Lang) => handOut(new File([blob], `${name}.png`, { type: "image/png" }), { lang, title: lang === "zh" ? "战报" : "The tally" });

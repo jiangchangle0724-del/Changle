@@ -105,7 +105,7 @@ export function RogueLog({
     if (!report) return;
     haptic(10);
     const { sharePicture } = await import("./rogueReport");
-    await sharePicture(report.blob, `changle-rogue-${deck}`);
+    await sharePicture(report.blob, `changle-rogue-${deck}`, lang);
   };
   const closeReport = () => {
     if (report) URL.revokeObjectURL(report.url);

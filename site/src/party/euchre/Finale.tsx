@@ -66,7 +66,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
     try {
       const blob = await draw();
       const { sharePicture } = await loadReport();
-      if (await sharePicture(blob)) track("share", "euchre", mode);
+      if (await sharePicture(blob, lang)) track("share", "euchre", mode);
     } catch {
       made.current = null;
       setFailed(true);

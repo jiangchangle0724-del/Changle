@@ -2,11 +2,13 @@ import { ImageDown, Share2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
+import { dataUrlOf } from "../../lib/handOut";
 import { sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { useRoomIfAny } from "../../online/RoomContext";
 import { GALA_AFTER_PAY, GALA_NOW } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
+import { inWeChat } from "../../split/share";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
@@ -274,7 +276,8 @@ export async function makePoster(p: Poster): Promise<{ src: string; file: File }
   const canvas = await drawPoster(p);
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
   if (!blob) throw new Error("poster: no image");
-  return { src: URL.createObjectURL(blob), file: new File([blob], p.file, { type: "image/png" }) };
+  // (WeChat's long press doesn't take a blob: address)
+  return { src: inWeChat() ? await dataUrlOf(blob) : URL.createObjectURL(blob), file: new File([blob], p.file, { type: "image/png" }) };
 }
 
 /** "Save the night's poster": drawn when asked for, shared or saved from a sheet; on WeChat, a long press saves it. */
@@ -327,7 +330,7 @@ function PosterButton({ poster }: { poster: () => Poster }) {
         gel={GAME_BY_ID.drama.gel}
         title={zh ? "今晚的战报" : "Tonight's poster"}
         footer={
-          state === "ready" && file ? (
+          state === "ready" && file && !inWeChat() ? (
             <div className="row dm-poster-actions">
               {canShare && (
                 <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
@@ -355,7 +358,7 @@ function PosterButton({ poster }: { poster: () => Poster }) {
           )}
           {state === "ready" && made.current && (
             <>
-              <p className="hint">{zh ? "在微信里，长按图片就能保存。" : "In WeChat, press and hold the picture to save it."}</p>
+              <p className="hint">{inWeChat() ? (zh ? "长按图片，发给朋友或者存下来。存不了的话，截个屏也行。" : "Press and hold the picture to send it or save it. If it won't save, take a screenshot.") : zh ? "长按图片也能保存。" : "You can also press and hold it to save."}</p>
               <img className="dm-poster-img" src={made.current.src} alt={zh ? "今晚的战报：全体演员的大合影、分数、奖项和扫码一起演的二维码" : "Tonight's poster: the whole cast on stage, the scores, the awards and a code to come and play"} />
             </>
           )}

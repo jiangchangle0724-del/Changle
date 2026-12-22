@@ -4,6 +4,7 @@ import type { Lang } from "../../i18n";
 import { ART, art } from "../../lib/art";
 import { trackShare } from "../../lib/track";
 import { fitName, recapDate } from "../../games/recapPoster";
+import { handOut } from "../../lib/handOut";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { NightPerson, NightView } from "../../shared/protocol";
 import { FACE, TUCKED, type Mood } from "./Guest";
@@ -256,24 +257,8 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-/** Into the phone's own share sheet, or saved where there is none. */
+/** To the phone's share sheet, or as this phone can (lib/handOut). */
 export async function shareNight(night: NightView, o: { lang: Lang; custom: boolean }) {
-  const file = await drawNight(night, o);
-  const files = [file];
-  try {
-    if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files, title: o.lang === "zh" ? "今晚战绩" : "Tonight" });
-      trackShare("night");
-      return;
-    }
-  } catch (error) {
-    // closing the share sheet must not start a download (or count as a share)
-    if (error instanceof DOMException && error.name === "AbortError") return;
-  }
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = file.name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  trackShare("night");
+  const zh = o.lang === "zh";
+  if (await handOut(await drawNight(night, o), { lang: o.lang, title: zh ? "今晚战绩" : "Tonight" })) trackShare("night");
 }

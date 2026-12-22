@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../../games/registry";
 import { recapLink } from "../../../games/recapPoster";
+import { handOut } from "../../../lib/handOut";
 import { haptic } from "../../../lib/sfx";
 import { trackShare } from "../../../lib/track";
 import { playersOf } from "../../../online/players";
@@ -223,7 +224,6 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [made, setMade] = useState<{ url: string; blob: Blob } | null>(null);
   const [failed, setFailed] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
   const p = posterOf(v, now(), zh);
   const songs = useMemo(() => albumOf(v), [v.deck?.heard]); // eslint-disable-line react-hooks/exhaustive-deps
   // everyone who was here, whoever was something tonight first; what each was, over their head
@@ -266,24 +266,9 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
   const file = made ? new File([made.blob], `changle-dj-${p.date.replace(/\s+/g, "")}.jpg`, { type: "image/jpeg" }) : null;
   const canShare = !!file && !!navigator.canShare?.({ files: [file] });
   const save = async () => {
-    if (!made || !file) return;
+    if (!file) return;
     haptic(15);
-    if (canShare) {
-      try {
-        await navigator.share({ files: [file], title: zh ? "今晚这张唱片" : "Tonight's record" });
-        trackShare("dj");
-        return;
-      } catch (e) {
-        // (the share sheet closed without a pick: nothing more to do)
-        if ((e as { name?: string }).name === "AbortError") return;
-      }
-    }
-    const a = document.createElement("a");
-    a.href = made.url;
-    a.download = file.name;
-    a.click();
-    trackShare("dj");
-    setSaid(zh ? "存好了" : "Saved");
+    if (await handOut(file, { lang: zh ? "zh" : "en", title: zh ? "今晚这张唱片" : "Tonight's record" })) trackShare("dj");
   };
   const words = [zh ? "今晚这张唱片" : "Tonight's record", p.date, ...statsOf(p, zh).map(([n, what]) => `${n} ${what}`), ...honorsOf(p, zh, nameOf).map((h) => `${h.what}: ${h.who}`)].join(zh ? "，" : ", ");
   return (
@@ -296,7 +281,7 @@ export function PosterSave({ v, zh }: { v: DjView; zh: boolean }) {
       {made ? <img src={made.url} width={W} height={H} alt={words} /> : <div className="djr-end-wait">{failed ? <p>{zh ? "这台手机画不了海报，电视上那张可以拍下来" : "This phone couldn't draw it. Take a photo of the TV's"}</p> : <Skeleton lang={zh ? "zh" : "en"} lines={1} height="100%" />}</div>}
       {!failed && (
         <Button tone="primary" size="lg" block disabled={!made} icon={canShare ? Share2 : Download} onClick={() => void save()}>
-          {said ?? (canShare ? (zh ? "发给朋友，或者存下来" : "Send it or save it") : zh ? "存下这张海报" : "Save the poster")}
+          {canShare ? (zh ? "发给朋友，或者存下来" : "Send it or save it") : zh ? "存下这张海报" : "Save the poster"}
         </Button>
       )}
     </section>

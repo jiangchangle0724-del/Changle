@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import type { Lang } from "../i18n";
+import { handOut } from "../lib/handOut";
 import { drinking, heading, others, performance, scan } from "./recapWords";
 import { GAME_BY_ID, type GameId } from "./registry";
 
@@ -179,22 +180,5 @@ async function drawRecap(id: GameId, lang: Lang, scores: Score[], custom: boolea
 }
 
 export async function shareRecap(id: GameId, lang: Lang, scores: Score[], custom: boolean, quote?: Quote) {
-  const file = await drawRecap(id, lang, scores, custom, quote);
-  const files = [file];
-  try {
-    if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files, title: heading[lang] });
-      return true;
-    }
-  } catch (error) {
-    // Cancelling the share sheet must not start a download (or count as a share).
-    if (error instanceof DOMException && error.name === "AbortError") return false;
-    // File sharing may be blocked even after canShare succeeds.
-  }
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = file.name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  return true;
+  return handOut(await drawRecap(id, lang, scores, custom, quote), { lang, title: heading[lang] });
 }

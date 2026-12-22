@@ -12,6 +12,7 @@
  */
 import { Download, SwitchCamera } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { handOut } from "../lib/handOut";
 import { haptic } from "../lib/sfx";
 import { useStore } from "../store";
 import "../styles/rogue.css";
@@ -128,32 +129,16 @@ export function Snapshot({ shot }: { shot: Shot }) {
   return <img className="rg-shot" src={shot.url} alt="" />;
 }
 
-/** The button that keeps the photo: the phone's share sheet where there is one, a download otherwise. */
+/** The button that keeps the photo (lib/handOut). */
 export function SavePhoto({ shot, name }: { shot: Shot; name: string }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const save = async () => {
+  const save = () => {
     haptic(10);
-    const file = new File([shot.blob], `${name}.jpg`, { type: "image/jpeg" });
-    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-    if (nav.share && nav.canShare?.({ files: [file] })) {
-      try {
-        await nav.share({ files: [file] });
-        return;
-      } catch {
-        /* closed the sheet: nothing to do */
-        return;
-      }
-    }
-    const a = document.createElement("a");
-    a.href = shot.url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    void handOut(new File([shot.blob], `${name}.jpg`, { type: "image/jpeg" }), { lang, title: zh ? "这张照片" : "This photo" });
   };
   return (
-    <button type="button" className="btn btn-ghost rg-save" onClick={() => void save()}>
+    <button type="button" className="btn btn-ghost rg-save" onClick={save}>
       <Download size={18} aria-hidden="true" />
       {zh ? "存这张照片" : "Keep this photo"}
     </button>
