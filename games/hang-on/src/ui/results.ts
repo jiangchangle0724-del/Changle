@@ -163,6 +163,8 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       ),
     );
     el.classList.toggle('fresh', fresh && !reducedMotion());
+    // 星星一颗颗砸下来，砸一下响一下（和 results.css 的节奏对着）
+    if (fresh) goals.filter((g) => g.ok).forEach((g, k) => setTimeout(() => last && sfx.star(k), reducedMotion() ? 0 : 430 + goals.indexOf(g) * 280));
     el.replaceChildren(h('div', { class: 'res-card' }, h('p', { class: 'res-level', text: m.level }), head, h('div', { class: 'res-right' }, side, keys)));
   };
   onLang(() => last && render(last, false));

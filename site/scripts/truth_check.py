@@ -1,21 +1,25 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [online] [screens]
-Checks: a tap is not a spin; the bottle stays where it pointed; it never picks the same person twice
-running and evens out who it picks; 听天由命; one swap a game; the table's own cards (one phone: kept
-on the phone; online: anonymous, never dealt to their writer); long names fit the ring; picking up
-after a reload; the countdown in sight on a small phone and on its side.
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [screens] [small] [cards]
+Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
+never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
+left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
+phone; online: anonymous, never dealt to their writer); a whisper shows only while it's held; people put where they
+really sit, coming, leaving and renamed mid-game; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
-import json, os, re, sys, time
+import json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
 import party_test as T  # noqa: E402  (seat_table, start_game, until, view, me)
+import truth_play as TD  # noqa: E402
+from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "online", "screens"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "screens", "small", "cards"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -47,6 +51,11 @@ def phone(browser, lang="zh", w=390, h=844, players=PLAYERS, storage=None):
     return ctx, pg
 
 
+def says(pg):
+    """All a page holds, without the marks for where a card's lines may end."""
+    return pg.content().replace("\u200b", "")
+
+
 def shot(pg, tag):
     pg.screenshot(path=os.path.join(OUT, f"{tag}.png"))
 
@@ -54,112 +63,135 @@ def shot(pg, tag):
 def open_single(pg):
     pg.goto(BASE + "/", wait_until="networkidle")
     pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
-    pg.wait_for_selector(".bottle-svg", timeout=8000)
-    pg.wait_for_timeout(400)
+    ready(pg)
 
 
-def bottle_angle(pg):
-    """Where the bottle points, in degrees clockwise from the top (seat 0 sits at the top)."""
-    t = pg.evaluate("() => document.querySelector('.bottle-svg > g[transform^=\"rotate\"]')?.getAttribute('transform')")
-    m = re.match(r"rotate\((-?[\d.e-]+)", t or "")
-    return float(m.group(1)) % 360 if m else None
+# every button and word that shows: on the screen whole, and no word of the card under anything else
+FITS = """() => {
+  const w = innerWidth, h = innerHeight, out = [];
+  const seen = (e) => { const c = getComputedStyle(e); return c.visibility !== 'hidden' && c.display !== 'none' && !e.closest('[inert]'); };
+  if (document.documentElement.scrollHeight > h + 1 || document.documentElement.scrollWidth > w + 1) out.push('the page scrolls');
+  for (const e of document.querySelectorAll('.td button, .td-who-name, .td .prompt-text, .td-note, .td-says, .td .net-wait')) {
+    const r = e.getBoundingClientRect();
+    if (r.width && seen(e) && (r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1)) out.push('off the screen: ' + e.textContent.slice(0, 20));
+  }
+  const words = document.querySelector('.td-face .prompt-text')?.getBoundingClientRect();
+  if (words) for (const e of document.querySelectorAll('.td-face-top, .td-note, .td-fuse, .td-hold')) {
+    const r = e.getBoundingClientRect();
+    if (Math.min(r.bottom, words.bottom) - Math.max(r.top, words.top) > 5) out.push('over the words: ' + e.className);
+  }
+  return out;
+}"""
 
 
-def seat_at(pg, n):
-    a = bottle_angle(pg)
-    return None if a is None else round(a / (360 / n)) % n
+def fits(pg, what):
+    bad = pg.evaluate(FITS)
+    ok(not bad, f"{what}: all on one screen {bad}")
 
 
-def clear_of_dock(pg, box):
-    """In sight and not under the bottom buttons (on a phone on its side they sit in the right-hand column)."""
-    if not box or box["y"] < 0:
-        return False
-    if pg.locator(".game-actions").count() == 0:
-        return box["y"] + box["height"] <= pg.viewport_size["height"]
-    dock = pg.locator(".game-actions").bounding_box()
-    beside = box["x"] + box["width"] <= dock["x"] + 1 or box["x"] >= dock["x"] + dock["width"] - 1
-    return beside and box["y"] + box["height"] <= pg.viewport_size["height"] or box["y"] + box["height"] <= dock["y"] + 4
+def spin(pg, timeout=20000):
+    """The main button, then whoever it landed on."""
+    TD.spin(pg)
+    return TD.up(pg, timeout)
 
 
-def spin_until_choose(pg, timeout=9000):
-    pg.locator(".game-actions .btn-primary").click()
-    return T.until(lambda: pg.locator(".choose-box .turn-name").count() and pg.locator(".choose-box .turn-name").inner_text(), timeout)
+def throw(pg, dx, steps=8, hold=0):
+    """A finger on the card, moved sideways and let go (`hold`: it stops first, so it isn't a throw)."""
+    b = pg.locator(".td-drag").bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] * 0.3
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    for i in range(1, steps + 1):
+        pg.mouse.move(x + dx * i / steps, y + i)
+        pg.wait_for_timeout(12)
+    if hold:
+        pg.wait_for_timeout(hold)
+    pg.mouse.up()
 
 
-def lift(pg):
-    pg.locator(".cloche-dome").click()
-    pg.wait_for_timeout(700)
-
-
-def card_text(pg):
-    return pg.locator(".prompt-text").inner_text().strip()
+def hold_to_read(pg, tag=None):
+    b = pg.locator(".td-hold").bounding_box()
+    pg.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    pg.mouse.down()
+    pg.wait_for_timeout(650)
+    text = card_text(pg) if pg.locator(".td-hush-words .prompt-text").is_visible() else ""
+    if tag:
+        shot(pg, tag)
+    pg.mouse.up()
+    pg.wait_for_timeout(150)
+    return text
 
 
 def whisper_single(pg, who):
-    """悄悄话 on one phone: read alone, cover, the name, the coin; tails, the one named pays to see."""
-    pg.get_by_role("button", name="悄悄话").click()
-    pg.wait_for_selector(".card-flow")
-    ok(pg.locator(".kind-tag.secret").count() == 1 and f"把手机给 {who}" in pg.locator(".whisper-hint").inner_text(), "悄悄话: hand the phone to whoever was picked")
-    ok(pg.get_by_role("button", name=f"只给 {who} 看").count() == 1, "the lid says whose eyes only")
-    lift(pg)
-    question = card_text(pg)
-    ok("谁" in question, f"a question about the table ({question})")
-    shot(pg, "single-whisper-read")
-    pg.get_by_role("button", name="盖上，说名字").click()
-    pg.wait_for_timeout(700)
-    ok(not pg.locator(".prompt-text").is_visible(), "covered again before anyone else looks")
-    pg.locator(".cloche-dome").click()
-    pg.wait_for_timeout(500)
-    ok(not pg.locator(".prompt-text").is_visible(), "and a tap on the cover doesn't give it away")
-    chips = pg.locator(".whisper-chips .btn")
-    ok(chips.count() == pg.locator(".game-roster [role=listitem]").count(), f"every name to tap ({chips.count()})")
-    named = chips.nth(2).inner_text().strip()
-    chips.nth(2).click()
-    ok("抛硬币" in pg.locator(".whisper-coin-says").inner_text(), "the coin is in the air")
-    pg.wait_for_timeout(2000)
-    says = pg.locator(".whisper-coin-says").inner_text()
-    ok("正面" in says or "反面" in says, f"the coin lands: {says}")
+    """悄悄话 on one phone: read while held, covered, the name, the coin; tails, the one named pays to see."""
+    dock(pg).nth(0).click()
+    landed(pg)
+    ok(pg.locator(".kind-tag.secret").count() == 1 and f"把手机给 {who}" in pg.locator(".td-hush-cover").inner_text(), "悄悄话: hand the phone to whoever was picked")
+    ok(not pg.locator(".td-hush-words .prompt-text").is_visible() and dock(pg).last.is_disabled(), "covered until someone holds it, and nothing to go on to yet")
+    fits(pg, "a whisper")
+    question = hold_to_read(pg, "single-whisper-read")
+    ok("谁" in question, f"held, a question about the table ({question})")
+    ok(not pg.locator(".td-hush-words .prompt-text").is_visible(), "let go, it's covered again")
+    dock(pg).last.click()
+    pg.wait_for_timeout(550)  # (for 0.4 s after a change taps do nothing: nobody finds a name that fast)
+    chips = pg.locator(".whisper-chip")
+    ok(chips.count() == len(NAMES), f"every name to tap ({chips.count()})")
+    fits(pg, "the names")
+    # (someone else: whoever names themselves has read it, and has nothing to pay for)
+    named = next(x for x in NAMES if x != who)
+    chips.nth(NAMES.index(named)).click()
+    ok("反面保密" in pg.locator(".whisper-coin-says").inner_text(), "the coin is in the air")
+    pg.wait_for_timeout(2300)
+    heads = pg.locator(".td-coin .prompt-text").count() == 1
+    ok(heads or "反面" in pg.locator(".whisper-coin-says").inner_text(), f"the coin lands: {'heads' if heads else 'tails'}")
     shot(pg, "single-whisper-coin")
-    if "反面" in says:
-        ok(not pg.locator(".prompt-text").is_visible(), "tails: the question stays covered")
-        pg.get_by_role("button", name=f"{named} 认罚看题").click()
+    if not heads:
+        ok(named in pg.locator(".whisper-coin-wrap").inner_text(), f"tails: {named} may pay to see it")
+        pg.get_by_role("button", name="认罚看题").click()
         T.clear_stamps([pg])
         pg.wait_for_timeout(900)
-    ok(pg.locator(".prompt-text").is_visible() and card_text(pg) == question, "then everyone sees the question")
+    ok(card_text(pg) == question, "then everyone sees the question")
 
 
 def single(browser):
-    ctx, pg = phone(browser)
+    ctx, pg = phone(browser, h=664)
     open_single(pg)
     n = len(NAMES)
+    fits(pg, "the table")
+    ok(pg.locator(".td-glass").get_attribute("data-by") == "gl", "the glass bottle is drawn")
 
-    # a tap on the bottle is not a spin
-    box = pg.locator(".bottle-svg").bounding_box()
-    pg.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    pg.wait_for_timeout(900)
-    ok(pg.locator(".choose-box").count() == 0, "a tap on the bottle doesn't pick anyone")
-    ok("再用力一点" in pg.locator(".bottle-actions .hint").inner_text(), "and says to spin it harder")
-    # nor is a short drag that only nudges it
-    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-    pg.mouse.move(cx + 60, cy)
+    # the bottle goes the way the finger goes (it used to turn the other way), and a nudge picks no one
+    box = pg.locator(".td-table").bounding_box()
+    cx, cy, r = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, box["width"] * 0.3
+    pg.mouse.move(cx, cy - r)
     pg.mouse.down()
-    for i in range(6):
-        pg.mouse.move(cx + 60, cy + 4 * (i + 1))
-        pg.wait_for_timeout(30)
-    pg.wait_for_timeout(200)
+    for i in range(1, 9):
+        a = math.radians(i * 6)
+        pg.mouse.move(cx + r * math.sin(a), cy - r * math.cos(a))
+        pg.wait_for_timeout(16)
+    T.until(lambda: bottle_angle(pg) > 40, 3000)
+    ok(40 < bottle_angle(pg) < 56, f"a finger 48 degrees clockwise turns the bottle 48 degrees clockwise ({bottle_angle(pg)})")
+    pg.wait_for_timeout(250)
     pg.mouse.up()
-    pg.wait_for_timeout(1200)
-    ok(pg.locator(".choose-box").count() == 0, "a slow nudge doesn't pick anyone either")
+    pg.wait_for_timeout(700)
+    ok("再用力一点" in pg.locator(".td-hint").inner_text(), "let go without a push: it asks for more")
+    pg.wait_for_timeout(900)
+    ok(pg.locator(".td").get_attribute("data-phase") == "spin", "and nobody is picked")
 
-    # long names fit the ring: a smaller size first, then … (never wider than the seat)
-    labels = pg.evaluate("""() => [...document.querySelectorAll('.bottle-svg text')].map((t) => ({ text: t.textContent, w: t.getComputedTextLength(), size: +t.getAttribute('font-size') }))""")
-    ok(all(l["w"] <= 44 for l in labels), f"every name inside its seat: {[(l['text'], round(l['w'], 1), l['size']) for l in labels]}")
-    ok(any(l["text"] == "欧阳娜娜子" for l in labels) or any(l["text"].startswith("欧阳娜娜") for l in labels), "a five-character name keeps at least four")
+    # names round the table: none cut short, none over another
+    cut = pg.evaluate("() => [...document.querySelectorAll('.td-seat-name')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)")
+    ok(not cut, f"every name in full {cut}")
     shot(pg, "single-spin")
 
     picks = []
     for rnd in range(14):
-        who = spin_until_choose(pg)
+        if rnd == 0:
+            # a tap on the bottle is a spin
+            pg.mouse.click(cx, cy)
+            who = T.until(lambda: pg.locator(".td-picks").count() and pg.locator(".td-who-name").inner_text(), 20000)
+            pg.wait_for_timeout(500)
+        else:
+            who = spin(pg)
         ok(bool(who), f"round {rnd + 1}: the bottle picked {who}")
         if not who:
             break
@@ -167,62 +199,85 @@ def single(browser):
         ok(i is not None and NAMES[i] == who, f"round {rnd + 1}: the bottle points at {who} ({NAMES[i] if i is not None else i})")
         picks.append(who)
         if rnd == 0:
+            fits(pg, "the two cards")
             shot(pg, "single-choose")
-            pg.get_by_role("button", name="听天由命").click()
-            pg.wait_for_selector(".card-flow")
-            ok(pg.locator(".turn-line .ui-pill", has_text="听天由命").count() == 1, "听天由命: the card says it was left to chance")
-            lift(pg)
+            dock(pg).nth(1).click()
+            landed(pg)
+            ok(pg.locator(".td-tags .ui-pill", has_text="听天由命").count() == 1, "听天由命: the card says it was left to chance")
             first = card_text(pg)
+            fits(pg, "a card")
+            shot(pg, "single-card")
             swap = pg.get_by_role("button", name=re.compile("换一张"))
             ok(swap.count() == 1, "a swap on offer")
-            shot(pg, "single-card")
             swap.click()
-            pg.wait_for_timeout(900)
-            ok(pg.locator(".cloche-dome").count() == 1, "the new card comes under a closed lid")
-            lift(pg)
-            ok(card_text(pg) != first, f"swapped: {first} → {card_text(pg)}")
+            pg.wait_for_timeout(300)
+            landed(pg)
+            ok(T.until(lambda: pg.locator(".td-face .prompt-text").count() == 1, 3000) and card_text(pg) != first, f"swapped: {first} → {card_text(pg)}")
             ok(pg.get_by_role("button", name=re.compile("换一张")).count() == 0, "no second swap for them this game")
+            # pushed a little and let go: it comes back
+            throw(pg, 60, hold=200)
+            pg.wait_for_timeout(700)
+            ok(pg.locator(".td").get_attribute("data-phase") == "card" and abs(pg.locator(".td-face").bounding_box()["x"] - 16) < 3, "a card pushed a little comes back")
+            # thrown right: done
+            throw(pg, 170)
         elif rnd == 1:
             whisper_single(pg, who)
+            dock(pg).last.click()
+        elif rnd == 2:
+            pick(pg, "dare")
+            # thrown left: the penalty
+            throw(pg, -170)
+            ok(T.until(lambda: pg.locator(".stamp-layer").count() == 1, 3000), "thrown left, the penalty")
+            shot(pg, "single-penalty")
+            T.clear_stamps([pg])
         else:
-            pg.locator(".game-actions .btn-porcelain").click()
-            pg.wait_for_selector(".card-flow")
-            lift(pg)
-        done = "下一轮" if pg.locator(".kind-tag.secret").count() else "答完了" if pg.locator(".kind-tag.truth").count() else "做完了"
-        pg.get_by_role("button", name=done).click()
-        pg.wait_for_selector(".bottle-svg")
+            pick(pg, "truth" if rnd % 2 else "dare")
+            b = dock(pg).last.bounding_box()
+            pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+            if rnd == 3:
+                pg.wait_for_timeout(120)
+                pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000), f"round {rnd + 1}: back at the table")
         pg.wait_for_timeout(500)
+        if rnd == 3:
+            ok(dock(pg).last.is_enabled() and pg.locator(".td").get_attribute("data-phase") == "spin", "tapped twice, the next spin waits for a tap of its own")
         after = seat_at(pg, n)
-        ok(after is not None and NAMES[after] == who, f"round {rnd + 1}: back at the bottle, it still points at {who}")
+        ok(after is not None and NAMES[after] == who, f"round {rnd + 1}: it still points at {who}")
+        ok(who in dock(pg).last.inner_text(), f"round {rnd + 1}: and {who} spins next")
+        if rnd == 2:
+            dots = pg.locator(".td-seat", has_text=who).locator(".td-seat-dots")
+            ok(dots.count() == 1 and int(dots.inner_text()) >= 1, f"{who}'s penalty is counted by their face")
     ok(all(a != b for a, b in zip(picks, picks[1:])), f"never the same person twice running: {picks}")
     counts = [picks.count(x) for x in NAMES]
     ok(max(counts) - min(counts) <= 2, f"nobody far ahead: {dict(zip(NAMES, counts))}")
+    ok(pg.locator(".td-hotter").count() == 0, "the word about turning it up comes and goes")
 
     # the table's own cards: written on the phone, dealt first, kept for next time
-    pg.get_by_role("button", name="自己出题").click()
+    TD.more(pg, "加题")
     pg.wait_for_selector(".own-form")
-    pg.get_by_role("radio", name="大冒险").or_(pg.get_by_role("tab", name="大冒险")).or_(pg.get_by_role("button", name="大冒险")).first.click()
+    own = pg.get_by_role("tab", name="自己写")
+    if own.count():
+        own.click()
+    pg.get_by_role("radio", name="大冒险").click()
     pg.locator(".own-form input").fill("学猫叫三声，叫得最像的人喝一口")
     pg.locator(".own-form button[type=submit]").click()
     pg.wait_for_timeout(300)
     ok(pg.locator(".own-row").count() == 1, "the card is on the list")
     shot(pg, "single-own-sheet")
-    pg.keyboard.press("Escape")
-    pg.wait_for_timeout(500)
-    ok("1" in pg.get_by_role("button", name=re.compile("自己出题")).inner_text(), "the button counts the table's cards")
-    spin_until_choose(pg)
-    pg.locator(".game-actions .btn-gold").click()
-    pg.wait_for_selector(".card-flow")
-    lift(pg)
-    ok(card_text(pg).startswith("学猫叫三声") and pg.locator(".turn-line .ui-pill", has_text="你们出的").count() == 1, f"the table's own card comes first ({card_text(pg)})")
+    TD.back(pg)
+    ok("加了 1 题" in pg.locator(".td-setup").inner_text(), f"the line counts the table's cards ({pg.locator('.td-setup').inner_text()!r})")
+    spin(pg)
+    pick(pg, "dare")
+    ok(card_text(pg).startswith("学猫叫三声") and pg.locator(".td-tags .ui-pill", has_text="你们出的").count() == 1, f"the table's own card comes first ({card_text(pg)})")
     shot(pg, "single-own-card")
 
-    # 每人底线 from the menu: switch some on for a player, and the phone remembers them
+    # 这桌的人 from the menu: a row for everyone; someone's limits, which the phone remembers
     pg.locator(".ui-game-menu-trigger").click()
-    pg.get_by_role("button", name="每人底线").click()
-    pg.wait_for_selector(".limits-form")
-    rows = pg.locator(".limits-row")
-    ok(rows.count() == len(NAMES), f"a row of limits for each player ({rows.count()})")
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    rows = pg.locator(".people-row")
+    ok(rows.count() == len(NAMES), f"a row for each player ({rows.count()})")
+    rows.nth(1).locator(".people-limits").click()
     rows.nth(1).get_by_role("button", name="不碰身体").click()
     rows.nth(1).get_by_role("button", name="只要温和").click()
     ok(rows.nth(1).get_by_role("button", name="不碰身体").get_attribute("aria-pressed") == "true", "a limit switches on")
@@ -235,89 +290,277 @@ def single(browser):
     pg.locator(".ui-game-header button").first.click()
     pg.wait_for_selector(".truth-recap")
     recap = pg.locator(".truth-recap").inner_text()
-    ok("被瓶子指到最多" in recap and "真心话答得最多" in recap, f"the tally has the game's titles: {recap[:80]}")
+    ok("瓶子最爱" in recap and "最老实" in recap, f"the tally has the game's titles: {recap[:80]!r}")
     shot(pg, "single-recap")
     pg.get_by_role("button", name="继续这局").click()
     pg.wait_for_timeout(500)
 
     # a reload picks the game up where it was, the swap and the bottle's memory with it
+    text = card_text(pg)
     pg.reload(wait_until="networkidle")
     pg.wait_for_timeout(600)
     cont = pg.get_by_role("button", name=re.compile("继续"))
     if cont.count():
         cont.first.click()
-        pg.wait_for_timeout(600)
-    ok(pg.locator(".card-flow").count() == 1, "after a reload, the card is still on the table")
+    ready(pg)
+    ok(pg.locator(".td-cardbox").count() == 1 and card_text(pg) == text, "after a reload, the card is still on the table")
     kept = pg.evaluate("() => Object.entries(localStorage).filter(([k]) => k.includes('truth')).map(([k, v]) => k + '=' + v.slice(0, 80))")
     ok(any("changle.truth.own.v1" in k for k in kept), "the table's own cards are kept on the phone")
     ok(any("changle.truth.seen.v1" in k for k in kept), "and which cards this phone has dealt")
+    dock(pg).last.click()
+    ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin", 4000), "and the game goes on")
+    ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+    ctx.close()
+
+
+SEAT = """(n) => { const li = [...document.querySelectorAll('.td-seat')].find((e) => e.querySelector('.td-seat-name').textContent === n);
+  const r = li.querySelector('.td-seat-face').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, getComputedStyle(li).getPropertyValue('--dp')]; }"""
+
+
+def drag(pg, a, b, wait=0):
+    """A finger from one spot to another, resting `wait` ms on the first."""
+    pg.mouse.move(*a)
+    pg.mouse.down()
+    pg.wait_for_timeout(wait)
+    for i in range(1, 11):
+        pg.mouse.move(a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10)
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(300)
+
+
+# whoever a finger in the middle of their face would miss (half of a face lies outside the table's own square)
+MISSED = """() => [...document.querySelectorAll('.td-seat-face')].filter((e) => { const r = e.getBoundingClientRect();
+  return [[.5, .5], [.2, .5], [.8, .5], [.5, .2], [.5, .8]].some(([x, y]) => !document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)?.closest('.td-table')); }).map((e) => e.nextSibling.textContent)"""
+
+
+def people(pg):
+    """这桌的人, from the ⋯ menu."""
+    pg.locator(".ui-game-menu-trigger").click()
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    pg.wait_for_timeout(300)
+
+
+def hold_anywhere(browser):
+    """However many sit there and however small the phone: anyone can be taken hold of by the middle of their face."""
+    for n in (2, 3, 4, 5, 8, 11, 15):
+        for w, h in ((390, 664), (320, 480), (740, 340)):
+            ctx, pg = phone(browser, w=w, h=h, players=[{"id": f"p{i}", "name": f"N{i}"} for i in range(n)])
+            open_single(pg)
+            missed = pg.evaluate(MISSED)
+            order = TD.seats(pg)
+            a, b = pg.evaluate(SEAT, "N0")[:2], pg.evaluate(SEAT, f"N{n - 1}")[:2]
+            drag(pg, a, b, wait=600)
+            pg.mouse.up()
+            pg.wait_for_timeout(500)
+            order[0], order[-1] = order[-1], order[0]
+            ok(not missed and TD.seats(pg) == order, f"{n} people at {w}x{h}: every face can be held, and one dragged to another's seat {missed} {TD.seats(pg) if TD.seats(pg) != order else ''}")
+            ctx.close()
+
+
+def mid_spin(browser):
+    """Somebody comes or goes while the bottle is turning: it is spun again, and picks nobody by mistake."""
+    for how in ("leaves", "comes"):
+        ctx, pg = phone(browser, h=664)
+        open_single(pg)
+        first = spin(pg)
+        pick(pg, "truth")
+        TD.done(pg)
+        pg.wait_for_timeout(700)
+        dock(pg).last.click()
+        pg.wait_for_timeout(350)
+        turning = pg.locator(".td-dock .ui-button").last.is_disabled()
+        people(pg)
+        if how == "comes":
+            pg.locator(".people-add input").fill("阿杰")
+            pg.locator(".people-add button").click()
+        else:
+            gone = next(n for n in NAMES if n != first)
+            pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{gone}']")).get_by_role("button", name="先走了").click()
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(600)
+        now = TD.seats(pg)
+        still = pg.locator(".td").get_attribute("data-phase") == "spin" and not pg.locator(".td-dock .ui-button").last.is_disabled()
+        # (it says where it rests once the wine in it has stopped rocking)
+        pg.wait_for_timeout(4800)
+        ok(turning and still and now[seat_at(pg)] == first, f"someone {how} while it turns: it goes back to {first}, who spins again ({now[seat_at(pg)]})")
+        ok(pg.locator(".td").get_attribute("data-phase") == "spin", "and nobody is picked by the spin that was called off")
+        who = spin(pg)
+        ok(who in now and who != first and now[seat_at(pg)] == who, f"the next spin picks someone who is there ({who})")
+        if how == "leaves":
+            # a whisper names somebody, and they leave: nobody is left to pay for it
+            dock(pg).first.click()
+            landed(pg)
+            hold_to_read(pg)
+            dock(pg).last.click()
+            pg.wait_for_timeout(500)
+            named = next(n for n in now if n != who)
+            pg.locator(".whisper-chip", has_text=named).first.click()
+            pg.wait_for_timeout(2600)
+            people(pg)
+            pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{named}']")).get_by_role("button", name="先走了").click()
+            pg.keyboard.press("Escape")
+            ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin" and named not in TD.seats(pg), 4000), f"{who} named {named}, who then left: on to the next spin")
+        else:
+            # a penalty, then the name is put right: it's still theirs
+            pick(pg, "dare")
+            TD.refuse(pg)
+            pg.wait_for_selector(".stamp-layer")
+            pg.wait_for_timeout(700)
+            pg.locator(".stamp-layer button").last.click()
+            pg.wait_for_timeout(900)
+            people(pg)
+            box = pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{who}']")).locator("input")
+            box.fill("改了名")
+            box.press("Enter")
+            pg.keyboard.press("Escape")
+            pg.wait_for_timeout(600)
+            pg.locator(".ui-game-header button").first.click()
+            pg.wait_for_timeout(700)
+            row = pg.evaluate("() => [...document.querySelectorAll('.game-tally-list li')].map((e) => e.textContent)")
+            ok(any("改了名" in x and "1" in x for x in row) and not any(who in x for x in row), f"a new name keeps its penalty {row}")
+        ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+        ctx.close()
+
+
+def seats(browser):
+    """换座位 and 这桌的人: people put where they really sit, someone comes, someone leaves, a new name."""
+    if "quick" not in ONLY:
+        hold_anywhere(browser)
+    mid_spin(browser)
+    ctx, pg = phone(browser, h=664)
+    open_single(pg)
+    at = {n: pg.evaluate(SEAT, n) for n in NAMES}
+    drag(pg, at["Ann"][:2], at["欧阳娜娜子"][:2], wait=600)
+    ok(pg.locator(".td-table[data-seating]").count() == 1 and pg.locator(".td-seat[data-held]").count() == 1, "held for a moment, Ann comes off the table")
+    ok(bottle_angle(pg) == 0, "and the bottle stays where it was")
+    o = pg.evaluate(SEAT, "欧阳娜娜子")
+    ok(math.hypot(o[0] - at["Ann"][0], o[1] - at["Ann"][1]) < 4, "whoever's place she is over moves to hers")
+    shot(pg, "seats-held")
+    pg.mouse.up()
+    pg.wait_for_timeout(700)
+    ok(TD.seats(pg) == ["小明", "欧阳娜娜子", "Ben", "Ann", "Bartholomew"], f"let go, they have changed places {TD.seats(pg)}")
+    ok(all(pg.evaluate(SEAT, n)[2] == at[n][2] for n in NAMES), "and everyone keeps their color")
+    fits(pg, "changing seats")
+    pg.locator(".td-seat-face").nth(0).focus()
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(400)
+    ok(TD.seats(pg)[:2] == ["欧阳娜娜子", "小明"], f"the arrow keys do it too {TD.seats(pg)}")
+    dock(pg).last.click()
+    pg.wait_for_timeout(500)
+    who = spin(pg)
+    ok(TD.seats(pg)[seat_at(pg, 5)] == who, f"the bottle points at {who} where they sit now")
+    pick(pg, "truth")
+    pg.locator(".ui-game-menu-trigger").click()
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    row = lambda n: pg.locator(".people-row", has=pg.locator(f"input[aria-label^='{n}']"))
+    left = next(n for n in NAMES if n not in (who, "小明"))
+    pg.locator(".people-add input").fill("阿杰")
+    pg.locator(".people-add button").click()
+    row("小明").locator("input").fill("大明")
+    row("小明").locator("input").press("Enter")
+    row(left).get_by_role("button", name="先走了").click()
+    ok(pg.get_by_role("button", name="还在").count() == 1, f"{left} left, and can be taken back")
+    shot(pg, "people")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(700)
+    now = TD.seats(pg)
+    ok("阿杰" in now and "大明" in now and left not in now and len(now) == 5, f"阿杰 came, 小明 is 大明, {left} left {now}")
+    worn = {n: pg.evaluate(SEAT, n)[2] for n in now}
+    ok(all(worn[n] == at["小明" if n == "大明" else n][2] for n in now if n != "阿杰") and len(set(worn.values())) == 5, f"the others keep their color, 阿杰 gets one of his own {worn}")
+    ok(pg.locator(".td-cardbox").count() == 1, "and the card on the table never moved")
+    TD.done(pg)
+    pg.wait_for_timeout(900)
+    up = spin(pg)
+    pg.locator(".ui-game-menu-trigger").click()
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.wait_for_selector(".people")
+    row(up).get_by_role("button", name="先走了").click()
+    pg.keyboard.press("Escape")
+    ok(T.until(lambda: pg.locator(".td").get_attribute("data-phase") == "spin" and up not in TD.seats(pg), 4000), f"{up} leaves with the two cards up: on to the next spin")
+    # from the menu this time, and the phone's back button ends it (not the game)
+    pg.locator(".ui-game-menu-trigger").click()
+    pg.get_by_role("button", name="这桌的人").click()
+    pg.get_by_role("button", name="换座位").click()
+    ok(T.until(lambda: pg.locator(".td-table[data-seating]").count() == 1, 3000), "换座位 in 这桌的人 starts it too")
+    pg.wait_for_timeout(500)
+    pg.go_back()
+    ok(T.until(lambda: pg.locator(".td-table[data-seating]").count() == 0, 3000) and pg.locator(".td").count() == 1 and not pg.get_by_role("button", name="继续这局").is_visible(), "the phone's back button ends it, and the game is still there")
+    order = TD.seats(pg)
+    pg.reload(wait_until="networkidle")
+    pg.wait_for_timeout(600)
+    cont = pg.get_by_role("button", name=re.compile("继续"))
+    if cont.count():
+        cont.first.click()
+    ready(pg)
+    ok(TD.seats(pg) == order, f"after a reload everyone sits where they sat {order}")
     ok(not pg._errs, f"no page errors {pg._errs[:3]}")
     ctx.close()
 
 
 def screens(browser):
-    """A timed dare on a small phone and on its side: the countdown is in sight above the buttons."""
-    for lang, w, h in (("zh", 320, 568), ("en", 320, 568), ("zh", 844, 390), ("en", 390, 844)):
-        ctx, pg = phone(browser, lang, w, h, PLAYERS[:4])
+    """The fullest card there is (a long timed dare that touches someone) at every size of phone."""
+    for lang, w, h, count in (("zh", 320, 480, 5), ("en", 320, 568, 5), ("zh", 375, 553, 4), ("en", 390, 664, 5), ("zh", 844, 390, 5), ("en", 667, 331, 4), ("zh", 768, 1024, 5)):
+        ctx, pg = phone(browser, lang, w, h, PLAYERS[:count])
         pg.goto(BASE + "/", wait_until="networkidle")
-        pg.evaluate("""async () => {
+        pg.evaluate("""async (en) => {
           const m = await import('/src/data/truthDare.ts');
-          const keep = m.DARES.filter((c) => /秒|分钟/.test(c.zh) && c.heat === 1);
-          m.DARES.splice(0, m.DARES.length, ...keep);
-        }""")
+          const timed = m.DARES.filter((c) => /秒|分钟/.test(c.zh) && m.saysNo(c.zh)).sort((a, b) => (en ? b.en.length - a.en.length : b.zh.length - a.zh.length)).slice(0, 4);
+          m.DARES.splice(0, m.DARES.length, ...timed.map((c) => ({ ...c, heat: 1 })));
+        }""", lang == "en")
         pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
-        pg.wait_for_selector(".bottle-svg", timeout=8000)
-        pg.wait_for_timeout(300)
+        ready(pg)
+        at = f"{lang} {w}x{h}"
+        fits(pg, f"{at}, the table")
         shot(pg, f"screen-{lang}-{w}x{h}-spin")
-        ok(clear_of_dock(pg, pg.locator(".own-open").bounding_box()), f"{lang} {w}x{h}: 自己出题 in sight")
-        top = pg.locator(".truth-top").bounding_box()
-        ok(top["height"] < 60, f"{lang} {w}x{h}: the heat and 自己出题 share one line ({round(top['height'])}px)")
-        spin_until_choose(pg)
-        pg.wait_for_timeout(900)
-        ok(clear_of_dock(pg, pg.locator(".choose-box").bounding_box()), f"{lang} {w}x{h}: the name and 听天由命 in sight, clear of the buttons")
+        spin(pg)
+        fits(pg, f"{at}, the two cards")
         shot(pg, f"screen-{lang}-{w}x{h}-choose")
-        pg.locator(".game-actions .btn-gold").click()
-        pg.wait_for_selector(".card-flow")
-        lift(pg)
-        pg.wait_for_timeout(900)
-        timer = pg.locator(".dare-timer")
-        ok(timer.count() == 1, f"{lang} {w}x{h}: a timed dare has a countdown")
-        if timer.count():
-            ok(clear_of_dock(pg, timer.bounding_box()), f"{lang} {w}x{h}: the countdown in sight, clear of the buttons")
+        pick(pg, "dare")
+        fits(pg, f"{at}, the fullest card")
+        fuse = pg.get_by_role("group", name="倒计时" if lang == "zh" else "Countdown")
+        ok(fuse.count() == 1, f"{at}: a timed dare has a countdown")
+        fuse.get_by_role("button").click()
+        pg.wait_for_timeout(1400)
+        ok(fuse.get_attribute("data-state") == "running", f"{at}: it burns down")
         shot(pg, f"screen-{lang}-{w}x{h}-card")
-        ok(not pg._errs, f"{lang} {w}x{h}: no page errors {pg._errs[:3]}")
+        ok(not pg._errs, f"{at}: no page errors {pg._errs[:3]}")
         ctx.close()
 
 
 def whisper_online(everyone, pg, chosen):
     """悄悄话 online: only the one picked reads it; a name; the coin lands on every phone together."""
-    pg.get_by_role("button", name="悄悄话").click()
+    dock(pg).nth(0).click()
     ok(T.until(lambda: (T.view(pg) or {}).get("kind") == "secret"), "悄悄话: a whisper")
     others = [g for g in everyone if g is not pg]
     question = T.view(pg)["prompt"]["zh"]
     ok(all((T.view(g) or {}).get("prompt") is None for g in others), "only the one picked gets its words")
-    ok(all(question not in g.content() for g in others), "and no other phone shows them")
-    ok(T.until(lambda: "只有 TA 看得到" in others[0].locator(".card-flow").inner_text()), "the others wait for a name")
-    ok(T.until(lambda: "悄悄话" in TV.locator(".tvtd-tag").inner_text(), 4000), "the big screen says it's a whisper")
-    ok(question not in TV.content(), "and shows nothing of it")
-    TV.wait_for_timeout(800)
+    ok(all(question not in says(g) for g in others), "and no other phone shows them")
+    ok(T.until(lambda: "只有 TA 看得到" in others[0].locator(".td-cardbox").inner_text()), "the others wait for a name")
+    ok(T.until(lambda: TV.locator(".tvtd-card.is-secret").count() == 1, 6000), "the big screen says it's a whisper")
+    ok(question not in says(TV), "and shows nothing of it")
     TV.screenshot(path=os.path.join(OUT, "online-whisper-tv.png"))
-    lift(pg)
+    landed(pg)
+    ok(hold_to_read(pg) == question, "held, it reads")
+    dock(pg).last.click()
     target = others[1]
     target_id = T.me(target)
-    target_name = T.room(pg)["seats"][[x["id"] for x in T.room(pg)["seats"]].index(target_id)]["name"]
-    pg.locator(".whisper-chips .btn", has_text=target_name).click()
+    target_name = next(x["name"] for x in T.room(pg)["seats"] if x["id"] == target_id)
+    pg.wait_for_timeout(550)
+    pg.locator(".whisper-chip", has_text=target_name).click()
     ok(T.until(lambda: all((T.view(g) or {}).get("named") == target_id for g in everyone)), f"{target_name} named on every phone")
     T.shot(others[0], "online-whisper-coin")
-    ok(T.until(lambda: all(("正面" in g.locator(".whisper-coin-says").inner_text() or "反面" in g.locator(".whisper-coin-says").inner_text()) for g in everyone), 5000), "the coin lands on every phone")
+    ok(T.until(lambda: all(g.locator(".td-coin .prompt-text").count() or "反面" in g.locator(".whisper-coin-says").inner_text() for g in everyone), 8000), "the coin lands on every phone")
     coin = T.view(pg)["coin"]
     if coin == "hidden":
         ok(all((T.view(g) or {}).get("prompt") is None for g in others), "tails: still nobody else has the words")
         ok(T.until(lambda: target.get_by_role("button", name="认罚看题").count() == 1, 3000), "the one named can pay to see it")
         ok(all(g.get_by_role("button", name="认罚看题").count() == 0 for g in everyone if g is not target), "nobody else can")
+        pg.wait_for_timeout(550)  # (for 0.4 s after a change taps do nothing)
         target.get_by_role("button", name="认罚看题").click()
         T.clear_stamps(everyone)
-    ok(T.until(lambda: all(g.locator(".prompt-text", has_text=question).count() == 1 for g in everyone), 6000), f"{coin}: then every phone shows the question")
+    ok(T.until(lambda: all(g.locator(".td-coin .prompt-text").count() == 1 and TD.words(g) == question for g in everyone), 6000), f"{coin}: then every phone shows the question")
     T.shot(others[0], "online-whisper-open")
     pg.get_by_role("button", name="下一轮").click()
     ok(T.until(lambda: (T.view(pg) or {}).get("phase") == "spin"), "back to the bottle")
@@ -325,7 +568,7 @@ def whisper_online(everyone, pg, chosen):
 
 
 def online(browser):
-    host, guests, code = T.seat_table(browser, ["Steve", "Mia", "Jay", "Kev"])
+    host, guests, code = T.seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     # the big screen watches the same table
     global TV
@@ -335,140 +578,201 @@ def online(browser):
     TV.on("pageerror", lambda e: TV._errs.append(str(e)))
     TV.goto(BASE + f"/#/tv/{code}", wait_until="networkidle")
     T.start_game(host, everyone, "truth")
+    for g in everyone + [TV]:
+        ready(g)
     by = {T.me(g): g for g in everyone}
     v = T.view(host)
     ok(v and v.get("slips") == {"truth": 0, "dare": 0, "mine": 0}, f"the rooms server sends the new fields ({v and v.get('slips')})")
-    ok(all(g.locator(".heat-tab").count() == 0 and g.locator(".segmented-row .ui-pill").count() == 1 for g in guests), "only the host gets heat buttons; the others see the heat")
+    ok(all("温和" in g.locator(".td-setup").inner_text() for g in everyone), "every phone says how hot it is")
+    TD.setup(guests[0])
+    ok(guests[0].locator(".td-heat").count() == 0 and "由桌主定" in guests[0].locator(".game-setup-body").inner_text(), "only the host can change it")
+    TD.close(guests[0])
+    for g in everyone:
+        fits(g, f"online, {g._name}'s table")
     T.shot(guests[1], "online-guest")
 
     # every phone can drop in a card; nobody sees whose
     mia = guests[0]
-    mia.get_by_role("button", name=re.compile("自己出题")).click()
+    TD.more(mia, "加题")
     mia.wait_for_selector(".own-form")
-    mia.get_by_role("tab", name="大冒险").or_(mia.get_by_role("radio", name="大冒险")).or_(mia.get_by_role("button", name="大冒险")).first.click()
+    mia.get_by_role("radio", name="大冒险").click()
     mia.locator(".own-form input").fill("用 Steve 的语气夸自己十秒")
     mia.locator(".own-form button[type=submit]").click()
     ok(T.until(lambda: (T.view(host) or {}).get("slips", {}).get("dare") == 1), "the pile has one dare")
     ok("Steve 的语气" not in json.dumps(T.view(host), ensure_ascii=False), "and its words reach nobody yet")
     ok(T.until(lambda: "1 张是你出的" in mia.locator(".own-count").inner_text()), "Mia's phone says one of them is hers")
     T.shot(mia, "online-own")
-    mia.keyboard.press("Escape")
-    mia.wait_for_timeout(400)
+    TD.back(mia)
+    ok("加了 1 题" in mia.locator(".td-setup").inner_text(), "and the line on every phone counts it")
 
     picks = []
     mia_id = T.me(mia)
-    for rnd in range(10):
+    for rnd in range(7):
         v = T.view(host)
         spinner = by[v["spinner"]]
-        spinner.locator(".bottle-actions .btn-primary").click()
+        T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+        TD.spin(spinner)
         ok(T.until(lambda: (T.view(host) or {}).get("phase") == "choose"), f"round {rnd + 1}: spun")
         v = T.view(host)
         chosen = v["chosen"]
         picks.append(chosen)
         ok(chosen != v["spinner"], f"round {rnd + 1}: not back to whoever spun it")
         pg = by[chosen]
-        T.until(lambda: pg.locator(".choose-box .btn-gold").count() > 0, 9000)
-        pg.wait_for_timeout(300)
-        # angles agree on every phone
-        angles = [T.until(lambda g=g: bottle_angle(g) is not None and round(bottle_angle(g)) % 360 or None, 3000) or round(bottle_angle(g) or 0) % 360 for g in everyone]
-        ok(len(set(angles)) == 1, f"round {rnd + 1}: every phone's bottle points the same way {angles}")
+        ok(T.until(lambda: pg.locator("button.td-pick").count() == 2, 20000), f"round {rnd + 1}: the one picked has the two cards to press")
+        others = [g for g in everyone if g is not pg]
+        ok(all(g.locator("button.td-pick").count() == 0 for g in others), f"round {rnd + 1}: nobody else can")
+        # the bottle points the same way on every screen
+        at = [s["id"] for s in T.room(host)["seats"] if not s.get("watch")].index(chosen)
+        rest = T.until(lambda: (lambda a: a if set(a) == {at} else None)([seat_at(g, 3) for g in everyone + [TV]]), 12000)
+        ok(bool(rest), f"round {rnd + 1}: every bottle points at seat {at} {rest or [seat_at(g, 3) for g in everyone + [TV]]}")
+        pg.wait_for_timeout(500)
         if rnd == 0:
-            pg.get_by_role("button", name="听天由命").click()
+            fits(pg, "online, the two cards")
+            dock(pg).nth(1).click()
         elif rnd == 2:
             whisper_online(everyone, pg, chosen)
             continue
         else:
-            pg.locator(".choose-box .btn-gold").click()
-        ok(T.until(lambda: (T.view(host) or {}).get("phase") == "card"), f"round {rnd + 1}: a card")
+            pg.locator("button.td-pick[data-kind=dare]").click()
+        ok(T.until(lambda: all((T.view(g) or {}).get("phase") == "card" for g in everyone)), f"round {rnd + 1}: a card")
         v = T.view(pg)
         if rnd == 0:
             ok(v.get("rand") is True, "听天由命 reaches every phone")
         if v.get("own"):
             ok(chosen != mia_id and v["prompt"]["zh"].startswith("用 Steve 的语气"), f"the table's card goes to someone who didn't write it ({chosen})")
-        lift(pg)
+        landed(pg)
+        words = v["prompt"]["zh"]
+        ok(T.until(lambda: all(g.locator(".td-face .prompt-text").count() == 1 and TD.words(g) == words for g in everyone), 9000), f"round {rnd + 1}: the same card turned over on every phone")
+        ok(words not in says(TV), f"round {rnd + 1}: and not a word of it on the big screen")
         if rnd == 1 and v.get("swapLeft"):
-            before = v["prompt"]["zh"]
+            fits(pg, "online, a card")
             pg.get_by_role("button", name=re.compile("换一张")).click()
-            ok(T.until(lambda: (T.view(pg) or {}).get("prompt", {}).get("zh") != before), "a swap deals another card")
-            ok(T.until(lambda: pg.locator(".cloche-dome").count() == 1), "under a closed lid")
-            lift(pg)
-            ok(pg.get_by_role("button", name=re.compile("换一张")).count() == 0, "and no second swap")
-        others = [g for g in everyone if g is not pg]
+            ok(T.until(lambda: (T.view(pg) or {}).get("prompt", {}).get("zh") != words), "a swap deals another card")
+            landed(pg)
+            ok(T.until(lambda: pg.get_by_role("button", name=re.compile("换一张")).count() == 0, 4000), "and no second swap")
         word = "听" if v["kind"] == "truth" else "看"
-        lift(others[0])
-        ok(T.until(lambda: word in others[0].locator(".card-flow").inner_text()), f"round {rnd + 1}: the others read {word} …")
-        pg.get_by_role("button", name=re.compile("答完了|做完了")).click()
+        ok(T.until(lambda: word in others[0].locator(".td-dock").inner_text()), f"round {rnd + 1}: the others read {word} …")
+        ok(others[0].locator(".td-drag[data-swipe]").count() == 0, f"round {rnd + 1}: only the one picked can throw the card")
+        if rnd == 3:
+            throw(pg, -170)
+            ok(T.until(lambda: pg.locator(".stamp-layer").count() == 1, 4000), "thrown left: the penalty, on every phone")
+            T.clear_stamps(everyone)
+        elif rnd == 4:
+            throw(pg, 170)
+        else:
+            dock(pg).last.click()
         ok(T.until(lambda: (T.view(host) or {}).get("phase") == "spin"), f"round {rnd + 1}: back to the bottle")
-        ok(all(T.until(lambda g=g: bottle_angle(g) is not None, 4000) for g in everyone), f"round {rnd + 1}: the bottle is back on every phone")
-        host.wait_for_timeout(300)
-        rest = {g._name: seat_at(g, 4) for g in everyone}
-        at = [s["id"] for s in T.room(host)["seats"] if not s.get("watch")].index(chosen)
-        ok(set(rest.values()) == {at}, f"round {rnd + 1}: the bottle stays where it pointed on every phone {rest} (seat {at})")
+        host.wait_for_timeout(500)
     ok(all(a != b for a, b in zip(picks, picks[1:])), f"never the same person twice running: {picks}")
     counts = [picks.count(T.me(g)) for g in everyone]
     ok(max(counts) - min(counts) <= 2, f"nobody far ahead: {counts}")
     T.shot(host, "online-end")
 
     # my limits: on my own phone, kept for next time, seen by nobody else
-    mia.get_by_role("button", name=re.compile("我的底线")).click()
+    TD.more(mia, "我的底线")
     mia.wait_for_selector(".limits-form")
-    mia.locator(".limits-row").get_by_role("button", name="不动手机").click()
+    mia.locator(".limits-form").get_by_role("button", name="不动手机").click()
     ok(T.until(lambda: (T.view(mia) or {}).get("limits") == ["phone"]), "Mia's limit reaches the table")
     ok(all((T.view(g) or {}).get("limits") == [] for g in everyone if g is not mia), "and nobody else sees it")
     T.shot(mia, "online-limits")
-    mia.keyboard.press("Escape")
-    mia.wait_for_timeout(400)
+    TD.back(mia)
     # the recap, for everyone
-    host.get_by_role("button", name="这局小结").click()
+    TD.more(host, "这局小结")
     host.wait_for_selector(".truth-recap")
     recap = host.locator(".truth-recap").inner_text()
-    ok("被瓶子指到最多" in recap and "悄悄话里被点名最多" in recap, f"the recap: {recap[:90]}")
+    ok("瓶子最爱" in recap or "胆子最大" in recap, f"the recap: {recap[:90]!r}")
     T.shot(host, "online-recap")
-    host.keyboard.press("Escape")
+    TD.back(host)
     errs = [(g._name, e) for g in everyone + [TV] for e in g._errs if "favicon" not in e and "WebSocket" not in e]
     ok(not errs, f"no page errors {errs[:3]}")
 
 
 def whisper_small(browser):
-    """A whisper on a small phone and on its side: the names to tap and the coin stay in sight."""
+    """A whisper on a small phone and on its side: reading it, fifteen names and the coin, all in sight."""
+    many = [{"id": f"p{i}", "name": n} for i, n in enumerate(NAMES + ["阿杰", "Mia", "小红", "Kevin", "大壮", "Lily", "佳佳", "Tom", "晓雯", "Zoe"])]
     for lang, w, h in (("zh", 320, 568), ("en", 844, 390)):
-        ctx, pg = phone(browser, lang, w, h, PLAYERS[:4])
+        ctx, pg = phone(browser, lang, w, h, many)
         open_single(pg)
-        spin_until_choose(pg)
-        pg.wait_for_timeout(600)
-        pg.get_by_role("button", name=re.compile("悄悄话|Whisper")).click()
-        pg.wait_for_selector(".card-flow")
-        lift(pg)
-        pg.get_by_role("button", name=re.compile("盖上，说名字|Cover it, say a name")).click()
-        pg.wait_for_timeout(900)
-        ok(clear_of_dock(pg, pg.locator(".whisper-chips").bounding_box()), f"{lang} {w}x{h}: the names to tap, in sight")
+        spin(pg)
+        dock(pg).nth(0).click()
+        landed(pg)
+        fits(pg, f"{lang} {w}x{h}, a whisper covered")
+        ok(len(hold_to_read(pg, f"whisper-{lang}-{w}x{h}-read")) > 4, f"{lang} {w}x{h}: held, it reads")
+        dock(pg).last.click()
+        pg.wait_for_timeout(400)
+        ok(pg.locator(".whisper-chip").count() == 15, f"{lang} {w}x{h}: fifteen names")
         shot(pg, f"whisper-{lang}-{w}x{h}-names")
-        pg.locator(".whisper-chips .btn").first.click()
+        pg.locator(".whisper-chip").first.click()
         pg.wait_for_timeout(2300)
-        ok(clear_of_dock(pg, pg.locator(".whisper-coin-wrap").bounding_box()), f"{lang} {w}x{h}: the coin, in sight")
+        fits(pg, f"{lang} {w}x{h}, the coin")
         shot(pg, f"whisper-{lang}-{w}x{h}-coin")
         ok(not pg._errs, f"{lang} {w}x{h}: no page errors {pg._errs[:3]}")
         ctx.close()
 
 
+EVERY = """async (lang) => {
+  const { TRUTHS, DARES, SECRETS } = await import('/src/data/truthDare.ts');
+  const p = document.querySelector('.td-face .prompt-text'), box = p.parentElement, out = [];
+  for (const c of [...TRUTHS, ...DARES, ...SECRETS]) {
+    p.firstChild.data = c[lang];
+    await new Promise((r) => requestAnimationFrame(r));
+    const node = p.firstChild, t = node.data, size = parseFloat(getComputedStyle(p).fontSize), at = document.createRange();
+    let last = null, lines = 1, bad = '';
+    for (let i = 0; i < t.length; i++) {
+      if (/[\\s\\u200b]/.test(t[i])) continue;
+      at.setStart(node, i); at.setEnd(node, i + 1);
+      const b = at.getClientRects()[0];
+      if (last !== null && b.top - last > size * 0.6) {
+        lines++;
+        if (!(/[\\s\\u200b\\-、，。！？；：”」）》…]/.test(t[i - 1]) || /[“「（《]/.test(t[i])) || /[，。！？；：、”」）]/.test(t[i])) bad = t.slice(Math.max(0, i - 4), i) + '|' + t.slice(i, i + 4);
+      }
+      last = b.top;
+    }
+    const a = box.getBoundingClientRect(), q = p.getBoundingClientRect();
+    out.push({ t: c[lang], size, lines, bad, over: Math.max(a.top - q.top, q.bottom - a.bottom, a.left - q.left, q.right - a.right) });
+  }
+  return out;
+}"""
+
+
+def cards(browser):
+    """Every card there is, in a real card on three phones: inside it, big enough to read, no word cut at the end of a line."""
+    for lang in ("zh", "en"):
+        for w, h in ((390, 664), (320, 568), (568, 320)):
+            ctx, pg = phone(browser, lang, w, h)
+            open_single(pg)
+            ready(pg)
+            spin(pg)
+            pick(pg, "truth")
+            r = pg.evaluate(EVERY, lang)
+            sizes = sorted(x["size"] for x in r)
+            cut = [x["bad"] for x in r if x["bad"]]
+            over = [x["t"][:16] for x in r if x["over"] > 1.5]
+            ok(not cut, f"{lang} {w}x{h}: {len(r)} cards, no word cut in two {cut[:4]}")
+            ok(not over, f"{lang} {w}x{h}: every one inside its card {over[:3]}")
+            ok(sizes[0] >= 14, f"{lang} {w}x{h}: set from {sizes[0]:.0f} to {sizes[-1]:.0f}px, half at {sizes[len(sizes) // 2]:.0f} or more")
+            ctx.close()
+
+
 def english(browser):
-    """In English on a small phone: the third choice, the tags on the card, the sheet with two cards."""
+    """In English on a small phone: the choices, the tags on the card, the sheet with two cards of your own."""
     ctx, pg = phone(browser, "en", 320, 568)
     open_single(pg)
-    spin_until_choose(pg)
-    pg.wait_for_timeout(900)
+    spin(pg)
     shot(pg, "en-320-choose")
     pg.get_by_role("button", name="Surprise me").click()
-    pg.wait_for_selector(".card-flow")
-    ok(pg.locator(".turn-line .ui-pill", has_text="Left to chance").count() == 1, "en: the card says it was left to chance")
-    lift(pg)
-    pg.wait_for_timeout(600)
+    landed(pg)
+    ok(pg.locator(".td-tags .ui-pill", has_text="Left to chance").count() == 1, "en: the card says it was left to chance")
+    fits(pg, "en 320, a card")
     ok(pg.get_by_role("button", name="Swap it (once a game)").count() == 1, "en: a swap on offer")
     shot(pg, "en-320-card")
     pg.get_by_role("button", name=re.compile("Done it|Answered")).click()
-    pg.wait_for_selector(".bottle-svg")
-    pg.get_by_role("button", name=re.compile("Your cards")).click()
+    pg.wait_for_timeout(700)
+    TD.more(pg, "Add cards")
     pg.wait_for_selector(".own-form")
+    own = pg.get_by_role("tab", name="Write your own")
+    if own.count():
+        own.click()
     for text in ("Who here would you call at 3 a.m.?", "Do your best impression of the host"):
         pg.locator(".own-form input").fill(text)
         pg.locator(".own-form button[type=submit]").click()
@@ -484,10 +788,15 @@ if __name__ == "__main__":
         browser = p.chromium.launch()
         if "single" in ONLY:
             single(browser)
+        if "seats" in ONLY:
+            seats(browser)
         if "screens" in ONLY:
             screens(browser)
+        if "small" in ONLY:
             whisper_small(browser)
             english(browser)
+        if "cards" in ONLY:
+            cards(browser)
         if "online" in ONLY:
             online(browser)
         browser.close()

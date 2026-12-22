@@ -3,6 +3,7 @@ import { tr } from '../i18n';
 import type { Menu, PadCmd } from '../net/protocol';
 import { h } from './dom';
 import { icon } from './icons';
+import { taught, teachAgain } from './coach';
 import { actionRow, settingRows, toggleRow } from './settings';
 import { openSheet, type Sheet } from './sheet';
 
@@ -19,6 +20,8 @@ export interface OptionsInput {
   table?: () => void;
   /** 关卡编辑器（电脑上开的大屏才有）。 */
   editor?: string;
+  /** 这台设备上有自己玩的人：可以再教一遍。 */
+  teach?: boolean;
   /** iPhone 上怎么全屏。 */
   fullHelp?: () => void;
   onClose: () => void;
@@ -53,6 +56,12 @@ export function openOptions(o: OptionsInput): Sheet {
           {},
           h('h3', { text: tr('这台设备', 'This device') }),
           ...settingRows({ touch: o.touch }),
+          o.teach
+            ? actionRow('hand', tr('再教我一遍怎么玩', 'Teach me again'), taught() ? '' : tr('下一局就教', 'Next game'), () => {
+                teachAgain();
+                sheet.redraw();
+              })
+            : null,
           o.fullHelp ? actionRow('expand', tr('全屏', 'Full screen'), tr('怎么弄', 'How'), o.fullHelp) : null,
           o.swap
             ? actionRow(

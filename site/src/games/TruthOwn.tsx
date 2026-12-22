@@ -2,15 +2,17 @@ import { Plus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Lang } from "../i18n";
 import { Button, Pill, Sheet, Tabs } from "../ui";
+import { TruthAiForm, type AiDeal } from "./TruthAiSheet";
 import { OWN_MAX, OWN_TEXT, type OwnCard } from "./truthRules";
 import "./TruthDare.css";
 
 type Kind = "truth" | "dare";
 
 /**
- * 自己出题: the table writes its own truths and dares, dealt before the built-in ones. On one phone
- * they are listed and kept on the phone; online each phone drops its own into the pile, unseen and
- * unsigned, like slips of paper in a hat, and nobody is dealt one they wrote.
+ * 加题: more cards for this table, dealt before the built-in ones. 自己写: on one phone they are listed
+ * and kept on the phone; online each phone drops its own into the pile, unseen and unsigned, like
+ * slips of paper in a hat, and nobody is dealt one they wrote. AI 出题 (one phone, while it's on): ten
+ * at a time, for this game only.
  */
 export function TruthOwn({
   open,
@@ -21,6 +23,7 @@ export function TruthOwn({
   onRemove,
   counts,
   onClear,
+  ai,
 }: {
   open: boolean;
   onClose: () => void;
@@ -33,11 +36,20 @@ export function TruthOwn({
   counts?: { truth: number; dare: number; mine: number };
   /** online, the host: empty the pile */
   onClear?: () => void;
+  /** one phone: AI cards, while they're on */
+  ai?: AiDeal;
 }) {
   const zh = lang === "zh";
   const [kind, setKind] = useState<Kind>("truth");
   const [text, setText] = useState("");
   const [added, setAdded] = useState(0);
+  const [by, setBy] = useState<"own" | "ai">("own");
+  // the quicker way first: ten from the AI with one tap, or the list once they've written some
+  const aiFirst = !!ai && !list?.length;
+  useEffect(() => {
+    if (open) setBy(aiFirst ? "ai" : "own");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   useEffect(() => {
     if (!added) return;
     const id = window.setTimeout(() => setAdded(0), 1800);
@@ -56,8 +68,7 @@ export function TruthOwn({
   };
   const label = (k: Kind) => (k === "truth" ? (zh ? "真心话" : "Truth") : zh ? "大冒险" : "Dare");
 
-  return (
-    <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "自己出题" : "Write your own"}>
+  const form = (
       <form className="own-form" onSubmit={submit}>
         <p className="own-lead">
           {list
@@ -89,7 +100,7 @@ export function TruthOwn({
               kind === "truth"
                 ? zh
                   ? "一个你一直想问大家的问题"
-                  : "A question you've always wanted to ask"
+                  : "A question you're dying to ask"
                 : zh
                   ? "一件你想看别人做的事"
                   : "Something you'd love to see someone do"
@@ -119,8 +130,8 @@ export function TruthOwn({
           <ul className="own-list">
             {list.length === 0 && <li className="own-empty">{zh ? "还没有自己出的题。" : "No cards of your own yet."}</li>}
             {list.map((c) => (
-              <li key={c.id} className="own-row">
-                <Pill tone={c.k === "truth" ? "accent" : "danger"}>{label(c.k)}</Pill>
+              <li key={c.id} className="own-row" data-kind={c.k}>
+                <Pill>{label(c.k)}</Pill>
                 <span className="own-text">{c.text}</span>
                 <Button tone="icon" icon={X} label={zh ? `删掉：${c.text}` : `Remove: ${c.text}`} onClick={() => onRemove?.(c.id)} />
               </li>
@@ -128,6 +139,26 @@ export function TruthOwn({
           </ul>
         )}
       </form>
+  );
+
+  return (
+    <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "加题" : "Add cards"}>
+      {ai ? (
+        <div className="own-ways">
+          <Tabs
+            label={zh ? "谁来出题" : "Who writes them"}
+            value={by}
+            onChange={setBy}
+            items={[
+              { key: "ai", label: zh ? "AI 出题" : "AI cards" },
+              { key: "own", label: zh ? "自己写" : "Write your own" },
+            ]}
+          />
+          {by === "ai" ? <TruthAiForm lang={lang} {...ai} /> : form}
+        </div>
+      ) : (
+        form
+      )}
     </Sheet>
   );
 }
