@@ -1109,6 +1109,7 @@ try {
   const snack = page.locator(".snack");
   await snack.getByText("分到了「购物」。").waitFor();
   assert.ok(await snack.evaluate((el) => { const box = el.getBoundingClientRect(); return box.top > 0 && box.bottom <= innerHeight; }), "what was done is said in sight");
+  await snack.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined)); // (it comes in a little smaller)
   assert.ok((await snack.getByRole("button", { name: "撤销", exact: true }).boundingBox())!.height >= 48);
   assert.equal(await page.getByRole("button", { name: "购物", exact: true }).getAttribute("aria-pressed"), "true");
   await page.getByText("这一笔是你自己分的，规则不会改它。").waitFor();
@@ -1202,10 +1203,10 @@ try {
   const timNamed = lines.filter({ hasText: "提姆咖啡" }).filter({ hasText: "TIM HORTONS" });
   await timNamed.first().waitFor();
   assert.equal(await timNamed.count(), 2);
-  await screen(page, "ledger-name");
-  await searchBox.fill("提姆");
-  await page.getByText("2 笔", { exact: true }).waitFor();
+  // (taken back over the bar, before the page is scrolled on; then nothing is found by it)
   await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await timNamed.first().waitFor({ state: "detached" });
+  await searchBox.fill("提姆");
   await page.getByText("没有找到。", { exact: true }).waitFor();
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
@@ -1216,6 +1217,12 @@ try {
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await page.getByText(`${namedTim} 笔叫「提姆咖啡」了。`, { exact: true }).waitFor();
+  await screen(page, "ledger-name");
+  await searchBox.fill("提姆");
+  await page.getByText("2 笔", { exact: true }).waitFor();
+  await searchBox.fill("tim hortons");
+  await page.getByText("2 笔", { exact: true }).waitFor();
+  if (!(await page.getByRole("button", { name: "删掉「提姆咖啡」这个名字", exact: true }).isVisible())) await openNaming();
   await page.getByRole("button", { name: "删掉「提姆咖啡」这个名字", exact: true }).click();
   await page.getByText("「提姆咖啡」这个名字删掉了。", { exact: true }).waitFor();
   assert.equal(await lines.filter({ hasText: "提姆咖啡" }).count(), 0);
@@ -1649,9 +1656,9 @@ try {
   await page.getByRole("button", { name: "New goal", exact: true }).waitFor();
   // $1,234.56 of $2,000.00 as of October 31; $765.44 over the five month-ends to March 31 is $153.09 a month (rounded up).
   const travelRow = page.locator(".goal-row").filter({ hasText: "旅行基金" });
-  await travelRow.getByText("$765.44 to go by March 31, 2027, about $153.09 a month", { exact: true }).waitFor();
+  await travelRow.getByText("$765.44 to go, about $153.09 a month", { exact: true }).waitFor();
   await railLanguage(page, "中文");
-  await travelRow.getByText("到 2027 年 3 月 31 日还差 $765.44，每月约 $153.09", { exact: true }).waitFor();
+  await travelRow.getByText("还差 $765.44，每月约存 $153.09", { exact: true }).waitFor();
   await page.goBack();
   await homeTitle(page).waitFor();
   // On the home: its ring, how far it has come, and the figures said.
@@ -1755,7 +1762,7 @@ try {
   await page.getByText("已同步", { exact: true }).waitFor();
   const feeLine = page.locator("button.line-head").filter({ hasText: "MONTHLY FEE" });
   await feeLine.click();
-  await page.getByRole("button", { name: "其他支出", exact: true }).click();
+  await category(page, "其他支出");
   await page.getByText("分到了「其他支出」。").waitFor();
   await only.locator(".ledger-only-amount").filter({ hasText: /^\$0\.00$/ }).waitFor();
   assert.equal(await feeLine.count(), 1, "the line filed elsewhere jumped out of view");
@@ -1794,7 +1801,7 @@ try {
   assert.equal(await only.locator(".ledger-only-amount").innerText(), incomeAmount);
   assert.equal(await page.locator("#ledger-count").innerText(), incomeCount + " 笔");
   await page.locator("button.line-head").first().click();
-  await page.getByRole("button", { name: "其他收入", exact: true }).click();
+  await category(page, "其他收入");
   await page.getByText("分到了「其他收入」。").waitFor();
   assert.equal(await page.locator("button.line-head").count(), incomeCount);
   assert.notEqual(await only.locator(".ledger-only-amount").innerText(), incomeAmount);
