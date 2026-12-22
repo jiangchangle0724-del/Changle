@@ -5,6 +5,7 @@
  *
  *   node scripts/level-shots.mjs              # 全部
  *   node scripts/level-shots.mjs table-02 …   # 只拍这几关（改了关、加了关以后）
+ *   LOOK=/tmp/x node scripts/level-shots.mjs … # 只是自己看看：存 1024×576 的 PNG 到那里，不动 art/shots/
  *
  * 要 Playwright 的 Chromium（PLAYWRIGHT=模块路径 也行）和 cwebp 或 Python 的 Pillow（转 WebP）。
  */
@@ -22,9 +23,9 @@ mkdirSync(out, { recursive: true });
 const dirs = ['', 'multi', 'team', 'fest'];
 const levels = new Map();
 for (const d of dirs) for (const f of readdirSync(join(root, 'levels', d))) if (f.endsWith('.json')) levels.set(f.slice(0, -5), { level: JSON.parse(readFileSync(join(root, 'levels', d, f), 'utf8')), dir: join(root, 'levels', d) });
-/** 几个人的回放：先要关卡本来的那一份，没有就单人的。 */
+/** 几个人的回放：先要关卡本来的那一份，没有就找按人数录的。 */
 function replayOf(id, dir) {
-  for (const name of [`${id}.json`, `${id}.p1.json`]) {
+  for (const name of [`${id}.json`, ...[3, 4, 2, 5, 1].map((n) => `${id}.p${n}.json`)]) {
     try {
       return JSON.parse(readFileSync(join(dir, 'replays', name), 'utf8'));
     } catch {
@@ -34,6 +35,7 @@ function replayOf(id, dir) {
   return null;
 }
 
+const paints = readdirSync(join(root, 'art/tex')).map((f) => f.replace('.webp', ''));
 const source = `
 import { createSim } from './src/physics/world';
 import { arenaLevels, goldArenas } from './src/physics/arenas';
@@ -41,6 +43,10 @@ import { showcaseLevel } from './src/physics/level';
 import { PLAYER_COLORS } from './src/physics/config';
 import { Stage } from './src/render/stage';
 import { randomLook } from './src/look';
+import { fogState } from './src/physics/mechanics-b';
+import { lightAt } from './src/physics/motion';
+import { PAINTS } from './src/render/paints';
+for (const n of ${JSON.stringify(paints)}) PAINTS[n] = '/art/tex/' + n + '.webp';
 const W = 512, H = 288;
 const rand = (s) => { let t = [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7); return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; };
 const art = (w) => '/art/' + w + '-far.webp';
@@ -62,7 +68,10 @@ window.shoot = async (id, level, replay) => {
       step(sim, k);
       if (k < 60) continue;
       const up = sim.players.filter((p) => !p.dead && !p.ground && p.arms.some((a) => a.grip)).length;
-      const bad = sim.players.filter((p) => p.dead || (!p.ground && !p.arms.some((a) => a.grip) && p.body.vy > 380)).length;
+      // 掉着的、快掉进水里的、大雾里的、黑屋子里没照到人的都不要
+      const bad = sim.players.filter((p) => p.dead || (!p.ground && p.body.vy > 300) || p.body.y > (sim.tideY ?? sim.level.deathY) - 150).length;
+      if (level.fog && fogState(level.fog, sim.time).alpha > 0) continue;
+      if (level.lights?.length && !level.lights.some((l) => { const q = lightAt(l, sim.time); return sim.players.some((p) => Math.hypot(p.body.x - q.x, p.body.y - q.y) < l.r * 0.7); })) continue;
       const xs = sim.players.map((p) => p.body.x), ys = sim.players.map((p) => p.body.y);
       const spread = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
       const score = up * 3 - bad * 4 - Math.abs(k / replay.frames.length - 0.36) * 5 - Math.max(0, spread - 420) / 160;
@@ -72,6 +81,9 @@ window.shoot = async (id, level, replay) => {
   }
   const sim = await setup();
   stage.setLevel(sim.level);
+  await stage.painted;
+  // 全黑、只有一束光的关：小图上什么都看不见，黑的淡一点
+  if (level.lights?.length && stage.dark) stage.dark.view.alpha = 0.7;
   stage.reset();
   stage.syncPlayers(sim);
   const r = rand(id);
@@ -100,7 +112,7 @@ const server = createServer((req, res) => {
   } else if (path === '/app.js') {
     res.setHeader('content-type', 'text/javascript');
     res.end(bundle.outputFiles[0].contents);
-  } else if (/^\/art\/[a-z]+-far\.webp$/.test(path)) {
+  } else if (/^\/art\/(tex\/)?[a-z-]+\.webp$/.test(path)) {
     try {
       res.setHeader('content-type', 'image/webp');
       res.end(readFileSync(join(root, path)));
@@ -125,7 +137,8 @@ for (const [id, { level, dir }] of [...levels].sort()) {
   if (want.length && !want.includes(id)) continue;
   const at = await page.evaluate(([i, l, r]) => window.shoot(i, l, r), [id, level, replayOf(id, dir)]);
   const png = join(tmpdir(), `shot-${id}.png`);
-  await page.screenshot({ path: png });
+  await page.screenshot({ path: process.env.LOOK ? join(process.env.LOOK, `${id}.png`) : png });
+  if (process.env.LOOK) continue;
   const webp = join(out, `${id}.webp`);
   execFileSync('python3', ['-c', 'import sys;from PIL import Image;Image.open(sys.argv[1]).convert("RGB").resize((512,288),Image.LANCZOS).save(sys.argv[2],"WEBP",quality=80,method=6)', png, webp]);
   rmSync(png);
