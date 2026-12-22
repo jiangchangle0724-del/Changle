@@ -1,12 +1,13 @@
 import { test as base, expect } from '@playwright/test';
 
-export const players = ['小明', 'Ann', 'Ben', '小雨', 'Cathy'].map((name, i) => ({ id: `p${i}`, name }));
+const HATS = ['party', 'chef', 'cat', 'steamer', 'bunny', 'shades', 'egg', 'sprout', 'phones', 'flower', 'beanie', 'halo', 'horns', 'bow', 'party'];
+/** (dressed already: hats dealt at random would be drawn from the same seeded numbers as everything after them) */
+export const players = ['小明', 'Ann', 'Ben', '小雨', 'Cathy'].map((name, i) => ({ id: `p${i}`, name, c: i, h: HATS[i] }));
 /**
  * Online tables that exist only here, by their code: who is there, and where this phone ("me") sits. At DDDD
  * it has no name yet, so it stands at the door and asks who is there (`/info`).
  */
 const me = 'visual-phone';
-const HATS = ['party', 'chef', 'cat', 'steamer', 'bunny', 'shades', 'egg', 'sprout', 'phones', 'flower', 'beanie', 'halo', 'horns', 'bow', 'party'];
 const NAMES = ['小明', 'Ann', 'Ben', '小雨', 'Cathy', '阿May', 'Ken', '思琪', 'Leo', '大雄', 'Nina', '阿强', 'Sophie', '老王', 'Alexander'];
 const COLORS = [4, 1, 9, 2, 10, 3, 5, 0, 6, 8, 11, 12, 13, 7, 14];
 const table = (n: number, mine: number, more: Record<number, object> = {}) =>
