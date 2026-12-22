@@ -116,25 +116,6 @@ export function Moment({
   );
 }
 
-/** Everyone at the table, standing together on the lobby's floor (the host with a small crown). */
-export function RoomFigures({ seats, host }: { seats: SeatView[]; host: string }) {
-  if (!seats.length) return null;
-  return (
-    <div className={`room-figs ${seats.length > 7 ? "is-crowded" : ""}`} aria-hidden="true">
-      {seats.map((s, i) => (
-        <span key={s.id} className={`room-fig ${s.on ? "" : "is-away"} ${s.watch ? "is-watching" : ""}`} style={{ ["--i" as string]: i }}>
-          {s.id === host && (
-            <svg className="room-fig-crown" viewBox="0 0 64 44">
-              <path d="M4 40 L8 10 L22 24 L32 4 L42 24 L56 10 L60 40 Z" fill="#ffcf5a" stroke="#b9861d" strokeWidth="2.5" strokeLinejoin="round" />
-            </svg>
-          )}
-          <Figure seat={s} />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /** idle: standing; dance: dancing; frozen: stopped dead, a frosty glint; caught: moved, toppling grey;
  *  lean: leaning back (limbo, by --lean); pass: made it; fail: fell over; cheers: raising a glass */
 export type Pose = "idle" | "dance" | "frozen" | "caught" | "lean" | "pass" | "fail" | "cheers";

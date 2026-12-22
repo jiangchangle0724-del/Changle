@@ -10,14 +10,15 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
-import { POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
+import { CUP_ALL, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
 import { seatArt } from "../../games/rogueArt";
 import { BigCard, TURN_MS } from "../../games/rogueBig";
 import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
 import { HouseContext } from "../../games/rogueCards";
+import { CUP_HOW, cupLine, KingsCup } from "../../games/rogueCup";
 import { Hand, handSpot, type Held } from "../../games/rogueHand";
-import { RogueRules } from "../../games/rogueHouse";
+import { RogueRules, RogueSetup, SetupLine, setupSays } from "../../games/rogueHouse";
 import { RogueLog } from "../../games/rogueLog";
 import { Faces, GardenPick, SevensStart } from "../../games/rogueParts";
 import { Dial, gardenArt, GARDENS } from "../../games/rogueRound";
@@ -52,6 +53,7 @@ const ONLINE_HOW: Record<string, T> = {
   question: t("问题大师牌在你手机上。谁答了你的问题，点那张牌，点他，他喝。", "The question master's card is on your phone. Whoever answers you: tap the card, touch them, and they drink."),
   rulemaker: t("规矩牌在你手机上。谁犯规了，点那张牌，点他，他喝。", "The rule's card is on your phone. Whoever breaks it: tap the card, touch them, and they drink."),
 };
+ONLINE_HOW.cup = CUP_HOW;
 /** The rounds played off the screen: the drawer names the loser on their phone afterwards. */
 const JUDGE_HOW = t("玩完了，抽牌的人在桌上点出输的人；没人输就跳过。", "Once it's played, the drawer touches whoever lost, or skips if nobody did.");
 
@@ -219,6 +221,14 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
       ) : (
         tip(zh ? `${nameOf(v.drawer)} 收下了` : `${nameOf(v.drawer)} keeps it`)
       );
+    else if (rule?.kind === "cup" && tb.kings > 0)
+      acts = drawer ? (
+        <button type="button" className="btn btn-lg btn-primary" onClick={tb.letGo}>
+          {custom ? (zh ? "攒好了" : "It's in") : zh ? "倒好了" : "Poured"}
+        </button>
+      ) : (
+        tip(custom ? (zh ? `${nameOf(v.drawer)} 往杯子里攒了一次` : `${nameOf(v.drawer)} saves one up`) : zh ? `${nameOf(v.drawer)} 在往杯子里倒` : `${nameOf(v.drawer)} is pouring`)
+      );
     else if (rule?.kind === "pick")
       acts = drawer ? (
         <button type="button" className="btn btn-lg btn-penalty" onClick={tb.letGo}>
@@ -375,7 +385,9 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             </>
           );
         })()
-      : undefined;
+      : rule?.kind === "cup" && v.drawer
+        ? cupLine(zh, custom, tb.kings, v.cup ?? 0, drawer ? (zh ? "你" : "You") : nameOf(v.drawer), drawer)
+        : undefined;
 
   const rules = (
     <RogueRules
@@ -430,17 +442,27 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             sober={custom}
             dim={!!big}
           >
+            {tb.cup && <KingsCup {...tb.cup} next={tb.kings === 1} sound={alone && drawer} wait={pens.length > 0} />}
             {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
           </RoundTable>
           <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up)}>
             {canDeal ? <ShakeHint shake={shake} /> : <Hand cards={cards} />}
           </div>
+          {/* before a deck's first card the host says how the kings play */}
+          {isHost && v.phase === "draw" && !v.log?.length && !shuffling && v.left > 0 && !busy && !ask && (
+            <div className="rgn-setup">
+              <SetupLine says={setupSays(house, zh, false)}>
+                <RogueSetup house={house} onPick={(rank, id) => g("house", { rank, id })} rules={rules} voice={false} />
+              </SetupLine>
+            </div>
+          )}
           <div className="rgn-acts">{acts}</div>
           <BigCard
             card={big}
             from={cameFrom.current.spot}
             to={() => (rule?.kind === "hold" ? handSpot(hand.current) : (top.current?.pileSpot() ?? top.current?.deckSpot() ?? null))}
             say={line}
+            act={rule?.kind === "cup" && !tb.kings && v.cup ? CUP_ALL : undefined}
             onTap={drawer && (rule?.kind === "hold" || rule?.kind === "pick") ? tb.letGo : undefined}
           />
         </div>

@@ -10,13 +10,20 @@ import type { T } from "../src/i18n";
 const t = (zh: string, en: string): T => ({ zh, en });
 const turn = (who: string, say: T, to: string, ask: T) => ({ who, say, to, ask });
 
-export const SAMPLE_IDEAS = ["会叫的古董", "第一天上班", "一百万"];
+export const SAMPLE_IDEAS = { zh: ["会叫的古董", "第一天上班", "一百万"], en: ["an antique that quacks", "first day on the job", "a million dollars"] };
 
 export const SAMPLE = {
   plan: {
-    story: "博物馆开幕前，古玉雕被换成一只橡皮鸭，一碰就叫。真玉雕好好的在储物柜里，是有人想证明展柜太好开。捐助人偏偏看上了鸭子。",
-    clues: ["馆长一直用后背挡着展柜旁的说明牌 → 年代写错了", "安保员鞋上有亮片，说明离开过 → 去练舞了", "志愿者说不清展柜钥匙在哪 → 挂到纪念品架上了"],
-    gag: "嘎一声就露馅；先抢着撇清，一听值一百万又抢着认，最后还得接着撇清",
+    zh: {
+      story: "博物馆开幕前，古玉雕被换成一只橡皮鸭，一碰就叫。真玉雕好好的在储物柜里，是有人想证明展柜太好开。捐助人偏偏看上了鸭子。",
+      clues: ["馆长一直用后背挡着展柜旁的说明牌 → 年代写错了", "安保员鞋上有亮片，说明离开过 → 去练舞了", "志愿者说不清展柜钥匙在哪 → 挂到纪念品架上了"],
+      gag: "嘎一声就露馅；先抢着撇清，一听值一百万又抢着认，最后还得接着撇清",
+    },
+    en: {
+      story: "Just before a museum opens, its ancient jade has been swapped for a rubber duck that quacks. The real one is safe in a locker: somebody wanted to prove how easy the case is to open. And the big donor falls for the duck.",
+      clues: ["the curator keeps their back against the label by the case → the date on it is wrong", "the guard has glitter on their shoes, so they did leave the room → they were practising the opening dance", "the volunteer can't say where the key to the case is → it's hanging on the gift shop rack"],
+      gag: "one quack gives the game away; they all deny it, then fight to take the credit once it's worth a million, then have to deny it all over again",
+    },
   },
   texts: {
     TITLE: t("展柜里的鸭子叫了", "The Exhibit Quacked"),
@@ -71,13 +78,20 @@ export const SAMPLE = {
   ],
 };
 
-export const SAMPLE_4_IDEAS = ["外卖", "第一次见家长", "奶奶的麦克风"];
+export const SAMPLE_4_IDEAS = { zh: ["外卖", "第一次见家长", "奶奶的麦克风"], en: ["takeout", "meeting the parents", "Grandma's microphone"] };
 
 export const SAMPLE_4 = {
   plan: {
-    story: "第一次见家长的晚饭，奶奶的麦克风变成了一根黄瓜：有人怕她一唱就是两小时。没有麦克风，奶奶决定清唱。",
-    clues: ["妈妈的围裙口袋沙沙响 → 菜全是叫的外卖", "男朋友死护着那盘红烧肉 → 求婚戒指藏在里面", "爸爸死活不肯站起来 → 裤子绷开线了", "小姨老往桌子底下看 → 在偷偷直播"],
-    gag: "所有人都对着那根黄瓜说话，还对着它发誓；奶奶越拦越要唱，最后轮到大家唱",
+    zh: {
+      story: "第一次见家长的晚饭，奶奶的麦克风变成了一根黄瓜：有人怕她一唱就是两小时。没有麦克风，奶奶决定清唱。",
+      clues: ["妈妈的围裙口袋沙沙响 → 菜全是叫的外卖", "男朋友死护着那盘红烧肉 → 求婚戒指藏在里面", "爸爸死活不肯站起来 → 裤子绷开线了", "小姨老往桌子底下看 → 在偷偷直播"],
+      gag: "所有人都对着那根黄瓜说话，还对着它发誓；奶奶越拦越要唱，最后轮到大家唱",
+    },
+    en: {
+      story: "At the first dinner with the parents, Grandma's karaoke mic has turned into a cucumber: somebody couldn't face two hours of her singing. So she decides to sing without it.",
+      clues: ["Mom's apron pocket rustles → the whole dinner is takeout", "the boyfriend guards the braised pork with his life → the engagement ring is in it", "Dad won't stand up → his pants have split", "Auntie keeps looking under the table → she's secretly livestreaming"],
+      gag: "everybody talks to the cucumber and ends up swearing on it; the more they stop Grandma, the more she wants to sing, until the whole room has to",
+    },
   },
   texts: {
     TITLE: t("麦克风变成黄瓜了", "Who Cucumbered the Mic?"),

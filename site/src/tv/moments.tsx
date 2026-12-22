@@ -9,45 +9,17 @@ import { playersOf } from "../online/players";
 import { t } from "../i18n";
 import { gsap, reduced } from "../lib/anim";
 import { sfx } from "../lib/sfx";
-import { useReactionLabel } from "../online/Overlays";
 import { SeatFace } from "../online/People";
 import { useRoom, useRoomEvent } from "../online/RoomContext";
-import { timesOf, type PenaltyEvent, type Reaction, type RoomView, type SeatView } from "../shared/protocol";
+import { timesOf, type PenaltyEvent, type RoomView, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { joinLink, useQr } from "./parts";
 
 /**
- * The room's moments on a big screen, over any game: reactions floating up, the penalty stamped
- * across the screen as on the phones, the table code in a corner. The TV shows them, and so does a phone that only
- * watches (the one that may be mirrored to a TV).
+ * The room's moments on a big screen, over any game: the penalty stamped across the screen as on the
+ * phones, the table code in a corner (a shout is online/table/Shouts.tsx). The TV shows them, and so
+ * does a phone that only watches (the one that may be mirrored to a TV).
  */
-
-type Float = { id: number; r: Reaction; name: string; x: number };
-
-export function TvReactions() {
-  const { nameOf } = useRoom();
-  const { lang } = useStore();
-  const label = useReactionLabel();
-  const [items, setItems] = useState<Float[]>([]);
-  const seq = useRef(0);
-  useRoomEvent((e) => {
-    if (e.k !== "react") return;
-    const id = ++seq.current;
-    const x = 8 + Math.random() * 84;
-    setItems((list) => [...list.slice(-9), { id, r: e.r, name: nameOf(e.pid), x }]);
-    window.setTimeout(() => setItems((list) => list.filter((f) => f.id !== id)), 3000);
-  });
-  return (
-    <div className="tv-reacts" aria-hidden="true">
-      {items.map((f) => (
-        <span key={f.id} className={`tv-react tv-react-${f.r}`} style={{ left: `${f.x}%` }}>
-          <span className={lang === "zh" ? "zh-display" : "en-display"}>{label(f.r)}</span>
-          <small>{f.name}</small>
-        </span>
-      ))}
-    </div>
-  );
-}
 
 /**
  * The penalty as every phone at the table shows it (components/PenaltyStamp): the room flashes,
@@ -157,7 +129,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
         </div>
         {colors ? (
           <div className="tv-stamp-glass">
-            <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : "drink"} />
+            <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : cur.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup" ? "cup" : "drink"} />
           </div>
         ) : (
           glass && (
