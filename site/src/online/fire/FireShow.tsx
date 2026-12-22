@@ -61,6 +61,8 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const [{ row, back }] = useState(() => lineUp(room?.seats ?? [], fire.pid ?? room?.host ?? "", screen));
   const all = useMemo(() => [...back.left, ...back.right, ...row], [row, back]);
   const one = fire.pid ? row.find((s) => s.id === fire.pid) : undefined;
+  // (what it's for stands in front of whoever it's for; for everyone, of whoever is in the middle)
+  const [middle] = useState(() => one ?? row.find((s) => s.id === room?.host) ?? row[row.length >> 1]);
   const [left, setLeft] = useState(() => Math.ceil((fire.at - now()) / 1000));
   const [step, setStep] = useState<"count" | "on" | "out">("count");
   /** somebody has found out what a tap does (on a TV: anybody at the table) */
@@ -245,7 +247,7 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
     setKeeping("busy");
     try {
       const { shareFire } = await import("./firePoster");
-      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, host: room?.host ?? "", top: year?.word[lang] ?? one?.name, words, toy, lang });
+      await shareFire({ kept: kept.current.pic && { pic: kept.current.pic, water: WATER }, row, back, one, middle, host: room?.host ?? "", top: year?.word[lang] ?? one?.name, year: !!year, words, toy, lang });
       setKeeping("");
     } catch {
       setKeeping("failed");
@@ -257,9 +259,9 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
   const mine = !!one && one.id === me && !screen;
   const gift = <img className="fire-toy" src={art("hero", toy)} alt="" width={640} height={640} draggable={false} />;
   const stand = (s: SeatView) => (
-    <span key={s.id} className={s.id === one?.id ? "is-one" : undefined} data-fire={s.id}>
+    <span key={s.id} className={s.id === one?.id ? "is-one" : s.id === middle?.id ? "is-mid" : undefined} data-fire={s.id}>
       <Guest c={seatColor(s)} hat={s.h} crown={s.id === room?.host} mood={step === "count" ? "wow" : "cheer"} />
-      {s.id === one?.id && gift}
+      {s.id === middle?.id && gift}
     </span>
   );
   return (
@@ -294,7 +296,6 @@ export default function FireShow({ fire, screen, onDone }: { fire: Fire; screen:
         )}
         <div className="fire-row" style={{ ["--n" as string]: row.length } as CSSProperties}>
           {row.map(stand)}
-          {!one && gift}
         </div>
       </div>
       {!screen && (

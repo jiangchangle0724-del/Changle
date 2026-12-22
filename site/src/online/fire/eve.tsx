@@ -56,11 +56,14 @@ export function useEvening() {
   if (!near || near.left <= 0 || near.left > EVENING_S) return null;
   const zh = lang === "zh";
   const left = leftText(near.left);
+  const nye = near.on.kind === "nye";
   return {
     kind: near.on.kind,
     left,
-    title: zh ? `零点一起倒数，进${near.on.kind === "nye" ? ` ${near.on.word.zh}` : near.on.word.zh}` : `Count down to ${near.on.kind === "nye" ? near.on.word.en : `the ${near.on.word.en}`} together`,
-    how: zh ? "到时候每台手机和电视一起放烟花" : "Fireworks on every phone and the TV at midnight",
+    title: zh ? "零点一起倒数" : "Midnight together",
+    how: zh ? "每台手机和电视一起放烟花" : "Fireworks on every phone and the TV",
+    // the big screen's, one line for both
+    line: zh ? `离${nye ? ` ${near.on.word.zh} ` : near.on.word.zh}还有 ${left}，零点大家一起放烟花` : `${left} to ${nye ? near.on.word.en : `the ${near.on.word.en}`}. Fireworks together at midnight`,
   };
 }
 

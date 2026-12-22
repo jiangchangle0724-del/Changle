@@ -124,7 +124,20 @@
   --step: var(--one);
   z-index: 1;
   /* (up behind the toy, so that it hides no face) */
-  margin-bottom: calc(var(--size) * 0.31);
+  translate: 0 calc(var(--size) * -0.31);
+}
+/* for everyone: the one in the middle looks over what it's for */
+.fire-row .is-mid {
+  z-index: 1;
+  translate: 0 calc(var(--size) * -0.32);
+}
+/* (on the ground with the rest until it's time) */
+.fire[data-step="count"] .fire-row > span {
+  translate: none;
+}
+.fire-row .is-mid .fire-toy {
+  --toy: calc(var(--size) * 0.86);
+  bottom: calc(var(--toy) * -0.54);
 }
 .fire-toy {
   --toy: 108px;
@@ -287,6 +300,9 @@
   }
   .fire-hint {
     animation: fire-hint 1.8s ease-in-out calc(4 * var(--dur-emphasis)) infinite backwards;
+  }
+  .fire-row > span {
+    transition: translate calc(1.5 * var(--dur-emphasis)) var(--ease-pop);
   }
   .fire[data-step="on"] .fire-toy {
     animation: fire-toy calc(1.5 * var(--dur-emphasis)) var(--ease-pop) backwards;

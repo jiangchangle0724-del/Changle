@@ -1,7 +1,7 @@
 /* 跨年, 除夕: the evening's line in the lobby (eve.tsx) */
 .eve-card {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-4);
@@ -11,8 +11,8 @@
   box-shadow: var(--shadow-flat);
 }
 .eve-card img {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
 }
 .eve-card > span {
   display: grid;
@@ -27,5 +27,5 @@
   line-height: 1.4;
 }
 .eve-card b {
-  font: 900 var(--text-xl) / 1 var(--font-display);
+  font: 900 var(--text-lg) / 1 var(--font-display);
 }

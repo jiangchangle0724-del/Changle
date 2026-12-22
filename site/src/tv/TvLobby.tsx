@@ -4,6 +4,7 @@ import { FRAMES } from "../games/rules/frames";
 import { reduced } from "../lib/motion";
 import { sfx } from "../lib/sfx";
 import { inviteLink } from "../online/config";
+import { useEvening } from "../online/fire/eve";
 import { playersOf } from "../online/players";
 import { useRoom, useRoomEvent } from "../online/RoomContext";
 import { nightAwards } from "../online/table/nightAwards";
@@ -20,7 +21,7 @@ import { siteHost, useQr, Wordmark } from "./parts";
 import { hasTvView, loadTvView } from "./views";
 import "./tv-lobby.css";
 
-type Line = { text: string; step?: number };
+type Line = { text: string; step?: number; /** what makes it another line, when the words change under it */ key?: string };
 /** How long a line stays under the table. */
 const LINE_MS = 3600;
 
@@ -114,12 +115,16 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
   const awards = useMemo(() => (room.night ? nightAwards(room.night, custom).slice(0, 2) : []), [room.night, custom]);
   const wishes = room.seats.filter((s) => s.want === game.id).map((s) => s.name);
   const some = wishes.slice(0, 4);
+  // 跨年, 除夕: from eight in the evening, how long is left, between the others
+  const eve = useEvening();
+  const until = eve ? [{ text: eve.line, key: "eve" }] : [];
   const note = noteOf(game.id, zh);
   // under the table, one line at a time, as subtitles: who wants it, how it is played, whose turn it is to do what
   const lines: Line[] = nobody
-    ? [{ text: zh ? "第一个坐下的人当主人" : "The first to sit down hosts" }, { text: zh ? `桌上有 ${games.length} 个游戏，扫码就能玩` : `${games.length} games on the table. Scan and play` }]
+    ? [{ text: zh ? "第一个坐下的人当主人" : "The first to sit down hosts" }, { text: zh ? `桌上有 ${games.length} 个游戏，扫码就能玩` : `${games.length} games on the table. Scan and play` }, ...until]
     : [
         ...(wishes.length ? [{ text: zh ? `${some.join("、")}${wishes.length > 4 ? ` 等 ${wishes.length} 人` : ""}想玩这个` : `${some.join(", ")} ${wishes.length === 1 ? "wants" : "want"} this one` }] : []),
+        ...until,
         { text: zh ? game.blurb.zh : game.blurb.en },
         ...(FRAMES[game.id] ?? []).map((f, i) => ({ step: i + 1, text: ((custom && f.custom) || f).say[lang] })),
         ...(note ? [{ text: note }] : []),
@@ -128,8 +133,10 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         { text: zh ? "主人在手机上转桌子，大家一起看" : "The host turns the table on their phone" },
         { text: zh ? "想玩哪个，在手机上点一下" : "Tap the one you'd like on your phone" },
       ];
-  const asks = useTicks(2 * LINE_MS, nobody) % 2 === 0;
-  const line = lines[useTicks(LINE_MS, `${game.id}${still}${nobody}`) % lines.length];
+  // two lines, then the screen's own ask for as long, then the next two (on clocks of their own, the ask always hid the same ones)
+  const beat = useTicks(LINE_MS, `${game.id}${still}${nobody}`);
+  const asks = beat % 4 > 1;
+  const line = lines[(ask && !nobody ? Math.floor(beat / 4) * 2 + Math.min(beat % 4, 1) : beat) % lines.length];
   // (the same code brings over a table that is already going: ScreenDoor.tsx)
   const bring = useTicks(1.5 * LINE_MS, nobody) % 2 === 1 && nobody && !!onJoin;
 
@@ -167,7 +174,7 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         <footer className="tv-cue">
           {!nobody && <Status need={need} zh={zh} />}
           {line.step ? <i className="tabular">{line.step}</i> : null}
-          <span key={line.text}>{line.text}</span>
+          <span key={line.key ?? line.text} className="tabular">{line.text}</span>
         </footer>
       )}
     </div>

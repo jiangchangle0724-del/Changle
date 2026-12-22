@@ -16,6 +16,7 @@ import { read, write } from "./phone";
 import { useRoom } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
+import { EveCard } from "./fire/eve";
 import { Emotes } from "./table/Emotes";
 import { Guest } from "./table/Guest";
 import { STOOL_UNTIL } from "./table/layout";
@@ -334,6 +335,7 @@ function LobbyTable() {
         )}
       </div>
 
+      <EveCard />
       <section className="lobby-all" aria-labelledby="lobby-games">
         <div className="board-head">
           <h2 className="section-title" id="lobby-games">

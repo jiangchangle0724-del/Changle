@@ -239,6 +239,27 @@ test("fireworks: anyone, for anyone, between games; everyone's finger goes round
   ok(fires(t.act("p1", { a: "fire", say: "congrats", pid: "p2" })).length === 1, "back at the table: yes");
 });
 
+test("midnight: the host's phone says when, everyone counts, over a game too", () => {
+  const real = clock;
+  clock = Date.UTC(2027, 0, 1, 7) - 11_000; // eleven seconds to go in Vancouver
+  const at = clock + 11_000;
+  const t = setup(3);
+  const fires = (o: Output) => o.events.filter((e) => e.k === "fire");
+  ok(!fires(t.act("p1", { a: "eve", key: "nye2027", at })).length, "a guest's phone may be on another country's time: the host's says");
+  ok(!fires(t.act("p0", { a: "eve", key: "nye2027", at: clock + 60_000 })).length && !fires(t.act("p0", { a: "eve", key: "nye2027", at: clock - 1 })).length && !fires(t.act("p0", { a: "eve", key: "nye2027", at: "soon" as never })).length, "only in the last seconds before it");
+  ok(!fires(t.act("p0", { a: "eve", key: "nye2028", at })).length && !fires(t.act("p0", { a: "eve", key: "xmas", at })).length, "only a midnight there is");
+  t.act("p0", { a: "start", game: "wheel" });
+  const o = t.act("p0", { a: "eve", key: "nye2027", at });
+  const e = fires(o)[0];
+  ok(e?.k === "fire" && e.eve === "nye2027" && e.at === at && !("pid" in e) && o.soon && !o.changed && !o.persist, "in the middle of a game: every screen hears of the same moment, and nothing is kept");
+  ok(!fires(t.act("p0", { a: "eve", key: "nye2027", at })).length, "once");
+  t.act("p0", { a: "end" });
+  ok(!fires(t.act("p1", { a: "fire", say: "toast" })).length, "nobody sets off others over it");
+  clock = at + FIRE_AGAIN_MS;
+  ok(fires(t.act("p1", { a: "fire", say: "toast" })).length === 1, "and a while later they can");
+  clock = real;
+});
+
 test("tonight's record: games, penalties, wins, whoever left since", () => {
   const t = setup(3);
   const night = () => t.eng.view("p0").night;
