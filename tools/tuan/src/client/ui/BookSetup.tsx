@@ -212,7 +212,7 @@ function Tick({ name, on, onChange, title, hint }: { name: string; on: boolean; 
 }
 
 /** One of a few set answers, in the phone's own picker. */
-function Pick({ name, label, value, options, onChange }: { name: string; label: string; value: number; options: { value: number; words: string }[]; onChange: (value: number) => void }) {
+function Pick({ name, label, value, options, hint, onChange }: { name: string; label: string; value: number; options: { value: number; words: string }[]; /** what the one picked comes to */ hint?: string; onChange: (value: number) => void }) {
   return (
     <label class="field">
       <span class="field-label">{label}</span>
@@ -224,6 +224,7 @@ function Pick({ name, label, value, options, onChange }: { name: string; label: 
         ))}
         {!options.some((one) => one.value === value) && <option value={value}>{value}</option>}
       </select>
+      {hint && <span class="hint">{hint}</span>}
     </label>
   );
 }
@@ -245,6 +246,8 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
   /** 计费规则 (T89): only an hour's price is charged by time. */
   const priced = plan.kinds.some((one) => one.minutes === null && one.price !== null);
   const sample = plan.billStep ? 71 : 20;
+  // (whose booking waits for the shop: nobody's, theirs who didn't come before, everyone's)
+  const asks = plan.ask ? 2 : plan.wary ? 1 : 0;
 
   async function save() {
     const read = readBookingPlan(plan);
@@ -375,7 +378,14 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
           </div>
         )}
         <Pick name="hold" label={t("bsHold")} value={plan.hold} options={[5, 10, 15, 20, 30].map((value) => ({ value, words: t("longMinutes", { n: value }) })).concat({ value: 0, words: t("bsHoldNone") })} onChange={(hold) => set({ hold })} />
-        <Tick name="ask" on={plan.ask} onChange={(ask) => set({ ask })} title={t("bsAsk")} hint={t(plan.ask ? "bsAskOn" : "bsAskOff")} />
+        <Pick
+          name="ask"
+          label={t("bsOnline")}
+          value={asks}
+          options={([[0, "bsAskNever"], [1, "bsAskWary"], [2, "bsAskAlways"]] as const).map(([value, words]) => ({ value, words: t(words) }))}
+          hint={t(asks === 2 ? "bsAskAlwaysHint" : asks === 1 ? "bsAskWaryHint" : "bsAskNeverHint")}
+          onChange={(how) => set({ ask: how === 2, wary: how === 1 ? true : undefined })}
+        />
         <Tick name="live" on={plan.live} onChange={(live) => set({ live })} title={t("bsLive")} hint={t("bsLiveHint")} />
         <Tick name="line" on={plan.line} onChange={(line) => set({ line })} title={t("bsLine")} hint={t("bsLineHint")} />
         <details class="board-rest">

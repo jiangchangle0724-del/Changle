@@ -5,7 +5,7 @@
 import { rowsOf, type FloorExtras, type FloorRow } from "../engine/floor";
 import { codesIn, linesIn, type At, type TableCodes } from "../engine/table";
 import { vancouverDay } from "../engine/time";
-import { bookingPlanIn, dayNow, heldBy, ratesIn, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingRate, type BookingSource, type BookingStatus, type Held, type Room } from "../engine/booking";
+import { bookingPlanIn, dayNow, heldBy, MISSED_MS, PAST_MS, ratesIn, stretchOf, type Booking, type BookingChange, type BookingPlan, type BookingRate, type BookingSource, type BookingStatus, type Held, type Past, type Room } from "../engine/booking";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -88,6 +88,27 @@ export async function stayOf(db: D1Database, shopId: string, { kind, place }: At
 export async function lastStay(db: D1Database, shopId: string, { kind, place }: At, since: number): Promise<Booking | null> {
   const row = await db.prepare(`SELECT ${COLS} FROM bookings WHERE shop_id = ?1 AND status = 'done' AND done_at > ?4 AND place = ?2 AND (?3 IS NULL OR kind = ?3) ORDER BY done_at DESC LIMIT 1`).bind(shopId, place, kind, since).first<Row>();
   return row ? bookingOf(row) : null;
+}
+
+/** Who's been before (T92): each number's past at a shop, the ones with none left out. */
+export async function pastOf(db: D1Database, shopId: string, phoneKeys: readonly string[], now: number): Promise<Map<string, Past>> {
+  const past = new Map<string, Past>();
+  const keys = [...new Set(phoneKeys)].filter(Boolean);
+  // (D1 takes a hundred values in one question)
+  const lots = Array.from({ length: Math.ceil(keys.length / 90) }, (_, n) => keys.slice(n * 90, (n + 1) * 90));
+  for (const { results } of await Promise.all(
+    lots.map((lot) =>
+      db
+        .prepare(
+          `SELECT phone_key, SUM(status = 'done') AS came, MAX(CASE WHEN status = 'done' THEN at END) AS last, SUM(status = 'noshow' AND at > ?3) AS missed
+           FROM bookings WHERE shop_id = ?1 AND at > ?2 AND status IN ('done', 'noshow') AND phone_key IN (${lot.map((_, n) => `?${n + 4}`).join(", ")}) GROUP BY phone_key`,
+        )
+        .bind(shopId, now - PAST_MS, now - MISSED_MS, ...lot)
+        .all<Row>(),
+    ),
+  ))
+    for (const row of results) past.set(text(row.phone_key), { came: num(row.came), last: typeof row.last === "number" ? row.last : null, missed: num(row.missed) });
+  return past;
 }
 
 /** How many of a number's bookings at a shop are still to come. */

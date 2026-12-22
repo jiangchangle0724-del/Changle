@@ -83,6 +83,8 @@ export interface BookingPlan {
   gap: number;
   /** true: a booking waits for the shop to confirm it; false: it's theirs at once */
   ask: boolean;
+  /** 放过鸽子的先问我 (T92), where the rest are theirs at once: whoever booked lately and didn't come waits for the shop's word */
+  wary?: true;
   /** true: its page says how many are free right now (true only where the shop also puts walk-ins on the board) */
   live: boolean;
   /** 排队等位 (T85, src/engine/line.ts): with every one of them taken, whoever is there may take a number and wait */
@@ -176,7 +178,7 @@ export function readBookingPlan(input: unknown): BookingPlan | PlanError {
   if (raw.line !== undefined && typeof raw.line !== "boolean") return "bad";
   const [billStep, billLeast] = [raw.billStep ?? 1, raw.billLeast ?? 0];
   if (!(BILL_STEPS as readonly unknown[]).includes(billStep) || !(BILL_LEASTS as readonly unknown[]).includes(billLeast)) return "bad";
-  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, live: raw.live, line: raw.line === true, ...(billStep !== 1 ? { billStep: billStep as number } : {}), ...(billLeast !== 0 ? { billLeast: billLeast as number } : {}), address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
+  return { on: raw.on, unit: raw.unit as BookingUnit, kinds, shared, week, shut: [...new Set(shut)].sort(), step, least: raw.least, most: raw.most, lead: raw.lead, ahead: raw.ahead, hold: raw.hold, gap: raw.gap, ask: raw.ask, ...(raw.wary === true && !raw.ask ? { wary: true as const } : {}), live: raw.live, line: raw.line === true, ...(billStep !== 1 ? { billStep: billStep as number } : {}), ...(billLeast !== 0 ? { billLeast: billLeast as number } : {}), address: cleanLine(raw.address, BOOKING_ADDRESS_MAX) ?? "", note: cleanLines(raw.note, BOOKING_NOTE_MAX) };
 }
 
 /** 分时段价格 (T90) as they're sent, or kept; null where they don't hold. */
@@ -837,6 +839,19 @@ export function boardDays(plan: Pick<BookingPlan, "week" | "shut" | "ahead">, no
   return Array.from({ length: 7 + plan.ahead }, (_, n) => dayAfter(today, n - 7));
 }
 
+// ---------- who has been before (T92) ----------
+
+/** Someone's past at a shop, by the number they book with: how often they came in the last year and when they were last there, and how often they booked in the last half year and didn't come (放鸽子). */
+export interface Past {
+  came: number;
+  last: number | null;
+  missed: number;
+}
+export const PAST_MS = 365 * DAY * MINUTE;
+export const MISSED_MS = 183 * DAY * MINUTE;
+/** A booking that waits for the shop's word: every one, or theirs who didn't come before. */
+export const waitsFor = (plan: Pick<BookingPlan, "ask" | "wary">, past: Pick<Past, "missed"> | undefined): boolean => plan.ask || (plan.wary === true && (past?.missed ?? 0) > 0);
+
 // ---------- an example shop's board ----------
 
 /** Small steady numbers from words: the same words, the same numbers. */
@@ -855,6 +870,13 @@ const SAMPLE_NAMES = ["王小明", "李阿姨", "Kevin", "陈太", "阿杰", "Sa
 /** Made-up ones that don't sit on a real one's place and time (a visitor may book at an example shop too). */
 export const besides = (samples: readonly Booking[], real: readonly Pick<Booking, "status" | "kind" | "place" | "at" | "end">[], shared = false): Booking[] =>
   samples.filter((one) => !real.some((other) => (standing(other) || other.status === "done") && (shared || other.kind === one.kind) && other.place === one.place && other.at < one.end && other.end > one.at));
+
+/** …and how often the made-up ones have been there, the same for a number every time: most come back, one in eight once didn't. */
+export function samplePast(shopId: string, phone: string, now: number): Past {
+  const roll = dice(`${shopId}/${phone}`);
+  const came = Math.floor(roll() * 9);
+  return { came, last: came ? now - Math.floor(3 + roll() * 40) * DAY * MINUTE : null, missed: roll() < 0.125 ? 1 : 0 };
+}
 
 /** Where an example shop has a line (排队等位, T85), what people wait for there: the kind it has the fewest of, its tables always taken while it's open. */
 export function fullKind(plan: Pick<BookingPlan, "kinds" | "shared" | "line">): BookingKind | null {

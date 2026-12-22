@@ -135,7 +135,7 @@ import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
-import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
+import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsByCodes, customShops, customsOf, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
@@ -144,7 +144,7 @@ import { changeWaiter, clearDemoLine, lineOf, lineSums, takeNumber, toldNext, wa
 import { MARK_LENGTH, moveWant, readCodes, readWant, readWantMove, sampleBrought, sampleWants, spotIn, spotRef, stayAt, WANT_MS, type At, type TableCodes, type TableWant } from "../engine/table";
 import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantById, wantsAt, wantsOf, wantSums } from "./table";
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customPhotos, customRef, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, type CustomMove, type CustomPlan } from "../engine/custom";
-import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, spareNow, stretchOf, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Room } from "../engine/booking";
+import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema } from "./schema";
 import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
@@ -2247,7 +2247,10 @@ function bookingPage(shop: Shop, plan: BookingPlan | null, one: Booking, now: nu
   };
 }
 
-/** Someone books at a shop, from its page: theirs at once, or once the shop says so (the plan's `ask`). */
+/** Whether a booking waits for the shop's word: every one there, or theirs because they didn't come before (放过鸽子的先问我, T92). */
+const asksShop = async (db: D1Database, shop: Shop, plan: BookingPlan, key: string, now: number): Promise<boolean> => waitsFor(plan, plan.wary && !plan.ask ? (await pastOf(db, shop.id, [key], now)).get(key) : undefined);
+
+/** Someone books at a shop, from its page: theirs at once, or once the shop says so (`asksShop`). */
 async function placeBooking(req: Request, env: Env, ctx: ExecutionContext | undefined, slug: string, now: number): Promise<Response> {
   const db = env.DB;
   const input = await body(req, BOOKING_BODY_MAX);
@@ -2263,13 +2266,14 @@ async function placeBooking(req: Request, env: Env, ctx: ExecutionContext | unde
     const read = readBooking(input, plan, await takenAhead(db, shop, plan, now), now);
     if (typeof read === "string") return refuse(read);
     if ((await toComeOf(db, shop.id, read.phoneKey, now)) >= BOOKINGS_PER_PHONE) return refuse("many");
+    const asks = await asksShop(db, shop, plan, read.phoneKey, now);
     const code = makeCode(rand, ORDER_LENGTH);
     const { kind, at, end, people, name, phone, phoneKey: key, note } = read;
-    const place = await insertBooking(db, { code, shopId: shop.id, key: input.key, kind: kind.id, what: kind.name, price: kind.price, rates: kind.rates, whole: kind.minutes !== null, at, end, loose: false, people, name, phone, phoneKey: key, note, status: plan.ask ? "new" : "confirmed", source: "online", hereAt: null }, roomOf(plan, kind), read.places, plan.gap, now);
+    const place = await insertBooking(db, { code, shopId: shop.id, key: input.key, kind: kind.id, what: kind.name, price: kind.price, rates: kind.rates, whole: kind.minutes !== null, at, end, loose: false, people, name, phone, phoneKey: key, note, status: asks ? "new" : "confirmed", source: "online", hereAt: null }, roomOf(plan, kind), read.places, plan.gap, now);
     if (place === null) continue; // taken a moment ago: read again, and say so if none is left
     const one = await bookingByCode(db, code);
     if (!one) break;
-    if (!shop.demo) await afterwards(ctx, tellShopBooking(env, shop, plan, one, plan.ask ? "ask" : "new", now));
+    if (!shop.demo) await afterwards(ctx, tellShopBooking(env, shop, plan, one, asks ? "ask" : "new", now));
     return json(bookingPage(shop, plan, one, now) satisfies BookingPage, 201);
   }
   return refuse("full");
@@ -2312,11 +2316,12 @@ async function changeMyBooking(req: Request, env: Env, ctx: ExecutionContext | u
     if ((await bump(db, `book:${await networkOf(req)}`, now)) > BOOKINGS_PER_NETWORK) return refuse("limit");
     const read = readBooking({ ...input, name: one.name, phone: one.phone, note: one.note }, plan, await takenAhead(db, shop, plan, now, one.code), now);
     if (typeof read === "string") return refuse(read);
+    const status = (await asksShop(db, shop, plan, read.phoneKey, now)) ? "new" : "confirmed";
     // (the same table, where it's free then too)
     const places = read.kind.id === one.kind && read.places.includes(one.place) ? [one.place, ...read.places.filter((place) => place !== one.place)] : read.places;
     let moved = false;
     for (const place of places.slice(0, 5)) {
-      moved = await changeBooking(db, one, { status: plan.ask ? "new" : "confirmed", place, at: read.at, end: read.end, kind: read.kind.id, what: read.kind.name, price: read.kind.price, rates: read.kind.rates, whole: read.kind.minutes !== null, people: read.people }, roomOf(plan, read.kind), now, plan.gap);
+      moved = await changeBooking(db, one, { status, place, at: read.at, end: read.end, kind: read.kind.id, what: read.kind.name, price: read.kind.price, rates: read.kind.rates, whole: read.kind.minutes !== null, people: read.people }, roomOf(plan, read.kind), now, plan.gap);
       if (moved) break;
     }
     if (!moved) return refuse("full");
@@ -2741,7 +2746,7 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const member = await boardFor(db, who, shop);
   if (!member) return refuse("forbidden");
   const plan = await planOf(db, shop.id);
-  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], line: [], codes: null, wants: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
+  if (!plan) return json({ name: shop.name, look: shop.look, demo: shop.demo === true, plan: null, day: vancouverDay(now), bookings: [], past: {}, line: [], codes: null, wants: [], days: [], newest: null, rights: member.rights, now } satisfies BoardPage);
   const days = boardDays(plan, now);
   // (a booking looked for by its code: its own day)
   const see = tidyOrderCode(url.searchParams.get("see") ?? "");
@@ -2757,9 +2762,13 @@ async function myBoard(db: D1Database, who: Who, slug: string, url: URL, now: nu
   const [real, counts, newest, line, codes, wants] = await Promise.all([bookingsBetween(db, shop.id, from, until, now), countsOf(db, shop.id, stretches), newestOf(db, shop.id, now), plan.line ? waitersOf(db, shop, plan, now, now - LINE_LEFT_MS) : [], codesOf(db, shop.id), wantsOf(db, shop.id, now)]);
   // (…and so is whoever was due just before midnight and isn't here yet)
   const all = withSamples(shop, plan, [...new Set([day, today])], real, now).filter((one) => one.status === "here" || one.status === "new" || (one.at >= from && one.at < until) || (day === today && one.status === "confirmed" && one.at < from && one.end > now));
+  // (whoever is still to come, or here, and gave a number)
+  const known = all.filter((one) => one.phone && (one.status === "new" || one.status === "confirmed" || one.status === "here"));
+  const pasts = await pastOf(db, shop.id, known.filter((one) => ORDER_RE.test(one.code)).map((one) => phoneKey(one.phone)), now);
+  const past = Object.fromEntries(known.map((one): [string, Past] => [one.code, ORDER_RE.test(one.code) ? (pasts.get(phoneKey(one.phone)) ?? { came: 0, last: null, missed: 0 }) : samplePast(shop.id, one.phone, now)]));
   if (shop.demo) for (const one of days) counts.set(one, (counts.get(one) ?? 0) + sampleBookings(plan, shop.id, one, now).filter((each) => each.source !== "walkin").length);
   return json({
-    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), line: line.map((one) => seeWaiter(member.see, one)), codes, wants: !codes?.on ? [] : shop.demo ? sampleWants(codes, shop.id, plan, all, now) : wants, days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
+    name: shop.name, look: shop.look, demo: shop.demo === true, plan, day, bookings: all.sort((x, y) => x.at - y.at || x.place - y.place).map(member.see), past, line: line.map((one) => seeWaiter(member.see, one)), codes, wants: !codes?.on ? [] : shop.demo ? sampleWants(codes, shop.id, plan, all, now) : wants, days: days.map((one) => ({ day: one, n: counts.get(one) ?? 0 })),
     newest: newest && { code: newest.code, day: dayOf(plan, newest.at), at: newest.at, end: newest.end, what: newest.what, name: member.see(newest).name }, rights: member.rights, now,
   } satisfies BoardPage);
 }

@@ -1,7 +1,7 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
-import type { BillRule, Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
+import type { BillRule, Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, Past, PlanError } from "./engine/booking";
 import type { FloorExtras, FloorNow, FloorReport } from "./engine/floor";
 import type { LineError, Waiter } from "./engine/line";
 import type { CodesError, MenuItem, TableCodes, TableWant, WantError } from "./engine/table";
@@ -448,6 +448,8 @@ export interface BoardPage {
   day: string;
   /** (a name and a number only for those who may see the shop's customers) */
   bookings: Booking[];
+  /** who's been before (T92), by the code of a booking still to come, or of whoever is here; those who give no number aren't in it */
+  past: Record<string, Past>;
   /** 排队等位 (T85): who waits this evening, and who has just left the line; none where the shop has no line */
   line: Waiter[];
   /** 桌码 (T91): what its tables ask for that nobody has seen to, and what can be put on a bill; null: it has no codes */

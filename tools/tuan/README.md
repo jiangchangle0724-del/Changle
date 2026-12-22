@@ -772,6 +772,10 @@ what it comes to, and people pay there.
   is the day across all tables, 名单 the day's list; 记一笔预约 is for someone who called. Nearly
   everything can be taken back. The customer's code scanned opens their booking (`?see=<code>`). It
   reads again every fifteen seconds, and rings for a new booking.
+* **Who's been before** (T92, `Past` in `src/engine/booking.ts`, `pastOf` in `src/server/bookings.ts`): beside whoever
+  is still to come the board says 第一次来, 来过 6 次 or 放过 1 次鸽子, by the number they book with (a year back for
+  coming, half a year for not). A shop picks whose booking waits for its word: nobody's, everyone's, or theirs who
+  booked and didn't come (`wary`); theirs says 等店里确认 like any other that waits, and not why.
 * **What it costs** (`piecesOf`, `bookingPrice` and `billOf` in `src/engine/booking.ts`; T89, T90): so much an
   hour, or one price where a kind takes a set time. It may be another price at some times (分时段价格, `rates`:
   平日白天 till six, 周末, any other; the upper one counts where two overlap): a stay over two of them is

@@ -2436,6 +2436,13 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .who-card .link-btn {
   min-width: var(--tap);
 }
+/* whether they've been before, and whether they came when they said (T92) */
+.who-past {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
 .who-mark {
   flex-shrink: 0;
   display: grid;

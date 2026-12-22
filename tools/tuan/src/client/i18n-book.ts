@@ -344,9 +344,13 @@ export const BOOK_STRINGS = {
   bsBillFor: { zh: "{rule}。比如用了 {n} 分钟，就算 {time}。", en: "Time is charged {rule}. Someone there {n} minutes pays for {time}." },
   bsHold: { zh: "迟到了，位置留多久", en: "Kept for someone late" },
   bsHoldNone: { zh: "不说", en: "Not said" },
-  bsAsk: { zh: "我点了接受才算约好", en: "I accept each one myself" },
-  bsAskOn: { zh: "每个新预约都等你点一下。", en: "Every booking waits for your tap." },
-  bsAskOff: { zh: "现在：有空位就直接约好，不用等你。", en: "Now: if there's room, it's booked at once." },
+  bsOnline: { zh: "有人在网上约", en: "When someone books online" },
+  bsAskNever: { zh: "有空位就直接约好", en: "It's booked if there's room" },
+  bsAskWary: { zh: "放过鸽子的，先问我", en: "Ask me about past no-shows" },
+  bsAskAlways: { zh: "每一个都先问我", en: "Ask me about each one" },
+  bsAskNeverHint: { zh: "不用等你点。客人马上知道约好了。", en: "Nobody waits for you, and they know at once." },
+  bsAskWaryHint: { zh: "半年里约了没来过的人，下次要你点「接受」才算约好；别人还是直接约好。", en: "Someone who booked in the last half year and didn't come waits until you accept. Everyone else is booked at once." },
+  bsAskAlwaysHint: { zh: "每个新预约都等你点「接受」。", en: "Every booking waits until you accept it." },
   bsLive: { zh: "告诉客人现在空几个", en: "Say how many are free right now" },
   bsLiveHint: { zh: "散客来了也在台面上点一下「开台」，这个数才准。", en: "Start walk-ins on the board too, so the number is right." },
   bsLine: { zh: "满了可以取号排队", en: "Take numbers when it's full" },
@@ -416,6 +420,12 @@ export const BOOK_STRINGS = {
   bsKindNoteHint: { zh: "比如：请穿软底鞋", en: "Soft-soled shoes, please" },
   bsDone: { zh: "好了", en: "Done" },
   bsDrop: { zh: "不要这一种", en: "Remove this one" },
+
+  // ---------- who has been before (T92), on the board ----------
+  pastFirst: { zh: "第一次来", en: "First time here" },
+  pastCame: { zh: "来过 {n} 次", en: "Been here {n} time(s)" },
+  pastLast: { zh: "上次 {day}", en: "last on {day}" },
+  pastMissed: { zh: "放过 {n} 次鸽子", en: "{n} no-show(s)" },
 
   // ---------- 桌码 (T91): its settings (TableSetup.tsx) ----------
   tsTitle: { zh: "桌上的码", en: "Codes for the tables" },
