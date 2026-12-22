@@ -25,8 +25,9 @@
 - 联机规则：`site/src/shared/engine/games/straightface.ts`（房间服务器跑）
 - 画面：`site/src/party/straightface/`
   - `StraightFace.tsx` 一部手机，`NetStraightFace.tsx` 联机的手机，`TvStraightFace.tsx` 电视；`Round.tsx` 是前两个共用的一轮画面
-  - `Dictionary.tsx` 词典（`DictBook`、按住翻开的 `usePeek`/`PeekBook`），`PartPage.tsx` 翻开的那一页（字自己缩到放得下），`Entry.tsx` 印着词的纸条，`Stage.tsx` 讲台、问题牌、脸和问号、三二一、槌子，`Show.tsx` 翻书和分数，`Night.tsx` 今晚词典，`share.tsx`+`picture.ts` 存成图，`own.tsx` 自己出题的表单，`parts.tsx` 设置、词包、报卡
+  - `Dictionary.tsx` 词典（`DictBook`、按住翻开的 `usePeek`/`PeekBook`），`PartPage.tsx` 翻开的那一页（字自己缩到放得下），`Entry.tsx` 印着词的纸条，`Stage.tsx` 讲台、问题牌、脸和问号、三二一、槌子，`Show.tsx` 翻书和分数（裁判点名的那本飞到台前、放大，掀开一条缝又合上，再翻开；飞多远、放多大现量，每种屏幕多大看 `--hero`），`Night.tsx` 今晚词典，`share.tsx`+`picture.ts` 存成图，`own.tsx` 自己出题的表单，`parts.tsx` 设置、词包、报卡
   - `text.ts` 所有的字（中英成对），`things.ts` 3D 图的清单，`who.tsx` 脸和脸上戴的，`fit.ts` 一个词大概多宽（长名字缩小，不断开），`sounds.ts` 音效
+  - `room.ts`+`short.css` 矮屏幕：按 Safari 上下栏都在时真正剩下的高度分四档（`.sf[data-room]`），SE 的 553 像素和横屏都放得下；要改矮屏只改这两个文件。`sheet.ts` 抽屉顶上在苹果手机上会多一圈白线，先在这里挡住（见「交给别的对话」）
 - 词库：`site/src/data/straightface.ts`（400 张，21 个包）；包的清单单独在 `straightfacePacks.ts`，联机的手机和电视只加载这个，下载里没有释义。`straightfaceAsks.ts` 裁判的 46 个问题、瞎编的 16 条和老实人的 6 条小提示；`straightfaceNight.ts` 今晚词典的 18 条
 - 图：3D 的词典、讲台、槌子、假发、光环、胡子、问号、学士帽、骰子团子的各种表情在 `public/art/v1/prop/`，用 `site/scripts/art/serious.py`（Blender）画；卡片上的三张和发链接带的那张用 `site/scripts/art/serious_how.py` 拍（`proto/serious.html?s=how`）。词包图标在 `party/straightface/art/packs/`
 - 战绩和报卡：服务器 `site/worker/straightface.ts`（三张表，挂在 `hub.ts`），手机 `feedback.ts`，后台 `AdminCards.tsx`
@@ -89,6 +90,8 @@
 
 - 平台 · 首页与上线：`site/local-shots` 有 1380 张检查截图进了仓库（147 MB），拖慢下载和 CI，建议整个文件夹忽略掉（一本正经的已经忽略）。
 - 平台 · 首页与上线：`lib/confetti.ts` 清画布用的是第一次撒纸屑时的宽高，画布变大以后边上会留下几片，循环里换成 `canvas.width/height` 就好。
+- 平台 · 首页与上线：在苹果手机上，全站用 `ui/Sheet` 的抽屉（四十来处）一打开，顶上的把手就有一圈白线：`showModal()` 把焦点给了第一个按钮，Safari 哪怕是手指点开的也算 `:focus-visible`（用 Playwright 的 WebKit 点开任何一个就能看到，Chromium 看不到）。改法：`showModal()` 之后把焦点给抽屉自己（`tabIndex=-1`、`outline: none`），和 `components/Sheet.tsx` 一样。一本正经先用 `sheet.ts` 挡住自己的，改好以后可以删。
+- 真心话大冒险（或平台）：`tests/ai.test.ts --screenshots` 偶尔失败：`show()` 看到「加题」还在就去点，其实设置抽屉正在关，等 30 秒超时（2026-12-22 #1977 遇到一次）。先等抽屉关完再看就稳了。
 - 平台 · 首页与上线：`games/Resume.tsx` 的「这局还在，回来继续？」是一整页空白，可以把那个游戏的玩具（`GameToy`）放上去。
 
 ## 最近的改动

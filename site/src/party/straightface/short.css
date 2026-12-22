@@ -216,6 +216,9 @@
 .sf[data-room~="least"] .sf-word .sf-fan {
   display: none;
 }
+.sf[data-room~="least"] .sf-hand {
+  gap: var(--space-2);
+}
 .sf[data-room~="least"] .sf-hand-face {
   --ws: 60px !important;
   margin: 34px 0 var(--space-1);
@@ -465,7 +468,9 @@
   .night-deck .slip-did {
     display: none;
   }
-  .sf-net .wordline span {
+  .sf-net .wordline span,
+  /* (the judge's: who is up is written under the lectern, and the button needs the room) */
+  .sf-net .sf-talk:not(.is-plain) .speakers-name {
     display: none;
   }
 }
