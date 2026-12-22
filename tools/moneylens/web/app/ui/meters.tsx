@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Progress } from "../../../src/app/budgets";
 import type { GoalProgress } from "../../../src/app/goals";
-import type { Day } from "../../../src/core/dates";
+import { daysBetween, type Day } from "../../../src/core/dates";
 import { getLang, t } from "../first-words";
 import { amountText } from "./common";
 import { categoryClass } from "./category";
@@ -89,10 +89,13 @@ export function useSpendBars(home: { current: Element | null }) {
   });
 }
 
-/** A day as the person's language writes it, with its year only when it is not this year's. */
+/** Days nearer than this need no year: "January 3" said on December 21 can only be the next one. */
+const NEAR_DAYS = 120;
+
+/** A day as the person's language writes it, with its year only when it is neither this year's nor near. */
 export function dayText(day: Day, today: Day): string {
   const [y, m, d] = [Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10))];
-  const year = day.slice(0, 4) !== today.slice(0, 4);
+  const year = day.slice(0, 4) !== today.slice(0, 4) && Math.abs(daysBetween(today, day)) > NEAR_DAYS;
   if (getLang() === "zh") return `${year ? `${y} 年 ` : ""}${m} 月 ${d} 日`;
   return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
@@ -182,19 +185,14 @@ export function Ring({ share, tone, label }: { share: number; tone: string; labe
   );
 }
 
-/** C74: a small picture for an empty budgets or goals card, drawn with the meters' own bars and ring. */
-export function EmptyArt({ kind }: { kind: "budgets" | "goals" }) {
-  return kind === "budgets"
-    ? <svg class="empty-art" viewBox="0 0 120 44" aria-hidden="true" focusable="false">
-      {[[0, 74], [16, 46], [32, 92]].map(([y, w]) => <g key={y}>
-        <rect class="empty-track" x={0} y={y! + 2} width={120} height={8} rx={4} />
-        <rect class="empty-fill" x={0} y={y! + 2} width={w} height={8} rx={4} />
-      </g>)}
+/** A ring round a sign: how much of a whole, in the category's own ink until the budget is passed. */
+export function Dial({ share, tone, category, sign }: { share: number; tone: string; category?: string; sign: string }) {
+  const filled = Math.max(0, Math.min(100, share));
+  return (
+    <svg class={`ring dial dial-${tone}${category === undefined ? "" : ` ${categoryClass(category)}`}`} ref={useMeter<SVGSVGElement>()} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <circle class="ring-track" cx={24} cy={24} r={R} />
+      {filled > 0 && <circle class="ring-fill" cx={24} cy={24} r={R} pathLength={100} stroke-dasharray={`${filled} ${100 - filled}`} stroke-dashoffset={25} />}
+      <path class="dial-sign" d={sign} transform="translate(15 15) scale(0.75)" />
     </svg>
-    : <svg class="empty-art" viewBox="0 0 120 44" aria-hidden="true" focusable="false">
-      <circle class="empty-ring" cx={22} cy={22} r={17} />
-      <circle class="empty-ring is-done" cx={22} cy={22} r={17} pathLength={100} stroke-dasharray="64 36" transform="rotate(-90 22 22)" />
-      <rect class="empty-track" x={52} y={12} width={68} height={7} rx={3.5} />
-      <rect class="empty-track" x={52} y={26} width={44} height={7} rx={3.5} />
-    </svg>;
+  );
 }

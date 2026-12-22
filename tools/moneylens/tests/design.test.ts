@@ -145,9 +145,9 @@ test("browser storage holds only language, install preference, encrypted cache a
 
 
 test("C38 keeps the shared import steps and period pickers, and retires secret and idle-lock screens", () => {
-  const common = read("../web/app/ui/common.tsx");
-  assert.ok(common.includes("export function StepBar"));
-  assert.ok(common.includes("export function PeriodPick"));
+  const pickers = read("../web/app/ui/pickers.tsx");
+  assert.ok(pickers.includes("export function StepBar"));
+  assert.ok(pickers.includes("export function PeriodPick"));
   assert.ok(read("../web/app/ui/Import.tsx").includes("<StepBar"));
   for (const screen of ["Overview", "Review", "Report"]) assert.ok(read(`../web/app/ui/${screen}.tsx`).includes("<PeriodPick"));
   for (const screen of ["first", "Passkeys", "Secrets"]) assert.equal(existsSync(here(`../web/app/ui/${screen}.tsx`)), false);

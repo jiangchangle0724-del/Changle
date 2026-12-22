@@ -1,9 +1,11 @@
-// Consent can be the landing page. All insights expands the existing home cards, and
-// the net worth details (C78) open inside the home, so both use the first stylesheet.
+// Consent can be the landing page, and the pull (PullSync) belongs to the home, so both use the first stylesheet.
 // Erase and Privacy share the stored-record summary, and Erase otherwise uses
 // only the common fields, buttons and notices.
 export function screenStyles(file: string): string[] {
-  if (file === "Consent" || file === "Insights" || file === "WorthDetails") return [];
+  if (file === "Consent" || file === "PullSync") return [];
+  // (the month day by day, and the findings' cards, are drawn on two screens each)
+  if (file === "Overview") return ["Pace", "Overview"];
+  if (file === "Review") return ["Pace", "Insights", "Review"];
   if (file === "Erase") return ["Stored"];
   if (file === "Privacy") return ["Stored", "Privacy"];
   return [file];

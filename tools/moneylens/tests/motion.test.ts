@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countAt, swipe } from "../web/app/ui/gestures";
+import { countAt } from "../web/app/ui/gestures";
+import { columnAt } from "../web/app/ui/line";
 import { swipeBack } from "../web/app/ui/motion";
 
 test("an edge swipe needs travel past a third or a recent outward flick", () => {
@@ -12,22 +13,14 @@ test("an edge swipe needs travel past a third or a recent outward flick", () => 
   assert.equal(swipeBack(5, 390, 1), false);
 });
 
-test("a wallet drag picks up at the held offset, and a cancelled or vertical gesture keeps its card", () => {
-  const pointer = (type: string, clientX: number, clientY: number, timeStamp: number) =>
-    ({ type, clientX, clientY, timeStamp }) as PointerEvent;
-  const down = pointer("pointerdown", 270, 100, 0);
-  const node = { scrollLeft: 300 } as HTMLElement;
-  const drag = swipe(node, down, 300, 4);
-  assert.equal(drag(pointer("pointermove", 110, 102, 100)), undefined);
-  assert.equal(node.scrollLeft, 460);
-  assert.equal(drag(pointer("pointerup", 110, 102, 200)), 2);
-  node.scrollLeft = 300;
-  const sideways = swipe(node, down, 300, 4);
-  sideways(pointer("pointermove", 20, 101, 20));
-  assert.equal(sideways(pointer("pointercancel", 20, 101, 30)), 1);
-  node.scrollLeft = 300;
-  assert.equal(swipe(node, down, 300, 4)(pointer("pointermove", 243, 190, 20)), 1);
-  assert.equal(node.scrollLeft, 300);
+test("a finger run along the months is over the column it touches, and stays on the first or the last past the ends", () => {
+  assert.equal(columnAt(0, 300, 6), 0);
+  assert.equal(columnAt(49.9, 300, 6), 0);
+  assert.equal(columnAt(50, 300, 6), 1);
+  assert.equal(columnAt(299, 300, 6), 5);
+  assert.equal(columnAt(-20, 300, 6), 0);
+  assert.equal(columnAt(340, 300, 6), 5);
+  assert.equal(columnAt(10, 0, 6), 5);
 });
 
 test("counts in minor units, eases toward the target and stops exactly there", () => {

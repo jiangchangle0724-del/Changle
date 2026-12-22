@@ -22,7 +22,7 @@ import { amountText, kindText, moneyText, Note, Shell, SyncLine, todayHere, useL
 import { Glyph, Sign, SIGN, Swatch } from "./glyphs";
 import { categoryClass } from "./category";
 import { dayText } from "./meters";
-import { CardHead, type Lifted } from "./Wallet";
+import { CardHead, type Lifted } from "./Accounts";
 import { attachSheet } from "./sheet";
 import { Info } from "./Info";
 import { monthText } from "./charts";

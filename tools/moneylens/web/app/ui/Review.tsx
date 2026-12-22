@@ -11,7 +11,8 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { Spend, monthName, monthText } from "./charts";
-import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { PeriodPick } from "./pickers";
 import { Pair } from "./Insights";
 import { Figure } from "./figure";
 import { Swatch } from "./glyphs";
@@ -20,7 +21,7 @@ import { BudgetMeter } from "./meters";
 import { Rhythm } from "./pace";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
-import { Light } from "./Wallet";
+import { Light, Story } from "./MonthCard";
 import { Info } from "./Info";
 
 /** The most categories named where the money went; the rest are said together. */
@@ -82,7 +83,7 @@ export function Review({ vault, month, picked, spent, back, locked, gone, signed
   const today = todayHere();
   const months = useMemo(() => (room && typeof room === "object" ? reviewable(room.store, today) : []), [room, version, today]);
   const shown = chosen && months.includes(chosen) ? chosen : months[0];
-  const reviews = useMemo(() => (room && typeof room === "object" && shown ? reviewOf(room.store, shown) : []), [room, version, shown]);
+  const reviews = useMemo(() => (room && typeof room === "object" && shown ? reviewOf(room.store, shown, todayHere()) : []), [room, version, shown]);
 
   if (room === "taken" || room === "broken")
     return (
@@ -128,7 +129,6 @@ export function Review({ vault, month, picked, spent, back, locked, gone, signed
 /** One currency's month, told: the cover, then each of its parts that has something to say. */
 function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; month: string; many: boolean; categoryText: (id: string | null) => string; spent?: (share: SharePick) => void }) {
   const amount = (n: number): string => amountText(n, r.currency);
-  const before = monthName(monthOf(addMonths(`${month}-01`, -1)));
   const named = r.shares.slice(0, NAMED);
   const top = r.shares.slice(0, 3);
   const id = (part: string): string => `review-${part}-${r.currency}`;
@@ -145,9 +145,7 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
         <p class="wallet-amount">
           <Figure text={amount(r.spending)} value={r.spending} minor />
         </p>
-        {r.before !== null && r.before !== r.spending && (
-          <p class={`wallet-ahead ${r.spending > r.before ? "is-up" : "is-down"}`}>{t(r.spending > r.before ? "reviewMore" : "reviewLess", { month: before, amount: amount(Math.abs(r.spending - r.before)) })}</p>
-        )}
+        {r.standing && <Story standing={r.standing} month={month} currency={r.currency} categoryText={categoryText} />}
         <dl class="review-flow">
           <div>
             <dt>{t("overviewIn")}</dt>

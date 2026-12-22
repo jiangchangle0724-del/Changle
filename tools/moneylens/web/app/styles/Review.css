@@ -33,9 +33,6 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
-.review-cover .wallet-ahead {
-  justify-self: start;
-}
 .review-flow {
   display: flex;
   flex-wrap: wrap;
