@@ -47,6 +47,7 @@
   gap: var(--space-2);
 }
 .tip-steps i {
+  position: relative;
   display: grid;
   place-items: center;
   width: 54px;
@@ -119,6 +120,16 @@
   bottom: 46px;
   left: 50%;
 }
+.tip-by-hand {
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border: 2px solid var(--gel);
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
 .tip-next {
   min-height: 1.5em;
   margin-top: calc(-1 * var(--space-1));
@@ -150,16 +161,24 @@
   .tip-steps i {
     transition: background-color var(--dur-emphasis) var(--ease-out);
   }
-  .tip-steps [data-now] i {
+  /* a ring goes out from the step to do now */
+  .tip-steps [data-now] i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--gel);
+    border-radius: inherit;
     animation: tip-now calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
   }
 }
 @keyframes tip-now {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--gel) 60%, transparent);
+    opacity: 0.7;
+    transform: none;
   }
   60%,
   100% {
-    box-shadow: 0 0 0 14px color-mix(in srgb, var(--gel) 0%, transparent);
+    opacity: 0;
+    transform: scale(1.5);
   }
 }

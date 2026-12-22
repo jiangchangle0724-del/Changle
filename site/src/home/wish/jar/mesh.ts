@@ -36,23 +36,29 @@ export function paperStar(TURNS: number, RINGS: number): { corners: Float32Array
   const rim = Array.from(edge, (r, i) => [r * Math.cos((2 * Math.PI * i) / n), r * Math.sin((2 * Math.PI * i) / n)]);
   const far = (x: number, y: number) => {
     let best = 9;
-    for (let i = 0; i < n; i++) {
-      const [ax, ay] = rim[i];
-      const [bx, by] = rim[(i + 1) % n];
-      const dx = bx - ax;
-      const dy = by - ay;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-      best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+    let a = rim[n - 1];
+    for (const b of rim) {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const px = x - a[0];
+      const py = y - a[1];
+      const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy)));
+      const qx = px - t * dx;
+      const qy = py - t * dy;
+      best = Math.min(best, qx * qx + qy * qy);
+      a = b;
     }
-    return best;
+    return Math.sqrt(best);
   };
   const top = far(0, 0);
   const at: number[][] = [[0, 0, THICK]];
   for (let j = 1; j < RINGS; j++) {
     const t = Math.sin(((j / (RINGS - 1)) * Math.PI) / 2);
+    // (five times the same round: one tip is worked out, the others are it)
+    const tip: number[] = [];
     for (let i = 0; i < TURNS; i++) {
       const [rx, ry] = rim[(i * n) / TURNS];
-      const s = j < RINGS - 1 ? Math.min(1, far(t * rx, t * ry) / top) : 0;
+      const s = i < TURNS / 5 ? (tip[i] = j < RINGS - 1 ? Math.min(1, far(t * rx, t * ry) / top) : 0) : tip[i % (TURNS / 5)];
       at.push([t * rx, t * ry, THICK * Math.sqrt(Math.max(0, 1 - (1 - s) ** 2))]);
     }
   }

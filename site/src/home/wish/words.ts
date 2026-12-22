@@ -76,7 +76,7 @@ export const W = {
   trueBody: t("做好了，谢谢你的点子。", "It's live. Thank you for the idea."),
   trueGift: t("登录领金色头像框和三套限量服饰", "Sign in for your gold frame and the limited outfits"),
   // the tip
-  tip: t("请站长喝一杯", "Buy us a drink"),
+  tip: t("请 Steve 喝一杯", "Buy Steve a drink"),
   tipLine: t("网站免费，没有广告，靠大家打赏", "Free, no ads. Tips keep it going"),
 } satisfies Record<string, T>;
 

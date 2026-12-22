@@ -19,10 +19,12 @@ export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void
   const zh = lang === "zh";
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(false);
+  /** the phone wouldn't copy it: a box to copy it from by hand */
+  const [stuck, setStuck] = useState(false);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = async () => {
-    if (!(await copyText(TIP_EMAIL))) return;
+    if (!(await copyText(TIP_EMAIL))) return setStuck(true);
     setCopied(true);
     sfx.clink();
     haptic([8, 50, 14]);
@@ -52,7 +54,7 @@ export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void
   return (
     <Sheet open={open} onClose={onClose} title={ui("tipTitle")} gel="#ffb82e" art={<div className="tip-art" aria-hidden="true"><Art name="tip" set="hero" eager /></div>}>
       <div className="tip">
-        <p className="tip-body">{zh ? "网站免费，没有广告。玩得开心的话，请我们喝一杯，多少都行。" : "No ads, no fees. If tonight was fun, buy us a drink. Any amount is lovely."}</p>
+        <p className="tip-body">{zh ? "网站免费，没有广告。玩得开心的话，请我喝一杯，多少都行。" : "No ads, no fees. If tonight was fun, buy me a drink. Any amount is lovely."}</p>
         {TIP_EMAIL ? (
           <>
             <ol className="tip-steps">
@@ -79,8 +81,9 @@ export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void
               </b>
               {copied && <Confetti className="tip-confetti" n={18} />}
             </button>
+            {stuck && <input className="tip-by-hand" readOnly value={TIP_EMAIL} aria-label={ui("tipTo")} onFocus={(e) => e.target.select()} />}
             <p className="tip-next" role="status">
-              {copied ? (zh ? "现在打开银行 App，粘贴就行。谢谢你！" : "Now open your bank app and paste. Thank you!") : ""}
+              {copied ? (zh ? "现在打开银行 App，粘贴就行。谢谢你！" : "Now open your bank app and paste. Thank you!") : stuck ? (zh ? "没复制成，从这里长按复制。" : "That didn't copy. Hold the address above to copy it.") : ""}
             </p>
           </>
         ) : (

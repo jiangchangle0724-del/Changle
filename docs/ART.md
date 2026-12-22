@@ -36,6 +36,13 @@
 
 环境：Python 3.11，`pip install -r requirements.txt`（bpy 就是 Blender 本体），加系统里的 Noto 中文字体。没有显卡也能跑，一张大约一分钟。
 
+## 许愿罐
+
+`site/scripts/art/wishjar.py` 画许愿罐（/wish）的静的部分，星星是网页现场画的（`src/home/wish/jar/`），夹在两张图中间。图在 `public/art/v1/jar/`：
+`scene`（转桌、罐子的背面、盖子）、`front`（罐子的正面，盖在星星上面）、`pile`（没有 WebGL 的手机看的一罐星星，摆法由 `wishpile.ts` 用同一套物理算好）、
+`stars`（七种颜色的折纸星，列表和按钮上用）。罐子的尺寸、镜头跟 `src/home/wish/jar/shape.ts` 是同一套数，七种纸的颜色跟 `papers.ts` 是同一套，改一边要改另一边，不然星星会从玻璃里掉出去。
+画：`python draw.py jar`。
+
 ## 谁是卧底的舞台
 
 `site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、15 种颜色的团子、手、帽子、笼子、词卡），图在

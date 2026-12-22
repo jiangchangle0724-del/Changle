@@ -113,12 +113,9 @@ export const UI = {
   /* ---------- tip ---------- */
   tip: { zh: "打赏", en: "Tip" },
   tipTitle: { zh: "请 Steve 喝一杯", en: "Buy Steve a drink" },
-  tipBody: { zh: "网站免费，没有广告。玩得开心的话，可以用 Interac e-Transfer 打赏，多少都行。", en: "No ads, no fees. If tonight was fun, an Interac e-Transfer of any amount keeps it going." },
   tipTo: { zh: "转到这个邮箱", en: "Send to" },
   tipCopy: { zh: "复制邮箱", en: "Copy email" },
   tipCopied: { zh: "复制好了", en: "Copied" },
-  tipSteps: { zh: "打开你的银行 App，选 Interac e-Transfer，粘贴上面的邮箱，金额随意。", en: "Open your banking app, choose Interac e-Transfer, paste the email above, any amount." },
-  tipThanks: { zh: "谢谢你。", en: "Thank you." },
   tipPending: { zh: "收款邮箱还在设置，过几天再来。", en: "The e-Transfer address is being set up. Check back soon." },
 
   /* ---------- online tables ---------- */
