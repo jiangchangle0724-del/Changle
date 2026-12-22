@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import { t, type Key } from "../i18n";
-import { Head, Note, dateText, sentences, useLang } from "./common";
+import { Head, Note, dateText, useLang } from "./common";
 import { MARK, Sign } from "./glyphs";
 
 /** Translate recognized device labels and display any other label as received. */

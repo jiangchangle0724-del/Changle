@@ -11,7 +11,7 @@ import { COORDS } from "../art/geo";
 import { GROUP_DOT, type Flight } from "../art/RouteMap";
 import { MAP_FILES, lightDevice, loadPicture, mapUrl } from "../art/satellite";
 import { CITIES } from "../../engine";
-import { BASE } from "../base";
+import { file } from "../base";
 import { reducedMotion } from "../motion";
 
 type GlobeModule = { mountGlobe: typeof mountGlobe };
@@ -20,7 +20,7 @@ let loading: Promise<GlobeModule> | null = null;
 function loadGlobe(): Promise<GlobeModule> {
   loading ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `${BASE}/globe.js`;
+    s.src = file("globe.js");
     s.async = true;
     // A failed load is forgotten, so the next game tries again (a network hiccup isn't for good).
     const fail = (why: string) => {
