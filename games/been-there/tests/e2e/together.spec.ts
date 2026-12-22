@@ -174,10 +174,12 @@ test("同一掷，三块屏一起走：大屏推近跟走、出发牌翻城市�
  */
 async function watchDance(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { dance: string[] };
+    const w = window as unknown as { dance: string[]; least: number };
     w.dance = [];
+    w.least = 1;
     const look = () => {
       const el = document.querySelector<HTMLElement>(".samba");
+      if (el) w.least = Math.min(w.least, el.getBoundingClientRect().height / innerHeight);
       const now = el ? `${el.dataset.phase}|${el.querySelector(".samba-count")?.textContent ?? ""}|${el.querySelector(".samba-cue")?.textContent ?? ""}` : "gone";
       if (w.dance[w.dance.length - 1] !== now) w.dance.push(now);
     };
@@ -222,15 +224,15 @@ test("里约桑巴：按了开始才倒数，五秒后老师才教；跳舞的�
   const scores = other.page.locator('.decide[data-kind="scores"] .choices .btn');
   await expect(scores).toHaveCount(10);
   await expect(scores.first(), "the judges wait for the dance").toBeDisabled();
-  // The card fits the phone, under the top bar (the menu stays in reach), and Start is a big target.
+  // The card is the whole phone, and Start is a big target.
   const go = card.locator(".haptic-btn");
   await expect(go).toHaveText("开始");
-  const [cardBox, goBox, topBox] = [await card.boundingBox(), await go.boundingBox(), await thrower.page.locator(".game > .top").boundingBox()];
-  const wide = thrower.page.viewportSize()!.width;
+  const [cardBox, goBox] = [await card.boundingBox(), await go.boundingBox()];
+  const { width: wide, height: tall } = thrower.page.viewportSize()!;
   expect(goBox!.height, "Start is a big target").toBeGreaterThanOrEqual(50);
   expect(goBox!.x).toBeGreaterThanOrEqual(0);
   expect(goBox!.x + goBox!.width).toBeLessThanOrEqual(wide);
-  expect(cardBox!.y, "the card starts under the top bar").toBeGreaterThanOrEqual(topBox!.y + topBox!.height - 1);
+  expect([cardBox!.x, cardBox!.y, cardBox!.width, cardBox!.height].map(Math.round), "the whole phone").toEqual([0, 0, wide, tall]);
   expect(await thrower.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "nothing wider than the phone").toBeLessThanOrEqual(0);
 
   // Nothing starts until Start is pressed: two seconds on, every screen still waits.
@@ -262,8 +264,10 @@ test("里约桑巴：按了开始才倒数，五秒后老师才教；跳舞的�
     expect(first).toBeGreaterThan(shown.findIndex(([phase]) => phase === "count"));
     expect(inOrder(shown.map(([, , cue]) => cue), ["准备好", "慢慢来：右、左、右"]), `${p.name}: ${shown.map((s) => s[2]).join(" > ")}`).toBe(true);
   }
-  // The dancing team's phone shows it full screen, over everything.
+  // The dancing team's phone shows it full screen, over everything, the countdown too (a rule for
+  // another thing called `count` once made that a strip along the top).
   await expect(thrower.page.locator(".samba.samba-full.dance")).toBeVisible();
+  expect(await thrower.page.evaluate(() => (window as unknown as { least: number }).least), "the whole phone all along").toBeCloseTo(1, 2);
 
   // The eight figures in time, the pose, and only then the judges' buttons.
   await expect(scores.first()).toBeEnabled({ timeout: 30_000 });

@@ -57,9 +57,6 @@ export function sceneOf(rule: Pick<Rule, "id">, small = false): Scene {
 export type Mood = "idle" | "blink" | "wow" | "cheer" | "tipsy" | "drunk" | "drink" | "nose";
 export const seatArt = (color: number, mood: Mood) => `${ROGUE_ART}/seat/${color}-${mood}.webp`;
 
-/** One phone: tonight's people in the home page's colours, in the order they sit (places in AV_COLORS). */
-export const SOLO_COLORS = [4, 2, 1, 3, 0, 12, 6, 8, 10, 9, 5, 7, 13, 14, 11];
-
 /** Pictures already asked for, held so the browser keeps them at hand. */
 const held = new Map<string, HTMLImageElement>();
 /** Fetch a picture before it is needed, so a card never turns up blank. */

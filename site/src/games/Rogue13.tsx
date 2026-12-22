@@ -8,7 +8,7 @@ import { fullDeck, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIAN
 import { AV_COLORS } from "../account/Avatar";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
-import { seatArt, SOLO_COLORS, warm, type Mood } from "./rogueArt";
+import { seatArt, warm, type Mood } from "./rogueArt";
 import { BigCard, LANDED_MS, TURN_MS } from "./rogueBig";
 import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "./rogueDeck";
@@ -108,7 +108,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [tally, setTally] = useState<Record<string, number>>(saved?.tally ?? {});
   const [decks, setDecks] = useState(saved?.decks ?? 1);
   const [kings, setKings] = useState<string[]>(saved?.kings ?? []);
-  const [colors] = useState<Record<string, number>>(() => saved?.colors ?? Object.fromEntries(players.map((p, i) => [p.id, SOLO_COLORS[i % 15]])));
+  const [colors] = useState<Record<string, number>>(() => saved?.colors ?? Object.fromEntries(players.map((p, i) => [p.id, i % AV_COLORS.length])));
   const [logOpen, setLogOpen] = useState(false);
   // (the kept places change exactly when the count does)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -246,7 +246,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   const byId = (id: string) => players.find((p) => p.id === id);
-  const colorOf = (id: string) => colors[id] ?? SOLO_COLORS[Math.max(0, players.findIndex((p) => p.id === id)) % 15];
+  const colorOf = (id: string) => colors[id] ?? Math.max(0, players.findIndex((p) => p.id === id)) % AV_COLORS.length;
   /** Someone's name in their 团子's colour. */
   const name = (p?: Player | null) => (p ? <b style={{ color: AV_COLORS[colorOf(p.id)] }}>{p.name}</b> : null);
 
@@ -475,7 +475,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       players.map((p, i) => ({
         id: p.id,
         name: p.name,
-        color: colors[p.id] ?? SOLO_COLORS[i % 15],
+        color: colors[p.id] ?? i % AV_COLORS.length,
         crown: kings.includes(p.name),
         drinks: tally[p.name] ?? 0,
         powers: held.filter(([, h]) => h.id === p.id).map(([rank, , power]) => ({ rank, power, used: power === "wc" ? wcUsed : power === "camera" || power === "nose" ? !!used[power] : false })),

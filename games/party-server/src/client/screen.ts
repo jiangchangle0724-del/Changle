@@ -13,7 +13,7 @@
 // an iPhone or in Safari one more on the video, the first time (YouTube's player wants its own).
 import qrcode from "qrcode-generator";
 import { calibrateFromTaps, type CalibrationResult, type RoomState } from "../../../party-base/src/index";
-import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
+import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
 import { starsOf } from "../shared/stars";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
 import { goldOk } from "../shared/taps";
@@ -49,6 +49,10 @@ let state: RoomState | null = null;
 let routine: RoutineInfo | null = null;
 let results: Results | null = null;
 let floor: Floor | null = null;
+/** Each player's 团子 and how their phone follows them (none: they haven't let it yet). */
+let people: Record<string, Person> = {};
+/** A phone in the room that isn't following its player: nothing it could say about their dancing. */
+const adrift = (id: string) => people[id]?.how === "none";
 /** 分两队比赛, when the host has it on: who is on which team, and the dances each has won. */
 let teams: Record<string, Team> | null = null;
 let teamWins: [number, number] = [0, 0];
@@ -392,6 +396,7 @@ function onMsg(m: ServerMsg) {
       state = m.state;
       routine = m.routine;
       results = m.results;
+      people = m.people ?? {};
       teams = m.teams ?? null;
       teamWins = m.teamWins ?? [0, 0];
       calibrated = m.calibrated === true;
@@ -996,7 +1001,7 @@ function renderStatus() {
     if (state?.phase === "calibrating" && cal) bits.push(tr(`收到 ${cal.taps.length} / ${CAL_CLICKS} 下`, `${cal.taps.length} / ${CAL_CLICKS} taps`));
     // (in the lobby the setup card asks for it)
     if (!synth.running && state?.phase !== "lobby" && state?.phase !== "results") bits.push(tr("声音没开：点一下页面", "Sound is off: tap the page"));
-    if (!awake.held) bits.push(tr("屏幕可能会自己熄灭", "The screen may turn itself off"));
+    if (!awake.held && state?.phase === "lobby") bits.push(tr("这台设备可能会自己黑屏：在它的设置里把自动锁屏关掉", "This device may turn its screen off: switch off auto-lock in its settings"));
     if (sock && !sock.isOpen) bits.push(tr("连接断了，正在重连", "Connection lost, reconnecting"));
     parts.status.textContent = bits.join(" · ");
   }
@@ -1010,6 +1015,7 @@ function renderStatus() {
       ...lineUp().flatMap(({ p, team }) => {
         const li = el("li", `${(heres.get(p.id) ?? 0) > now ? "player here" : "player"}${team !== undefined ? ` t${team}` : ""}`, p.name);
         if (p.isHost) li.append(el("span", "host", tr("主人", "host")));
+        if (adrift(p.id)) li.append(el("span", "adrift", tr("点一下手机", "tap your phone")));
         const lv = levels[p.id];
         if (lv !== undefined) {
           const meter = el("span", lv >= 0.75 ? "meter is-hot" : "meter");
@@ -1211,6 +1217,7 @@ function frameCrowd(now: number) {
       rated: pu?.rated,
       wrong: pu?.wrong,
       streak: pu?.streak ?? 0,
+      ...(adrift(pl.id) ? { note: tr("点一下手机", "tap your phone") } : {}),
     };
   });
   crowd.words = ratingWords();

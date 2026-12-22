@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRoom, useRoomEvent } from "../../online/RoomContext";
 import type { DjView } from "../../shared/protocol";
 import { CHEERS } from "./deck/words";
+import { Toy } from "./toys";
 
 /** a cheer's flight up the screen, and the most in the air at once */
 const FLY_MS = 2600;
@@ -65,7 +66,7 @@ export function SingLayer({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (
           </span>
           {n > 0 && (
             <span key={n} className="dj-sing-n">
-              {CHEERS[0].face} {n}
+              <Toy name="clap" /> {n}
             </span>
           )}
         </div>
@@ -74,7 +75,7 @@ export function SingLayer({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (
         <div className="dj-cheers" aria-hidden="true">
           {bits.map((b) => (
             <span key={b.id} className="dj-cheer" style={{ right: `${b.x}%`, fontSize: `${b.size}px`, ["--drift" as string]: `${b.drift}px`, ["--turn" as string]: `${b.turn}deg` }}>
-              {CHEERS[b.k].face}
+              <Toy name={CHEERS[b.k]} />
             </span>
           ))}
         </div>
@@ -83,7 +84,7 @@ export function SingLayer({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (
         <div className="dj-sung" role="status" style={{ ["--done-ms" as string]: `${done.left}ms` }}>
           <span className="dj-sung-card">
             <span className="dj-sung-mic" aria-hidden="true">
-              🎤
+              <Toy name="mic" />
             </span>
             <span className="dj-sung-who">{zh ? `${nameOf(done.by)} 唱完了！` : `${nameOf(done.by)} just sang!`}</span>
             <span className="dj-sung-n">{done.n > 0 ? (zh ? `全场 ${done.n} 次喝彩` : `${done.n} cheers from the room`) : zh ? `掌声送给 ${nameOf(done.by)}！` : `A round of applause for ${nameOf(done.by)}!`}</span>

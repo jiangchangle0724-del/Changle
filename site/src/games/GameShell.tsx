@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { T } from "../i18n";
@@ -6,6 +7,7 @@ import { LangTab } from "../components/TopBar";
 import { Sheet } from "../components/Sheet";
 import { PenaltyStamp, type PenaltyCall } from "../components/PenaltyStamp";
 import { gameFrom, useBackCloses, useBackGuard } from "../router";
+import { personColor } from "../lib/people";
 import { track } from "../lib/track";
 import { GameHeader } from "../ui/GameHeader";
 import { RosterChip } from "../ui/RosterChip";
@@ -40,28 +42,7 @@ export function usePenalty() {
 /** How many dots a penalty puts by each name it lands on (two sips count twice; safe is none). */
 const DOTS: Record<PenaltyCall["kind"], number> = { sip: 1, two: 2, full: 1, everyone: 1, safe: 0 };
 
-/**
- * Every game on one phone sits in this (UI plan A5): the 56px top bar (back, the game's name in both
- * languages, the round or the seconds left, sound, rules), optionally tonight's people under it with
- * the turn and the penalties so far, the game itself, and optionally its one or two buttons kept at
- * the bottom by the thumb. Penalties land with the stamp; the rules sheet switches language mid-game.
- * Once the game is under way, ‹ and the phone's back open the tally first (GameTally): keep playing,
- * start over, or another game.
- */
-export function GameShell({
-  title,
-  rules,
-  onBack,
-  children,
-  penalty,
-  onPenaltyDone,
-  right,
-  status,
-  roster,
-  actions,
-  recap,
-  figure,
-}: {
+export type GameShellProps = {
   title: T;
   rules: ReactNode;
   onBack: () => void;
@@ -76,13 +57,50 @@ export function GameShell({
   roster?: { turn?: string; out?: string[]; /** the game shows tonight's people itself (流氓十三张's table): no row of names */ hidden?: boolean };
   /** the screen's one or two buttons, at the bottom by the thumb; the main one goes last (on the right) */
   actions?: ReactNode;
+  /** what can be chosen now: said in a few words above the buttons (淘汰赛 · 随机换歌), changed in a sheet */
+  setup?: { says: (string | false | undefined)[]; children: ReactNode };
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
   recap?: ReactNode;
+  /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
+  bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
-}) {
+};
+
+/**
+ * Every game on one phone sits in this (UI plan A5): the 56px top bar (back, the game's name in both
+ * languages, the round or the seconds left, sound, rules), optionally tonight's people under it with
+ * the turn and the penalties so far, the game itself in the middle of what's left, and optionally its
+ * one or two buttons kept at the bottom by the thumb. What can be chosen before it starts is one line
+ * above them (`setup`): everything has a good default, so the first thing a table does is play. Penalties land with the stamp; the rules sheet switches language mid-game.
+ * Once the game is under way, ‹ and the phone's back open the tally first (GameTally): keep playing,
+ * start over, or another game.
+ */
+export function GameShell({
+  title,
+  rules,
+  onBack,
+  children,
+  penalty,
+  onPenaltyDone,
+  right,
+  status,
+  roster,
+  actions,
+  setup,
+  recap,
+  bleed,
+  figure,
+}: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  // the game went on (or the choices went away) with the sheet still up: it goes too
+  const canSet = !!setup;
+  useEffect(() => {
+    if (!canSet) setSetupOpen(false);
+  }, [canSet]);
+  const zh = lang === "zh";
   const run = useGameRun();
   // a game that keeps its progress (Resume.tsx): the penalty count goes with it, and comes back with it
   const keeping = useKeeping();
@@ -144,7 +162,7 @@ export function GameShell({
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className={`screen game-screen${actions ? " has-actions" : ""}`}>
+    <div className={`screen game-screen${actions ? " has-actions" : ""}${bleed ? " is-bleed" : ""}`}>
       <GameHeader
         title={title}
         lang={lang}
@@ -157,12 +175,12 @@ export function GameShell({
       />
       {roster && !roster.hidden && players.length > 0 && (
         // a row that scrolls sideways can be reached from the keyboard too (arrow keys scroll it)
-        <div className="game-roster" role="list" aria-label={ui("players")} ref={rosterRow} tabIndex={0}>
-          {players.map((p) => {
+        <div className={`game-roster${players.length > 6 ? " is-many" : ""}`} role="list" aria-label={ui("players")} ref={rosterRow} tabIndex={0}>
+          {players.map((p, i) => {
             const state = roster.out?.includes(p.id) ? "out" : roster.turn === p.id ? "turn" : "idle";
             return (
               <div role="listitem" key={p.id} data-turn={state === "turn" || undefined}>
-                <RosterChip name={p.name} lang={lang} size="sm" state={state} drinks={dots[p.name] ?? 0} />
+                <RosterChip name={p.name} lang={lang} size="seat" color={personColor(i)} state={state} drinks={dots[p.name] ?? 0} />
               </div>
             );
           })}
@@ -170,7 +188,26 @@ export function GameShell({
       )}
       <SoundNudge lang={lang} />
       <div className="game-body">{children}</div>
-      {actions && <div className="game-actions">{actions}</div>}
+      {(setup || actions) && (
+        <div className="game-foot">
+          {setup && (
+            <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetupOpen(true)}>
+              <SlidersHorizontal aria-hidden="true" />
+              <span className="game-setup-says">{setup.says.filter(Boolean).join(" · ")}</span>
+              <span className="game-setup-change">{zh ? "换" : "Change"}</span>
+            </button>
+          )}
+          {actions && <div className="game-actions">{actions}</div>}
+        </div>
+      )}
+      <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={run?.gel}>
+        <div className="game-setup-body">{setup?.children}</div>
+        <div className="game-setup-done">
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSetupOpen(false)}>
+            {zh ? "好了" : "Done"}
+          </button>
+        </div>
+      </Sheet>
       <Sheet open={rulesOpen} onClose={() => setRulesOpen(false)} title={ui("rules")}>
         {/* a mixed table switches language here, mid-game, without losing the game */}
         <div className="settings-row">

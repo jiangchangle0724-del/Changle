@@ -14,7 +14,7 @@ import { usePenaltyText, useStore } from "../../store";
 import { flavorOf, mindReader } from "./flavor";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { posterOf } from "./poster";
-import { AV_COLORS, colorFor } from "../../account/Avatar";
+import { AV_COLORS, seatColor } from "../../account/Avatar";
 import { PosterSheet } from "./PosterSheet";
 import { AwardCard, AwardReveal, Ceremony, PackChips } from "./parts";
 import { useSeatMemory } from "./seats";
@@ -389,11 +389,8 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
               onClose={() => setPoster(false)}
               poster={() => {
                 const ids = [...players.map((s) => s.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))];
-                // (the faces' colors, as the seats wear them: an account's own, or the one its seat was dealt)
-                const colorOf = (id: string) => {
-                  const s = seat(id);
-                  return AV_COLORS[(s?.uid && s.ac !== undefined ? s.ac : colorFor(id)) % AV_COLORS.length];
-                };
+                // (the faces' colors, as the seats wear them)
+                const colorOf = (id: string) => AV_COLORS[seatColor(seat(id) ?? { id })];
                 return posterOf({ lang: zh ? "zh" : "en", people: ids.map((id) => ({ id, name: name(id), color: colorOf(id) })), awards: v.awards, hits: v.hits, round: v.round });
               }}
             />

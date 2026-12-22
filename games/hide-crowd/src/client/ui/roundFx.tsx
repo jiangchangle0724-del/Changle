@@ -9,32 +9,53 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, runCall, type ArenaId, type TagCall } from "../../engine";
 import type { AvatarView, AwardView, EventView, GameView, RoomView } from "../../room/protocol";
 import { other, t, type Key } from "../i18n";
-import { BASE } from "../base";
+import { callQueue } from "../callQueue";
+import type { DangoMood } from "../dango";
+import { freshEvents } from "../fresh";
 import { buzz, installAudioUnlock, loadVoices, say, setMusicMood, sfx, startMusic, stopMusic, type MusicMood } from "../sound";
+import { Icon, type IconName } from "./chrome";
+import { Dango, seatStyle } from "./Dango";
+import { QUESTS } from "./quest";
+import { CLOSE_AFTER_MS } from "./useLanded";
 
 /** the round's last this many seconds, the music is tense */
 const TENSE_S = 30;
-import { Icon, type IconName } from "./chrome";
-import { callQueue } from "../callQueue";
-import { freshEvents } from "../fresh";
-import { QUESTS } from "./quest";
 
-export function useRoundSounds(game: GameView, seconds: number, options: { screen: boolean; music: boolean; final?: boolean }) {
+export function useRoundSounds(game: GameView, seconds: number, options: { screen: boolean; music: boolean; final?: boolean; won?: boolean }) {
   const { screen, music } = options;
   // the whistle and the place's loop, while the round is on
   useEffect(() => {
     installAudioUnlock();
     if (game.phase !== "playing") return;
-    sfx.whistle();
     if (music) startMusic(game.arena);
     return () => stopMusic();
   }, [game.phase, game.arena, music]);
+  const started = game.phase === "playing" && game.readyMs <= 0;
+  useEffect(() => {
+    if (started) sfx.whistle();
+  }, [started]);
 
   // the loop follows the round: tense for its last half minute, a heartbeat in overtime, bigger in a final
   const mood: MusicMood = game.overtime ? "overtime" : game.phase === "playing" && seconds > 0 && seconds <= TENSE_S ? "tense" : "calm";
   useEffect(() => {
     if (music && game.phase === "playing") setMusicMood(mood, !!options.final);
   }, [mood, music, game.phase, !!options.final]);
+
+  // someone won: as the crowd rounds on them (party.ts) it cheers, and the screen with the music plays
+  // the ring a dance tune; not for whoever opens the page on results already up
+  const played = useRef(false);
+  if (game.phase === "playing") played.current = true;
+  const won = game.phase === "over" && !!options.won;
+  useEffect(() => {
+    if (!won || !played.current) return;
+    const cheer = window.setTimeout(() => sfx.cheer(screen ? 1 : 0.55), CLOSE_AFTER_MS - 250);
+    const tune = music ? window.setTimeout(() => startMusic(game.arena, true), CLOSE_AFTER_MS + 500) : 0;
+    return () => {
+      window.clearTimeout(cheer);
+      window.clearTimeout(tune);
+      stopMusic();
+    };
+  }, [won, music, screen]);
 
   // the round's last half minute: a chime as the crowd starts to leave
   useEffect(() => {
@@ -173,6 +194,8 @@ const MOMENT: Record<NonNullable<GameView["moment"]>["kind"], { text: Key; icon:
   fireworks: { text: "momentFireworks", icon: "firework" }
 };
 
+export const MOMENT_ICON = Object.fromEntries(Object.entries(MOMENT).map(([kind, { icon }]) => [kind, icon])) as Record<keyof typeof MOMENT, IconName>;
+
 /** How long the "the crowd is leaving" pill shows. */
 const THINNING_SHOWN_MS = 5_000;
 
@@ -180,7 +203,7 @@ const THINNING_SHOWN_MS = 5_000;
  * The round's last half minute has started, the crowd is leaving (engine THIN_MS): said for a few
  * seconds, as soon as no moment's banner is up (a ferry's horn can sound just then, and goes first).
  */
-function useThinningNews(game: GameView): boolean {
+export function useThinningNews(game: GameView): boolean {
   const since = useRef<number | null>(null);
   const ready = game.phase === "playing" && game.thinning && !game.moment;
   if (!game.thinning) since.current = null;
@@ -189,7 +212,7 @@ function useThinningNews(game: GameView): boolean {
   return ready && since.current !== null && Date.now() - since.current < THINNING_SHOWN_MS;
 }
 
-/** The whole crowd stops, or starts to leave: say why, while it lasts (or `idle` when there's nothing to say). */
+/** On the big screen: the whole crowd stops, or starts to leave: say why, while it lasts (a phone has its short order: Order.tsx). */
 export function MomentBanner(props: { game: GameView; tv?: boolean; idle?: ComponentChildren }) {
   const moment = props.game.moment;
   const thinning = useThinningNews(props.game);
@@ -287,6 +310,9 @@ const CALLS_WAITING = 3;
 export interface Callout {
   call: CallName;
   who?: string;
+  /** their colours, with the names */
+  whoSeat?: number;
+  whomSeat?: number;
   /** a tag's own call: whom they got ("谁杀了谁"; a shutdown says whose run in its line below) */
   whom?: string;
   you: boolean;
@@ -324,14 +350,14 @@ export function useCallout(events: readonly EventView[], hears: { screen: boolea
     if (!item) return setShown(null);
     setShown(item.callout);
     // (and if the sound was only unlocked since the round began, or a line didn't come, it loads now)
-    loadVoices(BASE);
+    loadVoices();
     const ears = hearing.current;
     if (ears.screen || item.mine || ears.screens === 0) {
       if (!say(item.callout.call)) sfx.callout(TIER[item.callout.call]);
     }
     if (item.callout.you && item.callout.call !== "shutdown") buzz([20, 40, 20, 40, 70]);
   }, CALL_MS, CALLS_WAITING));
-  useEffect(() => { loadVoices(BASE); }, []);
+  useEffect(() => { loadVoices(); }, []);
   // Allow the last live call during landing, then yield to replay or results.
   useEffect(() => () => queue.reset(), [round, session, finished]);
   useEffect(() => {
@@ -343,11 +369,11 @@ export function useCallout(events: readonly EventView[], hears: { screen: boolea
       const mine = event.byYou || event.onYou;
       if (event.ended) {
         waiting.push({
-          callout: { call: "shutdown", who: event.who, you: event.byYou, id: event.id * 2, sub: t("callShutdownOf", { name: event.whom ?? "?", run: runName(event.ended) }) },
+          callout: { call: "shutdown", who: event.who, whoSeat: event.whoSeat, whomSeat: event.whomSeat, you: event.byYou, onYou: event.onYou, id: event.id * 2, sub: t("callShutdownOf", { name: event.whom ?? "?", run: runName(event.ended) }) },
           mine
         });
       }
-      waiting.push({ callout: { call: event.call, who: event.who, whom: event.whom, you: event.byYou, onYou: event.onYou, id: event.id * 2 + 1 }, mine });
+      waiting.push({ callout: { call: event.call, who: event.who, whom: event.whom, whoSeat: event.whoSeat, whomSeat: event.whomSeat, you: event.byYou, onYou: event.onYou, id: event.id * 2 + 1 }, mine });
     }
     if (waiting.length) queue.add(waiting);
   }, [last, finished]);
@@ -359,7 +385,7 @@ export function useFinalCall(view: RoomView, screen: boolean): void {
   const final = !!view.knockout?.final && view.game?.phase === "playing" && (screen || !!view.game.me);
   useEffect(() => {
     if (!final) return;
-    loadVoices(BASE);
+    loadVoices();
     say("final");
   }, [final ? view.round : 0]);
 }
@@ -398,8 +424,8 @@ export function LotCall(props: { view: RoomView }) {
  * A trickster (捣蛋鬼) drew a punch: on the big screen (and a phone with no big screen in the room),
  * 被骗了！ in the middle for a moment, with the trickster's name (never who threw it).
  */
-export function useFooledCall(round: number, events: EventView[], options: { screen: boolean; screens: number }): { id: number; who: string } | null {
-  const [shown, setShown] = useState<{ id: number; who: string } | null>(null);
+export function useFooledCall(round: number, events: EventView[], options: { screen: boolean; screens: number }): { id: number; who: string; seat?: number } | null {
+  const [shown, setShown] = useState<{ id: number; who: string; seat?: number } | null>(null);
   const seen = useRef(events.length ? events[events.length - 1].id : 0);
   const latest = events.length ? events[events.length - 1].id : 0;
   useEffect(() => setShown(null), [round]);
@@ -409,7 +435,7 @@ export function useFooledCall(round: number, events: EventView[], options: { scr
     if (!options.screen && options.screens > 0) return;
     const event = [...fresh].reverse().find((item) => item.t === "fooled");
     if (!event) return;
-    setShown({ id: event.id, who: event.who ?? "" });
+    setShown({ id: event.id, who: event.who ?? "", seat: event.whoSeat });
   }, [latest]);
   useEffect(() => {
     if (!shown) return;
@@ -422,15 +448,18 @@ export function useFooledCall(round: number, events: EventView[], options: { scr
 /** How long 被骗了！ stays up. */
 const FOOLED_SHOWN_MS = 2_000;
 
-export function FooledBanner(props: { shown: { id: number; who: string } | null; tv?: boolean }) {
+export function FooledBanner(props: { shown: { id: number; who: string; seat?: number } | null; tv?: boolean }) {
   if (!props.shown) return null;
   return (
     <div class={`callout is-fooled${props.tv ? " is-tv" : ""}`} role="status" key={props.shown.id}>
-      {props.shown.who && <span class="callout-who">{t("fooledWho", { name: props.shown.who })}</span>}
-      <strong class="callout-call">{t("fooledCall")}</strong>
-      <span class="callout-other" aria-hidden="true">
-        {other("fooledCall")}
+      <CalloutSide seat={props.shown.seat} mood="sly" name={props.shown.who} />
+      <span class="callout-mid">
+        <strong class="callout-call">{t("fooledCall")}</strong>
+        <span class="callout-other" aria-hidden="true">
+          {other("fooledCall")}
+        </span>
       </span>
+      {props.shown.who && <span class="sr-only">{t("fooledWho", { name: props.shown.who })}</span>}
     </div>
   );
 }
@@ -439,6 +468,12 @@ export function FooledBanner(props: { shown: { id: number; who: string } | null;
 export function named(avatars: AvatarView[]): AvatarView[] {
   if (!avatars.some((avatar) => avatar.k)) return avatars;
   return avatars.map((avatar) => (avatar.k && avatar.n !== undefined ? { ...avatar, n: t("tricksterName", { name: avatar.n }) } : avatar));
+}
+
+/** The round's clock as the arena's light reads it (daylight.ts): a match's last place and a knockout's final start late in the day. */
+export function clockOf(view: RoomView, game: GameView): { leftMs: number; last: boolean; overtime: boolean } {
+  const { match, knockout } = view;
+  return { leftMs: game.remainingMs, last: !!knockout?.final || (!!match && match.of > 1 && match.index >= match.of), overtime: !!game.overtime };
 }
 
 /**
@@ -456,7 +491,7 @@ export function useOvertimeCall(round: number, game: GameView, final: boolean, s
     if (!event || event.id <= seen.current) return;
     seen.current = event.id;
     setShown({ id: event.id, final });
-    loadVoices(BASE);
+    loadVoices();
     if (screen || game.me) {
       if (!say("overtime")) sfx.callout(4);
     }
@@ -493,19 +528,40 @@ function whoLine(callout: Callout): string | null {
   return callout.onYou ? t("callSlainYou", { who: callout.who }) : t("callSlain", { who: callout.who, whom: callout.whom });
 }
 
-/** The call on screen: who got whom (you, on your own phone), the call big, and the other language under it. */
+/** One side of a call: a player's 团子 with their name under it (你 on their own phone). */
+function CalloutSide(props: { seat?: number; mood: DangoMood; name?: string; you?: boolean; crown?: boolean }) {
+  if (props.seat === undefined) return null;
+  return (
+    <span class={`callout-side is-${props.mood}${props.you ? " is-you" : ""}`} style={seatStyle(props.seat)}>
+      <Dango seat={props.seat} mood={props.mood} crown={props.crown} />
+      {(props.you || props.name) && <small>{props.you ? t("marker") : props.name}</small>}
+    </span>
+  );
+}
+
+/** the calls that crown whoever made them */
+const CROWNED: readonly CallName[] = ["quadra", "penta", "unstoppable", "godlike", "legendary"];
+
+/**
+ * The call on screen: whoever made it on the left, glad, whoever they got on the right, dizzy, and the
+ * call between them, big, with the other language under it (a shutdown: whose run it ended).
+ */
 export function CalloutBanner(props: { callout: Callout | null; tv?: boolean }) {
   const callout = props.callout;
   if (!callout) return null;
   const who = whoLine(callout);
   return (
     <div class={`callout is-${callout.call}${callout.you ? " is-you" : ""}${callout.onYou ? " is-on-you" : ""}${props.tv ? " is-tv" : ""}`} role="status" key={callout.id}>
-      {who && <span class="callout-who">{who}</span>}
-      <strong class="callout-call">{t(CALL[callout.call])}</strong>
-      {callout.sub && <span class="callout-why">{callout.sub}</span>}
-      <span class="callout-other" aria-hidden="true">
-        {other(CALL[callout.call])}
+      <CalloutSide seat={callout.whoSeat} mood="happy" name={callout.who} you={callout.you} crown={CROWNED.includes(callout.call)} />
+      <span class="callout-mid">
+        <strong class="callout-call">{t(CALL[callout.call])}</strong>
+        {callout.sub && <span class="callout-why">{callout.sub}</span>}
+        <span class="callout-other" aria-hidden="true">
+          {other(CALL[callout.call])}
+        </span>
       </span>
+      <CalloutSide seat={callout.whomSeat} mood="dizzy" name={callout.whom} you={callout.onYou} />
+      {who && <span class="sr-only">{who}</span>}
     </div>
   );
 }
@@ -525,22 +581,10 @@ const AWARD: Record<AwardView["award"], { title: Key; why: Key }> = {
 };
 
 /**
- * The round's nicknames, one per player at most. The side quest's is the place's own (`quest`: 夜市吃货,
+ * What a title is called, and what it's for. The side quest's is the place's own (`quest`: 夜市吃货,
  * 打卡达人...); over a whole match (null), a plain one.
  */
-export function Awards(props: { awards: AwardView[]; label?: Key; quest?: ArenaId | null }) {
-  if (!props.awards.length) return null;
-  const name = (award: AwardView["award"]) =>
-    award !== "foodie" ? AWARD[award] : props.quest ? { title: QUESTS[props.quest].award, why: QUESTS[props.quest].awardWhy } : { title: "awardQuester" as Key, why: "awardQuesterWhy" as Key };
-  return (
-    <ul class="awards" aria-label={t(props.label ?? "awards")}>
-      {props.awards.map((item, index) => (
-        <li key={index} class={`award${item.you ? " is-you" : ""}`} style={`--i: ${index}`}>
-          <span class="award-name">{item.name}</span>
-          <b class="award-title">{t(name(item.award).title)}</b>
-          <span class="award-why">{t(name(item.award).why)}</span>
-        </li>
-      ))}
-    </ul>
-  );
+export function awardName(award: AwardView["award"], quest: ArenaId | null): { title: Key; why: Key } {
+  if (award !== "foodie") return AWARD[award];
+  return quest ? { title: QUESTS[quest].award, why: QUESTS[quest].awardWhy } : { title: "awardQuester", why: "awardQuesterWhy" };
 }

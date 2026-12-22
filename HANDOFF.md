@@ -61,7 +61,8 @@ VITE_ROOMS_URL=ws://127.0.0.1:8787 npm run dev -- --port 5173           # the si
 ```
 
 Sign-in codes without email: `DEV_SHOW_CODES=1` in `site/worker/.dev.vars` (git-ignored). Avatar
-drawing without a key: `DEV_FAKE_DRAW=1` there. 到此一游 and 随便 are separate Workers; to reach
+drawing without a key: `DEV_FAKE_DRAW=1` there. 戏精大赏's 现编一出 without one: `DEV_FAKE_SCENE=1`
+and any `ANTHROPIC_API_KEY`, which plays back a scene from the library. 到此一游 and 随便 are separate Workers; to reach
 them from the site, run `npm run build && npx wrangler dev --port 8799` in `games/been-there` and
 `npm run build && npx wrangler dev --port 8798` in `tools/suibian` (the site's `/trip` and `/eat`
 are proxied there, see `site/vite.config.ts`). The same for 一起跳 and 抓紧了 from a table: `node
@@ -83,6 +84,7 @@ npx tsx tests/trip.test.ts
 npx tsx tests/hide.test.ts      # 藏在人群里's stand-in rules at a table
 npx tsx tests/draw.test.ts
 npx tsx tests/mail.test.ts      # the Mail entrypoint's checks on a notice and the mail it makes (worker/notice.ts)
+npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts   # the guard at the rooms server's door: how fast a network may ask, signing in, a seat's key (worker/guard.ts, worker/signGates.ts)
 npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame by frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
@@ -135,7 +137,12 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    remembered by phones). `npm run build` then writes its page for search engines and share cards
    (`site/scripts/postbuild.ts`).
 4. **One-phone screen**: `site/src/games/<Name>.tsx` or `site/src/party/<id>/<Name>.tsx`; lazy-load it
-   and add a `case` in `site/src/App.tsx`.
+   and add a `case` in `site/src/App.tsx`. It opens ready to play: `<GameShell setup={{ says, children }}
+   actions roster>` puts what can be chosen in one line above the main button (`games/Setup.tsx` has the
+   controls), never a page of settings first; until there is something on the table, `<GameToy id="<id>">`
+   shows the game's toy. People are picked with `PlayerPicker`, colored by `personColor`. What stands on
+   the table is a drawn 3D prop (`ui/props.ts`, docs/ART.md); add the class `side-picture` to the big
+   one and a phone held sideways puts it on the left.
 5. **Online screen**: `Net<Name>.tsx` beside it; add a `case` in `site/src/online/games/NetGame.tsx`.
 6. **Content**: `site/src/data/<id>.ts`, every line as `{ zh, en }`; buttons and hints in
    `site/src/i18n.ts`.
@@ -195,7 +202,7 @@ with open.er-api.com as the browser's fallback. Their brief: `docs/briefs/tools.
 
 | App | Secrets (Cloudflare) | Other variables |
 | --- | --- | --- |
-| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
+| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
 | site front end | none | `VITE_ROOMS_URL` (local dev: where the rooms server is) |
 | 随便 (`tools/suibian`) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `GOOGLE_PLACES_KEY` | `ALLOW_TEST_SETTINGS` (tests only) |
 | 约时间 (`tools/when`) | none | `ALLOW_TEST_SETTINGS` (local and tests only: lifts the daily allowances) |

@@ -209,9 +209,7 @@ function MonthTold({ r, month, many, categoryText, spent }: { r: MonthReview; mo
             {r.budgets.map((p) => (
               <li class={`budget-progress-row budget-${p.state}`} key={p.category}>
                 <Swatch category={p.category} />
-                <div class="overview-share-words">
-                  <span class="chart-category">{categoryText(p.category)}</span>
-                </div>
+                <span class="chart-category">{categoryText(p.category)}</span>
                 <p class="budget-spent">{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
                 <BudgetMeter p={p} />
               </li>

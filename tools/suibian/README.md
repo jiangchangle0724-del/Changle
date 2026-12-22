@@ -112,7 +112,7 @@ ahead, or any half hour in the coming week. A planned meal checks each place aga
 hours then (Google's `currentOpeningHours` periods, which come with the search and cover today and
 the next six days, so that's as far ahead as it goes); places Google has no hours for stay on the
 list, lower, with "call before you go". Cards then say until when a place is open that day instead
-of minutes to last orders, the wait estimate is for that day and hour, and the result and the
+of last orders, the wait estimate is for that day and hour, and the result and the
 message for the group chat carry the time. A plan whose time has come (less than 15 minutes ahead)
 is just "now". Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
 not built.
@@ -161,6 +161,12 @@ finds; a café it lists to fill up doesn't count). When
 nothing says what it is (a "Chinese restaurant" called Golden Spot, a barbecue place with an English
 name), a Text Search for a cuisine that finds it decides, whichever search found it first.
 `KNOWN` in `tests/engine.test.ts` has real Greater Vancouver names for every cuisine on the menu.
+
+A long menu isn't a cuisine (2026-12-21: with real places, an Earls came first for a table that wanted hot pot and
+Japanese, because Google tags it with sushi, seafood and vegetarian). The casual chains (`EVERYTHING`) are western
+whatever their tags, and so is any grill or pub Google tags with three kinds of food or more, an Asian one among them.
+What the tags say is kept as `Place.menu`: it doesn't move the place up for anyone who wants sushi, but it still counts
+for allergies.
 
 **What it's for** (`src/engine/occasion.ts`). Steve, 2026-11-11: a business dinner put a 4.5★ bagel
 shop first. Each occasion now weighs everything we know about a place, a Google star being worth

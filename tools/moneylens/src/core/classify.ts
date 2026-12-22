@@ -133,17 +133,68 @@ export type Classified = {
   confidence?: number;
 };
 
-/** The wording a phrase is looked for in: " WORD WORD " with a space at both ends, so a phrase matches whole words. */
-export const haystack = (t: { description: string; memo?: string }): string => ` ${fold(`${t.description} ${t.memo ?? ""}`)} `;
+const hays = new WeakMap<object, { description: string; memo: string | undefined; hay: string }>();
+/**
+ * The wording a phrase is looked for in: " WORD WORD " with a space at both ends, so a phrase matches whole words. Kept
+ * beside the line it is of: a screen goes over the same lines several times.
+ */
+export const haystack = (t: { description: string; memo?: string }): string => {
+  const kept = hays.get(t);
+  if (kept && kept.description === t.description && kept.memo === t.memo) return kept.hay;
+  const hay = ` ${fold(`${t.description} ${t.memo ?? ""}`)} `;
+  hays.set(t, { description: t.description, memo: t.memo, hay });
+  return hay;
+};
 
 /** A phrase as it is stored and compared. Empty when there is nothing in it to match. */
 export const phraseOf = (text: string): string => fold(text);
 
 const has = (hay: string, phrase: string): boolean => phrase !== "" && hay.includes(` ${phrase} `);
 
+/**
+ * What is worked out once and kept beside the thing it is worked out from, for as long as that thing lives: a phrase
+ * as it is compared, a list of phrases ready to be looked for, the ids of the categories there are. A vault's years of
+ * lines are filed again on every screen, against a dictionary of a thousand phrases: folding each of them again for
+ * each line was nearly all of the time a screen took to open.
+ */
+const folded = new WeakMap<Rule, { text: string; phrase: string }>();
+const ruleText = (rule: Rule): string => {
+  if (rule.text === undefined) return "";
+  const kept = folded.get(rule);
+  if (kept?.text === rule.text) return kept.phrase;
+  const phrase = phraseOf(rule.text);
+  folded.set(rule, { text: rule.text, phrase });
+  return phrase;
+};
+const ids = new WeakMap<readonly Category[], ReadonlySet<string>>();
+const idsOf = (categories: readonly Category[]): ReadonlySet<string> => {
+  let known = ids.get(categories);
+  if (!known) ids.set(categories, known = new Set(categories.map((c) => c.id)));
+  return known;
+};
+
+type Phrase<T> = { entry: T; phrase: string; /** its place in the list */ at: number };
+/** The phrases of a list by their first word, the longest first and, of two as long, the earlier in the list. */
+const finders = new WeakMap<readonly { phrase: string }[], Map<string, Phrase<{ phrase: string }>[]>>();
+function finderOf<T extends { phrase: string }>(entries: readonly T[]): Map<string, Phrase<T>[]> {
+  const kept = finders.get(entries);
+  if (kept) return kept as Map<string, Phrase<T>[]>;
+  const finder = new Map<string, Phrase<T>[]>();
+  entries.forEach((entry, at) => {
+    const phrase = phraseOf(entry.phrase);
+    if (!phrase) return;
+    const first = phrase.split(" ", 1)[0]!, same = finder.get(first);
+    if (same) same.push({ entry, phrase, at });
+    else finder.set(first, [{ entry, phrase, at }]);
+  });
+  for (const same of finder.values()) same.sort((a, b) => b.phrase.length - a.phrase.length || a.at - b.at);
+  finders.set(entries, finder);
+  return finder;
+}
+
 export function ruleMatches(rule: Rule, t: Classifiable, hay = haystack(t)): boolean {
   if (rule.off) return false;
-  const text = rule.text === undefined ? "" : phraseOf(rule.text);
+  const text = ruleText(rule);
   // a rule with no condition at all would sweep up everything: it matches nothing
   if (!text && rule.account === undefined && rule.direction === undefined && rule.min === undefined && rule.max === undefined) return false;
   if (rule.text !== undefined && !has(hay, text)) return false;
@@ -156,18 +207,27 @@ export function ruleMatches(rule: Rule, t: Classifiable, hay = haystack(t)): boo
   return true;
 }
 
-/** The entry with the longest phrase found in the wording; the earlier one when two are as long. */
-function longest<T extends { phrase: string }>(entries: readonly T[], hay: string): T | undefined {
-  let best: T | undefined;
-  let bestLength = 0;
-  for (const e of entries) {
-    const phrase = phraseOf(e.phrase);
-    if (phrase.length > bestLength && has(hay, phrase)) {
-      best = e;
-      bestLength = phrase.length;
+/**
+ * The entry with the longest phrase found in the wording; the earlier one when two are as long. The wording is words
+ * with one space between them, and so is a phrase: a phrase is in it where the wording has its first word and goes on
+ * with the rest. So only the phrases that begin with one of the wording's own words are looked at. `fits`: which
+ * entries may be taken at all.
+ */
+function longest<T extends { phrase: string }>(entries: readonly T[], hay: string, fits?: (entry: T) => boolean): T | undefined {
+  const finder = finderOf(entries);
+  let best: Phrase<T> | undefined;
+  for (let from = 1; from < hay.length;) {
+    const end = hay.indexOf(" ", from);
+    if (end < 0) break;
+    for (const p of finder.get(hay.slice(from, end)) ?? []) {
+      if (best && (p.phrase.length < best.phrase.length || (p.phrase.length === best.phrase.length && p.at >= best.at))) break;
+      if (!hay.startsWith(p.phrase, from) || hay[from + p.phrase.length] !== " " || (fits && !fits(p.entry))) continue;
+      best = p;
+      break;
     }
+    from = end + 1;
   }
-  return best;
+  return best?.entry;
 }
 
 /** The person's alias that names this line: the longest phrase found in its wording (as classify takes it). */
@@ -175,15 +235,12 @@ export function aliasFor(t: { description: string; memo?: string }, aliases: rea
   return longest(aliases, haystack(t));
 }
 
-/** `aliasFor` for many lines: the phrases folded once, not once a line (a search runs over every line on every key). */
-export function aliasFinder(aliases: readonly Alias[]): (t: { description: string; memo?: string }) => Alias | undefined {
-  const folded = aliases.map((alias) => ({ alias, phrase: phraseOf(alias.phrase) })).filter((f) => f.phrase !== "");
-  return (t) => {
-    const hay = haystack(t);
-    let best: Alias | undefined, length = 0;
-    for (const f of folded) if (f.phrase.length > length && has(hay, f.phrase)) { best = f.alias; length = f.phrase.length; }
-    return best;
-  };
+/** `aliasFor` for many lines. */
+export const aliasFinder = (aliases: readonly Alias[]) => (t: { description: string; memo?: string }): Alias | undefined => aliasFor(t, aliases);
+
+/** The dictionary's entry that names this line, as classify takes it, whatever the person calls the merchant. */
+export function entryFor(t: { description: string; memo?: string }, dictionary: readonly DictionaryEntry[]): DictionaryEntry | undefined {
+  return longest(dictionary, haystack(t));
 }
 
 /** A card's own line for a payment it received: "PAYMENT - THANK YOU", "PAIEMENT - MERCI", "PAYMENT RECEIVED", "AUTOPAY", "还款". */
@@ -205,7 +262,7 @@ function paysCard(t: Classifiable, hay: string, book: Book): boolean {
 }
 
 export function classify(t: Classifiable, book: Book): Classified {
-  const known = new Set(book.categories.map((c) => c.id));
+  const known = idsOf(book.categories);
   const hay = haystack(t);
   const alias = longest(book.aliases, hay);
   const entry = book.dictionary ? longest(book.dictionary, hay) : undefined;
@@ -238,12 +295,8 @@ export function classify(t: Classifiable, book: Book): Classified {
  */
 export function guessFor(t: Classifiable, book: Book): { category: string; by: string } | null {
   if (!book.hints) return null;
-  const known = new Set(book.categories.map((c) => c.id));
-  const hay = haystack(t);
-  let hint: Hint | undefined;
-  for (const h of book.hints) {
-    if (h.phrase.length > (hint?.phrase.length ?? 0) && (h.flow === undefined || (h.flow === "in" ? t.amount > 0 : t.amount < 0)) && known.has(h.category) && has(hay, h.phrase)) hint = h;
-  }
+  const known = idsOf(book.categories);
+  const hint = longest(book.hints, haystack(t), (h) => (h.flow === undefined || (h.flow === "in" ? t.amount > 0 : t.amount < 0)) && known.has(h.category));
   return hint ? { category: hint.category, by: hint.phrase } : null;
 }
 

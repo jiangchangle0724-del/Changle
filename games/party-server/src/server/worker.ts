@@ -4,7 +4,7 @@
 //   POST /party/api/rooms                 open a room: { speakerAt } -> { code }
 //   GET  /party/api/rooms/CODE            how the room is going: { exists, phase: lobby | playing | over }
 //                                         (a changle.ca table that sent its players here asks every 8 s)
-//   GET  /party/api/rooms/CODE/ws         the room's WebSocket: ?role=speaker, or ?id=…&name=… for a phone
+//   GET  /party/api/rooms/CODE/ws         the room's WebSocket: ?role=speaker, or ?id=…&name=…&look=…&lang=… for a phone
 //   GET  /party/r/CODE                    the QR code's link: the phone page with the code filled in
 //   /party/screen, /party/join            the pages (dist/client/party, built by scripts/build.mjs)
 import { DurableObject } from "cloudflare:workers";
@@ -85,7 +85,8 @@ export class PartyRoom extends DurableObject<Env> {
     const playerId = role === "player" ? (q.get("id") ?? "") : null;
     if (role === "player" && !validPlayerId(playerId ?? "")) return refuse("badRequest");
     const from: From = { role, playerId };
-    s.connect(from, q.get("name") ?? undefined);
+    const look = q.get("look");
+    s.connect(from, q.get("name") ?? undefined, { ...(look !== null && /^\d{1,2}$/.test(look) ? { look: Number(look) } : {}), lang: q.get("lang") ?? undefined });
     if (role === "player" && !s.d.state.players.some((p) => p.id === playerId)) {
       s.flush();
       return refuse("full");

@@ -17,6 +17,11 @@
   /* (what stands in front of what in here is nobody else's business: stamps and sheets are above it all) */
   isolation: isolate;
 }
+/* (it fills the room the bars leave by itself: nothing to hold it in the middle) */
+.game-screen:has(.rgp) > .game-body:has(.rgp)::before,
+.game-screen:has(.rgp) > .game-body:has(.rgp)::after {
+  content: none;
+}
 /* (nor may a card's glow make the page longer than the screen) */
 .app:has(.rgp) {
   overflow: clip;
@@ -90,14 +95,6 @@
   font-weight: 700;
   text-align: center;
   text-wrap: balance;
-}
-
-/* (from 720px the shared header keeps five buttons' room a side, as if it were as wide as the window; in this
-   column that would leave the game's name one letter) */
-@media (min-width: 720px) {
-  .game-screen:has(.rgp) > .ui-game-header {
-    grid-template-columns: 1fr minmax(0, auto) 1fr;
-  }
 }
 
 /* ---------- the kept cards (games/rogueHand.tsx) ---------- */
@@ -506,7 +503,7 @@
   .rgp > .rgb {
     inset: 0 var(--side) 0 0;
   }
-  .game-screen:has(.rgp) > .game-actions {
+  .game-screen:has(.rgp) > .game-foot {
     position: absolute;
     right: 0;
     bottom: 0;
@@ -517,7 +514,10 @@
     background: none;
     z-index: 6;
   }
-  .game-screen:has(.rgp) > .game-actions > .btn {
+  .game-screen:has(.rgp) > .game-foot > .game-actions {
+    padding: 0;
+  }
+  .game-screen:has(.rgp) > .game-foot > .game-actions > .btn {
     padding-inline: var(--space-3);
     font-size: var(--text-md);
     white-space: nowrap;

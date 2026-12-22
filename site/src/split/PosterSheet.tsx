@@ -1,11 +1,16 @@
 /**
- * A picture to send, in a sheet (两清时刻's, 账本回顾's): made each time it opens and again only when
- * what is on it changes (`content`), shown whole, and sent the way 结清图 is (share.ts): the phone's
- * share sheet where it takes a file, saved where it doesn't, and in WeChat held down to send or save.
+ * A picture to send, in a sheet (结清图, 两清图, 回顾图): made each time it opens and again only when what
+ * is on it changes (`content`), and sent whichever way the phone can (share.ts).
+ *
+ * Where the phone can share a picture (iPhone's Safari, Android's Chrome), 发给朋友 opens the phone's
+ * own share sheet, and the group's chat app is in it. WeChat's own browser can't: there a long press
+ * on the picture is how it is sent or saved, so the picture is the one thing in 两清 that a long press
+ * opens a menu on (split.css). A computer saves it as a file.
  */
 import { Download, Share } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
+import { track } from "../lib/track";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
@@ -32,6 +37,8 @@ export function PosterSheet({
   failed,
   content,
   make,
+  onMade,
+  children,
 }: {
   open: boolean;
   onClose: () => void;
@@ -41,25 +48,34 @@ export function PosterSheet({
   failed: Word;
   /** what is on the picture, as text: a new picture is made only when this changes */
   content: string;
-  /** draws it, and says what it says (read out in its place) */
-  make: () => Promise<{ canvas: HTMLCanvasElement; text: string }>;
+  /** draws it as of now, and says what it says (read out in its place) */
+  make: (at: number) => Promise<{ canvas: HTMLCanvasElement; text: string }>;
+  /** one is made, and there to be sent */
+  onMade?: (at: number) => void;
+  /** the quiet button under the main one; without it, 好了 */
+  children?: ReactNode;
 }) {
   /** being made (undefined), couldn't be (null), or made */
   const [made, setMade] = useState<Made | null | undefined>(undefined);
+  /** the phone said it could share the picture, then didn't (not just closed by its owner) */
   const [unshared, setUnshared] = useState(false);
-  const latest = useRef(make);
-  latest.current = make;
-  useEffect(() => {
+  const latest = useRef({ make, onMade });
+  latest.current = { make, onMade };
+  // (before the sheet is seen: the picture it had the last time never shows for a moment as if it were this one)
+  useLayoutEffect(() => {
     if (!open) return;
     let gone = false;
     setMade(undefined);
     setUnshared(false);
     void (async () => {
+      const at = Date.now();
       try {
-        const { canvas, text } = await latest.current();
+        const { canvas, text } = await latest.current.make(at);
         const png = await pngOf(canvas);
         const url = await dataUrlOf(png);
-        if (!gone) setMade({ file: new File([png], datedName(Date.now(), "png"), { type: "image/png" }), url, width: canvas.width, height: canvas.height, text });
+        if (gone) return;
+        setMade({ file: new File([png], datedName(at, "png"), { type: "image/png" }), url, width: canvas.width, height: canvas.height, text });
+        latest.current.onMade?.(at);
       } catch {
         if (!gone) setMade(null);
       }
@@ -71,7 +87,18 @@ export function PosterSheet({
 
   const shareable = !!made && !unshared && canShareFile(made.file);
   const weChat = inWeChat();
-  const share = async () => made && (await shareFile(made.file)) === "refused" && setUnshared(true);
+  // closed without sending: nothing to say; refused, and the picture is to be held (or saved) instead
+  const share = async () => {
+    if (!made) return;
+    const result = await shareFile(made.file);
+    if (result === "sent") track("share", "split");
+    if (result === "refused") setUnshared(true);
+  };
+  const save = () => {
+    if (!made) return;
+    saveFile(made.file);
+    track("share", "split");
+  };
   const hint = !made ? null : shareable ? "pictureHoldToo" : weChat || unshared ? "pictureHold" : byFinger() ? "pictureHoldToo" : null;
 
   return (
@@ -89,13 +116,15 @@ export function PosterSheet({
             </Button>
           )}
           {made && !shareable && !weChat && (
-            <Button size="lg" block icon={Download} onClick={() => saveFile(made.file)}>
+            <Button size="lg" block icon={Download} onClick={save}>
               {say(lang, "pictureSave")}
             </Button>
           )}
-          <Button tone="quiet" block onClick={onClose}>
-            {say(lang, "ok")}
-          </Button>
+          {children ?? (
+            <Button tone="quiet" block onClick={onClose}>
+              {say(lang, "ok")}
+            </Button>
+          )}
         </div>
       }
     >
@@ -104,7 +133,8 @@ export function PosterSheet({
       ) : made === null ? (
         <p className="split-note">{say(lang, failed)}</p>
       ) : (
-        <div className={made.height <= made.width * 1.3 ? "split-picture is-short" : "split-picture"}>
+        <div className={made.height <= made.width * 1.4 ? "split-picture is-short" : "split-picture"}>
+          {/* (above the picture: a long one runs past the bottom of the sheet) */}
           {hint && <p className={hint === "pictureHold" ? "split-picture-hint is-loud" : "split-picture-hint"}>{say(lang, hint)}</p>}
           <img src={made.url} alt={made.text} width={made.width} height={made.height} />
         </div>

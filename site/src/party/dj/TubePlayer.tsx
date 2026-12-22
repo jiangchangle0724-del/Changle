@@ -35,6 +35,7 @@ export function TubePlayer({
   tap,
   len,
   stopped = false,
+  low = false,
 }: {
   v: DjView;
   zh: boolean;
@@ -50,6 +51,8 @@ export function TubePlayer({
   len: (id: string, seconds: number) => void;
   /** this page's own sound stopped (a phone's screen locked, a call): it wants a tap too */
   stopped?: boolean;
+  /** the song's sound down under something else (the year's last seconds) */
+  low?: boolean;
 }) {
   const d = v.deck;
   const slot = useRef<HTMLDivElement>(null);
@@ -143,6 +146,7 @@ export function TubePlayer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => tube.current?.low(low), [low]);
 
   // YouTube's player loads as soon as a song from YouTube is asked for, not on its drop
   const asked = !!up || !!tubeSong || d.reqs.some((r) => !!r.yt);

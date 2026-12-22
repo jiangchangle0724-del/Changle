@@ -237,9 +237,9 @@ def t_freeze(host, everyone, watcher, names):
     time.sleep(0.6)
     mirrors(watcher, "[freeze]")
     for g in players_of(everyone, watcher):
-        rows = texts(g, ".fz-roster li")
+        rows = texts(g, ".fz-names .fz-tag")
         ok(len(rows) == 3 and without_watcher(rows), f"[freeze] {g._name}: the dancers are the three players {rows}")
-    ok(host.locator(".fz button", has_text="感应").count() == 1, "[freeze] a player has motion sensing to turn on")
+    ok(host.locator(".fz button", has_text="拿起手机").count() == 1, "[freeze] a player has their phone to pick up (motion sensing)")
     shot(host, "freeze-ready")
     shot(watcher, "freeze-ready")
     host.get_by_role("button", name="放音乐").click()

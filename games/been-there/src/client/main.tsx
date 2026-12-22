@@ -59,7 +59,13 @@ function leave(screen: boolean) {
   else go("/");
 }
 
+/** The address last opened. (A step on the history that leaves it as it is, a sheet's: ui/back.ts, opens
+ * nothing again.) */
+let opened = "";
+
 async function route() {
+  if (opened === location.href) return;
+  opened = location.href;
   const path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) || "/" : location.pathname;
   const room = path.match(/^\/(r|tv)\/(\d{4})\/?$/);
   if (path === "/tv" || path === "/tv/") {

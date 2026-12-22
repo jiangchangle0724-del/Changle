@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../../account/AccountContext";
 import { Avatar } from "../../account/Avatar";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { Choice } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import type { PenaltyCall } from "../../components/PenaltyStamp";
 import { GAME_BY_ID } from "../../games/registry";
@@ -157,8 +158,16 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       </button>
     ) : undefined;
 
+  const setup =
+    v.phase === "setup"
+      ? {
+          says: [zh ? `先到 ${target} 分` : `First to ${target}`],
+          children: <Choice label={zh ? "几分赢" : "Points to win"} value={target} onPick={setTarget} options={[5, 10].map((n) => ({ value: n, label: zh ? `${n} 分` : n }))} />,
+        }
+      : undefined;
+
   return (
-    <GameShell title={GAME_BY_ID.euchre.name} rules={<EuchreRules />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={v.phase !== "setup" ? { kind: "round", current: v.handNo } : undefined} actions={actions}>
+    <GameShell title={GAME_BY_ID.euchre.name} rules={<EuchreRules />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={v.phase !== "setup" ? { kind: "round", current: v.handNo } : undefined} actions={actions} setup={setup}>
       {v.phase === "setup" ? (
         <div className="eu eu-setup">
           <p className="eu-setup-lead">{zh ? "你和对面的电脑一队，对打左右两个电脑。" : "You and the bot across from you are a team, against the two bots on either side."}</p>
@@ -180,15 +189,6 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                 </div>
               ),
             )}
-          </div>
-          <div className="eu-setup-controls">
-            <div className="seg seg-sm" role="group" aria-label={zh ? "几分赢" : "Points to win"}>
-              {[5, 10].map((n) => (
-                <button key={n} type="button" aria-pressed={target === n} onClick={() => setTarget(n)}>
-                  {zh ? `先到 ${n} 分` : `First to ${n}`}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       ) : (

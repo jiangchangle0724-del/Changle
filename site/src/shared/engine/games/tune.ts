@@ -228,6 +228,7 @@ function finish(s: S, api: Api) {
   const lo = Math.min(...vals);
   const hi = Math.max(...vals);
   api.fx("win");
+  if (hi > 0) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
   if (lo < hi) api.penalty(ids.filter((pid) => (s.scores[pid] ?? 0) === lo), "two", t("猜歌名：最后一名", "Name That Tune: last place"), { delay: 2200 });
 }
 

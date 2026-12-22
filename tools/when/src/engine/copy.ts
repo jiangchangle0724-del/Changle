@@ -1,6 +1,6 @@
 // Short messages to paste into the group chat. The page chooses the tone and variant.
 import { whenLabel } from "./minutes";
-import { dateLabel } from "./slots";
+import { clock, daysRange } from "./slots";
 import type { Day, Lang, Part } from "./types";
 import { forecastLine, type Weather } from "./weather";
 
@@ -9,7 +9,9 @@ export type InviteWords = { title: string; url: string; days: Day[]; deadline?: 
 export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string };
 /** `from` and `to`: the minutes, when the time was set to part of its period. */
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
-export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null };
+/** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
+/** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). */
+export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[] };
 
 type Variants<Words> = Record<Lang, Record<Tone, readonly ((words: Words) => string)[]>>;
 
@@ -23,11 +25,7 @@ function choose<Words>(variants: Variants<Words>, words: Words, tone: Tone, lang
   return choices[((index % choices.length) + choices.length) % choices.length](words);
 }
 
-function dateRange(days: Day[], lang: Lang): string {
-  if (!days.length) return "";
-  const first = dateLabel(days[0], lang);
-  return days.length === 1 ? first : `${first}${lang === "zh" ? "到" : " to "}${dateLabel(days[days.length - 1], lang)}`;
-}
+const dateRange = (days: Day[], lang: Lang): string => (days.length ? daysRange(days[0], days[days.length - 1], lang) : "");
 
 function answerBy(deadline: string | undefined, lang: Lang): string {
   if (!deadline) return "";
@@ -129,10 +127,11 @@ export function nudgeText(words: NudgeWords, tone: Tone, lang: Lang, pick = 0): 
 
 // Keep the wording and the three-name boundary in agreement with rank.ts's reason().
 function attendance(words: ResultWords, lang: Lang): string {
+  if (words.asked > 1 && words.coming === words.asked) return lang === "zh" ? `${words.asked} 个人都能来` : `All ${words.asked} can come`;
   const head = lang === "zh" ? `${words.asked} 个人里 ${words.coming} 个有空` : `${words.coming} of ${words.asked} free`;
   if (!words.maybe.length) return head;
-  if (lang === "zh") return words.maybe.length <= 3 ? `${head}，${words.maybe.join("、")} 可以调` : `${head}，${words.maybe.length} 个可以调`;
-  return `${head}, ${words.maybe.length <= 3 ? words.maybe.join(", ") : words.maybe.length} could move things`;
+  if (lang === "zh") return words.maybe.length <= 3 ? `${head}，${words.maybe.join("、")} 尽量来` : `${head}，${words.maybe.length} 个尽量来`;
+  return `${head}, ${words.maybe.length <= 3 ? words.maybe.join(", ") : words.maybe.length} will try`;
 }
 
 const RESULTS: Variants<{ when: string; who: string }> = {
@@ -172,8 +171,23 @@ const RESULTS: Variants<{ when: string; who: string }> = {
   },
 };
 
+function startLine(starts: readonly number[], lang: Lang): string {
+  const times = starts.map((at) => clock(at, lang)).join(lang === "zh" ? "、" : ", ");
+  return lang === "zh" ? `几点开始：${times}？点你可以的。` : `What time to start: ${times}? Tap what suits you.`;
+}
+
+/** More than five aren't named, as in a nudge. */
+function lateLine(missing: readonly string[], lang: Lang): string {
+  if (lang === "zh") return missing.length > 5 ? "还没说的朋友，来的话点链接说一声。" : `${missing.join("、")}，来的话点链接说一声。`;
+  return missing.length > 5 ? "Haven't answered yet? Tap the link if you can come." : `${missing.join(", ")}: tap the link if you can come.`;
+}
+
 /** Maybes are separate from the free count, just as on the gathering's page. */
 export function resultText(words: ResultWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(RESULTS, { when: whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
-  return message(words.title, words.weather ? `${body}\n${forecastLine(words.weather, lang)}` : body, words.url, lang);
+  const lines = [body];
+  if (words.weather) lines.push(forecastLine(words.weather, lang));
+  if (words.starts?.length) lines.push(startLine(words.starts, lang));
+  if (words.missing?.length) lines.push(lateLine(words.missing, lang));
+  return message(words.title, lines.join("\n"), words.url, lang);
 }

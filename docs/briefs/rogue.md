@@ -13,7 +13,7 @@
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/rogue.ts`
 - 内容：`site/src/data/rogue13.ts`（每张牌的规矩，`line` 是牌上那一口气念完的话；别的玩法在 `VARIANTS`，查当前玩法用 `ruleFor(rank, house)`；所有时长在 `ROGUE_MS`）
-- 单机画面：`site/src/games/Rogue13.tsx`；联机画面：`site/src/online/games/NetRogue.tsx`；大屏：`TvRogue.tsx`。联机和大屏共用 `rogueOnline.ts`（`useOnlineTable`：谁坐哪、牌在哪、灯照谁）和 `rogueColors.ts`（团子的颜色，按色系错开）
+- 单机画面：`site/src/games/Rogue13.tsx`；联机画面：`site/src/online/games/NetRogue.tsx`；大屏：`TvRogue.tsx`。联机和大屏共用 `rogueOnline.ts`（`useOnlineTable`：谁坐哪、牌在哪、灯照谁）和 `rogueColors.ts`（团子的颜色就是座位自己的颜色）
 - 三个画面共用的零件（`site/src/games/`）：
   - `rogueTable.tsx` 圆桌和一圈人（点人就点座位），`rogueDeck.tsx` 牌堆和下拉抽牌，`rogueBig.tsx` 立在桌前的大牌，`rogueHand.tsx` 留着的牌那一排
   - `rogueCards.tsx` 牌面牌背，`rogueArt.ts` 哪张牌用哪张图、颜色，`roguePlaces.ts` 图的位置（`rogue.py` 生成，别手改）
@@ -37,7 +37,7 @@
 
 - 牌面是首页那种 3D 玩具：每条规矩一个团子在演（照相机举着相机、WC 票坐在马桶上、左边伸手往左推），图能伸出牌框。换了玩法，图跟着换；桌上自己写的规矩用通用的那张。
 - 圆桌转着坐：单机时抽牌的人永远在最前面，联机时自己在最前面。左右就是屏幕上的左右。**第一张牌前**点两个人能换位置（单机谁都行，联机主人；新一副开始前也行），因为名字是按打字顺序来的，不是按坐的顺序。
-- 每人一个颜色，跟人走，换位置不变。被罚的团子会喝、会晕；上一副被罚最多的戴王冠打下一副。
+- 每人一个颜色，就是全站那个（单机按名单的第几个，`lib/people.ts`；联机是座位自己的 `seatColor`），跟人走，换位置不变。被罚的团子会喝、会晕；上一副被罚最多的戴王冠打下一副。
 - 桌沿一圈是十三种牌各剩几张（灯灭一盏少一张，抽到的那种亮一下）。右上角那个数是剩几张，点开是牌谱。
 - 抽牌往下拉（2026-11-25 Steve 定的，手感还在）：按住顶上那张往下拉，牌跟着手指变大，过 70 像素松手才翻；没到位弹回去，快甩一下也算；拉的时候页面不动。底部「抽牌」按钮和键盘也行。
 
@@ -87,11 +87,10 @@
 ## 还剩什么
 
 - Steve 真机试：下拉的手感（`rogueDeck.tsx` 的 `PULL` 70、`FLICK` 0.55）、牌自己走的快慢（`Rogue13.tsx` 的 `TELL_MS` 2300，联机 `ROGUE_MS.told`）、三个小游戏的快慢（`rogueRound.tsx` 开头）、摇一摇的门槛、iPhone 上照相机第一次问权限。
-- 可以接着做的：国王杯（每张 K 往中间的杯子倒一点，第四张喝掉；图 `cup` 已经画好）；13 张的快局；照片里自动圈出谁动了。
+- 可以接着做的：客人的帽子（`shared/looks.ts` 的 `HATS`，图还没上 main）戴到桌边的团子头上；国王杯（每张 K 往中间的杯子倒一点，第四张喝掉；图 `cup` 已经画好）；13 张的快局；照片里自动圈出谁动了。
 
 ## 交给别的对话
 
-- 平台 · 全站设计：**所有单机游戏的标题在电脑和平板上只剩一个字**（「国…」「我…」）。`src/ui/GameHeader.css` 里 `min-width: 720px` 那段给两边各留五个按钮的宽，按窗口宽算，可游戏那一栏只有 512 像素，标题只剩 24 像素。去掉那段的 `grid-template-columns` 就好（底下的基本规则已经会居中）。流氓十三张自己在 `rogue-play.css` 里盖过去了。
 - 平台 · 联机：`net_test.py`、`watch_test.py` 开桌那一步（`seat_table`）还在找名字叫「联机」的按钮，现在是「每人用自己的手机」→ 名字 →「开一桌」，客人在 `/t/桌号` 填名字按「入座」。流氓十三张那几段已经按新画面改好，借一个能开桌的函数跑过，全过。
 - 平台 · 联机：顶栏那个人数按钮（`NetFrame.tsx` 的 `.table-btn`）读屏的名字是「这桌 3RZG」，上面写的是「4」，axe 4.14 报 label-content-name-mismatch（serious）。名字里带上人数就好。
 

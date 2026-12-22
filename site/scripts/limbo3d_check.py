@@ -23,9 +23,10 @@ BASE = P.BASE
 FORCE = "window.__limboGl = true;"
 FORCE_FN = "() => { window.__limboGl = true; }"
 
-# a phone with sound off (one phone gets up to ~55 calls with a crowd of seven; three online ~45)
-CALLS = 170
-TRIS = 120_000
+# (both pictures counted, the stage and its mirror image in the water: seven people cost about 75 calls
+# and 120,000 triangles, fifteen a few calls more)
+CALLS = 110
+TRIS = 190_000
 
 
 def stats(pg):
@@ -37,11 +38,28 @@ def shot(pg, tag):
     P.shot(pg, "lb3d-" + tag)
 
 
-def three_up(pg):
-    ok(until(lambda: pg.locator(".limbo-3d canvas").count() == 1, 6000) and until(lambda: (stats(pg) or {}).get("calls", 0) > 0, 8000), "the 3D stage is up and drawing")
+def three_up(pg, timeout=20000):
+    ok(until(lambda: pg.locator(".lbs.is-3d.is-up .limbo-3d canvas").count() == 1, timeout) and until(lambda: (stats(pg) or {}).get("calls", 0) > 0, 8000), "the 3D stage is up and drawing")
     s = stats(pg)
-    ok(s["calls"] <= CALLS and s["tris"] <= TRIS, f"within budget: {s['calls']} calls, {s['tris']} triangles, {s['figures']} figures")
+    ok(s["calls"] <= CALLS and s["tris"] <= TRIS, f"within budget: {s['calls']} calls, {s['tris']} triangles, {s['figures'] + s['crowd']} people")
     return s
+
+
+def star(pg):
+    """Whoever is under the bar on this stage: what they're doing, how far back."""
+    return next((p for p in (stats(pg) or {}).get("poses", []) if p["at"] == "bar"), {})
+
+
+def body(pg):
+    """The same one's body as it is drawn just now (how high the hips are...)."""
+    return next((p for p in (stats(pg) or {}).get("people", []) if p["at"] == "bar"), {})
+
+
+def mascot(pg, where):
+    """The 团子 in its swim ring is somewhere it can be seen, whatever the picture."""
+    m = lambda: (stats(pg) or {}).get("mascot") or {}
+    ok(until(lambda: 20 < m().get("x", -1) < 370 and 150 < m().get("y", -1) < 800, 4000), f"{where}: the mascot can be seen ({m()})")
+    return m
 
 
 def t_single(browser):
@@ -49,54 +67,62 @@ def t_single(browser):
     pg.add_init_script(FORCE)
     pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
     s = three_up(pg)
-    ok(s["figures"] == 7, "setup: the seven players stand under the bar")
+    ok(s["figures"] == 7 and s["shot"] == "photo", "setup: the seven players, all in the picture")
     pg.wait_for_timeout(1500)
+    m = mascot(pg, "setup")
+    at = m()
+    pg.touchscreen.tap(at["x"], at["y"])
+    ok(until(lambda: m().get("mood") == "cheer", 1500), "poked, it jumps for joy")
+    ok(until(lambda: m().get("mood") != "cheer", 4000), "and calms down again")
     shot(pg, "01-setup-crowd")
     P.fake_sensor(pg)
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
-    ok(until(lambda: stats(pg)["figures"] == 1, 4000), "whose turn it is: one on the stage")
+    ok(P.their_turn(pg, "Steve"), "Steve's turn")
+    ok(until(lambda: stats(pg)["figures"] == 1 and stats(pg)["crowd"] == 6, 4000), "one under the bar, the others watching")
     pg.wait_for_timeout(900)
+    m = mascot(pg, "ready")
     shot(pg, "02-ready-one")
     pg.get_by_role("button", name="准备好了").click()
-    pg.wait_for_selector(".lb .gauge", timeout=6000)
-    for deg in (12, 24, 45):
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
+    for deg in (12, 24):
         P.lean_to(pg, deg)
-        ok(until(lambda: abs((stats(pg)["poses"][0].get("lean") or 0) - deg) < 1, 3000), f"leaning {deg}°: the figure follows the phone")
-        pg.wait_for_timeout(700)
-        shot(pg, f"03-lean-{deg}")
-        if deg == 24:
-            break
-    ok(until(lambda: stats(pg)["poses"][0]["pose"] == "pass", 6000), "held past the bar: through")
+        ok(until(lambda: abs((star(pg).get("lean") or 0) - deg) < 1, 3000), f"leaning {deg}°: the figure follows the phone")
+        if deg == 12:
+            shot(pg, f"03-lean-{deg}")
+    ok(until(lambda: star(pg).get("pose") == "pass", 6000), "held past the bar: through")
     pg.wait_for_timeout(1500)
+    ok(m().get("mood") == "cheer", "and the mascot cheers")
+    mascot(pg, "a pass")
     shot(pg, "04-pass")
     P.lean_to(pg, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
     pg.get_by_role("button", name="准备好了").click()
-    pg.wait_for_selector(".lb .gauge", timeout=6000)
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
     P.lean_to(pg, 8)
-    ok(until(lambda: stats(pg)["poses"][0]["pose"] == "fail", 20000), "time's up short of the bar: a miss")
+    ok(until(lambda: star(pg).get("pose") == "fail", 25000), "time's up short of the bar: a miss")
     pg.wait_for_timeout(400)
     shot(pg, "05-fail-knock")
     pg.wait_for_timeout(1600)
     shot(pg, "06-fail-sitting")
+    P.lean_to(pg, 0)
     pg.get_by_role("button", name=re.compile("下一个")).click()
     pg.wait_for_timeout(1200)
     shot(pg, "07-next-bar-back")
-    # much too far past the bar: over backwards, flat on the floor, and the bar left alone
+    # much too far past the bar: over backwards, flat on the water, and the bar left alone
     pg.get_by_role("button", name="准备好了").click()
-    pg.wait_for_selector(".lb .gauge", timeout=6000)
+    pg.wait_for_selector(".lb .gauge", timeout=9000)
     bar = stats(pg)["bar"]
     P.lean_to(pg, P.gauge_target(pg) + 26)
-    ok(until(lambda: stats(pg)["poses"][0]["pose"] == "fall", 6000), "26° past the bar: over backwards")
+    ok(until(lambda: star(pg).get("pose") == "fall", 6000), "26° past the bar: over backwards")
     pg.wait_for_timeout(350)
     shot(pg, "08-fall-going")
-    ok(until(lambda: stats(pg)["people"][0]["hipY"] < 0.15, 4000), f"and down on the floor (the hips {stats(pg)['people'][0]['hipY']:.2f} m up)")
+    ok(until(lambda: body(pg).get("hipY", 9) < 0.2, 6000), f"and down on the water (the hips {body(pg).get('hipY', 9):.2f} m up)")
+    ok(until(lambda: m().get("mood") == "dizzy", 2500), "the wave gets the mascot")
     pg.wait_for_timeout(1200)
     shot(pg, "09-fall-lying")
     ok(stats(pg)["bar"] == bar, "the bar wasn't touched")
     s = stats(pg)
-    ok(s["calls"] <= CALLS, f"still within budget: {s['calls']} calls, {s['tris']} triangles")
+    ok(s["calls"] <= CALLS and s["tris"] <= TRIS, f"still within budget: {s['calls']} calls, {s['tris']} triangles")
     P.errors([pg])
     pg.context.close()
 
@@ -114,7 +140,7 @@ def t_online(browser):
         until(lambda: P.view(g) and P.view(g).get("id") == "limbo")
         g.locator(".lb").wait_for()
     s = three_up(host)
-    ok(s["figures"] == 3, "ready: the three of them on the stage")
+    ok(s["figures"] == 3, "ready: the three of them in the picture")
     pg = host
     pg.wait_for_timeout(1200)
     shot(pg, "10-net-ready")
@@ -124,11 +150,11 @@ def t_online(browser):
     ok(until(lambda: len(P.view(host)["sensors"]) == 3), "three phones can measure")
     host.get_by_role("button", name="开始", exact=True).click()
     ok(until(lambda: P.view(host)["phase"] == "go"), "the bar is up")
-    host.wait_for_selector(".lb .gauge", timeout=8000)
+    host.wait_for_selector(".lb .gauge", timeout=20000)
     P.lean_to(host, 14)
     for g in guests:
         P.lean_to(g, 24)
-    ok(until(lambda: len(P.view(host)["passed"]) == 2, 6000), "Mia and Jay through")
+    ok(until(lambda: len(P.view(host)["passed"]) == 2, 13000), "Mia and Jay through")
     host.wait_for_timeout(600)
     shot(pg, "11-net-two-through-me-short")
     ok(until(lambda: P.me(host) in P.view(host)["failed"], 20000), "Steve stays short: out when time's up")
@@ -151,13 +177,13 @@ def t_online(browser):
     ok(until(lambda: P.me(jay) in P.view(host)["passed"], 12000), "Jay under")
     P.lean_to(mia, P.gauge_target(mia) + 28)
     ok(until(lambda: P.view(host)["phase"] == "end", 10000), "Mia over backwards: that's the game")
-    ok(host.locator(".fz-result").count() == 0 and host.locator(".lb .limbo-3d canvas").count() == 1, "Steve's phone keeps the 3D stage up, no champion yet")
+    ok(host.locator(".lb-champ").count() == 0, "Steve's phone: no champion yet")
     ok(until(lambda: any(p["id"] == P.me(mia) and p["pose"] == "fall" for p in stats(host)["poses"]), 2000), "with Mia on it, going over")
     # (Steve's own phone is under his drink card from bar 1, and Mia's gets hers: Jay's shows the stage)
     ok(until(lambda: any(p["id"] == P.me(mia) and p["pose"] == "fall" for p in stats(jay)["poses"]), 2000), "Jay's phone shows her going over too")
     jay.wait_for_timeout(700)
     shot(jay, "13-net-last-fall")
-    ok(until(lambda: host.locator(".fz-result").count() == 1, 6000), "then the champion")
+    ok(until(lambda: host.locator(".lb-champ").count() == 1, 9000) and until(lambda: stats(host)["shot"] == "top" and any(p["pose"] == "champ" for p in stats(host)["poses"]), 4000), "then the champion, on the plinth")
     P.errors(everyone)
     for g in everyone:
         g.context.close()
@@ -172,7 +198,7 @@ def t_variants(browser):
     P.fake_sensor(pg)
     pg.get_by_role("button", name="跟着动的杆", exact=True).click()
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
+    ok(P.their_turn(pg, "Steve"), "Steve's turn")
     P.auto(pg)
     pg.get_by_role("button", name="准备好了").click()
     pg.wait_for_selector(".lb .gauge[data-band]", timeout=6000)
@@ -192,10 +218,10 @@ def t_variants(browser):
     P.fake_sensor(pg)
     pg.get_by_role("button", name="歪着过", exact=True).click()
     pg.get_by_role("button", name="放音乐，开始").click()
-    pg.wait_for_selector(".pass-curtain", timeout=6000)
+    ok(P.their_turn(pg, "Steve"), "Steve's turn")
     pg.get_by_role("button", name="准备好了").click()
-    pg.wait_for_selector(".lb-side", timeout=6000)
-    want = int(pg.locator(".lb-side").get_attribute("data-want"))
+    pg.wait_for_selector(".gauge[data-want]", timeout=9000)
+    want = P.gauge_want(pg)
     P.tilt_to(pg, 22, want + 4 * (1 if want > 0 else -1))
     pg.wait_for_timeout(900)
     shot(pg, "31-tilt")
@@ -230,16 +256,15 @@ def t_tv(browser):
     # (three pages drawing in software at once: the phones answer slowly while the TV's stage is built)
     ok(until(lambda: host.locator(".lb .gauge").count() == 1, 20000), "Steve's gauge is up")
     mia = guests[0]
-    # the TV only draws the stage once a bar is up, and in software it takes its time (20 s here, more
-    # than the round): both go through the first bar while it comes up, and the TV is watched at the second
+    # (in software the TV's stage takes its time: both go through the first bar, and the TV is watched at the second)
     P.lean_to(host, 24)
     P.lean_to(mia, 24)
     ok(until(lambda: len(P.view(host)["passed"]) == 2, 16000), "bar 1: both through")
-    ok(until(lambda: tv.locator(".tvlb-scene .limbo-3d canvas").count() == 1, 40000) and until(lambda: (stats(tv) or {}).get("figures", 0) == 2, 20000), "the TV draws the 3D stage with both players")
+    ok(until(lambda: tv.locator(".tvlb .lbs.is-3d.is-up canvas").count() == 1, 40000) and until(lambda: (stats(tv) or {}).get("figures", 0) == 2, 20000), "the TV draws the 3D stage with both players")
     P.lean_to(host, 0)
     P.lean_to(mia, 0)
     ok(until(lambda: P.view(host)["level"] == 1 and P.view(host)["phase"] == "go", 15000), "bar 2 is up")
-    host.wait_for_selector(".lb .gauge", timeout=8000)
+    host.wait_for_selector(".lb .gauge", timeout=20000)
     P.lean_to(host, 34)
     P.lean_to(mia, 14)
     # (her phone is slow to read and send while it draws in software; the smoothed reading gets to 14° in a third of a second on a real one.
@@ -247,7 +272,8 @@ def t_tv(browser):
     said = lambda: P.view(host).get("leans", {}).get(P.me(mia))  # noqa: E731
     ok(until(lambda: said() is not None and abs(said() - 14) <= 1, 10000), f"Mia's phone tells the table she's at 14°, to a degree ({said()}°)")
     ok(until(lambda: P.me(host) in P.view(host)["passed"], 6000), "Steve through")
-    ok(until(lambda: any(p["id"] == P.me(mia) and p.get("lean") == said() for p in stats(host)["poses"]), 6000), f"her figure on Steve's phone leans {said()}° with her")
+    # (his own way under has his phone's screen first; then it shows everyone still at it)
+    ok(until(lambda: any(p["id"] == P.me(mia) and p["at"] == "bar" and p.get("lean") == said() for p in stats(host)["poses"]), 9000), f"her figure on Steve's phone leans {said()}° with her")
     ok(until(lambda: any(p["id"] == P.me(mia) and p.get("lean") == said() for p in stats(tv)["poses"]), 8000), "and so does the TV's")
     ok(until(lambda: any(p["id"] == P.me(host) and p["pose"] == "pass" for p in stats(tv)["poses"]), 8000), "the TV shows Steve through")
     tv.wait_for_timeout(900)
