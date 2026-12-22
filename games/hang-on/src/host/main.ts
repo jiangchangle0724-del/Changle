@@ -270,7 +270,7 @@ let timeTarget: number | undefined;
 function syncMusic(): void {
   music.scene(themeFor(level, (tiered(mode) && ruleTierOfLevel(level) === 2) || mode === 'last'), seedOf(level.id));
 }
-sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / innerWidth) * 2 - 1)) * 0.6;
+sfx.panOf = (x, y) => Math.max(-1, Math.min(1, (stage.toScreen({ x, y }).x / stage.width) * 2 - 1)) * 0.6;
 langButton($<HTMLButtonElement>('langBtn'));
 
 // ---------- 玩法 ----------
@@ -2262,7 +2262,6 @@ const DT = CFG.step;
 let last = performance.now();
 let acc = 0;
 let statusAt = 0;
-addEventListener('resize', () => stage.resize());
 
 function feedInputs(): void {
   seatOrder.forEach((id, i) => {
