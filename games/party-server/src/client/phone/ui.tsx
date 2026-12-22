@@ -173,7 +173,8 @@ function MyCard({ v, d }: P) {
 
 /** Songs, as covers in rows by what they are. */
 export function Shelves({ v, d }: P) {
-  const host = !!v.me?.isHost;
+  // (one phone by itself: nobody else to ask, and the songs are up before there's a room)
+  const host = !!v.solo || !!v.me?.isHost;
   const festive = festiveSeason(new Date().getMonth());
   const who = (id: string) => v.mates.filter((m) => m.want === id);
   const mine = v.me?.want;

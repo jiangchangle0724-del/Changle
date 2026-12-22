@@ -4,13 +4,14 @@
  */
 import './results.css';
 import { sfx } from '../audio/sfx';
-import { goalText } from '../goal-text';
+import { goalShort } from '../goal-text';
 import { onLang, tr } from '../i18n';
 import type { Look } from '../look';
 import type { Results } from '../net/protocol';
 import type { GameMode } from '../physics/world';
 import { resultsTitle, teamName } from '../results';
 import { avatar, h, reducedMotion } from './dom';
+import { localBox } from './frame';
 import { envelope, ingot, star } from './glyphs';
 import { icon, type IconName } from './icons';
 
@@ -50,11 +51,14 @@ export interface ResultsActions {
 export interface ResultsView {
   readonly el: HTMLElement;
   set(m: ResultsModel | null): void;
+  /** 到顶的几个人站在画面的哪一块接着蹦（Stage.podium）；没在结算、背后没有画面、挤得放不下是 null。 */
+  scene(): { left: number; top: number; width: number; height: number } | null;
 }
 
 export const time = (s: number): string => (s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1));
 
-export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { tv?: boolean } = {}): ResultsView {
+/** live：背后有没有真画面（电视局的手柄没有）。 */
+export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { tv?: boolean; live?: () => boolean } = {}): ResultsView {
   const el = h('section', { class: opts.tv ? 'results tv' : 'results', id: 'results', hidden: true, aria: { live: 'polite' } });
   parent.append(el);
   let last: ResultsModel | null = null;
@@ -69,8 +73,13 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
     return b;
   };
 
+  /** 空的一块：背后的真画面里，到顶的几个人就在这儿蹦。 */
+  const stage = h('div', { class: 'res-stage', aria: { hidden: 'true' } });
+
   const render = (m: ResultsModel, fresh: boolean): void => {
     const { r } = m;
+    const live = opts.live?.() ?? false;
+    el.classList.toggle('live', live);
     const mode: GameMode = r.mode ?? 'climb';
     const climb = mode === 'climb' || mode === 'team';
     const name = (i: number): string => m.people[i]?.name ?? `P${i + 1}`;
@@ -80,16 +89,20 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       return p ? avatar(p.look, p.color, px) : h('span');
     };
     const goals = r.goals ?? [];
+    // 电视局的手柄背后没有画面：自己的糯米团在这儿蹦（没赢的站着）
+    const me = m.people.findIndex((p) => p.me);
+    const won = climb || !!r.winners?.includes(me);
+    const p = m.people[me];
+    const mine = !live && p ? h('span', { class: won ? 'res-me won' : 'res-me' }, avatar(p.look, p.color, 128, 'ava', won ? 'cheer' : 'stand')) : null;
     // ---- 上面：星、标题、用时
     const stars = goals.length
       ? h(
-          'div',
-          { class: 'big-stars', role: 'img', label: tr(`${goals.filter((g) => g.ok).length} 颗星，一共 ${goals.length} 颗`, `${goals.filter((g) => g.ok).length} of ${goals.length} stars`) },
-          ...goals.map((g, i) => {
-            const s = h('span', { class: g.ok ? 'bs on' : 'bs', style: `--i:${i}` }, star(g.ok));
-            if (g.fresh) s.append(h('i', { class: 'new', text: tr('新', 'New') }));
-            return s;
-          }),
+          'ul',
+          { class: 'big-stars', id: 'goalList', label: tr(`${goals.filter((g) => g.ok).length} 颗星，一共 ${goals.length} 颗`, `${goals.filter((g) => g.ok).length} of ${goals.length} stars`) },
+          // 每颗星底下写着怎么才有它：没拿到的也知道差在哪
+          ...goals.map((g, i) =>
+            h('li', { class: g.ok ? 'bs on' : 'bs', style: `--i:${i}` }, h('span', { class: 'st' }, star(g.ok), g.fresh ? h('i', { class: 'new', text: tr('新', 'New') }) : null), h('span', { class: 'cap', text: goalShort(g.key, g.target) })),
+          ),
         )
       : null;
     const fast = climb && m.par && r.time <= m.par;
@@ -105,15 +118,13 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
         h('b', { id: 'winTime', text: time(r.time) }),
         climb && m.par ? h('span', { class: fast ? 'fast' : '', text: fast ? tr(`比高手的 ${m.par} 秒还快！`, `Faster than the pros (${m.par} s)!`) : tr(`高手 ${m.par} 秒`, `Pros: ${m.par} s`) }) : null,
       ),
-      goals.length
-        ? h('ul', { class: 'goal-list', id: 'goalList' }, ...goals.map((g) => h('li', { class: g.ok ? 'ok' : '' }, star(g.ok), goalText(g.key, g.target))))
-        : null,
-      r.envelopes && r.envelopes.of
+      r.envelopes && r.envelopes.got
         ? h('p', { class: 'res-env' }, envelope(true), tr(`这一局捡到 ${r.envelopes.got} / ${r.envelopes.of}`, `${r.envelopes.got} of ${r.envelopes.of} this run`), r.envelopes.fresh ? h('b', { text: tr(`，扭蛋机多了 ${r.envelopes.fresh} 个`, `, ${r.envelopes.fresh} new for the prize machine`) }) : null)
         : null,
       r.escort ? h('p', { class: 'res-env' }, ingot(), tr('大元宝也送到了', 'The big ingot made it too')) : null,
       m.daily ? h('p', { class: 'res-line' }, icon('calendar'), h('span', { id: 'dailyLine', text: m.daily })) : null,
       m.crowd ? h('p', { class: 'res-line' }, icon('eye'), h('span', { id: 'crowdLine', text: m.crowd })) : null,
+      live ? stage : mine,
     );
 
     // ---- 下面：每个人
@@ -174,6 +185,11 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
 
   return {
     el,
+    scene() {
+      if (el.hidden || !stage.isConnected) return null;
+      const b = localBox(stage);
+      return b.h < 78 || b.w < 120 ? null : { left: b.x, top: b.y, width: b.w, height: b.h };
+    },
     set(m) {
       last = m;
       el.hidden = !m;

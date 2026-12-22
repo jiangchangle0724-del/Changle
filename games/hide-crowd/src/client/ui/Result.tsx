@@ -478,7 +478,8 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
                 class="btn btn-primary btn-lg"
                 disabled={!enough}
                 onClick={() => {
-                  track("again", props.practice ? "one" : "net");
+                  // (another go once it's all over: a gauntlet's or a match's next stage is still the same one)
+                  if (!place) track("again", props.practice ? "one" : "net");
                   send({ t: "start" });
                 }}
               >

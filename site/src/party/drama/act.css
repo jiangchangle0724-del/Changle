@@ -358,8 +358,16 @@
     display: none;
   }
 }
-/* a tall phone or a tablet has the room: bigger words, to be read off a table */
+/* a tall phone or a tablet has the room: a taller stage, and bigger words, to be read off a table */
 @media (min-height: 800px) and (orientation: portrait) {
+  .dm.is-acting .dm-backdrop {
+    aspect-ratio: auto;
+    height: clamp(217px, 100svh - 572px, 340px);
+    max-height: none;
+  }
+  .dm.is-acting .dm-cast:is(.n1, .n2, .n3) {
+    --fig-h: clamp(110px, min(34vw, 19svh), 170px);
+  }
   .dm-cue.is-mine .dm-cue-say {
     font-size: calc(var(--text-xl) * 1.14);
   }
@@ -375,7 +383,8 @@
 }
 @media (min-width: 720px) and (min-height: 800px) {
   .dm.is-acting .dm-backdrop {
-    max-height: 38svh;
+    height: 34svh;
+    max-height: none;
   }
   .dm.is-acting .dm-cast {
     --fig-h: 176px;

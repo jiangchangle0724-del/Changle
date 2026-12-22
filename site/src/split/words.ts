@@ -18,7 +18,7 @@ export const W = {
   noLedgers: { zh: "还没有账本", en: "No ledgers yet" },
   firstTitle: { zh: "一起出去玩，钱的事交给两清", en: "Out together? Leave the money to us" },
   firstStep1: { zh: "边玩边记", en: "Note as you go" },
-  firstStep2: { zh: "朋友扫码加入", en: "Friends join by link" },
+  firstStep2: { zh: "朋友扫码加入", en: "Friends hop in" },
   firstStep3: { zh: "最后转一次", en: "Settle in one go" },
   trySample: { zh: "先看看示例", en: "See an example" },
   sampleBand: { zh: "这是示例，随便点", en: "An example: tap around" },
@@ -30,8 +30,11 @@ export const W = {
   sampleLifts: { zh: "滑雪票", en: "Lift tickets" },
   sampleCoffee: { zh: "山顶咖啡", en: "Summit coffee" },
   start: { zh: "开一个账本", en: "Start a ledger" },
-  // signed out, the same button signs in first: starting a ledger needs a changle.ca account
-  startSignIn: { zh: "登录，开一个账本", en: "Sign in to start a ledger" },
+  // nobody signed in: the way back to an account's ledgers, under the button that starts one; and
+  // under this phone's own, once there is something in them worth keeping
+  signInMine: { zh: "登录找回账本", en: "Sign in" },
+  keepAll: { zh: "登录一下，换了手机账本也在", en: "Sign in to have these on any phone" },
+  keptAll: { zh: "账本都放进你的账号了", en: "Your ledgers are in your account now" },
   lastNow: { zh: "刚刚", en: "just now" },
   lastMinutes: { zh: "{n} 分钟前", en: "{n} min ago" },
   lastHours: { zh: "{n} 小时前", en: "{n} h ago" },
@@ -157,6 +160,8 @@ export const W = {
   readFromReceipt: { zh: "金额是从小票上读的，看一眼对不对", en: "Read off the receipt. Check it's right" },
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
   readHint: { zh: "拍张小票", en: "Snap the receipt" },
+  // what an AI does is the members' (docs/membership.md): the way in, where the reading would be
+  readMembers: { zh: "会员可以让 AI 读出金额", en: "Members can have AI read it" },
   // 记一笔 closed unsaved and opened again soon: what was typed is back, said under the amount
   draftBack: { zh: "已恢复草稿", en: "Draft restored" },
   draftFresh: { zh: "重新来", en: "Start over" },
@@ -192,6 +197,9 @@ export const W = {
   waySentence: { zh: "一句话", en: "Say it" },
   receiptsTitle: { zh: "几张小票", en: "Several receipts" },
   receiptsLead: { zh: "每张小票记一笔：你付的，大家平分。金额不对就改，不记的那张把金额清空。", en: "One expense per receipt, paid by you and shared by everyone. Fix an amount, or clear it to leave that one out." },
+  // (for someone who isn't a member: nothing is read, and each amount is typed)
+  receiptsLeadType: { zh: "每张小票记一笔：你付的，大家平分。填上金额就记，空着的那张不记。", en: "One expense per receipt, paid by you and shared by everyone. Type each amount; leave one empty to leave it out." },
+  receiptsType: { zh: "填一下金额", en: "Type the amount" },
   receiptsReading: { zh: "正在读小票…", en: "Reading the receipt…" },
   receiptsNone: { zh: "没读出来，填一下金额", en: "Couldn't read it. Type the amount" },
   receiptsNoName: { zh: "没认出店名", en: "No name on it" },
@@ -305,12 +313,8 @@ export const W = {
     en: "The invite link was changed, so this phone can't open the ledger online for now. Open the new invite link to carry on. What's recorded here is kept.",
   },
   troubleTaken: { zh: "这个账本存不到云端，只在这部手机上。重开一个账本就好。", en: "This ledger can't be kept online, so it's only on this phone. Starting a new one fixes it." },
-  // (opened signed in, and by the time it could go up the sign-in had run out, or was signed out of)
-  troubleSignin: {
-    zh: "要登录才能把这个账本存到云端。登录以后接着存，这里记的还留着。",
-    en: "This ledger needs a sign-in to go online. Sign in to carry on. What's recorded here is kept.",
-  },
   signIn: { zh: "登录", en: "Sign in" },
+  signInHint: { zh: "换手机也看得到", en: "Have it on any phone" },
   troubleStuck: {
     zh: "云端没收下这部手机发去的改动，先留在手机上。过一会儿再打开试试。",
     en: "The server didn't take what this phone sent, so it stays on this phone. Try opening it again in a while.",
@@ -383,6 +387,7 @@ export const W = {
   itemsTab: { zh: "按小票", en: "Items" },
   itemsButton: { zh: "读小票上的每一样", en: "Read the items" },
   itemsHint: { zh: "读出小票上的每一样，点谁吃了什么，没点的先大家平分。", en: "Read each item off the receipt and tap who had what; anything untapped is shared for now." },
+  itemsMembers: { zh: "会员可以让 AI 读出每一样", en: "Members can have AI read them" },
   itemsPhotoFirst: { zh: "先在详情那一行拍一张小票。", en: "Take a photo of the receipt on the details line first." },
   itemNamed: { zh: "第 {n} 项", en: "Item {n}" },
   itemsCount: { zh: "共 {n} 样。点一下认领，没人认领的先平分。", en: "{n} items. Tap to claim. Unclaimed items are shared for now." },
