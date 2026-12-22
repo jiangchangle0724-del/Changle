@@ -10,18 +10,51 @@ import type { Word } from "./Backdrop";
 
 /** A moment of a lean: when (ms from the tape's start), how far back, how far to the side (degrees). */
 export type Beat = [t: number, lean: number, side: number];
-export type Clip = { who: string; angle: number; kind: LimboKind; side: number; how: "pass" | "fail" | "fall"; path: Beat[]; /** the furthest back they got */ top: number };
+export type Clip = { who: string; angle: number; kind: LimboKind; side: number; how: "pass" | "fail" | "fall"; path: Beat[]; /** the furthest back they got */ top: number; /** how much they shook over the last three seconds (`shake`) */ shook: number };
 export type Highlight = Clip & { title: [zh: string, en: string] };
 
-/** As much of the end of a lean as is kept, and how far apart its moments are. */
+/** How much of a lean is played again, and how far apart its moments are. */
 const KEEP_MS = 3000;
 const STEP_MS = 40;
+/** A bar's own time is up before this: all of a lean is there while it goes on. */
+const ALL_MS = 16_000;
+/** Of a long one: the way down up to a moment after they got there, and the end of it. */
+const DOWN_MS = 1500;
+const THERE_MS = 200;
 /** Somebody first heard of halfway back (another phone's reading, a few times a second) got there from standing in about this long. */
 const IN_MS = 380;
 
+/** The moments from one time to another, with one right on each (somebody holding still has none of their own in between). */
+function between(p: Beat[], from: number, to: number): Beat[] {
+  const at = (t: number): Beat => {
+    const [, lean, side] = beatAt(p, t);
+    return [t, lean, side];
+  };
+  return [at(from), ...p.filter((b) => b[0] > from && b[0] < to), at(to)];
+}
+
+/**
+ * What of a lean (over at `t`) is played again: three seconds. All of it, less the standing about before it,
+ * if it was no longer; if they were down there for longer, the way down and the last of it. They hardly
+ * moved in between, and the last three seconds alone could be somebody holding still.
+ */
+function best(p: Beat[], t: number, top: number, how: Clip["how"]): Beat[] {
+  // (not more than a moment of standing there before it)
+  const off = p.findIndex((b) => b[1] > 4);
+  const start = Math.max(p[0][0], p[Math.max(0, off - 1)][0] - 260);
+  // (over backwards: it's the end that counts)
+  if (how === "fall" || t - start <= KEEP_MS) return between(p, Math.max(start, t - KEEP_MS), t);
+  const there = p.find((b) => b[1] >= top * 0.85)![0];
+  const till = there + THERE_MS;
+  const last = t - (KEEP_MS - DOWN_MS - THERE_MS);
+  if (till > last - STEP_MS) return between(p, t - KEEP_MS, t);
+  const skip = last - STEP_MS - till;
+  return [...between(p, Math.max(start, there - DOWN_MS), till).map(([a, l, s]): Beat => [a + skip, l, s]), ...between(p, last, t)];
+}
+
 export function makeTape() {
   const running = new Map<string, Beat[]>();
-  /** whose first moments are gone already (a long lean: it's the end of it that is played) */
+  /** whose first moments are gone already */
   const long = new Set<string>();
   let clips: Clip[] = [];
   return {
@@ -32,7 +65,7 @@ export function makeTape() {
       const last = p[p.length - 1];
       if (last && t - last[0] < STEP_MS) return;
       p.push([t, lean, side]);
-      while (p.length > 2 && t - p[1][0] > KEEP_MS) {
+      while (p.length > 2 && t - p[1][0] > ALL_MS) {
         p.shift();
         long.add(who);
       }
@@ -47,15 +80,10 @@ export function makeTape() {
       const top = Math.max(...p.map((b) => b[1]));
       // (stood there all the while: nothing to see)
       if (top < 6) return;
-      // the last of it, from a moment on the dot to the end (somebody holding still has no moments of their own in between)
-      // (and not more than a moment of standing there before it)
-      const off = p.findIndex((b) => b[1] > 4);
-      const from = Math.max(p[0][0], t - KEEP_MS, p[Math.max(0, off - 1)][0] - 260);
-      const start = beatAt(p, from);
-      const end = p[p.length - 1];
-      const path = [start, ...p.filter((b) => b[0] > from), ...(t - end[0] > STEP_MS ? [[t, end[1], end[2]] as Beat] : [])].map(([a, l, s]): Beat => [a - from, l, s]);
+      const of = best(p, t, top, at.how);
+      const path = of.map(([a, l, s]): Beat => [a - of[0][0], l, s]);
       if (path.length < 2 || path[path.length - 1][0] < 300) return;
-      clips.push({ who, ...at, path, top });
+      clips.push({ who, ...at, path, top, shook: shake(between(p, Math.max(p[0][0], t - KEEP_MS), t)) });
       if (clips.length > 90) clips.shift();
     },
     clear() {
@@ -127,11 +155,20 @@ export function highlights(clips: Clip[]): Highlight[] {
   const fun: [[string, string], Clip[]][] = [
     [["最惨的一摔", "The great fall"], clips.filter((c) => c.how === "fall").sort((a, b) => b.top - b.angle - (a.top - a.angle))],
     [["就差一点", "So close"], clips.filter((c) => c.how === "fail" && c.angle - c.top < 9).sort((a, b) => a.angle - a.top - (b.angle - b.top))],
-    [["最抖的一杆", "The shakiest"], passes.filter((c) => shake(c.path) > 12).sort((a, b) => shake(b.path) - shake(a.path))],
+    [["最抖的一杆", "The shakiest"], passes.filter((c) => c.shook > 12).sort((a, b) => b.shook - a.shook)],
   ];
   for (const [title, from] of fun) if (out.length < 3) take(title, from);
   // the laughs first, and the deepest to finish on
   return passes.length ? [...out.slice(1), out[0]] : out;
+}
+
+/**
+ * The same in the order the film has them (film/): as the evening went, the shallow bars first, and the last one
+ * (the deepest anyone got under) still last. Whoever is no longer here isn't in it.
+ */
+export function inOrder(clips: Highlight[], here: (id: string) => boolean = () => true): Highlight[] {
+  const all = clips.filter((c) => here(c.who));
+  return [...all.slice(0, -1).sort((a, b) => a.angle - b.angle), ...all.slice(-1)];
 }
 
 /** Where a lean was at `t` (ms), between the moments that were kept. */
