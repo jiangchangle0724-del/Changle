@@ -611,11 +611,6 @@
 }
 
 /* ---------- drawing board ---------- */
-.plate-draw {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .plate-surface {
   position: relative;
   width: 100%;
@@ -632,70 +627,12 @@
     inset 0 0 0 1.5px var(--line),
     0 20px 50px -24px color-mix(in oklab, var(--gel) 70%, transparent);
 }
-.plate-disabled {
-  opacity: 0.7;
-}
 .plate-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   cursor: crosshair;
-}
-.plate-tools {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-.inks {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.swatch,
-.brush {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.swatch::before {
-  content: "";
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--swatch);
-  transition:
-    transform var(--dur-exit) var(--ease-out),
-    outline-color var(--dur-exit);
-  outline: 2px solid transparent;
-  outline-offset: 3px;
-}
-.swatch.ink-on::before,
-.brush.ink-on span {
-  transform: scale(1.15);
-  outline: 2px solid var(--moon);
-  outline-offset: 3px;
-}
-.brush span {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--dusk-3);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: transform var(--dur-exit) var(--ease-out);
-}
-.brush span i {
-  display: block;
-  border-radius: 50%;
-  background: var(--moon);
 }
 
 /* ---------- truth or dare's heat, on the wheel too ---------- */

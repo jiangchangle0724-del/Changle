@@ -15,6 +15,11 @@
   padding: 0;
   gap: 0;
 }
+/* (all of the room is the table's: GameShell.css would put half of what is left over it, half under) */
+.game-screen > .game-body.game-body:has(> .dc)::before,
+.game-screen > .game-body.game-body:has(> .dc)::after {
+  content: none;
+}
 .game-screen:has(.dc) > .game-body > .dc {
   flex-shrink: 1;
 }
