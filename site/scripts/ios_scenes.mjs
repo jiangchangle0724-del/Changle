@@ -138,6 +138,7 @@ const scenes = [
   { name: "clock", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 7 },
   { name: "clock-film", path: "/tools/clock", players: 0, steps: [["wait", 5600], ["click", ".day-main"], ["wait", 2600], ["click", ".clock-offer .day-chip"], ["wait", 2400], ["click", ".clock-now .day-chip"], ["wait", 1800], ["click", ".day-tool", 0]], seconds: 18, film: true },
   { name: "clock-meet", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-main"]], seconds: 8 },
+  { name: "clock-newyear", path: "/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney", players: 0, store: { "changle.clock.nudged": 1 }, seconds: 9, film: true },
   { name: "clock-share", path: "/tools/clock", players: 0, store: { "changle.clock.nudged": 1 }, steps: [["wait", 900], ["click", ".day-tool", 1]], seconds: 9 },
   { name: "currency", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["1", "2", ".", "9", "9", "×", "3"])], seconds: 9 },
   { name: "currency-till", path: "/tools/currency", players: 0, steps: [["wait", 1500], ...cash(["4", "2", ".", "9", "9"]), ["click", ".day-tool", 0], ["wait", 900], ["click", ".till-pick button", 1], ["wait", 300], ["click", ".till-pick button", 5]], seconds: 10 },
