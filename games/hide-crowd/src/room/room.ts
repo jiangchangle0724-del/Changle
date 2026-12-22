@@ -128,6 +128,8 @@ export interface Member {
   stage?: boolean;
   /** a player: their colour, which 团子 they are (0 to 7): given as they come in, theirs until they're gone */
   seat?: number;
+  /** the hat it has on (闯关's, 1 to 4; none: missing): their phone says */
+  hat?: number;
   /** a computer in an empty place, and how sharp it is (computers.ts): here for as long as the round, or the gauntlet, needs it */
   bot?: Level;
 }
@@ -620,6 +622,13 @@ export class Room {
         this.dirty = true;
         return;
       }
+      case "hat": {
+        const hat = [1, 2, 3, 4].includes(message.hat) ? message.hat : undefined;
+        if (member.hat === hat) return;
+        member.hat = hat;
+        this.dirty = true;
+        return;
+      }
       case "penalties": {
         if (!host) return;
         this.st.settings.penalties = message.on === true;
@@ -1041,6 +1050,7 @@ export class Room {
           ...(game?.home?.includes(member.id) ? { home: game.home.indexOf(member.id) + 1 } : {}),
           name: nameOf(member.id) ?? "",
           seat: member.seat ?? 0,
+          ...(member.hat ? { hat: member.hat } : {}),
           online: member.online,
           host: member.id === this.st.hostId,
           // (in the other modes whoever began it is in it to the end: out, or home, all the same)

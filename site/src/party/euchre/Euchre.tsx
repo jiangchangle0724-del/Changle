@@ -8,6 +8,7 @@ import { Resume, useKeepProgress } from "../../games/Resume";
 import { Choice, Toggle } from "../../games/Setup";
 import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
+import { savedLook } from "../../online/table/look";
 import { applyMove, BOTS, collectTrick, newGame, nextHand, pauseFor, viewOf, type EMove, type EState } from "../../shared/euchre";
 import { botMove } from "../../shared/euchreBrain";
 import type { EuchreSeatView } from "../../shared/protocol";
@@ -131,13 +132,16 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     d.run();
   };
 
+  // as this phone sits at every table (online/table/look.ts), unless the account has a photo
+  const [worn] = useState(savedLook);
+  const look = { c: worn.c ?? account?.ac ?? 0, hat: worn.h };
   const who = (seat: number): Who =>
     seat === 0
-      ? { name: myName, mine: true, face: (size) => (account ? <Avatar uid={account.id} name={account.name} av={account.av} ac={account.ac} size={size} /> : <Avatar name={myName} size={size} />) }
+      ? { name: myName, mine: true, ...(account?.av ? { face: (size) => <Avatar uid={account.id} name={account.name} av={account.av} ac={account.ac} size={size} /> } : { look }) }
       : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
 
   // (on the picture to send round, "you" would be whoever is reading it)
-  const players = [{ name: account?.name || (zh ? "我" : "Me"), color: account ? (account.ac ?? 0) : 0 }, ...BOTS.slice(1).map((b) => ({ name: b.name[lang], bot: b.id, color: 0 }))];
+  const players = [{ name: account?.name || (zh ? "我" : "Me"), look }, ...BOTS.slice(1).map((b) => ({ name: b.name[lang], bot: b.id }))];
   const v = viewOf(st.current, 0, SEATS, target);
   const sides: [string, string] = zh ? ["我们", "对方"] : ["Us", "Them"];
   const setup =

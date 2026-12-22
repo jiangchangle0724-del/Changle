@@ -13,18 +13,25 @@ const TAPPED = 2600;
 
 /**
  * How many letters' width a word takes set on its card, in ems: up to four Chinese characters go on
- * one line and more on two; an English word is never broken, so the longest one says how big.
+ * one line and more on two; an English word is never broken, so the longest one says how big
+ * (and a very short one, My ex, isn't blown up to fill the card).
  */
 export function wordEms(text: string): number {
-  const letter = (c: string) => (/[ᄀ-￿]/.test(c) ? 1 : /[A-Z0-9mwMW]/.test(c) ? 0.94 : /[iljtfr' -]/.test(c) ? 0.5 : 0.78);
-  const wide = (t: string) => [...t].reduce((n, c) => n + letter(c), 0);
   if (/[ᄀ-￿]/.test(text)) {
-    const all = wide(text);
-    return all <= 4.2 ? all : Math.max(3, all / 2 + 0.3);
+    const all = lineEms(text);
+    if (all <= 4.2) return all;
+    // letters among the characters (Grouse Grind 步道) aren't broken either
+    return Math.max(3, all / 2 + 0.3, ...(text.match(/[^\sᄀ-￿]+/g) ?? []).map((w) => lineEms(w) * 1.05));
   }
   const words = text.split(/[\s/]+/).filter(Boolean);
-  return Math.max(...words.map(wide), wide(text) / 3) * 1.05;
+  // one word in several parts goes on two lines, broken after a hyphen: Save-On- / Foods
+  const parts = words.length === 1 ? (text.match(/[^-]+-?|-/g) ?? []) : [];
+  const half = parts.slice(1).map((_, i) => Math.max(lineEms(parts.slice(0, i + 1).join("")), lineEms(parts.slice(i + 1).join(""))));
+  return Math.max(2.6, half.length ? Math.min(...half) : Math.max(...words.map(lineEms), lineEms(text) / 3)) * 1.05;
 }
+const letter = (c: string) => (c.length > 1 ? 1.3 : /[ᄀ-￿]/.test(c) ? 1 : /[A-Z0-9mwMW]/.test(c) ? 0.94 : /[iljtfr' -]/.test(c) ? 0.5 : 0.78);
+/** The same on a single line, however long. */
+export const lineEms = (text: string) => [...text].reduce((n, c) => n + letter(c), 0);
 
 /**
  * The word card: face down it's lacquer and gold with a fingerprint on it. Hold it and it turns
@@ -198,7 +205,8 @@ export function SecretCard({
               <strong className={zh ? "zh-display" : "en-display"} style={{ "--ems": wordEms(word).toFixed(2) } as CSSProperties}>
                 {word}
               </strong>
-              {second && <em>{second}</em>}
+              {/* (a word of somebody's own is the same in both) */}
+              {second && second !== word && <em>{second}</em>}
               {note && <span>{note}</span>}
             </span>
           )}

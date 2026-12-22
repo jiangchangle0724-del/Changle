@@ -1,23 +1,24 @@
-import { Shuffle, SlidersHorizontal, SmilePlus } from "lucide-react";
+import { Shuffle, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { seatColor } from "../../account/Avatar";
 import { Choice } from "../../games/Setup";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
 import { useYourTurn, Waiting } from "../../online/games/common";
 import { NetFrame } from "../../online/NetFrame";
 import { useReactionLabel } from "../../online/reactions";
-import { SeatFace } from "../../online/People";
 import { useWatching } from "../../online/players";
-import { useRoom, useRoomEvent } from "../../online/RoomContext";
+import { useRoom } from "../../online/RoomContext";
+import { fetchFaces, Guest } from "../../online/table/Guest";
+import { FEELS } from "../../online/table/useCrowd";
 import { BOTS } from "../../shared/euchre";
-import { REACTIONS, type EuchreView } from "../../shared/protocol";
+import { REACTIONS, type EuchreView, type Reaction } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import "../../games/GameShell.css";
 import { useCoachOn } from "./coach";
 import { Finale } from "./Finale";
+import { lookOf, useShout } from "./people";
 import { EuchreRules } from "./Rules";
 import { seatOf } from "./scene";
 import { seen, type Layout, type Rel } from "./space";
@@ -37,18 +38,14 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
     const pid = v.seats[seat]?.pid;
     if (!pid) return { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
     const s = room?.seats.find((x) => x.id === pid);
-    return { name: pid === me ? (zh ? "你" : "You") : nameOf(pid), face: (size) => <SeatFace seat={s} size={size} />, mine: pid === me, away: s ? !s.on : false };
+    return { name: pid === me ? (zh ? "你" : "You") : nameOf(pid), look: s ? lookOf(s, room?.host) : { c: 0 }, mine: pid === me, away: !s?.on };
   };
 
-  // what someone calls out comes from their own chair as well as floating by
-  const label = useReactionLabel();
-  const [shout, setShout] = useState<{ id: number; seat: number; text: string } | null>(null);
-  const shouts = useRef(0);
-  useRoomEvent((e) => {
-    if (e.k !== "react") return;
-    const seat = v.seats.findIndex((s) => s.pid === e.pid);
-    if (seat >= 0 && seat !== v.mySeat) setShout({ id: ++shouts.current, seat, text: label(e.r) });
-  });
+  const shout = useShout(v);
+  useEffect(() => {
+    const id = window.setTimeout(fetchFaces, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const acting = v.phase === "bid1" || v.phase === "bid2" || v.phase === "discard" || v.phase === "play";
   // (not while the cards are still being dealt: the table speaks up when they are down)
@@ -81,7 +78,7 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
 
   const players = [0, 1, 2, 3].map((seat) => {
     const s = room?.seats.find((x) => x.id === v.seats[seat]?.pid);
-    return s ? { name: s.name, color: seatColor(s) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id, color: 0 };
+    return s ? { name: s.name, look: lookOf(s, room?.host) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
   });
   const sides: [string, string] = v.mySeat === null ? (zh ? ["A 队", "B 队"] : ["Team A", "Team B"]) : zh ? ["我们", "对方"] : ["Us", "Them"];
   const wait = v.mySeat === null && !watching ? (zh ? "座位满了，你这局在旁边看" : "The seats are full. You're watching this one.") : "";
@@ -97,7 +94,7 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
         onCoach={setCoach}
         onMove={(mv) => g("move", { mv })}
         next={isHost && v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: () => g("next") } : null}
-        waiting={zh ? "下一手马上发" : "Next hand coming up"}
+        waiting={v.phase !== "hand" ? undefined : zh ? "下一手马上发" : "Next hand coming up"}
         shout={shout}
         corner={v.phase === "setup" || ended ? null : <Reactions />}
       >
@@ -124,12 +121,20 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
   );
 }
 
-/** One button for the four things anyone can call out: the hand needs the row they usually have. */
+/** One button for the four things anyone can call out (the hand needs the row they usually have): this phone's own 团子, and it says what was called. */
 function Reactions() {
-  const { act } = useRoom();
+  const { act, room, me } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
   const [open, setOpen] = useState(false);
+  const [said, setSaid] = useState<{ n: number; r: Reaction } | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const id = window.setTimeout(() => setSaid(null), 1900);
+    return () => window.clearTimeout(id);
+  }, [said]);
+  const mine = room?.seats.find((s) => s.id === me);
+  const look = mine ? lookOf(mine, room?.host) : { c: 0 };
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -157,14 +162,20 @@ function Reactions() {
               act({ a: "react", r });
               haptic(8);
               setOpen(false);
+              setSaid({ n: Date.now(), r });
             }}
           >
             {label(r)}
           </button>
         ))}
       <button type="button" className="eu-react-open" aria-expanded={open} aria-label={lang === "zh" ? "喊一声" : "Call something out"} onClick={() => setOpen(!open)}>
-        <SmilePlus size={24} aria-hidden="true" />
+        <Guest {...look} mood={said ? FEELS[said.r] : open ? "happy" : "idle"} />
       </button>
+      {said && !open && (
+        <span key={said.n} className="eu-say is-3 is-chat eu-said" aria-hidden="true">
+          {label(said.r)}
+        </span>
+      )}
     </div>
   );
 }

@@ -114,9 +114,10 @@ describe("the owner's page (/go/admin)", () => {
     expect(await page.text()).toContain('localStorage.getItem("changle.session")');
   });
 
-  it("only the owner: not signed in 401, someone else 403", async () => {
+  it("only the owner: not signed in 401, someone else 403, on a phone his key hasn't opened 423", async () => {
     expect((await call("/go/api/admin/submissions")).status).toBe(401);
     expect((await call("/go/api/admin/submissions", { headers: { authorization: `Bearer ${VISITOR}` } })).status).toBe(403);
+    expect(await call("/go/api/admin/submissions", { headers: { authorization: "Bearer test-session-owner-locked0" } })).toMatchObject({ status: 423, body: { error: "locked" } });
     expect((await asOwner("/go/api/admin/submissions")).body).toEqual({ pending: [], decided: [] });
   });
 

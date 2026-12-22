@@ -4,7 +4,7 @@ import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
 import { reduced } from "../../lib/motion";
 import { castOnline, type Member } from "../../party/undercover/cast";
-import { Choices, ChoicesLine, saysOf } from "../../party/undercover/Choices";
+import { Choices, ChoicesLine, ChoicesSheet, OWN_MIN, saysOf, WordsRow } from "../../party/undercover/Choices";
 import type { StageEngine, Shot } from "../../party/undercover/engine";
 import type { FaceName } from "../../party/undercover/Face";
 import { Left } from "../../party/undercover/Left";
@@ -17,7 +17,8 @@ import { Stage, type Light } from "../../party/undercover/Stage";
 import { Stamp } from "../../party/undercover/Stamp";
 import { useVerdict } from "../../party/undercover/useVerdict";
 import { brief, Name, Say, useFree, WordPairCards } from "../../party/undercover/Words";
-import { MAX_REDEALS, saidBefore, saysWord } from "../../shared/engine/games/undercover";
+import { NO_PAIR, WriteWords, type OwnPair } from "../../party/undercover/WriteWords";
+import { isPair, MAX_REDEALS, saidBefore, saysWord } from "../../shared/engine/games/undercover";
 import type { UcRole, UndercoverView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
@@ -33,7 +34,7 @@ const IDLE: FaceName[] = ["calm", "think", "calm", "sly", "calm", "worry", "calm
 /** 谁是卧底 online: the same stage as on one phone, with your own word in your own hand. */
 export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () => void }) {
   const { room, me, isHost, g, offset } = useRoom();
-  const { ui, tr, lang } = useStore();
+  const { ui, tr, lang, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const players = usePlayers();
@@ -45,9 +46,12 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
 
   const playing = v.phase !== "setup";
   // at the table: everyone who is playing; once the words are dealt, everyone who got one and is still here
-  const seated = useMemo(() => (room?.seats ?? []).filter((s) => (playing ? v.inGame.includes(s.id) : players.some((p) => p.id === s.id))), [room?.seats, playing, v.inGame, players]);
+  // (whoever wrote the words isn't in the game, but they're in the photo at the end)
+  const judge = v.judge ?? null;
+  const seated = useMemo(() => (room?.seats ?? []).filter((s) => (playing ? v.inGame.includes(s.id) || (v.phase === "end" && s.id === judge) : players.some((p) => p.id === s.id))), [room?.seats, playing, v.inGame, v.phase, judge, players]);
   const cast = useMemo(() => castOnline(seated, room?.host).map((m) => (m.id === me ? { ...m, name: ui("you") } : m)), [seated, room?.host, me, ui]);
-  const who = (id: string | null | undefined): Member | undefined => cast.find((m) => m.id === id);
+  const writer = useMemo(() => castOnline((room?.seats ?? []).filter((s) => s.id === judge), room?.host)[0], [room?.seats, room?.host, judge]);
+  const who = (id: string | null | undefined): Member | undefined => cast.find((m) => m.id === id) ?? (id && id === judge ? writer : undefined);
   const nameOf = (id: string | null | undefined) => who(id)?.name ?? "";
   const N = ({ id }: { id: string | null | undefined }) => {
     const m = who(id);
@@ -63,6 +67,9 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
 
   const inGame = v.inGame.includes(me);
   const alive = v.alive.includes(me);
+  /** where the next deal's words come from (a rooms server from before 2026-12-22 only says whether it's 成人档) */
+  const from = v.words ?? (v.adult ? "adult" : "daily");
+  const judging = judge === me;
   const speaker = v.order[v.speaker] ?? null;
   const speaking = v.phase === "talk" && speaker === me;
   // 平票加赛: the tied players describe again and everyone else votes between them
@@ -85,6 +92,10 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   /** 可疑: a mark of your own on somebody, which nobody else sees */
   const [doubts, setDoubts] = useState<string[]>([]);
   const [log, setLog] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  /** 自己出题: the pair being written on this phone; a host may leave it to the others */
+  const [typed, setTyped] = useState<OwnPair>(NO_PAIR);
+  const [writes, setWrites] = useState(true);
   const [poked, setPoked] = useState<{ id: string; face: FaceName } | null>(null);
   const word = v.phase === "word";
   useEffect(() => {
@@ -93,6 +104,12 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   }, [word, v.redeals]);
   useEffect(() => setDesc(""), [v.speaker, v.round, runoff]);
   useEffect(() => setGuess(""), [v.phase]);
+  // a game later there's a new pair to write, unless this phone's is still waiting
+  useEffect(() => {
+    if (v.phase !== "setup") return;
+    setTyped(NO_PAIR);
+    setWrites(true);
+  }, [v.phase, from]);
   useEffect(() => setSuspect(null), [v.phase, v.round, runoff]);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -135,7 +152,16 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   const card = v.isBlank
     ? { title: zh ? "你是白板" : "You're the blank", word: zh ? "没有词" : "No word", second: null, note: zh ? "听别人说，跟着演" : "Listen, and play along" }
     : { title: zh ? "你的词" : "Your word", word: v.myWord ? tr(v.myWord) : "", second: v.myWord ? (zh ? v.myWord.en : v.myWord.zh) : null, note: null };
-  const mineColor = who(me)?.color ?? 0;
+  // the judge's own card, held the same way: who is who, and both words
+  const secret = v.secret;
+  const named = (r: UcRole) => (secret ? (room?.seats ?? []).filter((s) => secret.roles[s.id] === r).map((s) => s.name) : []);
+  const file = secret && {
+    title: zh ? "卧底是" : "Undercover",
+    word: named("uc").join(zh ? "、" : ", "),
+    second: null,
+    note: [zh ? `平民 ${secret.civ.zh}` : `Civilians: ${secret.civ.en}`, zh ? `卧底 ${secret.uc.zh}` : `Undercover: ${secret.uc.en}`, named("blank").length > 0 && (zh ? `白板 ${named("blank").join("、")}` : `Blank: ${named("blank").join(", ")}`)].filter(Boolean).join("\n"),
+  };
+  const mineColor = (cast.find((m) => m.id === me) ?? writer)?.color ?? 0;
   const roleName = (r: UcRole) => (r === "civ" ? (zh ? "平民" : "Civilian") : r === "uc" ? (zh ? "卧底" : "Undercover") : zh ? "白板" : "Blank");
   const lost = (r: UcRole) => (v.winner === "civ" ? r !== "civ" : v.winner === "blank" ? r !== "blank" : r === "civ");
 
@@ -174,7 +200,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   const showing = v.phase === "reveal" || v.phase === "guess";
   for (const m of cast) if (playing && !v.alive.includes(m.id) && !(showing && m.id === outId)) looks[m.id] = { out: true, face: "dizzy", pose: "slump" };
   const each = (f: (id: string, i: number) => Look) => cast.forEach((m, i) => (v.alive.includes(m.id) || !playing) && (looks[m.id] = f(m.id, i)));
-  if (v.phase === "setup") each((_, i) => ({ face: ["calm", "happy", "calm", "think", "sly"][i % 5] as FaceName }));
+  if (v.phase === "setup") each((id, i) => (v.own?.wrote.includes(id) ? { face: "sly", badge: { text: "✓", tone: "ok" } } : { face: ["calm", "happy", "calm", "think", "sly"][i % 5] as FaceName }));
   else if (word) {
     light = peeking ? "low" : "on";
     each((id) => (id === me ? { face: peeking ? "think" : seen ? "happy" : "calm", pose: peeking ? "shy" : "rest", badge: v.ready.includes(id) ? { text: "✓", tone: "ok" } : null } : v.ready.includes(id) ? { face: "happy", badge: { text: "✓", tone: "ok" } } : { face: "think", pose: "shy" }));
@@ -212,10 +238,14 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
       for (const id of Object.keys(looks)) if (id !== outId) looks[id] = { ...looks[id], nameless: true };
     }
   } else if (v.phase === "end" && v.roles) {
-    const ids = cast.filter((m) => v.roles![m.id]).map((m) => m.id);
+    const ids = cast.filter((m) => v.roles![m.id] || m.id === judge).map((m) => m.id);
     shot = { kind: "line", ids, label: 46 };
     light = "party";
     for (const id of ids) {
+      if (id === judge) {
+        looks[id] = { role: "judge", face: "happy", tag: zh ? "法官" : "Judge", tone: "judge" };
+        continue;
+      }
       const r = v.roles[id];
       looks[id] = { role: r, face: lost(r) ? "cry" : r === "uc" ? "sly" : "happy", pose: lost(r) ? "slump" : "cheer", tag: r === "civ" ? null : roleName(r), tone: r };
     }
@@ -236,34 +266,65 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
     </button>
   );
   const left = v.alive.length;
+  const now = { people: players.length, uc: v.uc, blank: v.blank, words: from };
   const say = (() => {
     if (v.phase === "setup") {
-      const now = { people: players.length, uc: v.uc, blank: v.blank, adult: v.adult };
-      // a blank sits on the undercovers' side of the table, so it may take the place of one
-      const blankFits = v.maxSide >= 2;
+      const own = from === "own" ? v.own : null;
+      const need = (own ? OWN_MIN : 4) - players.length;
+      const short = need > 0 && (zh ? `${own ? `${OWN_MIN} 个人` : "4 个人"}就能开，还差 ${need} 个` : `${own ? "Five" : "Four"} people and you can start: ${need} more`);
+      const count = own?.wrote.length ?? 0;
+      // 自己出题: two empty cards on every phone, till a pair is handed in (or the host leaves it to the others)
+      const form = !!own && !watching && !own.mine && writes;
+      const handIn = () => {
+        if (!isPair(typed)) return;
+        g("own", typed);
+        haptic([10, 30, 14]);
+        sfx.cardSlide();
+      };
+      if (form)
+        return (
+          <Say k="own" over={count ? (zh ? `${count} 个人写好了` : `${count} handed in`) : zh ? "别让人看见" : "Don't let anyone look"} head={zh ? "写两个像又不一样的词" : "Write two similar words"}>
+            <WriteWords value={typed} onChange={setTyped} onDone={handIn} lang={lang} />
+            <div className="uc-buttons">
+              {isHost && (
+                <button type="button" className="btn btn-ghost btn-lg uc-narrow" onClick={() => setWrites(false)}>
+                  {zh ? "先不写" : "Not now"}
+                </button>
+              )}
+              <button type="button" className={big} disabled={!isPair(typed)} onClick={handIn}>
+                {zh ? "交上去" : "Hand it in"}
+              </button>
+            </div>
+          </Say>
+        );
+      const change = own && !watching && (
+        <button
+          type="button"
+          className="uc-quiet"
+          onClick={() => {
+            // back in your own hands, to write it again
+            setTyped(own.mine ?? NO_PAIR);
+            setWrites(true);
+            if (own.mine) g("own", NO_PAIR);
+          }}
+        >
+          {own.mine ? (zh ? "改一改" : "Change mine") : zh ? "我也写一对" : "Write one too"}
+        </button>
+      );
       return (
         <Say
-          k="setup"
-          over={isHost ? undefined : saysOf(now, zh).filter(Boolean).join(" · ")}
-          head={zh ? "你们当中，混进了卧底" : "Someone here is undercover"}
-          sub={players.length < 4 ? (zh ? `4 个人就能开，还差 ${4 - players.length} 个` : `Four people and you can start: ${4 - players.length} more`) : zh ? "大家的词都一样，只有卧底的差一点点。" : "Everyone gets the same word. The undercover's is a little off."}
+          k={`setup-${from}`}
+          over={own ? <><span>{zh ? `${count} 个人写好了` : `${count} handed in`}</span>{change}</> : isHost ? undefined : saysOf(now, zh).filter(Boolean).join(" · ")}
+          head={own ? (own.mine ? (zh ? "交上去了" : "Handed in") : zh ? "大家在出题" : "The table is writing") : zh ? "你们当中，混进了卧底" : "Someone here is undercover"}
+          sub={short || (own ? (zh ? "抽到谁的，谁当法官，这局不玩" : "Whoever's pair is drawn judges, and sits this one out") : isHost && v.round > 0 ? undefined : zh ? "大家的词都一样，只有卧底的差一点点。" : "Everyone gets the same word. The undercover's is a little off.")}
         >
           {isHost ? (
             <>
-              <ChoicesLine says={saysOf(now, zh)} lang={lang}>
-                <Choices
-                  now={now}
-                  max={Math.min(3, v.maxSide - (v.blank ? 1 : 0))}
-                  blankFits={blankFits}
-                  zh={zh}
-                  onUc={(uc) => g("config", { uc })}
-                  onBlank={(on) => g("config", { blank: on, ...(on && v.uc + 1 > v.maxSide ? { uc: v.maxSide - 1 } : {}) })}
-                  onAdult={(on) => g("config", { adult: on })}
-                />
-              </ChoicesLine>
+              {v.round > 0 && !own && <WordsRow now={from} people={players.length} family={family} zh={zh} onPick={(w) => g("config", { words: w })} />}
+              <ChoicesLine says={saysOf(now, zh)} lang={lang} onOpen={() => setChoosing(true)} />
               <div className="uc-buttons">
-                <button type="button" className={big} onClick={() => g("deal")} disabled={players.length < 4}>
-                  {zh ? "发词" : "Deal the words"}
+                <button type="button" className={big} onClick={() => g("deal")} disabled={need > 0 || (!!own && !count)}>
+                  {own && !count ? (zh ? "等人写好一对" : "Waiting for a pair") : own ? (zh ? "抽一对，发词" : "Draw a pair and deal") : zh ? "发词" : "Deal the words"}
                 </button>
               </div>
             </>
@@ -273,11 +334,22 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
         </Say>
       );
     }
+    if (word && file)
+      return (
+        <Say k={`word-judge-${v.redeals}`} over={`${v.ready.length} / ${v.alive.length} ${zh ? "看好了" : "ready"}`} head={zh ? "抽到你出的题，你是法官" : "Your pair was drawn: you're the judge"}>
+          <SecretCard lang={lang} {...file} color={mineColor} seen={seen} onOpen={setPeeking} onSeen={() => setSeen(true)} label={ui("you")} hint={zh ? "按住看答案" : "Hold to look"} />
+        </Say>
+      );
     if (word)
       return inGame && !watching ? (
         <Say
           k={`word-${v.redeals}`}
-          over={v.redeals > 0 && !seen ? (zh ? "换了一组新词，再看一次" : "A fresh pair: look again") : `${v.ready.length} / ${v.alive.length} ${zh ? "看好了" : "ready"}`}
+          over={
+            <>
+              {writer && <span>{zh ? <><N id={judge} /> 出的题</> : <><N id={judge} /> wrote it</>}</span>}
+              <span>{v.redeals > 0 && !seen ? (zh ? "换了一组新词，再看一次" : "A fresh pair: look again") : `${v.ready.length} / ${v.alive.length} ${zh ? "看好了" : "ready"}`}</span>
+            </>
+          }
           head={v.ready.includes(me) ? (zh ? "记住了，等大家看完" : "Got it. Waiting for the others") : zh ? "按住看你的词，别给人看见" : "Hold to see your word. Don't let anyone look"}
         >
           <SecretCard
@@ -357,7 +429,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
               ))}
             </ul>
           ) : (
-            <p className="uc-sub">{alive ? (zh ? "觉得谁可疑就点他一下，只有你看得见" : "Tap anyone who sounds off. Only you see the mark") : zh ? "你已出局，看他们演" : "You're out. Enjoy the show"}</p>
+            <p className="uc-sub">{alive ? (zh ? "觉得谁可疑就点他一下，只有你看得见" : "Tap anyone who sounds off. Only you see the mark") : judging ? (zh ? "你是法官，看他们演，别笑出来" : "You're the judge. Keep a straight face") : zh ? "你已出局，看他们演" : "You're out. Enjoy the show"}</p>
           )}
         </Say>
       );
@@ -370,7 +442,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
           {records}
         </>
       );
-      if (!voting) return <Say k="vote-watch" over={over} head={alive ? (zh ? "你在加赛里，等其他人投" : "You're in the run-off. The others are voting") : zh ? "投票中" : "The vote is on"} />;
+      if (!voting) return <Say k="vote-watch" over={over} head={alive ? (zh ? "你在加赛里，等其他人投" : "You're in the run-off. The others are voting") : zh ? "投票中" : "The vote is on"} sub={judging ? (zh ? "你是法官，这票你不投" : "You're the judge: no vote for you") : undefined} />;
       if (suspect) {
         const lines = linesOf(suspect);
         const same = v.myVote === suspect;
@@ -496,7 +568,9 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
             <ShareCase
               make={() => {
                 if (!v.pair || !v.roles) return null;
-                const people = cast.filter((m) => v.roles![m.id]).map((m) => ({ who: { ...m, name: room?.seats.find((s) => s.id === m.id)?.name ?? m.name }, role: v.roles![m.id], lost: lost(v.roles![m.id]) }));
+                const people = cast
+                  .filter((m) => v.roles![m.id] || m.id === judge)
+                  .map((m) => ({ who: { ...m, name: room?.seats.find((s) => s.id === m.id)?.name ?? m.name }, role: m.id === judge ? ("judge" as const) : v.roles![m.id], lost: m.id !== judge && lost(v.roles![m.id]) }));
                 const ucs = people.filter((p) => p.role === "uc");
                 const quote = ucs.flatMap((p) => linesOf(p.who.id).map((l) => ({ who: p.who.name, line: l.line })))[0] ?? null;
                 return { lang, winner: v.winner ?? "civ", civ: v.pair.civ, uc: v.pair.uc, people, quote };
@@ -523,15 +597,22 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   })();
 
   function nextButton() {
-    if (!isHost) return <Waiting>{zh ? `等主人 ${hostName}` : `Waiting for ${hostName}`}</Waiting>;
+    // the phone takes only the exact word: the table can count a near miss (土豆 for 马铃薯), and so can whoever wrote it
+    const near = v.guess && v.guess.text && !v.guess.right && (isHost || judging) && (
+      <button type="button" className="uc-quiet" onClick={() => g("guessOk")}>
+        {zh ? "意思对上了，算他猜中" : "Close enough: count it as right"}
+      </button>
+    );
+    if (!isHost)
+      return (
+        <>
+          {near}
+          <Waiting>{zh ? `等主人 ${hostName}` : `Waiting for ${hostName}`}</Waiting>
+        </>
+      );
     return (
       <>
-        {v.guess && v.guess.text && !v.guess.right && (
-          // the phone takes only the exact word: the table can count a near miss (土豆 for 马铃薯)
-          <button type="button" className="uc-quiet" onClick={() => g("guessOk")}>
-            {zh ? "意思对上了，算他猜中" : "Close enough: count it as right"}
-          </button>
-        )}
+        {near}
         <div className="uc-buttons">
           <button type="button" className={big} onClick={() => g("next")}>
             {v.winner ? (zh ? "看结案" : "Close the case") : runoff ? (zh ? "开始加赛" : "Start the run-off") : zh ? "下一轮" : "Next round"}
@@ -544,6 +625,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   const lines = zh
     ? ["每个人在自己的手机上按住卡片看词。大多数人的词一样，卧底的差一点点。", "按顺序用一句话描述自己的词，打出来或者直接说，不能说出词里的字。", "在手机上投票，票最多的出局。平票的人加赛再说一句，又平了就没人出局。", `卧底全部出局，平民赢；卧底人数追平平民，卧底赢。输的一方${custom ? "受罚" : "喝"}。`, "加了白板：白板没有词，跟卧底一伙。出局时能猜一次平民的词，猜中他一个人赢。"]
     : ["Everyone holds the card on their own phone to see a word. Most share the same one; the undercover's is a little off.", "In turn, describe your word in one line, typed or out loud. Don't say the word itself.", "Vote on your phone: the most votes is out. The tied describe once more; tied again and nobody goes.", `All undercovers out: civilians win. Undercovers as many as civilians: undercovers win. The losing side ${custom ? "takes the penalty" : "drinks"}.`, "With a blank: it has no word and sides with the undercover. Voted out, it gets one guess at the civilians' word and wins alone if it's right."];
+  if (from === "own" || judge) lines.push(zh ? "自己出题：每人写一对像又不一样的词，抽到谁的谁当法官，这局不玩。没抽到的留着下一局用。" : "Your own words: everyone writes two similar words. If yours are drawn you judge and sit the game out. The rest wait for the next one.");
   const rules = (
     <ol className="rule-list">
       {lines.map((l, i) => (
@@ -554,7 +636,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
       ))}
     </ol>
   );
-  const holds = inGame && !watching && (v.phase === "talk" || v.phase === "vote" || (v.phase === "guess" && !guessing));
+  const holds = (inGame || judging) && !watching && (v.phase === "talk" || v.phase === "vote" || (v.phase === "guess" && !guessing));
 
   return (
     <NetFrame title={UI.gameUndercover} rules={rules} onLeave={onLeave} follow={false}>
@@ -579,7 +661,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
       <div className="uc-words" ref={words} aria-live="polite">
         {holds && (
           <div className="uc-mine">
-            <SecretCard mini lang={lang} {...card} color={mineColor} seen onOpen={setPeeking} label={ui("you")} />
+            <SecretCard mini lang={lang} {...(file ?? card)} color={mineColor} seen onOpen={setPeeking} label={ui("you")} hint={file ? (zh ? "谁是谁" : "Roles") : undefined} />
           </div>
         )}
         {say}
@@ -590,9 +672,25 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
             <HostButton onClick={() => g("force", { phase: v.phase })}>{v.phase === "talk" ? (zh ? "直接投票" : "Go to the vote") : v.phase === "vote" ? (zh ? "现在开票" : "Count now") : v.phase === "guess" ? (zh ? "不等了" : "Stop waiting") : zh ? "不等了，开始" : "Start now"}</HostButton>
           )}
           {/* 换一组词: someone doesn't know the word, or the table had it lately; the tap carries the count it saw */}
-          {word && v.redeals < MAX_REDEALS && <HostButton onClick={() => g("redeal", { n: v.redeals })}>{zh ? "换一组词" : "New pair"}</HostButton>}
+          {word && v.redeals < MAX_REDEALS && (!judge || !!v.own?.wrote.length) && <HostButton onClick={() => g("redeal", { n: v.redeals })}>{zh ? "换一组词" : "New pair"}</HostButton>}
         </HostRow>
       </div>
+      {isHost && (
+        <ChoicesSheet open={choosing && v.phase === "setup"} onClose={() => setChoosing(false)} lang={lang}>
+          <Choices
+            now={now}
+            max={Math.min(3, v.maxSide - (v.blank ? 1 : 0))}
+            // (a blank sits on the undercovers' side of the table, so it may take the place of one)
+            blankFits={v.maxSide >= 2}
+            zh={zh}
+            family={family}
+            net
+            onUc={(uc) => g("config", { uc })}
+            onBlank={(on) => g("config", { blank: on, ...(on && v.uc + 1 > v.maxSide ? { uc: v.maxSide - 1 } : {}) })}
+            onWords={(w) => g("config", { words: w })}
+          />
+        </ChoicesSheet>
+      )}
       <Sheet open={log} onClose={() => setLog(false)} lang={lang} title={v.roles ? (zh ? "复盘" : "Replay") : zh ? "前几轮说了什么" : "Earlier rounds"}>
         <Rounds said={v.said} who={who} lang={lang} roles={v.roles} />
       </Sheet>
