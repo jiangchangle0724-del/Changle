@@ -55,6 +55,7 @@ export function Table({
   corner,
   shout,
   chairs = null,
+  deals = false,
   children,
 }: {
   v: EuchreView;
@@ -81,6 +82,8 @@ export function Table({
   shout?: Shout | null;
   /** before the first deal: a button stands at the empty chairs (the nearest one's too: "all"), and what lies on the cloth makes room */
   chairs?: "far" | "all" | null;
+  /** nobody sits here, but the buttons that deal do: the host only watches */
+  deals?: boolean;
   /** the setup's own buttons, or the end of the game, over the table */
   children?: (L: Layout) => ReactNode;
 }) {
@@ -111,17 +114,17 @@ export function Table({
       const keeps = getComputedStyle(spot);
       const safe = parseFloat(keeps.paddingBottom) || 0;
       const ends = Math.max(parseFloat(keeps.paddingLeft) || 0, parseFloat(keeps.paddingRight) || 0);
-      const sig = [w, h, top, safe, ends, holds].join();
+      const sig = [w, h, top, safe, ends, holds, deals].join();
       if (!w || !h || sig === last) return;
       last = sig;
-      setL(layoutOf({ w, h, top, safe, ends }, { hand: holds, tv }));
+      setL(layoutOf({ w, h, top, safe, ends }, { hand: holds, tv, deals }));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(layer);
     ro.observe(spot.parentElement!);
     return () => ro.disconnect();
-  }, [tv, holds]);
+  }, [tv, holds, deals]);
   useEffect(() => afterTable(() => warm(cardPics())), []);
   // held upright the table is at its biggest: no hint to turn the phone (ui/ScreenHints.tsx); held sideways, the one about the toolbar may come
   useEffect(() => {
@@ -546,7 +549,7 @@ export function Table({
   const ask = myTurn ? `${solo ?? askOf(v, lang, who(v.dealer).name)}${flick ? (zh ? "。点一下，或往上一甩" : ". Tap it, or flick it up") : ""}` : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
   // (what it said stays on it while it fades)
   const asked = useRef<Omit<Parameters<typeof Ask>[0], "L" | "lang" | "no" | "coach"> | null>(null);
-  if (ask) asked.current = { ask, advice: myTurn && advice ? whisper(advice, lang) : null, go: advice?.move.t !== "pass", onCoach: myTurn ? onCoach : undefined, up: bidding };
+  if (ask) asked.current = { ask, advice: myTurn && advice ? whisper(advice, lang) : null, go: advice?.move.t !== "pass" && advice?.why.k !== "cant-win", onCoach: myTurn ? onCoach : undefined, up: bidding };
   const news = useNews(v, who, lang, up);
   const end = ended && v.result ? { ...handEnd(v.result, us, (t) => sides[t === us ? 0 : 1], v.maker === null ? "" : who(v.maker).name, me === null, lang), points: `${sides[v.result.team === us ? 0 : 1]} +${v.result.points}`, tone: (me === null ? "plain" : v.result.team === us ? "good" : "bad") as "good" | "bad" | "plain", big: v.result.points > 1 } : null;
   const cls = `${tv ? "is-tv" : ""} ${L?.wide ? "is-wide" : ""}`;
