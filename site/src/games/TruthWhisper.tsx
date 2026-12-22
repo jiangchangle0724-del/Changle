@@ -106,10 +106,10 @@ export function WhisperCoin({ landed, lang }: { landed: "open" | "hidden" | null
   );
 }
 
-/** Whom the one picked named out loud: a tap on the name, so the phone (and the room) knows. */
+/** Whom the one picked named out loud: a tap on the name, so the phone (and the room) knows. A full table is faces with names under them, as round the bottle. */
 export function WhisperNames({ people, onPick, lang, ask }: { people: { id: string; name: string; face?: ReactNode }[]; onPick: (id: string) => void; lang: Lang; ask: string }) {
   return (
-    <div className="whisper-names" role="group" aria-label={ask}>
+    <div className="whisper-names" role="group" aria-label={ask} data-many={people.length > 8 ? "" : undefined}>
       <p className="whisper-ask">{ask}</p>
       <div className="whisper-chips">
         {people.map((p) => (

@@ -323,6 +323,9 @@ export function TruthTable({
       }),
     [n],
   );
+  // (the furthest down and out anyone sits: the plate is as big as they leave room for)
+  const low = Math.max(0.3, ...spots.map((p) => p.y));
+  const wide = Math.max(0.86, ...spots.map((p) => p.x));
   const pickedAt = picked ? seats.findIndex((p) => p.id === picked) : -1;
 
   // the faces: written straight onto the page, a spin changes them many times a second
@@ -461,7 +464,7 @@ export function TruthTable({
   }, [pickedAt, pop, spots]);
 
   return (
-    <div ref={box} className="td-table" data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n } as CSSProperties} {...handlers}>
+    <div ref={box} className="td-table" data-heat={heat} data-picked={pickedAt >= 0 || undefined} data-grab={grab || undefined} data-many={n > 8 || undefined} style={{ "--n": n, "--low": low.toFixed(3), "--wide": wide.toFixed(3) } as CSSProperties} {...handlers}>
       <GlassTable rotation={rotation} heat={heat} dry={dry} lang={lang} picked={pickedAt >= 0} pop={pop} behind={behind} />
       <ul className="td-seats">
         {seats.map((p, i) => (
@@ -476,6 +479,7 @@ export function TruthTable({
             }}
             className="td-seat"
             data-up={spots[i] && spots[i].y < -0.4 ? "" : undefined}
+            data-side={spots[i] && spots[i].x > 0.01 ? "right" : undefined}
             data-me={p.me ? "" : undefined}
             style={{ "--x": spots[i]?.x ?? 0, "--y": spots[i]?.y ?? 0, "--dp": p.color } as CSSProperties}
           >

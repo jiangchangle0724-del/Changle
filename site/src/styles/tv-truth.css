@@ -15,7 +15,8 @@
 }
 .tvtd .td-table {
   --seat: clamp(58px, calc(100cqmin * 1.4 / var(--n)), 96px);
-  --d: min((100cqw - var(--seat) - 56px) / var(--out), (100cqh - var(--seat) - 80px) / var(--out));
+  --line: 40px;
+  --side: 56px;
   touch-action: auto;
 }
 .tvtd .td-seat-name {

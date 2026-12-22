@@ -197,11 +197,23 @@
   opacity: 0.12;
 }
 .td-table {
-  /* how big a seat is and how wide that leaves the plate: names keep a line above or below it */
+  /* how big a seat is, and as wide a plate as that leaves: everyone keeps a line for a name above or
+     below, and with an odd number at the table nobody sits right at the bottom (--low, --wide: how
+     far down and out the furthest of them sit), so three people get a bigger one than four */
   --seat: clamp(34px, calc(100cqmin * 1.5 / var(--n)), clamp(40px, 14.5cqmin, 84px));
   --out: 1.05;
-  --d: min((100cqw - var(--seat) - var(--space-6) - var(--space-1)) / var(--out), (100cqh - var(--seat) - var(--space-12)) / var(--out));
+  --line: calc(var(--seat) * 0.06 + 22px);
+  --side: calc(var(--space-6) + var(--space-1));
+  --d: min(
+    (100cqw - var(--seat) - var(--side)) / (var(--out) * var(--wide, 1)),
+    88cqw,
+    (100cqh - var(--seat) - 2 * var(--line)) * 2 / (var(--out) * (1 + var(--low, 1))),
+    (100cqh - var(--seat) / 2 - 1.5 * var(--line)) * 2 / (var(--out) + 1)
+  );
+  --above: calc((var(--d) * var(--out) + var(--seat)) / 2 + var(--line));
+  --below: max(var(--d) / 2 + var(--line) / 2, (var(--d) * var(--out) * var(--low, 1) + var(--seat)) / 2 + var(--line));
   position: relative;
+  top: calc((var(--above) - var(--below)) / 2);
   width: var(--d);
   aspect-ratio: 1;
   touch-action: none;
@@ -291,7 +303,7 @@
   position: absolute;
   top: calc(100% + 1px);
   left: 50%;
-  max-width: min(var(--edge), var(--near));
+  max-width: min(var(--near), calc(var(--edge) / 2 + var(--near) / 2));
   overflow: hidden;
   color: var(--moon);
   font-size: clamp(var(--text-sm), calc(var(--seat) * 0.25), var(--text-lg));
@@ -303,7 +315,11 @@
     0 1px 2px var(--night),
     0 0 var(--space-2) var(--night);
   white-space: nowrap;
-  transform: translateX(-50%);
+  /* under their face; a long one by the edge of the screen slides in instead of being cut */
+  transform: translateX(max(-50%, var(--edge) / -2));
+}
+.td-seat[data-side="right"] .td-seat-name {
+  transform: translateX(min(-50%, var(--edge) / 2 - 100%));
 }
 .td-seat[data-up] .td-seat-name {
   top: auto;
@@ -1076,10 +1092,17 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: var(--space-3);
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* in the middle while they fit, from the top when they don't (justify-content: center hides the first ones) */
+.whisper-names > :first-child {
+  margin-top: auto;
+}
+.whisper-names > :last-child {
+  margin-bottom: auto;
 }
 .whisper-ask,
 .whisper-named {
@@ -1124,6 +1147,35 @@
   width: var(--space-8) !important;
   height: var(--space-8) !important;
   flex: none;
+}
+/* a full table: faces, their names under them, as round the bottle */
+.whisper-names[data-many] {
+  gap: var(--space-2);
+}
+.whisper-names[data-many] .whisper-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--tap) + var(--space-2)), 1fr));
+  gap: var(--space-1);
+}
+.whisper-names[data-many] .whisper-chip {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-1) 2px;
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--night) 88%, transparent);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+.whisper-names[data-many] .whisper-chip > span:last-child {
+  max-width: 100%;
+}
+.whisper-names[data-many] .whisper-self {
+  display: none;
+}
+.whisper-names[data-many] > .whisper-chips {
+  margin-bottom: auto;
 }
 .td-coin {
   flex: 1;
