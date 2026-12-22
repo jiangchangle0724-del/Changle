@@ -213,23 +213,26 @@ def no_errors(t):
 def t_superlatives(t):
     t.start("superlatives")
     ok(t.wait_phase("setup"), "superlatives: the host's setup first")
-    ok(until(lambda: t.tv.locator(".tvs-packs li.is-on").count() == 3, 5000), "superlatives: the packs picked light up on the big screen")
-    t.host.get_by_role("button", name="开始颁奖").click()
-    ok(t.wait_phase("vote"), "superlatives: the vote is up on the screens")
-    t.tv.wait_for_timeout(1500)
-    shot(t.screens, "sup-01-vote")
-    ok(t.tv.locator(".tvs-plaque").count() == 1 and t.tv.locator(".tvx-person").count() == 3, "superlatives: the award on its plaque, the three players standing")
-    ok(t.watcher.locator(".tvx-person").count() == 3, "superlatives: the watcher isn't one of the nominees")
-    players = t.players
-    pids = [me(g) for g in players]
-    names = {me(g): g._name for g in players}
-    # Steve and Mia vote for 小林; the screens light up who has voted, not for whom
-    players[0].locator(".ballot .nominee", has_text=NAMES[2]).click()
+    ok(until(lambda: t.tv.locator(".tvs-wait .aw-star").count() == 3, 5000), "superlatives: behind the curtain, tonight's three")
+    ok(L("饭桌", "At the Table") in t.tv.locator(".tvs-wait").inner_text(), "superlatives: ...and the packs picked")
     t.tv.wait_for_timeout(700)
-    players[1].locator(".ballot .nominee", has_text=NAMES[2]).click()
+    shot(t.screens, "sup-00-setup")
+    t.host.get_by_role("button", name=L("开始颁奖", "Start the show")).click()
+    ok(t.wait_phase("vote"), "superlatives: the vote is up on the screens")
+    t.tv.wait_for_timeout(2200)
+    shot(t.screens, "sup-01-vote")
+    ok(t.tv.locator(".aw-sign-main").count() == 1 and t.tv.locator(".aw-star").count() == 3, "superlatives: the award on its sign, the three players on the stage")
+    ok(t.watcher.locator(".aw-star").count() == 3, "superlatives: the watcher isn't one of the nominees")
+    players = t.players
+    pick = lambda g, name: g.locator(".aw-star", has_text=name).click()
+    foot = lambda g, label: g.locator(".aw-foot .btn", has_text=re.compile(label))
+    # Steve and Mia vote for 小林; the screens tick off who has voted, not for whom
+    pick(players[0], NAMES[2])
+    t.tv.wait_for_timeout(700)
+    pick(players[1], NAMES[2])
     ok(until(lambda: len(view(t.tv)["voted"]) == 2), "superlatives: two votes in")
     # (the vote has a clock: look first, then the pictures)
-    ok(until(lambda: t.tv.locator('.tvx-person[data-state="voted"]').count() == 2, 3000), "superlatives: the two who voted light up")
+    ok(until(lambda: t.tv.locator(".aw-done").count() == 2 and "2/3" in t.tv.locator(".tvs-count").inner_text(), 3000), "superlatives: a tick by the two who voted")
     for pg in t.screens:
         txt = pg.evaluate("() => document.body.innerText")
         ok(all(txt.count(n) == 1 for n in NAMES), f"superlatives: the {pg._name} names nobody twice before the reveal (no who-voted-for-whom)")
@@ -246,51 +249,87 @@ def t_superlatives(t):
     t.watcher.set_viewport_size({"width": 844, "height": 390})
     ok(until(lambda: t.watcher.locator(".watch-turn.is-turned").count() == 0, 3000), "superlatives: sideways again, the right way up")
     ok(view(t.tv)["phase"] == "vote", "superlatives: still voting (a machine this busy can let the clock run out)")
-    players[2].locator(".ballot .nominee", has_text=NAMES[0]).click()
-    ok(t.wait_phase("reveal"), "superlatives: all in, the reveal")
-    t.tv.wait_for_timeout(300)
-    shot([t.tv], "sup-03-drumroll")
-    ok(until(lambda: all(s.locator(".tv-stamp").count() == 1 for s in t.screens), 6000), "superlatives: the winner's penalty on the screens")
+    pick(players[2], NAMES[0])
+    ok(t.wait_phase("open"), "superlatives: all in: the envelope")
+    ok(all(not view(s)["winners"] for s in t.screens), "superlatives: no screen is told who won before the card is out")
+    opener = P.by_pid(players, view(t.host)["opener"])
+    ok(until(lambda: opener._name in t.tv.locator(".tvs-host").inner_text(), 3000), "superlatives: the screen says who presents it")
+
+    def half():
+        # the card on every screen is where the presenter's finger has it
+        ok(until(lambda: all(P.sup_out(s) > 0.2 for s in t.screens), 5000), "superlatives: the card comes up on the screens under the presenter's finger")
+        ok(all(s.locator(".aw-slip-back").count() == 1 for s in t.screens), "superlatives: ...with its back to the room")
+        ok(t.tv.locator(".tvs-and").count() == 1, "superlatives: ...and the award goes to")
+        shot(t.screens, "sup-03-envelope")
+
+    P.sup_pull(opener, half)
+    ok(t.wait_phase("reveal"), "superlatives: out it comes")
+    ok(until(lambda: NAMES[2] in t.tv.locator(".aw-win-name").inner_text(), 6000), "superlatives: 小林 takes it on the podium")
+    t.tv.wait_for_timeout(1500)
+    ok(L("2 票", "2 votes") in t.tv.locator(".aw-said").inner_text(), "superlatives: the votes, once it's out")
+    # what a phone throws flies on the big screen
+    P.sup_throw(players[0], ".aw-pad", 5)
+    ok(until(lambda: t.tv.locator(".aw-back-n").count() == 1, 4000), "superlatives: what Steve throws flies on the big screen")
     shot(t.screens, "sup-04-winner")
-    ok(NAMES[2] in t.tv.locator(".tvs-winner").inner_text(), "superlatives: 小林 takes it in the spotlight")
-    ok(t.tv.locator(".tvs-vote-row").count() == 2, "superlatives: the votes, as bars, once it's out")
-    # quickly through the rest: one vote and the host reveals
-    for _ in range(40):
-        if view(t.host)["phase"] == "ceremony":
+    foot(t.host, L("喝一口", "drink")).click()
+    ok(until(lambda: all(s.locator(".tv-stamp").count() == 1 for s in t.screens), 6000), "superlatives: the winner's penalty on the screens")
+    t.tv.wait_for_timeout(700)
+    shot([t.tv], "sup-05-stamp")
+    # quickly through the rest: one vote, the host opens the vote, the presenter the envelope
+    for _ in range(60):
+        v = view(t.host)
+        if v["phase"] == "ceremony":
             break
-        clear_stamps(players)
-        if view(t.host)["phase"] == "reveal":
-            t.host.wait_for_timeout(2700)
-            clear_stamps(players)
-            t.host.get_by_role("button", name=re.compile(L("下一个奖|开颁奖典礼", "Next award|On to the awards"))).click()
-            until(lambda: view(t.host)["phase"] != "reveal", 3000)
-            continue
-        g = players[(view(t.host)["round"]) % 3]
-        g.locator(".ballot .nominee:not([disabled])").nth(view(t.host)["round"] % 2).click()
-        t.host.wait_for_timeout(250)
-        t.host.get_by_role("button", name=L("现在揭晓", "Reveal now")).click()
-        until(lambda: view(t.host)["phase"] != "vote", 3000)
-    ok(t.wait_phase("ceremony"), "superlatives: eight awards, then the ceremony")
-    t.tv.wait_for_timeout(3200)
+        clear_stamps(players, wait=False)
+        t.host.wait_for_timeout(500)
+        if v["phase"] == "vote":
+            g = players[v["round"] % 3]
+            if not v["voted"]:
+                g.locator(".aw-star:not([disabled])").nth(v["round"] % 2).click()
+                t.host.wait_for_timeout(300)
+            # (the host's "open it now" comes once the host has voted too)
+            if not view(t.host)["myVote"]:
+                t.host.locator(".aw-star:not([disabled])").first.click()
+                t.host.wait_for_timeout(300)
+            if view(t.host)["phase"] == "vote":
+                foot(t.host, L("开奖", "Open it now")).click()
+            until(lambda: view(t.host)["phase"] != "vote", 3000)
+        elif v["phase"] == "open":
+            foot(P.by_pid(players, v["opener"]), L("^拆开", "^Open it")).click()
+            until(lambda: view(t.host)["phase"] != "open", 8000)
+        elif v["phase"] == "reveal":
+            b = t.host.locator(".aw-foot .btn-primary")
+            if b.is_enabled():
+                b.click()
+            t.host.wait_for_timeout(500)
+    ok(t.wait_phase("ceremony"), "superlatives: five awards, then the group photo")
+    t.tv.wait_for_timeout(4200)
     shot(t.screens, "sup-06-ceremony")
-    ok(t.tv.locator(".tvx-podium .tvx-place").count() == 3 and t.tv.locator(".tvs-honours li").count() >= 1, "superlatives: the podium and the night's awards")
+    ok(t.tv.locator(".aw-last").count() == 3 and all(x.strip() for x in t.tv.locator(".aw-last-title").all_inner_texts()), "superlatives: everyone on the photo, each with a title")
     t.end()
     # paranoia: the screens never learn the title; they show who is reading it, and the name called out
     t.start("superlatives")
     ok(t.wait_phase("setup"), "superlatives paranoia: the setup again")
-    t.host.get_by_role("button", name=L("偷偷问", "Paranoia")).click()
-    t.host.get_by_role("button", name="开始颁奖").click()
+    t.host.locator(".game-setup").click()
+    t.host.wait_for_timeout(600)
+    t.host.locator(".seg button", has_text=L("偷偷问", "Paranoia")).first.click()
+    ok(until(lambda: L("偷偷问", "Paranoia") in t.tv.locator(".tvs-wait").inner_text(), 3000), "superlatives paranoia: the screen says how it is played")
+    t.host.locator("button", has_text=L("好了", "Done")).last.click()
+    t.host.wait_for_timeout(500)
+    t.host.get_by_role("button", name=L("开始颁奖", "Start the show")).click()
     ok(t.wait_phase("ask"), "superlatives paranoia: the host reads the first title")
-    t.tv.wait_for_timeout(1200)
-    ok("？？？" in t.tv.locator(".tvs-plaque").inner_text() and view(t.tv)["title"]["zh"] == "？？？", "superlatives paranoia: the plaque shows ？？？ (the screen is never told)")
-    ok(NAMES[0] in t.tv.locator(".tvs-ask").inner_text(), "superlatives paranoia: the screen says who is reading")
+    t.tv.wait_for_timeout(1600)
+    ok("？？？" in t.tv.locator(".aw-sign-main").inner_text() and view(t.tv)["title"]["zh"] == "？？？", "superlatives paranoia: the sign shows ？？？ (the screen is never told)")
+    ok(t.tv.evaluate("() => { const m = document.querySelector('.aw-sign-main'); return parseFloat(getComputedStyle(m).fontSize) / m.closest('.aw-sign-board').offsetWidth; }") > 0.15, "superlatives paranoia: ... as large as the sign takes")
+    ok(NAMES[0] in t.tv.locator(".aw-named").inner_text(), "superlatives paranoia: the screen says who is reading")
     shot(t.screens, "sup-07-ask")
-    players[0].locator(".ballot .nominee", has_text=NAMES[1]).click()
+    pick(players[0], NAMES[1])
+    foot(t.host, L("说出来了", "Said it")).click()
     ok(t.wait_phase("dare"), "superlatives paranoia: a name called out")
     t.tv.wait_for_timeout(1400)
-    ok(NAMES[1] in t.tv.locator(".tvs-named").inner_text() and "？？？" in t.tv.locator(".tvs-plaque").inner_text(), "superlatives paranoia: the name on the screen, the title still hidden")
+    ok(NAMES[1] in t.tv.locator(".aw-named").inner_text() and "？？？" in t.tv.locator(".aw-sign-main").inner_text(), "superlatives paranoia: the name on the screen, the title still hidden")
     shot(t.screens, "sup-08-dare")
-    players[1].get_by_role("button", name=L("喝一口，看题", "Drink and see it")).click()
+    foot(players[1], L("喝一口看题", "I'll drink")).click()
     ok(t.wait_phase("peek"), "superlatives paranoia: paid")
     ok(until(lambda: all(s.locator(".tv-stamp").count() == 1 for s in t.screens), 6000), "superlatives paranoia: the sip on the screens")
     ok("？？？" not in t.tv.locator(".tv-stamp").inner_text() and view(t.tv)["title"]["zh"] == "？？？", "superlatives paranoia: the stamp doesn't say the title, and the screen still doesn't know it")
@@ -1179,7 +1218,7 @@ def t_prompts(t):
                 return t.wait_phase("answer")
             for g in t.players:
                 if v["mode"] == "likely":
-                    g.locator(".pd-one:not([disabled]):not(.is-me)").first.click()
+                    g.locator(".pd-one:not([aria-disabled]):not(.is-me)").first.click()
                 elif me(g) != v.get("who"):
                     g.locator(".pn-answer.is-no").click()
             until(lambda: view(t.host)["phase"] == "reveal", 4000)

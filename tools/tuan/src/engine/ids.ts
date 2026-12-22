@@ -19,6 +19,8 @@ export const OFFER_RE = /^[2-9a-hjkmnp-z]{8}$/;
 /** One of a group buy's goods (its page: /tuan/t/<group buy>/<good>). */
 export const ITEM_RE = /^[0-9a-z]{4,24}$/;
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+/** A table in its shop's address, /tuan/s/<shop>/x7k2-pool-3 (桌码, T91; src/engine/table.ts): the codes' mark, which kind, and which one. */
+export const SPOT_RE = /^([2-9a-hjkmnp-z]{4})-([a-z0-9]{3,12})-([1-9]\d?)$/;
 /** A picture of the goods: the first 128 bits of its SHA-256, in hex (src/server/photos.ts). */
 export const PHOTO_RE = /^[0-9a-f]{32}$/;
 

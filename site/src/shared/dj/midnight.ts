@@ -62,16 +62,29 @@ export const MIDNIGHT = {
   most: 12,
 } as const;
 
-/** The midnight this moment is near: up to `pickS` before it, or an hour after. `t`: ms since 1970, `left`: seconds to go (less than 0: since). The clock is the device's own time zone. */
-export function midnightNear(t: number): { on: Midnight; at: number; left: number } | null {
-  const day = new Date(t);
-  const all = [nyeOf(day.getFullYear()), nyeOf(day.getFullYear() + 1), ...CNY.filter((c) => c[0] === day.getFullYear()).map(cnyOf)];
+/** The midnight this moment is near: up to `pickS` before it, or an hour after. `t`: ms since 1970, `left`: seconds to go (less than 0: since). `off`: minutes the place is ahead of UTC (the table's, or lib/here.ts's). */
+export function midnightNear(t: number, off: number): { on: Midnight; at: number; left: number } | null {
+  const y = new Date(t + off * 60_000).getUTCFullYear();
+  const all = [nyeOf(y), nyeOf(y + 1), ...CNY.filter((c) => c[0] === y).map(cnyOf)];
   for (const on of all) {
-    const at = new Date(on.y, on.m - 1, on.d).getTime();
+    const at = Date.UTC(on.y, on.m - 1, on.d) - off * 60_000;
     const left = (at - t) / 1000;
     if (left <= MIDNIGHT.pickS && left > -3600) return { on, at, left };
   }
   return null;
+}
+
+/** Whether one of them is within a day and a half: the phones tell the table what time it is where they are (`mostSay`). */
+export function midnightSoon(t: number): boolean {
+  const y = new Date(t).getUTCFullYear();
+  return [nyeOf(y), nyeOf(y + 1), ...CNY.filter((c) => c[0] === y).map(cnyOf)].some((on) => Math.abs(Date.UTC(on.y, on.m - 1, on.d) - t) < 36 * 3600_000);
+}
+
+/** What the table's clock is ahead of UTC, in minutes: what most of the phones here say theirs is (`first`'s of two the same), or null while none has. A TV may be years behind on its updates, or on another country's time; a guest's phone too, but not everyone's. */
+export function mostSay(said: Record<string, number>, here: readonly string[], first: string | null): number | null {
+  const n = new Map<number, number>();
+  for (const pid of here) if (said[pid] !== undefined) n.set(said[pid], (n.get(said[pid]) ?? 0) + (pid === first ? 1.5 : 1));
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 /** The midnight a key names, or null. */

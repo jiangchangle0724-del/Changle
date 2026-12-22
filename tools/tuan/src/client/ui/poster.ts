@@ -123,12 +123,12 @@ function picture(id: string): Promise<HTMLImageElement | null> {
 /** The poster, as a PNG. */
 /**
  * The address the code holds: the poster's, saying where it was found (`from=poster`, which the
- * site counts as where a visit came from); the foot shows it plain.
+ * site counts as where a visit came from; a code on a table is `qr`); the foot shows it plain.
  */
-export function scanned(link: string): string {
+export function scanned(link: string, from: "poster" | "qr" = "poster"): string {
   try {
     const url = new URL(link);
-    url.searchParams.set("from", "poster");
+    url.searchParams.set("from", from);
     return url.toString();
   } catch {
     return link;
@@ -576,4 +576,102 @@ export async function drawSign({ name, logo, accent, dark, head, also, kinds, li
   ctx.font = body(700, 28);
   ctx.fillText(`${brand} · ${link.replace(/^https?:\/\//, "")}`, W / 2, H - PAD - 8, width);
   return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("no picture"))), "image/png"));
+}
+
+/**
+ * 桌码 (T91): the codes for a shop's tables, six to a page of paper (US Letter at 150 dots an inch), to cut out along the lines
+ * and put one on each table: whose shop it is, which table, and what the code is for, in both languages. `fine`: twice
+ * as many dots, as a JPEG, for the PDF that goes to a printer (client/pdf.ts).
+ */
+export const CODES_PAGE = [1275, 1650] as const;
+export async function drawCodes({ name, logo, accent, dark, head, also, tables }: {
+  name: string;
+  logo: string | null;
+  accent: string;
+  dark: boolean;
+  head: string;
+  also: string;
+  /** `no`: as large as it goes; `place`: the same, said ("3 号台") */
+  tables: { no: string; place: string; what: string; link: string }[];
+}, fine = false): Promise<Blob> {
+  const c = look();
+  const [[PAGE_W, PAGE_H], EDGE, DOTS] = [CODES_PAGE, 50, fine ? 2 : 1];
+  const [w, h] = [(PAGE_W - EDGE * 2) / 2, (PAGE_H - EDGE * 2) / 3];
+  const display = (size: number) => `800 ${size}px ${c.display}`;
+  const body = (weight: number, size: number) => `${weight} ${size}px ${c.body}`;
+  const logoImg = logo ? await picture(logo) : null;
+  await Promise.allSettled([document.fonts.load(display(88), name + head + tables.map((one) => one.no + one.place).join("")), document.fonts.load(body(700, 36), also + tables.map((one) => one.what).join(""))]);
+  const canvas = document.createElement("canvas");
+  canvas.width = PAGE_W * DOTS;
+  canvas.height = PAGE_H * DOTS;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.scale(DOTS, DOTS);
+  ctx.fillStyle = c.paper;
+  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  const fit = (text: string, font: (size: number) => string, size: number, width: number) => {
+    ctx.font = font(size);
+    ctx.font = font(Math.min(size, Math.floor((size * width) / Math.max(1, ctx.measureText(text).width))));
+  };
+  tables.forEach((one, at) => {
+    const [x, y] = [EDGE + (at % 2) * w, EDGE + Math.floor(at / 2) * h];
+    // where to cut
+    ctx.save();
+    ctx.strokeStyle = through(c.night, 0.35);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 10]);
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+    const [left, top, wide, high] = [x + 22, y + 22, w - 44, h - 44];
+    ctx.fillStyle = accent;
+    rounded(ctx, left, top, wide, high, 36);
+    ctx.fill();
+    const ink = dark ? c.paper : c.night;
+    // the code, ink on paper, at the right
+    const CARD = 276;
+    const qr = encode(scanned(one.link, "qr"), { ecc: "M", border: 0 });
+    const dot = Math.floor((CARD - 40) / qr.size);
+    const drawn = dot * qr.size;
+    const [cx, cy] = [left + wide - CARD - 24, top + 24];
+    ctx.fillStyle = c.paper;
+    rounded(ctx, cx, cy, CARD, CARD, 28);
+    ctx.fill();
+    ctx.fillStyle = c.night;
+    for (let row = 0; row < qr.size; row++) for (let col = 0; col < qr.size; col++) if (qr.data[row][col]) ctx.fillRect(cx + (CARD - drawn) / 2 + col * dot, cy + (CARD - drawn) / 2 + row * dot, dot, dot);
+    // which table, at the left: its number as large as it goes, over what it is
+    const room = cx - left - 24 - 20;
+    ctx.fillStyle = ink;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    fit(one.no, display, 150, room);
+    ctx.fillText(one.no, left + 24, top + 24 + 138);
+    fit(one.place, display, 38, room);
+    ctx.fillText(one.place, left + 24, top + 24 + 206, room);
+    if (one.what) {
+      ctx.font = body(700, 26);
+      lines(ctx, one.what, room, 2).forEach((line, n) => ctx.fillText(line, left + 24, top + 24 + 250 + n * 34, room));
+    }
+    // what it's for, under both; and whose it is
+    fit(head, display, 38, wide - 48);
+    ctx.fillText(head, left + 24, top + CARD + 24 + 54, wide - 48);
+    fit(also, (size) => body(700, size), 26, wide - 48);
+    ctx.fillText(also, left + 24, top + CARD + 24 + 90, wide - 48);
+    const LOGO = 40;
+    let from = left + 24;
+    const foot = top + high - 24 - LOGO / 2;
+    if (logoImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(from + LOGO / 2, foot, LOGO / 2, 0, Math.PI * 2);
+      ctx.clip();
+      const side = Math.min(logoImg.naturalWidth, logoImg.naturalHeight);
+      ctx.drawImage(logoImg, (logoImg.naturalWidth - side) / 2, (logoImg.naturalHeight - side) / 2, side, side, from, foot - LOGO / 2, LOGO, LOGO);
+      ctx.restore();
+      from += LOGO + 12;
+    }
+    ctx.textBaseline = "middle";
+    ctx.font = display(26);
+    ctx.fillText(lines(ctx, name, left + wide - 24 - from, 1)[0] ?? "", from, foot);
+  });
+  return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("no picture"))), fine ? "image/jpeg" : "image/png", 0.92));
 }

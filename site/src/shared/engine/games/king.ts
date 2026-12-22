@@ -1,4 +1,4 @@
-import { COMMANDS, commandText, offerThree, OWN_MAX, ownText, type Command, type Heat } from "../../../data/king";
+import { COMMANDS, commandText, offerThree, OWN_MAX, ownText, seasonOf, type Command, type Heat } from "../../../data/king";
 import { fill, type T } from "../../../i18n";
 import type { KingOffer, KingView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
@@ -95,7 +95,7 @@ function deal(s: S, api: Api) {
 const count = (s: S) => Math.max(Object.keys(s.tokens).length, s.spare, ...Object.values(s.tokens).map((x) => (x === "K" ? 0 : x)));
 
 function offer(s: S, api: Api) {
-  const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand());
+  const three = offerThree(s.heat, Math.min(3, count(s)), [...s.used, ...s.seen], () => api.rand(), seasonOf(api.now));
   s.offer = three.map((c) => c.id);
   s.seen = [...s.seen, ...s.offer].slice(-9);
 }
