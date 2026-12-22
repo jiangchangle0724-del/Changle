@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { fitWord } from "../../data/undercover";
 import { isPair } from "../../shared/engine/games/undercover";
-import { wordEms } from "./SecretCard";
+import { wordEms } from "./fit";
 import "../../games/Undercover.css";
 
 export type OwnPair = { civ: string; uc: string };

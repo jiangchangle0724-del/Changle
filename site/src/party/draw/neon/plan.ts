@@ -55,8 +55,8 @@ const lot = (own: number, x: number, w: number, top: number, foot: number, shop?
 });
 
 export type Street = Plan & {
-  /** the cinema at the start: who won, and the awards on its lit panel (street px, the whole house); `rows`: how many of them fit on it at once */
-  cinema: { x: number; w: number; top: number; bottom: number; rows: number; panel: { x: number; y: number; w: number; h: number } };
+  /** the cinema at the start: who won, and the awards on its lit panel (street px, the whole house); `rows`: how many of them fit on it at once, `two`: each on two lines */
+  cinema: { x: number; w: number; top: number; bottom: number; rows: number; two: boolean; panel: { x: number; y: number; w: number; h: number } };
   /** where the view starts (its left edge) to have each thing in its middle: the cinema, then each sign */
   stops: number[];
 };
@@ -64,9 +64,10 @@ export type Street = Plan & {
 /**
  * The street as it is walked along: the cinema with the winners first, then a house for each drawing.
  * `w`, `h`: the screen. `top`: how much of it is taken at the top; `foot`: where the buttons start (the
- * road goes on under them). `rows`: how many lines the cinema's panel has.
+ * road goes on under them). `rows`: how many awards there are for the cinema's panel. `wordy`: they are
+ * long, as in English, and on a phone go on two lines each.
  */
-export function streetPlan(n: number, v: { w: number; h: number; top: number; foot: number; rows: number }): Street {
+export function streetPlan(n: number, v: { w: number; h: number; top: number; foot: number; rows: number; wordy?: boolean }): Street {
   const tall = v.foot - v.top;
   const part = (share: number, least: number, most: number) => Math.round(Math.max(least, Math.min(most, tall * share)));
   const road = part(0.17, 44, 170);
@@ -85,7 +86,8 @@ export function streetPlan(n: number, v: { w: number; h: number; top: number; fo
   const all = wide + n * house;
   const from = all < v.w ? Math.round((v.w - all) / 2) : Math.round((v.w - wide) / 2);
   const cinemaTop = Math.max(v.top * 0.4, Math.min(y - roof * 0.9, roofOf(3)));
-  const line = part(0.062, 25, 50);
+  const two = !!v.wordy && wide < 480;
+  const line = part(0.062, 25, 50) * (two ? 1.4 : 1);
   const spare = ground - shop - cinemaTop - 34 - 24 - Math.max(116, tall * 0.26) - line * 0.62;
   const rows = v.rows ? Math.max(1, Math.min(v.rows, Math.floor(spare / line))) : 0;
   const panelH = Math.round(rows * line + line * 0.62);
@@ -119,7 +121,7 @@ export function streetPlan(n: number, v: { w: number; h: number; top: number; fo
     reach: Math.max(1.4, (ground - y - size * 0.1) / Math.max(60, v.h - ground)),
     lots,
     signs,
-    cinema: { x: from, w: wide, top: cinemaTop, bottom: ground - shop, rows, panel },
+    cinema: { x: from, w: wide, top: cinemaTop, bottom: ground - shop, rows, two, panel },
     stops: [stop(from + wide / 2), ...signs.map((s) => stop(s.x + s.size / 2))],
   };
 }

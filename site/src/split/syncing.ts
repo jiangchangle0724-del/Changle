@@ -257,13 +257,15 @@ export const readingOn = (id: string) => !readingOff && !!heldOf(id)?.made;
 /**
  * A receipt just sent, read by the server: what it says was paid (null: nothing could be read, or
  * nothing answered). "off": reading isn't to be had now (no key, the month spent, today's used up),
- * and isn't asked for again on this page.
+ * and isn't asked for again on this page. "member": it is a member's to ask (docs/membership.md), and
+ * who is signed in isn't one, or isn't any more.
  */
-export async function readPhoto(id: string, file: string): Promise<Reading | null | "off"> {
+export async function readPhoto(id: string, file: string): Promise<Reading | null | "off" | "member"> {
   const h = heldOf(id);
   if (readingOff || !h?.made) return "off";
   const got = await readNet(id, h.key, file);
   if (got.data) return got.data.read;
+  if (got.error === "member") return "member";
   if (got.error === "off" || got.error === "budget" || got.error === "limit") {
     readingOff = true;
     return "off";
@@ -272,11 +274,12 @@ export async function readPhoto(id: string, file: string): Promise<Reading | nul
 }
 
 /** 小票逐项分: a receipt photo's lines, as readPhoto reads its total ("off" the same way: no more reading here today). */
-export async function readItems(id: string, file: string): Promise<Items | null | "off"> {
+export async function readItems(id: string, file: string): Promise<Items | null | "off" | "member"> {
   const h = heldOf(id);
   if (readingOff || !h?.made) return "off";
   const got = await itemsNet(id, h.key, file);
   if (got.data) return got.data.items;
+  if (got.error === "member") return "member";
   if (got.error === "off" || got.error === "budget" || got.error === "limit") {
     readingOff = true;
     return "off";

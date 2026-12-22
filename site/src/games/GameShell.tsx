@@ -1,6 +1,6 @@
 import { SlidersHorizontal } from "lucide-react";
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { T } from "../i18n";
 import { useStore } from "../store";
 import { LangTab } from "../components/TopBar";
@@ -63,6 +63,8 @@ export type GameShellProps = {
   setup?: { says: (string | false | undefined)[]; children: ReactNode };
   /** the game counts the penalties itself, by name (我从来没有 stamps them on its own card): these stand in the tally, not this shell's count of its stamps */
   counts?: Record<string, number>;
+  /** some of its penalties were things to do, not drinks (命运转盘's own slices): the tally says 罚得最多, not 喝得最多 */
+  acts?: boolean;
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
   recap?: ReactNode;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
@@ -73,6 +75,8 @@ export type GameShellProps = {
   scene?: boolean;
   /** and its own button there in place of Continue (hold to drink) */
   drink?: ReactNode;
+  /** the colour it is in for now, when that isn't the game's own (猜歌名: the record's) */
+  gel?: string;
 };
 
 /**
@@ -97,11 +101,13 @@ export function GameShell({
   actions,
   setup,
   counts,
+  acts,
   recap,
   bleed,
   figure,
   scene = false,
   drink,
+  gel,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -202,7 +208,7 @@ export function GameShell({
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className={`screen game-screen${actions ? " has-actions" : ""}${bleed ? " is-bleed" : ""}`}>
+    <div className={`screen game-screen${actions ? " has-actions" : ""}${bleed ? " is-bleed" : ""}`} style={gel ? ({ "--gel": gel } as CSSProperties) : undefined}>
       <GameHeader
         title={title}
         lang={lang}
@@ -240,7 +246,7 @@ export function GameShell({
           {actions && <div className="game-actions">{actions}</div>}
         </div>
       )}
-      <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={run?.gel}>
+      <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={gel ?? run?.gel}>
         <div className="game-setup-body">{setup?.children}</div>
         <div className="game-setup-done">
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSetupOpen(false)}>
@@ -256,7 +262,7 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} gel={run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={leave} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
       <ScreenHints lang={lang} />
     </div>

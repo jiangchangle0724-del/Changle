@@ -1,19 +1,20 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect, players } from './fixtures';
+import { test, expect, NOW, players } from './fixtures';
 import { axeKnown } from './axe-known';
 import { writeFile } from 'node:fs/promises';
 
 /** `hide`: parts of the screen left out of the comparison: still laid out, just not drawn */
-type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'clock-meet' | 'clock-cities' | 'currency-till'; hide?: string[] };
+type Screen = { name: string; path: string; ready: string; lang?: 'zh' | 'en'; desktop?: boolean; empty?: boolean; action?: 'players' | 'code' | 'sheet' | 'price-typing' | 'price-answer' | 'price-convert' | 'price-book' | 'price-deal' | 'price-first' | 'price-item' | 'clock-meet' | 'clock-cities' | 'clock-home' | 'currency-till'; hide?: string[] };
 /**
- * 最佳称号 opens on an award drawn at random. Math.random is seeded here, but when the loading shape's
- * file lands while the game's first render is under way, React starts that render over and the deck is
- * shuffled again (61 or 120 draws): which award shows depends on when the two files arrive, so the same
- * build passed or failed on that one title. The title is hidden, not masked: a mask is drawn the size of
- * the title, and that changes with the award. The rest of the screen still counts.
+ * What a game draws at random on its opening screen, by the game's address. Math.random is seeded here, but
+ * when the loading shape's file lands while the game's first render is under way, React starts that render
+ * over and a deck is shuffled again: which card shows depends on when the two files arrive, so the same build
+ * passed or failed on that one line (最佳称号's title, until it opened on a closed curtain, 2026-12-22). It is
+ * hidden, not masked: a mask is drawn the size of the words, and that changes with them. The rest of the
+ * screen still counts.
  */
 /* (我从来没有 lies face up under its cover: the edge of the next card peeks out in the color of whatever was drawn) */
-const HIDE: Record<string, string[]> = { superlatives: ['.award-title'], 'never-have-i-ever': ['.pd-layer.is-next'] };
+const HIDE: Record<string, string[]> = { 'never-have-i-ever': ['.pd-layer.is-next'] };
 /** screens that need more than the game being there: 真心话大冒险's bottle is drawn by the graphics chip a moment after */
 const READY: Record<string, string> = { 'truth-or-dare': '.td-glass:not([data-by="wait"])' };
 /** an online table's. `seat`: the name this phone sits down with */
@@ -27,17 +28,25 @@ const screens: TableScreen[] = [
     { name: `game-card-${lang}`, path: '/g/truth-or-dare', ready: '.rule-strip .rs-say.is-on', lang },
     { name: `price-${lang}`, path: '/tools/price', ready: '.shop-main', lang },
     { name: `price-convert-${lang}`, path: '/tools/price', ready: '.unit-list', lang, action: 'price-convert' as const },
-    { name: `clock-${lang}`, path: '/tools/clock', ready: '.window canvas', lang },
+    { name: `price-book-${lang}`, path: '/tools/price', ready: '.book-item', lang, action: 'price-book' as const },
+    { name: `price-deal-${lang}`, path: '/tools/price', ready: '.shop-slip', lang, action: 'price-deal' as const },
+    { name: `clock-${lang}`, path: '/tools/clock', ready: '.window-where', lang },
     { name: `currency-${lang}`, path: '/tools/currency?a=12.99&f=CAD&c=CAD,CNY,USD,HKD', ready: '.note .roll', lang },
   ]),
   { name: 'price-typing', path: '/tools/price', ready: '.pad-go', action: 'price-typing' },
   { name: 'price-answer', path: '/tools/price', ready: '.tag-sticker', action: 'price-answer' },
   { name: 'price-desktop', path: '/tools/price', ready: '.shop-main', desktop: true },
+  { name: 'price-book-empty', path: '/tools/price', ready: '.is-ghost' , action: 'price-book', empty: true },
+  { name: 'price-first', path: '/tools/price', ready: '.shop-slip', action: 'price-first', empty: true },
+  { name: 'price-item', path: '/tools/price', ready: '.item-seen', action: 'price-item' },
   { name: 'clock-meet', path: '/tools/clock', ready: '.clock-offer', action: 'clock-meet' },
   // the New Year reaching China: fireworks over it (a still of them, as for anyone who asks for less motion)
   { name: 'clock-newyear', path: '/tools/clock?t=20261231T1600Z&c=vancouver,china,london,sydney', ready: '.window canvas' },
   { name: 'clock-cities', path: '/tools/clock', ready: '.arrange', action: 'clock-cities' },
-  { name: 'clock-desktop', path: '/tools/clock', ready: '.window canvas', desktop: true },
+  // families' own cities, each with its weather (made up: fixtures.ts), and the sheet that asks which one 中国 is
+  { name: 'clock-weather', path: '/tools/clock?c=vancouver,harbin,chengdu,hangzhou,xian,hongkong,toronto', ready: '.window-name small' },
+  { name: 'clock-home', path: '/tools/clock', ready: '.home-towns', action: 'clock-home' },
+  { name: 'clock-desktop', path: '/tools/clock', ready: '.window-where', desktop: true },
   { name: 'currency-till', path: '/tools/currency', ready: '.till-total', action: 'currency-till' },
   { name: 'wishlist', path: '/wish', ready: '.wish-row:not(.is-blank)' },
   { name: 'wishlist-star-en', path: '/wish/3', ready: '.slip-flat .slip-text', lang: 'en' },
@@ -69,6 +78,17 @@ const screens: TableScreen[] = [
     .map(name => ({ name: `component-${name}`, path: `/ui-preview.html#${name}`, ready: `[data-preview="${name}"]`, ...(name === 'Sheet' ? { action: 'sheet' as const } : {}) })),
 ];
 
+/** 记价本 with a few things in it, seen on days before the pictures' own (fixtures.ts) */
+const seen = (days: number, price: string, qty: string, unit: string, where?: string) => ({ at: NOW - days * 86_400_000, price, qty, unit, cur: 'CAD', ...(where ? { where } : {}) });
+const thing = (id: string, name: string, list: ReturnType<typeof seen>[], k: number) => ({ id, name, made: NOW - 9e9 + k, t: list[list.length - 1].at, seen: list });
+const BOOK = [
+  thing('eggs', '鸡蛋', [seen(40, '5.99', '12', 'each', '大统华'), seen(12, '4.99', '12', 'each', 'Costco'), seen(3, '8.49', '18', 'each', 'Superstore')], 1),
+  thing('milk', '牛奶', [seen(5, '5.89', '4', 'l', 'Walmart')], 2),
+  thing('salmon', '三文鱼', [seen(8, '9.99', '1', 'lb', '丰泰')], 3),
+  thing('rice', '大米', [seen(60, '19.99', '15', 'lb', 'H Mart')], 4),
+  thing('oats', 'Rolled oats', [seen(2, '3.49', '900', 'g')], 5),
+];
+
 for (const screen of screens) {
   test.describe(screen.name, () => {
   test.use({ isMobile: !screen.desktop, hasTouch: !screen.desktop, locale: screen.lang === 'en' ? 'en-CA' : 'zh-CN' });
@@ -85,6 +105,11 @@ for (const screen of screens) {
         lang, players: roster, sound: false, music: false, customPenalty: '',
       }));
     }, { lang: screen.lang ?? 'zh', roster: screen.empty ? [] : players, seat: screen.seat });
+    const shelf = ['price-book', 'price-deal', 'price-first', 'price-item'].includes(screen.action ?? '');
+    if (shelf) await context.addInitScript(book => {
+      localStorage.setItem('changle.price.mode', 'book');
+      localStorage.setItem('changle.price.book', JSON.stringify({ of: null, items: book }));
+    }, screen.empty ? [] : BOOK);
     await page.goto(screen.path, { waitUntil: 'networkidle' });
     if (screen.action === 'players') await page.locator('.crew-who').click();
     if (screen.action === 'code') {
@@ -96,9 +121,20 @@ for (const screen of screens) {
     if (screen.action === 'cast') await page.locator('.cast-btn').click();
     if (screen.action === 'night') await page.locator('.lobby-night').click();
     if (screen.action === 'sheet') await page.getByRole('button', { name: '打开长内容弹层', exact: true }).click();
-    if (screen.action === 'price-convert') await page.locator('.shop-modes button').nth(1).tap();
+    if (screen.action === 'price-convert') await page.locator('.shop-modes button').last().tap();
+    if (screen.action === 'price-deal' || screen.action === 'price-first') {
+      // what eggs cost today, next to the lowest price in the book; or on their own, the first time
+      await page.locator('.book-item').first().tap();
+      for (const k of ['3', '.99', '', '1', '2', '']) await (k ? page.locator(`.pad-key[data-key="${k}"]`) : page.locator('.pad-go')).tap();
+      await page.locator('.shop-slip .pad-chip').nth(1).tap();
+    }
+    if (screen.action === 'price-item') {
+      await page.locator('.shop-corner').tap();
+      await page.locator('.book-item').first().tap();
+    }
     if (screen.action === 'clock-meet') await page.locator('.day-main').tap();
     if (screen.action === 'clock-cities') await page.locator('.day-tool').first().tap();
+    if (screen.action === 'clock-home') await page.locator('.window-where').tap();
     if (screen.action === 'currency-till') {
       // 42.99 on the keypad, by finger (the key that takes it lies over the one that's seen), then a restaurant's tax and a tip
       for (const k of ['4', '2', '.', '9', '9']) await page.locator('.key-cell', { has: page.locator(`[data-key="${k}"]`) }).tap();

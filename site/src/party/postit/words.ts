@@ -8,7 +8,7 @@ import { shuffle } from "../../lib/random";
  * the pile; a table that gets through a whole deck sees again first what it saw longest ago.
  */
 const KEY = "changle.postit.seen";
-const NIGHT_MS = 14 * 3600_000;
+export const NIGHT_MS = 14 * 3600_000;
 
 type Seen = Record<string, number>;
 

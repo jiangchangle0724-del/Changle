@@ -3,6 +3,11 @@
  * one or two buttons at the bottom by the thumb. Loaded with the games, never with the home page.
  */
 
+/* a game that is in another colour for now (猜歌名: the record's) says its button's glow again, as global.css does */
+.game-screen {
+  --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
+}
+
 /* tonight's people under the top bar, in the middle while they fit; the turn is ringed, the out are faded */
 .game-roster {
   display: flex;
@@ -114,7 +119,8 @@
 }
 .game-setup-done {
   position: sticky;
-  bottom: calc(-1 * (var(--safe-bottom) + var(--space-4)));
+  /* (down to the sheet's own edge, .sheet-body's 24px of padding included: no strip of the list under it) */
+  bottom: calc(-1 * max(var(--space-6), var(--safe-bottom) + var(--space-4)));
   z-index: 1;
   margin-top: var(--space-4);
   padding: var(--space-3) 0 calc(var(--safe-bottom) + var(--space-3));

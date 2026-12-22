@@ -49,8 +49,11 @@ export function press(kind: Kind, head: THREE.Matrix4, under: (x: number) => num
     const z1 = e[2] * x + e[6] * y + e[10] * z + e[14];
     const z0 = z1 - e[6] * (y - foot);
     const off = (z0 > 0 === z1 > 0 ? Math.min(Math.abs(z0), Math.abs(z1)) : 0) - r - BAR_R - DAYLIGHT;
-    const room = under(e[0] * x + e[4] * y + e[8] * z + e[12]) - DAYLIGHT + (off > 0 ? (off / SOON) ** 2 * 0.4 : 0);
+    const low = under(e[0] * x + e[4] * y + e[8] * z + e[12]);
     const base = e[1] * x + e[5] * foot + e[9] * z + e[13] + r * level;
+    // (somebody standing this side of it, and it's lower than their head already: it isn't going over this)
+    if (z0 < 0 && z1 < 0 && base > low + BAR_R * 2) continue;
+    const room = low - DAYLIGHT + (off > 0 ? (off / SOON) ** 2 * 0.4 : 0);
     const up = e[5] * (y - foot) + (ball ? r * Math.abs(e[5]) : 0);
     if (up > 0 && base + up > room) most = Math.min(most, (room - base) / up);
   }

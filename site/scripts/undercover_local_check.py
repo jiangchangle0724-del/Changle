@@ -310,11 +310,16 @@ def main():
         ok(pg.locator(".stamp-layer").count() == 0, "and nothing covers the end until somebody asks")
         pg.wait_for_timeout(1500)
         shot(pg, "11-end")
+        # (a phone without a share sheet: the picture comes on a sheet of its own, lib/handOut.ts)
+        tap(pg, "存下结案报告", "Save the case file")
+        pg.locator(".picture-out img").wait_for(timeout=30000)
         with pg.expect_download(timeout=30000) as d:
-            tap(pg, "存下结案报告", "Save the case file")
+            pg.locator("dialog[open] .ui-sheet-footer button").click()
         path = os.path.join(OUT, f"{LANG}-case.png")
         d.value.save_as(path)
         ok(os.path.getsize(path) > 100_000, f"the case file is a picture ({os.path.getsize(path) // 1024} KB)")
+        pg.keyboard.press("Escape")
+        pg.locator(".picture-out").wait_for(state="detached")
 
         # the next game the blank guesses right and wins alone
         tap(pg, "再来一局", "Play again")
@@ -422,11 +427,21 @@ def main():
         ok(until(lambda: T("法官", "Judge") in pg.locator(".uc-p-name", has_text="Kevin").inner_text()), "as the judge")
         pg.wait_for_timeout(1500)
         shot(pg, "17-own-end")
+        # another game with the same people is a tap away, in a sheet the phone's back button closes
+        tap(pg, "换个游戏", "Another game")
+        ok(until(lambda: pg.locator(".uc-next .next-up-dish").count() == 4), "three other games, and the way to all of them")
+        pg.wait_for_timeout(600)
+        shot(pg, "18-another")
+        pg.go_back()
+        ok(until(lambda: pg.locator(".uc-next").count() == 0 or not pg.locator(".uc-next").first.is_visible()), "and back to the photo")
+        pg.wait_for_timeout(400)
         tap(pg, "再来一局", "Play again")
         ok(until(lambda: "阿强" in head(pg)), f"and the next one round the table writes the next pair ({head(pg)})")
 
         wide = pg.evaluate("() => window.__wide")
         ok(not wide, f"nothing sticks out sideways, in any frame ({wide})")
+        # (on the live site Cloudflare puts a script of its own in every page, for telling robots, and the page's policy turns it away: docs/briefs/undercover.md)
+        errs = [e for e in errs if "127.0.0.1" in BASE or "inline script" not in e]
         ok(not errs, f"no errors ({errs[:2]})")
         browser.close()
     print(f"\n{len(fails)} failure(s)" if fails else "\nall passed")

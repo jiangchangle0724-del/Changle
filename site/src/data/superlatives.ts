@@ -1,9 +1,10 @@
 import type { T } from "../i18n";
 
-/** The packs the titles come in: the table picks which are in play (at least one). */
-export const PACKS = ["daily", "table", "vancouver", "work", "family", "spicy"] as const;
+/** The packs the titles come in: the table picks which are in play (at least one). `year` is a season's (below). */
+export const PACKS = ["year", "daily", "table", "vancouver", "work", "family", "spicy"] as const;
 export type Pack = (typeof PACKS)[number];
 export const PACK_NAMES: Record<Pack, T> = {
+  year: { zh: "年终盘点", en: "Year in Review" },
   daily: { zh: "日常", en: "Everyday" },
   table: { zh: "饭桌", en: "At the Table" },
   vancouver: { zh: "温村", en: "Vancouver" },
@@ -15,7 +16,8 @@ export const PACK_NAMES: Record<Pack, T> = {
 export const DEFAULT_PACKS: Pack[] = ["daily", "table", "vancouver"];
 export const isPack = (p: unknown): p is Pack => typeof p === "string" && (PACKS as readonly string[]).includes(p);
 
-const s = (zh: string, en: string, pack: Pack): T & { pack: Pack } => ({ zh, en, pack });
+/** `drinks`: about drinking, so a family table never meets it */
+const s = (zh: string, en: string, pack: Pack, drinks = false): T & { pack: Pack; drinks: boolean } => ({ zh, en, pack, drinks });
 
 /**
  * Award titles, each in its pack. Everyone votes for who deserves it; the winner takes the award (and the
@@ -27,8 +29,8 @@ const ALL = [
   s("最佳气氛组", "Life of the Party", "table"),
   s("迟到大王", "Fashionably Late Award", "daily"),
   s("最会撩", "Smoothest Talker", "spicy"),
-  s("明天最可能断片", "Most Likely to Forget Tonight", "table"),
-  s("千杯不醉奖", "Iron Liver Award", "table"),
+  s("明天最可能断片", "Most Likely to Forget Tonight", "table", true),
+  s("千杯不醉奖", "Iron Liver Award", "table", true),
   s("自拍冠军", "Selfie Champion", "daily"),
   s("未来网红", "Future Influencer", "daily"),
   s("最容易被骗", "Most Gullible", "daily"),
@@ -59,9 +61,9 @@ const ALL = [
   s("情绪价值担当", "Best Vibes", "daily"),
   s("偷吃最后一块的人", "Takes the Last Slice", "table"),
   s("现在就想回家", "Already Wants to Go Home", "table"),
-  s("最会装醉", "Best Fake Drunk", "table"),
+  s("最会装醉", "Best Fake Drunk", "table", true),
   s("最可能半夜给前任发消息", "Most Likely to Text an Ex at 2 a.m.", "spicy"),
-  s("酒后金句王", "Best Drunk Quotes", "table"),
+  s("酒后金句王", "Best Drunk Quotes", "table", true),
   s("最可能抢着买单", "Grabs the Bill First", "table"),
   s("躺平大师", "Master of Chill", "daily"),
   s("最可能上热搜", "Most Likely to Go Viral", "daily"),
@@ -92,7 +94,7 @@ const ALL = [
   s("奶茶续命", "Runs on Bubble Tea", "table"),
   s("最能吃辣", "Spice Champion", "table"),
   s("冰箱清道夫", "Fridge Raider", "table"),
-  s("最佳酒友", "Best Drinking Buddy", "table"),
+  s("最佳酒友", "Best Drinking Buddy", "table", true),
   s("今晚最佳司机", "Designated Driver of the Year", "table"),
   s("聚会最后一个走", "Last to Leave the Party", "table"),
   s("人形导航", "Human GPS", "daily"),
@@ -118,7 +120,7 @@ const ALL = [
   s("最可能和 Siri 吵架", "Argues with Siri", "daily"),
   s("猫狗见了都亲", "Every Pet's Favorite Human", "daily"),
   // table
-  s("最会调酒", "House Bartender", "table"),
+  s("最会调酒", "House Bartender", "table", true),
   s("最可能偷偷换成水", "Secretly Switches to Water", "table"),
   s("吃完就困", "Food Coma Champion", "table"),
   // vancouver
@@ -180,7 +182,7 @@ const ALL = [
   s("压岁钱一天花光", "Spends the Red Packet Money in a Day", "family"),
   s("爸妈的小棉袄", "Mom and Dad's Favorite", "family"),
   // spicy
-  s("最可能酒后表白", "Confesses Feelings After a Few Drinks", "spicy"),
+  s("最可能酒后表白", "Confesses Feelings After a Few Drinks", "spicy", true),
   s("最可能偷看前任朋友圈", "Still Checks the Ex's Posts", "spicy"),
   s("最可能暗恋在场的人", "Secretly Crushing on Someone Here", "spicy"),
   s("最可能同时聊三个人", "Talking to Three People at Once", "spicy"),
@@ -195,7 +197,7 @@ const ALL = [
   s("最可能为爱搬城市", "Moves Cities for Love", "spicy"),
   s("最会吃醋", "Gets Jealous Fastest", "spicy"),
   s("藏着最大的秘密", "Keeping the Biggest Secret", "spicy"),
-  s("喝多了就唱情歌", "Sings Love Songs When Drunk", "spicy"),
+  s("喝多了就唱情歌", "Sings Love Songs When Drunk", "spicy", true),
   // spicy, 18+
   s("最可能有一夜情", "Most Likely to Have a One-Night Stand", "spicy"),
   s("婚礼上最可能有艳遇", "Hooks Up at a Wedding", "spicy"),
@@ -213,7 +215,7 @@ const ALL = [
   s("最可能和前任复合又分手", "Gets Back with the Ex, Again", "spicy"),
   s("最可能把暧昧消息发错人", "Sends the Spicy Text to the Wrong Person", "spicy"),
   s("黄段子发错家族群", "Posts the Dirty Joke in the Family Chat", "spicy"),
-  s("最可能喝多了亲错人", "Kisses the Wrong Person When Drunk", "spicy"),
+  s("最可能喝多了亲错人", "Kisses the Wrong Person When Drunk", "spicy", true),
   s("最可能和同事有一腿", "The Office Romance", "spicy"),
   s("最可能被爸妈撞见", "Walked In On by the Parents", "spicy"),
   s("公共场合亲热冠军", "PDA Champion", "spicy"),
@@ -224,18 +226,87 @@ const ALL = [
   s("有个没人见过的纹身", "Has a Tattoo Nobody Has Seen", "spicy"),
   s("最可能开房忘带证件", "Forgets ID at the Hotel Check-In", "spicy"),
   s("最可能谈姐弟恋", "Dates Much Younger", "spicy"),
-  s("酒后给暗恋对象打电话", "Drunk-Dials Their Crush", "spicy"),
+  s("酒后给暗恋对象打电话", "Drunk-Dials Their Crush", "spicy", true),
+  // year: what this one was like, and what the next will be
+  s("今年变化最大", "Changed the Most This Year", "year"),
+  s("今年鸽了最多次", "Cancelled the Most Plans This Year", "year"),
+  s("今年花钱最狠", "Biggest Spender of the Year", "year"),
+  s("今年飞得最多", "Frequent Flyer of the Year", "year"),
+  s("年初的 flag 全倒了", "Broke Every New Year's Resolution", "year"),
+  s("健身卡只用了一月份", "Only Used the Gym in January", "year"),
+  s("今年最拼", "Worked the Hardest This Year", "year"),
+  s("今年有半年找不到人", "Went Missing for Half the Year", "year"),
+  s("今年追剧最多", "Watched the Most Shows This Year", "year"),
+  s("今年请客次数最多", "Treated Everyone the Most This Year", "year"),
+  s("今年笑得最大声", "Loudest Laugh of the Year", "year"),
+  s("今年最需要放个假", "Most in Need of a Vacation", "year"),
+  s("今年运气最好", "Luckiest of the Year", "year"),
+  s("今年最倒霉，明年转运", "Worst Luck This Year, Best Luck Next", "year"),
+  s("今年跟 AI 聊得最多", "Talked to AI the Most This Year", "year"),
+  s("今年一有事就找 TA", "Everyone's First Call This Year", "year"),
+  s("今年买的东西最没用", "Bought the Most Useless Thing This Year", "year"),
+  s("年度最佳逆袭", "Comeback of the Year", "year"),
+  s("年度最佳饭搭子", "Dinner Buddy of the Year", "year"),
+  s("年度名场面制造机", "Gave Us the Best Stories This Year", "year"),
+  s("今年熬夜总冠军", "Stayed Up the Latest All Year", "year"),
+  s("今年外卖下单第一名", "Most Takeout Orders of the Year", "year"),
+  s("今年认识的新朋友最多", "Made the Most New Friends This Year", "year"),
+  s("今年手机摔得最惨", "Most Cracked Phone of the Year", "year"),
+  s("今年终于学会做饭了", "Finally Learned to Cook This Year", "year"),
+  s("今年拍了一堆照片没发", "Took a Thousand Photos, Posted None", "year"),
+  s("今年搬家最折腾", "Toughest Move of the Year", "year"),
+  s("看世界杯喊破嗓子", "Lost Their Voice at the World Cup", "year"),
+  s("黑五买到手软", "Black Friday Champion", "year"),
+  s("今年最该谢谢的人", "The One We Should All Thank This Year", "year"),
+  s("跨年倒数前就睡着", "Asleep Before the Countdown", "year"),
+  s("零点准时群发祝福", "Mass-Texts Everyone at Midnight", "year"),
+  s("明年最可能发大财", "Most Likely to Get Rich Next Year", "year"),
+  s("明年最可能有大消息", "Most Likely to Have Big News Next Year", "year"),
+  s("明年最可能换城市", "Most Likely to Move Away Next Year", "year"),
+  s("明年还是老样子", "Won't Change a Bit Next Year", "year"),
 ];
 
 /** The titles, as the engine and the one-phone game draw them: by place in this list. */
 export const TITLES: T[] = ALL.map(({ zh, en }) => ({ zh, en }));
 /** Which pack each place in TITLES belongs to. */
 export const TITLE_PACK: Pack[] = ALL.map((t) => t.pack);
-/** The places in TITLES that the packs in play cover (none picked: every title). */
-export function deckFor(packs: readonly string[]): number[] {
+/**
+ * 年终盘点 is for the turn of the year: a table can pick it from the first of December to the end of the
+ * Lunar New Year's visits (February 20), and starts with it from the middle of December to the first
+ * weekend of January. `now` in ms; B.C. is UTC-7 all year round.
+ */
+export function yearTurns(now: number): "" | "offered" | "on" {
+  const d = new Date(now - 7 * 3600_000);
+  const day = (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+  return day >= 1215 || day <= 110 ? "on" : day >= 1201 || day <= 220 ? "offered" : "";
+}
+/** The packs a table can pick from: in family mode, not the 18+ one; the year's only around its end. */
+export const packsFor = (family: boolean, now = Date.now()): Pack[] => PACKS.filter((p) => (p === "spicy" ? !family : p === "year" ? yearTurns(now) !== "" : true));
+/** What a table starts with (in family mode, the family pack too; at the turn of the year, the year's in place of the everyday one). */
+export const defaultPacks = (family: boolean, now = Date.now()): Pack[] => {
+  const usual: Pack[] = family ? ["family", "daily", "table"] : DEFAULT_PACKS;
+  return yearTurns(now) === "on" ? usual.map((p) => (p === "daily" ? "year" : p)) : usual;
+};
+/**
+ * The places in TITLES that the packs in play cover (none picked: every title). In family mode nothing
+ * from the 18+ pack and nothing about drinking, whatever is picked.
+ */
+export function deckFor(packs: readonly string[], family = false): number[] {
   const on = packs.filter(isPack);
-  const places = TITLES.map((_, i) => i);
-  return on.length ? places.filter((i) => on.includes(TITLE_PACK[i])) : places;
+  const places = TITLES.map((_, i) => i).filter((i) => !family || (!ALL[i].drinks && TITLE_PACK[i] !== "spicy"));
+  const picked = on.length ? places.filter((i) => on.includes(TITLE_PACK[i])) : places;
+  return picked.length ? picked : places;
+}
+/**
+ * A shuffled deck, dealt from its end, as a night wants it: with 年终盘点 in play the year's come every other
+ * time, the first one too. (Left to chance, a table that came to look back on its year might meet none.)
+ */
+export function inTurn<X>(deck: X[], ofTheYear: (x: X) => boolean): X[] {
+  const year = deck.filter(ofTheYear);
+  const rest = deck.filter((x) => !ofTheYear(x));
+  const pairs: X[] = [];
+  while (year.length && rest.length) pairs.unshift(rest.pop()!, year.pop()!);
+  return [...year, ...rest, ...pairs];
 }
 /** How many titles the packs in play hold. */
-export const countFor = (packs: readonly string[]) => deckFor(packs).length;
+export const countFor = (packs: readonly string[], family = false) => deckFor(packs, family).length;

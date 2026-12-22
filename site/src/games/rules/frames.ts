@@ -82,17 +82,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   superlatives: [
-    f("每轮一个称号", "One title each round.", { players: 4, center: { prop: "trophy", motion: "pop" } }),
-    f("大家投票，选最像的人", "Everyone votes for who fits it best.", {
-      left: { prop: "hand" },
-      center: { mascot: "shy", mark: 3 },
-      right: { prop: "hand" },
-    }),
-    f(
-      "票最多的拿奖，也要喝",
-      "Most votes wins the award, and a drink.",
-      { left: { prop: "trophy" }, center: { mascot: "drink", mark: "star" } },
-      { say: t("票最多的拿奖，也受罚", "Most votes wins the award and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
+    real("superlatives-title", f("看称号，想好最像谁", "Read the title. Who fits it best?", { players: 4, center: { prop: "trophy", motion: "pop" } })),
+    real(
+      "superlatives-point",
+      f("数到三一起指，或者悄悄投票", "On three, everyone points. Or vote in secret.", {
+        left: { prop: "hand" },
+        center: { mascot: "shy", mark: 3 },
+        right: { prop: "hand" },
+      }),
+    ),
+    real(
+      "superlatives-win",
+      f(
+        "票最多的上台领奖，也要喝",
+        "Most votes takes the trophy, and a drink.",
+        { left: { prop: "trophy" }, center: { mascot: "drink", mark: "star" } },
+        { say: t("票最多的上台领奖，也受罚", "Most votes takes the trophy and the penalty."), scene: { left: { prop: "trophy" }, center: { mascot: "shy", mark: "star" } } },
+      ),
     ),
   ],
   // (the court itself: scripts/art/king_how.py)
@@ -116,22 +122,23 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       ),
     ),
   ],
+  // (the game's own sets, curtain, puppets and tomatoes: scripts/art/drama_how.py)
   drama: [
-    f("几个人上台演狗血剧", "A few players act out a soap opera.", {
+    pages("drama-act", f("照着手机念台词，就是一出狗血剧", "Read your lines off the phone. Instant drama.", {
       left: { mascot: "dance", tint: 0 },
       center: { prop: "masks", motion: "pop" },
       right: { mascot: "shy", tint: 1 },
-    }),
-    f("其中一个偷偷是凶手", "One of them is secretly the culprit.", {
+    })),
+    real("drama-mask", f("台上有一个人在撒谎", "One person on stage is lying.", {
       left: { mascot: "idle", tint: 0 },
       center: { mascot: "hide", tint: 1, mark: "?" },
       right: { mascot: "idle", tint: 2, flip: true },
-    }),
-    f("观众猜，被猜中的受罚", "The audience guesses. Caught? You pay.", {
+    })),
+    pages("drama-caught", f("全桌一起指，被揪出来的受罚", "Everyone points. Get caught, and you pay.", {
       left: { mascot: "point" },
       center: { mascot: "dizzy", tint: 1, mark: "!" },
       right: { prop: "masks" },
-    }),
+    })),
   ],
   postit: [
     f("额头贴个词，只有自己看不到", "A word on your forehead. Only you can't see it.", {
@@ -331,18 +338,22 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own screens and people in 3D: scripts/art/how_tune.py)
   tune: [
-    f("放一段 30 秒的真歌", "A real song plays for 30 seconds.", {
+    pages("tune-1", f("挑一张唱片，手机放中间", "Put a record on, phone in the middle.", {
       players: 4,
-      left: { prop: "disc", motion: "spin" },
-      center: { prop: "music", motion: "bounce" },
-    }),
-    f("抢答，说出歌名", "Buzz in and name it.", {
-      left: { mascot: "cheer", tint: 0, mark: "!" },
-      center: { prop: "hand", motion: "pop" },
-      right: { mascot: "think", tint: 1, flip: true },
-    }),
-    f("答对就得分", "Name it right to score.", { left: { mascot: "cheer", mark: "star" }, center: { prop: "trophy", motion: "pop" } }),
+      center: { prop: "disc", motion: "spin" },
+    })),
+    pages("tune-2", f("听出来了？拍自己的团子", "Know the song? Slap your own dumpling.", {
+      left: { mascot: "think", tint: 0 },
+      center: { mascot: "cheer", tint: 1, mark: "!", motion: "bounce" },
+      right: { prop: "hand", motion: "pop" },
+    })),
+    pages("tune-3", f("四个歌名点对，越早越值钱", "Pick the title. Sooner scores more.", {
+      left: { prop: "music", mark: "check" },
+      center: { mascot: "cheer", tint: 1, mark: 3 },
+      right: { prop: "trophy", motion: "pop" },
+    })),
   ],
   punchline: [
     f("每题两个人各写一个答案", "Two players each answer the prompt.", {

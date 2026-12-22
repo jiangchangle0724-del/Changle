@@ -54,7 +54,7 @@ export function say(ctx: CanvasRenderingContext2D, words: string, x: number, y: 
   return ctx.measureText(words).width;
 }
 
-export async function poster(o: { lang: Lang; title: string; under: string; face: "wave" | "cheer" | "wow" | "idle"; link: string; scan: T; body: (ctx: CanvasRenderingContext2D, ink: Ink) => void }) {
+export async function poster(o: { lang: Lang; title: string; under: string; face: "wave" | "cheer" | "wow" | "idle"; link: string; scan: T; /** whose data it shows */ credit?: T; body: (ctx: CanvasRenderingContext2D, ink: Ink) => void }) {
   const ink = inks();
   const [face, qr] = await Promise.all([
     load(art("mascot", o.face)),
@@ -91,5 +91,6 @@ export async function poster(o: { lang: Lang; title: string; under: string; face
   ctx.imageSmoothingEnabled = true;
   say(ctx, "changle.ca", EDGE, y + 66, { size: 56, weight: 700, font: ink.display, color: ink.night, width: 640 });
   say(ctx, o.scan[o.lang], EDGE, y + 124, { size: 34, weight: 600, font: ink.text, color: ink.soft, width: 720 });
+  if (o.credit) say(ctx, o.credit[o.lang], EDGE, y + 164, { size: 24, weight: 600, font: ink.text, color: ink.soft, width: 720 });
   return canvas;
 }

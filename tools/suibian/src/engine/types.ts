@@ -56,8 +56,8 @@ export type AllergenId = "peanut" | "treenut" | "shellfish" | "fish" | "sesame" 
  */
 export type AllergyLevel = "avoid" | "severe";
 
-/** Per-person budget ceiling in CAD; 0 means no limit. */
-export type Budget = 0 | 20 | 35 | 60;
+/** Per-person budget ceiling in whole CAD; 0 means no limit. The diet card offers BUDGETS, a line can say any ("人均30"). */
+export type Budget = number;
 
 /** Something not on the list, typed by the person (香菜, pork, mushrooms…). */
 export interface CustomItem {
@@ -106,8 +106,12 @@ export interface Place {
   openNow?: boolean;
   /** When it next closes (ms since epoch). */
   closesAt?: number;
-  /** When it's open in the coming week, as [opens, closes] in ms since epoch (Google's dated hours). */
+  /** When it's open in the coming week, as [opens, closes] in ms since epoch (Google's dated hours); empty when it's shut all week. */
   hours?: [number, number][];
+  /** What `hours` covers ends here (ms since epoch). */
+  hoursTo?: number;
+  /** Its usual week, as [opens, closes] in minutes from Sunday 0:00: for a meal after `hoursTo`. */
+  week?: [number, number][];
   /** When it opens next (ms since epoch), as Google says for a place that is closed. */
   opensNext?: number;
   reservable?: boolean;
@@ -154,6 +158,13 @@ export interface Traits {
   dessert?: boolean;
   music?: boolean;
   outdoor?: boolean;
+  /** Where to leave the car, as Google has it; empty when it says there is nowhere. */
+  parking?: ParkingId[];
+  dogs?: boolean;
+  /** Good for watching a game. */
+  sports?: boolean;
+  /** A wheelchair gets in. */
+  access?: boolean;
   /** Google calls it fast food, a bar or pub, or fine dining (any of its types). */
   fastFood?: boolean;
   bar?: boolean;
@@ -178,6 +189,9 @@ export interface Traits {
  * food, or a bar.
  */
 export type PlaceKind = "cafe" | "sweets" | "breakfast" | "counter" | "fastFood" | "bar";
+
+/** A kind of parking Google knows (has.ts). */
+export type ParkingId = "freeLot" | "freeGarage" | "freeStreet" | "paidLot" | "paidGarage" | "paidStreet" | "valet";
 
 export interface PlaceStats {
   up: number;

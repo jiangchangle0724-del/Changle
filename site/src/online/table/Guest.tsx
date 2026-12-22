@@ -1,15 +1,13 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { art } from "../../lib/art";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
+import { FACE, TUCKED, type Mood } from "./mood";
 import "./guest.css";
 
-/** idle: smiling and blinking; left, right, down: looking that way; the rest are what they say. */
-export type Mood = "idle" | "left" | "right" | "down" | "happy" | "cheer" | "wave" | "wow" | "dizzy" | "squeeze" | "sleep";
-export const FACE: Record<Mood, string> = { idle: "smile", left: "left", right: "right", down: "down", happy: "happy", cheer: "happy", wave: "happy", wow: "wow", dizzy: "dizzy", squeeze: "squeeze", sleep: "blink" };
+export { FACE, TUCKED, type Mood } from "./mood";
+
 /** which arms are up (they only exist while they do something) */
 const ARMS: Partial<Record<Mood, "both" | "one">> = { cheer: "both", wow: "both", dizzy: "both", wave: "one" };
-/** hats that would poke out of the host's crown: they wait until it has gone to someone else */
-export const TUCKED: Hat[] = ["party", "chef", "sprout", "halo"];
 
 /**
  * The layers that are on this phone already, held on to: Safari forgets a picture that nothing holds,
@@ -46,7 +44,7 @@ function useHere(name: string) {
 }
 
 const Layer = ({ name, className, later, onLoad }: { name: string; className?: string; later?: boolean; onLoad?: () => void }) => (
-  <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} fetchPriority={onLoad && !later ? "high" : undefined} draggable={false} onLoad={onLoad} onError={onLoad} data-main={onLoad && ""} />
+  <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} fetchPriority={onLoad && !later ? "high" : undefined} draggable={false} onLoad={onLoad} data-main={onLoad && ""} />
 );
 
 /**
@@ -58,11 +56,12 @@ export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", classNa
   const body = useHere(`body-${c}`);
   const face = useHere(`face-${FACE[mood]}`);
   // (body and face come up together: two eyes hanging in the air, with the rest on its way, are no friend of anyone's.
-  // Until then, on a slow line, somebody in their colour already sits there: guest.css)
+  // Until then, on a slow line, somebody in their colour already sits there: guest.css; one that didn't come is asked
+  // for again: lib/pictures.ts)
   const box = useRef<HTMLSpanElement>(null);
   const [whole, setWhole] = useState(false);
   const late = useRef(false);
-  const look = () => setWhole((was) => was || [...box.current!.querySelectorAll<HTMLImageElement>("[data-main]")].every((i) => i.complete));
+  const look = () => setWhole((was) => was || [...box.current!.querySelectorAll<HTMLImageElement>("[data-main]")].every((i) => i.complete && i.naturalWidth));
   useLayoutEffect(look, []);
   // (seen as a block of colour first, for a frame or more: then the picture wakes up in its place)
   useEffect(() => {
@@ -86,6 +85,9 @@ export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", classNa
     </span>
   );
 });
+
+/** The sleeping face, ahead of time: whoever waits for a signal (components/ScreenGuard) can't fetch it then. */
+export const fetchSleeper = () => hold(`face-${FACE.sleep}`);
 
 /** Every face, ahead of time: a mood must never wait for its picture. */
 export function fetchFaces() {

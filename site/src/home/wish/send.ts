@@ -66,9 +66,9 @@ export async function shareWish(w: Wish, lang: Lang): Promise<"shared" | "copied
   return copied ? "copied" : "no";
 }
 
-/** A folded star goes from one place on the screen to another, in an arc, turning once. */
-export async function flyStar(paper: number, from: { x: number; y: number }, to: { x: number; y: number; size: number }): Promise<void> {
-  if (reduced() || !document.body.animate) return;
+/** A folded star goes from one place on the screen to another, in an arc, turning once, and waits there for whatever it came for. */
+export async function flyStar(paper: number, from: { x: number; y: number }, to: { x: number; y: number; size: number }, wait: Promise<unknown>): Promise<void> {
+  if (reduced() || !document.body.animate) return void (await wait);
   const across = document.createElement("span");
   const up = document.createElement("span");
   const star = document.createElement("span");
@@ -89,5 +89,6 @@ export async function flyStar(paper: number, from: { x: number; y: number }, to:
   up.animate([{ transform: "none" }, { transform: `translateY(${dy}px)` }], { duration: ms, easing: "cubic-bezier(0.3, -0.35, 0.5, 1)", fill: "forwards" });
   const turn = star.animate([{ transform: "scale(0.35) rotate(-200deg)", opacity: 0 }, { transform: "scale(1.25) rotate(-120deg)", opacity: 1, offset: 0.24 }, { transform: "scale(1) rotate(0deg)", opacity: 1 }], { duration: ms, easing: "ease-out", fill: "forwards" });
   await turn.finished.catch(() => {});
+  await wait;
   across.remove();
 }

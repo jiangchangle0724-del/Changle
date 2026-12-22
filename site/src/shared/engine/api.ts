@@ -29,7 +29,7 @@ export interface Api {
   /** The id before `before` in seat order. */
   prev(before: string, among?: string[]): string;
   /** `say`: what to do instead of drinking, when the game names it (push-ups, a dare). */
-  penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number] }): void;
+  penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }): void;
   fx(fx: Fx, pid?: string, data?: number[]): void;
   /** These players have just won a match of this game (a team, a side, a tie: all of them): tonight's record at the table counts it. */
   won(pids: string[]): void;
@@ -70,6 +70,8 @@ export interface GameDef<S> {
   timer?(s: S, key: string, data: unknown, api: Api): void;
   join?(s: S, pid: string, api: Api): void;
   leave?(s: S, pid: string, api: Api): void;
+  /** The host may put people in other seats now (Action "sit"): nothing going on counts on a place in `ids()`. */
+  reseat?(s: S): boolean;
   /** A seated player's phone dropped off (on: false) or came back (on: true) mid-game. */
   presence?(s: S, pid: string, on: boolean, api: Api): void;
   canStroke?(s: S, pid: string): boolean;

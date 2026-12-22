@@ -30,6 +30,8 @@ art, and commit `src/client/pictures/`; a test fails while a drawing is newer th
 a capsule that says what's chosen and opens a sheet (`ui/Sheet.tsx`) with only that question. The first screen of
 every step fits an iPhone with Safari's bars on it (390×664): the first restaurant is there whole, its two answers
 included.
+On a small phone the list's pictures are lower, so the first place's two answers show without scrolling (a browser
+test looks, on an iPhone SE in both languages).
 
 **Motion and feel.** What a finger holds is the finger: the table, a card in the deck and a sheet are moved by one
 transform written straight on them, let go at the finger's speed, and can be caught again on the way
@@ -41,8 +43,9 @@ reduced motion all of it becomes a short fade. Nothing moves while the table is 
 
 **Smooth on a slow phone** (Steve, 2026-12-21: 「使用起来有点卡顿不够流畅」). What keeps it so: a tap redraws only what
 it changes (`kept()` in `ui/common.tsx`: a card that says the same thing isn't drawn again; the home table is a
-component of its own); a long list puts three cards on the screen at once and the others one a frame, and the phone
-skips the ones out of sight; nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+component of its own); a long list puts three cards on the screen at once and the others one a frame, and none of
+them is skipped for being out of sight (`content-visibility` made Safari stand still three times as long in a scroll:
+measured, 2026-12-22); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
 moving part writes on its own element, never a variable on the page, which would make the phone go over every
 element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
 `ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the
@@ -65,7 +68,7 @@ How a table goes:
    (`POST /eat/api/rooms/:code/ask`, `Room.ask`) while nobody else has sat down, so a changed word doesn't use up
    another table. Friends can still be asked along from there. What the phone keeps for that: `src/client/draft.ts`.
 2. Whoever sits down is asked one thing: 有不能吃的吗？ 都能吃 is one tap; 有忌口 opens a sheet with allergies incl.
-   chili (don't eat / severe), anything else they type in (香菜, pork…; these only warn), halal, vegetarian, budget.
+   chili (don't eat / severe), anything else they type in (香菜, pork…), halal, vegetarian, budget.
    Only the budget takes places off the list (the owner's call, 2026-11-11): the rest move places down and say why.
    The table's summary ("someone here doesn't eat peanuts", never who) comes only with the result (shown live, a line
    popping up as one person saves theirs would give them away); in round 2 a card that moved down says so the same
@@ -98,7 +101,9 @@ How a table goes:
    Round 1's 🚫 and someone's diet move places down,
    each with a line on the card: "有人不吃辣椒：川湘菜也有不辣的…" (what can still be ordered there,
    from `src/engine/tips.ts`: Google has no menus, so it's about the kind of food), and a severe
-   allergy puts its cuisines at the bottom ("去之前一定先问店里"). The top six are full cards (when
+   allergy puts its cuisines at the bottom ("去之前一定先问店里"). For anything typed or said (「不吃牛肉」)
+   that's the places built on it, by their name, what they mainly serve or their kind (`src/engine/foods.ts`:
+   台北牛肉面, a burger place, a steakhouse); for the others the table's summary is the reminder to ask. The top six are full cards (when
    nothing was liked, at most two per cuisine; only places nobody has a problem with); the rest are
    shorter cards that open, ten more at a time. Every card has its rank, a short intro (cuisine,
    what it mainly serves from its name and Google type, price range), distance and rough walking
@@ -131,17 +136,45 @@ account (its last search, a pick to ask about) goes the next time its person ope
 
 **When** is asked with what it's for, on the home page (the host can change both in the lobby):
 now, today's or tomorrow's lunch (12:00) or dinner (18:30) while they're still
-ahead, or any half hour in the coming week. A planned meal checks each place against its opening
-hours then (Google's `currentOpeningHours` periods, which come with the search and cover today and
-the next six days, so that's as far ahead as it goes); places Google has no hours for stay on the
+ahead, or any half hour in the four weeks ahead, a day's going on to 4:30 the next morning (`PLAN_DAYS`; 2026-12-22, it was one week, and 「下周三」 or
+「跨年」 in a line quietly meant now). A planned meal checks each place against its opening
+hours then: for today and the next six days Google's own for those very dates, holidays and all
+(`currentOpeningHours`); after that its usual week (`regularOpeningHours`, `Place.week`), and the page says so. On a
+holiday it says to call first (`hoursNote` in `src/client/when.ts`; the days people go out for are in
+`src/engine/days.ts`, the lunar ones as a table to add a year to). Places Google has no hours for stay on the
 list, lower, with "call before you go". Cards then say until when a place is open that day instead
 of last orders, the wait estimate is for that day and hour, and the result and the
 message for the group chat carry the time. A plan whose time has come (less than 15 minutes ahead)
-is just "now". Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
+is just "now". A planned table is kept until three days after its meal, so the link in the group chat works on the
+day and can rate it after; untouched for three days before that, it lets go of what Google said about the places but
+the one they chose (`Room.rest`), and until the meal the home page has it one tap away. Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
 not built.
 
+**A line can say all of it** (`src/engine/intent-local.ts`, its words in `words.ts`): what to eat, or a place by its
+name; the day by a weekday, a date or a holiday, and the time; the area; who with or how many; what someone doesn't eat
+(「不吃牛肉」, 「对花生过敏」, "gluten free"), which goes on the diet card for this meal and is never searched for, a word
+we know or not (「不吃牛蛙」, "allergic to kiwi"); what they don't want tonight (「昨天刚吃过火锅」, "anywhere but downtown"); a price
+(「人均30以内」, "cheap"); how far; only what's open. Traditional characters and Cantonese are read as the same words
+(「聽日夜晚食火鍋」). What it can't do it says, and stays where it is: a day more than four weeks ahead, a place that isn't
+one of the areas (「Whistler」), or 「别去 downtown」 with downtown on the capsule and no other area named (`Intent.not`).
+「随便」, 「饿了」 and 「评分高的」 are answers too: the best nearby (`Intent.any`). What nothing we have tells (安静, 有包间:
+`CANT` in `intent.ts`) is named in a line on the list, next to a food or by itself. 宵夜 is half past ten, or now when it
+is asked late; after midnight is that night's (「周六晚上一点」 is Sunday 1:00, 「周六凌晨一点」 Saturday 1:00).
+
+What is left of a line is searched for only when it can be a food or a place's name: it follows 吃, "craving" or "try",
+or it is all there is, and it's written like a dish or a name, not like the rest of a sentence (「老板请客」, "before the
+canucks game"; `unknownFood`, `SENTENCE`, `COMMON`). Nine hundred lines with their answers are in `tests/fixtures/`: add
+the one that was read wrong before changing a rule.
+
+**What a line asks of the place** (`src/engine/has.ts`, 2026-12-22): parking, a patio, dogs, the game on, live music, a way
+in for a wheelchair (「好停车的火锅」). Google says which places have them (`parkingOptions`, `allowsDogs`…; a search is
+billed by its dearest field, so they cost nothing more). Among what they want to eat those come first, by 0.7 of a point: a
+good deal, never more than the food. A place that says it hasn't goes down, one that doesn't say stays where it is. The
+card says it (parking by its easiest kind, 免费停车场 before a meter), the list says how many do, and every card's
+details say where to park, asked or not. The same food asked again with parking uses no search.
+
 **Where**: an area is that area and nowhere else (Steve, 2026-12-21: 「我都说了在richmond，结果出来的餐厅到处都是」).
-`src/engine/areas.ts` has 27 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a
+`src/engine/areas.ts` has 29 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a
 neighbourhood (Metrotown, Chinatown…) by a circle; every place found is checked against it (`inReach`). In an area a
 card says its street, not how far it is from the area's middle. Only when none of what they want is inside does one more
 search look further out, and the list says they're outside (`Place.far`). From the phone's own position it's
@@ -419,7 +452,10 @@ be sure.
   `GUEST_PHONE` and `GUEST_NET` in `src/server/guests.ts`.
 * How far each range reaches: `RANGES` and the tabs' `RANGE_MODES` in `src/engine/clock.ts`.
 * The areas, how each is checked, and the words for them in a line: `NEIGHBOURHOODS` in `src/engine/areas.ts`.
-* What a line can say: `src/engine/intent-local.ts`, its sentences in `tests/fixtures/intent-lines.jsonl`.
+* What a line can say: the words in `src/engine/words.ts` and the areas' in `areas.ts`, how they're read in
+  `src/engine/intent-local.ts`, sentences with their answers in `tests/fixtures/intent-lines*.jsonl`.
+* How far ahead a meal can be planned: `PLAN_DAYS` in `src/engine/clock.ts`. Holidays, and which of them change
+  restaurants' hours: `HOLIDAYS` in `src/engine/days.ts` (`LUNAR` needs a new year now and then; a test says when).
 
 Icons use `lucide-preact` 0.546.0; avatars use `AVATAR_GELS` in `src/client/ui/colors.ts`, in table member order. Coming from elsewhere, `/eat/?date=2026-12-24&time=19:00&occasion=friends`
 (约时间's link) fills in the capsules, and `?from=` (xhs, wx, qr, poster, venue, friend) is counted and then taken off the
