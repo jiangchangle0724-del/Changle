@@ -83,6 +83,7 @@ const FOOD_GROUPS: [CuisineId[], string][] = [
   [inGroup("chinese"), "中餐|中国菜|中餐馆|中国餐馆|华人餐厅|家常菜|家乡菜|家乡味|家乡的味道|家的味道|妈妈的味道|妈妈做的饭|妈妈做的菜|家里的饭|炒菜|小炒|私房菜|chinese|chinese food"],
   [["thai", "vietnamese", "sea", "filipino"], "东南亚菜|东南亚|southeast asian"],
   [["kbbq", "steak"], "bbq|barbecue"],
+  [["western", "korean"], "鸡翅|炸鸡翅"],
   [["noodles", "northern"], "饺子|水饺|锅贴|包子|dumplings|dumpling"],
   [["cantonese", "japanese"], "清淡|清淡的|清淡点|清淡一点|养胃"],
   [["japanese", "vegetarian", "cantonese"], "健康的|健康点|健康一点|高蛋白|健身餐|增肌餐|低卡|低脂|轻食|减肥餐|减脂餐|healthy|something light"],
@@ -90,7 +91,7 @@ const FOOD_GROUPS: [CuisineId[], string][] = [
   [["cantonese", "noodles"], "喝汤|喝点汤|喝碗汤"],
   [["kbbq", "steak", "chinese_bbq"], "吃肉|无肉不欢|meat"],
   [["cantonese"], "软一点|软一点的|软烂|软烂的|软的|好消化|好消化的|易消化|易消化的"],
-  [[], "ktv|唱k|k歌|唱歌|卡拉ok|karaoke|露台|户外|室外|patio|patios|beer garden|带狗|带猫|带宠物|宠物友好|dog friendly|dog-friendly|pet friendly|看球|看球赛|看比赛|看冰球|watch the game|watch the hockey game|live music|现场音乐|驻唱|海景|江景|河景|水景|夜景|水边|海边|河边|江边|看海|看日落|看烟花|看夜景|waterfront|ocean view|water view|a view|rooftop"],
+  [[], "ktv|唱k|k歌|唱歌|卡拉ok|karaoke|露台|露天|户外|室外|天台|屋顶|patio|patios|beer garden|带狗|带猫|带宠物|宠物友好|dog friendly|dog-friendly|pet friendly|看球|看球赛|看比赛|看冰球|watch the game|watch the hockey game|live music|现场音乐|驻唱|海景|江景|河景|水景|夜景|水边|海边|河边|江边|看海|看日落|看烟花|看夜景|waterfront|ocean view|water view|a view|rooftop"],
   [[], "ethiopian|georgian|colombian|venezuelan|cuban|jamaican|caribbean|hawaiian|african|nigerian|german|polish|ukrainian|russian|portuguese|british|irish|hungarian|埃塞俄比亚菜|格鲁吉亚菜|俄餐|俄罗斯菜|德国菜|德餐|葡国菜|葡萄牙菜|英国菜|非洲菜|夏威夷菜|古巴菜"],
   [[], "sports bar|sports bars|小龙虾|麻小|crawfish|crayfish|清真|halal|沙拉|salad|poke|酒吧|喝酒|有酒|喝一杯|喝两杯|喝几杯|喝点酒|喝点小酒|小酒|小酌|鸡尾酒|精酿|啤酒|bar|bars|pub|pubs|cocktail|cocktails|beer|beers|wine|wine bar|brewery|breweries|drinks|for drinks"],
 ];
@@ -109,11 +110,12 @@ export const VAGUE = /^(?:日本|韩国|越南|泰国|台湾|四川|重庆|湖�
 export const SEARCHED: [said: RegExp, zh: string, en: string][] = [
   [/^(?:喝酒|有酒|喝一杯|喝两杯|喝几杯|喝点酒|喝点小酒|小酒|小酌|drinks|for drinks)$/, "酒吧", "bar"],
   [/ktv|唱k|k歌|唱歌|卡拉ok|karaoke/, "KTV", "karaoke"],
-  [/露台|户外|室外|patio/, "有露台的餐厅", "restaurant with patio"],
+  [/露台|露天|户外|室外|patio/, "有露台的餐厅", "restaurant with patio"],
   [/带狗|带猫|宠物|dog|pet/, "可以带狗的餐厅", "dog friendly restaurant"],
   [/看球|看比赛|看冰球|the (?:hockey )?game/, "体育酒吧", "sports bar"],
   [/现场音乐|驻唱|live music/, "现场音乐餐厅", "live music restaurant"],
-  [/[海江河水夜]景|[水海河江]边|看海|看日落|看烟花|看夜景|waterfront|view|rooftop/, "海景餐厅", "waterfront restaurant"],
+  [/天台|屋顶|rooftop/, "天台餐厅", "rooftop bar"],
+  [/[海江河水夜]景|[水海河江]边|看海|看日落|看烟花|看夜景|waterfront|view/, "海景餐厅", "waterfront restaurant"],
 ];
 
 /** Restaurants whose names are everyday words: only as a name do they say where to go. */

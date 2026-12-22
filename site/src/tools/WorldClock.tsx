@@ -1,18 +1,20 @@
-import { ListTree, MapPin, MoveHorizontal, PartyPopper, RotateCcw, Send, Users } from "lucide-react";
+import { ChevronRight, ListTree, MapPin, MoveHorizontal, PartyPopper, RotateCcw, Send, Users } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
-import { Tick } from "../lib/tick";
+import { afterTap, Tick } from "../lib/tick";
+import { skyAt } from "../shared/sky";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Arrange } from "./Arrange";
 import { feastAt, momentText, relayOf, some, stopText, untilText, wishText, type Relay } from "./clock/feast";
-import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames } from "./clock/list";
+import { cityIn, keepCities, keepNames, LOCAL_TZ, NAME_LONG, readCities, readNames, toAdd } from "./clock/list";
 import { clockLink, MAX_CITIES, readLink } from "./clock/link";
 import { slots, type Slot } from "./clock/meet";
 import { Panes } from "./clock/panes";
 import { PER_PIXEL, Reel, snap } from "./clock/reel";
+import { degrees, useWeather, weatherText } from "./clock/weather";
 import { aheadText, clockLine, clockText, dateText, dayText, doingText, EN_MONTH, fromNowText, stretchText, two, wallAt } from "./clock/words";
 import { ShareSheet } from "./ShareSheet";
 import { CITIES, CITY_BY_ID, offsetAt, zonedToUtc, type City } from "./tz";
@@ -47,6 +49,18 @@ export function WorldClock({ q = "" }: { q?: string }) {
     setOffer(null);
   };
   const nameOf = useCallback((id: string) => names[id] ?? CITY_BY_ID[id][lang], [names, lang]);
+
+  /* ---------- the weather there ---------- */
+  const skies = useWeather(ids);
+  /** 中国 is a country: whose weather? Theirs, once they say which city (and 爸妈家 stays 爸妈家). */
+  const settle = (id: string) => {
+    const next = { ...names };
+    if (next.china) next[id] = next.china;
+    delete next.china;
+    setNames(next);
+    keepNames(next);
+    change(ids.map((x) => (x === "china" ? id : x)));
+  };
 
   /* ---------- the time ---------- */
   const [now, setNow] = useState(() => Date.now());
@@ -137,6 +151,8 @@ export function WorldClock({ q = "" }: { q?: string }) {
       panes.current = null;
     };
   }, [time]);
+
+  useEffect(() => panes.current?.weather(skies), [skies]);
 
   /* ---------- a finger on them ---------- */
   const hold = useRef<{ id: number; x: number; y: number; on: boolean; caught: boolean; trail: [number, number][] } | null>(null);
@@ -250,7 +266,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
 
   /* ---------- a time that suits everyone, or the midnights a year begins at ---------- */
   const [offer, setOffer] = useState<{ kind: "call"; all: Slot[]; i: number } | { kind: "feast"; relay: Relay; i: number } | null>(null);
-  const [sheet, setSheet] = useState<"cities" | "share" | null>(null);
+  const [sheet, setSheet] = useState<"cities" | "share" | "home" | null>(null);
   const [setting, setSetting] = useState<{ city: City; at: number } | null>(null);
   /** a sheet opens on the time someone chose, never on one the show is passing through */
   const sober = () => {
@@ -305,7 +321,9 @@ export function WorldClock({ q = "" }: { q?: string }) {
     const ahead = here ? "" : aheadText(offsetAt(c.tz, shown) - offsetAt(LOCAL_TZ, shown), lang);
     // (a wish leaves no room for the rest in English)
     const note = feast ? [wishText(feast, lang), zh ? ahead : ""] : [doingText(wall.hour + wall.minute / 60, lang), ahead];
-    return { id, city: c, here, feast, name: nameOf(id), day: dayText(wall, today, lang), time: digits, half, note: note.filter(Boolean).join(" · ") };
+    const wx = skies[id] ? skyAt(skies[id], shown) : null;
+    const known = wx?.sure === 1 ? wx : null;
+    return { id, city: c, here, feast, name: nameOf(id), temp: known ? degrees(known.temp) : "", weather: known ? weatherText(known, lang) : "", day: dayText(wall, today, lang), time: digits, half, note: note.filter(Boolean).join(" · ") };
   });
   /** where a year is beginning at the time on show */
   const party = lines.filter((l) => l.feast);
@@ -348,7 +366,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
   const moment = party.length ? momentText(party[0].feast!, party.map((l) => l.name), lang) : "";
   const shareText = () => {
     const head = moment ? (zh ? `${moment}，各地几点：` : `${moment}:`) : at === null ? (zh ? "各地现在几点：" : "The time right now:") : zh ? "这个时间聊，行吗？" : "Does this time work?";
-    return [head, ...lines.map((l) => `${l.name} ${dateText(wallAt(l.city.tz, shown), lang)} ${l.time}${l.half ? ` ${l.half}` : ""}`), url].join("\n");
+    return [head, ...lines.map((l) => `${l.name} ${dateText(wallAt(l.city.tz, shown), lang)} ${l.time}${l.half ? ` ${l.half}` : ""}${l.temp ? `${zh ? "，" : ", "}${l.temp} ${l.weather}` : ""}`), url].join("\n");
   };
 
   return (
@@ -419,7 +437,21 @@ export function WorldClock({ q = "" }: { q?: string }) {
             <Pane city={l.city} panes={panes} />
             <div className="window-words">
               <div className="window-who">
-                <span className="window-name">{l.name}</span>
+                <span className="window-name">
+                  <span>{l.name}</span>
+                  {l.temp && (
+                    <small className="tabular">
+                      {l.temp}
+                      <span className="ui-visually-hidden">{zh ? `，${l.weather}` : `, ${l.weather}`}</span>
+                    </small>
+                  )}
+                  {l.city.whole && !sent && Object.keys(skies).length > 0 && (
+                    <button type="button" className="window-where" onClick={() => setSheet("home")}>
+                      {zh ? "选城市" : "Pick a city"}
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </span>
                 <span className="window-day">
                   {l.here && <MapPin size={14} aria-label={zh ? "你在这里" : "You are here"} role="img" />}
                   {l.day}
@@ -508,7 +540,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
         lang={lang}
         title={zh ? "城市" : "Cities"}
         kept={ids.map((id) => ({ id, name: nameOf(id), hint: names[id] ? CITY_BY_ID[id][lang] : clockLine(wallAt(CITY_BY_ID[id].tz, shown), lang) }))}
-        more={CITIES.filter((c) => !ids.includes(c.id)).map((c) => ({ id: c.id, name: c[lang], other: c[zh ? "en" : "zh"], find: `${c.zh} ${c.en}` }))}
+        more={toAdd(ids, lang)}
         full={ids.length >= MAX_CITIES}
         longest={NAME_LONG}
         onOrder={change}
@@ -528,7 +560,40 @@ export function WorldClock({ q = "" }: { q?: string }) {
           none: zh ? "没有这个城市，挑一个同一时区的，再改名字。" : "Not here yet. Pick one in the same time zone and rename it.",
           full: zh ? `最多 ${MAX_CITIES} 个，去掉一个再加` : `${MAX_CITIES} at most: remove one to add another`,
         }}
+        foot={
+          <p className="arrange-hint">
+            {zh ? "窗外是那边真的天气，拖到以后就是预报。数据来自" : "Outside each window is the real weather there; ahead of now it's the forecast. Data: "}
+            <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">
+              {zh ? "挪威气象局 MET Norway" : "MET Norway"}
+            </a>
+            {zh ? "（CC BY 4.0）。" : " (CC BY 4.0)."}
+          </p>
+        }
       />
+      <Sheet open={sheet === "home"} onClose={() => setSheet(null)} title={zh ? "中国哪个城市？" : "Which city in China?"}>
+        <p className="arrange-hint">{zh ? "选好就能看那边的天气。" : "Pick one to see the weather there."}{names.china ? (zh ? `名字还是「${names.china}」。` : ` It stays “${names.china}”.`) : ""}</p>
+        <div className="arrange-adds home-towns">
+          {CITIES.filter((c) => c.tz === "Asia/Shanghai" && !c.whole && !ids.includes(c.id)).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className="day-chip"
+              onClick={() =>
+                afterTap(() => {
+                  settle(c.id);
+                  setSheet(null);
+                  sfx.settle();
+                  haptic(12);
+                })
+              }
+            >
+              {c[lang]}
+              <Tick />
+            </button>
+          ))}
+        </div>
+        <p className="arrange-hint">{zh ? "没有的话，挑离得最近的，再到「城市」里改名字。" : "Not here? Pick the nearest one, then rename it under Cities."}</p>
+      </Sheet>
       <ShareSheet
         open={sheet === "share"}
         onClose={() => setSheet(null)}
@@ -543,6 +608,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
             title: moment || (at === null ? (zh ? "各地现在的天空" : "The sky right now") : zh ? "这个时间聊，行吗？" : "Does this time work?"),
             under: `${hereId ? nameOf(hereId) : zh ? "我这里" : "My time"} ${dateText(local, lang)} ${clockLine(local, lang)}`,
             lines,
+            skies,
             link: clockLink(at, ids, "poster"),
           })
         }
@@ -554,8 +620,17 @@ export function WorldClock({ q = "" }: { q?: string }) {
 /** One window's picture; `panes` draws it again whenever the time moves. */
 function Pane({ city, panes }: { city: City; panes: React.RefObject<Panes | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => (canvas.current ? panes.current?.add(canvas.current, city) : undefined), [city, panes]);
-  return <canvas ref={canvas} aria-hidden="true" />;
+  const air = useRef<HTMLSpanElement>(null);
+  useEffect(() => (canvas.current ? panes.current?.add(canvas.current, air.current, city) : undefined), [city, panes]);
+  return (
+    <>
+      <canvas ref={canvas} aria-hidden="true" />
+      <span className="fall" ref={air} aria-hidden="true">
+        <i />
+        <i />
+      </span>
+    </>
+  );
 }
 
 /** An exact time in one city, on one of three days: every other window follows. */

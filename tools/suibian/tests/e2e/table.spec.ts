@@ -229,6 +229,23 @@ test("a table's link says so in a chat: its number, that it's an invitation, a p
   expect((await request.get(app)).headers()["cache-control"]).toContain("immutable");
 });
 
+test("a new version's file that isn't there yet is asked for again, and nobody keeps the 404", async ({ browser, request }) => {
+  const none = await request.get("/eat/app.00000000.js");
+  expect(none.status()).toBe(404);
+  expect(none.headers()["cache-control"]).toBe("no-store");
+  const page = await phone(browser, "early");
+  const asked: string[] = [];
+  await page.route(/\/eat\/app\.\w+\.(js|css)/, (route) => {
+    const url = route.request().url();
+    asked.push(url.replace(/^.*\/app\.\w+\./, ""));
+    return /again=2/.test(url) ? route.continue() : route.fulfill({ status: 404, body: "" });
+  });
+  await page.goto("/eat/");
+  await expect(page.locator(".susan .plate").first()).toBeVisible();
+  expect(asked.sort()).toEqual(["css", "css?again=1", "css?again=2", "js", "js?again=1", "js?again=2"]);
+  await expect(page.locator(".susan-disc")).toHaveCSS("will-change", "transform");
+});
+
 test("three phones pick a restaurant", async ({ browser }) => {
   const host = await signedIn(browser, "小明");
   await expect(host.getByText("你好，小明")).toBeVisible();

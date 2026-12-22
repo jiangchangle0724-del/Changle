@@ -22,6 +22,8 @@ export type NightPoster = {
   awards: Record<string, Won[]>;
   /** whoever took the most */
   best: string[];
+  /** 年终盘点 was in play: these are the year's */
+  year?: boolean;
 };
 
 export const WIDTH = 1080;
@@ -203,7 +205,7 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const mid = sy + sh * 0.56;
-  const heading = zh ? "颁奖夜" : "Awards Night";
+  const heading = p.year ? (zh ? "年度颁奖夜" : "Best of the Year") : zh ? "颁奖夜" : "Awards Night";
   const day = recapDate(at).replaceAll("-", ".");
   const headed = fit(ctx, heading, (px) => `800 ${px}px ${display}`, sw * 0.66, Math.round(sw * 0.16), 30);
   words(headed, 540, mid - sh * 0.075, ink);

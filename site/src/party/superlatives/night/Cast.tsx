@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { AV_COLORS } from "../../../account/Avatar";
+import { afterTap, Tick } from "../../../lib/tick";
 import { Sitter } from "../../../online/table/Sitter";
 import type { Hat } from "../../../shared/looks";
 import type { SeatView } from "../../../shared/protocol";
@@ -100,8 +101,9 @@ export function Cast({
         );
         const style = { "--tc": AV_COLORS[p.color], "--i": i } as CSSProperties;
         return onPick ? (
-          <button key={p.id} type="button" className={`aw-star ${on ? "is-on" : ""}`} aria-pressed={on} disabled={off === p.id} style={style} onClick={() => onPick(p.id)}>
+          <button key={p.id} type="button" className={`aw-star ${on ? "is-on" : ""}`} aria-pressed={on} disabled={off === p.id} style={style} onClick={() => afterTap(() => onPick(p.id))}>
             {inside}
+            <Tick />
           </button>
         ) : (
           <div key={p.id} role="listitem" className={`aw-star ${on ? "is-on" : ""}`} style={style}>
