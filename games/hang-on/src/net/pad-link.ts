@@ -95,12 +95,12 @@ export class PadLink {
   constructor(
     readonly code: string,
     readonly seat: string,
-    name: string,
+    private name: string,
     private readonly ev: PadLinkEvents = {},
     base = location.origin,
   ) {
     this.sock = new RoomSocket(
-      () => wsUrl(code, { role: 'pad', id: seat, key: seatKey(), name }, base),
+      () => wsUrl(code, { role: 'pad', id: seat, key: seatKey(), name: this.name }, base),
       (m) => this.onMsg(m),
       (open) => {
         this.socketOpen = open;
@@ -120,6 +120,13 @@ export class PadLink {
   setLook(look: Look): void {
     this.look = look;
     if (this.socketOpen) this.relay({ k: 'look', look });
+  }
+
+  /** 改名字（3.0，换装那张纸里）：名字是连房间时报的，断开马上再连一次就换上了，座位还是原来那个。 */
+  rename(name: string): void {
+    if (name === this.name) return;
+    this.name = name;
+    this.sock.kick();
   }
 
   /** 手柄当遥控：按了开始、下一关……走房间（要可靠）。 */

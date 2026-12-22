@@ -62,10 +62,10 @@ let slides = 0;
 
 /**
  * `change` draws another screen, which slides in the way an iPhone pushes one, or, going back, slides
- * away (Steve, 2026-12-02: Apple's style). The View Transitions API where the browser has it, never with
- * reduced motion. The bar and the dock stay where they are (their own view-transition-name in styles.css).
+ * away (Steve, 2026-12-02: Apple's style); "found": it comes up in place of the search. The View
+ * Transitions API where the browser has it, never with reduced motion. The bar and the dock stay where they are (their own view-transition-name in styles.css).
  */
-export function slide(way: "forward" | "back", change: () => void) {
+export function slide(way: "forward" | "back" | "found", change: () => void) {
   const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void> } };
   if (!doc.startViewTransition || reduced() || document.hidden) return drawNow(change);
   const root = document.documentElement;

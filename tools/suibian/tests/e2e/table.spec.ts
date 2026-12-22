@@ -44,7 +44,12 @@ async function say(page: Page, line: string) {
   await page.getByRole("button", { name: "找店" }).click();
   await expect(page.locator(".phase-cards .filters")).toBeVisible();
 }
-const placeNames = (page: Page) => page.locator(".place h3").allInnerTexts();
+/** The list has all its cards: they come a few a frame. */
+const listed = async (page: Page) => {
+  await expect(page.locator(".place").first()).toBeVisible();
+  await expect(page.locator(".places[aria-busy=true]")).toHaveCount(0);
+};
+const placeNames = async (page: Page) => (await listed(page), page.locator(".place h3").allInnerTexts());
 
 /** 开一桌, in the middle of the table. */
 async function open(page: Page): Promise<string> {
@@ -402,6 +407,7 @@ test("a business dinner: a budget too low for it is pointed out; places plainly 
   await expect(page.locator(".place").first().locator(".reason", { hasText: "适合商务宴请" })).toBeVisible();
   const more = page.getByRole("button", { name: /^再看 \d+ 家$/ });
   for (let i = 0; i < 5 && (await more.count()); i++) await more.click();
+  await listed(page);
   const last3 = await page.locator(".place h3").evaluateAll((hs) => hs.slice(-3).map((h) => h.textContent));
   expect(last3.sort()).toEqual(["示例 · Burger Lab", "示例 · Moonlight Dessert Café", "示例 · Sunrise Brunch Co."]);
   await expect(page.locator(".place", { hasText: "Moonlight Dessert Café" }).locator(".note")).toHaveText("不太适合商务宴请：这是甜品面包店，排在后面。");
@@ -580,7 +586,7 @@ test("no countdown in either round; round 2 sorts nearest first on this phone; t
   await expect(page.locator(".place").first()).toBeVisible();
   await expect(page.getByRole("timer")).toHaveCount(0);
   // Best match first, with rank numbers; nearest first, by distance and without them.
-  const ids = () => page.locator(".place").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
+  const ids = async () => (await listed(page), page.locator(".place").evaluateAll((els) => els.map((e) => e.getAttribute("data-id"))));
   await expect(page.locator("[data-sort=best]")).toHaveText("最相关");
   const best = await ids();
   await page.locator("[data-sort]").click();
@@ -780,7 +786,7 @@ test("round 2 shows how many want each place, and who's leading; 好了 can be t
 
 test("round 2's radar: the places around the start, a dot's place under it, its card to vote on (Steve, 2026-12-02)", async ({ browser }) => {
   const page = await alone(browser, "radar");
-  const names = await page.locator(".place h3").allInnerTexts();
+  const names = await placeNames(page);
   await page.locator("[data-view=radar]").click();
   await expect(page.locator(".radar svg[role=group]")).toBeVisible();
   await expect(page.locator(".blip.top")).toHaveCount(6);
@@ -806,6 +812,7 @@ test("round 2's radar: the places around the start, a dot's place under it, its 
 
 test("one by one: a card follows the finger, a flick or a pull past a third decides, less comes back; 撤销 takes the last one back, vote and all", async ({ browser }) => {
   const page = await alone(browser, "swipe");
+  await listed(page);
   const ids = await page.locator(".place").evaluateAll((els) => els.map((e) => e.getAttribute("data-place")!));
   await page.locator("[data-view=swipe]").click();
   const deck = page.locator(".deck");

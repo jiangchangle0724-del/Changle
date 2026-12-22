@@ -1,7 +1,10 @@
 # How long a phone keeps each file (Cloudflare reads this with the files). What the pages may load is
 # added by scripts/build.mjs.
-# app.<hash>.js and .css change their name with their content, so they never have to be asked about again.
+# app.<hash>.js and .css change their name with their content, and a dish's picture is asked for with a
+# fingerprint (?v=), so they never have to be asked about again.
 /eat/app.*
+  Cache-Control: public, max-age=31536000, immutable
+/eat/dish/*
   Cache-Control: public, max-age=31536000, immutable
 /eat/fonts/*
   Cache-Control: public, max-age=31536000, immutable

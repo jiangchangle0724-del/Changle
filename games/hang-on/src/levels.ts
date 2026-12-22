@@ -203,10 +203,6 @@ export function teachText(l: Level): { zh: string; en: string } {
   return { zh: `${pre.zh}这关教：${t?.zh ?? l.teaches}`, en: `${pre.en}This level teaches: ${t?.en ?? l.teaches}` };
 }
 
-export function teachLabel(l: Level): string {
-  return pickLang(teachText(l));
-}
-
 /** 手酸（A11）的一句话：分难度的玩法里，中等、困难的关在「这关教」后面带上。 */
 export const TIRED_NOTE = { zh: '挂久了手会酸，站一会儿就好', en: 'Hands tire if you hang too long. Stand to rest' };
 export function withTiredNote(t: { zh: string; en: string }, on: boolean): { zh: string; en: string } {

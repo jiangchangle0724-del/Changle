@@ -70,15 +70,20 @@ function canvasPen(ctx: CanvasRenderingContext2D): Pen {
 const INK = '#2a1f3a';
 const OUTLINE = '#3a2a2a';
 
-export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string): void {
+/** 手放哪儿：stand 两手垂在两边；peek 两手往下扒着一道边（加入那页，人扒在卡片上沿）。中心是身子的中心，身子半径 24。 */
+export type Pose = 'stand' | 'peek';
+export const HAND_AT: Record<Pose, readonly [number, number]> = { stand: [44, -4], peek: [39, 17] };
+
+export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, pose: Pose = 'stand'): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const W = canvas.width;
   const H = canvas.height;
   ctx.clearRect(0, 0, W, H);
   ctx.save();
-  const R = W * 0.22;
-  ctx.translate(W / 2, H * 0.58);
+  // 两只手套连描边伸出去 2.4 个半径，画布两边正好放得下
+  const R = W * 0.2;
+  ctx.translate(W / 2, H * 0.6);
   ctx.scale(R / 24, R / 24);
   const circle = (x: number, y: number, r: number, fill: string): void => {
     ctx.fillStyle = fill;
@@ -87,6 +92,7 @@ export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string): 
     ctx.fill();
   };
   // 手套和短胳膊
+  const [hx, hy] = HAND_AT[pose];
   ctx.lineCap = 'round';
   for (const [side, glove] of [
     [-1, GLOVES[0]],
@@ -96,13 +102,13 @@ export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string): 
     ctx.lineWidth = 15;
     ctx.beginPath();
     ctx.moveTo(side * 14, -8);
-    ctx.quadraticCurveTo(side * 38, -30, side * 44, -4);
+    ctx.quadraticCurveTo(side * 38, pose === 'peek' ? -18 : -30, side * hx, hy);
     ctx.stroke();
     ctx.strokeStyle = ARM_COLORS[look.arms] ?? ARM_COLORS.noodle;
     ctx.lineWidth = 10;
     ctx.stroke();
-    circle(side * 44, -4, 12.5, OUTLINE);
-    circle(side * 44, -4, 10, glove);
+    circle(side * hx, hy, 12.5, OUTLINE);
+    circle(side * hx, hy, 10, glove);
   }
   circle(0, 0, 26.5, OUTLINE);
   circle(0, 0, 24, color);
