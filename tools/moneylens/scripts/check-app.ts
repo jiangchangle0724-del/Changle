@@ -2427,6 +2427,7 @@ try {
   await screen(page, "recurring-lines-zh");
   await page.locator(".line-head").first().click();
   const merchantNaming = page.locator(".editor .name-line");
+  await page.locator(".editor").getByRole("button", { name: "修改商家名", exact: true }).click();
   await merchantNaming.getByLabel("商户名", { exact: true }).fill("编造的影厅");
   await merchantNaming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await merchantNaming.getByRole("button", { name: "就叫这个", exact: true }).click();
