@@ -6418,6 +6418,20 @@ test("big screen: opens a table, phones sit down, first one hosts", () => {
   ok(tv.phase === "write" && tv.mine.length === 0 && tv.players.length === 3, "the screen sees the game, writes nothing");
 });
 
+test("big screen: another table can have it while nobody is at the one it shows", () => {
+  const e = new RoomEngine(freshRoom("TVTW", clock), host);
+  ok(e.handOver === "screen", "a table nobody opened has no screen to give");
+  e.screenHello("tv-abc123", true);
+  e.setScreens(1);
+  ok(e.handOver === "ok" && e.info().screens === 1 && e.info().seated === 0, "a TV that has just opened: whoever scans it first can bring their table, and its door says it is a screen");
+  e.hello("p1", "Amy", false);
+  ok(e.handOver === "taken", "somebody sat down at it: it's theirs");
+  e.setOnline("p1", false);
+  ok(e.handOver === "ok" && e.info().seated === 1, "left on since last week, nobody there any more: tonight's table can have it");
+  e.setScreens(0);
+  ok(e.handOver === "screen", "the TV is off");
+});
+
 test("punchline: a host tap only moves the step it was made on", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });

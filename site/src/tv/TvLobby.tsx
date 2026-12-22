@@ -130,6 +130,8 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
       ];
   const asks = useTicks(2 * LINE_MS, nobody) % 2 === 0;
   const line = lines[useTicks(LINE_MS, `${game.id}${still}${nobody}`) % lines.length];
+  // (the same code brings over a table that is already going: ScreenDoor.tsx)
+  const bring = useTicks(1.5 * LINE_MS, nobody) % 2 === 1 && nobody && !!onJoin;
 
   return (
     <div className="tv-lobby" style={{ ["--gel" as string]: game.gel }}>
@@ -153,7 +155,9 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
         <div className="tv-qr">{qr ? <div dangerouslySetInnerHTML={{ __html: qr }} /> : <p className="tv-qr-fallback">{zh ? `扫不了就输入桌号 ${code}` : `Can't scan? Enter table ${code}`}</p>}</div>
         <h1 className="tv-call">{zh ? "拿出手机，扫码入座" : "Scan to sit down"}</h1>
         <p className="tv-or">
-          {zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
+          <span key={String(bring)}>
+            {bring ? (zh ? "已经开了桌？也扫它，整桌搬过来" : "At a table already? Scan it too") : zh ? `或者打开 ${siteHost()}，输入桌号` : `Or open ${siteHost()} and enter`}
+          </span>
           <strong className="tv-code" style={{ ["--run" as string]: runOf(code).toFixed(2) }} aria-label={code.split("").join(" ")}>{code}</strong>
         </p>
       </aside>
