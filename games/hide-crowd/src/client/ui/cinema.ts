@@ -37,10 +37,11 @@ export interface Cinema {
   /** the confetti flies, flutters and falls */
   update: (time: number, delta: number) => void;
   /**
-   * the big screen's replay (every frame while it plays: where the blow was; null once it's over): the
-   * camera comes down low to it and drifts round it, then goes back to whatever it was showing
+   * the big screen's replay (every frame while it plays: where the blow was, and which side to look from;
+   * null once it's over): the camera comes down low to it and drifts round it, then goes back to
+   * whatever it was showing
    */
-  replay: (time: number, focus: { x: number; z: number } | null) => void;
+  replay: (time: number, focus: { x: number; z: number; angle: number } | null) => void;
   /** the next round on the same arena (the arena stays up between rounds): the opening shot again */
   restart: () => void;
   dispose: () => void;
@@ -110,6 +111,7 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
   const closeLook = new THREE.Vector3();
   // the replay: where it looks, since when, and once it's over, the shot it leaves from
   const replayAt = new THREE.Vector3();
+  let replayAngle = 0;
   let replayFrom: number | null = null;
   let replayLeft: number | null = null;
   const replayEye = new THREE.Vector3();
@@ -125,8 +127,9 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
   const replayShot = (time: number) => {
     const since = time - (replayFrom ?? time);
     const c = ease(since / REPLAY_IN_MS);
-    const around = -0.42 + (since / 1000) * 0.07;
-    const pitch = THREE.MathUtils.degToRad(27);
+    // (a slow drift round it, across the clear side)
+    const around = replayAngle - 0.14 + (since / 1000) * 0.05;
+    const pitch = THREE.MathUtils.degToRad(24);
     replayLook.set(replayAt.x, 1.0, replayAt.z);
     replayEye.set(
       replayLook.x + Math.sin(around) * Math.cos(pitch) * REPLAY_DISTANCE,
@@ -205,6 +208,7 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
           fromLook.copy(lastLook);
         }
         replayAt.set(focus.x, 0, focus.z);
+        replayAngle = focus.angle;
         replayLeft = null;
       } else if (replayFrom !== null) {
         replayFrom = null;

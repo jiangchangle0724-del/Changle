@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import { Fit } from "../tv/Frame";
 import { useQr, Wordmark } from "../tv/parts";
 import { Confetti, FullScreen, Units, useClock, useGameIndex } from "./shared";
+import { Art } from "../ui/Art";
 import "../ui/base.css";
 import { nye, tonight } from "./nyeText";
 import "./nye.css";
@@ -35,7 +36,7 @@ const Scan = memo(function Scan() {
     <div className="nye-scan">
       {qr ? <div className="nye-qr" role="img" aria-label={tr(nye.scan)} dangerouslySetInnerHTML={{ __html: qr }} /> : <strong>changle.ca/nye</strong>}
       <div>
-        <strong><game.icon aria-hidden="true" />{tr(game.name)}</strong>
+        <strong><Art name={game.id} />{tr(game.name)}</strong>
         <p>{tr(nye.scan)}</p>
       </div>
     </div>

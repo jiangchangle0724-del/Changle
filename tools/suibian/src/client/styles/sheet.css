@@ -1,0 +1,145 @@
+/* A sheet from the bottom (ui/Sheet.tsx). Where it is, is written on it by the finger or the spring:
+   no transition and no keyframes here, or it couldn't be caught. */
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--color-scrim);
+  touch-action: none;
+}
+.sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  max-width: var(--page-max);
+  max-height: calc(100% - var(--safe-top) - var(--space-8));
+  margin: 0 auto;
+  border-top-left-radius: var(--r-sheet);
+  border-top-right-radius: var(--r-sheet);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sheet);
+  outline: none;
+  will-change: transform;
+}
+/* What's under the sheet's foot when it's pulled up past its place. */
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 50vh;
+  background: var(--color-surface);
+}
+.sheet-head {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--tap) 1fr var(--tap);
+  align-items: center;
+  padding: var(--space-4) var(--space-3) var(--space-2);
+  touch-action: none;
+  cursor: grab;
+}
+.sheet-head h2 { grid-column: 2; margin: 0; font-size: var(--text-lg); font-weight: 700; text-align: center; }
+.grabber {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  width: calc(var(--space-8) + var(--space-1));
+  height: var(--space-1);
+  margin-left: calc((var(--space-8) + var(--space-1)) / -2);
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.sheet-close {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+.sheet-close svg.lucide { box-sizing: content-box; width: var(--space-4); height: var(--space-4); padding: var(--space-2); border-radius: var(--r-pill); background: var(--color-raised); stroke-width: 2.600; }
+.sheet-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--gutter) calc(var(--safe-bottom) + var(--space-6));
+}
+.sheet-foot { flex: none; padding: var(--space-2) var(--gutter) calc(var(--safe-bottom) + var(--space-3)); }
+.sheet:has(.sheet-foot) .sheet-body { padding-bottom: var(--space-3); }
+.under-sheet, .under-sheet body { overflow: hidden; }
+
+/* When: the ready-made times, two by two, and another day under them. */
+.when { display: grid; gap: var(--space-3); }
+.times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.time, .hood, .minute {
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) + var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--color-tile);
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  text-align: center;
+  cursor: pointer;
+}
+.time small { color: var(--color-text-2); font-weight: 500; }
+.time:first-child, .hood.gps { grid-column: 1 / -1; }
+/* Chosen: on the sun, with a ring. (Solid amber is only ever the button that goes on.) */
+.time[aria-pressed="true"], .hood[aria-pressed="true"], .minute[aria-pressed="true"], .occasion[aria-pressed="true"] { background: var(--color-sun); box-shadow: inset 0 0 0 2px var(--color-gel-ring); font-weight: 700; }
+.time:last-child:nth-child(even) { grid-column: 1 / -1; }
+.whenother { display: grid; grid-template-columns: 1.300fr 1fr; gap: var(--space-2); }
+.whenother .btn { grid-column: 1 / -1; margin-top: var(--space-2); }
+.hoods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.range { display: grid; gap: var(--space-3); }
+.minutes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.minute { flex-direction: column; gap: 0; padding-inline: var(--space-1); font-size: var(--text-xs); }
+.minute b { font-family: var(--font-round); font-size: var(--text-xl); line-height: var(--leading-tight); }
+/* What for: nine tiles, each with its icon on its own color. */
+.occasions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.occasion {
+  font: inherit;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) * 2.1);
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--color-tile);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  cursor: pointer;
+}
+.tint { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--r-pill); background: color-mix(in oklab, var(--tint) 32%, var(--color-surface)); color: color-mix(in oklab, var(--tint) 45%, var(--night)); }
+
+.signin, .signin form { display: grid; gap: var(--space-3); }
+.google-btn { background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
+.google-mark { width: var(--space-4); height: var(--space-4); }
+.or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-3); color: var(--color-text-2); font-size: var(--text-sm); }
+.or::before, .or::after { content: ""; border-top: var(--hairline); }
+.code-input { font-family: var(--font-round); font-size: var(--text-2xl); font-weight: 700; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }

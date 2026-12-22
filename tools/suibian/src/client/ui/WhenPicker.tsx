@@ -4,12 +4,14 @@ import { useState } from "preact/hooks";
 import { PLANNED_FROM, mealSlots, planUntil, vancouverDay, vancouverMs, type Day } from "../../engine";
 import { t, type Key } from "../i18n";
 import { dayLabel, timeLabel } from "../when";
+import { Btn } from "./common";
 
 /** The times on offer for another day: every half hour from 7:00 to 23:30. */
 const TIMES = Array.from({ length: 34 }, (_, i) => 7 * 60 + i * 30);
 const same = (a: Day, b: Day) => a.y === b.y && a.m === b.m && a.d === b.d;
 
-export function WhenPicker({ value, onChange }: { value: number | null; onChange: (at: number | null) => void }) {
+/** `onPick`: one of the ready-made times was tapped (another day still needs its time). */
+export function WhenPicker({ value, onChange, onPick }: { value: number | null; onChange: (at: number | null) => void; onPick?: () => void }) {
   const now = Date.now();
   const slots = mealSlots(now);
   const [other, setOther] = useState(value !== null && !slots.some((s) => s.at === value));
@@ -26,16 +28,16 @@ export function WhenPicker({ value, onChange }: { value: number | null; onChange
   };
   return (
     <div class="when">
-      <div class="seg">
-        <button class="press" type="button" aria-pressed={value === null && !other} onClick={() => (setOther(false), onChange(null))}>
+      <div class="times">
+        <button class="time press" type="button" aria-pressed={value === null && !other} onClick={() => (setOther(false), onChange(null), onPick?.())}>
           {t("whenNow")}
         </button>
         {slots.map((s) => (
-          <button class="press" key={s.id} type="button" aria-pressed={!other && value === s.at} onClick={() => (setOther(false), onChange(s.at))}>
-            {t(`when_${s.id}` as Key)}
+          <button class="time press" key={s.id} type="button" aria-pressed={!other && value === s.at} onClick={() => (setOther(false), onChange(s.at), onPick?.())}>
+            {t(`when_${s.id}` as Key)} <small class="num">{timeLabel(s.at)}</small>
           </button>
         ))}
-        <button class="press" type="button" aria-pressed={other} onClick={() => (setOther(true), pickDay(day))}>
+        <button class="time press" type="button" aria-pressed={other} onClick={() => (setOther(true), pickDay(day))}>
           {t("whenOther")}
         </button>
       </div>
@@ -63,6 +65,7 @@ export function WhenPicker({ value, onChange }: { value: number | null; onChange
               ))}
             </select>
           </label>
+          <Btn kind="primary" wide onClick={onPick}>{t("done")}</Btn>
         </div>
       )}
     </div>

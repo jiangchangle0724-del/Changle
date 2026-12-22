@@ -43,12 +43,18 @@ test("a shop's page wears its health permit and badges; the site's owner checks 
 
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
-  const mark = buyer.locator(".health-mark");
-  await expect(mark).toHaveText("已登记卫生许可");
-  await expect(buyer.locator(".badge-row")).toContainText("第一单");
-  await mark.click();
+  const chips = buyer.locator(".shop-chips");
+  const mark = chips.locator(".shop-chip").first();
   const sheet = buyer.getByRole("dialog");
+  await expect(mark).toHaveText("卫生许可");
+  await mark.click();
+  await expect(sheet).toContainText("已登记卫生许可");
   await expect(sheet).toContainText("温村好物还没有核实");
+  await expect(sheet).toContainText("VCH 24680");
+  await sheet.getByRole("button", { name: "关闭" }).click();
+  await expect(sheet).toHaveCount(0);
+  await chips.getByRole("button", { name: "1 枚勋章" }).click();
+  await expect(sheet.locator(".badge-name")).toHaveText(["第一单"]);
   await sheet.getByRole("button", { name: "关闭" }).click();
   await expect(sheet).toHaveCount(0);
 
@@ -66,12 +72,13 @@ test("a shop's page wears its health permit and badges; the site's owner checks 
   expect(listed.find((one) => one.slug === slug)?.checked).toBe(true);
 
   await buyer.reload();
-  await expect(mark).toHaveText("卫生许可 · 已核实");
-  await expect(buyer.locator(".fact .hint").first()).toContainText("卫生许可已由温村好物核实");
+  await expect(mark).toHaveText("卫生已核实");
+  await mark.click();
+  await expect(sheet.locator(".fact .hint")).toContainText("卫生许可已由温村好物核实");
   await buyer.goto("/tuan/");
   const card = buyer.locator(`a.store[href="/tuan/s/${slug}"]`);
   await expect(card.locator(".store-health")).toHaveText("卫生已核实");
-  await expect(card.locator(".store-badges")).toHaveText("2 枚勋章");
+  await expect(card.getByRole("img", { name: "2 枚勋章" })).toBeVisible();
 });
 
 test("我的: a buyer's badges with the way to each, and a new one cheered once", async ({ browser, request }) => {

@@ -3,8 +3,9 @@
 // back button, switches, and a few line icons drawn on a 24 grid.
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef } from "preact/hooks";
-import { MATCH_MS, SCORE_TO_WIN } from "../../engine";
+import { ARENAS, MATCH_MS, SCORE_TO_WIN } from "../../engine";
 import { other, t, type Key } from "../i18n";
+import { Frames } from "./Frames";
 
 /** Line icons, 24 x 24, stroked (drawn for this game). */
 const ICONS = {
@@ -33,6 +34,11 @@ const ICONS = {
   bike: "M9 16.5a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0zM22 16.5a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0zM5.5 16.5L9.5 10h6.5M12 16.5l-2.5-7.5M12 16.5h-6.5M12 16.5L16 10l2.5 6.5M16 10l-1-3h2.5M8 9h3",
   // the theatre's drill: a fist, its knuckles on top and the thumb across
   fist: "M6 10.5V9a2 2 0 0 1 2-2h8a3 3 0 0 1 3 3v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zM9.5 7v3.5M13 7v3.5M16.5 7.5v3M6 12.5h5a1.5 1.5 0 0 0 0-3H6",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  // another flavour for your 团子
+  swap: "M4 9h13l-3.5-3.5M20 15H7l3.5 3.5",
+  // Distract: a shout across the crowd
+  burst: "M12 2.5l2 5 4.8-2.3L16.5 10l5 2-5 2 2.3 4.8-4.8-2.3-2 5-2-5-4.8 2.3L7.5 14l-5-2 5-2-2.3-4.8L10 7.5z",
   sound: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11",
   // the crowd leaving at the end of a round: out through a door
   leave: "M10 4.5H5.5v15H10M14 8l4 4-4 4M18 12H9",
@@ -168,18 +174,30 @@ export function Sheet(props: { open: boolean; title: string; onClose: () => void
   );
 }
 
-/** The rules, as the sheet behind the top bar's question mark shows them. */
+/** The rules, as the sheet behind the top bar's question mark shows them: three pictures, then the details for whoever wants them. */
 export function Rules({ custom }: { custom: string }) {
   return (
     <div class="rules-text">
-      <p>{t("rule1")}</p>
-      <p>{t("rule2")}</p>
-      <p>{t("rule3")}</p>
-      <p>{t("ruleDistract")}</p>
-      <p>{t("rule4", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 })}</p>
-      <p>{t(custom ? "rulePenaltyCustom" : "rulePenalty")}</p>
-      <p>{t("ruleScreen")}</p>
-      <p class="rules-small">{t("ruleControls")}</p>
+      <Frames />
+      <ul class="rules-list">
+        <li>{t("rule3")}</li>
+        <li>{t("rule4", { n: SCORE_TO_WIN, m: MATCH_MS / 60_000 })}</li>
+        <li>{t(custom ? "rulePenaltyCustom" : "rulePenalty")}</li>
+      </ul>
+      <details class="rules-more">
+        <summary>{t("rulesMore")}</summary>
+        <p>{t("rule1")}</p>
+        <p>{t("rule2")}</p>
+        <p>{t("ruleDistract")}</p>
+        {ARENAS.map((arena) => (
+          <p key={arena}>
+            <strong>{t(arena)}</strong>
+            {t(`${arena}Rule` as Key)}
+          </p>
+        ))}
+        <p>{t("ruleScreen")}</p>
+        <p class="rules-small">{t("ruleControls")}</p>
+      </details>
     </div>
   );
 }

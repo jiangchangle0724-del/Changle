@@ -1,0 +1,36 @@
+/* The tip jar (home/Tip.tsx): loaded with the pages that show it. */
+/* ---------- tip jar ---------- */
+.tip-art {
+  position: absolute;
+  top: -84px;
+  right: 44px;
+  width: 168px;
+  pointer-events: none;
+}
+.tip {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tip-body {
+  font-size: var(--text-md);
+  line-height: var(--leading);
+}
+.tip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--r-panel);
+  background: var(--dusk-2);
+}
+.tip-email {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.tip-thanks {
+  color: var(--gel-amber);
+  font-weight: 800;
+}
+

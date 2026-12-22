@@ -226,14 +226,12 @@ function Demos() {
           const photo = shop.cover ?? shop.shots[0];
           return (
             <li key={shop.slug}>
-              <a class="store" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
-                <span class="store-cover">
+              <a class="sell-shop" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
+                <span class="sell-shop-cover">
                   {photo ? <img src={photoUrl(photo, "m")} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}
                 </span>
-                <span class="store-body">
-                  <strong class="store-name">{shop.name}</strong>
-                  <span class="store-meta">{kindWord(shop.kind)}</span>
-                </span>
+                <strong class="sell-shop-name">{shop.name}</strong>
+                <span class="hint">{kindWord(shop.kind)}</span>
               </a>
             </li>
           );

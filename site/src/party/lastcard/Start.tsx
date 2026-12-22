@@ -2,6 +2,7 @@ import { CircleHelp, RadioTower } from "lucide-react";
 import { useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import { BiTitle, TopBar } from "../../components/TopBar";
+import { HOW } from "../../games/how";
 import { GAME_BY_ID } from "../../games/registry";
 import { OnlineSheet } from "../../online/OnlineSheet";
 import { usePenaltyText, useStore } from "../../store";
@@ -37,7 +38,7 @@ export function LastCardStart({ onBack }: { onBack: () => void }) {
         <h1 className="lcs-title">
           <BiTitle name={g.name} size="lg" />
         </h1>
-        <p className="lcs-how">{tr(custom && g.howCustom ? g.howCustom : g.how)}</p>
+        <p className="lcs-how">{tr((custom && HOW.lastcard.custom) || HOW.lastcard.how)}</p>
         <p className="lcs-meta">{zh ? `${g.minPlayers} 到 ${g.maxPlayers} 人，每人用自己的手机` : `${g.minPlayers} to ${g.maxPlayers} players, each on their own phone`}</p>
         <div className="lcs-actions">
           <Button tone="quiet" size="lg" icon={CircleHelp} onClick={() => setRules(true)}>

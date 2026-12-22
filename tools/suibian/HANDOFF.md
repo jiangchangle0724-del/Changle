@@ -1,4 +1,4 @@
-# 随便 hand-off (updated 2026-10-31)
+# 随便 hand-off (updated 2026-12-21)
 
 For whoever picks up 随便 · Whatever's Fine at [changle.ca/eat](https://changle.ca/eat) next. How it
 works and how to set it up: [README.md](README.md). Why it works that way: [DESIGN.md](DESIGN.md).
@@ -32,6 +32,7 @@ npm test                           # rules, room and Google sign-in tests (tsx -
 npx playwright install chromium    # once (CI also installs webkit)
 npm run test:e2e                   # phones in a browser; starts wrangler dev on :8788 with test-only settings
 CI=1 npm run test:e2e              # the same in Chromium and WebKit, as GitHub runs it
+node scripts/pictures.mjs          # the app's icon and link preview, drawn again from src/client/art
 npm run deploy                     # by hand; normally Cloudflare deploys main by itself
 ```
 
@@ -59,7 +60,12 @@ Variables and Secrets. Locally they go in `.dev.vars` (git-ignored); see `.dev.v
 | `GOOGLE_CLIENT_SECRET` | that client's secret | same |
 | `SESSION_SECRET` | signs the session cookie; changing it signs everyone out | same |
 | `GOOGLE_PLACES_KEY` | API key "suibian places (server)", limited to Places API (New) | demo restaurants |
+| `ANTHROPIC_API_KEY` | optional: the one-line start read by Claude Haiku. Not set yet (Steve pastes it); before it is, say in `privacy.html` that the line goes to Claude | the phone reads the line by itself |
 | `ALLOW_TEST_SETTINGS` | `1` only in local tests (`playwright.config.ts` passes it); never in Cloudflare | |
+
+In `wrangler.jsonc`, not secret: `GUEST_TABLES_A_DAY` (tables a day without signing in, for the whole site; more can cost
+money, ask Steve), and two bindings to the site's rooms server `changle-rooms`: `SITE` (whose changle.ca session this is)
+and `MEMBER` (counts AI uses).
 
 Real restaurants need all four of the first rows. `ROOMS`, `USERS`, `PLACES` (Durable Objects) and
 `ASSETS` are bindings in `wrangler.jsonc`, not settings.
@@ -162,7 +168,7 @@ All merged into `main`:
 * Every change on a new branch with a PR; never push to `main`. CI must be green before merging:
   `suibian.yml` (typecheck, unit tests, build, Playwright in Chromium and WebKit) and `site.yml`
   (tsc, tests, build).
-* Merging deploys, so ask the owner before merging.
+* Merging deploys. Once CI is green, merge it yourself, check the live page, and tell Steve what went live (AGENTS.md).
 * No keys, secrets or tokens in code, commits, chat or screenshots. They go only in Cloudflare
   Secrets (or a local, git-ignored `.dev.vars`).
 * `privacy.html` and `terms.html` must stay true to what the code stores; Google's sign-in screen

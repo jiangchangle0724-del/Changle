@@ -27,7 +27,7 @@ test("the big screen shows the whole crowd, fits a 1080p and a 720p TV, and neve
   await mia.goto(`/hide/r/${code}?flat=1`);
   // (the big screen draws in 3D here, where the browser can; the phones are flat to keep the test light)
   await tv.goto(`/hide/tv/${code}`);
-  await expect(tv.locator(".tv-lobby .chips")).toContainText("Mia");
+  await expect(tv.locator(".tv-lobby .seats")).toContainText("Mia");
   await expect(tv.locator(".qr")).toBeVisible();
   await fits(tv);
   await shot(tv, "tv-lobby-1920");
@@ -38,7 +38,7 @@ test("the big screen shows the whole crowd, fits a 1080p and a 720p TV, and neve
 
   await steve.getByRole("button", { name: "开始" }).click();
   await until(tv, (v) => v.phase === "playing");
-  await expect(tv.locator(".tv-hud .scores .score")).toHaveCount(2);
+  await expect(tv.locator(".tv-bar .head")).toHaveCount(2);
   await expect(tv.locator(".arena__canvas, .flat-arena").first()).toBeVisible();
   // the players move, so the frames have something to give away if they could
   await steve.locator(".stick").hover();

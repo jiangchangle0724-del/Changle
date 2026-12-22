@@ -27,15 +27,15 @@ import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
-import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
-import { InviteTag, StampTag } from "./Stamps";
+import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
+import { firstFree, Slip } from "./Slip";
 import { DemoBanner, SmallPicture } from "./Shop";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
-import { HowChip, HowSheet, ruleText } from "./Ways";
-import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { HowSheet, ruleText } from "./Ways";
+import { Announce, ArrivedNote, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -751,9 +751,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const cover = changing || (!store && picture === page.items[0]?.photo) ? null : picture;
   // a shop's own goods, to order any day: no closing time, no list of who's in, paused rather than closed
   return (
+    <>
+    {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
       <TopBar />
-      {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
       {cover && (
         <div class="cover" aria-hidden="true">
           <SmallPicture id={cover} />
@@ -795,16 +796,15 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         {!changing && <Announce notice={page.shop.notice} />}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}
         {page.offer.roster !== "off" && page.orders > 0 && !changing && (
-          <button type="button" class="link-btn joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+          <button type="button" class="joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+            <Faces rows={page.roster} />
             {t("joined", { n: page.orders })}
+            <IconNext size={14} />
           </button>
         )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
-        <HowChip points={page.points} rules={page.rules} onOpen={() => setHowOpen(true)} />
-        <SpendTags deals={page.deals} />
-        <StampTag terms={page.shop.stamps} />
-        <InviteTag terms={page.shop.invite} />
-        <Coupons offerId={page.offer.id} coupons={page.coupons} />
+        <Slip points={page.points} rules={page.rules} slot={firstFree(page.slots)} now={now} onOpen={() => setHowOpen(true)} />
+        <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
       </section>
 
       {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
@@ -874,6 +874,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
       {sheets}
     </div>
+    </>
   );
 }
 
@@ -886,29 +887,6 @@ function useComing() {
     if (img.current && !img.current.complete) setWaiting(true);
   }, []);
   return { img, waiting, came: () => setWaiting(false) };
-}
-
-/** What the group buy says: a long one shows its first lines and a way to the rest. */
-function Note({ text }: { text: string }) {
-  const box = useRef<HTMLParagraphElement>(null);
-  const [all, setAll] = useState(false);
-  const [long, setLong] = useState(false);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && !all) setLong(el.scrollHeight > el.clientHeight + 1);
-  }, [text, all]);
-  return (
-    <>
-      <p ref={box} class={all ? "lines offer-note" : "lines offer-note offer-note-short"}>
-        {text}
-      </p>
-      {long && (
-        <button type="button" class="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? t("noteLess") : t("noteMore")}
-        </button>
-      )}
-    </>
-  );
 }
 
 /** The small picture for the list (it says nothing a screen reader needs: the row says it) or the large one. */
@@ -1173,6 +1151,23 @@ function Picker({ item, qty, max, onSet, onClose }: { item: PublicItem; qty: num
         </div>
       )}
     </Sheet>
+  );
+}
+
+const FACES = 4;
+const FACE_GELS = ["--gel-amber", "--gel-mint", "--gel-rose", "--gel-cyan"];
+/** The last few in, as rounds with the start of each name, one over the next (none where the list keeps names back). */
+function Faces({ rows }: { rows: OfferPage["roster"] }) {
+  const named = rows.filter((row) => row.name).slice(-FACES);
+  if (!named.length) return null;
+  return (
+    <span class="joined-faces" aria-hidden="true">
+      {named.map((row, at) => (
+        <span key={row.seq} class="joined-face" style={{ "--face": `var(${FACE_GELS[at]})` }}>
+          {[...row.name!.trim()][0]}
+        </span>
+      ))}
+    </span>
   );
 }
 

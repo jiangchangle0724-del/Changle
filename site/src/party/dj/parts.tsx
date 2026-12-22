@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { T } from "../../i18n";
-import { useRoom, useRoomEvent } from "../../online/RoomContext";
-import { DJ_TIMES, type DjPhase, type Mix, type Scale, type StyleId } from "../../shared/dj/types";
+import type { DjPhase, Mix, Scale, StyleId } from "../../shared/dj/types";
 
 const t = (zh: string, en: string): T => ({ zh, en });
 
@@ -59,30 +58,6 @@ export function mixLine(mix: Mix, zh: boolean) {
   const parts = [styles.join(" × "), `${mix.bpm} BPM`];
   if (key) parts.push(zh ? `${key} 小调` : `${key} minor`);
   return parts.join(" · ");
-}
-
-/** How long each stretch lasts by itself, for the rules. */
-export const TIMES_MIN = { warm: DJ_TIMES.warm / 60_000, build: DJ_TIMES.build / 60_000, cool: DJ_TIMES.cool / 60_000, cap: DJ_TIMES.cap / 3_600_000 };
-
-/**
- * 🔥 in the last minute (counted as the presses arrive, so it isn't capped by the 40 the room
- * keeps), and who pressed how many all night (the room's count, sent with every press).
- */
-export function useHeat(v: { fires: { pid: string; at: number }[]; total: Record<string, number> }) {
-  const { now } = useRoom();
-  // presses from before this screen was listening come from the room's list; after, as they arrive
-  const since = useRef(now());
-  const [heard, setHeard] = useState<number[]>([]);
-  useRoomEvent((e) => {
-    if (e.k !== "fx" || e.fx !== "fire" || !e.pid) return;
-    const at = now();
-    setHeard((list) => [...list.filter((x) => at - x < 60_000), at]);
-  });
-  const t = now();
-  const minute = v.fires.filter((f) => f.at < since.current && t - f.at < 60_000).length + heard.filter((x) => t - x < 60_000).length;
-  const total = (pid: string) => v.total[pid] ?? 0;
-  const top = Object.keys(v.total).sort((a, b) => total(b) - total(a));
-  return { minute, total, top };
 }
 
 /** The stretch of the night the speakers are sounding now, checked a few times a second. */

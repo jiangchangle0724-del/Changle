@@ -4,11 +4,11 @@
 
 ## 它是什么
 
-首页（派对游戏、工具、心愿单三个页签）、游戏卡片和介绍页 `/g/<slug>`、网址和后退键、设置（玩家、语言、声音、自定义惩罚）、共用部件（惩罚印章、计时、选人）、声音，以及上线流程：CI、Cloudflare、回归测试。
+首页（聚会、工具、心愿、我的四个地方，底下一条栏）、游戏卡片和介绍页 `/g/<slug>`、网址和后退键、设置（玩家、语言、声音、自定义惩罚）、共用部件（惩罚印章、计时、选人）、声音，以及上线流程：CI、Cloudflare、回归测试。
 
 ## 文件
 
-- 首页：`site/src/home/`（`Home.tsx`、`PartyTab.tsx`、`Tile.tsx`、`GameSheet.tsx`）
+- 首页：`site/src/home/`（`Home.tsx`、`PartyTab.tsx`、转桌 `Table.tsx`、桌下的字和按钮 `Hero.tsx`、底下的栏 `Dock.tsx`、游戏卡 `GameSheet.tsx`）；图在 `public/art/`（docs/ART.md）
 - 共用部件：`site/src/components/`（惩罚印章、计时、设置、选人等）
 - 网址：`site/src/router.ts`；页面分发：`site/src/App.tsx`
 - 共用文案：`site/src/i18n.ts`
@@ -33,17 +33,17 @@
 - 每页一个网址，弹层也走网址，后退键关弹层（#87）。
 - 游戏网址 `changle.ca/g/<slug>` 上线后永远不改。
 - 不登录也能玩所有游戏。
-- 首页从上到下：今晚的人、现在玩这个、筛选、全部游戏（UI 计划 A4，2026-11-02）。首页的游戏卡是共用组件 `site/src/ui/Tile.tsx`，按类型上色；联机桌里选游戏的卡还是 `home/Tile.tsx`。
+- 首页从上到下（2026-12-21，全站设计对话换的）：会转的 3D 圆桌、面前这个游戏的名字和「开局」、几个人、筛选、全部游戏。规矩在 docs/DESIGN.md「首页」那几条。桌上先摆哪些：`Hero.tsx` 的 `STARTERS`，后面跟着全部。
 - 设置里可以把喝酒换成别的惩罚，所有游戏跟着换，任何台词和按钮都不说喝酒。
 - 合并进 `main` 就自动上线，每个 Cloudflare 构建会作为检查挂在合并提交上。
 - 第一次打开网站跟手机的第一语言走：第一语言是中文就开中文，否则开英文；之后记住读者自己选的（Steve 11-02 定的，`site/src/store.tsx`）。
-- 还在做、没有桌上玩法的游戏放在 `registry.ts` 的 `SOON` 里，只在「即将上线」里出现，点开是介绍卡（现在是空的）。
+- 「即将上线」（`SOON`）2026-12-21 拿掉了，一直是空的。还没好的游戏在 `registry.ts` 里写 `hidden: true`。
 - 跑在自己的 Worker 上、没有桌上玩法的游戏（一起跳）在 `GAMES` 里带 `stage`（大屏网址和手机网址）：卡片上「电视或电脑当舞台」整页跳过去，手机上说去哪个网址，另有「用手机加入」；`/g/<slug>/play` 也跳过去。它只在主站的 `GameId` 里，不进 `protocol.ts` 的 `GameId`、`ONLINE_GAMES`、`ONLINE_MIN` 和规则引擎的 `GAMES`：房间服务器不认识它，联机桌的转盘和「现在玩这个」都不会落在它上面（2026-11-05，一起跳上线时定的）。
 - 主站路由和离线缓存认得的别的 Worker：`/eat`、`/go`、`/trip`、`/hide`、`/party`、`/hang-on`。新的 Worker 要加进 `router.ts` 的 `elsewhere` 和 `scripts/sw.template.js` 的那行。
 
 ## 现在
 
-- 首页改版上线（UI 计划 A4，#120）：今晚的人、现在玩这个、筛选、按 5 类上色。本地脚本 `routes_check`、`local_check`、`pwa_check`、`shots_home` 点的是新的 `.board .ui-tile`。
+- 首页改版上线（UI 计划 A4，#120）：今晚的人、现在玩这个、筛选、按 5 类上色。本地脚本 `routes_check`、`local_check`、`pwa_check`、`shots_home` 点的是 `.board .ui-tile`（2026-12-21 首页换了，页签变成 `.dock a`，这几个脚本没跟着改，用之前先对一遍选择器；CI 不跑它们）。
 - CI 在构建后跑 `site/scripts/budget.ts`：首页第一次下载的 JS 和 CSS（gzip）超过预算就不让合并（全站设计对话的 A6）。新东西放首页时先想能不能按需下载。
 - 11 月 2 日回归：五套脚本都过；`routes_check` 的「弹层里的链接」和 `tv_test` 的「写手的手机」在机器忙的时候各失败过一次，单独重跑都过。
 - 全站体检（issue #40）11-02 走完一遍，见 PR #141（修了什么、查了什么都在 PR 里；新加了 `scripts/keyboard_check.py`）。你画我猜联机、一整局尤克牌、猜歌名的抢答和旋律模式、林波舞体感都在模拟的手机上玩过了（体感是模拟的）。PR 合并以后，「还剩什么」里「全站体检」和「从来没测过的」两条只剩真的 iPhone Safari 和在微信里打开。

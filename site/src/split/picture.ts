@@ -78,8 +78,9 @@ export type Made = { at: number; print: string };
 /** The plan's transfers, as a picture shows them: who pays whom, and how much (not whether it is paid yet). */
 export const stepsPrint = (plan: Settlement): string => plan.steps.map((s) => `${s.from}>${s.to}:${s.amount}`).join("|");
 
-/** Is the picture this phone last made of a ledger out of date: has who pays whom, or how much, changed since? */
-export const isStale = (made: Made | undefined, plan: Settlement): boolean => made !== undefined && made.print !== stepsPrint(plan);
+const sorted = (print: string) => print.split("|").sort().join("|");
+/** Is the picture this phone last made of a ledger out of date: has who pays whom, or how much, changed since? (Not the order they are in: 结清 lists your own first.) */
+export const isStale = (made: Made | undefined, plan: Settlement): boolean => made !== undefined && sorted(made.print) !== sorted(stepsPrint(plan));
 
 /** The day and time a picture was made, as it is read later: 11月14日 10:12, Nov 14, 10:12 a.m. */
 export function dayText(at: number, lang: Lang): string {

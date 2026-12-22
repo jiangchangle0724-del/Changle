@@ -4,10 +4,11 @@
 // second); a called tag (first blood, a double kill and up, a shutdown), a punch a trickster drew, or a
 // tag in overtime keeps the seconds round it as the round's clip, if it beats the one kept so far. Played
 // back, the frames come at half speed (the arena slows its own animation to match), the camera comes
-// down to the blow (cinema.ts), the blow lands again and the call is said again. Phones go straight to
+// down to the blow from its clearest side (cinema.ts), the two of them named over their heads (the round
+// is over: it gives nobody away), the blow lands again and the call is said again. Phones go straight to
 // their results; with reduced motion there is no replay.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { TagCall } from "../../engine";
+import { ARENA, type TagCall } from "../../engine";
 import type { AvatarView, GameView } from "../../room/protocol";
 import { reducedNow } from "../prefs";
 import { freshEvents } from "../fresh";
@@ -51,24 +52,31 @@ export interface Clip {
   /** when the blow landed, on the frames' clock */
   hitAt: number;
   /** where the camera comes down to: between the one who threw it and the one it hit, as it landed */
-  focus: { x: number; y: number };
+  focus: Blow;
+  /** which side it looks from (radians round the blow: 0 the game's own, from the front) */
+  angle: number;
   call: TagCall | null;
   /** whoever made the call, or the trickster who drew the punch */
   who: string | null;
+  whoSeat: number;
   /** a tag: whom they got */
   whom: string | null;
+  whomSeat: number;
   fooled: boolean;
   rank: number;
 }
 
-interface Pending {
-  hitAt: number;
-  call: TagCall | null;
-  who: string | null;
-  whom: string | null;
-  fooled: boolean;
-  rank: number;
+/** the blow, on the floor: halfway between the two, and which bodies they were (-1: none) */
+export interface Blow {
+  x: number;
+  y: number;
+  /** whoever it knocked down */
+  hit: number;
+  /** whoever threw it */
+  by: number;
 }
+
+type Pending = Pick<Clip, "hitAt" | "call" | "who" | "whoSeat" | "whom" | "whomSeat" | "fooled" | "rank">;
 
 /**
  * The round's best moment so far, kept as it plays (the big screen only). `round` starts it over.
@@ -100,7 +108,16 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
       const top = Math.max(best.current?.rank ?? 0, pending.current?.rank ?? 0);
       if (rank < top) continue;
       if (pending.current) settle();
-      pending.current = { hitAt: receivedAt, call: event.call ?? null, who: event.who ?? null, whom: (event.t === "tag" && event.whom) || null, fooled: event.t === "fooled", rank };
+      pending.current = {
+        hitAt: receivedAt,
+        call: event.call ?? null,
+        who: event.who ?? null,
+        whoSeat: event.whoSeat ?? 0,
+        whom: (event.t === "tag" && event.whom) || null,
+        whomSeat: event.whomSeat ?? 0,
+        fooled: event.t === "fooled",
+        rank
+      };
     }
   }, [latest]);
 
@@ -111,7 +128,8 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
     if (!blow) return;
     const kept = frames.current.filter((frame) => frame.at >= blow.hitAt - REPLAY_BEFORE_MS && frame.at <= blow.hitAt + REPLAY_AFTER_MS);
     if (kept.length < 4) return;
-    best.current = { frames: kept, hitAt: blow.hitAt, focus: focusOf(kept, blow.hitAt), call: blow.call, who: blow.who, whom: blow.whom, fooled: blow.fooled, rank: blow.rank };
+    const focus = focusOf(kept, blow.hitAt);
+    best.current = { ...blow, frames: kept, focus, angle: clearSide(kept, blow.hitAt, focus) };
   };
 
   // the crowd as it comes; the round over: the clip
@@ -130,29 +148,78 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
   return clip;
 }
 
+/** the crowd as the blow landed */
+const landing = (frames: Frame[], hitAt: number) => frames.find((frame) => frame.at >= hitAt) ?? frames[frames.length - 1];
+
 /**
- * Where the blow was: the body knocked down as it landed (stunned now, not just before), and the one
- * that threw it (a fist out, nearest); halfway between them.
+ * Where the blow was: the body knocked down as it landed (stunned now, not just before; a trickster's
+ * mark is stunned with them, and had a fist out), and the one that threw it (a fist out, nearest);
+ * halfway between them.
  */
-export function focusOf(frames: Frame[], hitAt: number): { x: number; y: number } {
-  const after = frames.find((frame) => frame.at >= hitAt) ?? frames[frames.length - 1];
+export function focusOf(frames: Frame[], hitAt: number): Blow {
+  const after = landing(frames, hitAt);
   const before = [...frames].reverse().find((frame) => frame.at <= hitAt - 300) ?? frames[0];
-  const down = after.avatars.findIndex((avatar, index) => avatar.p === "stunned" && before.avatars[index]?.p !== "stunned");
-  if (down < 0) return { x: after.avatars[0]?.x ?? 50, y: after.avatars[0]?.y ?? 29 };
+  const swings = frames.filter((item) => item.at >= hitAt - 600 && item.at <= hitAt + 100);
+  const swung = (index: number) => swings.some(({ avatars }) => avatars[index]?.p === "windup" || avatars[index]?.p === "punch");
+  const fallen = after.avatars.flatMap((avatar, index) => (avatar.p === "stunned" && before.avatars[index]?.p !== "stunned" ? [index] : []));
+  const down = fallen.find((index) => !swung(index)) ?? fallen[0] ?? -1;
+  if (down < 0) return { x: after.avatars[0]?.x ?? 50, y: after.avatars[0]?.y ?? 29, hit: -1, by: -1 };
   const hit = after.avatars[down];
   let thrower: AvatarView | undefined;
+  let by = -1;
   let nearest = Infinity;
-  for (const frame of frames.filter((item) => item.at >= hitAt - 600 && item.at <= hitAt + 100)) {
+  for (const frame of swings) {
     frame.avatars.forEach((avatar, index) => {
       if (index === down || (avatar.p !== "windup" && avatar.p !== "punch")) return;
       const distance = Math.hypot(avatar.x - hit.x, avatar.y - hit.y);
       if (distance < nearest) {
         nearest = distance;
         thrower = avatar;
+        by = index;
       }
     });
   }
-  return thrower && nearest < 12 ? { x: (thrower.x + hit.x) / 2, y: (thrower.y + hit.y) / 2 } : { x: hit.x, y: hit.y };
+  return thrower && nearest < 12 ? { x: (thrower.x + hit.x) / 2, y: (thrower.y + hit.y) / 2, hit: down, by } : { x: hit.x, y: hit.y, hit: down, by: -1 };
+}
+
+/** the sides the replay's camera may look from: the places are open to the front, so never from behind */
+const SIDES = [0, -0.25, 0.25, -0.5, 0.5, -0.75, 0.75, -1, 1] as const;
+/** how far out to the side the camera may stand (world units from the middle): past that are the trees and the pillars */
+const SIDE_REACH = 52;
+/** how far off the camera stands, on the floor (world units) */
+const STANDS_OFF = 48;
+
+/**
+ * Which side of the blow is clearest: nobody standing between it and the camera, the two of them side by
+ * side rather than one behind the other, and otherwise as near the front as it goes.
+ */
+export function clearSide(frames: Frame[], hitAt: number, blow: Blow): number {
+  const avatars = landing(frames, hitAt).avatars;
+  const hit = avatars[blow.hit];
+  const by = avatars[blow.by];
+  const apart = hit && by ? Math.hypot(hit.x - by.x, hit.y - by.y) || 1 : 1;
+  let best = 0;
+  let least = Infinity;
+  for (const side of SIDES) {
+    // (towards the camera, on the floor: y grows to the front)
+    const toX = Math.sin(side);
+    const toY = Math.cos(side);
+    if (Math.abs(blow.x - ARENA.width / 2 + toX * STANDS_OFF) > SIDE_REACH) continue;
+    let cost = Math.abs(side) * 0.35;
+    if (hit && by) cost += (Math.abs((hit.x - by.x) * toX + (hit.y - by.y) * toY) / apart) * 1.1;
+    avatars.forEach((avatar, index) => {
+      if (index === blow.hit || index === blow.by || avatar.o) return;
+      const towards = (avatar.x - blow.x) * toX + (avatar.y - blow.y) * toY;
+      const across = Math.abs((avatar.x - blow.x) * toY - (avatar.y - blow.y) * toX);
+      // (a body within a few steps in front hides them; further out it only fills the picture's foot)
+      if (towards > 1 && towards < 22 && across < 7) cost += (1 - across / 7) * (towards < 14 ? 1 : 0.45);
+    });
+    if (cost < least - 1e-6) {
+      least = cost;
+      best = side;
+    }
+  }
+  return best;
 }
 
 /** A clip as it plays: the frame to draw now, and whether the blow has landed yet. */

@@ -4,12 +4,15 @@ import { useEffect, useState } from "preact/hooks";
 import type { Limits } from "../engine";
 import type { ClientMsg, RoomView, ServerMsg } from "../room/protocol";
 import { has, t } from "./i18n";
-import type { Conn, Status } from "./net";
+import { api, type Conn, type Status } from "./net";
 import { reduced } from "./motion";
 
 /** Who is logged in on this phone, from GET /api/me. */
 export interface Me {
-  user: { name: string } | null;
+  /** `via`: with a changle.ca account, or with Google here. */
+  user: { name: string; via: "site" | "google" } | null;
+  /** The area this phone seems to be in (one of NEIGHBOURHOODS, by its English name), for a first visit. */
+  near?: string;
   loginEnabled: boolean;
   demo: boolean;
   /** The one-line start is on (the server has a Claude key). */
@@ -100,6 +103,9 @@ function push(from: string, to: string, patch: Partial<AppState>) {
   // Never hold the table back, whatever the browser does.
   timer = window.setTimeout(flush, 1000);
 }
+
+/** Who's here, asked again after signing in or out. */
+export const loadMe = () => api<Me>("/api/me").then((r) => void (r.ok && update({ me: r.data })));
 
 export function useApp(): AppState {
   const [, force] = useState(0);
