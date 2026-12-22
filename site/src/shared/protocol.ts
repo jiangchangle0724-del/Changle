@@ -732,9 +732,12 @@ export type TuneView = {
 export type ESuit = "S" | "H" | "D" | "C";
 /** "9S", "10H", "JD", "QC", "KS", "AH" */
 export type ECard = string;
-export type EPlay = { seat: number; card: ECard };
+/** `hit`: how hard a person slammed it down, 0 to 1 (a flick of the finger; none for a tap) */
+export type EPlay = { seat: number; card: ECard; hit?: number };
 export type EBid = { seat: number; act: "pass" | "order" | "call"; suit?: ESuit; alone?: boolean };
 export type EuchreSeatView = { pid: string | null; bot: T | null };
+/** the whole game by seat: tricks taken, hands named trump, how many of those were made, all five alone */
+export type ETally = { taken: number[]; named: number[]; made: number[]; alone: number[] };
 export type EuchreView = {
   id: "euchre";
   phase: "setup" | "bid1" | "bid2" | "discard" | "play" | "trick" | "hand" | "end";
@@ -760,6 +763,13 @@ export type EuchreView = {
   winner: 0 | 1 | null;
   handNo: number;
   target: number;
+  /** the card turned up at the deal, all hand long (`upcard` is there only while it lies on the table) */
+  turned?: ECard | null;
+  /** every card of this hand's finished tricks, in the order they fell */
+  seen?: EPlay[];
+  /** what this seat threw away as the dealer: nobody else is told */
+  buried?: ECard | null;
+  tally?: ETally;
 };
 
 /**
