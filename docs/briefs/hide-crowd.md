@@ -331,6 +331,8 @@
   - 顺手定的：出拳后马上掉线，这一拳照算（房间已经收了；`tests/stress.test.ts`）。
   - 场地重做（#1862）：四个场地从零建模，一直建到背后的城市（`tools/places`，Python 加一个算光的 C 程序，不用 Blender）；一局从下午打到夜里，太阳落下去、灯从左到右一盏盏亮，最后半分钟和结算都是夜景（`daylight.ts`，规则不知道现在几点，每块屏幕按同一个钟算，任何时候都够亮，测试会查）；路灯照得到人（着色器里算，不加 three.js 的灯，一局里不重新编着色器）；赢家特写和回放的镜头放低，背后是夜景。大屏的大厅：每个场地是一张标题画面（镜头低低地在人群边上慢慢晃）。大厅的四张小图换成游戏自己的画面，练习选场地用同样的大卡片。人的头发、眼睛、雨衣、鞋有玩具的光泽，黑头发夜里也看得出形状。
   - 场地顺手修的：对你说的话（底下的命令、提示）不再挡住你自己的身体（你站在最前排中间时，它们到上面去）；小手机上英文结算表的「总分」不再被切掉；下一个场地在大厅和结算时就下载好，一开局场地就在。
+  - 一看就懂（#1873）：「怎么玩」从三张平面画变成三段小片，由游戏里的小人演（`tools/studio`，八张画排成一条，CSS 一张张走）：团子钻进路人里又冒出来；三个人走，中间那个是你；认出来一拳，对方的团子飞出去，+1。大屏、大厅、规则页都用它。发链接时的预览图换成游戏自己的画面（海堤夜景，一颗团子飘在人群上；微信裁成方的也完整）：`/hide/art/share.jpg`（房间链接）和 `site/public/og/hide-in-the-crowd.png`（首页卡片的链接）。
+  - 在 Steve 的电脑上量了线上：海堤练习页显卡每帧 4.6 毫秒（74 万像素），大屏大厅 6.2 毫秒（100 万像素），60 帧绰绰有余。量的时候发现一个真毛病：iPhone 开着省电模式（或笔记本省电）时，浏览器每秒只给 30 帧，画质控制以为是显卡慢，一路降到最糊、再也不回来。现在降了没变快就退回中档（`renderQuality.ts` 的 `cap`）。
 
 ## 还剩什么
 
@@ -376,6 +378,7 @@
 
 提交记录原文，最新的在上面。
 
+- 2026-12-22 hide-crowd: how to play in three little films, a link's picture, and a clear picture on a phone saving power (#1873)
 - 2026-12-21 hide-crowd: the four places built anew, and a round goes from the afternoon to the night (#1862)
 - 2026-12-21 hide-crowd: the crowd rings the winner, a match poster to share, and asking someone in from the lobby (#1838)
 - 2026-12-21 hide-crowd: everyone's a 团子 (identity, a count to find yourself, a stick with the crowd's pace, one place for words, a new lobby and big screen) (#1832)
