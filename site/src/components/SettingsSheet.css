@@ -1,0 +1,35 @@
+/* this phone's settings (SettingsSheet.tsx) */
+.settings-penalty {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.settings-line {
+  display: block;
+  font-weight: 500;
+}
+/* what sound is on this phone, for whoever hears nothing: folded away until then */
+.settings-hear {
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.settings-hear > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  cursor: pointer;
+  list-style: none;
+}
+.settings-hear > summary::-webkit-details-marker {
+  display: none;
+}
+.settings-hear > summary > svg {
+  color: var(--color-text-2);
+}
+.settings-hear[open] > summary > svg {
+  rotate: 180deg;
+}
+.settings-hear > .picker {
+  margin: var(--space-3) 0 var(--space-4);
+}

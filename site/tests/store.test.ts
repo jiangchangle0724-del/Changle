@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { PENALTIES, penaltyIn } from "../src/games/penalties";
 import { initialOf, seatNumber } from "../src/lib/people";
 import { seatsIn, StoreProvider, TablePenalty, usePenaltyText, useStore } from "../src/store";
 
@@ -51,3 +52,14 @@ assert.deepEqual(seatsIn("zh", seats).map((p) => p.id), seats.map((p) => p.id), 
 const zh = seatsIn("zh", seats);
 assert.equal(seatsIn("zh", zh), zh, "nothing to say again: the same list");
 console.log("ok  Numbered seats: a number for a face, and their name in either language");
+
+// a penalty picked from the list follows the language; the table's own words don't change
+for (const p of PENALTIES) {
+  assert.equal(penaltyIn("en", p.zh), p.en);
+  assert.equal(penaltyIn("zh", p.en), p.zh);
+  assert.equal(penaltyIn("zh", p.zh), p.zh);
+  assert(p.zh.length <= 24 && p.en.length <= 24, "short enough for the stamp and the field");
+}
+assert.equal(penaltyIn("en", "给大家倒水"), "给大家倒水");
+assert.equal(penaltyIn("en", ""), "");
+console.log("ok  Penalties to pick from, in either language");

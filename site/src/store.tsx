@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { penaltyIn } from "./games/penalties";
 import { UI, fill, t, type Lang, type T, type UIKey } from "./i18n";
 import { seatNumber } from "./lib/people";
 
@@ -111,7 +112,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(
     () => ({
       ...state,
-      setLang: (lang) => setState((s) => ({ ...s, lang })),
+      setLang: (lang) => setState((s) => ({ ...s, lang, customPenalty: penaltyIn(lang, s.customPenalty) })),
       setSound: (sound) => setState((s) => ({ ...s, sound })),
       setMusic: (music) => setState((s) => ({ ...s, music })),
       setFamily: (family) => setState((s) => ({ ...s, family })),
