@@ -30,8 +30,9 @@ const screens: Screen[] = [
     'post-it', 'limbo', 'never-have-i-ever', 'seven-eight-nine', 'freeze-dance',
     'wheel-of-fate', 'undercover', 'name-that-tune', 'punchline', 'draw-and-guess',
   ].map(slug => ({ name: `game-${slug}`, path: `/g/${slug}/play`, ready: '.game-body', hide: HIDE[slug] })),
-  { name: 'tv', path: '/tv', ready: '.tv-code' },
-  { name: 'tv-desktop', path: '/tv', ready: '.tv-code', desktop: true },
+  // (a table with a number: a new one's is drawn at random, after however many draws the page has made by then)
+  { name: 'tv', path: '/tv/2874', ready: '.tv-code' },
+  { name: 'tv-desktop', path: '/tv/2874', ready: '.tv-code', desktop: true },
   // an online table's lobby on a phone (the tables are fixtures.ts's)
   { name: 'table-host', path: '/t/HHHH', ready: '.lobby .rt-seat', seat: '小明' },
   { name: 'table-host-desktop', path: '/t/HHHH', ready: '.lobby .rt-seat', seat: '小明', lang: 'en', desktop: true },
