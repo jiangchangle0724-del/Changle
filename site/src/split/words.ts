@@ -793,6 +793,9 @@ export const W = {
   reviewSpentHead: { zh: "一共花了", en: "All in all" },
   reviewEach: { zh: "平均每人 {each}，每天 {daily}", en: "{each} a person, {daily} a day" },
   reviewEachOnly: { zh: "平均每人 {each}", en: "{each} a person" },
+  // (a sum anyone can picture; the price it goes by is said, since it is only about right)
+  reviewTeas: { zh: "够买 {n} 杯奶茶", en: "That's {n} bubble teas" },
+  reviewTeasAt: { zh: "一杯按 {price} 算", en: "at {price} each" },
   reviewKindsHead: { zh: "钱花在哪", en: "Where it went" },
   reviewKindTop: { zh: "{kind}花得最多，占 {share}", en: "{kind} came first, at {share}" },
   reviewDaysHead: { zh: "哪天花得最多", en: "The dearest day" },

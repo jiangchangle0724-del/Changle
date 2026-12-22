@@ -106,6 +106,16 @@ export function reviewOf(l: Ledger): Review | null {
   };
 }
 
+/** What a bubble tea comes to, about, where each currency is spent (2026): the total is said in them too, and at what price. */
+const TEA: Record<string, number> = { CAD: 750, CNY: 1800, USD: 650, HKD: 2800, EUR: 550, GBP: 500, JPY: 600, KRW: 5000, TWD: 6500, SGD: 600, AUD: 800 };
+
+/** A sum in bubble teas: how many, and at what each; nothing when it doesn't come to two. */
+export function inTeas(amount: number, currency: string): { cups: number; price: number } | null {
+  const price = TEA[currency];
+  const cups = price ? Math.round(amount / price) : 0;
+  return cups > 1 ? { cups, price } : null;
+}
+
 /** Something worth telling on the picture: what it is, small, then the day, thing or person and what that came to. */
 export type Told = { label: string; what: string; sum: string };
 

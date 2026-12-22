@@ -11,7 +11,7 @@
  * with no signal, simply keeps the still one. With less motion it follows the finger the same, turns
  * for nothing else, and is back when it's let go.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
 import { tokenMs } from "../ui/tokenTime";
@@ -70,18 +70,23 @@ function plenty(): boolean {
 /** The worlds that have said hello since the page was opened: once each is enough. */
 const greeted = new Set<World>();
 
-export function TurningWorld({ world, big, turnFor }: { world: World; big?: boolean; /** something to turn once for: each new value that isn't nothing */ turnFor?: unknown }) {
+/** What else can turn it: to so many degrees from the front, at once (回顾 turns it as it is scrolled). */
+export type Turner = { to: (deg: number) => void };
+
+export function TurningWorld({ world, big, turnFor, turner }: { world: World; big?: boolean; /** something to turn once for: each new value that isn't nothing */ turnFor?: unknown; /** turned from outside */ turner?: RefObject<Turner | null> }) {
   const box = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const turn = useRef<ReturnType<typeof turning> | null>(null);
   useEffect(() => {
-    const t = turning(box.current!, canvas.current!, world);
+    const t = turning(box.current!, canvas.current!, world, !!turner);
     turn.current = t;
+    if (turner) turner.current = t;
     return () => {
       turn.current = null;
+      if (turner) turner.current = null;
       t.off();
     };
-  }, [world]);
+  }, [world, turner]);
   useEffect(() => {
     if (turnFor) void turn.current?.round();
   }, [turnFor]);
@@ -94,7 +99,7 @@ export function TurningWorld({ world, big, turnFor }: { world: World; big?: bool
 }
 
 /** What turns it: the finger, what it does by itself, and drawing whichever of its pictures faces that way. */
-function turning(box: HTMLSpanElement, canvas: HTMLCanvasElement, world: World) {
+function turning(box: HTMLSpanElement, canvas: HTMLCanvasElement, world: World, led: boolean) {
   let pictures: Sheet | null = null;
   let gone = false;
   /** how far round it is, in degrees: 0 faces you */
@@ -136,14 +141,14 @@ function turning(box: HTMLSpanElement, canvas: HTMLCanvasElement, world: World) 
     show(at);
   };
 
-  // it will turn, and the first time it can it says so
+  // it will turn, and the first time it can it says so (one that is turned from outside is wanted at once, and says nothing)
   let timer = window.setTimeout(async () => {
     if (!plenty()) return;
     await load();
-    if (gone || !pictures || held || at !== 0 || greeted.has(world)) return;
+    if (led || gone || !pictures || held || at !== 0 || greeted.has(world)) return;
     greeted.add(world);
     home(0, 0.22);
-  }, tokenMs("--dur-emphasis") * 4);
+  }, led ? 0 : tokenMs("--dur-emphasis") * 4);
 
   // the finger
   let held: { id: number; x: number; y: number; from: number; per: number; across: boolean; notch: number; path: ReturnType<typeof trail> } | null = null;
@@ -207,6 +212,10 @@ function turning(box: HTMLSpanElement, canvas: HTMLCanvasElement, world: World) 
   box.addEventListener("click", click, true);
   box.addEventListener("touchmove", hold, { passive: false });
   return {
+    to: (deg: number) => {
+      stop();
+      show(deg);
+    },
     /** Once round, by itself. */
     round: async () => {
       if (reduced() || held) return;

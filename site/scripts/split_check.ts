@@ -5567,24 +5567,57 @@ async function reviewing() {
   ok(cover.includes("回顾") && cover.includes(say("zh", "reviewPeople", { n: 3, count: 3 })) && (await pages.nth(0).locator(".split-face").count()) === 3, `from ⋯, the cover: its name, 3 个人 · 3 笔, the three faces (${cover})`);
   // each page comes into view as it is scrolled to
   const texts: string[] = [];
+  const steps: number[] = [];
+  const rings: number[] = [];
   for (let i = 1; i < count; i++) {
     await pages.nth(i).scrollIntoViewIfNeeded();
     await pa.waitForFunction(`document.querySelectorAll(".split-review-page")[${i}].classList.contains("is-in")`);
     await pa.waitForTimeout(700);
     texts.push((await pages.nth(i).innerText()).replace(/\s+/g, " "));
+    steps.push(await story.locator(".split-review-steps > .is-done").count());
+    rings.push(await story.locator(".split-review-ring.is-on > g").count());
     if (i === 2) await pa.screenshot({ path: join(out, "review-kinds-zh-390x664.png") });
   }
   const all = texts.join(" | ");
-  ok(count === 7, `seven pages (${count})`);
-  ok(texts[0].includes("一共花了") && texts[0].includes("$531.00"), `what it came to, rolled up to it: ${texts[0]}`);
-  ok(/花得最多，占 \d+%/.test(texts[1]) && (await pages.nth(2).locator(".split-review-bar").count()) >= 2, `where it went, the most first, a bar each: ${texts[1]}`);
-  ok(texts[2].includes("哪天花得最多") && (await pages.nth(3).locator(".split-review-chart rect").count()) === 2 && (await pages.nth(3).locator(".split-review-chart rect.is-top").count()) === 1, `the dearest day, a bar a day, that one lit: ${texts[2]}`);
+  ok(count === 7 && steps.join() === "2,3,4,5,6,7", `seven pages (${count}), and over them how far along you are (${steps.join(", ")})`);
+  ok(texts[0].includes("一共花了") && texts[0].includes("$531.00") && texts[0].includes("够买 71 杯奶茶") && texts[0].includes("$7.50"), `what it came to, rolled up to it, and in bubble teas: ${texts[0]}`);
+  const kinds = await pages.nth(2).locator(".split-review-list > li").count();
+  ok(/花得最多，占 \d+%/.test(texts[1]) && kinds === 3, `where it went, the most first: ${texts[1]}`);
+  ok(rings.join() === `1,${kinds},0,0,3,0`, `round the turntable's edge: the whole, then a part for each kind (${kinds}), and for each who paid (3); nothing on the other pages (${rings.join(", ")})`);
+  ok(texts[2].includes("哪天花得最多") && (await pages.nth(3).locator(".split-review-chart rect").count()) === 2 && (await pages.nth(3).locator(".split-review-chart .is-top rect").count()) === 1, `the dearest day, a bar a day, that one lit: ${texts[2]}`);
   ok(texts[3].includes("门票") && texts[3].includes("$300.00") && texts[3].includes("阿乙付"), `the dearest thing: ${texts[3]}`);
   ok(texts[4].includes("阿乙付了 56%"), `who paid most: ${texts[4]}`);
   ok(/还差 \d 次转账就两清/.test(texts[5]) && (await pages.nth(6).getByRole("button", { name: t("reviewToSettle"), exact: true }).count()) === 1, `how many transfers are left, and 去结清: ${texts[5]}`);
   await pa.screenshot({ path: join(out, "review-end-zh-390x664.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `账本回顾: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""} (${all.length} characters said)`);
+  // the world turns with the scroll: half way from a page to the next it has its back to you, and it faces you on each
+  await pa.emulateMedia({ reducedMotion: "no-preference" });
+  const scroller = story.locator(".split-review-pages");
+  const turned = async (at: number) => {
+    await scroller.evaluate((e, y) => {
+      e.style.scrollSnapType = "none";
+      e.scrollTop = y * e.clientHeight;
+    }, at);
+    await pa.waitForTimeout(150);
+    const world = story.locator(".split-turning");
+    return (await world.evaluate((e) => e.classList.contains("is-turning"))) ? Number(await world.locator("canvas").getAttribute("data-side")) : 0;
+  };
+  await pa.waitForTimeout(2000);
+  const sides = [await turned(3), await turned(3.25), await turned(3.5), await turned(3.75), await turned(4)];
+  ok(sides.join() === "0,36,24,12,0", `scrolled from one page to the next, its world goes once round (sides ${sides.join(", ")})`);
+  await scroller.evaluate((e) => {
+    e.style.scrollSnapType = "";
+    e.scrollTop = 0;
+  });
+  await pa.waitForTimeout(300);
+  await scroller.focus();
+  await pa.keyboard.press("PageDown");
+  await pa.waitForTimeout(1200);
+  ok((await story.locator(".split-review-steps > .is-done").count()) === 2, "PageDown turns the page too");
+  await pa.emulateMedia({ reducedMotion: "reduce" });
+  await pages.nth(6).scrollIntoViewIfNeeded();
+  await pa.waitForTimeout(400);
   // its picture
   await pages.nth(6).getByRole("button", { name: t("reviewSend"), exact: true }).click();
   const img = pa.locator("dialog[open] .split-picture img");

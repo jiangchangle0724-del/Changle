@@ -46,7 +46,7 @@ import { mineFirst, pictured } from "../src/split/Flow";
 import { GRAPH, graphOf, nameUnder } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
 import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
-import { DAYS_SHOWN, reviewOf, reviewPicture } from "../src/split/review";
+import { DAYS_SHOWN, inTeas, reviewOf, reviewPicture } from "../src/split/review";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
 import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
@@ -2123,6 +2123,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([rp.dearest, rp.payer], [{ label: "最贵的一笔", what: "缆车票", sum: "$300.00" }, { label: "谁付得最多", what: "Steve", sum: "55%", face: { id: "s", name: "Steve", mark: "S", tone: tonesOf(l.members).s } }], "the dearest thing and who paid most: what each came to is kept apart, so it is never cut");
   eq([rp.square, rp.end, rp.scan, rp.site], [false, "还差 2 次转账就两清", "扫码，下回一起记", "changle.ca/split"], "not square yet: how many transfers are left");
   eq(rp.text.split("\n"), ["账本回顾", "惠斯勒", "11月14日 至 11月16日 · 3 天", "一共花了 $702.00", "平均每人 $234.00，每天 $234.00", "钱花在哪：餐饮 53% · 玩乐 43% · 交通 4%", "哪天花得最多：11月16日周一 $471.00", "最贵的一笔：缆车票 $300.00", "谁付得最多：Steve 55%", "还差 2 次转账就两清"], "read out whole, a line each");
+  // the total in something anyone can picture, and at what price: in every currency a ledger can be in
+  eq([inTeas(53100, "CAD"), inTeas(1200, "JPY"), inTeas(700, "CAD"), inTeas(5000, "XXX")], [{ cups: 71, price: 750 }, { cups: 2, price: 600 }, null, null], "$531.00 is 71 bubble teas at $7.50; under two, or in money we have no price in, it isn't said");
+  eq(CURRENCIES.filter((c) => !inTeas(10_000_000, c.code)).map((c) => c.code), [], "there is a price in each of the currencies");
   // equals: the earliest day, the first recorded, and the roster's order
   let even = startLedger("even", "两天", "CAD", people);
   even = addExpense(even, { id: "a", at: 1, payer: "w", amount: 3000, note: "a", split: { how: "equal", among: all }, date: "2026-03-02" });
