@@ -94,6 +94,7 @@ npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses to
 npx tsx tests/routes.test.ts    # every page's address, and links from before (#/g/..., #/r/...)
 npx tsx tests/price.test.ts     # 哪个更划算: its keypad, its shelf, the sums, what it says
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-tag.test.ts    # 哪个更划算's photos of price tags, read by the rooms server
+npx tsx --import ./tests/support/cloudflare.mjs tests/ai-wheel.test.ts    # 命运转盘's wheel from one line, for members
 npx tsx scripts/euchre_lab.ts    # not a test: Euchre's computer players against each other (stats, cards, fit)
 npm run build
 ```

@@ -5,9 +5,12 @@ import { sliceLabel, type Slice } from "../../data/wheel";
 import { colorsFor } from "../../games/wheel/looks";
 import { GoButton, WheelAsk, WheelCard, WheelName, WheelToast } from "../../games/wheel/parts";
 import { WheelShop } from "../../games/wheel/Shop";
+import { PutIn, PutInAsk, PutInHead, WhoseSlice } from "../../games/wheel/Write";
 import { wheelSfx } from "../../games/wheel/sound";
 import { useSideways, WheelStage } from "../../games/wheel/Stage";
 import { WheelPulse } from "../../games/wheelUi";
+import { GAME_BY_ID } from "../../games/registry";
+import { Sheet } from "../../components/Sheet";
 import { UI } from "../../i18n";
 import type { WheelSliceView, WheelView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
@@ -16,13 +19,14 @@ import { SeatFace } from "../People";
 import { usePlayers } from "../players";
 import { useRoom } from "../RoomContext";
 import { useNetWheel } from "../useNetWheel";
-import { HostButton, HostRow, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
+import { HostButton, HostRow, joinNames, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
 import "../../games/wheel.css";
 
 /**
  * 命运转盘 at an online table: the same wheel as on one phone (games/wheel/Stage.tsx), turning on every
  * phone at once. Whoever's turn it is flings it; the cards, the names and what comes next stand over
- * its foot, and each turn hands over to the next by itself.
+ * its foot, and each turn hands over to the next by itself. 大家来写: everyone puts a slice on it from
+ * their own phone (games/wheel/Write.tsx).
  */
 export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) {
   const { me, isHost, g, nameOf, room } = useRoom();
@@ -54,17 +58,46 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const beside = sideways && (over || (shown && canAct));
   useEffect(() => w.wheel.makeRoom(beside), [w.wheel, beside]);
 
+  // 大家来写: everyone is writing, each on their own phone
+  const write = v.phase === "write" ? (v.write ?? null) : null;
+  // whose slice it landed on: nobody hears before it has, and the stamp says it again
+  const by = v.by && v.phase === "spinning" && !w.moving && w.landed !== null ? v.by : null;
+  // one of mine has come up, or I sat down after the writing: a new one can go in, or not
+  const [putting, setPutting] = useState(false);
+  const [noThanks, setNoThanks] = useState(false);
+  const [onItsWay, setOnItsWay] = useState(false);
+  useEffect(() => {
+    if (by === me) setNoThanks(false);
+  }, [by, me]);
+  useEffect(() => {
+    if (!onItsWay) return;
+    const id = window.setTimeout(() => setOnItsWay(false), 2400);
+    return () => window.clearTimeout(id);
+  }, [onItsWay]);
+  const asks = !!v.due && !noThanks && v.phase === "spin" && !w.close;
+
   const rules = (
     <p>
       {zh
-        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面那一行，可以换一套转盘、自己写每一格，也可以让转盘再转一次，点名谁来做。"
-        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the line under the wheel to swap wheels, write the slices, or have a second spin pick who does it."}
+        ? "轮到谁谁转：用手指甩转盘，或者点按钮（按住能蓄力）。转盘在每部手机上一起转，指针停在哪一格就照那一格做，然后自动轮到下一个。主人点转盘下面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：每个人用自己的手机往转盘里塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。"
+        : "Whoever's turn it is spins: fling the wheel, or tap the button (hold it to wind up). It turns on every phone at once. Do what the slice under the pointer says; then it's the next person's turn. The host can tap the line under the wheel to swap wheels, write the slices, or have everyone put one in from their own phone: whose it was comes out when the wheel stops on it. A second spin can also pick who does it."}
     </p>
   );
 
   return (
-    <NetFrame title={UI.gameWheel} rules={rules} onLeave={onLeave} className="net-wheel">
-      <TurnLine pid={v.turn} />
+    <NetFrame title={UI.gameWheel} rules={rules} onLeave={onLeave} className="net-wheel" dock={!write}>
+      {write ? (
+        <PutInHead
+          title={zh ? "大家来写" : "Fill the wheel"}
+          line={
+            zh
+              ? `每人往转盘里塞 ${write.each} 格，转到了才知道是谁塞的`
+              : `${write.each === 1 ? "One slice" : `${write.each === 2 ? "Two" : "Three"} slices`} each. Whose is whose comes out when the wheel stops`
+          }
+        />
+      ) : (
+        <TurnLine pid={v.turn} />
+      )}
       <WheelPulse color={tint} on={shown && v.phase === "result" && result?.id === "all" && !w.still} />
       <WheelStage
         wheel={w.wheel}
@@ -84,26 +117,50 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         <p className={`wheel-result ${w.still ? "" : "ui-visually-hidden"}`} style={{ color: chosen ? w.faces[w.landed!]?.color : tint }} role="status">
           {w.moving || !w.close ? "" : chosen ? nameOf(chosen) : result ? label(result) : ""}
         </p>
-        <AnimatePresence>{w.nudged && mySpin && !w.moving && <WheelToast key="nudge">{zh ? "再用力一点" : "Harder than that"}</WheelToast>}</AnimatePresence>
+        <AnimatePresence>
+          {w.nudged && mySpin && !w.moving ? (
+            <WheelToast key="nudge">{zh ? "再用力一点" : "Harder than that"}</WheelToast>
+          ) : onItsWay ? (
+            <WheelToast key="way">{zh ? "下一轮就在转盘上" : "On the wheel from the next turn"}</WheelToast>
+          ) : null}
+        </AnimatePresence>
       </WheelStage>
 
-      <WheelName slices={v.slices as Slice[]} heat={v.heat} fate={v.who === "fate"} away={w.close} disabled={w.close} onOpen={isHost ? () => setEditing(true) : undefined} />
-
-      <div className={`wheel-foot ${w.moving || (w.close && !shown) || over ? "is-away" : ""}`}>
-        {v.phase === "result" ? (
-          canAct ? (
-            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
-              {ui("next")}
-            </button>
-          ) : null
-        ) : mine ? (
-          <GoButton wheel={w.wheel} sound={sound} disabled={!mySpin || w.moving} onGo={(speed) => w.wheel.fling(speed, performance.now())}>
-            <span className="wheel-go-say">{v.again ? (zh ? "再转一次！" : "Spin again!") : zh ? "轮到你，转！" : "Your turn: spin!"}</span>
-          </GoButton>
-        ) : (
-          <Waiting>{zh ? `等 ${nameOf(v.turn)} 转` : `Waiting for ${nameOf(v.turn)} to spin`}</Waiting>
+      <AnimatePresence>
+        {by && (
+          <WhoseSlice key={by} face={<SeatFace seat={room?.seats.find((s) => s.id === by)} size={34} />}>
+            {by === me ? (by === v.turn ? (zh ? "你自己塞的！" : "Your own idea!") : zh ? "你塞的！" : "That one's yours!") : by === v.turn ? (zh ? `${nameOf(by)} 自己塞的！` : `${nameOf(by)}'s own idea!`) : zh ? `${nameOf(by)} 塞的` : `${nameOf(by)} put this in`}
+          </WhoseSlice>
         )}
-      </div>
+      </AnimatePresence>
+
+      {write && <Writing write={write} dry={custom} sound={sound} />}
+      {!write &&
+        (asks ? (
+          <PutInAsk go={v.due === "late" ? (zh ? "塞一格" : "Add one") : zh ? "换个新的" : "New one"} onYes={() => setPutting(true)} onNo={() => setNoThanks(true)}>
+            {v.due === "late" ? (zh ? "这里还没有你塞的" : "None are yours yet") : zh ? "你塞的被转到了" : "Yours came up"}
+          </PutInAsk>
+        ) : (
+          <WheelName slices={v.slices as Slice[]} heat={v.heat} fate={v.who === "fate"} wrote={!!v.wrote} away={w.close} disabled={w.close} onOpen={isHost ? () => setEditing(true) : undefined} />
+        ))}
+
+      {!write && (
+        <div className={`wheel-foot ${w.moving || (w.close && !shown) || over ? "is-away" : ""}`}>
+          {v.phase === "result" ? (
+            canAct ? (
+              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
+                {ui("next")}
+              </button>
+            ) : null
+          ) : mine ? (
+            <GoButton wheel={w.wheel} sound={sound} disabled={!mySpin || w.moving} onGo={(speed) => w.wheel.fling(speed, performance.now())}>
+              <span className="wheel-go-say">{v.again ? (zh ? "再转一次！" : "Spin again!") : zh ? "轮到你，转！" : "Your turn: spin!"}</span>
+            </GoButton>
+          ) : (
+            <Waiting>{zh ? `等 ${nameOf(v.turn)} 转` : `Waiting for ${nameOf(v.turn)} to spin`}</Waiting>
+          )}
+        </div>
+      )}
 
       <AnimatePresence>
         {shown && v.phase === "prompt" && v.prompt ? (
@@ -157,12 +214,26 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         )}
       </HostRow>
 
+      <Sheet open={putting && !!v.due} onClose={() => setPutting(false)} gel={GAME_BY_ID.wheel.gel} title={zh ? "往转盘里塞一格" : "Put one on the wheel"}>
+        <PutIn
+          mine={[]}
+          each={1}
+          dry={custom}
+          sound={sound}
+          onPut={(list) => {
+            g("put", { slices: list });
+            setPutting(false);
+            setOnItsWay(true);
+          }}
+        />
+      </Sheet>
       {isHost && (
         <WheelShop
           open={editing}
           onClose={() => setEditing(false)}
           slices={v.slices as Slice[]}
           onUse={(list) => g("slices", { slices: list })}
+          onWrite={players.length > 1 ? () => g("write") : undefined}
           heat={v.heat}
           onHeat={(heat) => g("heat", { heat: family ? 1 : heat })}
           doer={v.who}
@@ -170,5 +241,39 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         />
       )}
     </NetFrame>
+  );
+}
+
+/** 大家来写, under the disc with everyone's name: what this phone puts in, then who the table still waits for. */
+function Writing({ write, dry, sound }: { write: NonNullable<WheelView["write"]>; dry: boolean; sound: boolean }) {
+  const { me, isHost, g, nameOf } = useRoom();
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const missing = Object.keys(write.in).filter((id) => write.in[id] < write.each);
+  const some = Object.values(write.in).some((n) => n > 0);
+  const playing = me in write.in;
+  const done = !playing || !missing.includes(me);
+  const others = missing.filter((id) => id !== me);
+  const wait = !missing.length ? (zh ? "人齐了，翻开！" : "All in. Here it comes!") : others.length > 4 ? (zh ? `等 ${others.length} 个人写好` : `Waiting for ${others.length} people`) : zh ? `等 ${joinNames(others.map(nameOf), lang)} 写好` : `Waiting for ${joinNames(others.map(nameOf), lang)}`;
+  const foot = (
+    <>
+      <p className="wheel-writing-wait" role="status">
+        {wait}
+      </p>
+      {isHost && missing.length > 0 && (
+        <button type="button" className="btn btn-primary btn-lg" disabled={!some} onClick={() => g("up")}>
+          {zh ? "不等了，翻开" : "Don't wait: turn it over"}
+        </button>
+      )}
+    </>
+  );
+  return (
+    <div className="wheel-writing">
+      {playing && <PutIn mine={write.mine as Slice[]} each={write.each} dry={dry} sound={sound} onPut={(list) => g("put", { slices: list })} />}
+      {done && foot}
+      <HostRow>
+        <HostButton onClick={() => g("write", { on: false })}>{zh ? "不写了" : "Never mind"}</HostButton>
+      </HostRow>
+    </div>
   );
 }

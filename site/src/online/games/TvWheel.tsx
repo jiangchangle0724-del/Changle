@@ -14,6 +14,8 @@ import "../../styles/tv-wheel.css";
  * 命运转盘 on the big screen: the same wheel as on the phones, turning with them click for click. At
  * rest it stands on the left with whose turn it is beside it; a spin takes the whole screen, right up
  * to the flapper; when it lands, the wheel moves over and what it means comes up on the right.
+ * 大家来写: everyone's name is on the disc while they write, whoever is done is cheering there, and
+ * whoever isn't stands beside it.
  */
 export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   const { tx, tr, other } = useLang();
@@ -34,11 +36,17 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
 
   useEffect(() => w.wheel.makeRoom(shown), [w.wheel, shown]);
 
+  // 大家来写: who the table still waits for (five of them at most, then how many more)
+  const write = v.phase === "write" ? (v.write ?? null) : null;
+  const missing = write ? Object.keys(write.in).filter((id) => write.in[id] < write.each) : [];
+  const waiting = missing.map(seat).filter((x) => !!x);
+
   const line = () => {
     if (!shown) return "";
     if (v.phase === "pick") return custom ? tx(`${name(v.turn)} 在挑谁受罚`, `${name(v.turn)} is choosing who takes the penalty`) : tx(`${name(v.turn)} 在挑谁喝`, `${name(v.turn)} is choosing who drinks`);
     if (v.phase === "prompt") return tx(`看 ${name(doer)} 的`, `Over to ${name(doer)}`);
     if (chosen) return tx(`命运点了 ${name(chosen)}`, `Fate picked ${name(chosen)}`);
+    if (v.by) return v.by === v.turn ? tx(`${name(v.by)} 自己塞的！`, `${name(v.by)}'s own idea!`) : tx(`${name(v.by)} 塞的`, `${name(v.by)} put this in`);
     if (result.kind === "safe") return tx(`${name(v.turn)} 这次安全`, `${name(v.turn)} is safe this time`);
     if (result.kind === "again") return tx(`${name(v.turn)} 再来一次`, `${name(v.turn)} goes again`);
     return tx(`${name(v.turn)} 转到的`, `What ${name(v.turn)} spun`);
@@ -47,7 +55,22 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   return (
     <TvShow game="wheel" className={`tvw is-${v.phase} ${w.close ? "is-close" : ""}`} phase={v.phase}>
       <WheelStage wheel={w.wheel} slices={w.faces} sizes={w.sizes} side={w.side} front={w.front} hand={false} zoom={0.92} className="tvw-wheel" label={tx("命运转盘", "Wheel of Fate")} />
-      {shown ? (
+      {write ? (
+        <div className="tvw-side" key="write">
+          <h1 className="tvw-head">
+            <Bi t={{ zh: "大家来写", en: "Fill the wheel" }} />
+          </h1>
+          <p className="tvw-line">
+            {write.each === 1 ? tx("拿起手机，往转盘里塞一格", "Grab your phone and put a slice on") : tx(`拿起手机，每人塞 ${write.each} 格`, `Grab your phone: ${write.each === 2 ? "two" : "three"} slices each`)}
+          </p>
+          {waiting.length > 0 ? (
+            <TvLineup people={waiting.slice(0, 5).map((x) => ({ seat: x, state: "speaking" as const }))} big={200} className="tvw-who" />
+          ) : (
+            <p className="tvw-ready">{tx("人齐了，翻开！", "All in. Here it comes!")}</p>
+          )}
+          {waiting.length > 0 && <p className="tvw-line is-soft">{waiting.length > 5 ? tx(`还有 ${waiting.length - 5} 个人也在写`, `and ${waiting.length - 5} more are writing`) : tx("还在写", "still writing")}</p>}
+        </div>
+      ) : shown ? (
         <div className="tvw-side is-up" key={`res-${v.turn}-${v.result}-${v.phase === "prompt"}-${chosen ?? ""}`}>
           <p className="tvw-chip" style={{ background: color }}>
             <Bi t={label(result)} />

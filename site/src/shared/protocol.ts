@@ -415,8 +415,8 @@ export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one. write: everyone is writing the next wheel, each on their own phone */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate" | "write";
   result: number | null;
   revealAt: number;
   /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
@@ -433,6 +433,14 @@ export type WheelView = {
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
   heat: 1 | 2;
+  /** 大家来写: how many slices each person puts in, how many are in from whom, and this phone's own (nobody else's words are told) */
+  write?: { each: number; in: Record<string, number>; mine: WheelSliceView[] } | null;
+  /** the wheel on is one the table wrote: which one (it counts up), 0 when it isn't */
+  wrote?: number;
+  /** whose slice it landed on */
+  by?: string | null;
+  /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
+  due?: "hit" | "late" | null;
 };
 
 export type SuperView = {

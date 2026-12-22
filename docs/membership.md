@@ -30,7 +30,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 
 ## 已经有的（第 1 步，平台）
 
-- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 0、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。页面上给不是会员的人看的，用 `site/src/member/MembersAi.tsx`：`MembersAi` 代替那个 AI 功能的表单，`MembersAiLine` 是一行字的入口；服务器照旧回 `{ off: "limit" }`，`/ai/status` 的 `left` 是 0（会员是 null）。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。会员专用的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算）、哪个更划算的拍价签（`/ai/tag`，只送手机里缩小过的那张照片，读完就丢；没读出价签不算）。
+- 规矩和类型：`site/src/shared/member.ts`（`COUNTED` = ["ai"]、`FREE_AI_A_DAY` = 0、`AI_LIVE`、`LIFE_SLOTS` = 5、`PRICES`、`Standing`、`UseResult`）。页面上给不是会员的人看的，用 `site/src/member/MembersAi.tsx`：`MembersAi` 代替那个 AI 功能的表单，`MembersAiLine` 是一行字的入口；服务器照旧回 `{ off: "limit" }`，`/ai/status` 的 `left` 是 0（会员是 null）。新的 AI 功能照样先问 `MEMBER.use(uid, "ai")`。会员专用的 AI 功能：真心话大冒险的 AI 出题（`/ai/cards`）、命运转盘的说一句 AI 来做（`/ai/wheel`，只送那句话、喝不喝酒、是不是全家；没做成不算）、战报的 AI 点评一句（`/ai/line`，名字不出手机，只送游戏名、次数和桌上的设置）、戏精大赏的现编一出（`/ai/scene`，只送桌上丢的点子、几个人演和尺度；写坏了不算）、打碟的 DJ 配歌（`/ai/songs`，只送那句话和今晚放过的歌在我们曲库里的号码；没配成不算）、哪个更划算的拍价签（`/ai/tag`，只送手机里缩小过的那张照片，读完就丢；没读出价签不算）。
 - 存在房间服务器的 hub 里：`site/worker/membership.ts`。表 `members`（谁是会员、到哪天、哪来的）和 `uses`（每个账号每天用了几次 AI：`tool` 写成 `ai@2026-12-19`，按温哥华的日子；12-12 以前按工具记的行还在，没人再读）。一次使用是一步查完再记，不会多放一次。`FREE_AI_A_DAY` 是 0 时只有会员和站长能过，`uses` 里不再多记。测试想看计次，把 `membership.ts` 的 `allowance.free` 设成 3。
 - 给别的 Worker 的门：`site/worker/member.ts`，具名入口 `Member`，只能用 service binding 进来：
   `"services": [{ "binding": "MEMBER", "service": "changle-rooms", "entrypoint": "Member" }]`

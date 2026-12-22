@@ -278,8 +278,8 @@ function Member({ onBack, paid }: { onBack: () => void; paid?: string }) {
           <li>{zh ? "全部游戏和工具：免费，不限次。" : "Every game and tool: free, without limit."}</li>
           <li>
             {zh
-              ? "AI 功能：会员专用，不限次（正常使用）。真心话大冒险的 AI 出题、戏精大赏的 AI 编剧、打碟的 AI 配歌、战报的 AI 点评、哪个更划算的拍照读价签。"
-              : "AI features: for members, without limit (fair use). New cards in Truth or Dare, plays written for your table in Drama Queens, playlists in the DJ booth, a line on the recap, price tags read from a photo."}
+              ? "AI 功能：会员专用，不限次（正常使用）。真心话大冒险的 AI 出题、命运转盘的 AI 做转盘、戏精大赏的 AI 编剧、打碟的 AI 配歌、战报的 AI 点评、哪个更划算的拍照读价签。"
+              : "AI features: for members, without limit (fair use). New cards in Truth or Dare, a whole wheel from one line in Wheel of Fate, plays written for your table in Drama Queens, playlists in the DJ booth, a line on the recap, price tags read from a photo."}
           </li>
           <li>{zh ? "跟一单开店：免费，不要会员（开店还是要站长审核）。" : "A shop on 跟一单: free, no membership needed (the owner still approves each shop)."}</li>
           <li>{zh ? "会员的名字旁边有一个小皇冠。" : "Members get a little crown by their name."}</li>
