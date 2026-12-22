@@ -20,12 +20,30 @@ import { money } from "./format";
 import { nameFor, planText, summaryLines } from "./lines";
 import { markOf, tonesOf } from "./people";
 import { say, W } from "./words";
+import { worldOf } from "./worldname";
+import type { World } from "./worlds";
 
 /** The picture can travel outside the group. Its code always opens the public start page. */
-const SITE = "changle.ca/split";
+export const SITE = "changle.ca/split";
 export const POSTER_URL = `https://${SITE}?from=poster`;
 
 export type PictureFace = { name: string; mark: string; tone: number };
+
+/** Everyone in a ledger as its pictures show them, in the roster's order. */
+export function facesOf(l: Ledger, lang: Lang): (PictureFace & { id: string })[] {
+  const tones = tonesOf(l.members);
+  return l.members.map(({ id }) => {
+    const name = nameFor(l, id, undefined, lang) || say(lang, "someone");
+    return { id, name, mark: markOf(name), tone: tones[id] };
+  });
+}
+
+/** A number from the ledger's id, for its seal's ink: the same ledger, the same seal. */
+export function grainOf(l: Ledger): number {
+  let grain = 0;
+  for (let i = 0; i < l.id.length; i++) grain = (grain * 31 + l.id.charCodeAt(i)) >>> 0;
+  return grain;
+}
 
 /** A transfer on the picture: who pays whom, how much, and whether it has been paid. */
 export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; status: string; paid: boolean };
@@ -34,11 +52,13 @@ export type PictureRow = { from: PictureFace; to: PictureFace; amount: string; s
 export type Picture = {
   /** 两清 · All Square, at the top, in the tool's light */
   mark: string;
-  /** the ledger's name */
+  /** the ledger's name, and the little world it stands on */
   name: string;
-  /** how many transfers settle everyone; or that everyone is square */
+  world: World;
+  /** how many transfers settle everyone; or that everyone is square, and then its seal is on it (its ink's grain) */
   head: string;
   clear: boolean;
+  grain: number;
   rows: PictureRow[];
   /** 总结, and its lines: what each is, its sum, and what it is over (painted after the sum, never cut) */
   summaryHead: string;
@@ -72,19 +92,18 @@ export function dayText(at: number, lang: Lang): string {
 
 /** The picture of a ledger's plan, made at `at`. */
 export function pictureOf(l: Ledger, plan: Settlement, lang: Lang, at: number): Picture {
-  const tones = tonesOf(l.members);
-  const face = (id: string): PictureFace => {
-    const name = nameFor(l, id, undefined, lang) || say(lang, "someone");
-    return { name, mark: markOf(name), tone: tones[id] };
-  };
+  const faces = new Map(facesOf(l, lang).map(({ id, ...face }) => [id, face]));
+  const face = (id: string): PictureFace => faces.get(id) ?? { name: say(lang, "someone"), mark: markOf(say(lang, "someone")), tone: 0 };
   const summary = summaryLines(l, undefined, lang);
   const asOf = say(lang, "pictureAsOf", { when: dayText(at, lang) });
   const scan = say(lang, "posterScan");
   return {
     mark: `${W.name.zh} · ${W.name.en}`,
     name: l.name,
+    world: worldOf(l),
     head: plan.clear ? say(lang, "allSquare") : plan.steps.length === 1 ? say(lang, "transferOne") : say(lang, "transfers", { n: plan.steps.length }),
     clear: plan.clear,
+    grain: grainOf(l),
     rows: plan.steps.map((s) => ({
       from: face(s.from),
       to: face(s.to),
