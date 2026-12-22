@@ -65,15 +65,14 @@ export default function TvPostit({ v, sound: loud }: TvViewProps<PostitView>) {
         <div className="tvp-top">
           <h1 className="tvp-head">{tx("原来你们是……", "So that's who you were")}</h1>
         </div>
-        <Row people={order} className="is-over" both>
+        <Row people={order} className="is-over" both place={place}>
           {(p) => (
             <>
               <Forehead p={p} v={v} zh={zh} both />
-              {place.has(p.id) ? <i className={`tvp-place tabular ${place.get(p.id) === 1 ? "is-first" : ""}`}>{place.get(p.id)}</i> : null}
+              {p.id === v.last && <i className="tvp-last">{tx("最后一个", "Last one")}</i>}
             </>
           )}
         </Row>
-        {v.last && <p className="tvp-last">{tx(`最后一个：${name(v.last)}`, `Last one: ${name(v.last)}`)}</p>}
       </TvShow>
     );
   }
@@ -139,7 +138,7 @@ export default function TvPostit({ v, sound: loud }: TvViewProps<PostitView>) {
 }
 
 /** People in a row (or two, or three: a crowd stands smaller), with their names. */
-function Row({ people, className, children, both }: { people: Sitter[]; className: string; children: (p: Sitter) => React.ReactNode; both?: boolean }) {
+function Row({ people, className, children, both, place }: { people: Sitter[]; className: string; children: (p: Sitter) => React.ReactNode; /** (their notes are to be read: bigger, sooner in two rows) */ both?: boolean; /** when each got theirs */ place?: Map<string, number> }) {
   const n = people.length;
   const cols = both ? (n <= 5 ? n : Math.ceil(n / 2)) : n <= 8 ? n : Math.ceil(n / 2);
   return (
@@ -147,7 +146,10 @@ function Row({ people, className, children, both }: { people: Sitter[]; classNam
       {people.map((p, i) => (
         <li key={p.id} className={p.seat?.on === false ? "is-away" : ""} style={{ "--i": i } as CSSProperties}>
           {children(p)}
-          <span className="tvp-name">{p.name}</span>
+          <span className="tvp-name">
+            {place?.has(p.id) && <b className={`tabular ${place.get(p.id) === 1 ? "is-first" : ""}`}>{place.get(p.id)}</b>}
+            {p.name}
+          </span>
         </li>
       ))}
     </ul>

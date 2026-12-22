@@ -111,6 +111,39 @@
     translate: 0 -7px;
   }
 }
+/* a phone on its side: the note on the left, and beside it what it is about (Reveal.tsx, ends()) */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pi-reveal {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.1fr) minmax(0, 1fr);
+    padding: calc(var(--safe-top) + var(--space-6)) max(var(--gutter), env(safe-area-inset-right, 0px)) calc(var(--safe-bottom) + var(--space-6)) max(var(--gutter), env(safe-area-inset-left, 0px));
+  }
+  .pi-reveal-title,
+  .pi-reveal-foot,
+  .pi-reveal.is-open .pi-reveal-who {
+    grid-column: 2;
+  }
+  .pi-reveal-who {
+    grid-area: 1 / 1 / -1 / 2;
+    width: min(100%, 80dvh);
+  }
+  .pi-reveal.is-open .pi-reveal-who {
+    grid-row: 2;
+    align-self: center;
+    width: min(100%, 40dvh);
+  }
+  .pi-reveal:not(.is-open) .pi-reveal-title {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+  .pi-reveal-foot {
+    min-height: 0;
+  }
+  .pi-reveal-plain {
+    left: 27%;
+    top: 50%;
+    width: min(40vw, 86dvh);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .pi-reveal,
   .pi-reveal.is-open .pi-reveal-who,

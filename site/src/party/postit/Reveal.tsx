@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import type { T } from "../../i18n";
 import { seatArt } from "../../games/rogueArt";
 import { confetti } from "../../lib/confetti";
@@ -17,6 +18,11 @@ import "./reveal.css";
 const WORN = { x: 0.4975, y: 0.3975, w: 0.4 };
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Where the note ends up on a screen w by h: in the middle, or on a phone held sideways on its left. */
+function ends(w: number, h: number) {
+  const wide = w > h * 1.3 && h < 620;
+  return wide ? { big: Math.min(w * 0.44, 460, (h * 0.8) / 0.8), x: -w * 0.23, y: 0 } : { big: Math.min(w * 0.84, 380, h * 0.56), x: 0, y: h * 0.07 };
+}
 
 /**
  * They got it: their own note, on their own forehead, for them to take off. It comes with the finger,
@@ -48,9 +54,9 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
     // it comes away from the bottom first, then turns over on its way to the middle
     const off = Math.min(1, t / 0.28);
     const go = ease(Math.max(0, (t - 0.12) / 0.88));
-    const big = Math.min(w * 0.84, 380, h * 0.56);
+    const to = ends(w, h);
     const from = { x: box.left + box.width * WORN.x - w / 2, y: h / 2 - (box.top + box.height * WORN.y), w: box.width * WORN.w };
-    const sw = mix(from.w, big, go);
+    const sw = mix(from.w, to.big, go);
     const angle = Math.PI * go;
     const face = angle < Math.PI / 2;
     const loose = Math.sin(Math.PI * Math.min(1, t * 1.05));
@@ -58,8 +64,8 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
     const sheet: Sheet = {
       w: sw,
       h: sh,
-      x: mix(from.x, 0, go),
-      y: mix(from.y, h * 0.07, go) + loose * 24,
+      x: mix(from.x, to.x, go),
+      y: mix(from.y, to.y, go) + loose * 24,
       z: loose * 90,
       ry: face ? angle : angle - Math.PI,
       rz: mix(0.02, -0.035, go) + loose * 0.08,
@@ -78,7 +84,10 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
     setOpen(true);
     buzz(BUZZ.timeUp);
     sound.stick();
-    if (!reduced()) confetti(bits.current, { x: 0.5, y: 0.42, count: 150, spread: 110, power: 15, colors: [paperHex(paper), "#f5f4fd", "#4be38f", "#ff5fa2", "#ffb82e"] });
+    const [w, h] = [root.current?.clientWidth ?? 0, root.current?.clientHeight ?? 0];
+    const to = w ? ends(w, h) : null;
+    const at = to && { x: 0.5 + to.x / w, y: 0.42 - to.y / h / 2 };
+    if (!reduced()) confetti(bits.current, { x: at?.x ?? 0.5, y: at?.y ?? 0.42, count: 150, spread: 110, power: 15, colors: [paperHex(paper), "#f5f4fd", "#4be38f", "#ff5fa2", "#ffb82e"] });
   }, [paper]);
 
   /** The rest of the way by itself, or back. */
@@ -121,7 +130,7 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
       const [w, h] = [at.clientWidth, at.clientHeight];
       if (!w) return;
       pg.resize(w, h);
-      const big = Math.min(w * 0.84, 380, h * 0.56);
+      const { big } = ends(w, h);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       gl.current = { paper: pg, w, h, front: sheetInk(big, big * 0.8, dpr, (ctx) => line(ctx, ASK.en, big / 2, big * 0.42, big * 0.5)), back: noteInk(big, big * 0.8, note, ink, zh) };
       draw();
@@ -153,10 +162,12 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
 
   const grip = useRef<{ id: number; x: number; y: number; last: number; at: number; v: number; moved: boolean } | null>(null);
   const far = (e: React.PointerEvent, g: { x: number; y: number }) => Math.hypot(e.clientX - g.x, e.clientY - g.y);
-  return (
+  // (over everything: inside the frame, on a phone held sideways, it would only cover the page's column)
+  return createPortal(
     <div
       className={`pi-reveal ${open ? "is-open" : ""}`}
       ref={root}
+      style={{ "--gel": "var(--gel-lemon)" } as CSSProperties}
       role="dialog"
       aria-modal="true"
       aria-label={zh ? "撕下来看看" : "Take it off and look"}
@@ -226,6 +237,7 @@ export function Reveal({ color, paper, note, ink, by, zh, onDone }: { color: num
       <p className="ui-visually-hidden" role="status">
         {open && note ? (zh ? note.zh : note.en) : ""}
       </p>
-    </div>
+    </div>,
+    document.body,
   );
 }

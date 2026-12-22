@@ -215,10 +215,14 @@ export async function paintTable({ lang, table, when = new Date() }: TableInput)
     const y = y0 + row * cell * 1.12;
     const size = cell * 0.98;
     if (bodies[i]) ctx.drawImage(bodies[i]!, x - size / 2, y, size, size);
+    // the note a size up, as on the phones: it is what the picture is for
+    ctx.save();
+    ctx.translate(x, y + size * 0.55);
+    ctx.scale(1.2, 1.2);
+    ctx.translate(-x, -y - size * 0.55);
     if (notes[i]) ctx.drawImage(notes[i]!, x - size / 2, y, size, size);
     // where the note is in its picture: scripts/art/postit.py, stuck()
     const [w, h] = [size * 0.385, size * 0.265];
-    ctx.save();
     ctx.translate(x - size / 2 + size * 0.4975, y + size * 0.3975);
     ctx.rotate(-0.02);
     ctx.translate(-w / 2, -h / 2);
@@ -226,9 +230,13 @@ export async function paintTable({ lang, table, when = new Date() }: TableInput)
       const k = h / 880;
       ctx.translate((w - 1000 * k) / 2, 0);
       drawInk(ctx, p.ink, 1000 * k);
-    } else if (p.note) writeWord(ctx, { x: w * 0.05, y: h * 0.05, w: w * 0.9, h: h * 0.9 }, p.note, zh, MARKED.get(p.note.zh));
+    } else if (p.note) {
+      // (the other language as well while the notes are big enough to read it on)
+      const one = zh ? p.note.zh : p.note.en;
+      writeWord(ctx, { x: w * 0.05, y: h * 0.05, w: w * 0.9, h: h * 0.9 }, n <= 4 ? p.note : { zh: one, en: one }, zh, MARKED.get(p.note.zh));
+    }
     ctx.restore();
-    if (crown && p.place === 1) ctx.drawImage(crown, x - size * 0.31, y - size * 0.165, size * 0.62, size * 0.62);
+    if (crown && p.place === 1) ctx.drawImage(crown, x - size * 0.32, y - size * 0.18, size * 0.62, size * 0.62);
     ctx.textAlign = "center";
     ctx.fillStyle = p.place === 1 ? paperHex("lemon") : p.lost ? "#ff8a9b" : MOON;
     shrink(ctx, p.name, 800, Math.min(40, size * 0.12), TEXT, size * 0.86);

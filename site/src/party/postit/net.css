@@ -507,8 +507,8 @@
 
 /* ---- the rest of the table ---- */
 .pi-wall {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 104px));
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-2);
   width: 100%;
@@ -520,20 +520,19 @@
   position: relative;
   display: grid;
   justify-items: center;
+  /* (three across on the narrowest phone, never bigger than they need to be) */
+  width: min(104px, (100% - 2 * var(--space-2)) / 3);
 }
-.pi-wall button {
+.pi-wall-who {
   display: block;
   width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
   transform-origin: 50% 70%;
   transition: scale var(--dur-emphasis) var(--ease-pop);
 }
 .pi-wall .is-near {
   z-index: 2;
 }
-.pi-wall .is-near > button {
+.pi-wall .is-near > .pi-wall-who {
   scale: 2;
 }
 .pi-wall-name {
@@ -605,9 +604,13 @@
   text-align: center;
 }
 .pi-over {
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 2), minmax(0, 184px));
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  align-self: center;
+  width: 100%;
+  /* (as many across as asked for, and a last row that isn't full stands in the middle) */
+  max-width: calc(var(--cols, 2) * 184px + (var(--cols, 2) - 1) * var(--space-2));
   gap: var(--space-4) var(--space-2);
   margin: 0;
   padding: 0;
@@ -617,7 +620,8 @@
   position: relative;
   display: grid;
   justify-items: center;
-  min-width: 0;
+  align-content: start;
+  width: calc((100% - (var(--cols, 2) - 1) * var(--space-2)) / var(--cols, 2) - 0.5px);
   text-align: center;
   animation: pi-over-in var(--dur-emphasis) var(--ease-pop) backwards;
   animation-delay: calc(var(--i) * 90ms);
@@ -680,7 +684,17 @@
     display: none;
   }
 }
-/* a phone on its side: the same query as styles/landscape.css */
+/* the shortest (an iPhone SE in Safari): the cards say what to do by themselves */
+@media (max-height: 600px) and (orientation: portrait) {
+  .pi-spot.is-mine {
+    width: min(44vw, 20dvh);
+  }
+  .pi-main > .pi-tip:has(+ .pi-cards) {
+    display: none;
+  }
+}
+/* a phone on its side: the same query as styles/landscape.css. Whoever is up stays on the left while the
+   right-hand column scrolls: the question on top, what to press under it, then the rest of the table */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .pi-foot {
     bottom: 0;
@@ -688,23 +702,96 @@
   .net-body > .pi.is-net.is-play {
     display: grid;
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
     align-items: start;
-    column-gap: var(--space-4);
+    gap: var(--space-2) var(--space-4);
     max-width: 100%;
   }
   .pi.is-play > .pi-side {
+    display: contents;
+  }
+  .pi.is-play .pi-turn,
+  .pi.is-play .pi-spot {
+    grid-column: 1;
+    grid-row: 1 / 3;
     position: sticky;
     top: 0;
+    justify-self: center;
   }
-  .pi-spot,
-  .pi-spot.is-mine {
-    width: min(100%, 52dvh);
+  .pi.is-play .pi-spot {
+    top: 26px;
+    width: min(100%, 100dvh - 146px);
+    margin: 26px 0 0;
+  }
+  .pi.is-play .pi-bubble {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    margin-top: 2px;
+    padding: var(--space-2) var(--space-4);
+    transform-origin: 0 50%;
+  }
+  .pi.is-play .pi-bubble::before {
+    left: -6px;
+    top: 50%;
+    translate: 0 -50%;
+  }
+  .pi.is-play > .pi-main {
+    grid-column: 2;
+    grid-row: 2;
+    gap: var(--space-2);
+  }
+  /* (nothing asked yet: the column starts at the top) */
+  .pi.is-play:not(:has(.pi-bubble)) > .pi-main {
+    grid-row: 1 / 3;
   }
   .pi-answer {
     min-height: 64px;
   }
   .pi-judge > .pi-answer {
     min-height: 84px;
+  }
+  .pi-claim {
+    gap: var(--space-2);
+    padding: var(--space-1) 0;
+  }
+  .pi-claim-say {
+    max-width: none;
+    font-size: var(--text-lg);
+  }
+  .pi-claim-say > svg {
+    width: 30px;
+    height: 30px;
+  }
+  /* the notes: the clock and who it is for over the right-hand column, the sheet on the left (write.css) */
+  .net-body > .pi.is-net.is-write {
+    position: relative;
+    max-width: 100%;
+  }
+  .pi.is-write > .pi-net-head {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: calc(50% - var(--space-2));
+  }
+  .net-body > .pi.is-net.is-end {
+    max-width: 100%;
+  }
+  .pi-over-title {
+    display: none;
+  }
+  .pi-over {
+    max-width: 100%;
+  }
+  .pi-over > li {
+    width: 128px;
+  }
+  /* two rows of cards, so the buttons under them cover none */
+  .pi-card:nth-child(n + 5) {
+    display: none;
+  }
+  .pi-card {
+    min-height: 48px;
   }
 }
 

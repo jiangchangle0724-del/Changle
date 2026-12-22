@@ -23,10 +23,12 @@
   color: var(--color-text);
   font-size: var(--text-lg);
 }
+/* whoever it is for looks over the top edge of the sheet */
 .pi-write-who {
-  width: min(42vw, 176px, 16dvh);
+  --who: min(46vw, 190px, 20dvh);
+  width: var(--who);
+  margin: calc(var(--who) * -0.14) 0 calc(var(--who) * -0.24);
   transform-origin: 50% 90%;
-  margin-bottom: calc(-1 * var(--space-1));
 }
 /* the note's own place on the page: what a finger writes on */
 .pi-write-face {
@@ -105,6 +107,9 @@
 }
 /* (a narrow phone: the wiping one is only its picture, so the three stay on one line) */
 @media (max-width: 360px) {
+  .pi-tool {
+    padding: 0 var(--space-3);
+  }
   .pi-tool.is-wipe {
     width: var(--tap);
     padding: 0;
@@ -123,4 +128,75 @@
 .pi-write-worn {
   width: min(64vw, 264px, 34dvh);
   transform-origin: 50% 90%;
+}
+/* (a note the deck picked: slapped on) */
+.is-dealt > .pi-who-note {
+  animation: pi-dealt var(--dur-emphasis) var(--ease-out);
+}
+@keyframes pi-dealt {
+  from {
+    opacity: 0;
+    translate: 0 -30%;
+    rotate: -12deg;
+  }
+}
+/* a phone on its side: the sheet on the left as tall as the screen has room for, the rest beside it */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pi-write {
+    --tall: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 128px);
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 48px minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    justify-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-height: var(--tall);
+  }
+  .pi-write-face,
+  .pi-write-face.is-typing {
+    grid-area: 1 / 1 / -1 / 2;
+    width: min(100%, var(--tall) / 0.92);
+  }
+  .pi-write-who,
+  .pi-write-field,
+  .pi-write-tools,
+  .pi-write-go,
+  .pi-write-says {
+    grid-column: 2;
+  }
+  .pi-write-who {
+    --who: min(22vw, 34dvh);
+    grid-row: 2;
+    margin: calc(var(--who) * -0.16) 0 calc(var(--who) * -0.08);
+  }
+  /* (typing takes a line more) */
+  .pi-write-face.is-typing ~ .pi-write-field {
+    min-height: var(--tap);
+  }
+  .pi-write:has(.is-typing) > .pi-write-who {
+    --who: 17dvh;
+  }
+  .pi-write-says {
+    grid-row: 2;
+    align-self: end;
+  }
+  .pi-write-field {
+    grid-row: 3;
+  }
+  .pi-write-tools {
+    grid-row: 4;
+  }
+  .pi-write-go {
+    grid-row: 5;
+  }
+  .pi-write-worn {
+    grid-area: 1 / 1 / -1 / 2;
+    width: min(100%, var(--tall));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-dealt > .pi-who-note {
+    animation: none;
+  }
 }

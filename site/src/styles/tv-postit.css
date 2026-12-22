@@ -20,12 +20,15 @@
   font-size: 76px;
   font-weight: 900;
   line-height: 1.1;
+  white-space: nowrap;
+}
+.tvp-head:lang(en) {
+  font-size: 60px;
 }
 .tvp-line {
-  max-width: 1240px;
   margin: 0;
   color: var(--moon);
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1.35;
   text-wrap: balance;
@@ -48,21 +51,24 @@
   white-space: nowrap;
 }
 
-/* ---- rows of people ---- */
+/* ---- rows of people: --cols across in --rows rows, as big as --wide and --high let them be ---- */
 .tvp-row {
-  --who: calc((var(--wide) - (var(--cols) - 1) * var(--space)) / var(--cols));
   --space: 12px;
-  display: grid;
-  grid-template-columns: repeat(var(--cols), min(var(--who), var(--tall)));
+  --line: 44px;
+  --who: min((var(--wide) - (var(--cols) - 1) * var(--space)) / var(--cols), var(--high) / var(--rows) - var(--line));
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 14px var(--space);
+  gap: 0 var(--space);
+  box-sizing: content-box;
+  width: calc(var(--cols) * var(--who) + (var(--cols) - 1) * var(--space) + 1px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .tvp-row > li {
   position: relative;
-  min-width: 0;
+  width: var(--who);
   transition: opacity var(--dur-emphasis) var(--ease-out);
 }
 .tvp-row > .is-away {
@@ -70,16 +76,16 @@
 }
 .tvp-row .pi-who {
   width: 100%;
-  margin-bottom: -5%;
+  margin-bottom: -3%;
 }
 .tvp-row.is-floor {
   --wide: 1440px;
-  --tall: calc(430px / var(--rows));
+  --high: 420px;
   position: absolute;
-  left: 80px;
-  right: 80px;
+  left: 50%;
   /* (clear of the code to join by, bottom right) */
-  bottom: 128px;
+  bottom: 118px;
+  translate: -50% 0;
 }
 /* a note slapped on: they jump a little */
 .is-written {
@@ -232,9 +238,7 @@
 }
 .tvp-row.is-rest {
   --wide: 930px;
-  --tall: calc(270px / var(--rows));
-  justify-content: flex-start;
-  width: 100%;
+  --high: 310px;
 }
 /* (held out to the side: what is on their forehead stays in sight) */
 .tvp-paddle {
@@ -383,14 +387,13 @@
 
 /* ---- everybody knows ---- */
 .tvp-row.is-over {
-  --wide: 1460px;
-  --tall: calc(500px / var(--rows));
+  --wide: 1480px;
+  --high: 610px;
+  --line: 48px;
   position: absolute;
-  left: 70px;
-  right: 70px;
-  top: 250px;
-  bottom: 124px;
-  align-content: center;
+  left: 50%;
+  top: 520px;
+  translate: -50% -50%;
 }
 .tvp-row.is-over .pi-who-note {
   scale: 1.18;
@@ -406,35 +409,37 @@
     translate: 0 60px;
   }
 }
-.tvp-place {
-  position: absolute;
-  left: 8%;
-  top: 12%;
-  display: grid;
+.tvp-name > b {
+  display: inline-grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  min-width: 38px;
+  height: 38px;
+  margin-inline-end: 10px;
   border-radius: 999px;
   background: var(--color-raised);
-  font-size: 36px;
-  font-style: normal;
-  font-weight: 900;
+  font-size: 24px;
 }
-.tvp-place.is-first {
+.tvp-name > .is-first {
   background: var(--gel-lemon);
   color: var(--color-on-accent);
 }
+/* whoever was still guessing: the glass is theirs */
 .tvp-last {
   position: absolute;
-  right: 60px;
-  top: 128px;
-  margin: 0;
-  padding: 10px 28px 12px;
+  left: 50%;
+  bottom: 40px;
+  z-index: 2;
+  padding: 4px 22px 7px;
   border-radius: 999px;
   background: var(--color-danger);
   color: var(--color-on-accent);
-  font-size: 34px;
+  font-size: 30px;
+  font-style: normal;
   font-weight: 900;
+  white-space: nowrap;
+  translate: -50% 0;
+  rotate: -3deg;
+  animation: tvp-verdict 0.45s var(--ease-pop) 1.6s both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -447,6 +452,7 @@
   .tvp-verdict,
   .tvp-paddle,
   .tvp-guess.is-wrong,
+  .tvp-last,
   .tvp-row.is-over > li {
     animation: none;
   }

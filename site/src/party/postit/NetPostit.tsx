@@ -1,5 +1,5 @@
 import { Check, Keyboard, Megaphone, Send, Share2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { deckName } from "../../data/postit";
 import { suggest } from "../../data/postitQuestions";
@@ -10,6 +10,7 @@ import { NetFrame } from "../../online/NetFrame";
 import { useRoom } from "../../online/RoomContext";
 import { HostButton, HostRow, useYourTurn } from "../../online/games/common";
 import { useWatching } from "../../online/players";
+import { bringIntoView } from "../../online/useActionsInView";
 import type { PostitReply, PostitView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button } from "../../ui/Button";
@@ -59,6 +60,8 @@ export function NetPostit({ v, onLeave }: { v: PostitView; onLeave: () => void }
     was.current = solved;
   }, [solved]);
   const self = people.find((p) => p.id === me);
+  const body = useRef<HTMLDivElement>(null);
+  useFromTop(body, `${v.phase} ${v.turn} ${v.claim ? 1 : 0}`);
 
   const rules = (
     <p>
@@ -70,7 +73,7 @@ export function NetPostit({ v, onLeave }: { v: PostitView; onLeave: () => void }
 
   return (
     <NetFrame title={GAME_BY_ID.postit.name} rules={rules} onLeave={onLeave}>
-      <div className={`pi is-net is-${v.phase}`}>
+      <div className={`pi is-net is-${v.phase}`} ref={body}>
         {v.phase === "write" && <Writing v={v} people={people} zh={zh} family={family} />}
         {v.phase === "play" && <Playing v={v} people={people} zh={zh} mine={mine} custom={custom} />}
         {v.phase === "end" && <TheEnd v={v} people={people} zh={zh} custom={custom} />}
@@ -80,6 +83,26 @@ export function NetPostit({ v, onLeave }: { v: PostitView; onLeave: () => void }
   );
 }
 
+/**
+ * Whoever's turn it is stands at the top of the page, so each turn starts there, with what this phone
+ * has to press in view. (Left to itself the frame looks after the lowest new button, the host's.)
+ */
+function useFromTop(root: React.RefObject<HTMLDivElement | null>, key: string) {
+  useLayoutEffect(() => {
+    const body = root.current?.closest<HTMLElement>(".net-body");
+    if (!body) return;
+    // (on its side the page scrolls inside the frame)
+    const inner = /auto|scroll/.test(getComputedStyle(body).overflowY);
+    (inner ? body : window).scrollTo({ top: 0 });
+  }, [root, key]);
+  // (after the frame has begun to listen for it)
+  useEffect(() => {
+    // at the end there is nothing to press before everyone's note has been seen
+    const press = [...(root.current?.querySelectorAll<HTMLElement>(".pi-answer, .pi-card, .pi-write-go, .pi-over > li:first-child") ?? [])];
+    if (press.length) bringIntoView(press);
+  }, [root, key]);
+}
+
 /* ---------------------------------------------------------------- the notes are being written */
 
 function Writing({ v, people, zh, family }: { v: PostitView; people: Sitter[]; zh: boolean; family: boolean }) {
@@ -87,6 +110,13 @@ function Writing({ v, people, zh, family }: { v: PostitView; people: Sitter[]; z
   const target = people.find((p) => p.id === v.myTarget);
   const done = !!target && v.written.includes(target.id);
   const waiting = people.filter((p) => !v.written.includes(p.id)).length;
+  // the host can start without the rest: offered once their own is on, or when half the time has gone
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!v.endsAt) return;
+    const id = window.setTimeout(() => setLate(true), Math.max(0, v.endsAt - 38_000 - (Date.now() + offset)));
+    return () => window.clearTimeout(id);
+  }, [v.endsAt, offset]);
   return (
     <>
       <div className="pi-net-head">
@@ -117,7 +147,7 @@ function Writing({ v, people, zh, family }: { v: PostitView; people: Sitter[]; z
       )}
       <HostRow>
         <DeckChoice v={v} />
-        <HostButton onClick={() => g("begin")}>{zh ? "不等了，没写的随机" : "Start now, random for the rest"}</HostButton>
+        {(done || !target || late) && <HostButton onClick={() => g("begin")}>{zh ? "不等了，没写的随机" : "Start now, random for the rest"}</HostButton>}
       </HostRow>
     </>
   );
@@ -254,9 +284,10 @@ function Wall({ v, people, zh, me }: { v: PostitView; people: Sitter[]; zh: bool
     <ul className="pi-wall" aria-label={zh ? "大家的额头" : "Everyone's forehead"}>
       {people.map((p) => (
         <li key={p.id} className={`${v.solved.includes(p.id) ? "is-solved" : ""} ${near === p.id ? "is-near" : ""}`}>
-          <button type="button" onClick={() => (tick(), setNear(near === p.id ? null : p.id))} aria-label={`${p.name}: ${v.notes[p.id]?.[zh ? "zh" : "en"] ?? "?"}`}>
+          {/* (a picture that says what it says; a tap only brings it nearer, so it is no button to look after) */}
+          <span className="pi-wall-who" role="img" aria-label={`${p.name}: ${v.inks?.[p.id] ? (zh ? "画的" : "a drawing") : (v.notes[p.id]?.[zh ? "zh" : "en"] ?? "?")}`} onClick={() => (tick(), setNear(near === p.id ? null : p.id))}>
             <Forehead p={p} v={v} zh={zh} />
-          </button>
+          </span>
           <span className="pi-wall-name">
             {v.solved.includes(p.id) && <Check size={13} strokeWidth={3.4} aria-hidden="true" />}
             {p.id === me ? (zh ? "你" : "You") : p.name}

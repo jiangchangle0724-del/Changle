@@ -54,6 +54,8 @@ export function WriteNote({
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   /** stuck on, and they want to do it again */
   const [redo, setRedo] = useState(false);
+  /** how many times the deck has picked: each new note is slapped on */
+  const [dealt, setDealt] = useState(0);
   /** on its way up (the paper), before the server has it */
   const [flying, setFlying] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -271,15 +273,23 @@ export function WriteNote({
     field.current?.blur();
     throwIt(() => onMade(made));
   };
+  const dealing = useRef(false);
   const random = () => {
     if (flying) return;
     tick();
     sound.tear();
+    dealing.current = true;
     onMade({ random: true });
   };
   // the server has it: the sheet is put away, and the pad is clean for another go
   useEffect(() => {
     if (!stuck) return;
+    if (dealing.current) {
+      dealing.current = false;
+      setDealt((n) => n + 1);
+      sound.stick();
+      buzz(BUZZ.ok);
+    }
     setFlying(false);
     setRedo(false);
     setStrokes([]);
@@ -357,7 +367,7 @@ export function WriteNote({
     return (
       <div className="pi-write is-done">
         <div className="pi-write-worn" ref={who}>
-          <Who color={color} paper={paper}>
+          <Who color={color} paper={paper} key={dealt} className={dealt ? "is-dealt" : ""}>
             <NoteSays note={note} ink={ink} zh={zh} both />
           </Who>
         </div>
