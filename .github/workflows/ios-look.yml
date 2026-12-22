@@ -14,8 +14,9 @@ permissions:
   issues: write
   pull-requests: write
 
+# (by label too: several labels put on at once are several runs, and the others must not stop this one)
 concurrency:
-  group: ios-look-${{ github.event.pull_request.number }}
+  group: ios-look-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
