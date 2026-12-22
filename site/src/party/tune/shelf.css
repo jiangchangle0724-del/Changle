@@ -139,6 +139,9 @@
   .shf-crate {
     padding-top: 14px;
   }
+  .shf-crate .crate-row {
+    --slot: clamp(140px, min(60vw, 28svh), 320px);
+  }
   .shf-crate .crate-all {
     top: -38px;
   }

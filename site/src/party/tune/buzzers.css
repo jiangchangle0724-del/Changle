@@ -8,11 +8,12 @@
 /* the picture has room round it for hats and arms (its feet end 91% down): here the feet stand at the
    foot of the box, and the hat reaches its top */
 .bd > .guest {
+  --bd-h: min(var(--bd-k, 1.26) * 100%, var(--bd-most, 999px));
   position: absolute;
-  bottom: calc(-0.09 * var(--bd-k, 1.26) * 100%);
+  bottom: calc(-0.09 * var(--bd-h));
   left: 50%;
   width: auto;
-  height: calc(var(--bd-k, 1.26) * 100%);
+  height: var(--bd-h);
   translate: -50% 0;
   transform-origin: 50% 87%;
 }
@@ -131,8 +132,8 @@
 .bz {
   display: grid;
   grid-template-columns: repeat(calc(2 * var(--cols)), minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 260px);
-  align-content: stretch;
+  grid-auto-rows: minmax(0, max(260px, 32svh));
+  align-content: center;
   gap: var(--space-2);
 }
 .bz-pad {
@@ -156,6 +157,8 @@
   box-shadow: inset 0 0 0 1.5px var(--tc), inset 0 -2px 0 color-mix(in srgb, var(--tc) 40%, transparent);
 }
 .bz-in {
+  /* (someone is 56% as wide as their picture: they fill their own pad and never stand on the next) */
+  --bd-most: 164cqw;
   position: absolute;
   inset: 0;
   display: flex;
@@ -163,6 +166,33 @@
   align-items: center;
   justify-content: flex-end;
   padding: var(--space-1) var(--space-1) var(--space-3);
+}
+/* a tall, narrow pad (three on a big phone): the score is the light over their head */
+@container (max-aspect-ratio: 3 / 5) and (min-height: 200px) {
+  .bz-pad .bz-in {
+    --bd-most: 152cqw;
+    padding-bottom: var(--space-4);
+  }
+  .bz-pad .bz-score {
+    top: 10px;
+    left: 50%;
+    min-width: 46px;
+    padding: 5px 12px;
+    translate: -50% 0;
+    font-size: var(--text-xl);
+  }
+}
+/* a low pad: a smaller name, and the 团子 as big as it can be, its hat over the edge */
+@container (max-aspect-ratio: 5 / 3) and (max-height: 104px) {
+  .bz-pad .bz-in {
+    padding: 0 var(--space-1) 10px;
+  }
+  .bz-pad .bz-in .bd {
+    margin: -6px 0 1px;
+  }
+  .bz-in .bz-name {
+    font-size: var(--text-sm);
+  }
 }
 /* a pad wider than it's tall: the name beside its 团子, so both can be big */
 @container (min-aspect-ratio: 5 / 3) and (max-height: 104px) {
@@ -276,6 +306,7 @@
   /* (on the pad's corner, clear of the hats) */
   top: -4px;
   left: -4px;
+  translate: none;
   font-size: var(--text-xs);
 }
 @media (prefers-reduced-motion: reduce) {

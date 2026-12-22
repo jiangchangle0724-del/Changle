@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 os.makedirs(OUT, exist_ok=True)
 T.OUT = OUT
-PROXY = {"server": os.environ["HTTPS_PROXY"]} if os.environ.get("HTTPS_PROXY") else None
+PROXY = {"server": os.environ["HTTPS_PROXY"], "bypass": "127.0.0.1"} if os.environ.get("HTTPS_PROXY") else None
 PLAYERS = [{"id": f"p{i}", "name": n} for i, n in enumerate(["Steve", "小雨", "Kevin"])]
 ok = T.ok
 

@@ -181,7 +181,7 @@
 /* a short phone (or a browser with both its bars out): everything a little tighter */
 @media (max-height: 620px) and (orientation: portrait) {
   .tb {
-    --tb-low: max(96px, var(--rows, 1) * 78px - 6px);
+    --tb-low: max(96px, min(var(--rows, 1) * 78px - 6px, 38svh));
     --tt-w: min(var(--tb-wide), max(132px, 100svh - var(--bar-h) - 64px - var(--tb-low) - 99px));
     gap: 4px;
   }
@@ -252,7 +252,9 @@
   }
   .tb {
     --tb-wide: min(100vw - 2 * var(--gutter), 640px);
-    --tb-low: calc(var(--rows, 1) * 120px - 8px);
+    /* (lying in the middle of the table, everyone's hand comes from their own side: big pads) */
+    --tb-low: calc(var(--rows, 1) * 168px - 8px);
+    --tt-w: min(var(--tb-wide), max(150px, 100svh - var(--bar-h) - var(--dock-h) - var(--tb-low) - 124px));
   }
 }
 @media (min-width: 900px) and (min-height: 521px) {
