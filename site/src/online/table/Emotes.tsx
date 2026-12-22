@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "../../lib/sfx";
-import { REACTIONS } from "../../shared/protocol";
-import type { Hat } from "../../shared/looks";
+import { REACTIONS, type SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { useReactionLabel } from "../reactions";
 import { useRoom } from "../RoomContext";
-import { Guest } from "./Guest";
+import { Sitter } from "./Sitter";
 
-/** Things to shout across the table: your own 团子 in the corner; tap it and they line up beside it, and stay while you use them. */
-export function Emotes({ c, hat }: { c: number; hat?: Hat }) {
+/** Things to shout across the table: yourself in the corner; tap it and they line up beside it, and stay while you use them. */
+export function Emotes({ seat }: { seat: SeatView }) {
   const { act } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
@@ -45,7 +44,7 @@ export function Emotes({ c, hat }: { c: number; hat?: Hat }) {
         ))}
       </div>
       <button type="button" className="corner-btn emotes-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Guest c={c} hat={hat} mood={open ? "happy" : "idle"} />
+        <Sitter seat={seat} mood={open ? "happy" : "idle"} />
         <span>{lang === "zh" ? "喊一声" : "Shout"}</span>
       </button>
     </div>

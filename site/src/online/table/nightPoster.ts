@@ -5,9 +5,11 @@ import { ART, art } from "../../lib/art";
 import { trackShare } from "../../lib/track";
 import { fitName, recapDate } from "../../games/recapPoster";
 import { SEAT_COLORS } from "../../shared/looks";
-import type { NightPerson, NightView } from "../../shared/protocol";
+import type { NightPerson, NightView, SeatView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { FACE, TUCKED, type Mood } from "./Guest";
 import { seating, type Place } from "./layout";
+import { CROWN, drawMood, moodsOf, type Moods } from "./moods";
 import { nightAwards, nightLength, served } from "./nightAwards";
 
 /** What the picture's link says: whoever scans it opens a table of their own. */
@@ -47,10 +49,23 @@ function layBack(ctx: Ctx, flat: HTMLCanvasElement, size: number) {
 }
 
 /** Someone as they sit at the table (Guest.tsx), standing on (x, y), their box `size` wide. */
-function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mood: Mood, crown: boolean, x: number, y: number, size: number) {
+function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<NightPerson, "c" | "h">, mini: Moods | null | undefined, mood: Mood, crown: boolean, x: number, y: number, size: number, /** nothing hides what's under the line they stand on: it ends there */ ends = false) {
   const left = x - size / 2;
   const top = y - size * 0.867;
   const put = (name: string) => ctx.drawImage(pic(name), left, top, size, size);
+  if (mini) {
+    ctx.save();
+    if (ends) {
+      ctx.beginPath();
+      ctx.rect(left - size, top - size, size * 3, size * 1.867);
+      ctx.clip();
+    }
+    drawMood(ctx, mini, mood, left, top, size);
+    ctx.restore();
+    const k = size * CROWN.size;
+    if (crown) ctx.drawImage(pic("hat-crown"), x - k / 2, top + size * (mini.top + CROWN.sink) - k * CROWN.head, k, k);
+    return;
+  }
   const arm = (side: 1 | -1, deg: number) => {
     ctx.save();
     ctx.translate(x + side * size * 0.233, top + size * 0.608);
@@ -69,8 +84,11 @@ function person(ctx: Ctx, pic: (name: string) => HTMLImageElement, who: Pick<Nig
   if (crown) put("hat-crown");
 }
 
+/** `seats`: who is still at the table, to show the ones who have a 公仔 as it */
+type PosterOf = { lang: Lang; custom: boolean; seats?: readonly SeatView[] };
+
 /** 今晚战绩 as a picture: the evening's table with everyone at it, what was served, who got what. */
-export async function drawNight(night: NightView, { lang, custom }: { lang: Lang; custom: boolean }) {
+export async function drawNight(night: NightView, { lang, custom, seats = [] }: PosterOf) {
   const zh = lang === "zh";
   const style = getComputedStyle(document.documentElement);
   const token = (key: string) => style.getPropertyValue(`--${key}`).trim();
@@ -96,7 +114,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
     if (p.h) names.add(`hat-${p.h}`);
   }
   for (const a of awards) names.add(`face-${FACE[a.mood]}`);
-  const [base, inlay, bulbs, sign, lid, dishes, guests, qr] = await Promise.all([
+  const [base, inlay, bulbs, sign, lid, dishes, guests, qr, own] = await Promise.all([
     load(`${ART}/table/base.webp`),
     load(`${ART}/table/inlay.svg`),
     load(`${ART}/table/bulbs.svg`),
@@ -105,9 +123,11 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
     Promise.all(games.map((g) => load(art("dish", g)))),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
+    Promise.all(seats.map(async (s) => [s.id, s.uid && isSeated(s.fg) ? await moodsOf(s.uid, s.fg).coming : null] as const)),
     document.fonts.ready,
   ]);
   const pics = new Map(guests);
+  const minis = new Map(own);
   const pic = (n: string) => pics.get(n)!;
 
   const canvas = document.createElement("canvas");
@@ -157,7 +177,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
   for (const p of [...order].sort((a, b) => at.get(a.id)!.z - at.get(b.id)!.z)) {
     const place = at.get(p.id)!;
     const { x, y } = px(place);
-    person(ctx, pic, p, moodOf(p), p.id === best?.id, x, y, 190 * U * place.k);
+    person(ctx, pic, p, minis.get(p.id), moodOf(p), p.id === best?.id, x, y, 190 * U * place.k);
   }
 
   /* ---------- the table ---------- */
@@ -228,7 +248,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
     box(x, y, w, high, 34, SEAT_COLORS[p.c]);
     // (in a window of night: their own colour on their own colour would be nobody)
     box(x + 9, y + 9, 150, high - 18, 26, ink);
-    person(ctx, pic, p, a.mood, a.key === "winner", x + 84, y + high - 1, 196);
+    person(ctx, pic, p, minis.get(p.id), a.mood, a.key === "winner", x + 84, y + high - 1, 196, true);
     const tx = x + 182;
     const tw = w - 182 - 24;
     const more = a.who.length > 1 ? (zh ? ` 等 ${a.who.length} 人` : ` +${a.who.length - 1}`) : "";
@@ -257,7 +277,7 @@ export async function drawNight(night: NightView, { lang, custom }: { lang: Lang
 }
 
 /** Into the phone's own share sheet, or saved where there is none. */
-export async function shareNight(night: NightView, o: { lang: Lang; custom: boolean }) {
+export async function shareNight(night: NightView, o: PosterOf) {
   const file = await drawNight(night, o);
   const files = [file];
   try {

@@ -1554,6 +1554,22 @@ function fakeStripe(live: boolean) {
   assert.equal((await req(hub, "GET", "/me/faces")).status, 401);
   ok("another face hides it and keeps it; one tap puts it back");
 
+  // itself at a table (shared/seat.ts): sent along when it's dressed, or on its own for one from before
+  const seat = (body: Row, who = ann) => req(hub, "PUT", "/me/toy/seat", body, who.token);
+  assert.equal((await pic(`/figure/${ann.id}/seat`)).status, 404);
+  assert.ok(((await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row).seated === false);
+  for (const bad of [{}, { seat: webp }, { seat: jpeg(8, 400) }, { seat: jpeg(8, 400_000) }]) assert.equal((await seat(bad)).status, 400);
+  assert.equal((await seat({ seat: jpeg(8, 4000) }, bob)).status, 404);
+  me = (await seat({ seat: jpeg(8, 4000) })).json.user as Row;
+  assert.ok(me.seated === true && Number(me.fg) > 2_000_000 && (await hub.whoami(ann.token))?.fg === me.fg);
+  assert.equal(await first(`/figure/${ann.id}/seat`), 8);
+  assert.equal((await pic(`/figure/${ann.id}/seat`)).type, "image/jpeg");
+  const redressed = (await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg", cut: webp, cutMime: "image/webp", seat: jpeg(9, 5000) })).json.user as Row;
+  assert.ok(Number(redressed.fg) === Number(me.fg) + 1 && (await first(`/figure/${ann.id}/seat`)) === 9);
+  await req(hub, "DELETE", "/me/avatar", undefined, ann.token);
+  assert.ok((await pic(`/figure/${ann.id}/seat`)).status === 404 && (await hub.whoami(ann.token))?.fg === 0);
+  ok("it at a table, in every mood: kept with it, and gone with it when another face shows");
+
   assert.equal((await req(hub, "DELETE", "/me", undefined, ann.token)).status, 200);
   assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM toys").get() as Row).n, 0);
   ok("deleting the account deletes its toy");

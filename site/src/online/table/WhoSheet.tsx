@@ -6,10 +6,12 @@ import { Sheet } from "../../components/Sheet";
 import { api, ApiError } from "../../lib/api";
 import { haptic, sfx } from "../../lib/sfx";
 import type { SeatView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { useStore } from "../../store";
 import { amid } from "../names";
 import { useRoom } from "../RoomContext";
-import { Guest, type Mood } from "./Guest";
+import type { Mood } from "./Guest";
+import { Sitter } from "./Sitter";
 import { ToastProvider, useToast } from "../../ui/Toast";
 import "./sheets.css";
 
@@ -91,10 +93,10 @@ function Person({ seat: opened, onClose }: { seat: SeatView | null; onClose: () 
       {seat && (
         <div className="who-card">
           <span className="who-me">
-            <Guest c={seatColor(seat)} hat={seat.h} crown={seat.id === room?.host} mood={seat.on ? mood : "sleep"} />
+            <Sitter seat={seat} crown={seat.id === room?.host} mood={seat.on ? mood : "sleep"} />
           </span>
           <h3 className="who-name">
-            {!!seat.uid && !!seat.av && <Avatar uid={seat.uid} name={seat.name} av={seat.av} ac={seatColor(seat)} size={34} frame={seat.fr} />}
+            {!!seat.uid && !!seat.av && !isSeated(seat.fg) && <Avatar uid={seat.uid} name={seat.name} av={seat.av} ac={seatColor(seat)} size={34} frame={seat.fr} />}
             {user?.name ?? seat.name}
           </h3>
           {(user?.city || !seat.on) && <p className="hint">{!seat.on ? (zh ? "手机锁着，或者走开了一下" : "Their phone is locked, or they've stepped away") : user?.city}</p>}

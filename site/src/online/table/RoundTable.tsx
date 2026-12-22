@@ -4,9 +4,11 @@ import { Table, type TableHandle } from "../../home/Table";
 import { art } from "../../lib/art";
 import { play } from "../../lib/motion";
 import type { SeatView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { Avatar, seatColor } from "../../account/Avatar";
-import { fetchFaces, Guest, type Mood } from "./Guest";
+import { fetchFaces, type Mood } from "./Guest";
 import { seating, toward, type Place } from "./layout";
+import { Sitter } from "./Sitter";
 import "../../home/table.css";
 import "./round-table.css";
 
@@ -126,7 +128,8 @@ export const RoundTable = forwardRef<
             {say && <Word key={say.n} say={say} x={p.x} />}
             {(s.name || mine) && (
             <Tag type={onTag ? "button" : undefined} data-tap="" className={`rt-tag ${mine ? "is-me" : ""} ${s.on ? "" : "is-away"} ${p.back ? "is-back" : ""}`} onClick={onTag ? () => onTag(s) : undefined}>
-              {!!s.uid && !!s.av && <Avatar uid={s.uid} name={s.name} av={s.av} ac={seatColor(s)} size={18} frame={s.fr} />}
+              {/* (who sits here as their own 公仔 needs no small picture of it) */}
+              {!!s.uid && !!s.av && !isSeated(s.fg) && <Avatar uid={s.uid} name={s.name} av={s.av} ac={seatColor(s)} size={18} frame={s.fr} />}
               <b>{mine && you ? you : s.name}</b>
             </Tag>
             )}
@@ -196,7 +199,7 @@ function Person({ seat, place, host, mood, pokes, wait, gone, ghost, label, onTa
     <El type={onTap ? "button" : undefined} data-tap="" data-seat={seat.id} className={`rt-seat ${gone ? "is-gone" : ""} ${ghost ? "is-ghost" : ""} ${place.x > 150 ? "is-end" : ""}`} style={at(place, { zIndex: place.z })} onClick={onTap && !gone ? () => onTap(seat) : undefined} aria-label={onTap ? label : undefined} disabled={onTap ? gone : undefined}>
       <span className="rt-drop" style={{ ["--wait" as string]: wait }}>
         <span className="rt-body" ref={body}>
-          <Guest c={seatColor(seat)} hat={seat.h} crown={host} mood={mood} />
+          <Sitter seat={seat} crown={host} mood={mood} />
           {pokes > 0 && (
             <svg key={pokes} className="rt-pow" viewBox="-50 -50 100 100" aria-hidden="true">
               {[-72, -46, -20, 0, 20, 46, 72].map((a, i) => (

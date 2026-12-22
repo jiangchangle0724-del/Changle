@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { seatColor } from "../../account/Avatar";
 import type { Reaction, SeatView } from "../../shared/protocol";
 import { useReactionLabel } from "../reactions";
 import { useRoom, useRoomEvent } from "../RoomContext";
-import { fetchFaces, Guest } from "./Guest";
+import { fetchFaces } from "./Guest";
+import { Sitter } from "./Sitter";
 import { FEELS } from "./useCrowd";
 import "./shouts.css";
 
@@ -55,7 +55,7 @@ export function Shouts() {
       {Object.entries(up).map(([id, s]) => (
         <div key={id} className={`shout ${s.going ? "is-going" : ""}`} style={{ ["--x" as string]: s.x, zIndex: s.n }}>
           <div className="shout-body">
-            <Guest c={seatColor(s.seat)} hat={s.seat.h} crown={id === room?.host} mood={FEELS[s.r]} />
+            <Sitter seat={s.seat} crown={id === room?.host} mood={FEELS[s.r]} />
           </div>
           <span key={s.n} className={`shout-word shout-${s.r}`}>
             <b>

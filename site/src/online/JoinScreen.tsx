@@ -61,9 +61,9 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
   const { seats, host } = useMemo(() => {
     const table = info?.table ?? [];
     const them: SeatView[] = table.map((s, i) => ({ id: `s${i}`, name: "", on: s.on, c: s.c, ...(s.h ? { h: s.h } : {}) }));
-    const mine: SeatView = { id: "me", name: "", on: true, c: freeColor(table.map((s) => s.c), savedLook().c ?? seedColor(tablePid(code))), h: helloLook().h ?? undefined };
+    const mine: SeatView = { id: "me", name: "", on: true, c: freeColor(table.map((s) => s.c), savedLook().c ?? seedColor(tablePid(code))), h: helloLook().h ?? undefined, ...(me ? { uid: me.id, fg: me.fg } : {}) };
     return { seats: info && !gone && !full ? [...them, mine] : them, host: table.length ? `s${table.findIndex((s) => s.host)}` : "me" };
-  }, [info, gone, full, code]);
+  }, [info, gone, full, code, me?.id, me?.fg]);
 
   if (gone) return <NoTable code={code} onBack={onBack} />;
   const n = info?.online ?? 0;

@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { seatColor } from "../../account/Avatar";
 import { GAME_BY_ID, type GameId } from "../../games/registry";
 import { art } from "../../lib/art";
 import { EASE, play, reduced } from "../../lib/motion";
 import type { RoomView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { Guest } from "./Guest";
+import { Sitter } from "./Sitter";
 import "./serve.css";
 
 /** The lobby as it looked when it went, and where its front dish was: the serving starts from there. */
@@ -97,7 +96,7 @@ export function Serve({ room }: { room: RoomView }) {
         <div className="serve-crowd" style={{ ["--n" as string]: here.length }}>
           {here.map((s, i) => (
             <span key={s.id} style={{ ["--i" as string]: i }}>
-              <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood="cheer" />
+              <Sitter seat={s} crown={s.id === room.host} mood="cheer" />
             </span>
           ))}
         </div>

@@ -28,7 +28,7 @@ import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingO
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
 import { isCounted, type Standing, type UseResult } from "../src/shared/member";
 import { checkToy, type Toy } from "../src/shared/toy";
-import { hideToy, keepToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
+import { hideToy, keepToy, seatToy, showToy, toyOf, toyPicture, toyTables } from "./toys";
 import { doorsFrom, isDoor, type Doors } from "../src/shared/doors";
 import { GIFT_AFTER, isAge, isBirthday, isBirthMonth, monthNow } from "../src/shared/profile";
 
@@ -371,7 +371,7 @@ export class Hub extends DurableObject<HubEnv> {
     // signing in, the pictures of people's faces, and cancelling a waiting email change or deletion
     // (so a pause or a banned phone can't keep an owner from it) stay open; the rest is shut to a
     // banned phone, and to everyone but the owner while the site is paused
-    const open = path.startsWith("/auth/") || ["/email/cancel", "/me/email/cancel", "/delete/cancel", "/me/delete/cancel"].includes(path) || /^\/(avatar|figure)\/u[a-z0-9]{6,20}(\/cut)?$/.test(path);
+    const open = path.startsWith("/auth/") || ["/email/cancel", "/me/email/cancel", "/delete/cancel", "/me/delete/cancel"].includes(path) || /^\/(avatar|figure)\/u[a-z0-9]{6,20}(\/(cut|seat))?$/.test(path);
     if (!owner && !open) {
       if (c.device && this.isBanned(`d:${c.device}`)) return err(403, "banned");
       if (this.paused) return err(503, "paused");
@@ -470,6 +470,13 @@ export class Hub extends DurableObject<HubEnv> {
       const r = this.one(`SELECT cut, cut_mime FROM figures WHERE user_id = ? AND shown = 1 AND cut IS NOT NULL`, mm[1]);
       if (!r) return err(404, "none");
       return { status: 200, bytes: r.cut as ArrayBuffer, type: String(r.cut_mime) || "image/png", cache: "public, max-age=31536000, immutable" };
+    }
+
+    // their 公仔 at a table, in every mood
+    mm = /^\/figure\/(u[a-z0-9]{6,20})\/seat$/.exec(path);
+    if (mm && m === "GET") {
+      const toy = toyPicture(this.sql, mm[1], "seat");
+      return toy ? { status: 200, bytes: toy.bytes, type: toy.mime, cache: "public, max-age=31536000, immutable" } : err(404, "none");
     }
 
     // who someone is, for whoever has their link (the friend code's QR): the name and face they'd see at
@@ -604,7 +611,15 @@ export class Hub extends DurableObject<HubEnv> {
       if (!full || !round || full.byteLength < 2000 || round.byteLength < 500) return err(400, "size");
       if (!["image/jpeg", "image/webp", "image/png"].includes(mime) || !isImage(full) || !isImage(round)) return err(400, "type");
       if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
-      keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b) }, Date.now());
+      keepToy(this.sql, me.id, { toy: checkToy(b.toy), full, round, mime, cut: this.cutOf(b), seat: seatOf(b) }, Date.now());
+      return ok({ user: this.selfView(this.userById(me.id)!, master) });
+    }
+    // it at a table, for one saved before there was such a picture (the phone draws it when it next can)
+    if (path === "/me/toy/seat" && m === "PUT") {
+      const seat = seatOf(b);
+      if (!seat) return err(400, "size");
+      if (!this.allow(`toy:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
+      if (!seatToy(this.sql, me.id, seat)) return err(404, "none");
       return ok({ user: this.selfView(this.userById(me.id)!, master) });
     }
     // the faces you have and aren't showing, small, to pick from (nobody else can ask for these)
@@ -1041,7 +1056,7 @@ export class Hub extends DurableObject<HubEnv> {
     const owner = this.isMaster(u);
     const t = toyOf(this.sql, u.id);
     const face = t?.shown ? "toy" : f.shown ? "anime" : u.av > 0 ? "photo" : "none";
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, ...(t ? { toy: t.toy } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), ...(owner ? { owner } : {}), master: owner && open, figure: f.shown || !!t?.shown, face, fg: this.stageOf(u.id), ...(t ? { toy: t.toy, seated: t.seated } : {}), hasFigure: f.has, draws: this.mayDraw(u), choices: f.choices, cut: f.cut, perks: u.perks, age: u.age, birthday: u.birthday, birthdayGift: this.giftOf(u, Date.now()), member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
   }
 
   /** What someone's page stands on its stage: their 公仔 when it's the face they show, else whether there's a drawn figure. */
@@ -2791,6 +2806,12 @@ function cleanLines(s: unknown) {
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** A toy at a table, sent in (base64): one JPEG of all its moods (src/shared/seat.ts). */
+function seatOf(b: Record<string, unknown>): ArrayBuffer | null {
+  const bytes = fromB64(b.seat, 300_000);
+  return bytes && bytes.byteLength > 2000 && new DataView(bytes).getUint16(0) === 0xffd8 ? bytes : null;
 }
 
 /**

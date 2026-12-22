@@ -1,11 +1,10 @@
 import { ExternalLink, MonitorSmartphone, Tv } from "lucide-react";
-import { seatColor } from "../account/Avatar";
 import { Sheet } from "../components/Sheet";
 import { haptic, sfx } from "../lib/sfx";
 import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { useRoom } from "./RoomContext";
-import { Guest } from "./table/Guest";
+import { Sitter } from "./table/Sitter";
 
 /** iPhone or iPad (an iPad says it's a Mac, with a touch screen). */
 const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -57,7 +56,7 @@ export function TvSheet({ open, onClose }: { open: boolean; onClose: () => void 
               {phones.map((s) => (
                 <li key={s.id}>
                   <button type="button" className="ts-person cast-phone" aria-pressed={!!s.watch} onClick={() => pick(s)}>
-                    <Guest c={seatColor(s)} hat={s.h} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
+                    <Sitter seat={s} crown={s.id === room.host} mood={s.on ? "idle" : "sleep"} />
                     <b>{s.id === me ? (zh ? "我的手机" : "My phone") : s.name}</b>
                     <small>{s.watch ? (zh ? "投屏中" : "On the TV") : s.id === room.host ? (zh ? "主人，不建议" : "Host, better not") : ""}</small>
                   </button>

@@ -16,7 +16,7 @@ import { useRoom } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
 import { Emotes } from "./table/Emotes";
-import { Guest } from "./table/Guest";
+import { Sitter } from "./table/Sitter";
 import { STOOL_UNTIL } from "./table/layout";
 import { NightSheet } from "./table/Night";
 import { RoundTable } from "./table/RoundTable";
@@ -198,12 +198,12 @@ function LobbyTable() {
         {fans.length > 0 && still && !calling && (
           <p className="lobby-fans" key={game.id}>
             {fans.slice(0, 4).map((s) => (
-              <Guest key={s.id} c={s.c ?? 0} hat={s.h} />
+              <Sitter key={s.id} seat={s} />
             ))}
             {zh ? `${fans.map((s) => (s.id === me ? "你" : s.name)).slice(0, 2).join("、")}${fans.length > 2 ? ` 等 ${fans.length} 人` : ""}想玩` : fans.length === 1 ? (fans[0].id === me ? "You want this" : `${fans[0].name} wants this`) : `${fans.length} want this`}
           </p>
         )}
-        {mine && !calling && <Emotes c={mine.c ?? 0} hat={mine.h} />}
+        {mine && !calling && <Emotes seat={mine} />}
       </div>
 
       {casting && (
@@ -346,7 +346,7 @@ function LobbyTable() {
                 {wants.length > 0 && (
                   <span className="tile-fans" aria-hidden="true">
                     {wants.slice(0, 4).map((s) => (
-                      <Guest key={s.id} c={s.c ?? 0} hat={s.h} />
+                      <Sitter key={s.id} seat={s} />
                     ))}
                   </span>
                 )}
@@ -361,7 +361,7 @@ function LobbyTable() {
           <HowSheet open={how} onClose={() => setHow(false)} game={game} />
         </Suspense>
       )}
-      {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} />}
+      {room.night && <NightSheet open={night} onClose={() => setNight(false)} night={room.night} seats={room.seats} />}
     </div>
   );
 }
