@@ -1,6 +1,6 @@
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { MOST, type Person } from "../lib/crowd";
+import { howMany, MOST, type Person } from "../lib/crowd";
 import { seatNumber } from "../lib/people";
 import { Guest } from "../online/table/Guest";
 import { useStore } from "../store";
@@ -15,7 +15,7 @@ const shown = () => (window.innerWidth < 350 ? 5 : 8);
  * opens the table where names and places are (components/PlayersSheet).
  */
 export function Crew({ people, onCount, onPeople }: { people: Person[]; onCount: (n: number) => void; onPeople: () => void }) {
-  const { lang, ui } = useStore();
+  const { lang } = useStore();
   const zh = lang === "zh";
   const n = people.length;
   const named = people.some((p) => !seatNumber(p.name));
@@ -66,7 +66,7 @@ export function Crew({ people, onCount, onPeople }: { people: Person[]; onCount:
         <Plus size={20} aria-hidden="true" />
       </button>
       <button type="button" className="crew-who" onClick={onPeople}>
-        <output>{ui("playersCount", { n })}</output>
+        <output>{howMany(lang, n)}</output>
         <small>
           {named ? (zh ? "改名单" : "Edit") : zh ? "写上名字" : "Add names"}
           {named && <span className="ui-visually-hidden">: {people.map((p) => p.name).join(zh ? "、" : ", ")}</span>}

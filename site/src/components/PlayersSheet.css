@@ -2,6 +2,9 @@
 .who-count {
   display: flex;
   align-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-sheet) 88%, transparent);
 }
 .who-count button {
   display: grid;
@@ -10,24 +13,24 @@
   width: var(--tap);
   height: var(--tap);
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--color-raised) 90%, transparent);
-  box-shadow: var(--shadow-flat);
 }
 .who-count button:disabled {
   color: var(--color-text-3);
 }
 .who-count output {
-  min-width: 68px;
+  min-width: 56px;
   color: var(--color-text);
   font: 900 var(--text-lg) / 1.2 var(--font-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: center;
-  text-shadow: 0 0 6px var(--color-bg), 0 0 6px var(--color-bg);
 }
 /* the keyboard is up: names now, the count when it has gone */
 .who-count[data-small] button {
   display: none;
+}
+.who-count[data-small] {
+  padding: var(--space-1) var(--space-2);
 }
 .who-hint {
   margin: 0 0 var(--space-2);

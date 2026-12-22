@@ -73,6 +73,14 @@
   white-space: nowrap;
 }
 
+/* (on a short phone the button above is close: hats stay off it) */
+@media (max-height: 640px) {
+  .crew-one {
+    width: 68px;
+    margin-left: -34px;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .crew-one {
     transition: transform var(--dur-emphasis) var(--ease-out);

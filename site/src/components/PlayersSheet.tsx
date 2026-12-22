@@ -1,6 +1,6 @@
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { freshHat, MOST, type Person } from "../lib/crowd";
+import { freshHat, howMany, MOST, type Person } from "../lib/crowd";
 import { seatNumber } from "../lib/people";
 import { forgetRegulars, regulars, remember, type Regular } from "../lib/regulars";
 import { LONGEST, moved, welcomed, without, written } from "../lib/roster";
@@ -130,7 +130,7 @@ export function PlayersSheet({ open, onClose }: { open: boolean; onClose: () => 
               <button type="button" onClick={() => count(players.length - 1)} disabled={players.length <= 1} aria-label={zh ? "少一个人" : "One fewer"}>
                 <Minus size={20} aria-hidden="true" />
               </button>
-              <output>{ui("playersCount", { n: players.length })}</output>
+              <output>{howMany(lang, players.length)}</output>
               <button type="button" onClick={() => count(players.length + 1)} disabled={players.length >= MOST} aria-label={zh ? "多一个人" : "One more"}>
                 <Plus size={20} aria-hidden="true" />
               </button>

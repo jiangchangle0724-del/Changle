@@ -8,7 +8,7 @@
  */
 import { fill, t, UI, type Lang } from "../i18n";
 import { freeColor, HATS, isHat, SEAT_COLORS, type Hat } from "../shared/looks";
-import { inSeason } from "../online/table/look";
+import { inSeason } from "../online/table/season";
 import { seatNumber } from "./people";
 
 /** `c`: the color they have all over the site tonight, by number (shared/looks.ts); `h`: what they wear. */
@@ -63,6 +63,9 @@ export function numbered(people: Person[], lang: Lang): Person[] {
   const said = people.map((p, i) => (seatNumber(p.name) && p.name !== seatName(lang, i + 1) ? { ...p, name: seatName(lang, i + 1) } : p));
   return said.some((p, i) => p !== people[i]) ? said : people;
 }
+
+/** 4 人, 4 players, 1 player. */
+export const howMany = (lang: Lang, n: number) => (lang === "en" && n === 1 ? "1 player" : fill(t(lang, UI.playersCount), { n }));
 
 export const someone = (lang: Lang, n: number): Person => ({ id: Math.random().toString(36).slice(2, 9), name: seatName(lang, n) });
 
