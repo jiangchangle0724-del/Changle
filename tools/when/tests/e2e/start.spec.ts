@@ -19,6 +19,8 @@ test("the host asks what time to start, everyone says on the ticket, the host se
   const host = await open(browser, p, "host");
   const guest = await open(browser, p, "甲");
   await expect(guest.getByRole("button", { name: "几点开始" }), "only the host asks").toHaveCount(0);
+  // the guest is reading further down the page
+  await guest.evaluate(() => scrollTo(0, 600));
 
   // the host picks the times: the first three half hours of the evening are offered first
   await host.getByRole("button", { name: "几点开始" }).click();
@@ -33,6 +35,17 @@ test("the host asks what time to start, everyone says on the ticket, the host se
   await pick(host, "18:00").click();
   await pick(host, "19:00").click();
   await ask.click();
+
+  // the host is taken up to the ticket the question is on now, and offered to tell the group, with the times in the words
+  const top = (page: Page) => expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await top(host);
+  await host.locator(".toast").getByRole("button", { name: "发到群里" }).click();
+  await expect(sheet(host).locator(".words-text")).toContainText("几点开始：18:00、18:30、19:00？点你可以的。");
+  await closeSheet(host);
+  // and the guest is told, with a way up to it
+  await expect(guest.locator(".toast")).toContainText("几点开始？来点你可以的");
+  await guest.locator(".toast").getByRole("button", { name: "看看" }).click();
+  await top(guest);
 
   // everyone sees the times; someone who hasn't answered is asked to do that first
   await expect(times(guest)).toHaveText(["18:00", "18:30", "19:00"]);

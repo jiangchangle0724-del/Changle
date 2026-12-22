@@ -106,8 +106,6 @@ html {
   font-family: var(--font-text);
   color-scheme: light;
   scroll-padding-top: calc(var(--safe-top) + var(--bar-h) + var(--space-2));
-  /* what a keyboard comes to isn't left under the button at the bottom */
-  scroll-padding-bottom: calc(var(--safe-bottom) + 104px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -207,6 +205,23 @@ textarea {
   opacity: 0;
   pointer-events: none;
 }
+/* what a keyboard comes to isn't left under the button at the bottom (the button itself stays put) */
+.cell,
+.grid-day-in,
+.grid-part-in,
+.cal-day,
+.person,
+.chip,
+.tile,
+.btn,
+.link-btn {
+  scroll-margin-bottom: calc(var(--safe-bottom) + 104px);
+}
+.foot *,
+.home-go *,
+.sheet * {
+  scroll-margin-bottom: 0;
+}
 /* a time like 19:30–20:30 never breaks at its dash */
 .nowrap {
   white-space: nowrap;
@@ -238,15 +253,15 @@ textarea {
   padding: calc(var(--safe-top) + var(--space-1)) var(--space-3) var(--space-1);
   min-height: calc(var(--bar-h) + var(--safe-top));
 }
-/* once the page's own title has gone under it, the bar gets the page's color behind it */
+/* once the page's own title has gone under it, the bar gets the page's color behind it, which thins
+   out below: what goes under fades away, as it does at the button at the bottom */
 .bar::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 calc(var(--space-4) * -1);
   z-index: -1;
-  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
-  -webkit-backdrop-filter: var(--blur-glass);
-  backdrop-filter: var(--blur-glass);
+  background: linear-gradient(var(--color-bg) calc(100% - var(--space-6)), transparent);
+  pointer-events: none;
   opacity: 0;
   transition: opacity var(--dur-enter) var(--ease-out);
 }
@@ -1355,6 +1370,12 @@ html.has-sheet body {
   justify-content: center;
   padding: 0 var(--gutter);
   pointer-events: none;
+}
+/* the ticket on a phone has no button at the bottom to stay clear of */
+@media (max-width: 899px) {
+  html[data-set] .toast-wrap {
+    bottom: calc(var(--safe-bottom) + var(--space-4));
+  }
 }
 .toast {
   display: flex;

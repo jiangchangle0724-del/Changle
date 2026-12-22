@@ -27,7 +27,7 @@ test("cups fill with the share who are free; stripes for who will try; full is i
   await expect(slot(host, days[3], "noon")).toHaveAttribute("data-full", "");
   await expect(slot(host, days[3], "noon")).toHaveAttribute("data-best", "");
   await expect(host.locator(".grid-all [data-best]")).toHaveCount(1);
-  await expect(slot(host, days[3], "noon")).toHaveAccessibleName(/中午: 3 个人里 3 个有空$/);
+  await expect(slot(host, days[3], "noon")).toHaveAccessibleName(/中午: 3 个人都能来$/);
 
   // a tap opens the time: the table as it would be, and everyone by name
   await slot(host, days[0], "eve").click();

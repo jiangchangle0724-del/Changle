@@ -216,7 +216,9 @@ A page in WeChat can't send anyone a notification, so the page gives words to pa
 
 Once the day and the period are set, the host picks 2 to 5 half hours to ask about; everyone taps the
 ones that suit them on the ticket; the host sets the one most people tapped. The start becomes the set
-time's `from`. Kept as `starts` on the gathering and on each row; the rules are in `src/engine/start.ts`.
+time's `from`. Having asked, the host is taken up to the ticket and offered the group message, which
+names the times over the link; a guest who's further down the page is told, with a way up. Kept as
+`starts` on the gathering and on each row; the rules are in `src/engine/start.ts`.
 
 ### Filling in for someone (代填)
 

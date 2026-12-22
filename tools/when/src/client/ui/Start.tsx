@@ -9,6 +9,7 @@ import { Sheet, useLang } from "./common";
 
 /** `me`: this phone's row, which it takes to vote. The host sets the time most people tapped. */
 export function StartPoll({
+  arriving,
   times,
   people,
   me,
@@ -17,6 +18,8 @@ export function StartPoll({
   onSet,
   onChange,
 }: {
+  /** asked while the ticket lay open: it comes in with a pop */
+  arriving: boolean;
   times: number[];
   people: Person[];
   me: Person | undefined;
@@ -30,12 +33,12 @@ export function StartPoll({
   const lead = leadingStart(tally);
   const mine = me?.starts ?? [];
   return (
-    <div class="starts">
+    <div class="starts" data-arriving={arriving ? "" : undefined}>
       <p class="starts-q" id="starts-q">
         {t("startAsk")}
       </p>
       <div class="starts-times" role="group" aria-labelledby="starts-q">
-        {tally.map(({ at, ids }) => {
+        {tally.map(({ at, ids }, i) => {
           const on = mine.includes(at);
           return (
             <button
@@ -43,6 +46,7 @@ export function StartPoll({
               type="button"
               aria-pressed={on}
               disabled={!me}
+              style={{ "--i": String(i) }}
               aria-label={t("startCountLabel", { time: clock(at, lang), n: ids.length })}
               onClick={() => onVote(on ? mine.filter((x) => x !== at) : [...mine, at])}
             >

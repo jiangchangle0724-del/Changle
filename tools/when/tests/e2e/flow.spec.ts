@@ -76,7 +76,7 @@ test("a weekend, from the home page to the ticket, on two phones", async ({ brow
 
   // the host's table caught up by itself
   await expect(hero(host).locator(".hero-who")).toHaveText("2 个人都能来");
-  await expect(host.locator("svg.table").first()).toHaveAccessibleName(/2 个人里 2 个有空$/);
+  await expect(host.locator("svg.table").first()).toHaveAccessibleName(/2 个人都能来$/);
   await expect(slot(host, days[0], "eve")).toHaveAttribute("data-full", "");
   await expect(slot(host, days[1], "afternoon")).toHaveText("1");
   await expect(slot(host, days[1], "eve")).toHaveText("+1");
@@ -113,9 +113,9 @@ test("a weekend, from the home page to the ticket, on two phones", async ({ brow
   await host.getByRole("button", { name: "发到群里" }).click();
   await sheet(host).getByRole("button", { name: "正经" }).click();
   await sheet(host).getByRole("button", { name: "复制，发到群里" }).click();
-  await expect.poll(() => copied(host)).toMatch(new RegExp(`^「玩桌游」\\n定了：${dayLabel(days[0], "zh")} 晚上。2 个人里 2 个有空。详情见链接。\\n\\S+/when/${code}\\?from=friend$`));
+  await expect.poll(() => copied(host)).toMatch(new RegExp(`^「玩桌游」\\n定了：${dayLabel(days[0], "zh")} 晚上。2 个人都能来。详情见链接。\\n\\S+/when/${code}\\?from=friend$`));
   await sheet(host).getByRole("button", { name: "用英文" }).click();
-  await expect(sheet(host).locator(".words-text")).toHaveText(/^"玩桌游"\nThe time is set: \w{3}, \w{3} \d+, evening\. 2 of 2 free\. See the link for details\.\n/);
+  await expect(sheet(host).locator(".words-text")).toHaveText(/^"玩桌游"\nThe time is set: \w{3}, \w{3} \d+, evening\. All 2 can come\. See the link for details\.\n/);
   await closeSheet(host);
 
   // on to 随便 with the day and dinner time, in one tap: the host only, so one gathering opens one table

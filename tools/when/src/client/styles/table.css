@@ -425,6 +425,9 @@ html[data-set] body {
 .ticket-hours {
   white-space: nowrap;
 }
+.ticket-hours[data-changed] {
+  animation: pop var(--dur-emphasis) var(--ease-pop) var(--dur-enter) backwards;
+}
 .ticket-hours-line {
   margin-top: var(--space-1);
   font-size: var(--text-lg);
@@ -489,6 +492,7 @@ html[data-set] body {
 }
 .starts-q {
   font-weight: 800;
+  text-wrap: balance;
 }
 .starts-times {
   display: flex;
@@ -517,6 +521,14 @@ html[data-set] body {
   align-items: center;
   font-size: var(--text-xs);
   font-weight: 700;
+}
+/* asked while the ticket lies open: the question comes in, and the times pop up one after another */
+.starts[data-arriving] .starts-q {
+  animation: rise var(--dur-emphasis) var(--ease-out) var(--dur-enter) backwards;
+}
+.starts[data-arriving] .starts-times button {
+  animation: pop var(--dur-emphasis) var(--ease-pop) backwards;
+  animation-delay: calc(var(--dur-emphasis) + var(--i) * var(--dur-enter) / 3);
 }
 .starts-note {
   color: var(--color-text-2);
@@ -605,6 +617,9 @@ html[data-set] .set-page .link-btn {
     transition: none;
   }
   .here-done svg,
+  .ticket-hours[data-changed],
+  .starts[data-arriving] .starts-q,
+  .starts[data-arriving] .starts-times button,
   .set-page[data-fresh] > :not(.ticket) {
     animation: none;
   }

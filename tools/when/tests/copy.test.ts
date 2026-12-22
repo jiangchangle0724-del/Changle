@@ -146,14 +146,25 @@ test("every result uses the shared date/part label and agrees with rank's attend
   }
 });
 
-test("zero free and all free are reported literally, without adding maybes to the free count", () => {
+test("nobody free is said as it is, without adding maybes to the free count; everyone free is said in so many words", () => {
   for (const lang of languages) for (const tone of tones) for (const pick of picks) {
-    for (const coming of [0, 7]) {
-      const text = resultText({ ...result, coming, asked: 7, maybe: coming ? [] : names }, tone, lang, pick);
-      assert.ok(text.includes(lang === "zh" ? `7 个人里 ${coming} 个有空` : `${coming} of 7 free`));
-      if (!coming) assert.ok(text.includes(lang === "zh" ? "尽量来" : "will try"));
-      else assert.doesNotMatch(text, /尽量来|will try/);
-    }
+    const none = resultText({ ...result, coming: 0, asked: 7 }, tone, lang, pick);
+    assert.ok(none.includes(lang === "zh" ? "7 个人里 0 个有空" : "0 of 7 free"));
+    assert.ok(none.includes(lang === "zh" ? "尽量来" : "will try"));
+    const all = resultText({ ...result, coming: 7, asked: 7, maybe: [] }, tone, lang, pick);
+    assert.ok(all.includes(lang === "zh" ? "7 个人都能来" : "All 7 can come"));
+    assert.doesNotMatch(all, /尽量来|will try/);
+    // one person alone isn't "everyone"
+    assert.ok(resultText({ ...result, coming: 1, asked: 1, maybe: [] }, tone, lang, pick).includes(lang === "zh" ? "1 个人里 1 个有空" : "1 of 1 free"));
+  }
+});
+
+test("start times being asked about have a line of their own, right over the link they're tapped at", () => {
+  for (const lang of languages) for (const tone of tones) for (const pick of picks) {
+    const lines = resultText({ ...result, starts: [1080, 1110, 1140] }, tone, lang, pick).split("\n");
+    assert.equal(lines.at(-1), url);
+    assert.equal(lines.at(-2), lang === "zh" ? "几点开始：18:00、18:30、19:00？点你可以的。" : "What time to start: 6 pm, 6:30 pm, 7 pm? Tap what suits you.");
+    assert.equal(resultText({ ...result, starts: [] }, tone, lang, pick), resultText(result, tone, lang, pick));
   }
 });
 

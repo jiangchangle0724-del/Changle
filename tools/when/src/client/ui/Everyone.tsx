@@ -16,7 +16,7 @@ import { HeatGrid } from "./Grid";
 import { HereLine, type Done } from "./Here";
 import { Hero, type HeroTime } from "./Hero";
 import type { Ping } from "./pings";
-import { dateAndHours, shortWhen, whoLine, type View } from "./view";
+import { dateAndHours, shortWhen, type View } from "./view";
 import { WeatherCredit, WeatherLine } from "./Weather";
 
 const NTH = ["heroFirst", "heroSecond", "heroThird"] as const;
@@ -72,7 +72,7 @@ export function Everyone({
         <p class="hero-date">
           <Keep text={dateAndHours(view, x.day, x.part, lang, x.meet?.from, x.meet?.to)} />
         </p>
-        <p class="hero-who">{whoLine(x, view, lang)}</p>
+        <p class="hero-who">{reason(x, view.people, lang)}</p>
         <WeatherLine as="p" weather={weather[i]} soon={view.weatherSoon(x.day)} />
       </>
     ),

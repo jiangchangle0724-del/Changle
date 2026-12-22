@@ -4,9 +4,9 @@
 // in with a handful of confetti, once.
 import { Repeat2, Send } from "lucide-preact";
 import type { ComponentChildren, Ref } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { counted, dayLabel, partLabel, startWindow, weekdayLabel } from "../../engine";
+import { counted, dayLabel, partLabel, reason, startWindow, weekdayLabel } from "../../engine";
 import { INKS } from "../art/dishes";
 import type { Gathering } from "../gathering";
 import { t } from "../i18n";
@@ -16,7 +16,7 @@ import { still, useLang } from "./common";
 import { Faces } from "./Faces";
 import { Plate } from "./Plate";
 import { StartPoll } from "./Start";
-import { hoursOf, whoLine, type View } from "./view";
+import { hoursOf, type View } from "./view";
 import { WeatherCredit, WeatherLine } from "./Weather";
 
 const PAPERS = [INKS.coral, INKS.paper, INKS.pink, INKS.mint, INKS.cyan, INKS.violet, INKS.lemon];
@@ -76,7 +76,11 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
       { duration: 620, easing: spring, fill: "backwards" },
     );
     plate.current!.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 420, delay: 380, easing: "cubic-bezier(0.34, 1.7, 0.5, 1)", fill: "backwards" });
-    const timer = setTimeout(() => confetti(paper.current!), 420);
+    const timer = setTimeout(() => {
+      // it has landed: felt too, on the phones that can
+      navigator.vibrate?.([12, 50, 20]);
+      confetti(paper.current!);
+    }, 420);
     return () => clearTimeout(timer);
   }, [fresh]);
 
@@ -84,6 +88,11 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
   const hours = settled.part === "day" ? "" : hoursOf(state.grain, settled.part, lang, settled.from, settled.to);
   // "18–24 点" stands under the weekday; anything longer has a line of its own under the date
   const long = hours.length > 8;
+  // what changes on the ticket while it lies here pops; what was on it already is simply there
+  const [asked] = useState(state.starts.length > 0);
+  const had = useRef(hours);
+  const moved = useRef<"" | undefined>();
+  if (had.current !== hours) [had.current, moved.current] = [hours, ""];
   return (
     <div class="set-page" data-fresh={fresh ? "" : undefined}>
       <div class="ticket" ref={card}>
@@ -103,17 +112,25 @@ export function Ticket({ g, view, fresh, titleRef, onTell, onPeople, onStarts, o
               <small aria-hidden="true">{lang === "zh" ? `${Number(month)}月` : new Date(Date.UTC(Number(year), Number(month) - 1, 1)).toLocaleDateString("en-CA", { month: "long", timeZone: "UTC" })}</small>
               <b aria-hidden="true">{weekdayLabel(settled.day, lang)}</b>
               {settled.part !== "day" && <b>{partLabel(settled.part, lang)}</b>}
-              {hours && !long && <small class="ticket-hours">{hours}</small>}
+              {hours && !long && (
+                <small class="ticket-hours" key={hours} data-changed={moved.current}>
+                  {hours}
+                </small>
+              )}
             </span>
           </p>
-          {long && <p class="ticket-hours ticket-hours-line">{hours}</p>}
+          {long && (
+            <p class="ticket-hours ticket-hours-line" key={hours} data-changed={moved.current}>
+              {hours}
+            </p>
+          )}
           <WeatherLine as="p" weather={weather} soon={!past && view.weatherSoon(settled.day)} />
           {state.starts.length > 0 && (
-            <StartPoll times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => void g.vote(starts)} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
+            <StartPoll arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => void g.vote(starts)} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
           )}
           <button type="button" class="ticket-who" onClick={onPeople}>
             <Faces people={coming} tones={view.tones} most={6} />
-            <span>{whoLine(tally, view, lang)}</span>
+            <span>{reason(tally, view.people, lang)}</span>
           </button>
         </div>
       </div>

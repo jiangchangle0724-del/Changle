@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { activityOf, dayLabel, deadlineLabel, inviteText, linkCard, nudgeText, parseSlot, reason, resultText, resultWords, sameName, slotLabel, slotOver, slotsOf, startWindow, vancouverDay, weatherSaid, whenLabel } from "../../engine";
 import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
+import type { HostAction } from "../../room/event";
 import { crews, moveLink, recents, seated } from "../api";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
@@ -40,7 +41,10 @@ type Open =
   | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "qr" | "picture" | "invited" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" }
   | null;
 
-/** The table's amber runs out over the whole page: the time is set. True once it has. */
+const FLOOD_MS = 820;
+/** How much of that until the page is under it: the rest of the way it only slows down, out of sight, and the ticket needn't wait. */
+const COVERED = 0.76;
+/** The table's amber runs out over the whole page: the time is set. Done once nothing else of the page is to be seen. */
 function flood(): Promise<void> {
   const table = document.querySelector<SVGSVGElement>(".hero .table");
   if (!table || still() || typeof table.animate !== "function") return Promise.resolve();
@@ -60,7 +64,7 @@ function flood(): Promise<void> {
       { transform: "scale(1)", opacity: 1, offset: 0.35 },
       { transform: `scale(${(far / r) * 1.06})`, opacity: 1 },
     ],
-    { duration: 820, easing: "cubic-bezier(0.65, 0, 0.25, 1)", fill: "forwards" },
+    { duration: FLOOD_MS, easing: "cubic-bezier(0.65, 0, 0.25, 1)", fill: "forwards" },
   );
   return new Promise((done) => {
     const over = () => {
@@ -68,9 +72,8 @@ function flood(): Promise<void> {
       // the ticket's page has the same amber: once it's drawn, this can go
       requestAnimationFrame(() => requestAnimationFrame(() => drop.remove()));
     };
-    run.onfinish = over;
     run.oncancel = over;
-    setTimeout(over, 1400);
+    setTimeout(over, FLOOD_MS * COVERED);
   });
 }
 
@@ -185,6 +188,21 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   };
 
   const showTicket = ticket === true && !!state?.settled && (stage === "all" || wide) && !g.proxy;
+  /** Up to the ticket, to see what has just changed on it (once the sheet that changed it has gone). */
+  const toTicket = () => setTimeout(() => scrollTo({ top: 0, behavior: still() ? "auto" : "smooth" }), 80);
+  /** The host changes something on the ticket from further down the page. */
+  const change = (action: HostAction, then?: () => void) => {
+    setOpen(null);
+    void g.act(action).then((ok) => ok && (toTicket(), then?.()));
+  };
+  // the host has just asked what time to start: a guest who's further down the page is told
+  const asking = !!state?.starts.length;
+  const asked = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    if (asked.current === false && asking && showTicket && !g.host && scrollY > 200) say("startLive", undefined, { label: t("liveSee"), run: () => (setToast(null), toTicket()) }, 8000);
+    asked.current = asking;
+  }, [state === undefined, asking]);
   // the page behind everything: cream, or the table's amber under a ticket
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-set", showTicket);
@@ -474,7 +492,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           state={state}
           people={people}
           range={view.rangeOf(view.settledSlot)!}
-          onSet={(span) => (setOpen(null), void g.act({ do: "settle", slot: view.settledSlot!, from: span[0], to: span[1] }))}
+          onSet={(span) => change({ do: "settle", slot: view.settledSlot!, from: span[0], to: span[1] })}
           onClose={() => setOpen(null)}
         />
       )}
@@ -509,7 +527,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           write={(tone, inLang, pick) => {
             const url = passed(link, "friend");
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang) }, tone, inLang, pick);
-            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather }), tone, inLang, pick);
+            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts }), tone, inLang, pick);
             return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang) }, tone, inLang, pick);
           }}
           onPicture={() => setOpen({ kind: "picture" })}
@@ -552,7 +570,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         <DeadlineSheet state={state} onSet={(at) => (setOpen(null), void g.act({ do: "edit", deadline: at }))} onClear={() => (setOpen(null), void g.act({ do: "edit", deadline: null }))} onClose={() => setOpen(null)} />
       )}
       {open?.kind === "starts" && window && (
-        <StartSheet window={window} asked={state.starts} onSend={(times) => (setOpen(null), void g.act({ do: "starts", times }))} onStop={() => (setOpen(null), void g.act({ do: "starts", times: [] }))} onClose={() => setOpen(null)} />
+        <StartSheet
+          window={window}
+          asked={state.starts}
+          onSend={(times) => change({ do: "starts", times }, () => say("startAsked", undefined, { label: t("afterTell"), run: () => (setToast(null), setOpen({ kind: "share", what: "result" })) }, 8000))}
+          onStop={() => (setOpen(null), void g.act({ do: "starts", times: [] }))}
+          onClose={() => setOpen(null)}
+        />
       )}
       <Toast text={toast?.text ?? null} action={toast?.go} />
     </div>

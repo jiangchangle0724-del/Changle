@@ -1,6 +1,6 @@
 // What a gathering's screens show, worked out once from what the server and this phone know: which
 // times are still ahead, how many can make each, the best three, who sits at the table then.
-import { activityOf, atTime, best, clock, counted, dateLabel, hoursLabel, missing, parseSlot, partLabel, partRange, partsOf, reason, slotKey, slotOver, spanLabel, tally, vancouverDay, weatherAt, weekdayLabel } from "../../engine";
+import { activityOf, atTime, best, clock, counted, dateLabel, hoursLabel, missing, parseSlot, partLabel, partRange, partsOf, slotKey, slotOver, spanLabel, tally, vancouverDay, weatherAt, weekdayLabel } from "../../engine";
 import type { Day, Forecast, Lang, Part, SlotKey, Span, Tally, Weather } from "../../engine";
 import { UNNAMED, type Gathering } from "../gathering";
 import { t } from "../i18n";
@@ -81,9 +81,3 @@ export function hoursOf(grain: View["state"]["grain"], part: Part, lang: Lang, f
 }
 /** "12月26日 · 18–24 点". */
 export const dateAndHours = (view: View, day: Day, part: Part, lang: Lang, from?: number, to?: number): string => [dateLabel(day, lang), hoursOf(view.state.grain, part, lang, from, to)].filter(Boolean).join(" · ");
-
-/** Who can make a time: "6 个人都能来" when everyone can, and the count with its names otherwise. */
-export function whoLine(x: Tally, view: View, lang: Lang): string {
-  const { yes } = counted(x);
-  return view.people.length > 1 && yes.length === view.people.length ? t("allCan", { n: yes.length }) : reason(x, view.people, lang);
-}

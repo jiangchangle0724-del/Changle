@@ -46,6 +46,21 @@ test("the button follows the table: a swipe, a dot, and answers coming in", asyn
   expect((await stateOf(request, p.code)).settled).toMatchObject({ day: days[5], part: "noon" });
 });
 
+test("coming to the button at the bottom doesn't move the page; what's under it is brought up", async ({ browser, request }) => {
+  const days = ahead(7);
+  const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:1"), 阿May: on(days, "eve:1") }, host: "Steve" });
+  const host = await open(browser, p, "host");
+  const button = host.locator(".foot .btn-ink");
+  await button.focus();
+  expect(await host.evaluate(() => scrollY)).toBe(0);
+  // a time further down, come to with the keyboard, ends up over the button and not behind it
+  const cell = host.locator(`.grid-all .cell[data-slot="${days[3]}:eve"]`);
+  await cell.focus();
+  await expect(cell).toBeFocused();
+  const [is, over] = [(await cell.boundingBox())!, (await button.boundingBox())!];
+  expect(is.y + is.height).toBeLessThanOrEqual(over.y);
+});
+
 test("too few people, or someone who must be there: such times aren't offered, and it says why", async ({ browser, request }) => {
   const days = ahead(7);
   const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:1"), 阿May: on(days, "eve:2") }, host: "Steve" });

@@ -104,7 +104,7 @@ test("once the time is set there is the ticket as a picture; in WeChat a picture
   await expect(sheet(host).locator("h2")).toHaveText("结果图");
   const seen = await read(host);
   expect(seen).toMatchObject({ type: "data:image/jpeg", size: [W, H], held: true });
-  expect(seen.alt).toContain("2 个人里 2 个有空");
+  expect(seen.alt).toContain("2 个人都能来");
   expect(seen.alt).toContain("19:00–22:00");
   expect(await scan(host, "img.share-img")).toEqual([link, link]);
   await expect(sheet(host).locator("a[download]")).toHaveAttribute("download", `when-${p.code}-result.jpg`);

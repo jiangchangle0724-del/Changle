@@ -77,11 +77,12 @@ export function best(tallies: readonly Tally[], n = 3): Tally[] {
     .map(({ t }) => t);
 }
 
-/** Why a slot is where it is: "8 个人里 7 个有空，阿May 尽量来" / "7 of 8 free, May will try". */
+/** Who can make a time: "6 个人都能来" when everyone can, "8 个人里 7 个有空，阿May 尽量来" otherwise; "7 of 8 free, May will try". */
 export function reason(t: Tally, people: readonly Person[], lang: Lang): string {
   const total = people.length;
   const { yes, maybe } = counted(t);
   const names = maybe.map((id) => people.find((p) => p.id === id)?.name ?? "").filter(Boolean);
+  if (total > 1 && yes.length === total) return lang === "zh" ? `${total} 个人都能来` : `All ${total} can come`;
   if (lang === "zh") {
     const head = `${total} 个人里 ${yes.length} 个有空`;
     if (!names.length) return head;

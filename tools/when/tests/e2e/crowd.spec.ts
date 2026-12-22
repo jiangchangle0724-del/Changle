@@ -22,7 +22,7 @@ function result(counts: number[], people: number) {
   const top = counts.map((count, i) => ({ count, i })).sort((a, b) => b.count - a.count || a.i - b.i)[0];
   return {
     counts: Object.fromEntries(SLOTS.map((s, i) => [`${s.day}:${s.part}`, counts[i] ? String(counts[i]) : ""])),
-    best: `${slotLabel(SLOTS[top.i].day, SLOTS[top.i].part, "zh")}: ${people} 个人里 ${top.count} 个有空`,
+    best: `${slotLabel(SLOTS[top.i].day, SLOTS[top.i].part, "zh")}: ${top.count === people ? `${people} 个人都能来` : `${people} 个人里 ${top.count} 个有空`}`,
   };
 }
 
