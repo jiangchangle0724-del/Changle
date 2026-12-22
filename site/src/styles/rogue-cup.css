@@ -55,6 +55,18 @@
 .rgk-body img.is-on {
   opacity: 1;
 }
+/* a fuller cup comes up over the last one, its drink from the bottom to the brim */
+.rgk-body img:not(:first-child, .is-over) {
+  clip-path: inset(52% 0 0 0);
+}
+.rgk-body img.is-on:not(:first-child, .is-over) {
+  clip-path: inset(0);
+  transition: clip-path var(--dur-emphasis) var(--ease-out);
+}
+/* the bottle passes in front of the names at the back */
+.rgt-middle:has(.is-pouring) {
+  z-index: 80;
+}
 .rgk-pour {
   position: absolute;
   inset: 0;
@@ -161,10 +173,10 @@
     animation: rgk-stream 0.78s linear 0.16s both;
   }
   .rgk-pour > em {
-    animation: rgk-drop 0.6s cubic-bezier(0.5, 0, 0.75, 0.6) both;
+    animation: rgk-drop 0.4s cubic-bezier(0.5, 0, 0.75, 0.6) both;
   }
   .rgk-pour > b {
-    animation: rgk-splash 0.5s cubic-bezier(0.2, 0.7, 0.5, 1) 0.34s both;
+    animation: rgk-splash 0.5s cubic-bezier(0.2, 0.7, 0.5, 1) 0.34s forwards;
   }
   .rgk-pour > b:nth-of-type(1) {
     --dx: -260%;
