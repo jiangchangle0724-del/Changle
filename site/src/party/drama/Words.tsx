@@ -37,14 +37,17 @@ export function phrases(text: string): string[] {
 
 const whole = (w: string) => !/^\s+$/.test(w) && Array.from(w).length <= LONGEST;
 
-/** A sentence or a title whose lines break between words. English is left as it is. */
+/** A few words of somebody's in an English line: “We knew,” */
+const QUOTED = /(“[^”]{1,16}”)/;
+
+/** A sentence or a title whose lines break between words. English is left as it is, but for a short quotation, which stays in one piece. */
 export function Words({ text }: { text: string }) {
-  const cut = useMemo(() => (/[㐀-鿿]/.test(text) ? phrases(text) : [text]), [text]);
+  const cut = useMemo(() => (/[㐀-鿿]/.test(text) ? phrases(text) : text.split(QUOTED)), [text]);
   if (cut.length < 2) return <>{text}</>;
   return (
     <>
       {cut.map((w, i) =>
-        whole(w) ? (
+        whole(w) || (w.length < 19 && QUOTED.test(w)) ? (
           <span key={i} className="dm-word">
             {w}
           </span>

@@ -38,6 +38,8 @@ import type { PhoneView } from './view';
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+// 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
+addEventListener('beforeinstallprompt', (e) => e.preventDefault());
 
 // 闪退自动记录（11-25）：一打开就开始听；下面的变量还没有的时候只报哪种屏幕
 installReports(() => {
@@ -303,7 +305,7 @@ function setViewing(on: boolean): void {
   if (!on || viewLoad) return;
   viewLoad = import('./view')
     .then(async ({ PhoneView }) => {
-      view = await PhoneView.create(canvas, { render: renderView, home: () => front?.scene() ?? null });
+      view = await PhoneView.create(canvas, { render: renderView, home: () => front?.scene() ?? null, podium: () => results.scene() });
       if (renderView) watchCanvas(canvas);
       if (room) view.room(room);
       if (cast) view.cast(cast);
@@ -424,16 +426,20 @@ function homeModel(m: Menu, r: RoomView, now: number): HomeModel {
   };
 }
 
-const results = mountResults(frameEl, {
-  next: () => send({ do: 'next' }),
-  again: () => send({ do: 'again' }),
-  lobby: () => send({ do: 'lobby' }),
-  rain: () => send({ do: 'rain' }),
-  replay: () => send({ do: 'replay' }),
-  board: () => front?.openBoard(),
-  // 图和画图的东西用到才下
-  card: (m) => void import('../ui/share-card').then((c) => menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
-});
+const results = mountResults(
+  frameEl,
+  {
+    next: () => send({ do: 'next' }),
+    again: () => send({ do: 'again' }),
+    lobby: () => send({ do: 'lobby' }),
+    rain: () => send({ do: 'rain' }),
+    replay: () => send({ do: 'replay' }),
+    board: () => front?.openBoard(),
+    // 图和画图的东西用到才下
+    card: (m) => void import('../ui/share-card').then((c) => menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
+  },
+  { live: () => !!view && renderView && !!room?.hostPlays },
+);
 function resultsModel(m: Menu): ResultsModel | null {
   if (!m.results) return null;
   return {

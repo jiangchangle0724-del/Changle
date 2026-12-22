@@ -12,6 +12,7 @@ import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { Press } from "./press";
 import { useBook } from "./book";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
@@ -177,7 +178,8 @@ function Theatre({ v, cue, holding, actors, sound, filming }: { v: DramaView; cu
   const open = v.phase === "act" || reveal;
   // 台下喊一嗓子: a mood stays on its actor a while, the newest call on its banner; 当场识破: how many
   const { zh } = useLang();
-  const { name } = useSeats();
+  const { name, players } = useSeats();
+  const table = players.map((s) => s.id);
   const { now } = useRoom();
   const { live, fresh } = useLiveCalls(v.calls, now);
   const acting = v.phase === "act";
@@ -210,6 +212,7 @@ function Theatre({ v, cue, holding, actors, sound, filming }: { v: DramaView; cu
       {acting && <CallBanner call={fresh} nameOf={name} sound={sound} />}
       {acting && filming && <RecLight />}
       {reveal && r && <Verdict v={v} actors={actors} step={step} />}
+      {reveal && r && <Press key={v.round} v={v} table={table} actors={actors} nameOf={name} sound={sound} voice={sound && v.voice !== false} big />}
     </div>
   );
 }
