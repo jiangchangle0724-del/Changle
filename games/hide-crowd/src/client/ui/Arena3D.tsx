@@ -30,7 +30,7 @@ import { addSpot } from "./spot";
 import { addMarket, paintAsphalt, type Market, type MarketPalette } from "./market";
 import { Shake, TRAUMA } from "./shake";
 import { addFloorArt, type FloorArtPalette } from "./floorArt";
-import { dangoPaint, type DangoMood } from "../dango";
+import { dangoPaint, hatOf, type DangoMood } from "../dango";
 import { CLOSE_AFTER_MS } from "./useLanded";
 import { addMarker, MARKER_Y, paintName, type Marker } from "./marker";
 import { addModeFx, GIANT, type ModeFx, type ModeShow } from "./modeFx";
@@ -1735,7 +1735,7 @@ export function Arena3D(props: Props) {
           if (guest.marker.landed && !reduced) burst(guest.marker.landed.x, guest.marker.landed.z, time, "spark");
           const mood: DangoMood = down ? "dizzy" : visual.pose === "windup" || visual.pose === "punch" ? "fierce" : "happy";
           const tag = tagAt(tagCount++);
-          const key = `4${seat}${mood}${avatar.n}`;
+          const key = `4${seat}${hatOf(seat)}${mood}${avatar.n}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: avatar.n, seat, winner: false, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood });
             tag.texture.needsUpdate = true;
@@ -1751,7 +1751,7 @@ export function Arena3D(props: Props) {
           tag.sprite.visible = shown && !guest.marker.flying;
         } else if (avatar.n !== undefined) {
           const tag = tagAt(tagCount++);
-          const key = `${avatar.w ? 1 : 0}${avatar.s ?? 0}${avatar.n}`;
+          const key = `${avatar.w ? 1 : 0}${avatar.s ?? 0}${hatOf(avatar.s ?? 0)}${avatar.n}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: avatar.n, seat: avatar.s ?? 0, winner: !!avatar.w, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: avatar.w ? "happy" : avatar.k ? "sly" : "calm" });
             tag.texture.needsUpdate = true;
@@ -1766,7 +1766,7 @@ export function Arena3D(props: Props) {
         // whoever just tagged this phone's player: their name over them, in red, for a moment (room.ts)
         if (avatar.by !== undefined) {
           const tag = tagAt(tagCount++);
-          const key = `2${avatar.bs ?? 0}${avatar.by}`;
+          const key = `2${avatar.bs ?? 0}${hatOf(avatar.bs ?? 0)}${avatar.by}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: avatar.by, seat: avatar.bs ?? 0, winner: false, tone: "tagger", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: "fierce" });
             tag.texture.needsUpdate = true;
@@ -1781,7 +1781,7 @@ export function Arena3D(props: Props) {
         const star = replay?.names.find((item) => item.body === index);
         if (star) {
           const tag = tagAt(tagCount++);
-          const key = `3${star.seat}${star.mood}${star.name}`;
+          const key = `3${star.seat}${hatOf(star.seat)}${star.mood}${star.name}`;
           if (tag.painted !== key) {
             if (tag.context) paintName(tag.context, { name: star.name, seat: star.seat, winner: false, tone: "name", night: palette.onMe, paper: palette.ink, danger: palette.danger, font: palette.font, mood: star.mood });
             tag.texture.needsUpdate = true;

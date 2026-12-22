@@ -51,7 +51,8 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
-import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/shared/prompts";
+import { awardsOf, deal, depthAt, fillWho, fold, hasWho, leftIn, pickWho, twistFor } from "../src/shared/prompts";
+import * as promptsTable from "../src/games/promptsTable";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
@@ -71,8 +72,8 @@ import { canPlay, DECK_SIZE, FACES, faceOf, type LcColor, type LcKind } from "..
 import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
 import { INK_NAMES } from "../src/components/plateLabels";
-import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
-import { PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
+import { ADULT_PAIRS, VAN_PAIRS, WORD_PAIRS } from "../src/data/undercover";
+import { isPair, PAY_MS, sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { bankOf, enPieces } from "../src/shared/engine/games/drawBank";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_BEFORE, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
@@ -931,9 +932,9 @@ test("undercover: words private, vote, win", () => {
 });
 
 /**
- * The undercover tests added from 11-20 on hand the shared dice (seed) back as they found them, so
- * the tests further down (戏精大赏's casting) deal what they always dealt, however many pairs the
- * word banks grow to.
+ * The undercover tests added from 11-20 on, and all of 我从来没有's, hand the shared dice (seed) back as
+ * they found them, so the tests further down (戏精大赏's casting) deal what they always dealt, however
+ * many pairs the word banks, or cards the decks, grow to.
  */
 function ucTest(name: string, fn: () => void) {
   test(name, () => {
@@ -993,11 +994,12 @@ ucTest("undercover: the word bank, and a table that deals every pair once before
   type V = Extract<GameView, { id: "undercover" }>;
   ok(WORD_PAIRS.length >= 480, `at least 480 everyday pairs (${WORD_PAIRS.length})`);
   ok(ADULT_PAIRS.length >= 140, `at least 140 adults-only pairs (${ADULT_PAIRS.length})`);
-  // both banks together: a word in the adults-only bank is never also an everyday word
+  ok(VAN_PAIRS.length >= 150, `at least 150 Vancouver pairs (${VAN_PAIRS.length})`);
+  // all the banks together: a word in one is never also in another
   const seenZh = new Map<string, number>();
   const seenEn = new Map<string, number>();
   const bad: string[] = [];
-  for (const { a, b } of [...WORD_PAIRS, ...ADULT_PAIRS]) {
+  for (const { a, b } of [...WORD_PAIRS, ...VAN_PAIRS, ...ADULT_PAIRS]) {
     for (const w of [a, b]) {
       if (!w.zh.trim() || !w.en.trim()) bad.push(`empty: ${w.zh}/${w.en}`);
       if (w.en.length > 20) bad.push(`too long for the card: ${w.en}`);
@@ -1087,6 +1089,164 @@ ucTest("undercover: 成人档 deals from the adults-only bank, only when the hos
   ok(dayZh.has(second.civ.zh) && dayZh.has(second.uc.zh), `then everyday words (${second.civ.zh}/${second.uc.zh})`);
   const s2 = t2.eng.d.game!.s as { used?: number[]; usedAdult?: number[]; bank?: string };
   ok(s2.bank === undefined && (s2.used ?? []).length === 1 && (s2.usedAdult ?? []).length === 1, "each bank remembers its own");
+});
+
+ucTest("undercover: 温哥华 is a bank of its own; an older phone still knows only 成人档", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  const van = new Set(VAN_PAIRS.flatMap((p) => [p.a.zh, p.b.zh]));
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "undercover" });
+  ok(t.view<V>("p0").words === "daily", "everyday words when the game opens");
+  t.g("p1", "config", { words: "van" });
+  ok(t.view<V>("p1").words === "daily", "only the host picks the words");
+  t.g("p0", "config", { words: "nonsense" });
+  ok(t.view<V>("p0").words === "daily", "and only from what there is");
+  t.g("p0", "config", { words: "van" });
+  ok(t.view<V>("p1").words === "van" && !t.view<V>("p1").adult, "every phone sees which");
+  const dealt = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    t.g("p0", "deal");
+    const word = t.ids.map((id) => t.view<V>(id).myWord!.zh);
+    ok(word.every((w) => van.has(w)), `Vancouver words dealt (${[...new Set(word)].join("/")})`);
+    const st = t.eng.d.game!.s as { phase: string; pair: number };
+    dealt.add(String(st.pair));
+    st.phase = "end";
+    t.g("p0", "again");
+  }
+  ok(dealt.size === 12, `twelve games, twelve different pairs (${dealt.size})`);
+  const st = t.eng.d.game!.s as { usedVan?: number[]; used?: number[] };
+  ok(st.usedVan?.length === 12 && !(st.used ?? []).length, "remembered apart from the everyday ones");
+  // the page from before 2026-12-22, still open on the host's phone
+  t.g("p0", "config", { adult: true });
+  ok(t.view<V>("p0").words === "adult" && t.view<V>("p0").adult, "its 成人档 on is the adults-only words");
+  t.g("p0", "config", { adult: false });
+  ok(t.view<V>("p0").words === "daily", "and off is the everyday ones");
+  t.g("p0", "config", { words: "van" });
+  t.g("p0", "config", { adult: false });
+  ok(t.view<V>("p0").words === "van", "off when it wasn't on changes nothing");
+  // a table that was being played when the rooms server was updated
+  const old = t.eng.d.game!.s as { words?: string; adult?: boolean };
+  delete old.words;
+  old.adult = true;
+  ok(t.view<V>("p0").words === "adult", "a table from before keeps its choice");
+});
+
+ucTest("undercover: 自己出题: everyone writes a pair, one is drawn, and whoever wrote it judges", () => {
+  type V = Extract<GameView, { id: "undercover" }>;
+  type St = { roles: Record<string, string>; own?: Record<string, { civ: string; uc: string }>; judged?: string[]; phase: string };
+  const t = setup(6);
+  const st = () => t.eng.d.game!.s as St;
+  const end = () => {
+    st().phase = "end";
+    t.g("p0", "again");
+  };
+  t.act("p0", { a: "start", game: "undercover" });
+  t.g("p1", "own", { civ: "相机", uc: "手机壳" });
+  ok(!st().own, "nobody writes while the words come from a bank");
+  t.g("p0", "config", { words: "own" });
+  ok(t.view<V>("p0").maxSide === 1 && t.view<V>("p0").uc === 1, "one of the six will judge: the numbers are for five");
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "setup", "no pair yet, no game");
+
+  t.g("p1", "own", { civ: "  老板  ", uc: "班主任" });
+  t.g("p2", "own", { civ: "Tim's", uc: "Tim's " });
+  t.g("p3", "own", { civ: "我妈", uc: "" });
+  let v = t.view<V>("p1");
+  ok(v.own!.wrote.join() === "p1" && v.own!.mine?.civ === "老板" && v.own!.mine.uc === "班主任", "a pair handed in, tidied up; the same word twice, or only one, isn't a pair");
+  ok(t.view<V>("p2").own!.mine === null && !JSON.stringify(t.eng.view("p2")).includes("老板"), "nobody else's phone is sent it");
+  t.g("p2", "own", { civ: "火锅底料".repeat(9), uc: "麻辣烫" });
+  ok(t.view<V>("p2").own!.mine!.civ === "火锅底料火锅底料火锅", "a long one is cut to what fits on a card");
+  t.g("p2", "own", { civ: "", uc: "" });
+  ok(t.view<V>("p0").own!.wrote.join() === "p1", "and taken back");
+  t.g("p2", "own", { civ: "UBC", uc: "SFU" });
+
+  // the first game: one of the two is drawn, judges, and isn't in it
+  t.g("p0", "deal");
+  v = t.view<V>("p0");
+  const judge = v.judge!;
+  ok(v.phase === "word" && (judge === "p1" || judge === "p2") && !v.inGame.includes(judge) && v.inGame.length === 5, `the writer judges and the other five play (${judge})`);
+  const pair = judge === "p1" ? { civ: "老板", uc: "班主任" } : { civ: "UBC", uc: "SFU" };
+  const uc = Object.keys(st().roles).find((id) => st().roles[id] === "uc")!;
+  ok(t.view<V>(uc).myWord?.zh === pair.uc && t.ids.filter((id) => id !== judge && id !== uc).every((id) => t.view<V>(id).myWord?.zh === pair.civ && t.view<V>(id).myWord?.en === pair.civ), "the words go where the writer said, the same in both languages");
+  const jv = t.view<V>(judge);
+  ok(jv.secret?.roles[uc] === "uc" && jv.secret.civ.zh === pair.civ && jv.secret.uc.zh === pair.uc && jv.myWord === null, "the judge's phone knows it all");
+  ok(t.ids.filter((id) => id !== judge).every((id) => t.view<V>(id).secret === null && t.view<V>(id).roles === null), "and nobody else's does");
+  ok(!JSON.stringify(t.eng.view("someone-watching")).includes(pair.uc), "nor a screen that only watches");
+  // the judge has no say in it
+  t.g(judge, "ready");
+  for (const id of t.ids) t.g(id, "ready");
+  v = t.view<V>("p0");
+  ok(v.phase === "talk" && !v.order.includes(judge) && v.ready.length === 5, "the judge isn't waited for and doesn't describe");
+  t.g("p0", "force", { phase: "talk" });
+  t.g(judge, "vote", { target: uc });
+  ok(!t.view<V>("p0").voters.includes(judge) && !t.view<V>("p0").voted.length, "nor votes");
+
+  // the pair is used up; the next game is the other writer's, and then there is nothing left to deal
+  end();
+  v = t.view<V>("p0");
+  ok(v.judge === null && v.own!.wrote.length === 1 && v.own!.wrote[0] !== judge, "a pair is played once");
+  t.g(judge, "own", { civ: "前任", uc: "现任" });
+  t.g("p0", "deal");
+  const second = t.view<V>("p0").judge!;
+  ok(second !== judge, `whoever hasn't judged yet comes first (${second})`);
+  // 换一组词: only while somebody else's pair is waiting
+  t.g("p0", "redeal", { n: 0 });
+  v = t.view<V>("p0");
+  ok(v.judge === judge && v.redeals === 1 && v.inGame.includes(second), "a fresh pair is the next writer's, and the last judge is in");
+  t.g("p0", "redeal", { n: 1 });
+  ok(t.view<V>("p0").redeals === 1, "with nothing more written there is nothing to change it for");
+  // the judge walks off: the words are out, and the game goes on
+  t.g("p0", "force", { phase: "word" });
+  if (judge !== "p0") t.act("p0", { a: "kick", pid: judge });
+  ok(t.view<V>("p0").phase === "talk" && t.view<V>("p0").alive.length === 5, "the judge leaving changes nothing");
+  end();
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "setup", "nothing written, nothing to deal");
+  t.g("p0", "config", { words: "van" });
+  t.g("p0", "deal");
+  ok(t.view<V>("p0").phase === "word" && t.view<V>("p0").judge === null && t.view<V>("p0").inGame.length === 5, "back to a bank: everyone is in it");
+
+  // five is the fewest: one writes, four play
+  const t4 = setup(4);
+  t4.act("p0", { a: "start", game: "undercover" });
+  t4.g("p0", "config", { words: "own" });
+  t4.g("p1", "own", { civ: "狗粮", uc: "猫粮" });
+  t4.g("p0", "deal");
+  ok(t4.view<V>("p0").phase === "setup", "four at the table can't: three would be left to play");
+
+  // the writer may be the one to say 意思对上了
+  const t7 = setup(8);
+  t7.act("p0", { a: "start", game: "undercover" });
+  t7.g("p0", "config", { words: "own", uc: 1, blank: true });
+  t7.g("p3", "own", { civ: "土豆", uc: "地瓜" });
+  t7.g("p0", "deal");
+  const s7 = t7.eng.d.game!.s as St;
+  const blank = Object.keys(s7.roles).find((id) => s7.roles[id] === "blank")!;
+  ok(!!blank && t7.view<V>("p3").judge === "p3", "seven playing: a blank fits");
+  t7.g("p0", "force", { phase: "word" });
+  t7.g("p0", "force", { phase: "talk" });
+  for (const id of t7.ids) t7.g(id, "vote", { target: id === blank ? t7.ids.find((x) => x !== blank && x !== "p3")! : blank });
+  t7.g(blank, "guess", { text: "马铃薯" });
+  ok(t7.view<V>("p0").guess?.right === false, "not the exact word");
+  t7.g(blank === "p1" ? "p2" : "p1", "guessOk");
+  ok(t7.view<V>("p0").guess?.right === false, "a player can't wave it through");
+  t7.g("p3", "guessOk");
+  ok(t7.view<V>("p0").guess?.right === true && t7.view<V>("p0").winner === "blank", "whoever wrote it can");
+});
+
+ucTest("undercover: 忌爆字 for words in letters: a whole word gives it away, a few letters inside another don't", () => {
+  const td = { zh: "TD", en: "TD" };
+  ok(!saysWord("something outdoors", td) && saysWord("很像 td 的那个", td) && saysWord("我说TD吧", td), "TD");
+  ok(saysWord("grouse grind 那条路", { zh: "Grouse Grind 步道", en: "Grouse Grind" }), "either name will do");
+  ok(saysWord("就是大统华", { zh: "大统华", en: "T&T" }) && saysWord("like T&T", { zh: "大统华", en: "T&T" }), "大统华 and T&T");
+  ok(!saysWord("I felt rogersome", { zh: "Rogers", en: "Rogers" }), "Rogers isn't in rogersome");
+});
+
+ucTest("undercover: 自己出题: an emoji is a word too", () => {
+  const peach = { zh: "🍑", en: "🍑" };
+  ok(isPair({ civ: "🍑", uc: "🍆" }) && isPair({ civ: "🍑", uc: "桃子" }) && !isPair({ civ: "🍑", uc: "🍑 " }) && !isPair({ civ: "🍑", uc: " " }), "two different ones make a pair");
+  ok(saysWord("看着像🍑", peach) && !saysWord("看着像桃子", peach) && !saysWord("🍆", peach), "typing it gives it away");
+  ok(sameWord(" 🍑", peach) && !sameWord("🍆", peach) && !sameWord("", peach), "the blank has to guess that one, and running out of time isn't a guess");
 });
 
 ucTest("undercover: the number of undercovers follows the table until the host sets it; a leave that decides the game ends it", () => {
@@ -2137,7 +2297,7 @@ test("king: a game saved by the version before goes on", () => {
 // (those dealt many hands; the tests after them were written with the dice standing here)
 seed = 906_974_505;
 
-test("prompts: never + likely", () => {
+ucTest("prompts: never + likely", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "prompts" });
   t.g("p0", "draw");
@@ -2158,7 +2318,7 @@ test("prompts: never + likely", () => {
   ok(r2.top?.[0] === "p3", "most voted is top");
 });
 
-test("prompts: 点名卡 name someone at the table, who sits the card out", () => {
+ucTest("prompts: 点名卡 name someone at the table, who sits the card out", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
   for (const m of ["never", "likely"] as const) {
     const named = PROMPT_CARDS[m].filter((c) => hasWho(c));
@@ -2207,13 +2367,234 @@ test("prompts: 点名卡 name someone at the table, who sits the card out", () =
   ok(v().answered.includes(named2), "the named player votes like anyone");
 });
 
-test("prompts: 分类, 数手指, story time, the titles, and rooms from before them", () => {
+ucTest("prompts on one phone: the table, what a card comes to, undo, and what's dealt when", () => {
+  const { lay, turn, tap, pay, fit, slip, tear, swap, again, TITLES_EVERY } = promptsTable;
+  type House = Parameters<typeof turn>[1];
+  const ids = ["a", "b", "c", "d"];
+  const house: House = { packs: PROMPT_MILD, fingers: 0, twists: false, players: ids };
+  const all = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !PROMPT_CARDS[m][i].off);
+  const plain = (m: "never" | "likely") => all(m).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  const fresh = (h: House = house, piles = { never: plain("never"), likely: plain("likely") }) => lay("never", h, { never: [...piles.never], likely: [...piles.likely] }, { never: [], likely: [] });
+
+  const t0 = fresh();
+  ok(t0.up.kind === "cover" && t0.n === 0 && t0.next.kind === "card" && !!t0.next.card, "a new night: the cover up, the first card under it");
+  const t1 = turn(t0, house);
+  ok(t1.up === t0.next && t1.n === 1 && t1.next.key === t1.up.key + 1 && t0.up.kind === "cover", "the card under it comes up, another is dealt, and the old table is left as it was");
+
+  ok(tap(tap(t1, "a"), "a").picked.length === 0 && pay(t1, house) === t1, "tapped twice is out again; nobody tapped, nobody drinks");
+  const some = pay(tap(tap(t1, "a"), "b"), house);
+  ok(some.paid?.kind === "some" && some.paid.who.join() === "a,b" && some.drinks.a === 1 && some.tally.a.y === 1 && !some.tally.a.o, "two have: a sip each");
+  ok(pay(some, house) === some && tap(some, "c") === some, "a card is paid for once");
+  const only = pay(tap(t1, "c"), house);
+  ok(only.paid?.kind === "only" && only.tally.c.o === 1, "the only one who has: story time");
+  ok(pay(ids.reduce(tap, t1), house).paid?.kind === "all", "everyone has");
+  const named = { ...t1, up: { ...t1.up, who: "d" } };
+  ok(tap(named, "d") === named && pay(["a", "b", "c"].reduce(tap, named), house).paid?.kind === "all", "the one a card names sits it out");
+
+  const twist = (kind: "double" | "flip" | "pair") => ({ ...t1, up: { ...t1.up, twist: kind } });
+  ok(pay(tap(twist("double"), "a"), house).drinks.a === 2, "双倍: two sips");
+  const flip = pay(tap(tap(twist("flip"), "a"), "b"), house);
+  ok(flip.drinks.a === 1 && !flip.tally.a && flip.tally.c.y === 1 && flip.tally.d.y === 1, "反转: whoever hasn't drinks, and the others are the ones who have");
+  const pair = pay(tap(tap(twist("pair"), "a"), "b"), house);
+  ok(pair.drinks.b === 1 && Object.keys(pair.tally).length === 0 && pair.paid?.kind === "some", "连坐: dragged along isn't having done it");
+
+  const five: House = { ...house, fingers: 5 };
+  const last = pay(tap({ ...t1, lost: { a: 4 } }, "a"), five);
+  ok(last.out.join() === "a" && last.lost.a === 5 && last.tally.a.x === 1, "数手指: the fifth one folds, and this game is over");
+  const next = again(last, five);
+  ok(next.n === 2 && !next.out.length && !Object.keys(next.lost).length && !Object.keys(next.tally).length && next.drinks.a === 1, "再来一局: fingers and titles start over, the sips so far don't");
+
+  // the rules change: the card up stays, the one under it only if it still fits, and no card is lost
+  const total = (t: typeof t1) => t.piles.never.length + (t.next.at !== null ? 1 : 0);
+  const love = fit(t1, { ...house, packs: ["love"] });
+  ok(love.up === t1.up && love.next.card?.cat === "love" && total(love) === total(t1), "a new 分类: the next card comes from it, and the one that no longer fits goes back");
+  ok(fit(t1, house) === t1, "nothing that matters changed: nothing moves");
+  const other = swap(t1, "likely", house);
+  ok(other.mode === "likely" && other.up.kind === "cover" && other.piles.never.length === t1.piles.never.length + 1 && other.next.key > other.up.key && other.up.key > t1.next.key, "the other game starts from its cover");
+
+  // the table's own cards take turns with the deck's; the AI's come first
+  const own = ["x", "y"].map((zh) => ({ zh, en: zh, cat: "life" as const }));
+  const slipped = slip(t1, "own", "never", own, house);
+  ok(slipped.next.card?.zh === "x" && total(slipped) === total(t1) - 1 + 1 - 0 - (t1.next.at !== null ? 0 : 1) + 0, "one just written comes up next");
+  const after = turn(turn(slipped, house), house);
+  ok(after.up.from === "deck" && after.next.card?.zh === "y", "then one of the deck's, then the other");
+  ok(tear(slipped, "never", "x", house).next.card?.zh === "y" && !tear(slipped, "never", "x", house).own.never.length, "torn up before its turn: it doesn't come");
+  const ai = slip(slipped, "ai", "never", [{ zh: "z", en: "z", cat: "life" }], house);
+  ok(ai.next.card?.zh === "x" && turn(ai, house).next.card?.zh === "z", "the AI's come before the deck's");
+
+  // 中场战报, once enough has happened
+  let t = t1;
+  let gold = 0;
+  for (let i = 0; i < 40; i++) {
+    if (t.up.kind === "titles") gold++;
+    t = turn(t.up.kind === "card" ? pay(tap(t, ids[i % 3]), house) : t, house);
+  }
+  ok(gold === 2 && TITLES_EVERY === 15 && t.n < 41, `a gold card with the titles every ${TITLES_EVERY} cards or so (${gold} in 40)`);
+
+  // 加料卡: none in the first few, room between them, never the same twice running, none with 数手指
+  const loud: House = { ...house, twists: true };
+  let s = fresh(loud);
+  const at: number[] = [];
+  const kinds: string[] = [];
+  for (let i = 0; i < 400; i++) {
+    s = turn(s, loud);
+    if (s.up.kind === "card" && s.up.twist) (at.push(s.n), kinds.push(s.up.twist));
+  }
+  ok(at[0] >= 5 && at.every((n, i) => !i || n - at[i - 1] >= 4) && kinds.every((k, i) => !i || k !== kinds[i - 1]), "加料卡: none in the first four, three plain ones or more between two, never the same twice running");
+  ok(at.length > 35 && at.length < 90, `about one in seven (${at.length} in 400)`);
+  ok(twistFor(9, 9, null, 2, () => 0.99) === null && ![0, 0.1, 0.2].some((r) => twistFor(9, 9, null, 2, () => r) === "pair"), "连坐 needs three");
+  let f = fresh({ ...loud, fingers: 5 });
+  for (let i = 0; i < 60; i++) f = turn(f, { ...loud, fingers: 5 });
+  ok(!f.up.twist && !f.next.twist, "none while counting fingers");
+
+  // 越玩越深: mild at first, deeper later; nothing put away is ever dealt; 点名卡 need three
+  ok(depthAt(0) === 1 && depthAt(30) === 4 && depthAt(3) === 1.5 && depthAt(1, true) > depthAt(1), "depth: from 1 to 4, every fourth card comes up for air");
+  const deep = { life: 1, abroad: 1, work: 1, party: 2, awk: 2, love: 3, spicy: 4 };
+  const every: House = { ...house, packs: PROMPT_CATS.map((k) => k.id) };
+  let early = 0;
+  let late = 0;
+  for (let game = 0; game < 60; game++) {
+    let g = lay("never", every, { never: all("never").sort(() => Math.random() - 0.5), likely: [] }, { never: [], likely: [] });
+    for (let i = 1; i <= 24; i++) {
+      g = turn(g, every);
+      if (i <= 4) early += deep[g.up.card!.cat] / 240;
+      if (i > 16) late += deep[g.up.card!.cat] / 480;
+      ok(!g.up.card!.off, "a card put away isn't dealt");
+    }
+  }
+  ok(late - early > 0.3, `it gets deeper: ${early.toFixed(2)} at first, ${late.toFixed(2)} later`);
+  const two: House = { ...every, players: ["a", "b"] };
+  let duo = lay("never", two, { never: all("never"), likely: [] }, { never: [], likely: [] });
+  for (let i = 0; i < 300; i++) {
+    duo = turn(duo, two);
+    ok(!hasWho(duo.up.card), "two players: no 点名卡");
+  }
+});
+
+ucTest("prompts online (12-22): the named one's name on the stamp, one tap to the next card, 加料卡, and the table's own cards", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  const t = setup(4);
+  const v = (pid = "p0") => t.view<PV>(pid);
+  const st = () => t.eng.d.game!.s as Record<string, unknown>;
+  t.act("p0", { a: "start", game: "prompts" });
+  const who = PROMPT_CARDS.never.findIndex((c) => hasWho(c) && !c.off);
+  const plain = PROMPT_CARDS.never.map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS.never[i]) && !PROMPT_CARDS.never[i].off && PROMPT_CARDS.never[i].cat !== "spicy");
+
+  // a 点名卡 says who on the stamp, never {who}
+  Object.assign(st(), { packs: PROMPT_CATS.map((k) => k.id), piles: { never: [who] }, twists: false });
+  t.g("p0", "draw");
+  const named = v().who!;
+  ok(!!named, "a card that names someone");
+  for (const id of t.ids) if (id !== named) t.g(id, "ans", { yes: true });
+  t.advance(6000);
+  const said = t.pens().at(-1)?.note as { zh: string; en: string } | undefined;
+  const name = v(named) && t.eng.d.seats.find((s) => s.id === named)!.name;
+  ok(!!said && said.zh.includes(name) && said.en.includes(name) && !/\{who\}/.test(said.zh + said.en), `the stamp says the name: ${said?.zh}`);
+
+  // from the reveal, whoever reads next deals with one tap; nobody else can
+  Object.assign(st(), { piles: { never: [...plain], likely: [] } });
+  const next = v().next!;
+  ok(v().phase === "reveal" && next !== v().reader, "the reveal says who reads next");
+  const other = t.ids.find((id) => id !== next && id !== v().reader && id !== "p0")!;
+  t.g(other, "draw");
+  ok(v().phase === "reveal", "not just anyone");
+  t.g(next, "draw");
+  ok(v().phase === "answer" && v().reader === next && v().n === 2 && !!v().card && v().who === null, "one tap: on to them, and their card");
+  t.g(next, "draw");
+  ok(v().n === 2, "a second tap does nothing");
+
+  // 反转: whoever hasn't drinks (someone who never answered doesn't); 双倍: two sips
+  Object.assign(st(), { twist: "flip" });
+  t.g("p0", "ans", { yes: true });
+  t.g("p1", "ans", { yes: false });
+  t.g("p2", "ans", { yes: false });
+  t.g("p0", "force");
+  ok(v().result?.yes?.join() === "p0" && v().result?.drink?.join() === "p1,p2" && v().tally?.p0?.y, "反转: p1 and p2 drink; p0 is the one with the story");
+  t.advance(6000);
+  ok(t.pens().at(-1)?.who.join() === "p1,p2", "and the stamp lands on them");
+  t.g("p0", "draw");
+  Object.assign(st(), { twist: "double" });
+  for (const id of t.ids) t.g(id, "ans", { yes: id === "p3" });
+  t.advance(6000);
+  ok(t.pens().at(-1)?.kind === "two" && t.pens().at(-1)?.who.join() === "p3", "双倍: two sips");
+
+  // the table's own cards: from any phone, unsigned, turn about with the deck's
+  t.g("p1", "add", { mode: "never", text: "  第一张   自己写的 " });
+  t.g("p2", "add", { mode: "never", text: "第二张" });
+  t.g("p2", "add", { mode: "never", text: "第二张" });
+  t.g("p2", "add", { mode: "likely", text: "x".repeat(90) });
+  t.g("p2", "add", { mode: "never", text: "   " });
+  ok(v("p2").slips?.never === 2 && v("p2").slips?.likely === 1 && v("p2").slips?.mine === 2 && v("p0").slips?.mine === 0, "how many are waiting, and how many are mine");
+  ok(!JSON.stringify(v("p0")).includes("自己写的"), "nobody sees them, or whose they are, before they're dealt");
+  t.g("p0", "draw");
+  const first = v().card!;
+  ok(v().own === true && ["第一张 自己写的", "第二张"].includes(first.zh) && first.en === first.zh && !first.cat, "one of theirs comes next");
+  for (const id of t.ids) t.g(id, "ans", { yes: true });
+  t.g("p0", "draw");
+  ok(v().own === false && !!v().card?.cat, "then one of the deck's");
+  for (const id of t.ids) t.g(id, "ans", { yes: true });
+  t.g("p0", "draw");
+  ok(v().own === true && v().card!.zh !== first.zh && v().slips?.never === 0, "then the other");
+  t.g("p1", "clearOwn");
+  ok(v().slips?.likely === 1, "only the host empties the pile");
+  t.g("p0", "clearOwn");
+  ok(v().slips?.likely === 0, "the host does");
+
+  // the AI's ten (the host's phone asked for them): next up, before the table's own and the deck's
+  const ten = Array.from({ length: 12 }, (_, i) => ({ zh: `跟室友抢过第${i + 1}次厕所`, en: `fought a roommate over the bathroom ${i + 1} times` }));
+  t.g("p1", "ai", { mode: "never", cards: ten });
+  ok(v().aiLeft === 0, "nobody but the host can hand them over");
+  t.g("p0", "ai", { mode: "never", cards: "ten" });
+  t.g("p0", "ai", { mode: "never", cards: [null, 7, { zh: "只有中文" }, { zh: " ", en: " " }] });
+  ok(v().aiLeft === 0, "and what isn't a card in both languages is no card");
+  t.g("p0", "ai", { mode: "never", cards: ten });
+  ok(v().aiLeft === 10 && v().ai === false, "ten at the most, waiting; the card that's out stays");
+  t.g("p1", "add", { mode: "never", text: "写在纸条上的" });
+  t.g("p0", "force");
+  t.g("p0", "draw");
+  ok(v().ai === true && v().own === false && v().card!.zh === ten[0].zh && v().card!.en === ten[0].en && !v().who && v().aiLeft === 9, "the first of them, in both languages, naming nobody");
+  const reads = v().reader;
+  t.g("p1", "skip");
+  ok(v().card!.zh === ten[0].zh, "only the host passes one over");
+  t.g("p0", "skip");
+  ok(v().phase === "answer" && v().card!.zh === ten[1].zh && v().reader === reads, "not one to play: the next one, for the same reader");
+  for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" || id === "p2" });
+  t.advance(6000);
+  ok(t.pens().at(-1)?.note?.zh === `我曾经${ten[1].zh}` && !t.pens().some((p) => p.note?.zh.includes(ten[0].zh)), "its words are on the stamp, and nobody drank to the other");
+  for (let i = 0; i < 9; i++) {
+    t.g("p0", "force");
+    t.g("p0", "draw");
+  }
+  ok(v().ai === false && v().aiLeft === 0 && v().own === true, "ten played: the table's own, then the deck");
+  t.g("p0", "skip");
+  ok(v().own === true, "nothing else is passed over that way");
+
+  // the twists come and go with the host's switch, and never while counting fingers
+  const run = (set: Record<string, unknown>) => {
+    let k = 0;
+    Object.assign(st(), { n: 0, twistAgo: 0, piles: { never: [...plain] }, ...set });
+    for (let i = 0; i < 80; i++) {
+      t.g("p0", "force");
+      t.g("p0", "draw");
+      if (v().twist) k++;
+    }
+    return k;
+  };
+  const on = run({ twists: true, fingers: 0 });
+  ok(on > 3 && on < 22, `加料卡 now and then (${on} in 80)`);
+  t.g("p1", "twists", { on: false });
+  ok(v().twists === true, "the host's switch");
+  t.g("p0", "twists", { on: false });
+  ok(v().twists === false && run({ fingers: 0 }) === 0 && run({ twists: true, fingers: 5 }) === 0, "off: none; counting fingers: none");
+});
+
+ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from before them", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
   // the cards: every 分类 has plenty in both games, in both languages, reading on from the lead line, none twice
   for (const m of ["never", "likely"] as const) {
     const all = PROMPT_CARDS[m];
     for (const k of PROMPT_CATS) {
-      const n = all.filter((c) => c.cat === k.id).length;
+      const n = all.filter((c) => c.cat === k.id && !c.off).length;
       ok(n >= 20, `${m} ${k.zh}: ${n} cards`);
     }
     ok(all.every((c) => c.zh.trim() && c.en.trim() && !/^(我曾经|在座)/.test(c.zh) && !/^[A-Z]/.test(c.en)), `${m}: every card in both languages, reading on from its lead line`);
@@ -2313,6 +2694,8 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
   ok(v().result?.yes?.join() === "p1" && v().result?.out?.length === 0 && v().tally?.p1?.y === 1, "and plays as before");
 });
+// (these hand the dice back; the tests after them were written with the dice standing here)
+seed = 1_100_125_852;
 
 test("dice + wheel", () => {
   const t = setup(3);

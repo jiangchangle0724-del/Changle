@@ -23,7 +23,7 @@ import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, use
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
 import { useBook } from "./book";
-import { Casting, castingWait, useCasting } from "./Casting";
+import { Casting, castingWait, LotsTitle, useCasting, useLanded } from "./Casting";
 import { ActorFigure } from "./Puppet";
 import { Ideas, nextWritten, WriteButton, Writing } from "./Own";
 import { Posters, showConfig, showOf, Tonight } from "./Setup";
@@ -69,7 +69,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const actionRow = <div className="dm-dock-row" ref={setActionHost} />;
   const credit = creditOf(v, nameOf, zh, true);
   // 现编一出: the AI writes the next act from everyone's ideas; the host's phone does the asking
-  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own });
+  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own, only: !!v.own?.only && v.own.only === lang });
+  // what this phone reads, for the writer (a room from before this doesn't ask)
+  const tongue = v.own?.tongue;
+  useEffect(() => {
+    if (player && tongue !== undefined && tongue !== lang) g("speak", { lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, tongue, lang]);
   const ideas = (between: boolean) => player && <Ideas v={v} me={me} host={isHost} face={face} ai={isHost ? ai : undefined} between={between} onIdea={(text) => g("idea", { text })} onTake={(n) => g("unidea", { n })} />;
 
   // 全家模式 on the host's phone: nothing spicy at their table
@@ -131,6 +137,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // 抽签: when nobody volunteered, the light goes round the names before the story, on every screen
   const briefAt = v.endsAt - BRIEF_MS;
   const casting = useCasting(v, players.length, briefAt, now);
+  const landed = useLanded(v, briefAt, now, casting.on);
   // 旁白: with no big screen, the host's phone reads the premise, the twist, the calls, the culprit
   useNarration(v, sound && !screen && isHost && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, players.length));
   useCue(v.phase === "act", () => {
@@ -193,7 +200,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // the act has only just begun: the curtain is seen to open
   const rising = act_ && now() - (v.endsAt - v.actMs) < 4000;
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
-    <div className="dm-stagebox">
+    <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
       <Backdrop {...stageOf(v)} live={lit} twist={act_ && !!v.twist} late={act_ && late}>
         <Cast
           actors={actors}
@@ -206,6 +213,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
           startled={startled}
           onPick={act_ && house ? pick : undefined}
           aimed={act_ && house ? target?.pid : undefined}
+          waiting={v.phase === "brief" && casting.on ? v.cast.map((c) => c.pid).filter((pid) => !landed.includes(pid)) : undefined}
         />
         {act_ && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
         <Curtain open={open} rise={rising} />
@@ -300,9 +308,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         )}
 
         {v.phase === "brief" &&
-          (casting.on ? (
-            <Casting v={v} ids={players.map((s) => s.id)} actors={actors} nameOf={nameOf} face={face} startedAt={briefAt} now={now} sound={sound && !screen} onSkip={casting.skip} />
-          ) : acting && !v.ready.includes(me) ? (
+          (acting && !casting.on && !v.ready.includes(me) ? (
             <>
               {v.mode === "read" && v.read ? <ReadingCard key={`${v.round}-${me}`} r={v.read} inShell onDone={() => g("ready")} doneLabel={zh ? "准备好了，开始读" : "Ready to read"} /> : myCard(false)}
               {hurry}
@@ -310,10 +316,10 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             </>
           ) : (
             <>
-              {stage(false, false)}
-              <StoryCard v={v} credit={credit} />
-              {hurry}
-              <Dock>
+              {stage(false, false, casting.on && <LotsTitle n={v.cast.length} done={landed.length >= v.cast.length} />)}
+              {casting.on ? <Casting staged v={v} ids={players.map((s) => s.id)} actors={actors} nameOf={nameOf} face={face} startedAt={briefAt} now={now} sound={sound && !screen} onSkip={casting.skip} /> : <StoryCard v={v} credit={credit} />}
+              {!casting.on && hurry}
+              {!casting.on && <Dock>
                 <Waiting>
                   {v.mode === "read"
                     ? zh
@@ -323,7 +329,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                       ? `演员在偷偷看牌（${v.ready.length}/${v.cast.length}）`
                       : `The actors are peeking at their cards (${v.ready.length}/${v.cast.length})`}
                 </Waiting>
-              </Dock>
+              </Dock>}
             </>
           ))}
 

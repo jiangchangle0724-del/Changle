@@ -33,6 +33,7 @@ const stage = (): SoloStage | undefined => (SOLO ? window.parent.partySolo : und
 document.documentElement.classList.toggle("is-solo", SOLO);
 
 const myId = loadId();
+const myKey = loadKey();
 let code = (new URLSearchParams(location.search).get("code") ?? "").toUpperCase();
 /** The code came with the link (or has been typed whole): the form needn't ask for it. */
 let codeKnown = /^[A-HJ-NP-Z2-9]{4}$/.test(code);
@@ -204,6 +205,23 @@ function loadCamera(): Promise<PhoneCamera | null> {
 }
 const camSupported = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
+/** This phone's key to its place: only the server is sent it (the id goes to everyone in the room). */
+function loadKey(): string {
+  try {
+    const s = localStorage.getItem("party:key");
+    if (s && /^[0-9a-f]{32}$/.test(s)) return s;
+  } catch {
+    // no storage: a new one each visit, like the id
+  }
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    localStorage.setItem("party:key", key);
+  } catch {
+    // fine
+  }
+  return key;
+}
+
 function loadId(): string {
   try {
     const s = localStorage.getItem("party:id");
@@ -258,7 +276,7 @@ function join(back = false) {
   }
   fatal = null;
   if (!MotionSense.asks() && !SOLO) wakeMotion();
-  sock = new RoomSocket(() => wsUrl(code, { id: myId, name: name.trim(), look: String(wishLook), lang: getLang() }), onMsg, (open) => {
+  sock = new RoomSocket(() => wsUrl(code, { id: myId, key: myKey, name: name.trim(), look: String(wishLook), lang: getLang() }), onMsg, (open) => {
     if (open) {
       burst(8);
       resend = true;

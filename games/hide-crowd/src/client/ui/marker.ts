@@ -4,7 +4,7 @@
 // knocked out of that one, dizzy, and flies in an arc to the new one: follow it with your eyes. And while
 // a punch would reach someone, a thin ring under them says whom (a player or a passer-by: it can't tell).
 import * as THREE from "three";
-import { dangoPaint, paintDango, type DangoMood } from "../dango";
+import { dangoPaint, hatOf, paintDango, type DangoMood, type Hat } from "../dango";
 
 /** how big the 团子 is, and how high its middle floats over the floor (scene units: a person is about 2.1 tall) */
 const SIZE = 0.86;
@@ -14,8 +14,12 @@ const FLY_MS = 850;
 const DIVE_MS = 1_050;
 /** how long its label (你) stays after it has landed in a body */
 const LABEL_MS = 2_600;
-/** a jump further than this between frames is a new body */
+/** its picture: this wide, with room over its head for a hat (闯关's) */
 const PX = 256;
+const HAT_PX = 64;
+const TALL = (PX + HAT_PX) / PX;
+/** how much higher its label stands over a hat */
+const LABEL_OVER_HAT = 0.16;
 
 export interface MarkerSpot {
   /** which body it is (its place in the crowd's order): another one means a flight there */
@@ -48,17 +52,21 @@ const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 export function addMarker(scene: THREE.Scene, options: { seat: number; label: string; font: string; night: string; paper: string; aim: string; guest?: boolean }): Marker {
   const canvas = document.createElement("canvas");
   canvas.width = PX;
-  canvas.height = PX;
+  canvas.height = PX + HAT_PX;
   const context = canvas.getContext("2d");
+  context?.translate(0, HAT_PX);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 2;
   const paint = dangoPaint(options.seat, options.night);
   let painted: DangoMood | null = null;
+  let hat: Hat = 0;
   const draw = (mood: DangoMood) => {
-    if (painted === mood || !context) return;
+    const on = hatOf(options.seat);
+    if ((painted === mood && hat === on) || !context) return;
     painted = mood;
-    context.clearRect(0, 0, PX, PX);
+    hat = on;
+    context.clearRect(0, -HAT_PX, PX, PX + HAT_PX);
     // (the pointer first, tucked under it: a tail down to the head it belongs to)
     context.beginPath();
     context.moveTo(PX / 2 - 26, PX - 66);
@@ -71,13 +79,13 @@ export function addMarker(scene: THREE.Scene, options: { seat: number; label: st
     context.stroke();
     context.fillStyle = paint.body;
     context.fill();
-    paintDango(context, PX / 2, 108, 200, mood, paint);
+    paintDango(context, PX / 2, 108, 200, mood, paint, false, hat);
     texture.needsUpdate = true;
   };
   const material = new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true, toneMapped: false });
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = 20;
-  sprite.center.set(0.5, 0.42);
+  sprite.center.set(0.5, 0.42 / TALL);
 
   // its label, for whoever hasn't met it: 你
   const words = document.createElement("canvas");
@@ -194,12 +202,12 @@ export function addMarker(scene: THREE.Scene, options: { seat: number; label: st
         material.rotation = reduced ? 0 : spot.down ? Math.sin(time * 0.018) * 0.28 : 0;
       }
       sprite.position.copy(at);
-      sprite.scale.set((SIZE * scale) / Math.sqrt(squash), SIZE * scale * squash, 1);
+      sprite.scale.set((SIZE * scale) / Math.sqrt(squash), SIZE * TALL * scale * squash, 1);
       sprite.visible = !options.guest || (flight !== null && time >= flight.since);
       const fresh = !options.guest && !flight && time - landedAt < LABEL_MS;
       label.visible = fresh && !spot.down;
       if (label.visible) {
-        label.position.set(at.x, at.y + 0.76, at.z);
+        label.position.set(at.x, at.y + 0.76 + (hat ? LABEL_OVER_HAT : 0), at.z);
         label.material.opacity = Math.min(1, (LABEL_MS - (time - landedAt)) / 300);
       }
       ring.visible = !flight;
@@ -271,5 +279,5 @@ export function paintName(context: CanvasRenderingContext2D, options: { name: st
   context.textAlign = "left";
   context.textBaseline = "middle";
   context.fillText(options.name, left + face + 24, top + 61, width - face - 74);
-  paintDango(context, left + face / 2 + 10, top + 56, face, options.mood, paint, options.winner);
+  paintDango(context, left + face / 2 + 10, top + 56, face, options.mood, paint, options.winner, hatOf(options.seat));
 }

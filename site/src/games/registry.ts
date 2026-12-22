@@ -85,7 +85,7 @@ export type GameMeta = {
   newUntil?: string;
   /** one-phone play needs a different number of names (0: none, the game asks for itself), or works differently */
   solo?: { min: number; hint: T };
-  /** 马上开始's line where people without a name aren't called 1号, 2号… */
+  /** 马上开始's line where people without a name aren't called 1号, 2号… (`{n}`: how many it starts with) */
   unnamed?: T;
 };
 
@@ -157,7 +157,7 @@ export const GAMES: GameMeta[] = [
     slug: "kings-game",
     name: t("国王游戏", "King's Game"),
     blurb: t("抽签，国王说了算", "Draw a stick. The king decides."),
-    unnamed: t("不用填名字，每人一只团子，一部手机传着玩", "No names needed: everyone's a little character, one phone passed around"),
+    unnamed: t("先来 {n} 个人，进去能加，一部手机传着玩", "Starts with {n}, add more inside. One phone passed around"),
     minPlayers: 3,
     maxPlayers: 15,
     gel: "#ffb82e",
@@ -383,8 +383,9 @@ export const GAMES: GameMeta[] = [
     category: "online",
     minutes: 10,
     ready: true,
-    newUntil: "2026-12-03",
-    solo: { min: 0, hint: t("一台手机：和三个电脑对手练手", "One phone: practise against three computer rivals") },
+    // (made over on Dec 21 and 22: five ways to play, a gauntlet, levels for one)
+    newUntil: "2027-01-04",
+    solo: { min: 0, hint: t("一台手机：闯 32 关，越往后越难", "One phone: 32 levels, harder as you go") },
   },
   // 最后一张: new (2026-11-05), online only, hidden until Steve has played a round. Its name lives in
   // shared/lastcard/name.ts; /g/last-card/play opens a table for it (party/lastcard/Start.tsx)
