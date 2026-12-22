@@ -46,8 +46,8 @@ const kind = (page: Page) => page.locator('.playwin[data-open="1"] .decide:not(.
 
 test("第一次玩：大厅一屏放得下，点一下就开局；每件事第一次发生时说一句，说过就不再说", async ({ browser }) => {
   test.setTimeout(120_000);
-  // 3 + 3 to Buenos Aires, throw again: 1 + 2 to Mexico City's neighbour
-  const p = await newPlayer(browser, { dice: [1, 5, 2, 4, 1, 3, 2, 1, 3, 4, 1, 2, 5, 3], speed: 0.4 });
+  // 1 + 2: Cape Town (its vote, then the city to buy); the others go to Immigration, just passing.
+  const p = await newPlayer(browser, { dice: [1, 2, 4, 6, 4, 6, 4, 6, 3, 4, 1, 2, 5, 3], speed: 0.4 });
   // The lobby: nothing to fill in, Start in reach without scrolling, on the smallest phone too.
   for (const size of [{ width: 390, height: 664 }, { width: 375, height: 548 }, { width: 320, height: 568 }]) {
     await p.page.setViewportSize(size);
@@ -134,6 +134,9 @@ test("我的城市：集齐一组一个键就能盖；点城市看能做什么�
   await sheet.getByRole("button", { name: "发出报价" }).click();
   await expect(p.page.locator(".wallet-cash")).toContainText(`$${600 - price}`);
   // The back button puts the sheet away and the game stays.
+  await expect(p.page.locator(".sheet-bg:not([hidden])"), "the offer sent, the sheet is gone").toHaveCount(0);
+  await p.page.locator(".wallet").click();
+  await expect(sheet.locator(".shelf")).toHaveCount(2);
   await p.page.goBack();
   await expect(p.page.locator(".sheet-bg:not([hidden])")).toHaveCount(0);
   await expect(p.page.locator(".game")).toBeVisible();

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { GROUPS, GROUP_SPACES, STYLES, activePlayers, botAcceptsTrade, canGive, cashFor, groupAt, oneShort, priceOf, type Offer } from "../../engine";
 import type { RoomView } from "../../room/protocol";
 import { cardTitle, groupName, money, spaceName, t } from "../i18n";
-import { send } from "../store";
+import { send, toast } from "../store";
 import { PlacePic } from "./AskParts";
 import { Btn, Countdown, SeatChip, seatName, teamOf } from "./common";
 import { FaceRing } from "./Hud";
@@ -34,7 +34,7 @@ export interface DealWith {
 /** The trades (`shown`: where the player sees them, open on a phone): the cities an offer is about light
  * up on the board for a moment (ui/spot.ts) as one comes in for this team, when the trades are opened,
  * and when the offer is tapped; and the ones in an offer being made, as they're picked. */
-export function Trade({ v, seat, shown = true, dealWith }: { v: RoomView; seat: number | undefined; shown?: boolean; dealWith?: DealWith | null }) {
+export function Trade({ v, seat, shown = true, dealWith, onSent }: { v: RoomView; seat: number | undefined; shown?: boolean; dealWith?: DealWith | null; onSent?: () => void }) {
   const g = v.game!;
   const mine = v.you.seats;
   const coming = g.trades.filter((o) => mine.includes(o.to) && citiesOf(o).length);
@@ -80,7 +80,7 @@ export function Trade({ v, seat, shown = true, dealWith }: { v: RoomView; seat: 
           })}
         </ul>
       )}
-      {seat !== undefined && !g.s.ps[seat].out && <Composer v={v} seat={seat} dealWith={dealWith} />}
+      {seat !== undefined && !g.s.ps[seat].out && <Composer v={v} seat={seat} dealWith={dealWith} onSent={onSent} />}
     </div>
   );
 }
@@ -88,7 +88,7 @@ export function Trade({ v, seat, shown = true, dealWith }: { v: RoomView; seat: 
 const empty = (): Offer => ({ cash: 0, deeds: [], cards: [] });
 const some = (o: Offer) => o.cash > 0 || o.deeds.length > 0 || o.cards.length > 0;
 
-function Composer({ v, seat, dealWith }: { v: RoomView; seat: number; dealWith?: DealWith | null }) {
+function Composer({ v, seat, dealWith, onSent }: { v: RoomView; seat: number; dealWith?: DealWith | null; onSent?: () => void }) {
   const s = v.game!.s;
   const others = activePlayers(s).filter((q) => q !== seat);
   const [picked, setTo] = useState<number | null>(null);
@@ -267,6 +267,9 @@ function Composer({ v, seat, dealWith }: { v: RoomView; seat: number; dealWith?:
                 send({ t: "offer", to, give, get, seat });
                 setGive(empty());
                 setGet(empty());
+                // (back to the table, where a deal is seen to be made; a computer answers in a moment)
+                if (!teamOf(v, to)?.bot) toast(t("offerSent", { team: seatName(v, to) }));
+                onSent?.();
               }}
             >
               {t("sendOffer")}

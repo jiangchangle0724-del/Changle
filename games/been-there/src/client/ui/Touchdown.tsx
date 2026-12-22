@@ -129,10 +129,11 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   useEffect(() => {
     if (clocked) stop();
   }, [clocked]);
-  // The team throws again (doubles, or the computer playing for it): the game has moved on.
+  // The team throws again (doubles, or the computer playing for it): the game has moved on. (Unless
+  // that throw has landed in a new city too: its own scene is on the way by now, and takes over.)
   const rolledAgain = !!show && threwSince(v, show);
   useEffect(() => {
-    if (rolledAgain) stop();
+    if (rolledAgain && playing.current?.id === show?.id) stop();
   }, [rolledAgain]);
 
   // (Gone in the same frame as the new dice or the clock, not one frame later.)

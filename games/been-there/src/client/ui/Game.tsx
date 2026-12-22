@@ -250,7 +250,7 @@ export function Game({ v }: { v: RoomView }) {
       {/* (kept built while closed, like the card: a half-made offer survives) */}
       <Sheet title={t("tab_trade")} onClose={() => setPanel(null)} hidden={panel !== "trade"} half tall>
         <div class="p-trade">
-          <Trade key={mySeat} v={v} seat={mySeat} shown={panel === "trade"} dealWith={dealWith} />
+          <Trade key={mySeat} v={v} seat={mySeat} shown={panel === "trade"} dealWith={dealWith} onSent={() => setPanel(null)} />
         </div>
       </Sheet>
       {panel === "log" && (

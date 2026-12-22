@@ -540,6 +540,7 @@ const S = {
   youGive: ["你给", "You give"],
   youGet: ["你要", "You get"],
   sendOffer: ["发出报价", "Send offer"],
+  offerSent: ["报价发给{team}了，等回答", "Offer sent. Waiting for {team}"],
   tradePick: ["想跟谁换？", "Who would you like to trade with?"],
   tradeHow: ["点城市放上桌，两边都可以加钱", "Tap cities to put them on the table. Either side can add money"],
   dealTip: ["拿到{space}，{set}就集齐了", "{space} would complete {set}"],
