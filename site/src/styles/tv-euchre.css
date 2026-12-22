@@ -5,6 +5,14 @@
 .eu-back.is-tv {
   background: none;
 }
+/* (its colours stop short of the stage's edges: a screen that isn't 16:9 shows them) */
+.is-tv .eu-room {
+  background:
+    radial-gradient(56% 40% at 50% 44%, color-mix(in oklab, var(--gel-jade) 24%, transparent), transparent 72%),
+    radial-gradient(24% 46% at 24% 30%, color-mix(in oklab, var(--gel-pink) 26%, transparent), transparent 74%),
+    radial-gradient(24% 46% at 76% 30%, color-mix(in oklab, var(--gel-blue) 28%, transparent), transparent 74%),
+    var(--night);
+}
 .is-tv .eu-tag {
   gap: 10px;
   max-width: 260px;
@@ -21,6 +29,9 @@
   padding: 6px 28px;
   border-radius: 31px;
   font-size: 34px;
+}
+.is-tv .eu-say.is-chat {
+  font-size: 30px;
 }
 .is-tv .eu-say.is-call {
   min-height: 78px;

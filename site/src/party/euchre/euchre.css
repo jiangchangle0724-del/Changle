@@ -87,6 +87,15 @@
     radial-gradient(circle at 80% 58%, color-mix(in oklab, var(--gel-amber) 18%, transparent) 0 13px, transparent 22px);
   animation: eu-drift 27s ease-in-out infinite alternate-reverse;
 }
+/* someone plays alone: the party behind goes quiet */
+.eu-room::before,
+.eu-room::after {
+  transition: opacity 0.8s var(--ease-out);
+}
+.eu-back.is-alone .eu-room::before,
+.eu-back.is-alone .eu-room::after {
+  opacity: 0.25;
+}
 @keyframes eu-drift {
   from {
     transform: translate3d(-10px, 6px, 0);
@@ -700,6 +709,9 @@
   padding-inline: 15px;
   border-radius: 20px;
   font-size: var(--text-lg);
+}
+.eu-say.is-chat {
+  font-size: var(--text-sm);
 }
 .eu-say.is-off {
   opacity: 0;
@@ -1396,6 +1408,7 @@
   position: relative;
   aspect-ratio: 1 / 1.4;
   border-radius: 0.095em;
+  font-size: 44px;
   font-size: calc((100cqw - 6 * var(--space-1)) / 7);
 }
 
@@ -1463,6 +1476,7 @@
   text-align: center;
 }
 .eu-ranks-sheet .ec-still {
+  font-size: 44px;
   font-size: calc((100cqw - 30px) / 7);
 }
 .eu-ranks-sheet small {

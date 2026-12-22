@@ -79,7 +79,7 @@ export const handX = (L: Layout, i: number, n: number) => L.hand.x + (i - (n - 1
 
 /** Where each seat's fan of backs is, and which way it leans. */
 const FAN: Record<Rel, { u: number; v: number; h: number; lean: number }> = {
-  0: { u: 0, v: 1.04, h: 0.16, lean: 0 },
+  0: { u: 0, v: 1.0, h: 0.16, lean: 0 },
   1: { u: -0.68, v: -0.31, h: 0.06, lean: -18 },
   2: { u: 0, v: -0.725, h: 0.06, lean: 0 },
   3: { u: 0.68, v: -0.31, h: 0.06, lean: 18 },
@@ -150,7 +150,7 @@ export function orderOf(p: Place): number {
     case "out":
       return 20 + p.i;
     case "trick":
-      return 40 + p.k + (p.won ? 20 : 0);
+      return 40 + p.k + (p.won ? 60 : 0);
     case "held":
       return 80 + p.i;
     case "hand":

@@ -41,7 +41,7 @@ export const Figure = memo(function Figure({ rel, who, mood, turn, dim, L }: { r
   );
 });
 
-export type Bubble = { id: string; text: string; suit?: ESuit; tone: "pass" | "call" | "think" };
+export type Bubble = { id: string; text: string; suit?: ESuit; tone: "pass" | "call" | "think" | "chat" };
 
 /** The name on the rail in front of them, and what they are saying. */
 export function Tag({ rel, who, L, side, turn, note, bubble }: { rel: Rel; who: Who; L: Layout; side: "us" | "them"; turn: boolean; note?: string; bubble: Bubble | null }) {

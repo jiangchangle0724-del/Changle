@@ -24,6 +24,7 @@ export function askOf(v: EuchreView, lang: Lang, dealerName: string): string {
   if (v.phase === "bid2") return me === v.dealer ? (zh ? "没人要，你必须叫一门" : "Nobody did, so you must name one") : zh ? "换一门做主？" : "Name another suit?";
   if (v.phase === "discard") return zh ? "多了一张，点一张扔掉" : "One too many: throw one away";
   if (v.phase === "play") {
+    if (v.hand.length === 1) return zh ? "最后一张" : "Your last card";
     if (!v.trick.length) return zh ? "你先出，哪张都行" : "You lead: play anything";
     const led = ledSuit(v)!;
     // (every card allowed and none of that suit: it isn't in the hand)

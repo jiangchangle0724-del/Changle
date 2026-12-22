@@ -9,7 +9,7 @@ import { NetFrame } from "../../online/NetFrame";
 import { useReactionLabel } from "../../online/Overlays";
 import { SeatFace } from "../../online/People";
 import { useWatching } from "../../online/players";
-import { useRoom } from "../../online/RoomContext";
+import { useRoom, useRoomEvent } from "../../online/RoomContext";
 import { BOTS } from "../../shared/euchre";
 import { REACTIONS, type EuchreView } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -39,6 +39,16 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
     const s = room?.seats.find((x) => x.id === pid);
     return { name: pid === me ? (zh ? "你" : "You") : nameOf(pid), face: (size) => <SeatFace seat={s} size={size} />, mine: pid === me, away: s ? !s.on : false };
   };
+
+  // what someone calls out comes from their own chair as well as floating by
+  const label = useReactionLabel();
+  const [shout, setShout] = useState<{ id: number; seat: number; text: string } | null>(null);
+  const shouts = useRef(0);
+  useRoomEvent((e) => {
+    if (e.k !== "react") return;
+    const seat = v.seats.findIndex((s) => s.pid === e.pid);
+    if (seat >= 0 && seat !== v.mySeat) setShout({ id: ++shouts.current, seat, text: label(e.r) });
+  });
 
   const acting = v.phase === "bid1" || v.phase === "bid2" || v.phase === "discard" || v.phase === "play";
   // (not while the cards are still being dealt: the table speaks up when they are down)
@@ -88,6 +98,7 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
         onMove={(mv) => g("move", { mv })}
         next={isHost && v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: () => g("next") } : null}
         waiting={zh ? "下一手马上发" : "Next hand coming up"}
+        shout={shout}
         corner={v.phase === "setup" || ended ? null : <Reactions />}
       >
         {v.phase === "setup"

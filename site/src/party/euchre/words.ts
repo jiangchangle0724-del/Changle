@@ -87,7 +87,7 @@ export type Outcome = "made" | "march" | "alone" | "euchre";
 export const outcomeOf = (r: NonNullable<EuchreView["result"]>): Outcome => (r.euchre ? "euchre" : r.march ? (r.alone ? "alone" : "march") : "made");
 
 /** A hand's end: the big words, and a line under them that says why, for whoever is still learning. */
-export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (t: 0 | 1) => string, watching: boolean, lang: Lang): { title: string; why: string } {
+export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (t: 0 | 1) => string, maker: string, watching: boolean, lang: Lang): { title: string; why: string } {
   const zh = z(lang);
   const mine = !watching && r.team === us;
   const who = side(r.team);
@@ -99,10 +99,42 @@ export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (
         why: watching ? (zh ? `${other}叫了主，没拿到 3 墩` : `${other} named trump and fell short of 3 tricks`) : mine ? (zh ? "对方叫了主，没拿到 3 墩" : "They named trump and fell short of 3 tricks") : zh ? "我们叫了主，没拿到 3 墩" : "We named trump and fell short of 3 tricks",
       };
     case "alone":
-      return { title: zh ? "单干，全拿！" : "Alone, all five!", why: zh ? `${who}一个人拿了 5 墩` : `${who} took all 5 without a partner` };
+      return { title: zh ? "单干，全拿！" : "Alone, all five!", why: zh ? `${maker}一个人拿下 5 墩` : `${maker} took all 5 without a partner` };
     case "march":
       return { title: zh ? "五墩全拿！" : "All five!", why: zh ? `${who}叫了主，5 墩都是${watching ? "他们" : mine ? "我们" : "对方"}的` : `${who} named trump and took every trick` };
     default:
       return { title: watching || mine ? (zh ? "成了！" : "Made it!") : zh ? "对方成了" : "They made it", why: zh ? `${who}叫了主，拿够了 3 墩` : `${who} named trump and took at least 3` };
   }
+}
+
+/* ------------------------------------------------------------------ small talk */
+
+/**
+ * What a computer player lets slip as the cards fall. The same on every screen at the table (`key` picks
+ * the line and whether it is said at all), and never while anyone is naming trump.
+ */
+export type Chat = "praise" | "ouch" | "euchred" | "euchredThem" | "gotEuchred" | "alone" | "aloneThem" | "five" | "lostFive" | "near" | "nearThem";
+const CHAT: Record<Chat, { odds: number; zh: string[]; en: string[] }> = {
+  // my partner, when I have just taken a trick from them
+  praise: { odds: 45, zh: ["漂亮！", "这张好！", "稳！", "看你的！"], en: ["Lovely!", "Nice one!", "Yes!", "That's it!"] },
+  // whoever led it and lost it
+  ouch: { odds: 30, zh: ["哎呀", "可惜", "没想到"], en: ["Aw", "Drat", "Didn't see that"] },
+  // the maker who fell short
+  euchred: { odds: 100, zh: ["大意了……", "失算了"], en: ["Careless of me...", "I misread that"] },
+  euchredThem: { odds: 100, zh: ["尤克！爽！", "他们栽了！"], en: ["Euchred them!", "Down they go!"] },
+  gotEuchred: { odds: 100, zh: ["没事，下一手来", "扳回来！"], en: ["Never mind. Next one.", "We'll get it back!"] },
+  alone: { odds: 100, zh: ["交给你了！", "你来，我歇会儿"], en: ["All yours!", "Go on, I'll nap"] },
+  aloneThem: { odds: 70, zh: ["口气不小", "一个人？"], en: ["Bold!", "On your own?"] },
+  five: { odds: 100, zh: ["一墩都没给！", "全拿！"], en: ["Not a single one!", "All of them!"] },
+  lostFive: { odds: 70, zh: ["一墩都没捞着", "太狠了"], en: ["Not even one", "Ruthless"] },
+  near: { odds: 100, zh: ["就差一分！"], en: ["One to go!"] },
+  nearThem: { odds: 100, zh: ["我们只差一分了"], en: ["We only need one"] },
+};
+/** The line, or null to keep quiet this time. */
+export function chatter(kind: Chat, key: string, lang: Lang): string | null {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  h = (h ^ (h >>> 13)) >>> 0;
+  const c = CHAT[kind];
+  return h % 100 < c.odds ? c[lang][(h >>> 8) % c[lang].length] : null;
 }

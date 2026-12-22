@@ -15,7 +15,7 @@ import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
 import { EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
-import { callOut, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Lang } from "./words";
+import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
 
@@ -50,6 +50,7 @@ export function Table({
   next,
   waiting,
   corner,
+  shout,
   children,
 }: {
   v: EuchreView;
@@ -70,6 +71,8 @@ export function Table({
   /** ...or what everyone is waiting for */
   waiting?: string;
   corner?: ReactNode;
+  /** something a person has just called out: said from their chair */
+  shout?: { id: number; seat: number; text: string } | null;
   /** the setup's own buttons, or the end of the game, over the table */
   children?: (L: Layout) => ReactNode;
 }) {
@@ -94,7 +97,9 @@ export function Table({
     const fit = () => {
       const w = layer.offsetWidth;
       const h = layer.offsetHeight;
-      const top = tv ? 26 : Math.max(0, Math.round(spot.parentElement!.getBoundingClientRect().top));
+      // (under the bar, and the line a host who only watches gets; not under "no sound yet", which comes and goes)
+      const bars = tv ? [] : [...(spot.closest(".screen")?.querySelectorAll(":scope > header, :scope > .watch-strip") ?? [])];
+      const top = tv ? 26 : Math.round(Math.max(0, ...bars.map((b) => b.getBoundingClientRect().bottom)) + 4);
       const safe = parseFloat(getComputedStyle(spot).paddingBottom) || 0;
       const sig = [w, h, top, safe, holds].join();
       if (!w || !h || sig === last) return;
@@ -108,11 +113,28 @@ export function Table({
     return () => ro.disconnect();
   }, [tv, holds]);
   useEffect(() => warm(cardPics()), []);
+  // held upright the table is at its biggest: no hint to turn the phone (ui/ScreenHints.tsx); held sideways, the one about the toolbar may come
+  useEffect(() => {
+    if (tv) return;
+    const upright = window.matchMedia("(orientation: portrait)");
+    const say = () => {
+      if (upright.matches) document.documentElement.dataset.portrait = "";
+      else delete document.documentElement.dataset.portrait;
+    };
+    say();
+    upright.addEventListener("change", say);
+    return () => {
+      upright.removeEventListener("change", say);
+      delete document.documentElement.dataset.portrait;
+    };
+  }, [tv]);
 
   /* ---------------- what this phone has just thrown, before the table has answered */
-  const [sent, setSent] = useState<{ card: ECard; hand: number } | null>(null);
+  const [sent, setSent] = useState<{ card: ECard; at: string } | null>(null);
   const launch = useRef<{ card: ECard; t: Thrown | null } | null>(null);
-  const pending = sent && sent.hand === v.handNo && v.hand.includes(sent.card) && v.phase === "play" ? sent.card : null;
+  // (only as long as nothing else has happened: if a computer has played for me meanwhile, the card is still mine)
+  const beat = `${v.handNo}-${v.phase}-${v.turn}-${v.tricks.join()}-${v.trick.length}`;
+  const pending = sent && sent.at === beat && v.hand.includes(sent.card) ? sent.card : null;
   useEffect(() => {
     if (!sent) return;
     // no answer (the line is down, or it was refused): the card comes back to the hand
@@ -326,6 +348,24 @@ export function Table({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.handNo, v.bids.length]);
+  /** a computer player says something in passing (never a person: they have a mouth of their own) */
+  const chat = (kind: Chat, seat: number, wait = 0) => {
+    const id = `c${v.handNo}-${v.tricks.join("")}-${kind}-${seat}`;
+    const text = who(seat).bot ? chatter(kind, id, lang) : null;
+    if (!text) return false;
+    later(() => {
+      setSays((s) => (s[seat]?.tone === "call" ? s : { ...s, [seat]: { id, text, tone: "chat" } }));
+      later(() => setSays((s) => (s[seat]?.id === id ? { ...s, [seat]: undefined } : s)), 1900);
+    }, wait);
+    return true;
+  };
+  useEffect(() => {
+    if (!shout) return;
+    const id = `s${shout.id}`;
+    setSays((s) => ({ ...s, [shout.seat]: { id, text: shout.text, tone: "chat" } }));
+    later(() => setSays((s) => (s[shout.seat]?.id === id ? { ...s, [shout.seat]: undefined } : s)), 2200);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shout?.id]);
   const thinking = acting && up && v.turn !== me ? v.turn : null;
   const [dots, setDots] = useState<number | null>(null);
   useEffect(() => {
@@ -352,6 +392,10 @@ export function Table({
       haptic(v.alone ? [12, 40, 12, 40, 26] : [10, 40, 18]);
     }, 260);
     later(() => setNamed((n) => (n?.id === id ? null : n)), v.alone ? 2250 : 1800);
+    if (v.alone) {
+      chat("alone", (v.maker + 2) % 4, 2350);
+      chat("aloneThem", (v.maker + 1) % 4, 3000);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.handNo, v.trump]);
 
@@ -366,6 +410,9 @@ export function Table({
     const ours = side === us;
     play(() => eu.chip(ours, v.tricks[side] - 1, me === null ? 0.9 : 1));
     if (v.lastTrick.winner === me) haptic([8, 30, 8]);
+    // (the last one of a hand is talked about when the hand is counted)
+    const { winner, plays } = v.lastTrick;
+    if (took2 < 5 && team(plays[0].seat) !== team(winner)) chat("praise", (winner + 2) % 4, 260) || chat("ouch", plays[0].seat, 260);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trickId]);
 
@@ -391,6 +438,18 @@ export function Table({
         const o = outcomeOf(r);
         play(() => (o === "euchre" ? eu.euchred(me === null || good) : o === "made" ? eu.point(me === null || good) : eu.march()));
         if (me !== null) haptic(good ? [14, 40, 14, 40, 30] : [60]);
+        const m = v.maker ?? 0;
+        if (o === "euchre") {
+          chat("euchred", m, 500);
+          if (v.phase === "hand") chat("gotEuchred", (m + 2) % 4, 1300);
+          chat("euchredThem", (m + 1) % 4, 900) || chat("euchredThem", (m + 3) % 4, 900);
+        } else if (o !== "made") {
+          chat("five", (m + 2) % 4, 600) || chat("five", m, 600);
+          chat("lostFive", (m + 1) % 4, 1300);
+        } else if (v.phase === "hand" && v.score[r.team] === v.target - 1) {
+          const kind = r.team === us ? "near" : "nearThem";
+          chat(kind, r.team === us ? (base + 2) % 4 : (base + 1) % 4, 2400) || chat(kind, (base + 3) % 4, 2400);
+        }
       }, 640),
       window.setTimeout(() => {
         if (!L || !front.current) return;
@@ -418,6 +477,7 @@ export function Table({
   /* ---------------- my move */
   const [alone, setAlone] = useState(false);
   useEffect(() => setAlone(false), [v.handNo, v.phase]);
+  const [flick, learned] = useFlickHint(act === "play");
   const [no, setNo] = useState<{ text: string; id: number } | null>(null);
   useEffect(() => {
     if (!no) return;
@@ -436,7 +496,8 @@ export function Table({
       return send({ t: "discard", card });
     }
     launch.current = { card, t };
-    setSent({ card, hand: v.handNo });
+    if (t) learned();
+    setSent({ card, at: beat });
     onMove?.(t && t.hit > 0.05 ? { t: "play", card, hit: t.hit } : { t: "play", card });
   };
   // (it stays on top till it has come down)
@@ -471,12 +532,12 @@ export function Table({
   const trumpShown = v.trump;
   // while hearts are only on offer, the hand shows what they'd be worth
   const wouldBe = v.trump ?? (v.phase === "bid1" && v.upcard && up ? (v.upcard.slice(-1) as ESuit) : v.phase === "setup" ? "H" : null);
-  const ask = myTurn ? askOf(v, lang, who(v.dealer).name) : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
+  const ask = myTurn ? `${askOf(v, lang, who(v.dealer).name)}${flick ? (zh ? "。点一下，或往上一甩" : ". Tap it, or flick it up") : ""}` : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
   // (what it said stays on it while it fades)
   const asked = useRef<Omit<Parameters<typeof Ask>[0], "L" | "lang" | "no" | "coach"> | null>(null);
   if (ask) asked.current = { ask, advice: myTurn && advice ? whisper(advice, lang) : null, go: advice?.move.t !== "pass", onCoach: myTurn ? onCoach : undefined, up: bidding };
   const news = useNews(v, who, lang, up);
-  const end = ended && v.result ? { ...handEnd(v.result, us, (t) => sides[t === us ? 0 : 1], me === null, lang), points: `${sides[v.result.team === us ? 0 : 1]} +${v.result.points}`, tone: (me === null ? "plain" : v.result.team === us ? "good" : "bad") as "good" | "bad" | "plain", big: v.result.points > 1 } : null;
+  const end = ended && v.result ? { ...handEnd(v.result, us, (t) => sides[t === us ? 0 : 1], v.maker === null ? "" : who(v.maker).name, me === null, lang), points: `${sides[v.result.team === us ? 0 : 1]} +${v.result.points}`, tone: (me === null ? "plain" : v.result.team === us ? "good" : "bad") as "good" | "bad" | "plain", big: v.result.points > 1 } : null;
   const cls = `${tv ? "is-tv" : ""} ${L?.wide ? "is-wide" : ""}`;
 
   return (
@@ -566,6 +627,33 @@ export function Table({
       </p>
     </div>
   );
+}
+
+const FLICK = "changle.euchre.flick";
+/** The first few times a card is to be played, how to: until someone has thrown one, or five turns have gone by. */
+function useFlickHint(turn: boolean): [boolean, () => void] {
+  const [left, setLeft] = useState(() => {
+    try {
+      return 5 - Number(localStorage.getItem(FLICK) ?? 0);
+    } catch {
+      return 0;
+    }
+  });
+  const keep = (used: number) => {
+    setLeft(5 - used);
+    try {
+      localStorage.setItem(FLICK, String(used));
+    } catch {
+      /* a private window: it says so again next time */
+    }
+  };
+  const was = useRef(turn);
+  useEffect(() => {
+    if (was.current && !turn && left > 0) keep(6 - left);
+    was.current = turn;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turn]);
+  return [turn && left > 0, () => left > 0 && keep(5)];
 }
 
 const sigOf = (p: Pose) => [p.x, p.y, p.z, p.tilt, p.spin, p.flip, p.s, p.o].map((n) => n.toFixed(2)).join();
