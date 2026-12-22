@@ -62,6 +62,14 @@ models under the Apache License 2.0, run with [kokoro-onnx](https://github.com/t
 the site's own. Pitched up and mixed by the script. The music (`site/src/lib/nightset.ts`,
 `site/src/lib/music.ts`) and every other sound in the game are the site's own code: no recordings.
 
+With the phone as the judge (手机当裁判, since 2026-12-22) the game finds people's outlines in the
+camera's picture, on the phone itself: `site/public/models/freeze/selfie_segmenter.tflite` is Google's
+[MediaPipe selfie segmenter](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter)
+(the square model, float 16, 250 KB, from Google's own `mediapipe-models` store), Apache License 2.0, run
+with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent anywhere. The lights and
+the wood drawn over it are the site's own code. The people in the tests' pictures
+(`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
+
 # 约时间 · When Works: the pictures
 
 The four pictures in `tools/when/src/client/art/` are **AI-made**, drawn with OpenAI's built-in

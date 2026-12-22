@@ -17,7 +17,7 @@ import { CamView, camTrouble, useFreezeCam, useMirrorDemo } from "./camview";
 import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { atEase, gotcha, woodWave } from "./club/noise";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
-import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
+import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
 import { kickAudio, SoundLine } from "./sound";
 import type { Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
@@ -46,7 +46,7 @@ type Kept = {
 };
 /** with the phone standing up as the judge: how long there is to get back in front of it, and, when nobody was seen moving, how long the judge has to say otherwise before the next round starts by itself */
 const WALK_MS = 3300;
-const AUTO_MS = 4200;
+const AUTO_MS = 4000;
 /** a round under way: its song and everything that happens in it (performance.now ms) */
 type Tune = Tempo & { song: string; round: number; stop: number; hold: number; fresh: Trick | null; pose: number };
 
@@ -122,7 +122,6 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     keptPhase !== "setup" && keptPhase !== "end",
   );
   const name = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p.name])), [players]);
-  useWakeLock(phase !== "setup");
   const { part, fooled } = usePart(tune, phase === "dance");
 
   // the camera rests once the game is over
@@ -185,7 +184,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       setPhase("judge");
       // (they're standing in front of the phone, not looking at it)
       const c = fc.get();
-      if (setup.cam && c.status === "on" && c.seen.length) say(c.moved ? "caught" : "clear", lang, 0.3);
+      if (setup.cam && c.status === "on" && c.here) say(c.moved ? "caught" : "clear", lang, 0.3);
     }, r.hold);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, setup.cam]);
@@ -206,7 +205,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     // stopped and started (sound.tsx) when it runs; one not running yet starts inside this tap.
     // A new trick is said first, and a pose is called out: nobody dancing is looking at the phone
     const running = audioRunning();
-    const start = performance.now() + Math.max(running ? 700 : 260, roundLead(plan), setup.cam && walk ? WALK_MS : 0);
+    const start = performance.now() + Math.max(running ? 700 : 260, roundLead(plan), setup.cam && walk && (fc.get().status === "on" || fc.get().status === "loading") ? WALK_MS : 0);
     const at = (ms: number) => (ms ? start + ms : undefined);
     const r: Tune = { song: plan.song, round: n, bpm: songBpm(plan.song), start, slowAt: at(plan.slowAt), slowEnd: at(plan.slowEnd), fakeAt: at(plan.fakeAt), fakeEnd: at(plan.fakeEnd), stop: start + plan.stop, hold: plan.hold, fresh: plan.fresh, pose: plan.pose };
     playing.current = r;
@@ -274,9 +273,10 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   /* ---- the phone as the judge ---- */
   const camOn = !!setup.cam && phase !== "end" && (fc.status === "on" || fc.status === "loading");
+  useWakeLock(phase !== "setup" || camOn);
   useMirrorDemo(fc.get(), camOn && phase === "setup" && fc.status === "on");
   // nobody seen moving and nobody at the phone: the next round starts by itself
-  const alone = phase === "judge" && camOn && fc.held && fc.people > 0 && !fc.moved && !hands && !penalty.call;
+  const alone = phase === "judge" && camOn && fc.held && fc.here && !fc.moved && !hands && !penalty.call;
   const [goAt, setGoAt] = useState(0);
   const judgeNow = useRef(judge);
   judgeNow.current = judge;
@@ -330,6 +330,15 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                 ? "喝酒版：动了喝一口，喝完接着跳。"
                 : "Drinking: move and drink, then keep dancing."}
         </li>
+      </ul>
+      <h3 className="fz-rules-more">{zh ? "没人想当裁判？让手机来" : "Nobody wants to judge? Let the phone"}</h3>
+      <ul className="fz-rules">
+        <li>
+          {zh
+            ? "点「手机当裁判」，把手机立起来对着大家。音乐一停，画面里的人全变成木雕，谁动了谁现原形；没人动，它自己接着放下一轮。"
+            : "Tap Phone judges and stand it up facing everyone. When the music stops you all turn to wood in its picture, and whoever moves turns back. If nobody does, it starts the next round by itself."}
+        </li>
+        <li>{zh ? "画面只留在这部手机上，不上传。" : "The picture stays on this phone. Nothing is uploaded."}</li>
       </ul>
       <h3 className="fz-rules-more">{zh ? "从第二轮起，每轮多一个花样" : "From round 2, one new trick a round"}</h3>
       <ul className="fz-rules">
@@ -455,17 +464,17 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           />
         )}
         {phase === "freeze" && <Splash k={round}>{zh ? "木头人！" : "Freeze!"}</Splash>}
-        {phase === "judge" && camOn && fc.held && fc.people > 0 && !stamped && (
+        {phase === "judge" && camOn && fc.held && fc.here && !stamped && (
           <Splash k={`${round}-seen`} tone={fc.moved ? "bad" : "good"}>
-            {fc.moved ? (zh ? `${fc.moved} 人动了！` : `${fc.moved} moved!`) : zh ? "没人动！" : "All still!"}
+            {fc.moved ? (zh ? `抓到 ${fc.moved} 个` : `${fc.moved} caught`) : zh ? "没人动！" : "All still!"}
           </Splash>
         )}
         {phase === "dance" && camOn && tune && <CountIn key={tune.start} to={tune.start} quiet={!!tune.fresh || tune.pose >= 0} />}
         <div className="fz-view" ref={view}>
-          {camOn && <CamView cam={fc.get()} status={fc.status} people={fc.people} moved={fc.moved} held={fc.held} />}
+          {camOn && <CamView cam={fc.get()} status={fc.status} here={fc.here} sign={phase === "dance" || judging ? mirrorSign({ zh, pose, part, fooled, wood: judging }) : null} wood={judging} />}
         </div>
         <div className="fz-foot">
-          {phase === "setup" && (camOn ? <MirrorHint people={fc.people} ready={fc.status === "on"} /> : <HowTo step={demo.step} />)}
+          {phase === "setup" && (camOn ? <MirrorHint here={fc.here} /> : <HowTo step={demo.step} />)}
           {phase === "setup" && camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
           {phase === "ready" && <p className="fz-line">{zh ? `接着第 ${Math.max(1, round)} 轮，准备好就放音乐` : `Back to round ${Math.max(1, round)}. Start the music when you're ready`}</p>}
           {phase === "dance" && (
@@ -491,7 +500,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                     ? zh
                       ? "红框里动了的是谁？点名字"
                       : "Who's in the red boxes? Tap their names"
-                    : camOn && !fc.people
+                    : camOn && !fc.here
                       ? zh
                         ? "没看到人：把手机对准大家"
                         : "Nobody in view: point the phone at everyone"

@@ -20,7 +20,7 @@ import { FreezeCamera } from "./camera";
 import { CamView, camTrouble, useFreezeCam, useMirrorDemo } from "./camview";
 import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { useDancing, useEnergy, useFreezeWatch, useSlowWatch } from "./motion";
-import { cutSign, HoldBar, HowTo, litSign, MirrorHint, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, type Setup } from "./parts";
+import { cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, type Setup } from "./parts";
 import { SoundLine } from "./sound";
 import type { Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
@@ -325,13 +325,13 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
           </Splash>
         )}
         <div className="fz-view" ref={view}>
-          {camLive && <CamView cam={fc.get()} status={fc.status} people={fc.people} moved={fc.moved} held={fc.held} />}
+          {camLive && <CamView cam={fc.get()} status={fc.status} here={fc.here} sign={v.phase === "dance" || wood ? mirrorSign({ zh, pose: v.pose, part, fooled, wood }) : null} wood={wood} />}
         </div>
         <div className="fz-foot">
           {v.phase === "ready" && (
             <>
               {camLive ? (
-                <MirrorHint people={fc.people} ready={fc.status === "on"} />
+                <MirrorHint here={fc.here} />
               ) : justWatching ? (
                 <p className="fz-line">{zh ? "你在旁边看。要玩就点「上桌」" : "You're watching. Tap Play to join in"}</p>
               ) : sensors === "on" ? (

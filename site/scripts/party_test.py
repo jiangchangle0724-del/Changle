@@ -4,7 +4,7 @@ usage: python3 scripts/party_test.py [base_url] [game ...]
 games: superlatives punchline postit freeze limbo limbo-variants tune euchre
 Screenshots go to $SHOTS (default: scratchpad/party).
 """
-import json, math, os, re, sys, time
+import base64, json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173/")
@@ -936,36 +936,82 @@ FAKE_CAMERA = """() => {
   navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
 }"""
 
+# a camera with three made-up people in front of it (scripts/fixtures/freeze: MakeHuman's figures in a drawn room, CC0),
+# in a hand that isn't quite still. window.__moves = 1: the one in the middle lets her arms down
+FAKE_FRIENDS = """async ([still, moved]) => {
+  const load = (s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = s; });
+  const pics = [await load(still), await load(moved)];
+  const c = document.createElement('canvas'); c.width = 360; c.height = 480;
+  const g = c.getContext('2d'); let n = 0; window.__moves = 0;
+  const paint = () => { n++; g.drawImage(pics[window.__moves], -10 + 3 * Math.sin(n / 9), -13 + 2 * Math.cos(n / 13), 380, 506.5); };
+  paint(); setInterval(paint, 66);
+  navigator.mediaDevices.getUserMedia = async (want) => { window.__asked = want; return c.captureStream(15); };
+}"""
+# the browser here draws in software: the model gets its graphics, the club and the wood keep to their plain versions
+# (freeze_mirror_check.py looks at those)
+PLAIN_PICTURE = """() => {
+  const real = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, o) { return kind === 'webgl2' && o && o.powerPreference === 'high-performance' ? null : real.call(this, kind, o); };
+}"""
+
+
+def friends():
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "freeze")
+    return ["data:image/jpeg;base64," + base64.b64encode(open(os.path.join(here, f"{n}.jpg"), "rb").read()).decode() for n in ("friends", "friends-moved")]
+
 
 def t_freeze_camera(browser):
-    pg = phone(browser, "solo-cam", players=PLAYERS[:3])
+    """The phone stood up as the judge: it sees them, turns them to wood, catches the one who moves, and runs the rest by itself."""
+    pg = phone(browser, "solo-cam", players=PLAYERS[:3], sound=True)
     pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
     pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
-    pg.evaluate(FAKE_CAMERA)
+    pg.evaluate(PLAIN_PICTURE)
+    pg.evaluate(FAKE_FRIENDS, friends())
+    pg.evaluate("window.__fzSaid = []")
+    mirror = pg.locator(".fz-mirror")
+    ok("手机当裁判" in mirror.inner_text() and mirror.get_attribute("aria-pressed") == "false", "the start screen offers to let the phone judge")
+    mirror.click()
+    ok(until(lambda: "看到你们了" in pg.locator(".fz-mirror-hint").inner_text(), 25000), f"it sees them ({pg.locator('.fz-foot').inner_text()[:40]!r})")
+    ok(pg.evaluate("window.__asked.video.facingMode") == "user" and pg.locator(".fz-cam-view.is-mirror").count() == 1, "through the front camera, as a mirror")
+    ok(pg.locator(".fz-club").count() == 0 and pg.locator(".fz-cam video").count() == 1, "its picture in the club's place")
     pg.locator(".game-setup").click()
-    cam = pg.locator(".ui-switch", has_text="摄像头当裁判")
-    ok(cam.get_attribute("aria-pressed") == "false", "the camera judge is off to start with")
-    cam.click()
-    ok(cam.get_attribute("aria-pressed") == "true", "turned on")
-    ok(until(lambda: "框出谁动了" in cam.inner_text(), 20000), f"the camera and the pose model are ready ({cam.inner_text()})")
+    ok(pg.locator(".ui-switch", has_text="手机当裁判").get_attribute("aria-pressed") == "true", "the same switch is in the settings")
     pg.keyboard.press("Escape")
+    ok(until(lambda: pg.locator(".fz-cam-view.is-wood").count() == 1, 9000), "before the game it shows what it does: the picture turns to wood")
+    shot(pg, "fz-cam-ready")
     pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
-    ok(until(lambda: fz_phase(pg) == "dance"), "dancing")
-    ok(until(lambda: pg.locator(".fz-cam video").count() == 1 and pg.locator(".fz-club").count() == 0, 5000), "the camera's picture takes the club's place, to aim it")
+    ok(until(lambda: pg.locator(".fz-count").count() == 1, 3000), "three, two, one: time to get back in front of it")
+    pg.wait_for_selector(".fz-cut:not([disabled])", timeout=9000)
     shot(pg, "fz-cam-dance")
+    pg.wait_for_timeout(500)
     ok(fz_cut(pg), "cut")
     ok("木头人" in pg.locator(".fz-splash").inner_text(), "木头人！ over the picture")
-    ok(until(lambda: "看到 0 人" in pg.locator(".fz-cam").inner_text(), 3000), "it says how many it sees")
     ok(pg.locator(".fz-pick").count() == 3, "names to tap under it")
-    ok(until(lambda: pg.locator(".fz-cam-view.is-held").count() == 1, 6000), "the end of the hold is kept as a photo")
-    ok("没看到谁动" in pg.locator(".fz-cam").inner_text(), "nobody seen moving")
+    pg.wait_for_timeout(1500)
+    pg.evaluate("window.__moves = 1")
+    ok(until(lambda: pg.locator(".fz-cam-view.is-held").count() == 1, 7000), "the end of the hold is kept as a photo")
+    ok(until(lambda: "抓到 1 个" in pg.locator(".fz-splash").inner_text(), 1500), "the one in the middle moved: caught, and only her")
+    ok("红框里动了的是谁" in pg.locator(".fz-foot").inner_text(), "it asks who that is")
+    ok(until(lambda: "caught" in [x["line"] for x in pg.evaluate("window.__fzSaid")], 2000), "and says so out loud")
+    shot(pg, "fz-cam-photo")
+    pg.wait_for_timeout(4600)
+    ok(fz_phase(pg) == "judge", "somebody moved: it waits for the name")
     pg.locator(".fz-pick").first.click()
     ok("推倒 1 个" in pg.locator(".game-actions").inner_text(), "a name tapped counts")
-    shot(pg, "fz-cam-photo")
+    pg.evaluate("window.__moves = 0")
     pg.locator(".game-actions button.btn-primary").click()
     clear_stamps([pg])
     ok(until(lambda: fz_phase(pg) == "dance" and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture")
+    pg.wait_for_selector(".fz-cut:not([disabled])", timeout=12000)
+    pg.wait_for_timeout(300)
+    ok(fz_cut(pg), "cut")
+    ok(until(lambda: "没人动" in pg.locator(".fz-splash").inner_text(), 9000), "everyone held still, in a hand that shakes a little: nobody blamed")
+    ok(until(lambda: pg.locator(".fz-go").count() == 1, 2000), "it counts down to the next round")
+    ok(until(lambda: fz_phase(pg) == "dance", 6000), "which starts by itself")
+    ok("clear" in [x["line"] for x in pg.evaluate("window.__fzSaid")], "没人动！ said out loud")
+    pg.wait_for_selector(".fz-cut:not([disabled])", timeout=12000)
+    pg.wait_for_timeout(300)
     ok(fz_cut(pg), "cut")
     pg.locator(".fz-pick").first.click()
     pg.locator(".game-actions button.btn-primary").click()
@@ -1001,7 +1047,7 @@ def t_freeze_online_camera(browser):
     lu.get_by_role("button", name="当摄像头裁判").click()
     ok(until(lambda: view(host)["cam"] == me(lu), 4000), "Lu's phone is the camera")
     ok(until(lambda: lu.locator(".watch").count() == 0, 4000), "and shows the camera's screen instead")
-    ok(until(lambda: lu.locator(".fz-cam video").count() == 1 and "看到" in lu.locator(".fz-cam").inner_text(), 20000), "its picture, with the pose model running")
+    ok(until(lambda: lu.locator(".fz-cam video").count() == 1 and "没看到人" in lu.locator(".fz-cam").inner_text(), 20000), "its picture, with the model running: nobody in it")
     ok(until(lambda: "Lu 的手机在当摄像头裁判" in mia.locator(".fz").inner_text(), 3000), "the others are told")
     shot(lu, "fz-netcam-ready")
     # the camera says it saw two move (its picture has nobody in it, so the count is changed on the way out)

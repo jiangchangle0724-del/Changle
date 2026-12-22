@@ -20,7 +20,7 @@ import { TRACKS } from "./songs";
 
 /** The tricks: their names, and what to do about each in one breath. */
 export const TRICKS: Record<Trick, { name: T; line: T }> = {
-  pose: { name: { zh: "定格造型", en: "Strike a pose" }, line: { zh: "音乐一停，摆出墙上这个造型", en: "When it stops, strike the pose on the wall" } },
+  pose: { name: { zh: "定格造型", en: "Strike a pose" }, line: { zh: "音乐一停，摆出画面上的造型", en: "When it stops, strike the pose on the screen" } },
   slow: { name: { zh: "慢动作", en: "Slow motion" }, line: { zh: "音乐变慢时，只许慢慢跳", en: "When the music slows, dance slowly" } },
   fake: { name: { zh: "假停", en: "Fake stop" }, line: { zh: "有时音乐停一下又回来，骗你的", en: "It may stop and come right back. Gotcha" } },
 };
@@ -36,6 +36,12 @@ export function litSign(o: { zh: boolean; round: number; pose: number; part: "wa
 }
 /** And what is cut into the boards once it's all wood. */
 export const cutSign = (zh: boolean, pose: number): Sign => (pose >= 0 ? { pose, word: poseName(pose, zh) } : { word: zh ? "木头人" : "Freeze" });
+/** The same for the phone that judges, which has no wall: only what has to be seen (the pose, slow motion, gotcha). */
+export function mirrorSign(o: { zh: boolean; pose: number; part: "wait" | "play" | "slow" | "fake"; fooled: boolean; wood: boolean }): Sign | null {
+  const { zh, pose } = o;
+  if (o.wood) return pose >= 0 ? cutSign(zh, pose) : null;
+  return o.part === "slow" || o.fooled || pose >= 0 ? litSign({ zh, round: 0, pose, part: o.part === "wait" ? "play" : o.part, fresh: null, fooled: o.fooled }) : null;
+}
 export const titleSign = (zh: boolean): Sign => ({ word: zh ? "木头人\n蹦迪" : "Freeze\nDance" });
 
 /* ------------------------------------------------------------------ on the screen */
@@ -64,14 +70,22 @@ export function HowTo({ step }: { step: number }) {
   );
 }
 
-/** The phone standing up as the judge, before the game: who it sees, and what to try. */
-export function MirrorHint({ people, ready }: { people: number; ready: boolean }) {
+/** The phone standing up as the judge, before the game: how to put it, and what to try. */
+export function MirrorHint({ here }: { here: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
     <div className="fz-mirror-hint" role="status">
-      <p className="fz-line">{!ready || !people ? (zh ? "手机立起来，对着大家" : "Stand the phone up, facing everyone") : zh ? `看到 ${people} 个人` : people === 1 ? "I can see 1 person" : `I can see ${people} people`}</p>
-      <p className="hint">{zh ? "往后退，全身都进画面；人多就把手机横过来。变木头的时候试试别动" : "Step back until all of you fit, or lay the phone sideways. When it turns to wood, try not to move"}</p>
+      <p className="fz-line">{here ? (zh ? "看到你们了" : "I can see you") : zh ? "手机立起来，对着大家" : "Stand the phone up, facing everyone"}</p>
+      <p className="hint">
+        {here
+          ? zh
+            ? "身上有光边才算看到，没有就走近一点；人多把手机横过来。变木头时试试别动"
+            : "No glowing edge on you? Come a bit closer. Lots of you? Lay it sideways. When it turns to wood, try not to move"
+          : zh
+            ? "离手机两三步，全身都进画面。画面只留在这部手机上"
+            : "Two or three steps from it, so all of you fits in. The picture stays on this phone"}
+      </p>
     </div>
   );
 }

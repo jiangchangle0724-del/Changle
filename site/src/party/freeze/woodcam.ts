@@ -33,6 +33,8 @@ export type WoodFrame = {
   size: number;
   /** how far the picture has slid since the hold began (in its widths and heights): the grain stays on the room */
   slide: { x: number; y: number };
+  /** while the phone is being set up, everyone it sees has a glowing edge: 0 to 1 */
+  glow: number;
 };
 export type WoodCam = {
   readonly canvas: HTMLCanvasElement;
@@ -83,7 +85,7 @@ vec3 fzClub(vec3 raw, vec2 uv) {
   vec3 c = pow(raw, vec3(2.2));
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   vec2 p = vec2((uv.x - 0.5) * uAspect, uv.y - 0.5);
-  float half_ = 0.5 * uAspect;
+  float side0 = 0.5 * uAspect;
   int bar = int(mod(floor(uBeat / 4.0), 4.0));
   vec3 cold = vec3(0.06, 0.36, 1.0);
   vec3 pool = vec3(0.0);
@@ -93,8 +95,8 @@ vec3 fzClub(vec3 raw, vec2 uv) {
     float side = mod(f, 2.0) * 2.0 - 1.0;
     vec3 gel = mix(GELS[(i + bar) % 4], cold, uCold * 0.86);
     float a = uBeat * 0.3927 * side + f * 1.9;
-    vec2 from = vec2((f - 1.5) / 1.5 * half_ * 0.86, 0.60);
-    vec2 to = vec2((f - 1.5) / 1.5 * half_ * 0.42 + sin(a) * half_ * 0.62, -0.10 + 0.20 * cos(a * 0.5 + f));
+    vec2 from = vec2((f - 1.5) / 1.5 * side0 * 0.86, 0.60);
+    vec2 to = vec2((f - 1.5) / 1.5 * side0 * 0.42 + sin(a) * side0 * 0.62, -0.10 + 0.20 * cos(a * 0.5 + f));
     // two lamps on one beat, the other two on the next
     float on = mix(0.62, 1.28, step(0.5, fract((floor(uBeat) + f) * 0.5)));
     vec2 d = p - to;
@@ -139,8 +141,22 @@ uniform float uBeat;
 uniform float uPulse;
 uniform float uCold;
 uniform float uPower;
+uniform sampler2D uMask;
+uniform float uHas;
+uniform float uGlow;
+uniform float uScan;
 ${CLUB}
-void main() { o = vec4(fzClub(texture(uRaw, vUv).rgb, vUv), 1.0); }`;
+void main() {
+  vec3 c = fzClub(texture(uRaw, vUv).rgb, vUv);
+  if (uGlow * uHas > 0.0) {
+    // a bright line on the edge of each outline, and its light spilling out round it; a band runs down them, over and over
+    float line = 1.0 - smoothstep(0.0, 0.34, abs(texture(uMask, vUv).r - 0.5));
+    float spill = textureLod(uMask, vUv, 3.4).r * (1.0 - smoothstep(0.3, 0.6, texture(uMask, vUv).r));
+    float band = exp(-pow((fract(1.0 - vUv.y - uScan) - 0.5) * 7.0, 2.0));
+    c += vec3(0.30, 0.80, 1.0) * uGlow * uHas * (line * (0.55 + 0.75 * band) + spill * (0.22 + 0.4 * band));
+  }
+  o = vec4(c, 1.0);
+}`;
 
 /** Each point takes the calmest of eight slices around it: flat inside, sharp at the edges. */
 const CUTS = `#version 300 es
@@ -233,8 +249,11 @@ void main() {
 
   // everyone's outline; whoever has moved is out of the wood
   float body = smoothstep(0.24, 0.56, maskAt(vUv, 0.0));
-  float free = body * smoothstep(0.25, 0.7, texture(uMask, vUv).g * uHas);
+  float loose = smoothstep(0.2, 0.8, texture(uMask, vUv).g * uHas);
+  float free = body * loose;
   on *= 1.0 - free;
+  // (the wood burns away from them: a glowing seam where it stops, and round them)
+  ember += smoothstep(0.02, 0.5, free * (1.0 - loose) * 2.4) + 0.75 * smoothstep(0.1, 0.9, 4.0 * body * (1.0 - body)) * loose;
   // (the grain stays on the room when the phone in the hand slides over it)
   vec2 at = vec2(vUv.x - uSlide.x, vUv.y + uSlide.y);
 
@@ -470,6 +489,10 @@ export function makeWoodCam(): WoodCam | null {
         const from = f.lights.cold > 0 ? follow(w, h) : ((trailing = false), pic);
         gl.useProgram(dance.p);
         bind(0, from, dance.u("uRaw"));
+        bind(2, outline, dance.u("uMask"));
+        gl.uniform1f(dance.u("uHas"), has ? 1 : 0);
+        gl.uniform1f(dance.u("uGlow"), f.glow);
+        gl.uniform1f(dance.u("uScan"), (performance.now() / 2600) % 1);
         lamps(dance, f.lights, aspect);
         run(null, w, h);
         return;

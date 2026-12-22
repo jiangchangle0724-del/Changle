@@ -1,10 +1,12 @@
-import { SwitchCamera, Users } from "lucide-react";
+import { SwitchCamera, UserX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { haptic } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { freezeCamera, type CamStatus, type FreezeCamera } from "./camera";
+import type { Sign } from "./club/ClubStage";
 import { clubNoise, woodWave } from "./club/noise";
+import { PosePic } from "./poses";
 
 /** The judge's camera (the page's one), and what it's showing; it stops when the game's screen goes. */
 export function useFreezeCam() {
@@ -35,7 +37,8 @@ export function useFreezeCam() {
     /** the camera */
     get,
     status: cam.status as CamStatus,
-    people: cam.seen.length,
+    /** somebody is in the picture */
+    here: cam.here,
     moved: cam.moved,
     held: cam.held,
     /** turn it on (best inside a tap); `facing`: which one first (the page keeps the one it was last switched to) */
@@ -54,11 +57,11 @@ export function camTrouble(status: CamStatus, zh: boolean): string | null {
     case "loading":
       return zh ? "摄像头准备中……" : "Getting the camera ready…";
     case "denied":
-      return zh ? "没拿到摄像头权限：在浏览器设置里允许，或者关掉摄像头裁判" : "No camera permission: allow it in the browser settings, or turn the camera judge off";
+      return zh ? "没拿到摄像头权限：在浏览器设置里允许，或者关掉摄像头" : "No camera permission: allow it in the browser settings, or turn the camera off";
     case "noCamera":
       return zh ? "这部手机找不到摄像头" : "No camera found on this phone";
     case "failed":
-      return zh ? "这部手机跑不动姿势模型，靠裁判自己看" : "This phone can't run the pose model. Judge by eye";
+      return zh ? "这部手机认不出画面里的人，大家自己看谁动了" : "This phone can't make people out. Judge by eye";
     default:
       return null;
   }
@@ -81,7 +84,7 @@ export function useMirrorDemo(cam: FreezeCamera, on: boolean) {
       later(turn, 4200);
     };
     const turn = () => {
-      if (!cam.seen.length) return later(turn, 500);
+      if (!cam.here) return later(turn, 500);
       cam.freeze();
       if (turns++ < 2) woodWave();
       later(() => {
@@ -94,12 +97,23 @@ export function useMirrorDemo(cam: FreezeCamera, on: boolean) {
   }, [cam, on]);
 }
 
+/** What the club's wall would say, in a corner of the mirror: the pose to strike, slow motion, gotcha. Lit while they dance; carved, once it's all wood. */
+function CornerSign({ sign, wood }: { sign: Sign; wood: boolean }) {
+  return (
+    <span className={`fz-corner ${wood ? "is-wood" : ""}`} aria-hidden="true" key={`${sign.word}-${wood}`}>
+      {sign.pose !== undefined && <PosePic pose={sign.pose} />}
+      <strong>{sign.word}</strong>
+      {sign.sub && <small>{sign.sub}</small>}
+    </span>
+  );
+}
+
 /**
- * The camera's picture in the club's place: the room under the club's lights while they dance, wood
- * through the hold, then the photo of its end with whoever moved boxed in red. The picture stays on
- * this phone.
+ * The camera's picture in the club's place: everyone it sees with a glowing edge while it's being set
+ * up, the room under the club's lights while they dance, wood through the hold, then the photo of its
+ * end with whoever moved boxed in red. The picture stays on this phone.
  */
-export function CamView({ cam, status, people, moved, held }: { cam: FreezeCamera; status: CamStatus; people: number; moved: number; held: boolean }) {
+export function CamView({ cam, status, here, sign, wood = false }: { cam: FreezeCamera; status: CamStatus; here: boolean; /** what to say in its corner, if anything, and whether it's cut in wood by now */ sign?: Sign | null; wood?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const box = useRef<HTMLDivElement>(null);
@@ -115,15 +129,15 @@ export function CamView({ cam, status, people, moved, held }: { cam: FreezeCamer
           {trouble ? (
             <span className="fz-chip fz-cam-note">{trouble}</span>
           ) : (
-            status === "on" && (
-              <span className="fz-cam-chips">
-                <span className="fz-chip tabular">
-                  <Users size={15} aria-hidden="true" />
-                  {zh ? `看到 ${people} 人` : `${people} in view`}
-                </span>
-                {held && <span className={`fz-chip tabular ${moved ? "is-moved" : ""}`}>{moved ? (zh ? `红框：${moved} 人动了` : `Red: ${moved} moved`) : zh ? "没看到谁动" : "Nobody seen moving"}</span>}
+            status === "on" &&
+            (here ? (
+              sign && <CornerSign sign={sign} wood={wood} />
+            ) : (
+              <span className="fz-chip fz-cam-nobody">
+                <UserX size={16} aria-hidden="true" />
+                {zh ? "没看到人" : "Nobody in view"}
               </span>
-            )
+            ))
           )}
           {status === "on" && (
             <button type="button" className="fz-cam-flip" aria-label={zh ? "换前后摄像头" : "Switch camera"} onClick={() => void cam.flip()}>
