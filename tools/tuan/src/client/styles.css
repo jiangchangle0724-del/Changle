@@ -497,6 +497,37 @@ button[aria-busy="true"]::after {
   align-self: flex-start;
   color: var(--danger-ink);
 }
+/* 商家的话 (T82): under a merchant's words, that they're translated, and the way to how they were written */
+.translated {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0 var(--space-2);
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+.translated > svg {
+  flex-shrink: 0;
+}
+.translated-go {
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.item-note-own {
+  display: block;
+}
+/* a shop's own name, under the one it's read by here */
+.shop-own {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .icon-btn {
   flex-shrink: 0;
   display: grid;
@@ -6135,8 +6166,13 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: color-mix(in oklab, var(--color-paper) 75%, var(--night));
 }
 .theme-bold .shop-facts,
+.theme-bold .shop-own,
+.theme-bold .shop-head .translated,
 .theme-bold .shop-stars .rating-n {
   color: color-mix(in oklab, var(--color-paper) 80%, var(--night));
+}
+.theme-bold .shop-head .translated-go {
+  color: var(--color-paper);
 }
 .theme-bold .shop-stars .rating {
   color: var(--color-paper);
@@ -8620,6 +8656,49 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .customers {
   display: flex;
   flex-direction: column;
+}
+/* 中英对照 (T82): a shop's texts, a line each, and how each reads in the other language */
+.words-door {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+.words-door > svg,
+.word-row > svg {
+  flex-shrink: 0;
+}
+.words-door-what,
+.word-both {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.word-rows > li + li {
+  border-top: 1px solid var(--line-soft);
+}
+.word-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-3) 0;
+  text-align: left;
+}
+.word-text {
+  white-space: pre-line;
+}
+.word-said {
+  font-weight: 600;
+  white-space: pre-line;
+}
+.word-none {
+  color: var(--color-text-2);
+  font-weight: 400;
 }
 .customer {
   display: flex;

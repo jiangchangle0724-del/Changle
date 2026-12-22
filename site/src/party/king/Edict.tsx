@@ -175,7 +175,7 @@ export function OrderClock({ seconds, lang }: { seconds: number; lang: Lang }) {
   };
   const Icon = done ? RotateCcw : on ? Pause : Play;
   return (
-    <button type="button" className={`kg-clock${on ? " is-on" : ""}${done ? " is-done" : ""}`} onClick={press} style={{ "--left": left / seconds } as CSSProperties} aria-label={done ? (zh ? "时间到，再来一次" : "Time's up. Go again") : on ? (zh ? `暂停，还剩 ${s} 秒` : `Pause, ${s} seconds left`) : zh ? `开始倒计时 ${s} 秒` : `Start the ${s} second countdown`}>
+    <button type="button" className={`kg-clock${on ? " is-on" : ""}${done ? " is-done" : ""}`} onClick={press} style={{ "--left": left / seconds } as CSSProperties} aria-label={done ? (zh ? "时间到，再来一次" : "Time's up. Go again") : on ? (zh ? `暂停，还剩 ${shown}` : `Pause, ${shown} left`) : undefined}>
       <Icon size={18} aria-hidden="true" />
       <span className="tabular">{done ? (zh ? "时间到" : "Time's up") : shown}</span>
       {!done && !on && <span>{zh ? "开始计时" : "Start"}</span>}

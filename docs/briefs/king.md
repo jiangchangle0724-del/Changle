@@ -20,7 +20,7 @@
 
 - `site/tests/king.test.ts`（圣旨、发签、三选一），`site/tests/engine.test.ts` 里名字以 `king` 开头的四个（服务器规则、谁看得到什么、造反、旧牌局）
 - `site/scripts/king_check.py`：浏览器里从头玩到下一轮，单机、小手机、横屏、联机加电视。`king_moves.py` 是拔签、下旨的几个动作，别的检查也用它
-- 真 iPhone 的 Safari：PR 上贴 `ios-look` 标签，模拟器里会自己玩一轮国王游戏并录像（`site/scripts/ios_look/drive.js`，左下角写着是 3D 还是图片版、一秒几帧）
+- 真 iPhone 的 Safari：PR 上贴 `ios-look` 标签，模拟器里会自己玩一轮国王游戏并录像（`king-film.mp4`；动作在 `site/scripts/ios_look/king.js`，由 `ios_scenes.mjs` 放进去；左下角写着是 3D 还是图片版、一秒几帧）
 - 没有图形芯片的机器（CI）画的是图片版；想看 3D 加 `3d`，或者在页面里先设 `window.__kingAnyGl = true`（只在本地有）
 
 ## 定过的事

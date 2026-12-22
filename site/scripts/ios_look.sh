@@ -5,16 +5,8 @@ set -u
 cd "$(dirname "$0")/.."
 OUT=ios-look; mkdir -p "$OUT"
 PAGES=("$@")
-[ ${#PAGES[@]} -eq 0 ] && PAGES=(/ /g/kings-game /tools /wish /me /g/truth-or-dare/play /g/undercover/play /g/kings-game/play /g/seven-eight-nine/play /g/name-that-tune/play)
-
-# (into this copy of the built site only: people at the table, and a game that plays itself; scripts/ios_look/)
-cp scripts/ios_look/seed.html dist/ios-seed.html
-cp scripts/ios_look/drive.js dist/ios-drive.js
-python3 - <<'PY'
-p = "dist/index.html"
-s = open(p).read()
-if "ios-drive.js" not in s: open(p, "w").write(s.replace("</body>", '<script src="/ios-drive.js"></script></body>', 1))
-PY
+# (the wheel's ?c= is its own classic wheel: a link of the game's own opens the game itself, with nobody at the table yet)
+[ ${#PAGES[@]} -eq 0 ] && PAGES=(/ /g/kings-game /tools /wish /me /g/truth-or-dare/play /g/undercover/play /g/kings-game/play /g/seven-eight-nine/play /g/name-that-tune/play '/g/wheel-of-fate/play?c=WzEsIiIsW1sic2lwIl0sWyJmdWxsIl0sWyJwaWNrIl0sWyJuZWlnaGJvcnMiXSxbImFsbCJdLFsic2FmZSJdLFsidHJ1dGgiXSxbImRhcmUiXSxbInR3byJdLFsiYWdhaW4iXV1d')
 
 npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$OUT/server.log" 2>&1 &
 SERVER=$!
@@ -46,22 +38,23 @@ xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/home.mp4" & FILM=$!
 sleep 3
 i=0
 for page in "${PAGES[@]}"; do
-  # (a game being played needs people to play it)
-  case "$page" in */play) open="/ios-seed.html?to=$page" ;; *) open="$page" ;; esac
-  xcrun simctl openurl "$ID" "http://127.0.0.1:4173$open"
+  xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"
   if [ $i -eq 0 ]; then
     for s in 1 2 3; do sleep 1.5; xcrun simctl io "$ID" screenshot "$OUT/00-arriving-$s.png" > /dev/null 2>&1; done
     sleep 4; kill -INT $FILM; wait $FILM 2>/dev/null
   else sleep 6; fi
-  xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "$page" | tr / -).png" > /dev/null 2>&1
+  # (named without what's after a ?: GitHub keeps no file with one in its name)
+  xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "${page%%\?*}" | tr / -).png" > /dev/null 2>&1
   i=$((i + 1))
 done
-
-# a round of King's Game that plays itself, filmed: its court in 3D as an iPhone draws it
-xcrun simctl openurl "$ID" "http://127.0.0.1:4173/robots.txt"; sleep 3
-xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/king.mp4" & FILM=$!
-sleep 2
-xcrun simctl openurl "$ID" "http://127.0.0.1:4173/ios-seed.html?to=/g/kings-game/play&drive=king"
-for s in $(seq -w 1 24); do sleep 2.6; xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/king-$s.jpg" > /dev/null 2>&1; done
-kill -INT $FILM; wait $FILM 2>/dev/null
+# games under way (ios_scenes.mjs puts a driver into this copy of the site that taps for us)
+if [ $# -eq 0 ]; then
+  node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
+  while IFS=$'\t' read -r name page seconds film <&3; do
+    if [ -n "$film" ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & FILM=$!; sleep 2; fi
+    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep "$seconds"
+    xcrun simctl io "$ID" screenshot "$OUT/$name.png" > /dev/null 2>&1
+    if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; fi
+  done 3< "$OUT/scenes.tsv"
+fi
 ls -la "$OUT"

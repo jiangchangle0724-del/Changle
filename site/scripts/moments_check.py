@@ -1,7 +1,7 @@
 """
 Figures in the other online games: the lobby (everyone standing together, the host crowned),
-King's Game (its own people, in its court), Superlatives (the winner with a sash) and Undercover (the
-one voted out, under the spotlight). Two players with drawn figures, two guests. Screenshots go to OUT.
+King's Game (its own people, in its court) and Superlatives (the winner with a sash). Two players
+with drawn figures, two guests. Screenshots go to OUT.
 
   python3 scripts/moments_check.py [base_url] [out_dir]
 """

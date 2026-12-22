@@ -1,5 +1,8 @@
 # wheel-C1: 运气连击 — a line under the result when the wheel is being funny tonight
 
+**Done by the wheel chat on 2026-12-21, another way: don't start it.** The line is on the penalty's stamp instead of under
+the wheel, on every phone and the big screen (`withLuck` in `site/src/data/wheel.ts`, tests in `site/tests/wheel.test.ts`).
+
 **When:** after the wheel's deep pass is on main (`site/src/games/wheelUi.tsx` has `WheelStats`, `countLanding`, `WheelRecap`).
 **Files:** `site/src/games/WheelOfFate.tsx`, `site/src/games/wheelUi.tsx`, `site/src/games/wheel.css`,
 `site/src/online/games/NetWheel.tsx` and screenshots in `site/local-shots/wheel/streaks/`. Nothing else: not the

@@ -10,6 +10,7 @@
 .spin-names li.on { background: var(--gel); color: var(--color-on-accent); }
 
 .won-title { text-align: center; }
+.ask .won-shut { color: var(--color-text); font-size: var(--text-md); font-weight: 600; }
 .won { position: relative; }
 .won > .place { box-shadow: var(--shadow-float); }
 .place.win .cover { height: clamp(calc(var(--tap) * 3.5), 30vh, calc(var(--tap) * 6)); }

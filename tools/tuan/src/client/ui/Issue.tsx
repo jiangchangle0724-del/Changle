@@ -8,7 +8,7 @@ import { BASE } from "../../base";
 import { TAIL_HEADER, type OrderPage } from "../../api";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, ISSUE_WORDS_MAX, type Issue, type IssueKind } from "../../engine/issue";
 import { ApiFail, session, raiseIssue, uploadIssuePhoto } from "../api";
-import { t, whenText, type Key } from "../i18n";
+import { type Key, said, t, whenText } from "../i18n";
 import { IconCheck, Lines, money, Sheet } from "./common";
 import { PhotoPicks, PhotoRow } from "./Reviews";
 
@@ -76,9 +76,9 @@ export const issueKindWord = (kind: string): string => t(KIND_WORDS[ISSUE_KINDS.
 /** What was raised, as both sides read it: its kind and when, the goods it's about, the words, the pictures (`name`: whose they are). */
 export function IssueSaid({ code, tail, issue, lines, name }: { code: string | undefined; tail?: string; issue: Issue; lines: readonly { itemId: string; name: string }[]; name: string }) {
   const goods = issue.items
-    .map((id) => lines.find((line) => line.itemId === id)?.name ?? "")
+    .map((id) => said(lines.find((line) => line.itemId === id)?.name ?? ""))
     .filter(Boolean)
-    .join("、");
+    .join(t("homeAnd"));
   return (
     <>
       <p class="issue-kind">
