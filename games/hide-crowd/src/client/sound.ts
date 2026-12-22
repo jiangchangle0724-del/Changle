@@ -392,6 +392,14 @@ export const sfx = {
       voice("sine", midi(note + 12), midi(note + 12), t + index * 0.22, 0.4, 0.04);
     });
   },
+  /** the lobby's warm-up: a 团子 drops into the crowd */
+  plop(): void {
+    const t = now();
+    if (t === null) return;
+    const pitch = vary();
+    voice("sine", 260 * pitch, 640 * pitch, t, 0.1, 0.32);
+    voice("sine", 900 * pitch, 520 * pitch, t + 0.09, 0.16, 0.16);
+  },
   /** you hit a passer-by: a sheepish two-note slide */
   oops(): void {
     const t = now();

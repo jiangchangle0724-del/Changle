@@ -8,7 +8,6 @@ import { daysBetween, type Day } from "../../../src/core/dates";
 import { getLang, t } from "../first-words";
 import { amountText } from "./common";
 import { categoryClass } from "./category";
-import { goalShare } from "./shares";
 
 export { goalShare, percent } from "./shares";
 

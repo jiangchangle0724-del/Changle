@@ -27,10 +27,11 @@ const drawnMap = (page: Page) => page.locator(".stage .roundboard .routemap .bas
 test("卫星地图：图片到之前先画原来的地图，到了换成真实的世界；图片拿不到就一直是画的地图", async ({ browser, request }) => {
   test.setTimeout(90_000);
   const code = await createRoom(request, {});
-  // This phone's pictures are held back until the test lets them through.
+  // This phone's pictures are held back until the test lets them through. (Asked for with a mark of their
+  // contents after the name: `file` in src/client/base.ts.)
   const held: Route[] = [];
   const p = await newPhone(browser, "等", { ...iphone, locale: "zh-CN" });
-  await p.ctx.route("**/trip/map/*.webp", (route) => void held.push(route));
+  await p.ctx.route("**/trip/map/*.webp*", (route) => void held.push(route));
   await startWithComputers(p, code);
   // The board is drawn at once, with the drawn map in the middle.
   await expect(p.page.locator(".stage .roundboard")).toBeVisible();
@@ -50,7 +51,7 @@ test("卫星地图：图片到之前先画原来的地图，到了换成真实�
 
   // Another phone whose pictures never come (offline): the drawn map stays, and nothing breaks.
   const q = await newPhone(browser, "断", { ...iphone, locale: "zh-CN" });
-  await q.ctx.route("**/trip/map/*.webp", (route) => route.abort());
+  await q.ctx.route("**/trip/map/*.webp*", (route) => route.abort());
   await q.page.goto(`/trip/r/${code}`);
   await expect(q.page.locator(".stage .roundboard")).toBeVisible({ timeout: 20_000 });
   await q.page.waitForTimeout(4000);

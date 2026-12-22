@@ -50,7 +50,7 @@ import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_
 import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/shared/prompts";
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
-import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
+import { RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
@@ -523,6 +523,9 @@ test("rogue: draw cycle, grab collision, nose, sevens", () => {
         break;
       case "grab": {
         const next = v.grab!.next;
+        t.g(t.ids.find((id) => v.grab!.claimed[id] === undefined)!, "grab", { n: next });
+        ok(t.view<Extract<GameView, { id: "rogue" }>>("p0").grab!.next === next, "the number isn't open yet: the table is still reading the card");
+        t.advance(ROGUE_MS.ready);
         const free = t.ids.filter((id) => v.grab!.claimed[id] === undefined);
         t.g(free[0], "grab", { n: next });
         clock += 100;
@@ -8081,7 +8084,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const rs = r.eng.d.game!.s as { deck: number[]; holders: Record<string, string> };
   rs.deck.push(8); // the nine of spades, "drink yourself"
   r.g("p0", "draw");
-  r.advance(1200);
+  r.advance(ROGUE_MS.told + 100);
   ok(r.pens().slice(-1)[0]?.note?.zh === "自罚", `a nine is 自罚 (${r.pens().slice(-1)[0]?.note?.zh})`);
   r.g("p1", "wc");
   ok(r.pens().slice(-1)[0]?.note?.zh === "没有 WC 票：先受罚再去", "no bathroom pass: penalty first");
@@ -8942,7 +8945,7 @@ test("rogue: the camera and the nose wait while a timed round is on", () => {
   t.g("p2", "camera");
   t.g("p3", "nose");
   ok(rv().interrupt === null, "neither the camera nor the nose goes off during it");
-  t.advance(16000);
+  t.advance(16000 + ROGUE_MS.ready);
   ok(rv().phase === "done", "the round ends on its own clock");
   t.g("p2", "camera");
   ok(rv().interrupt?.kind === "camera", "now the camera works");
@@ -9010,6 +9013,7 @@ test("rogue: sevens never starts on a seven; a phone that is away sits out the g
   u.g(d, "draw");
   const free = u.ids.filter((id) => id !== d && id !== "p3");
   const before = u.pens().length;
+  u.advance(ROGUE_MS.ready);
   u.g(free[0], "grab", { n: 2 });
   u.advance(1000);
   const last = u.pens().slice(before)[0];
@@ -9142,6 +9146,64 @@ test("rogue: 牌谱和剩牌 (Steve, 11-26): the deck's log says who drew each c
   ok(rv().deck === 2, "the night's second deck");
 });
 
+test("rogue: the next player draws straight on; the host moves people to where they sit; a new deck is shuffled first, and last deck's king wears the crown (Dec 22)", () => {
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { deck: number[]; phase: string; tally: Record<string, number> };
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  const last = () => t.pens().slice(-1)[0];
+  ok(rv().order!.join() === "p0,p1,p2,p3", "they sit as they joined");
+  t.g("p1", "seat", { a: "p1", b: "p3" });
+  ok(rv().order!.join() === "p0,p1,p2,p3", "a guest moves nobody");
+  t.g("p0", "seat", { a: "p1", b: "p3" });
+  t.g("p0", "seat", { a: "p0", b: "p9" });
+  ok(rv().order!.join() === "p0,p3,p2,p1" && rv().turn === "p0", `the host has p1 and p3 change places (${rv().order})`);
+  t.g("p0", "seat", { a: "p0", b: "p2" });
+  ok(rv().order!.join() === "p2,p3,p0,p1" && rv().turn === "p2", "whoever sits first draws first");
+  // the right-hand card goes to whoever sits there now, not to whoever joined next
+  s.deck.push(11); // the queen of spades: right
+  t.g("p2", "draw");
+  t.advance(ROGUE_MS.told - 200);
+  const waited = t.pens().length;
+  t.advance(300);
+  ok(waited === 0 && last()?.who.join() === "p3", `the queen lands on the right-hand neighbour, once the table has read the card (${last()?.who})`);
+  t.g("p0", "seat", { a: "p0", b: "p3" });
+  ok(rv().order!.join() === "p2,p3,p0,p1", "no moving once a card is out");
+  // done: the next player just draws; anyone else can't
+  s.deck.push(10); // the jack of spades: left
+  t.g("p1", "draw");
+  ok(rv().phase === "done" && rv().drawer === "p2", "somebody further round can't draw yet");
+  t.g("p3", "draw");
+  ok(rv().drawer === "p3" && rv().card?.rank === "J", "the next player's draw moves the turn on by itself: nobody has to press anything first");
+  t.advance(ROGUE_MS.told + 100);
+  // the deck runs out: whoever it landed on most has the crown for the next
+  s.deck.length = 0;
+  s.tally = { p1: 4, p2: 1, p3: 4 };
+  s.phase = "draw";
+  const up = rv().turn;
+  const other = t.ids.find((id) => id !== up && id !== "p0")!;
+  t.g(other, "shuffle");
+  ok(rv().deck === 1, "whoever isn't next can't shuffle");
+  t.g(up, "shuffle");
+  ok(rv().deck === 2 && rv().kings!.join() === "p1,p3", `two kings this time (${rv().kings})`);
+  ok(rv().card === null && rv().left === 52 && rv().log!.length === 0 && rv().turn === up && rv().phase === "draw", "a full deck on the table, its first card for whoever was next");
+  t.g(up, "shuffle");
+  ok(rv().deck === 2, "a second tap shuffles nothing");
+  // people may move again before its first card, and the turn stays with its person
+  const [a, b] = [up, rv().order![(rv().order!.indexOf(up) + 2) % 4]];
+  t.g("p0", "seat", { a, b });
+  ok(rv().turn === up && rv().order!.indexOf(up) !== -1, `moved, and still ${up}'s turn`);
+  s.deck.push(8); // the nine of spades
+  t.g(up, "draw");
+  ok(rv().drawer === up && rv().left === 52 && rv().log!.length === 1, "and they pull the first card");
+  t.advance(ROGUE_MS.told + 100);
+  // straight from the last card: the next player shuffles, and the turn has moved on to them
+  s.deck.length = 0;
+  const next = rv().order![(rv().order!.indexOf(up) + 1) % 4];
+  t.g(next, "shuffle");
+  ok(rv().deck === 3 && rv().turn === next && rv().drawer === null, "off a finished card, the next player's shuffle moves the turn on");
+});
+
 test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; the card then plays that way (everyone, both sides, a judged round, the 10's cousins); the card up waits; a held power goes back when its rank changes; the classic choice clears the entry", () => {
   const t = setup(4);
   t.act("p0", { a: "start", game: "rogue" });
@@ -9160,7 +9222,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   let d = rv().turn;
   const before = t.pens().length;
   t.g(d, "draw");
-  t.advance(1200); // (the card's own penalty lands once the card has turned over)
+  t.advance(ROGUE_MS.told + 100); // (the card's own penalty lands once the card has turned over)
   ok(rv().phase === "done" && t.pens().length === before + 1 && last().kind === "everyone" && last().who.length === 4, "an ace is a waterfall: everyone, at once");
   ok(rv().log![rv().log!.length - 1].hit.length === 4 && t.ids.every((id) => rv().tally![id] === 1), "everyone on the ace's line and in the tally");
   t.g(d, "next");
@@ -9169,7 +9231,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   s.deck.push(7);
   d = rv().turn;
   t.g(d, "draw");
-  t.advance(1200);
+  t.advance(ROGUE_MS.told + 100);
   ok(last().who.length === 2 && !last().who.includes(d) && rv().holders.wc === undefined, "an 8 hits both neighbours and hands out no pass");
   t.g(d, "next");
   // 9 as a judged round: the drawer names the loser, or nobody
@@ -9247,7 +9309,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   dj = rv().turn;
   const pk = t.pens().length;
   t.g(dj, "draw");
-  t.advance(1200);
+  t.advance(ROGUE_MS.told + 100);
   ok(t.pens().length === pk + 1 && t.pens()[t.pens().length - 1].kind === "everyone" && t.pens()[t.pens().length - 1].note?.zh === "国王请客", "the written king: everyone, under its own name");
 });
 

@@ -823,7 +823,8 @@ export function Ride({
           y = clamp(d.y - d.s * 80 - 18, 26, H - 64) + under;
         } else {
           // (clear of the board's rounded corner: the big screen's dice are bigger, and were cut off by it)
-          x = lerp(W / 2, W - (cam === "tv" ? 84 : 52), diceGo);
+          // (on the big screen over the board, clear of what's written beside it)
+          x = cam === "tv" ? lerp(box.x + box.board / 2, box.x + box.board - 84, diceGo) : lerp(W / 2, W - 52, diceGo);
           y = lerp(H / 2, H - (cam === "tv" ? 88 : 58), diceGo);
           k = lerp(1, 0.6, diceGo);
         }
