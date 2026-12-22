@@ -17,7 +17,7 @@
 
 ## 文件（都在 `site/`）
 
-- 工具页：`src/tools/ToolsTab.tsx`；卡片上的那句话是此刻的（100 加元等于多少、爸妈家现在几点）：`glance.ts`。每个工具的页面框：`ToolPage.tsx`（每个工具一个文件，工具页停稳后先取好）。
+- 工具页：`src/tools/ToolsTab.tsx`；卡片上的那句话是此刻的（100 加元等于多少；爸妈家现在几点，手机里存着天气的话还写多少度，不另外去问）：`glance.ts`。每个工具的页面框：`ToolPage.tsx`（每个工具一个文件，工具页停稳后先取好）。
 - 亮的颜色：`src/styles/day.css`（`<html data-page="day">`，`scripts/postbuild.ts` 写进那两页自己的 HTML，第一眼就是亮的）；两页的样式：`src/styles/tools-day.css`。
 - 世界时间：`src/tools/WorldClock.tsx`（画面和手势）；`src/tools/clock/`：`sky.ts`（太阳高度、月相、天色，纯算术）、`scenes.ts`（76 幅城市的画）、`paint.ts`（画一扇窗，云、雾、积雪也在里面）、`fall.ts`（雨和雪：一小块能无缝拼接的图，由浏览器自己平移，不重画窗）、`weather.ts`（取天气、存手机里、天气的说法）、`panes.ts`（页面上的画布）、`reel.ts`（拖、甩、停）、`meet.ts`（大家都醒着的时间）、`feast.ts`（跨年和除夕：日期、接力、文字）、`fireworks.ts`（烟花）、`link.ts`、`list.ts`、`words.ts`、`poster.ts`。
 - 城市表和预报的格式两边共用：`src/shared/cities.ts`、`src/shared/sky.ts`（`skyAt`：预报里任何一刻的天气，云、雨、积雪都是渐变的，拖过去不会跳）。加一个城市：表里一行，`scenes.ts` 里一幅画（测试会查有没有画）。
