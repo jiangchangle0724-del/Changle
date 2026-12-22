@@ -23,11 +23,11 @@ export const seatNumber = (name: string) => {
   return m?.[1] ?? m?.[2];
 };
 
-/** What stands for a name on a round face: its first character, or its first letter; for a numbered seat, its number. */
+/** What stands for a name on a round face: its first character (a whole emoji, not half of one), or its first letter; for a numbered seat, its number. */
 export function initialOf(name: string) {
-  const s = name.trim();
-  if (!s) return "?";
-  const n = seatNumber(s);
+  const n = seatNumber(name);
   if (n) return n;
-  return /[㐀-鿿]/.test(s[0]) ? s[0] : s[0].toUpperCase();
+  const first = [...name.trim()][0];
+  if (!first) return "?";
+  return /[㐀-鿿]/.test(first) ? first : first.toUpperCase();
 }

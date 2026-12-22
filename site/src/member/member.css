@@ -7,17 +7,13 @@
   display: grid;
   justify-items: center;
   gap: var(--space-3);
-  padding: var(--space-4) 0 var(--space-6);
+  padding: 0 0 var(--space-6);
   text-align: center;
 }
-.member-hero-icon {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: var(--r-pill);
-  background: var(--gel);
-  color: var(--night);
+.member-hero > .ui-art {
+  width: 184px;
+  height: 184px;
+  margin-bottom: calc(-1 * var(--space-3));
 }
 .member-hero h1 {
   margin: 0;
@@ -30,6 +26,52 @@
   margin: 0;
   color: var(--haze);
   line-height: var(--leading);
+}
+
+/* what a member gets, a toy each: one under the other on a phone, two by two where there's room */
+.member-perks {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+.member-perks > li {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--gel) 7%, var(--dusk));
+  box-shadow: var(--shadow-flat);
+}
+.member-perks .ui-art {
+  width: 72px;
+  height: 72px;
+}
+.member-perks h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.member-perks p {
+  margin: var(--space-1) 0 0;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.member-perks .is-soon .ui-art {
+  opacity: 0.6;
+}
+@media (min-width: 720px) {
+  .member-perks {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .member-you {

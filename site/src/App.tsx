@@ -58,6 +58,8 @@ const MemberPage = lazy(() => import("./member/MemberPage").then((m) => ({ defau
 const FigurePage = lazy(() => import("./account/figure/FigurePage").then((m) => ({ default: m.FigurePage })));
 const EmailCancelPage = lazy(() => import("./account/EmailCancelPage").then((m) => ({ default: m.EmailCancelPage })));
 const SignInSheet = lazy(() => import("./account/SignIn").then((m) => ({ default: m.SignInSheet })));
+const SignInPage = lazy(() => import("./account/SignInPage").then((m) => ({ default: m.SignInPage })));
+const LegalPage = lazy(() => import("./account/LegalPage").then((m) => ({ default: m.LegalPage })));
 // 两清 (changle.ca/split): its screens and its arithmetic load when someone opens it
 const SplitApp = lazy(() => import("./split/SplitApp").then((m) => ({ default: m.SplitApp })));
 // a tool on its page (/tools/currency, /tools/clock, /tools/price): it and the tools' styles load when it opens
@@ -200,15 +202,17 @@ function Shell() {
     );
   else if (route.kind === "room") screen = <OnlineRoom key={route.code} code={route.code} onExit={() => go({ kind: "home", tab: "party" }, true)} />;
   else if (route.kind === "me") screen = <MePage />;
-  else if (route.kind === "admin") screen = <AdminPage onBack={back} />;
+  else if (route.kind === "admin") screen = <AdminPage next={route.next} onBack={back} />;
   else if (route.kind === "member") screen = <MemberPage onBack={back} paid={route.paid} />;
   else if (route.kind === "figure") screen = <FigurePage onBack={back} />;
+  else if (route.kind === "signin") screen = <SignInPage next={route.next} onBack={back} />;
+  else if (route.kind === "privacy" || route.kind === "terms") screen = <LegalPage what={route.kind} onBack={back} />;
   else if (route.kind === "emailCancel") screen = <EmailCancelPage onBack={back} />;
   else if (route.kind === "deleteCancel") screen = <EmailCancelPage onBack={back} what="delete" />;
   else if (route.kind === "user") screen = <UserPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "chat") screen = <ChatPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
-  else if (route.kind === "tool") screen = <ToolPage id={route.id} />;
+  else if (route.kind === "tool") screen = <ToolPage key={route.id} id={route.id} q={route.q} />;
   else if (route.kind === "collection") screen = <CollectionPage id={route.id} />;
   else if (route.kind === "finance") screen = <Finance handoff={route.handoff} />;
   else if (route.kind === "cny") screen = <Cny tv={route.tv} />;

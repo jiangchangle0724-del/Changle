@@ -15,10 +15,11 @@ import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, le
 import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
-import { nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
+import { GALA_AFTER_PAY, GALA_NOW } from "../src/shared/dramaTimes";
 import { costumeOf } from "../src/party/drama/puppetArt";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
-import { potStep } from "../src/shared/engine/games/dice";
+import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
 import { BETWEEN_MS, CHECK_MS, CROWN_MS, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
 import { FREEZE_SONGS, planRound, POSE_COUNT, songBpm, tricksOn } from "../src/shared/engine/games/freezeRound";
@@ -453,15 +454,14 @@ test("turns pass over phones that are away", () => {
   t.act("p0", { a: "start", game: "dice" });
   t.eng.setOnline("p1", false);
   t.eng.flush();
-  t.g("p0", "roll");
-  t.g("p0", "assign", { target: "p2" });
-  t.g("p0", "next");
+  // (the dice are thrown for whoever's turn it is by the host's skip here: what they show doesn't matter.
+  // The tests after this one count on four numbers drawn from the shared random sequence)
+  for (let i = 0; i < 4; i++) host.rand();
+  t.g("p0", "skip", { at: "roll:p0" });
   ok(t.view<{ id: "dice"; turn: string }>("p0").turn === "p2", "p1 is away, so p2 rolls next");
   for (const id of ["p0", "p2", "p3"]) t.eng.setOnline(id, false);
   t.eng.flush();
-  t.g("p2", "roll");
-  t.g("p2", "assign", { target: "p3" });
-  t.g("p2", "next");
+  t.g(t.eng.d.host, "skip", { at: "roll:p2" });
   ok(t.view<{ id: "dice"; turn: string }>("p0").turn === "p3", "with everyone away, order is plain seat order");
 });
 
@@ -1257,8 +1257,8 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
   let v3 = t3.view<V>("p0");
   ok(v3.phase === "guess" && v3.out?.pid === blank && v3.out.role === "blank", `the blank is out and gets a guess (${v3.phase})`);
   ok(t3.eng.d.timers.some((x) => x.key === "g:guess"), "the guess has a clock");
-  t3.g("p0", "guess", { text: word.zh });
-  ok(t3.view<V>("p0").phase === "guess" || blank === "p0", "only the blank can guess");
+  t3.g(t3.ids.find((id) => id !== blank)!, "guess", { text: word.zh });
+  ok(t3.view<V>("p0").phase === "guess", "only the blank can guess");
   t3.g(blank, "guess", { text: "完全不对的词" });
   v3 = t3.view<V>("p0");
   ok(v3.phase === "reveal" && v3.guess?.right === false && v3.winner === null, `a wrong guess: the game goes on (${v3.winner})`);
@@ -2317,14 +2317,19 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
 test("dice + wheel", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "dice" });
+  // (the tests after this one count on where eighteen numbers drawn here leave the shared random sequence)
+  const were = seed;
   for (let i = 0; i < 20; i++) {
     const v = t.view<Extract<GameView, { id: "dice" }>>("p0");
-    if (v.phase === "roll") t.g(v.turn, "roll");
-    else if (v.phase === "assign") t.g(v.turn, "assign", { target: "p2" });
+    if (v.phase === "roll") t.g(v.turn, "roll", { x1: 0, z1: -60, seed: 1 });
+    else if (v.phase === "assign") t.g(v.turn, "assign", { target: t.ids.find((id) => id !== v.turn) });
+    else if (v.phase === "pour") t.g(v.turn, "pour", { on: false, level: 0.5 });
     else t.g(v.turn, "next");
     t.advance(1500);
   }
   ok(t.view<Extract<GameView, { id: "dice" }>>("p0").roll >= 6, "dice rolled");
+  seed = were;
+  for (let i = 0; i < 18; i++) host.rand();
   t.act("p0", { a: "start", game: "wheel" });
   t.act("p0", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
   ok(t.view<Extract<GameView, { id: "wheel" }>>("p1").phase === "spinning", "wheel spinning");
@@ -5056,6 +5061,8 @@ test("drama: one person can start: monologues and readings, the room guesses out
   ok(v.phase === "reveal" && v.result?.quiet === true && typeof v.result.answer === "number", "the clock reveals it too");
   t.g("p0", "next");
   ok(t.view<V>("p0").phase === "end" && !t.pens().length, "the curtain call: nobody's last, nobody pays");
+  const early = t.view<V>("p0");
+  ok(early.galaAt! - early.endsAt === GALA_NOW, "so the awards open almost at once");
 
   // a reading: nobody here to give stars, so it ends on the applause
   const u = setup(1);
@@ -5194,6 +5201,7 @@ test("drama: the act's stamp is the game's own: the host waits for it, and it ne
   t.g("p0", "next");
   v = t.view<V>("p0");
   ok(v.phase === "end" && v.stampAt! > 0, "the curtain call: last place's stamp is on its way");
+  ok(v.galaAt! - v.endsAt === GALA_AFTER_PAY, "and the awards wait until it has been seen");
   const atEnd = t.pens().length;
   t.g("p0", "more");
   ok(t.view<V>("p0").phase === "end", "three more acts wait for it too");
@@ -5455,6 +5463,27 @@ test("drama: 现编一出: the table's ideas, a scene written from them with its
   over();
   y.g("p0", "write", { ai: true, go: true, scene: scene({ title: { zh: "第三出", en: "The third" } }) });
   ok(y.view<V>("p1").phase === "reveal" && y.view<V>("p1").round === 2, "two acts were two acts");
+
+  // a table that all reads one language is written for in that alone: every phone says what it reads
+  const three = setup(3);
+  three.act("p0", { a: "start", game: "drama" });
+  three.g("p0", "config", { own: true });
+  const own = (p = "p0") => three.view<V>(p).own!;
+  ok(own().tongue === null && own().only === null, "nobody has said yet");
+  for (const p of ["p0", "p1"]) three.g(p, "speak", { lang: "zh" });
+  three.g("p2", "speak", { lang: "fr" });
+  ok(own().tongue === "zh" && own("p2").tongue === null && own().only === null, "not while one of them hasn't");
+  three.eng.setOnline("p2", false);
+  ok(own().only === "zh", "(a phone that's gone dark isn't waited for)");
+  three.eng.setOnline("p2", true);
+  three.g("p2", "speak", { lang: "zh" });
+  ok(own().only === "zh", "all in Chinese");
+  three.g("p1", "speak", { lang: "en" });
+  ok(own().only === null && own("p1").tongue === "en", "one switched to English: both, then");
+  // in English alone, an English line has room in both halves
+  const inEnglish = "The Raccoon Who Ate Grandpa's Birthday Cake";
+  three.g("p0", "writing", { on: true, title: { zh: inEnglish, en: inEnglish }, of: 12 });
+  ok(own("p1").writing!.title!.zh === inEnglish, "a title isn't cut short for being in English");
 
   // two people: one alone on stage, with three secrets
   const solo = DRAMA_SCENES.find((x) => x.id === "solo-parents-evening")!;
@@ -5723,6 +5752,9 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(a1.best.join() === one.actors[0] && a1.stars[one.actors[0]] === 5, "the best actor and the stars");
 
   const aw = nightAwards(v, t.ids);
+  const slow = ceremonySteps(aw.length, 2);
+  const soon = ceremonySteps(aw.length, 2, 0, GALA_NOW);
+  ok(slow[1].from === GALA_AFTER_PAY / 1000 && soon[1].from === GALA_NOW / 1000 && ceremonyAt(soon, 4) === 1 && ceremonyAt(slow, 4) === 0, "the ceremony opens when the room says, and everything after keeps its own time");
   const by = (k: string) => aw.find((a) => a.key === k);
   ok(aw[aw.length - 1].key === "best", "best actor is handed out last");
   ok(by("liar")?.winners.join() === one.target && by("liar")?.stat(true) === "骗过了 3 个人" && by("liar")?.stat(false) === "Fooled 3 people", "the culprit who got away: master of deception, in both languages");
@@ -5731,6 +5763,8 @@ test("drama: the night's log, for the curtain call: who played whom, the culprit
   ok(!nightAwards(v, t.ids.filter((id) => id !== one.target)).some((a) => a.key === "liar"), "only those still at the table win");
   const flat = nightAwards({ acts: [], night: { a: [1, 0], b: [1, 0], c: [1, 0], d: [1, 0] } }, ["a", "b", "c", "d"]);
   ok(!flat.length, "four level on roses: nobody stands out, no award");
+  const even = { acts: [], night: { a: [2, 1] as [number, number], b: [2, 0] as [number, number] } };
+  ok(nightAwards(even, ["a", "b"]).map((a) => a.key).join() === "tomato" && nightAwards(even, ["a", "b", "c"]).map((a) => a.key).join() === "tomato,fans", "two level is an award for two of three, not for both of two");
 });
 
 test("drama: 谢幕 in costume: everyone comes as the part they were best in, or their last, in what they wore; level points share a place", () => {
@@ -8618,7 +8652,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   for (let i = 0; i < 200 && d.pens().length < 3; i++) {
     const v = d.view<V<"dice">>("p0");
     if (v.phase === "roll") d.g(v.turn, "roll");
-    else if (v.phase === "assign") d.g(v.turn, "assign", { target: "p2" });
+    else if (v.phase === "assign") d.g(v.turn, "assign", { target: d.ids.find((id) => id !== v.turn) });
     else d.g(v.turn, "next");
     d.advance(1500);
   }
@@ -8740,28 +8774,29 @@ test("seven eight nine: with the table's own penalty the glass is a pot, counted
   for (let i = 0; i < 400 && (given < 6 || more < 1); i++) {
     const v = d.view<V<"dice">>("p0");
     const before = d.pens().length;
-    if (v.phase === "roll") d.g(v.turn, "roll");
-    else if (v.phase === "assign") d.g(v.turn, "assign", { target: "p2" });
-    else d.g(v.turn, "next");
-    d.advance(1500);
-    const after = d.view<V<"dice">>("p1");
-    const fresh = d.pens().slice(before);
+    let take = 0;
     if (v.phase === "roll") {
-      const o = after.outcome!;
-      const step = potStep(pot, o === "ones" ? "safe" : o);
-      if (o === "eight" || o === "nine") {
-        ok(fresh.length === 1 && fresh[0].times === step.take, `${o} with ${pot} in the pot: ${step.take} times (${fresh[0]?.times})`);
-        given++;
-        if (step.take > 1) more++;
-      } else ok(fresh.length === 0, `${o}: nobody takes anything yet`);
-      pot = step.pot;
+      d.g(v.turn, "roll");
+      const o = d.view<V<"dice">>("p1").outcome!;
+      if (o === "eight" || o === "nine") ({ take, pot } = potStep(pot, o));
+    } else if (v.phase === "pour") {
+      // three dropped in at a time: more than six in the glass, and they're all whoever's who did it
+      d.g(v.turn, "pour", { on: true });
+      d.advance(1300);
+      d.g(v.turn, "pour", { on: false, add: 3 });
+      if (pot + 3 > POT_MAX) [take, pot] = [POT_MAX, 1];
+      else pot += 3;
+      ok(d.view<V<"dice">>("p2").over === take > 0, `a pot of ${pot}: ${take ? "over" : "it holds"}`);
     } else if (v.phase === "assign") {
-      ok(fresh.length === 1 && fresh[0].kind === "full" && fresh[0].times === pot && fresh[0].who[0] === "p2", `double ones: the whole pot (${pot}) to the one picked (${fresh[0]?.times})`);
-      given++;
-      if (pot > 1) more++;
-      pot = 1;
-    }
-    ok(after.pot === pot, `the pot reads ${pot} (${after.pot})`);
+      [take, pot] = [pot, 1];
+      d.g(v.turn, "assign", { target: d.ids.find((id) => id !== v.turn) });
+    } else d.g(v.turn, "next");
+    d.advance(2600);
+    const fresh = d.pens().slice(before);
+    ok(take ? fresh.length === 1 && fresh[0].times === take : !fresh.length, `${v.phase} ${v.outcome ?? ""}: ${take} times (${fresh.map((p) => p.times)})`);
+    if (take) given++;
+    if (take > 1) more++;
+    ok(d.view<V<"dice">>("p1").pot === pot, `the pot reads ${pot} (${d.view<V<"dice">>("p1").pot})`);
   }
   ok(given >= 6 && more >= 1, `the dice gave out penalties (${given}, ${more} of them more than once)`);
 

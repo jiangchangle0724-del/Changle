@@ -11,11 +11,11 @@ import "./serve.css";
 /** The lobby as it looked when it went, and where its front dish was: the serving starts from there. */
 let last: { at: number; dish: DOMRect; page: HTMLElement; box: DOMRect } | null = null;
 
-/** For the lobby (`selector`: its whole page): leaves its picture behind as it goes. */
+/** For the lobby (`selector`: its whole page; none: nothing to leave): leaves its picture behind as it goes. */
 export function useLastLook(selector: string) {
   useLayoutEffect(
     () => () => {
-      const page = document.querySelector<HTMLElement>(selector);
+      const page = selector ? document.querySelector<HTMLElement>(selector) : null;
       const dish = page?.querySelector(".susan-dish[data-front]");
       last = page && dish && !reduced() ? { at: Date.now(), dish: dish.getBoundingClientRect(), page: page.cloneNode(true) as HTMLElement, box: page.getBoundingClientRect() } : null;
     },

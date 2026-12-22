@@ -30,6 +30,8 @@ import urllib.request
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
+from sign_up import code_in, sign_up
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 API = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8787").rstrip("/") + "/api"
 OUT = sys.argv[3] if len(sys.argv) > 3 else "/tmp/admin-shots"
@@ -85,37 +87,12 @@ def phone(browser):
 
 
 def signup(page, email, name):
-    page.goto(BASE)
-    page.wait_for_selector(".acct-signin", timeout=15000)
-    page.click(".acct-signin")
-    page.wait_for_selector("#si-email")
-    page.fill("#si-email", email)
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".otp-input")
-    page.wait_for_function("document.querySelector('.otp-input').value.length === 6")
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".profile-form", timeout=10000)
-    page.fill("#pf-name", name)
-    page.fill("#pf-phone", "+1 604 555 01" + str(random.randint(10, 99)))
-    page.fill("#pf-city", "Vancouver")
-    page.click(".pf-genders .chip:text-is('男')")
-    page.fill("#pf-bio", "周末组局。")
-    page.check(".pf-check input")
-    page.click(".profile-form button[type=submit]")
-    page.wait_for_selector(".acct-me", timeout=10000)
+    sign_up(page, BASE, email, name, 1)
 
 
 def signin(page, email):
-    page.goto(BASE)
-    page.wait_for_selector(".acct-signin", timeout=15000)
-    page.click(".acct-signin")
-    page.wait_for_selector("#si-email")
-    page.fill("#si-email", email)
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".otp-input")
-    page.wait_for_function("document.querySelector('.otp-input').value.length === 6")
-    page.click(".signin button[type=submit]")
-    page.wait_for_selector(".acct-me", timeout=10000)
+    code_in(page, BASE, email)
+    page.wait_for_selector(".me-head .me-tags", timeout=10000)
 
 
 def token_of(page) -> str:
