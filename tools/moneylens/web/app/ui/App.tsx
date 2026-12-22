@@ -596,7 +596,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   if (calendarBack) return <Shell back={calendarBack} heading="comingTitle">
     <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />
     {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-    {store && <Coming store={store} />}
+    {store && <Coming store={store} open={(merchant, currency) => spent({ merchant, currency })} />}
   </Shell>;
   if (balanceBack) return <Shell back={balanceBack} heading="worthTitle" aside={balances && <WorthInfo data={balances} />}>
     <SyncLine sync={!sync || sync === "syncing" ? "working" : sync} />

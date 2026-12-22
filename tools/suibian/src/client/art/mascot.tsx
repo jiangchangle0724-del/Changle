@@ -1,6 +1,7 @@
 // 骰子团子, the site's own little character (site/src/home/Mascot.tsx), at 随便's table: the same
 // rounded die with one pink pip, with faces for what's going on. Beside words that say the same, so
-// readers skip it.
+// readers skip it. Shadows are shapes in the drawing, not a CSS filter: a phone draws a filter again,
+// slowly, every time anything under it changes.
 import type { JSX } from "preact";
 
 /** hi: hello. look: watching something turn. think: searching. yum: here it is! oops: something's wrong. */
@@ -43,6 +44,7 @@ const FACES: Record<Face, JSX.Element> = {
 export function Mascot({ face = "hi", class: c = "", arms = true }: { face?: Face; class?: string; arms?: boolean }) {
   return (
     <svg class={`mascot ${c}`} viewBox="0 0 58 58" aria-hidden="true" focusable="false" fill={INK} stroke-linecap="round">
+      <g opacity=".07"><rect x="4.500" y="13" width="47" height="43.500" rx="17" /><rect x="5.500" y="12" width="45" height="42.500" rx="16" /></g>
       {arms && <path class="mascot-arm" d="M50 32q6-4 4-10" fill="none" stroke="#e6e2f4" stroke-width="5" />}
       <rect x="6" y="10" width="44" height="42" rx="15" fill="#dcd7ee" />
       <rect x="6" y="9" width="44" height="40" rx="15" fill="#fff" />
@@ -58,6 +60,7 @@ export function Mascot({ face = "hi", class: c = "", arms = true }: { face?: Fac
 export function Chopsticks({ class: c = "" }: { class?: string }) {
   return (
     <svg class={`chopsticks ${c}`} viewBox="0 0 60 60" aria-hidden="true" focusable="false" fill="none" stroke-linecap="round">
+      <g stroke={INK} stroke-width="6" opacity=".13"><path d="M21.500 6 27.500 52" /><path d="M41.500 6 35.500 52" /></g>
       <g class="stick stick-a"><path d="M20 4 26 50" stroke="#b87a3f" stroke-width="5" /><path d="M20 4l1.700 13" stroke="#c8342c" stroke-width="5" /></g>
       <g class="stick stick-b"><path d="M40 4 34 50" stroke="#dea05c" stroke-width="5" /><path d="M40 4l-1.700 13" stroke="#ef4d3a" stroke-width="5" /></g>
     </svg>

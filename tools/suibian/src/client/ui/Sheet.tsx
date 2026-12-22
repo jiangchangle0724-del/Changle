@@ -58,7 +58,17 @@ function Body({ title, close, children, foot, class: extra = "", leave }: Props)
   const hold = useRef<{ id: number; from: number; at: number; trail: Trail } | null>(null);
   const leaving = useRef(false);
 
-  const height = () => sheet.current?.offsetHeight || innerHeight;
+  /** Its height, kept: asked for on every frame, it would make the phone lay the page out for every frame. */
+  const tall = useRef(0);
+  const height = () => tall.current || innerHeight;
+  useLayoutEffect(() => {
+    const el = sheet.current!;
+    const measure = () => (tall.current = el.offsetHeight);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
   const show = (v: number) => {
     y.current = v;
     if (sheet.current) sheet.current.style.transform = v ? `translateY(${v}px)` : "";

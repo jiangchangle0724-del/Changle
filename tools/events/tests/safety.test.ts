@@ -19,7 +19,8 @@ describe("every answer", () => {
     expect(parts["default-src"]).toEqual(["'self'"]);
     // the page's own scripts, and Cloudflare's statistics beacon: no other site's
     expect(parts["script-src"]).toEqual(["'self'", "'unsafe-inline'", "https://static.cloudflareinsights.com"]);
-    expect(parts["connect-src"]).toEqual(["'self'", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com"]);
+    // (the site's own counter of visits and shares, src/client/track.ts, is the rooms server's)
+    expect(parts["connect-src"]).toEqual(["'self'", "https://rooms.changle.ca", "https://cloudflareinsights.com", "https://static.cloudflareinsights.com"]);
     expect(parts["img-src"]).toEqual(["'self'", "https:", "data:", "blob:"]);
     expect([parts["object-src"], parts["base-uri"], parts["form-action"], parts["frame-ancestors"]]).toEqual([["'none'"], ["'self'"], ["'self'"], ["'self'"]]);
   });

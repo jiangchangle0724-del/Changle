@@ -72,18 +72,6 @@ function age(ms: number) {
   return t(minutes === 1 ? "tasksMinute" : "tasksMinutes", { n: minutes });
 }
 
-/** The site's owner on a phone his key hasn't opened (Me.locked): the main site's back office opens it, and leads back here. */
-export function OwnerLocked() {
-  return (
-    <p class="hint">
-      {t("ownerLocked")}{" "}
-      <a class="btn btn-quiet btn-sm" href={`/admin?next=${location.pathname}`}>
-        {t("ownerUnlock")}
-      </a>
-    </p>
-  );
-}
-
 export function FirstThings({ home, loading, focusNext }: { home: MyHome; loading: boolean; focusNext: { current: boolean } }) {
   const panel = useRef<HTMLElement>(null);
   const [tasks, setTasks] = useState<OwnerTasks | null>(null);
@@ -116,13 +104,7 @@ export function FirstThings({ home, loading, focusNext }: { home: MyHome; loadin
     const contact = index < 0 && (kind === "question" || kind === "empty");
     return (
       <a class="setup-step" key={href} data-next={first ? "" : undefined} href={contact ? `${BASE}/my/s/${slug}` : href}
-        target={kind === "application" ? "_self" : undefined}
-        onClick={(event) => {
-          if (kind !== "question" || contact || event.ctrlKey || event.metaKey || event.shiftKey) return;
-          event.preventDefault();
-          document.querySelectorAll<HTMLButtonElement>(".shop-tabs .tab")[index]?.click();
-          requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ask-chip")?.click());
-        }}>
+        target={kind === "application" ? "_self" : undefined}>
         <span class="setup-words">
           {first && <strong>{t("tasksNext", { time: age(ageMs) })}</strong>}
           <strong>{name}</strong>

@@ -48,7 +48,7 @@ test("C64: one currency at a time, own moves left out, only the required balance
   assert.ok(views[0]!.totals.movedOut > 0);
   assert.deepEqual(amounts(cad!.in), [490000, 235]);
   assert.equal(cad!.out.at(-1)!.type, "kept");
-  assert.equal(cad!.out.at(-1)!.amount, 268052);
+  assert.equal(cad!.out.at(-1)!.amount, 167642);
   assert.deepEqual(usd!.in.map((b) => [b.type, b.amount]), [["category", 100], ["savings", 45]]);
   assert.deepEqual(amounts(usd!.out), [145]);
   const open = (band: FlowBand) => band.picks.map((share) => listed(store, { share }).spent);
@@ -56,9 +56,9 @@ test("C64: one currency at a time, own moves left out, only the required balance
   assert.deepEqual(open(usd!.in.at(-1)!), [145]);
   assert.deepEqual(open(usd!.in[0]!), [100]);
   const other = cad!.out.find((b) => b.type === "other")!;
-  assert.equal(other.amount, 3125);
-  assert.deepEqual(open(other), [1850, 1275]);
-  assert.deepEqual(open(cad!.out[1]!), [18260]); // includes just the grocery part of a split
+  assert.equal(other.amount, 26913);
+  assert.deepEqual(open(other), [9198, 8600, 5600, 2240, 1275]);
+  assert.deepEqual(open(cad!.out[1]!), [52800]); // includes just the grocery part of a split
 });
 
 test("C64: equal totals need no balance, one-sided or nonpositive months have no drawing", () => {

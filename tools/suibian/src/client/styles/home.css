@@ -14,7 +14,7 @@
 @supports (height: 1svh) {
   .home .susan { --s: min(84vw, 46svh, 22rem); }
 }
-.stage-host { position: absolute; z-index: 3; top: calc(var(--space-1) * -1); left: 50%; width: calc(var(--tap) * 1.4); margin-left: calc(var(--tap) * -0.7); pointer-events: none; }
+.stage-host { position: absolute; z-index: 3; top: calc(var(--space-1) * -1); left: 50%; width: calc(var(--tap) * 1.4); margin-left: calc(var(--tap) * -0.7); pointer-events: none; will-change: transform; }
 .bubble {
   position: absolute;
   z-index: 3;

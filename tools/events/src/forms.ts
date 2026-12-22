@@ -1,39 +1,37 @@
 // The pages for submissions (src/submit.ts): /go/submit, where anyone sends an event, and /go/admin,
 // where the site's owner reads, corrects and lets them in. Both are the Worker's own HTML with a little
-// script, in the page's look (src/page.ts: its tokens and night colors), Chinese or English.
-import { esc } from "./labels";
-import { CSS, SCRIPT } from "./page";
-import type { Lang } from "./types";
+// script, in the app's look (src/plain.ts), Chinese or English.
+import type { Lang } from "./labels";
+import { plainPage } from "./plain";
+import { vanParts } from "./time";
 
 const FORM_CSS = `
 input,textarea{-webkit-user-select:text;user-select:text}
 form,.subs{display:flex;flex-direction:column;gap:var(--space-4);margin-top:var(--space-6)}
-label{display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--text-sm);color:var(--haze)}
-input[type=text],input[type=url],input[type=email],input:not([type]),textarea{font:inherit;font-size:var(--text-md);color:var(--moon);background:var(--dusk);border:1px solid var(--line);border-radius:var(--r-field);padding:var(--space-3);min-height:var(--tap)}
+label{display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--text-sm);color:var(--ink-2)}
+input[type=text],input[type=url],input[type=email],input:not([type]),textarea{font:inherit;font-size:var(--text-md);color:var(--ink);background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-field);padding:var(--space-3);min-height:var(--tap)}
 textarea{min-height:8rem;resize:vertical}
 label>input,label>textarea{width:100%;min-width:0}
-label:has(>input[type=checkbox]){flex-direction:row;align-items:center;gap:var(--space-3);min-height:var(--tap);color:var(--moon)}
-input[type=checkbox]{width:1.5rem;height:1.5rem;accent-color:var(--gel);order:-1}
-input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
-.file{display:flex;align-items:center;justify-content:center;min-height:var(--tap-crowded);border:1px dashed var(--line);border-radius:var(--r-field);color:var(--moon)}
+label:has(>input[type=checkbox]){flex-direction:row;align-items:center;gap:var(--space-3);min-height:var(--tap);color:var(--ink)}
+input[type=checkbox]{width:1.5rem;height:1.5rem;accent-color:var(--gel-amber);order:-1}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--gel-amber);outline-offset:2px}
+.file{display:flex;align-items:center;justify-content:center;min-height:var(--tap-crowded);border:1px dashed var(--hair);border-radius:var(--r-field);color:var(--ink)}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .thumb{max-width:100%;max-height:16rem;border-radius:var(--r-field);display:block}
-button{font:inherit;min-height:var(--tap-crowded);padding:0 var(--space-6);border-radius:var(--r-pill);border:1px solid var(--line);background:var(--dusk);color:var(--moon)}
-button.go{background:var(--gel);border-color:var(--gel);color:var(--on-gel);font-weight:600}
-button:disabled{opacity:.6}
-.note{color:var(--haze);font-size:var(--text-sm);margin:0}
-.msg{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--r-field);background:var(--dusk);border:1px solid var(--line)}
+form button,.subs button{font:inherit;min-height:var(--tap-crowded);padding:0 var(--space-6);border-radius:var(--r-pill);border:1px solid var(--hair);background:var(--surface);color:var(--ink)}
+.plain button.go{background:var(--gel-amber);border-color:var(--gel-amber);color:var(--night);font-weight:600}
+.plain button:disabled{opacity:.6}
+.note{color:var(--ink-2);font-size:var(--text-sm);margin:0}
+.msg{margin:0;padding:var(--space-3) var(--space-4);border-radius:var(--r-field);background:var(--surface);border:1px solid var(--hair)}
 .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
-.sub{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--r-field);background:var(--dusk)}
-.sub .raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--haze);font-size:var(--text-sm);margin:0}
+.sub{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--hair);border-radius:var(--r-field);background:var(--surface)}
+.sub .raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink-2);font-size:var(--text-sm);margin:0}
 .sub .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
 .sub .acts{display:flex;gap:var(--space-3);flex-wrap:wrap}
-.sub.done{opacity:.6}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
+.sub.done{opacity:.6}`;
 
-function page(lang: Lang, title: string, body: string, script: string): string {
-  const zh = lang === "zh";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#0e0c22"><title>${esc(title)}</title><script>${SCRIPT}</script><style>${CSS}${FORM_CSS}</style></head><body><main><div class="bar"><a href="/go/?lang=${lang}">‹ ${zh ? "玩什么" : "What's On"}</a></div>${body}</main><script>${script}</script></body></html>`;
+function page(lang: Lang, title: string, body: string, script: string, other?: string): string {
+  return plainPage({ lang, title, back: [`/go/?lang=${lang}`, lang === "zh" ? "玩什么" : "What's On"], other, body, css: FORM_CSS, script, hour: vanParts(Date.now()).hour });
 }
 
 /** /go/submit: a link, some words, a poster, a way to reach the sender (only the owner sees it). */
@@ -58,7 +56,7 @@ f.image.addEventListener("change",function(){var x=f.image.files&&f.image.files[
 f.addEventListener("submit",function(e){e.preventDefault();var b=f.querySelector("button");if(!f.link.value.trim()&&!f.text.value.trim()&&!img){say(${JSON.stringify(t("请至少贴一个链接、一段文字或一张图。", "Please add a link, some words or a picture."))});return}
 b.disabled=true;say(${JSON.stringify(t("正在交给我们，读一下内容要几秒钟……", "Sending, reading it takes a few seconds…"))});
 fetch("/go/api/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({link:f.link.value,text:f.text.value,image:img,contact:f.contact.value,website:f.website.value,lang:${JSON.stringify(lang)}})}).then(function(r){return r.json().then(function(j){return[r.status,j]})}).then(function(a){b.disabled=false;if(a[0]===200){f.reset();img="";th.hidden=true;say(a[1].draft&&a[1].draft.title?${JSON.stringify(t("收到了，谢谢！我们读出来是：", "Got it, thank you! We read it as: "))}+a[1].draft.title+(a[1].draft.start?" · "+a[1].draft.start.replace("T"," "):""):${JSON.stringify(t("收到了，谢谢！我们会看一下。", "Got it, thank you! We'll have a look."))})}else if(a[0]===429){say(${JSON.stringify(t("今天投稿太多了，明天再来吧。", "Too many today: please try again tomorrow."))})}else if(a[0]===413){say(${JSON.stringify(t("图片太大了，换一张小一点的。", "That picture is too big: try a smaller one."))})}else{say(${JSON.stringify(t("没交上，检查一下链接再试一次。", "That didn't go through: check the link and try again."))})}}).catch(function(){b.disabled=false;say(${JSON.stringify(t("网络不通，等一下再试。", "No connection: try again in a moment."))})})})})();`;
-  return page(lang, t("投稿 · 玩什么", "Send us an event · What's On"), body, script);
+  return page(lang, t("投稿 · 玩什么", "Send us an event · What's On"), body, script, `/go/submit?lang=${zh ? "en" : "zh"}`);
 }
 
 /** /go/admin: the owner's page. The list comes from the API with the phone's changle.ca session. */

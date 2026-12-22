@@ -198,6 +198,17 @@ test("another line at the same table: the code stays, the same question costs no
   assert.equal(t.room.ask(ME, "somebody-elses-key-here", t.choices("火锅")), false);
 });
 
+test("a meal decided, then another line at the same table: the first one can still be rated", async () => {
+  const s = phone(at(22, 19));
+  const v = await s.say("Richmond 吃火锅");
+  const first = v.cards[0].place.id;
+  assert.ok(s.room.join(ME, KEY, { lang: "zh" }));
+  s.room.handle(ME, { t: "ballot", approve: [first], veto: null, done: true });
+  assert.equal(s.room.view(ME).result?.winner, first);
+  await s.say("附近的川菜");
+  assert.deepEqual(s.room.rate(ME, { overall: "up", liked: true, wait: 0 }), { status: "new", winner: first });
+});
+
 test("an older search that answers late doesn't land on a newer question", async () => {
   const s = phone();
   assert.ok(s.room.ask(ME, KEY, s.choices("附近的川菜")));

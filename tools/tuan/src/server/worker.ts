@@ -55,6 +55,7 @@
 //   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
+//   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
 //   GET  /tuan/api/my/shops/<slug>/payments   收款对账: its orders of the last 90 days, to match the bank's notices against on the phone (src/engine/reconcile.ts); helpers too
 //   POST /tuan/api/my/shops/<slug>/customers 顾客备注和标签: a customer's { phone, note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
@@ -88,7 +89,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage, type WordsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type PublicQuestion, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingSetup, type BookPage, type MyBookingsPage, type WordsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -115,6 +116,8 @@ import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, typ
 import { cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
+import { DESK_MAX, deskOrder } from "../engine/desk";
+import { pulseSince } from "../engine/pulse";
 import { CLERK, RIGHTS, can, lookOrder, maskName, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
@@ -223,6 +226,7 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
+  deskOrdersOf,
   ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts,
   reportDaysOf,
   reportGoodsOf,
@@ -813,6 +817,26 @@ async function myPayments(db: D1Database, who: Who, slug: string, now: number): 
   return json({ name: shop.name, orders, now } satisfies PaymentsPage);
 }
 
+/** 商家后台 · 订单 (T81): every order of the last 30 days on one list, whatever group buy it came in; a name only for those who may see the shop's customers. */
+async function myDesk(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  const member = await roleAt(db, who, shop.id);
+  if (!member || !can(member.rights, "handle")) return refuse("forbidden");
+  const { role, rights } = member;
+  const { orders, more, offers, issues, places } = await deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX);
+  return json({
+    name: shop.name,
+    offers: Object.fromEntries(offers.map((offer) => [offer.id, offer.kind === "store" ? "" : offer.title])),
+    orders: orders.map((order: BookedOrder) => {
+      const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
+      const kind = order.rule?.kind ?? place?.kind;
+      return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place);
+    }),
+    more, rights, now,
+  } satisfies DeskPage);
+}
+
 /**
  * 销售报表 (src/engine/report.ts): a shop's orders added up a day at a time in the database, from the
  * stretch before the report's periods on; then the report, a day, week or month at a time (?by=),
@@ -904,14 +928,14 @@ async function askOne(req: Request, env: Env, ctx: ExecutionContext | undefined,
   if (!book || !item) return refuse("notfound");
   await bump(db, network, now);
   const question = await addQuestion(db, book.shop.id, item.name, input.words, input.asker, now);
-  await afterwards(ctx, tellAsked(env, book.shop.id, question.id, item.name, input.words, now));
+  await afterwards(ctx, tellAsked(env, book.shop, question.id, item.name, input.words, now));
   return json(question satisfies PublicQuestion, 201);
 }
 
 /** 商品问答: the phones of a shop's people that asked to be told hear of a question. */
-async function tellAsked(env: Env, shopId: string, id: string, good: string, words: string, now: number): Promise<void> {
-  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, shopId, MEMBERS_PUSHED));
-  await sendPushes(env, subs.map((sub) => ({ sub, message: questionMessage(sub.lang, id, good, words) })), now);
+async function tellAsked(env: Env, shop: Shop, id: string, good: string, words: string, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, shop.id, MEMBERS_PUSHED));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: questionMessage(sub.lang, id, shop.slug, good, words) })), now);
 }
 
 /** 商品问答: a buyer answers, from their order once it's in their hands, a question about one of its goods; their order's page again. */
@@ -2483,7 +2507,7 @@ async function afterwards(ctx: ExecutionContext | undefined, work: Promise<void>
 /** The site's owner hears of an application (`again`: sent again after being sent back). */
 async function tellOwners(env: Env, application: NewApplication, email: string, again: boolean, now: number): Promise<void> {
   const owners = await ownersSince(env.DB, now - OWNER_SEEN_MS, OWNERS_TOLD);
-  await mailEach(env, owners, appliedNotice(application.words.name, application.words.kind, email, again));
+  await mailEach(env, owners, appliedNotice(application.words.name, application.words.kind, email, again), "/my/owner");
 }
 
 /**
@@ -3096,6 +3120,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "orders" && get) return myDesk(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "payments" && get) return myPayments(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "questions" && get) return myQuestions(db, who, c);
     if (n === 3 && (b === "questions" || b === "answers") && QUESTION_ID_RE.test(c ?? "") && post) return moveAsked(req, db, who, b === "questions" ? "question" : "answer", c, now);
@@ -3175,7 +3200,8 @@ export default {
       const res = await api(req, env, ctx, url, parts.slice(1));
       const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
       if (saved) await afterwards(ctx, sayAfter(env, saved));
-      if (parts[1] === "my" || parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push") return res;
+      // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
+      if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return res;
       return await worded(env.DB, res);
     } catch (e) {
       console.error("tuan", req.method, apiRoute(parts), errorKind(e));

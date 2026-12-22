@@ -14,7 +14,7 @@ import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type DeskPage, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import agreementFile from "../migrations/0060_order_agreement.sql";
 import listedFile from "../migrations/0006_listed.sql";
@@ -3217,10 +3217,10 @@ describe("who may do what", () => {
     const home = (await get<MyHome>("/my", { session: SESSION.leader })).data;
     expect(home.me).toEqual({ name: "团长", email: "leader@example.com", owner: false });
     const shop = home.shops.find((s) => s.slug === at.slug)!;
-    expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live", listed: true });
+    expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live", listed: true, look: { color: "amber", logo: null, cover: null } });
     expect(shop.since).toBeGreaterThanOrEqual(before);
     expect(shop.since).toBeLessThanOrEqual(after);
-    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), opensAt: null, orders: 2, fresh: 2, issues: 0, total: 7600 + 1350, unweighed: 0, orderable: true }]);
+    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), opensAt: null, orders: 2, fresh: 2, issues: 0, total: 7600 + 1350, unweighed: 0, orderable: true, photo: null, goods: expect.any(Number) }]);
     const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
     expect(said(await post(`/my/shops/${at.slug}`, { ...mine.shop, listed: false }, { session: SESSION.leader }))).toBe("ok");
     expect((await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((s) => s.slug === at.slug)?.listed).toBe(false);
@@ -3768,7 +3768,7 @@ describe("telling the merchant by mail", () => {
     expect(said(await post(`/orders/${first}/review`, { stars: 5, words: "米很香" }, { tail: "0101" }))).toBe("ok");
     const sent = await mails();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ app: "tuan", to: "leader@example.com", lang: "zh", link: "https://changle.ca/tuan/my" });
+    expect(sent[0]).toMatchObject({ app: "tuan", to: "leader@example.com", lang: "zh", link: `https://changle.ca/tuan/my/shop?shop=${at.slug}&open=reviews` });
     expect(sent[0].subject).toBe("温村好物 新评价 1 条 · 1 new review · 大米团（测试）");
     expect(sent[0].text).toContain("「大米团（测试）」有 1 条新评价。");
     expect(sent[0].text).toContain("★★★★★ 王*姨：米很香（买了：五常大米 10kg）");
@@ -4039,7 +4039,7 @@ describe("asking to open a shop", () => {
 
     // the owner: a mail with the shop's name and who asked (what it says stays behind the sign-in), and the asking at the top of their home
     const told = await mails();
-    expect(told.map((mail) => [mail.to, mail.subject, mail.link])).toEqual([["owner@example.com", "温村好物 开店申请 · Shop application · 小厨房", "https://changle.ca/tuan/my"]]);
+    expect(told.map((mail) => [mail.to, mail.subject, mail.link])).toEqual([["owner@example.com", "温村好物 开店申请 · Shop application · 小厨房", "https://changle.ca/tuan/my/owner"]]);
     expect(told[0].text).toContain("新的开店申请：「小厨房」（私厨），申请人 asker2@example.com。");
     expect(told[0].text).toContain('A new shop application: "小厨房" (home kitchen), from asker2@example.com.');
     expect(told[0].text).not.toContain("VCH FP-1234");
@@ -4467,7 +4467,7 @@ describe("手机推送", () => {
     expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     const next = await place(at, [["五常大米", 1000]]);
     const [again] = to(await pushed(), mine.endpoint);
-    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}?order=${next.data.order.code}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     // off: nothing more
     expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
     await place(at, [["五常大米", 1000]]);
@@ -4691,7 +4691,7 @@ describe("手机推送", () => {
     const rice = (await page(at)).items.find((item) => item.name.startsWith("五常大米"))!;
     const q = (await post<PublicQuestion>(`/offers/${at.id}/goods/${rice.id}/questions`, { words: "煮粥好吃吗？", asker: "askerbbbbbbbbbbbbb" })).data;
     const told = await Promise.all(to(await pushed(), mine.endpoint).map(mine.read));
-    expect(told).toEqual([{ t: "有人提问了", b: "", u: "/tuan/my", g: `question-${q.id}` }]);
+    expect(told).toEqual([{ t: "有人提问了", b: "", u: `/tuan/my/shop?shop=${at.slug}&open=questions`, g: `question-${q.id}` }]);
   });
 
   it("订单有问题: a problem tells the shop's people's phones; the shop's answer tells the buyer's", async () => {
@@ -5857,7 +5857,7 @@ describe("T30 lock screens", () => {
       hereMessage(lang, book, order),
       issueMessage(lang, book, order, { kind: "missing", words }),
       issueAnswerMessage(lang, book, order, { reply: words, closed: false, refund: 500 }),
-      questionMessage(lang, "test", words, words),
+      questionMessage(lang, "test", "test-shop", words, words),
       giftMessage(lang, { id: "test", name: words, note: words, off: 500, min: 0, until: Date.now() }),
     ];
     for (const { t, b } of messages) expect.soft(t + b).not.toMatch(/虚构|8888/);
@@ -6296,5 +6296,49 @@ describe("勋章 (T75)", () => {
     expect(mine.badges.find((badge) => badge.id === "shops")).toEqual({ id: "shops", level: 0, top: 3, next: { need: 3, have: 1 } });
     // (a shop in its first 30 days: 尝鲜)
     expect(mine.badges.find((badge) => badge.id === "early")?.level).toBe(1);
+  });
+});
+
+describe("商家后台 · 订单 (T81)", () => {
+  it("has every order of a shop's group buys on one list, with what each needs, for its people alone", async () => {
+    const at = await start();
+    const second = await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), title: "下周大米团" }, { session: SESSION.leader });
+    expect(second.status).toBe(201);
+    const other = (await get<MyOfferPage>(`/my/offers/${second.data.id}`, { session: SESSION.leader })).data;
+    const one = await place(at, [["五常大米", 1000]], { name: "王阿姨" });
+    const two = await post<OrderPage>(`/offers/${second.data.id}/orders`, { key: key(), name: "陈先生", phone: "604-555-0177", how: "pickup", pickupId: other.points[0].id, lines: [{ itemId: other.items[0].id, qty: 1000 }] });
+    expect([said(one), said(two)]).toEqual(["ok", "ok"]);
+    const list = async (session: string) => get<DeskPage>(`/my/shops/${at.slug}/orders`, { session });
+    const { data } = await list(SESSION.leader);
+    expect(data.offers).toMatchObject({ [at.id]: expect.any(String), [second.data.id]: "下周大米团" });
+    expect(data.orders.map((order) => order.name).sort()).toEqual(["王阿姨", "陈先生"].sort());
+    expect(data).toMatchObject({ more: false, name: "大米团（测试）" });
+    const mine = data.orders.find((order) => order.code === one.data.order.code)!;
+    expect(mine).toMatchObject({ offerId: at.id, tail: "0134", place: "温哥华西区", status: "new", paidAt: null, pickedAt: null, due: dueOf((await orderByCode(env.DB, one.data.order.code))!), weigh: false, issue: false, lines: [{ name: "五常大米 10kg", qty: 1000 }] });
+    expect(JSON.stringify(data)).not.toMatch(/6045550134|604-555-0134/);
+    // moved on from here, as from its group buy's page: the list's own rev and amount are the check
+    expect(said(await post<Moved>(`/my/orders/${mine.code}`, { do: "confirm" }, { session: SESSION.leader }))).toBe("ok");
+    const confirmed = (await list(SESSION.leader)).data.orders.find((order) => order.code === mine.code)!;
+    expect(said(await post<Moved>(`/my/orders/${mine.code}`, { do: "paid", on: true, expectedRev: confirmed.rev, expectedDue: confirmed.due }, { session: SESSION.leader }))).toBe("ok");
+    expect((await list(SESSION.leader)).data.orders.find((order) => order.code === mine.code)?.paidAt).toEqual(expect.any(Number));
+    // its counts are 今天's
+    const home = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((shop) => shop.slug === at.slug)!;
+    expect(home.pulse.todo).toEqual({ confirm: 1, pay: 1, hand: 2 });
+    expect(home.pulse.next).toEqual([]);
+    // nobody else's to read; a helper without the customers sees no names
+    expect(said(await list(SESSION.visitor))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/${at.slug}/orders`))).toBe("401 signin");
+    expect(said(await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: "helper@example.com", rights: ["handle"] }, { session: SESSION.leader }))).toBe("ok");
+    const seen = (await list(SESSION.helper)).data;
+    expect(seen.orders.map((order) => order.name)).toEqual(["", ""]);
+    expect(seen.orders.map((order) => order.tail).sort()).toEqual(["0134", "0177"]);
+  });
+
+  it("says when the next orders with a booked time are handed over", async () => {
+    const at = await start({ slots: { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 24 * 60, length: 60, cap: 0, lead: 0, ahead: 2 } });
+    const slot = (await page(at)).slots!.flatMap((day) => day.slots)[3];
+    expect(said(await place(at, [["五常大米", 1000]], { slot: slot.at }))).toBe("ok");
+    const home = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((shop) => shop.slug === at.slug)!;
+    expect(home.pulse.next).toEqual([{ at: slot.at, end: slot.end, how: "pickup", place: "温哥华西区", orders: 1 }]);
   });
 });

@@ -86,7 +86,7 @@ test("the example back office's home: its shop and group buy, in English too; an
   await expect(page.locator(".look-bar")).toContainText("nothing changes");
   // (nobody is signed in here: no account line, no sound or alerts, no application to open a shop; that's in the bar)
   await expect(page.getByText("Signed in as")).toHaveCount(0);
-  await expect(page.locator(".hero").getByRole("button", { name: /Sound|Phone alerts/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Sound|Phone alerts/ })).toHaveCount(0);
   await expect(page.locator(".look-bar").getByRole("link", { name: "Open a shop" })).toHaveAttribute("href", "/tuan/sell");
   // the look stays in this tab only, and only on back office pages
   const other = await phone(browser);

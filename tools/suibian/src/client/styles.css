@@ -47,7 +47,6 @@
   --shadow-float: 0 1px 2px color-mix(in oklab, var(--night) 8%, transparent), 0 12px 28px -10px color-mix(in oklab, var(--night) 26%, transparent);
   --shadow-disc: 0 2px 5px color-mix(in oklab, var(--gel-tangerine) 30%, transparent), 0 10px 24px -8px color-mix(in oklab, var(--night) 26%, transparent);
   --shadow-sheet: 0 -10px 40px color-mix(in oklab, var(--night) 16%, transparent);
-  --drop: drop-shadow(0 2px 3px color-mix(in oklab, var(--night) 20%, transparent));
 }
 * {
   box-sizing: border-box;
@@ -68,7 +67,7 @@ html {
   /* Pulling past the end bounces the page, never reloads it: a table is live. */
   overscroll-behavior-y: none;
   /* What's scrolled to, or moved to with the keyboard, stops clear of the bar and the dock. */
-  scroll-padding-block: calc(var(--bar-h) + var(--safe-top) + var(--space-3)) calc(var(--dock-space, var(--dock-h)) + var(--space-4));
+  scroll-padding-block: calc(var(--bar-h) + var(--safe-top) + var(--space-3)) calc(var(--dock-h) + var(--space-4));
 }
 body {
   position: relative;
@@ -93,7 +92,7 @@ body::before {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(var(--color-sun) calc(var(--bar-h) + var(--safe-top)), color-mix(in oklab, var(--color-sun) 40%, var(--color-bg)) 38vh, var(--color-bg) 68vh);
+  background: linear-gradient(var(--color-sun) calc(var(--bar-h) + var(--safe-top)), color-mix(in oklab, var(--color-sun) 40%, var(--color-bg)) 38vh, var(--color-bg) 68vh) top / 100% 68vh no-repeat var(--color-bg);
   pointer-events: none;
 }
 input,
@@ -144,7 +143,7 @@ a { color: var(--color-gel-ink); }
 .page {
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 0 var(--gutter) calc(var(--dock-space, var(--safe-bottom)) + var(--space-6));
+  padding: 0 var(--gutter) calc(var(--safe-bottom) + var(--space-6));
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
