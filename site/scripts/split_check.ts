@@ -311,6 +311,12 @@ async function setNote(page: Page, text: string | ((was: string) => string)) {
   await page.keyboard.press("Escape");
   await closed(page);
 }
+/** In 详情, 更多 opened: the shop, the place, what paid, the tip and tax, 退款 (open already when some of it is filled in). */
+async function moreIn(page: Page) {
+  const more = page.locator("dialog[open] .split-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 async function noteOf(page: Page) {
   await detailsLine(page).click();
   const field = noteInSheet(page);
@@ -3399,7 +3405,8 @@ async function reading() {
     if (/\/files\/[^/]+\/read$/.test(new URL(r.url()).pathname)) asked.push(r.method());
   });
   const amount = () => pa.locator(".split-add-amount output").textContent();
-  const line = pa.locator(".split-add-read");
+  // (what the reading says; what each one's part comes to has a line of its own there)
+  const line = pa.locator(".split-add-read:not(.split-add-sum)");
   const attach = (text: string) => pa.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf(text) });
   const hint = pa.locator(".split-add-hint", { hasText: t("readHint") });
 
@@ -3612,9 +3619,11 @@ async function reading() {
   // where it was bought and how it was paid (Steve, 2026-11-18): the business named under the amount;
   // all three in the details sheet, where one typed before is never replaced; kept by the server; the
   // row says the business when there is no note; emptied in the sheet, taken off
-  const lines3 = pa.locator('dialog[open] .split-details > .split-field:not(:first-child) input:not([type="date"])');
+  const lines3 = pa.locator("dialog[open] .split-more-lines > .split-field input");
   await button(pa, "addExpense").click();
   await dayButton.click();
+  ok(!(await lines3.first().isVisible()) && (await pa.locator("dialog[open] .split-more").innerText()).includes(t("moreDetailsHint")), "the shop, the tip, the tax and 退款 are folded away behind 更多 while there is none of it");
+  await moreIn(pa);
   await lines3.first().waitFor();
   ok((await pa.locator("dialog[open] h2").first().innerText()) === t("details") && (await lines3.count()) === 3 && (await noteInSheet(pa).count()) === 1, `the sheet the 详情 line opens is the expense's details: the note first, a name, a place and what paid, with the day and the tip and tax (${await pa.locator("dialog[open] h2").first().innerText()})`);
   await lines3.nth(2).fill("Visa");
@@ -4373,6 +4382,7 @@ async function refunding() {
   await type(pa, "90");
   await detailsLine(pa).click();
   await noteInSheet(pa).fill("退了一晚");
+  await moreIn(pa);
   ok((await toggle.getAttribute("aria-pressed")) === "false" && (await sheet.locator(".split-extras").isVisible()), "详情: not a refund to start with, and the tip and tax are there");
   await toggle.click();
   const tall = (await toggle.boundingBox())?.height ?? 0;
@@ -4431,6 +4441,7 @@ async function refunding() {
   await row.click();
   await detailsLine(pa).click();
   const en = sheet.getByRole("button", { name: say("en", "refundToggle"), exact: true });
+  await moreIn(pa);
   await en.click();
   await sheet.locator(".split-refund").scrollIntoViewIfNeeded();
   await pa.screenshot({ path: join(out, "refund-on-en-320x568.png") });
@@ -4491,7 +4502,7 @@ async function paying2() {
   await paid("阿甲").fill("80");
   await sheet.getByRole("button", { name: t("ok"), exact: true }).click();
   await closed(pa);
-  ok((await payerLine.innerText()).includes(say("zh", "paidLeft", { amount: "$6.00" })) && (await button(pa, "saveChanges").isDisabled()), "not adding up: the payer's line says $6.00 still to pay, and 保存 can't be pressed");
+  ok((await payerLine.locator("strong svg").count()) === 1 && (await pa.locator(".split-caution").innerText()).trim() === say("zh", "whyPaidLeft", { amount: "$6.00" }) && (await button(pa, "saveChanges").isDisabled()), "not adding up: 谁付的 has a mark, and over 保存, which can't be pressed, what is $6.00 short");
   await pa.screenshot({ path: join(out, "payers-off-zh-390x664.png") });
   // one person again: 阿乙
   await payerLine.click();
@@ -6574,8 +6585,10 @@ async function entering() {
   await start(pa, "回车", ["阿甲", "阿乙"]);
   await button(pa, "addExpense").click();
   await detailsLine(pa).click();
-  const lines = pa.locator('dialog[open] .split-details > .split-field input:not([type="date"])');
+  const lines = pa.locator("dialog[open] .split-details > label.split-field input, dialog[open] .split-more-lines > .split-field input");
   await lines.first().waitFor();
+  ok((await lines.first().getAttribute("enterkeyhint")) === "done", "详情 folded: its one line's key is 完成");
+  await moreIn(pa);
   const n = await lines.count();
   const hints = (await lines.evaluateAll((els) => els.map((e) => e.getAttribute("enterkeyhint")))) as string[];
   let walked = true;

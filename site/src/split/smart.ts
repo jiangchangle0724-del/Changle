@@ -67,6 +67,14 @@ export function suggestNames(ledger: Ledger, now: number, lang: Lang): Suggestio
   return [{ name, category: "food" }, ...names.filter((n) => n.name.toLowerCase() !== name.toLowerCase())];
 }
 
+/** What each one bears of the draft as it stands, by id, with the same roster and odd-cent turn as the expense it will be. Nothing before there is an amount. */
+export function partsNow(draft: Draft, ledger: Ledger, rot: number, amount: number | null): Record<string, number> {
+  if (!amount) return {};
+  const roster = ledger.members.map((m) => m.id);
+  const split = splitOf(draft, decimalsOf(ledger.currency));
+  return draft.how === "items" && draft.items ? itemPortions(amount, draft.items, split, rot, roster) : portions(amount, split, rot, roster);
+}
+
 type Preview = { word: "eachOf" | "yourPart"; amount: number };
 
 /** Convert first, then use the same roster and odd-cent turn as the saved expense. For an even
@@ -74,8 +82,7 @@ type Preview = { word: "eachOf" | "yourPart"; amount: number };
 export function preview(draft: Draft, ledger: Ledger, me: string | undefined, rot: number, amount = draftProblem(draft, ledger) ? null : amountOf(draft, ledger)): Preview | null {
   if (!amount) return null;
   const roster = ledger.members.map((m) => m.id);
-  const split = splitOf(draft, decimalsOf(ledger.currency));
-  const parts = draft.how === "items" && draft.items ? itemPortions(amount, draft.items, split, rot, roster) : portions(amount, split, rot, roster);
+  const parts = partsNow(draft, ledger, rot, amount);
   const mine = me ? parts[me] : undefined;
   if (draft.how !== "equal") return mine === undefined ? null : { word: "yourPart", amount: mine };
   const first = roster.find((id) => parts[id] !== undefined);
