@@ -311,7 +311,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     body,
     bytes,
     type,
-    ...(signing ? { phone, place: placeOf(req) } : {}),
+    ...(signing ? { phone } : {}),
+    // (where from: for the owner's alarms and his log)
+    ...(signing || /^\/(admin|me\/passkeys)\//.test(path) ? { place: placeOf(req) } : {}),
   })) as unknown as Reply;
   if (r.bytes)
     return cors(

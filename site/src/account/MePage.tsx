@@ -6,7 +6,7 @@ import { LIGHTS, setLight } from "../lib/motion";
 import { sfx } from "../lib/sfx";
 import { useStore } from "../store";
 import { API } from "../config";
-import { useAccount, useLive, type SelfUser } from "./AccountContext";
+import { isOwner, useAccount, useLive, type SelfUser } from "./AccountContext";
 import type { Drawn } from "./avatar/Maker";
 import { figureBody } from "./avatar/pics";
 import { Face } from "./avatar/Face";
@@ -217,7 +217,7 @@ function Profile() {
       {/* your membership, or the free uses you have left (docs/membership.md) */}
       <MemberRow me={me} lang={lang} />
       {/* the 3D figure, for the owner while it's a prototype: up here, where it's seen (Steve, Nov 18) */}
-      {me.master && (
+      {isOwner(me) && (
         <a className="me-3d" href="/me/figure">
           <span className="me-3d-icon" aria-hidden="true">
             <PersonStanding size={20} />
@@ -280,7 +280,7 @@ function Profile() {
       <MeLinks />
 
       <div className="me-foot">
-        {me.master && (
+        {isOwner(me) && (
           <a className="btn btn-moon btn-sm" href="/admin">
             <ShieldCheck size={15} />
             {zh ? "后台" : "Back office"}
@@ -341,10 +341,11 @@ function Profile() {
             type="button"
             className="btn btn-penalty btn-block"
             onClick={async () => {
-              const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch(() => null);
+              let locked = false;
+              const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch((e) => ((locked = e instanceof ApiError && e.code === "locked"), null));
               // (nothing deleted or asked: the phone stays signed in, and says so)
               if (!r) {
-                toast(zh ? "没删成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
+                toast(locked ? (zh ? "站长的账号要先去后台用面容打开" : "The owner's account: unlock the back office first") : zh ? "没删成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
                 return;
               }
               setDeleting(false);

@@ -212,6 +212,14 @@ across changle.ca: 7301-7302 MoneyLens, 7401-7403 the rooms server, 7501-7516 th
 line may talk (`Pace`), the keys to a room's seats (`SeatKeys`), how long a body may be (`smallBody`), and
 what an answer says of itself (`sealed`). A new Worker starts with it: copy how `games/hide-crowd` does.
 
+The back office can be locked with a passkey (`site/worker/passkeys.ts`; the owner adds one in 后台 →
+安全): from then on a sign-in alone opens none of it, on any phone, till his face or fingerprint has,
+once a day. `GET /api/me` says `owner: true, master: false` on a phone still locked: an app with pages
+for the owner (`tools/tuan`, `tools/events`) goes by `master`, and sends him to `/admin?next=<its
+page>`. Every key lost: the secret `PASSKEYS_OFF` = `1` on `changle-rooms` lets a fresh sign-in take the
+old key off and add a new one; then delete the secret. What's changed in the back office is written
+down there (这里做过的事).
+
 A file of the site's that isn't there answers 404 and nobody keeps the answer (`site/scripts/postbuild.ts`,
 "Missing files"; `node site/scripts/missing_files_check.mjs` asks, the live site too). Until 2026-12-22 it answered
 with the home page, to be kept for a year, so asking for a new file a moment before its update had arrived broke it
@@ -221,7 +229,7 @@ for everyone near that data centre. A page that arrives before the app's files l
 
 | App | Secrets (Cloudflare) | Other variables |
 | --- | --- | --- |
-| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
+| rooms Worker `changle-rooms` (`site/worker`) | `RESEND_API_KEY` (sign-in emails), `GEMINI_API_KEY` (anime avatars, and the DJ booth's Lyria test unless `LYRIA_API_KEY` is set), `LYRIA_API_KEY` (optional: Lyria on a key of its own), `YOUTUBE_API_KEY` (optional: 打碟's song search; links work without it), `STRIPE_SECRET_KEY` (memberships: Stripe's secret key, test or live; the back office's 设置付款 makes the rest, docs/membership.md), `PASSKEYS_OFF` (only when every passkey is lost, see above) | `MAIL_FROM`, `ADMIN_EMAILS` (in `site/worker/wrangler.jsonc`; also who may test Lyria, and who may try payments with a test key); `STRIPE_TAX` (`on` once registered for GST/PST); `MAILS_A_DAY` (optional: what Resend may send in a day, 100 on its free plan; `worker/signGates.ts` shares it out); `GEMINI_IMAGE_MODEL`, `LYRIA_MODEL`, `DJ_LYRIA_HOURS` (Lyria hours a month, default 20) (optional); `DEV_SHOW_CODES`, `DEV_FAKE_DRAW`, `DEV_FAKE_SCENE`, `DEV_MAIL_URL` (a stand-in Resend, `site/scripts/fake_mail.mjs`), `DEV_LYRIA_URL`, `DEV_LYRIA_ANYONE`, `STRIPE_WEBHOOK_SECRET` (what `stripe listen` prints) (local only) |
 | site front end | none | `VITE_ROOMS_URL` (local dev: where the rooms server is) |
 | 随便 (`tools/suibian`) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `GOOGLE_PLACES_KEY` | `ALLOW_TEST_SETTINGS` (tests only) |
 | 约时间 (`tools/when`) | none | `ALLOW_TEST_SETTINGS` (local and tests only: lifts the daily allowances) |
