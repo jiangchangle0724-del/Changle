@@ -1,0 +1,648 @@
+/*
+ * The lobby (Lobby.tsx): the round table at the top, the game at its front, the one thing to do at the
+ * thumb, every game below. The table's own styles are round-table.css; the names under it are the home
+ * page's (.pick, home/table.css).
+ */
+.lobby {
+  display: flex;
+  flex-direction: column;
+}
+/* heads, hats and wishes reach up into the empty middle of the top bar */
+.lobby-scene {
+  position: relative;
+  margin-top: calc(-1 * var(--space-8));
+}
+.lobby-light {
+  position: absolute;
+  inset: calc(-1 * var(--bar-h)) calc(-1 * var(--gutter)) 0;
+  background-color: var(--gel);
+  opacity: 0.36;
+  mask-image: radial-gradient(52% 50% at 50% 46%, black 0%, color-mix(in srgb, black 40%, transparent) 52%, transparent 100%);
+  pointer-events: none;
+}
+.lobby-screen .topbar {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+}
+.lobby-screen .topbar button {
+  pointer-events: auto;
+}
+
+/* ---------- the two corners the round table leaves free ---------- */
+.corner-btn {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 60px;
+  color: var(--color-text);
+  font: 700 var(--text-xs) / 1.3 var(--font-text);
+}
+.corner-btn > i {
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  box-shadow: var(--shadow-flat);
+}
+.corner-btn svg {
+  width: 21px;
+  height: 21px;
+}
+.lobby-how-btn,
+.emotes {
+  position: absolute;
+  z-index: 96;
+  bottom: calc(-1 * var(--space-4));
+}
+.lobby-how-btn {
+  left: calc(-1 * var(--space-2));
+}
+.emotes {
+  right: calc(-1 * var(--space-2));
+  display: flex;
+  align-items: center;
+}
+.emotes-btn .guest {
+  width: 58px;
+  margin: -14px 0 -4px;
+}
+.emotes-row {
+  --each: 35ms;
+  position: absolute;
+  right: calc(100% + var(--space-1));
+  bottom: 20px;
+  display: flex;
+  gap: 6px;
+  visibility: hidden;
+  pointer-events: none;
+}
+.emotes[data-open] .emotes-row {
+  visibility: visible;
+  pointer-events: auto;
+}
+.emote {
+  min-width: 58px;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-float);
+  font: 900 var(--text-md) / 1 var(--font-text);
+  white-space: nowrap;
+}
+.emote-cheers {
+  background: var(--gel-cyan);
+}
+.emote-nice {
+  background: var(--gel-mint);
+}
+.emote-haha {
+  background: var(--gel-lemon);
+}
+.emote-drink {
+  background: var(--gel-amber);
+}
+
+/* ---------- the game at the front ---------- */
+.lobby-pick {
+  padding-top: var(--space-2);
+}
+/* who wants the one at the front: stuck on the table's edge under it, so nothing below moves when it comes */
+.lobby-fans {
+  position: absolute;
+  z-index: 95;
+  left: 50%;
+  bottom: var(--space-1);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-on-accent);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 32px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.lobby-fans .guest {
+  width: 38px;
+  margin: -8px -8px 0 -4px;
+}
+.lobby-fans .guest:last-of-type {
+  margin-right: var(--space-1);
+}
+
+/* ---------- the thumb's place ---------- */
+.lobby-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-3) calc(-1 * var(--gutter)) 0;
+  padding: var(--space-3) var(--gutter) calc(var(--safe-bottom) + var(--space-2));
+  background: linear-gradient(to top, var(--color-bg) 0, var(--color-bg) calc(100% - 20px), transparent);
+}
+.lobby-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.lobby-actions .btn {
+  min-height: 60px;
+}
+.lobby-actions .btn-primary,
+.lobby-actions .is-wished {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xl);
+  font-weight: 900;
+}
+.lobby-actions .btn-primary.is-short,
+.lobby-actions .is-wished {
+  font-size: var(--text-lg);
+}
+.lobby-actions .is-wished {
+  color: var(--color-success);
+}
+.lobby-down {
+  flex: 1;
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  font-size: var(--text-lg);
+  font-weight: 900;
+}
+.lobby-spin {
+  flex: none;
+  padding-inline: var(--space-4);
+  font-size: var(--text-md);
+}
+.lobby-copy {
+  flex: none;
+  width: 60px;
+  padding: 0;
+}
+.lobby-later {
+  align-self: center;
+  min-height: var(--tap);
+}
+.lobby-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- every game ---------- */
+.lobby-all {
+  padding-top: var(--space-4);
+}
+.lobby-how {
+  margin: 0 0 var(--space-3);
+}
+.lobby-all .board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  margin: 0;
+}
+.lobby-all .section-title small {
+  color: var(--color-text-2);
+  font-family: var(--font-display);
+}
+.lobby-night svg {
+  color: var(--gel-honey);
+}
+.board-cell {
+  position: relative;
+}
+.tile-fans {
+  position: absolute;
+  left: 2px;
+  top: -10px;
+  z-index: 1;
+  display: flex;
+  pointer-events: none;
+}
+.tile-fans .guest {
+  width: 46px;
+  margin-right: -16px;
+}
+
+/* ---------- at the door: the place card, a table that isn't there ---------- */
+.door .topbar {
+  position: relative;
+  z-index: 3;
+}
+.door-body {
+  width: 100%;
+  max-width: 420px;
+  margin: var(--space-4) auto 0;
+}
+.join-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  justify-items: center;
+}
+.join-card .sit-code {
+  width: 100%;
+  max-width: 320px;
+  text-align: center;
+}
+.join-card > .btn-block {
+  min-height: 60px;
+  font-size: var(--text-xl);
+  font-weight: 900;
+}
+.join-card .link-btn {
+  min-height: var(--tap);
+}
+/* nobody will come: the lights are down. (On each part: a filter round the whole scene can lay the turning top flat in WebKit.) */
+.lobby-scene.is-quiet :is(.susan-base, .rt-sign) {
+  filter: saturate(0.35) brightness(0.55);
+}
+.lobby-scene.is-quiet .susan-top {
+  opacity: 0.4;
+}
+.lobby-scene.is-quiet :is(.lobby-light, .susan-spot) {
+  opacity: 0.14;
+}
+.lobby-scene.is-quiet .susan-dish {
+  opacity: 0 !important;
+}
+
+/* ---------- alone at the table: the QR code stands in the middle ---------- */
+.round-table.is-calling .susan-dish {
+  opacity: 0.35 !important;
+}
+
+/* ---------- 换装 ---------- */
+.dress {
+  display: grid;
+  gap: var(--space-4);
+}
+/* it stays in sight while you go through the hats */
+.dress-stage {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  height: 152px;
+  margin: calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-2));
+  background:
+    radial-gradient(36% 14% at 50% 84%, color-mix(in oklab, var(--gel) 55%, transparent), transparent),
+    linear-gradient(to bottom, var(--color-sheet) calc(100% - 20px), transparent);
+}
+.dress-me {
+  width: 178px;
+  margin-top: -24px;
+}
+.dress-shuffle {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-3);
+}
+.dress-name {
+  max-width: 320px;
+  width: 100%;
+  margin-inline: auto;
+}
+.dress-name input {
+  text-align: center;
+  font-weight: 800;
+}
+.dress-dice {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--color-text-2);
+}
+.dress-hint {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  text-align: center;
+}
+.dress-hats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  grid-auto-columns: 72px;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.dress-hats::-webkit-scrollbar {
+  display: none;
+}
+.dress-hat {
+  display: grid;
+  justify-items: center;
+  scroll-snap-align: start;
+  scroll-margin-inline: var(--gutter);
+  padding: 0 0 var(--space-2);
+  border-radius: var(--r-field);
+  color: var(--color-text-2);
+  font: 700 var(--text-xs) / 1.2 var(--font-text);
+}
+.dress-hat .guest {
+  width: 82px;
+  margin: -6px 0 -4px;
+}
+.dress-hat[aria-checked="true"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  outline: 2px solid var(--color-text);
+  outline-offset: -2px;
+}
+.dress-colors {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: var(--space-1);
+}
+.dress-color {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--tap);
+  color: var(--color-on-accent);
+}
+.dress-color::before {
+  content: "";
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--av);
+}
+.dress-color svg {
+  position: relative;
+}
+.dress-color:disabled::before {
+  opacity: 0.35;
+}
+.dress-color[aria-checked="true"]::before {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+/* ---------- 今晚战绩 ---------- */
+.night {
+  display: grid;
+  gap: var(--space-4);
+}
+.night-awards {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.night-award {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 76px;
+  padding: 0 var(--space-4) 0 var(--space-1);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+}
+.night-award.is-winner {
+  background: var(--gel-honey);
+  color: var(--color-on-accent);
+}
+.night-award .guest {
+  flex: none;
+  width: 88px;
+  margin: -14px 0 0;
+}
+.night-award > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.night-award small,
+.night-award em {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-weight: 700;
+}
+.night-award.is-winner small,
+.night-award.is-winner em {
+  color: inherit;
+}
+.night-award strong {
+  overflow: hidden;
+  font-size: var(--text-xl);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.night-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.night-table th,
+.night-table td {
+  padding: 0 var(--space-1);
+  height: 44px;
+  border-bottom: 1px solid var(--color-line-soft);
+  text-align: right;
+  font-weight: 700;
+}
+.night-table thead th {
+  height: 32px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.night-table th:first-child {
+  text-align: left;
+}
+.night-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.night-who .guest {
+  flex: none;
+  width: 44px;
+  margin: -8px 0 0 -6px;
+}
+.night-games {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.night-games::-webkit-scrollbar {
+  display: none;
+}
+.night-games li {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  width: 72px;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.night-games img {
+  width: 64px;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .emotes[data-open] .emote {
+    animation: emote-in var(--dur-emphasis) var(--ease-pop) calc(var(--i) * var(--each)) backwards;
+  }
+  .emote,
+  .corner-btn {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .emote:active,
+  .corner-btn:active {
+    transform: scale(0.9);
+  }
+  .lobby-down svg {
+    animation: lobby-turn 1.4s linear infinite;
+  }
+  .round-table .call-card {
+    animation: call-up calc(1.4 * var(--dur-emphasis)) var(--ease-pop) backwards;
+  }
+  .tile-fans .guest,
+  .lobby-fans .guest {
+    animation: fan-in var(--dur-emphasis) var(--ease-pop);
+  }
+  .dress-me {
+    animation: dress-pop var(--dur-emphasis) var(--ease-pop);
+  }
+  .lobby-pick:not(.is-turning) > .pick-name,
+  .lobby-pick:not(.is-turning) > .pick-line {
+    animation: pick-in var(--dur-enter) var(--ease-out);
+  }
+}
+@keyframes emote-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px) scale(0.4);
+  }
+}
+@keyframes call-up {
+  from {
+    opacity: 0;
+    transform: translateY(30%) scale(0.5);
+  }
+}
+@keyframes fan-in {
+  from {
+    opacity: 0;
+    transform: translateY(30%) scale(0.3);
+  }
+}
+@keyframes dress-pop {
+  0% {
+    transform: scale(0.9, 1.06);
+  }
+  55% {
+    transform: scale(1.06, 0.95);
+  }
+}
+@keyframes lobby-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- wider screens ---------- */
+/* a computer, a tablet on its side: the table on the left, every game on the right */
+@media (min-width: 900px) and (min-height: 521px) {
+  .app:has(.lobby-screen) {
+    max-width: 1180px;
+  }
+  .lobby {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: var(--space-8);
+    justify-content: center;
+  }
+  .lobby > * {
+    grid-column: 1;
+  }
+  .lobby > .lobby-all {
+    grid-column: 2;
+    grid-row: 1 / span 9;
+  }
+}
+/* a phone on its side: the table as tall as the screen, the rest beside it */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app:has(.lobby-screen) {
+    max-width: none;
+  }
+  /* (styles/landscape.css has a game scroll inside its screen; the lobby is a page) */
+  .lobby-screen .net-body {
+    overflow: visible;
+  }
+  .lobby-screen .net-body > .lobby,
+  .lobby-screen.door > .lobby {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--space-5);
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+  }
+  .lobby > * {
+    grid-column: 2;
+  }
+  .lobby > .lobby-scene {
+    grid-column: 1;
+    grid-row: 1 / span 9;
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  .lobby .round-table {
+    --u: calc((100svh - var(--space-8)) / 470);
+    margin-inline: 0;
+  }
+  .lobby .board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lobby .lobby-dock {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .lobby .round-table .call-card {
+    width: 172px;
+    margin: calc(var(--u) * -118) 0 0 -86px;
+    padding: var(--space-3) var(--space-3) var(--space-1);
+  }
+  .lobby-light {
+    inset: calc(-2 * var(--bar-h)) calc(-1 * var(--gutter)) 0;
+  }
+}

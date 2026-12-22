@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Action, PenaltyEvent, RoomEvent, RoomView, ServerMsg, Stroke, StrokeOp } from "../shared/protocol";
-import { clearIntent, keepTablePid, saveLastRoom, saveName, screenId, tablePid } from "./config";
+import { clearIntent, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { RoomSocket, type Status, type Stop } from "./socket";
+import { savedLook, saveLook } from "./table/look";
 
 /** The drawing on the board, kept outside React: points arrive many times a second. */
 export class StrokeStore {
@@ -222,7 +223,20 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     saveLastRoom(code);
     saveName(nameRef.current);
     clearIntent();
+    // (put away: this is when the way back to the table starts to count, config.ts lastRoom)
+    const away = () => document.hidden && lastRoom() && saveLastRoom(code);
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
   }, [seated, code]);
+  // asked to step away, or the table is over: nothing to come back to
+  useEffect(() => {
+    if (stopped?.kind === "error" && (stopped.code === "kicked" || stopped.code === "no-room")) saveLastRoom(null);
+  }, [stopped]);
+  // the first colour a table gives this phone is its own from then on
+  const color = room?.seats.find((s) => s.id === me)?.c;
+  useEffect(() => {
+    if (seated && color !== undefined && savedLook().c === undefined) saveLook({ c: color });
+  }, [seated, color]);
 
   const act = useCallback((a: Action) => {
     if (!fresh.current && inGame(a)) {
@@ -342,13 +356,15 @@ export function useRoomEvent(fn: (e: RoomEvent) => void) {
 /** True once the server clock passes `at`; re-renders exactly then. */
 export function useReached(at: number | null | undefined) {
   const { now } = useRoom();
-  const [, bump] = useState(0);
+  const [tries, bump] = useState(0);
   const reached = at === null || at === undefined ? false : now() >= at;
   useEffect(() => {
     if (at === null || at === undefined || reached) return;
     const id = window.setTimeout(() => bump((n) => n + 1), Math.max(0, at - now()) + 20);
     return () => window.clearTimeout(id);
-  }, [at, reached, now]);
+    // (`tries`: the server's clock can turn out a little earlier than this phone thought, after the
+    // timer was set; then it has to wait again, or it would never be reached)
+  }, [at, reached, now, tries]);
   return reached;
 }
 

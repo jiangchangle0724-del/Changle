@@ -31,8 +31,8 @@ How it looks, where the art comes from and what a design change has to keep: [DE
   host closes it there, so everyone lands in the table's lobby. (Whoever is the table's host by
   then: a seat that stayed at the table takes the role over when the host has been away a while.)
 * **One phone:** the game card's one-phone button opens `changle.ca/hide/practice`, one player
-  against three computer rivals. It opens on the four places to pick from (`?arena=market` on the
-  address starts there at once).
+  against computers. It opens on what to play and the four places (`?arena=market` on the address
+  starts 混战 there at once, `&play=gauntlet|hot|crown|statues` something else).
 * **Addresses.** The Worker answers `changle.ca/hide` and `changle.ca/hide/*` (the routes in
   `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/hide` leads to the game's card on
   the site, `/hide/tv` to the site's big screen.
@@ -44,8 +44,8 @@ How it looks, where the art comes from and what a design change has to keep: [DE
 
 | Folder | What it is |
 | --- | --- |
-| `src/engine` | The rules of a round: the crowd, movement, punches, tags, the tagged player slipping away, the round's penalty. Pure, shared by the server, the tests and the browser. |
-| `src/room` | One game room: who's in it, the host, the lobby (votes, the penalty switch), the round, the result, and what each phone or big screen is shown (never who is a player). No networking inside. |
+| `src/engine` | The rules of a round: the crowd, movement, punches, tags, the tagged player slipping away, the round's penalty (`index.ts`), and the other ways to play (`modes.ts`). Pure, shared by the server, the tests and the browser. |
+| `src/room` | One game room: who's in it, the host, the lobby (what to play, votes, the penalty switch), the round, 淘汰挑战赛 (`gauntlet.ts`), the computers in empty places (`computers.ts`), the result, and what each phone or big screen is shown (never who is a player). No networking inside. |
 | `src/server` | The Cloudflare Worker. Each room is one Durable Object that moves the crowd 20 times a second during a round. In the lobby it only passes the warm-up's sticks and punches on to the big screen, whose page walks that crowd itself (`src/client/playground.ts`). |
 | `src/client` | The pages: phone screens, the big screen, practice, credits; Chinese and English. |
 | `src/client/art` | The art: the crowd (sculpted by `tools/people`), the four places (built by `tools/places`), the lobby's pictures and the announcer's lines. Ask for a file with `art("name")` (`base.ts`): its address changes with the file, and phones keep it for a year. See DESIGN.md. |
@@ -97,7 +97,8 @@ allows. During a round the room keeps the crowd in memory and stores only what c
 a vote, a tag, the end of the round): a 3-minute round costs about 40 writes and, with four
 players, about 600 requests (each player's stick counts 1 request per 20 messages). The free
 plan's daily limits (100,000 requests, 100,000 writes, 13,000 GB-s) cover about 150 such rounds a
-day.
+day. 淘汰挑战赛 (about ten minutes) counts as three of them; it stops by itself when nobody's left in
+the room. Playing alone costs nothing: practice runs in the page.
 
 ### 第一次接上 Cloudflare（Steve 做一次）
 
@@ -122,6 +123,9 @@ day.
 
 * The round: `MATCH_MS` (3 minutes), `SCORE_TO_WIN` (5), `NPC_COUNT` (18), speeds, punch range and
   timings in `src/engine/index.ts`; `HIDE_AWAY_DISTANCE` for how far a tagged player slips away.
-* The penalty: `roundPenalty` in `src/engine/index.ts`.
+* The other ways to play: fuses, lives, the crown's 45 s and its glint, 木头人's laps, speeds and calls in
+  `src/engine/modes.ts`; 淘汰挑战赛's road, each stage's length and the 16 s between two in
+  `src/room/gauntlet.ts`; how sharp the computers are (`SKILLS`) in `src/room/computers.ts`.
+* The penalty: `roundPenalty` in `src/engine/index.ts` (混战), `penaltyFor` in `src/room/room.ts` (the rest).
 * How long the table's host is kept the host (`HOST_HOLD`, 90 s), and a host who drops off
   (`HOST_GRACE`, 30 s): `src/room/room.ts`.

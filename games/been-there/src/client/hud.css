@@ -430,6 +430,32 @@ html:has(.game) {
   color: var(--gold);
   font-weight: 800;
 }
+/* (what the chips open: a card each) */
+.p-now {
+  display: grid;
+  gap: 14px;
+}
+/* (a city's rule that's on: what it does, in the gold of something to mind) */
+.inforce-chip.rule {
+  color: var(--gold);
+}
+.rule-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rule-icon .ri-pips {
+  stroke-width: 2.6;
+}
+.rule-icon .ri-no {
+  stroke: var(--gel);
+  stroke-width: 2.4;
+}
 .game .now-playing {
   grid-template-columns: 28px minmax(0, 1fr);
   max-width: 320px;
@@ -1828,6 +1854,19 @@ html:has(.game) {
   padding: 0;
   list-style: none;
 }
+/* (six still make one row, a size down) */
+.lobby-card .teams.six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.lobby-card .teams.six .face-ring {
+  --ring: clamp(42px, 13.4vw, 58px) !important;
+}
+/* (the face goes with its ring, whatever size that is here) */
+.lobby-card .teams .face {
+  --size: calc(var(--ring) * 0.8) !important;
+  width: calc(var(--ring) * 0.8);
+  height: calc(var(--ring) * 0.8);
+}
 .lobby-card .teams li {
   display: block;
   width: 100%;
@@ -1876,6 +1915,10 @@ html:has(.game) {
   font: 600 0.72rem/1.2 var(--font);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lobby-card .teams.six b {
+  font-size: 0.78rem;
+  letter-spacing: -0.02em;
 }
 .lobby-card .teams .mine .face-ring {
   box-shadow: 0 0 0 3px var(--gold);

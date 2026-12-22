@@ -1,6 +1,6 @@
 import type { T } from "../../i18n";
 import { trackShare } from "../../lib/track";
-import { drawLine } from "./ink";
+import { paintLines } from "./ink";
 import type { Ink } from "./Replay";
 
 /** A color from the design tokens (the card is drawn on a canvas, which can't read var(--…) itself). */
@@ -47,7 +47,7 @@ export async function drawingCard(ink: readonly Ink[], meta: { word: T; by: stri
   const art = document.createElement("canvas");
   art.width = art.height = B;
   const actx = art.getContext("2d");
-  if (actx) for (const l of ink) drawLine(actx, l.p, l.c, l.w, B);
+  if (actx) paintLines(actx, ink, B);
   ctx.drawImage(art, x0, y0);
   ctx.restore();
 

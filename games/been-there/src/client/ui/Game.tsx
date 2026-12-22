@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BOARD, CITY_AT, groupAt } from "../../engine";
+import { BOARD, CITY_AT, groupAt, type City } from "../../engine";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Stamp } from "../art/stamps";
 import { BUZZ, buzz } from "../controls";
@@ -24,7 +24,8 @@ import { Police, doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
-import { ArrivalLocal, LocalSong, NowPlaying } from "./Local";
+import { RulesNow } from "./RulesOn";
+import { ArrivalHello, ArrivalLocal, ArrivalSay, LocalSong, NowPlaying } from "./Local";
 import { ArrivalFrame } from "./Photo";
 import { moveInPlay, planMove, rideEnd, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
 import { SettingsSheet } from "./Settings";
@@ -263,6 +264,7 @@ export function Game({ v }: { v: RoomView }) {
       {panel === "now" && (
         <Sheet title={t("nowTitle")} onClose={() => setPanel(null)} half>
           <div class="p-now">
+            <RulesNow v={v} />
             <WorldBanner v={v} />
             <NewsBanner v={v} />
           </div>
@@ -503,45 +505,77 @@ export function Feed({ v, n, said }: { v: RoomView; n?: number; said?: boolean }
   );
 }
 
-/** The big screen's card of the city the team on turn has just come to (from `after`, server time: its
- * token there): the picture right across, hello and how to say it, the time and weather there now, the
- * city's rule and the real thing behind it. Who it is, and the dice, are on the board over it. */
-export function Arrival({ v, after = 0 }: { v: RoomView; after?: number }) {
-  const g = v.game!;
-  const s = g.s;
-  const seat = s.turn;
-  const pos = s.ps[seat]?.pos ?? -1;
+/** The city the team on turn has just come to (from `after`, server time: its token there), and the feed's
+ * number of that landing; null between landings and anywhere that's no city. */
+export function arrivedAt(v: RoomView, after = 0) {
+  const s = v.game!.s;
+  const pos = s.ps[s.turn]?.pos ?? -1;
   const city = CITY_AT[pos];
   if (!city || after > serverNow()) return null;
-  let land: { id: number; at: number } | null = null;
-  for (let i = v.feed.length - 1; i >= 0 && !land; i--) {
+  for (let i = v.feed.length - 1; i >= 0; i--) {
     const f = v.feed[i];
-    if (f.t === "game" && f.e.t === "land" && f.e.p === seat) land = { id: f.id, at: f.e.at };
+    if (f.t === "game" && f.e.t === "land" && f.e.p === s.turn) return f.e.at === pos ? { city, land: f.id } : null;
   }
-  if (!land || land.at !== pos) return null;
-  const landId = land.id;
+  return null;
+}
+
+/** How long the city's rule, and then the real thing behind it, stay up on the big screen (ms). */
+const READ_MS = 9000;
+
+/** What the city's rule does, and in its place, after as long as it takes to read out, the real thing behind
+ * it; then the rule again. Both are laid out in the one place, so the card never changes size. */
+function RuleAndFact({ city, factToo }: { city: City; factToo: boolean }) {
+  const [fact, setFact] = useState(false);
+  useEffect(() => {
+    setFact(false);
+    if (!factToo) return;
+    const id = setInterval(() => setFact((x) => !x), READ_MS);
+    return () => clearInterval(id);
+  }, [city.id, factToo]);
+  return (
+    <div class="arrival-turns">
+      <p class="arrival-rule" aria-hidden={fact}>
+        <b>{tx(city.rule.title)}</b>
+        {tx(city.rule.text)}
+      </p>
+      {factToo && (
+        <p class="arrival-fact" aria-hidden={!fact}>
+          <b>{t("realBasis")}</b>
+          {tx(city.basis)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The big screen's card of that city: its picture right across with its name and hello over it, then what
+ * its rule does and the real thing behind it, in turn, big enough for the sofa; how to say hello, the time
+ * and the weather there as far as there's room (ui/Fit.tsx leaves them out rather than shrink). Who
+ * has come, and what the table waits for, are over it (ui/Departures.tsx). */
+export function Arrival({ v, after = 0 }: { v: RoomView; after?: number }) {
+  const g = v.game!;
+  const seat = g.s.turn;
+  const here = arrivedAt(v, after);
+  if (!here) return null;
+  const { city, land: landId } = here;
   const stamped = v.feed.some((f) => f.id >= landId && f.t === "game" && f.e.t === "stamp" && f.e.p === seat);
   const lang = getLang();
   return (
     <article class="arrival" key={landId}>
-      <ArrivalFrame id={city.id} />
+      <div class="arrival-top">
+        <ArrivalFrame id={city.id} />
+        <div class="arrival-over">
+          <h3>
+            {tx(city.name)} <small>{lang === "zh" ? city.name.en : city.name.zh}</small>
+          </h3>
+          <ArrivalHello city={city.id} />
+        </div>
+      </div>
       <div class="arrival-text">
-        <h3>
-          {tx(city.name)} <small>{lang === "zh" ? city.name.en : city.name.zh}</small>
-        </h3>
+        <ArrivalSay city={city.id} />
+        {/* (the real thing behind the rule, not while the quiz is asking about this very city) */}
+        <RuleAndFact city={city} factToo={!(g.trivia?.open && g.trivia.city === city.id)} />
         <ArrivalLocal v={v} city={city.id} land={landId} seat={seat} />
-        <p class="arrival-rule">
-          <b>{tx(city.rule.title)}</b>
-          {tx(city.rule.text)}
-        </p>
-        {/* The real fact behind the rule, for the room to read. Not while the quiz is asking about this very city. */}
-        {!(g.trivia?.open && g.trivia.city === city.id) && (
-          <p class="arrival-fact">
-            <b>{t("realBasis")}</b>
-            {colon()}
-            {tx(city.basis)}
-          </p>
-        )}
       </div>
       {/* (the song playing has a place of its own: TvNowPlaying) */}
       {stamped && (

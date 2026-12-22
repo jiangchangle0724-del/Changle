@@ -9,45 +9,17 @@ import { playersOf } from "../online/players";
 import { t } from "../i18n";
 import { gsap, reduced } from "../lib/anim";
 import { sfx } from "../lib/sfx";
-import { useReactionLabel } from "../online/Overlays";
 import { SeatFace } from "../online/People";
 import { useRoom, useRoomEvent } from "../online/RoomContext";
-import { timesOf, type PenaltyEvent, type Reaction, type RoomView, type SeatView } from "../shared/protocol";
+import { timesOf, type PenaltyEvent, type RoomView, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { joinLink, useQr } from "./parts";
 
 /**
- * The room's moments on a big screen, over any game: reactions floating up, the penalty stamped
- * across the screen as on the phones, the table code in a corner. The TV shows them, and so does a phone that only
- * watches (the one that may be mirrored to a TV).
+ * The room's moments on a big screen, over any game: the penalty stamped across the screen as on the
+ * phones, the table code in a corner (a shout is online/table/Shouts.tsx). The TV shows them, and so
+ * does a phone that only watches (the one that may be mirrored to a TV).
  */
-
-type Float = { id: number; r: Reaction; name: string; x: number };
-
-export function TvReactions() {
-  const { nameOf } = useRoom();
-  const { lang } = useStore();
-  const label = useReactionLabel();
-  const [items, setItems] = useState<Float[]>([]);
-  const seq = useRef(0);
-  useRoomEvent((e) => {
-    if (e.k !== "react") return;
-    const id = ++seq.current;
-    const x = 8 + Math.random() * 84;
-    setItems((list) => [...list.slice(-9), { id, r: e.r, name: nameOf(e.pid), x }]);
-    window.setTimeout(() => setItems((list) => list.filter((f) => f.id !== id)), 3000);
-  });
-  return (
-    <div className="tv-reacts" aria-hidden="true">
-      {items.map((f) => (
-        <span key={f.id} className={`tv-react tv-react-${f.r}`} style={{ left: `${f.x}%` }}>
-          <span className={lang === "zh" ? "zh-display" : "en-display"}>{label(f.r)}</span>
-          <small>{f.name}</small>
-        </span>
-      ))}
-    </div>
-  );
-}
 
 /**
  * The penalty as every phone at the table shows it (components/PenaltyStamp): the room flashes,
@@ -75,21 +47,24 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   // a game's own forfeit (Drama's) comes first, as on the phones; then the host's own penalty
   const custom = cur ? (cur.say ? t(lang, cur.say) : room.penalty.trim()) : "";
   const safe = cur?.kind === "safe";
-  const glass = !!cur && !safe && !custom;
+  // 七八九 shows it itself, behind the words
+  const scene = !!(cur?.glass || cur?.times) && room.playing === "dice";
+  const glass = !!cur && !safe && !custom && !scene;
   useLayoutEffect(() => {
     if (!cur) return;
-    setLevel(1);
     const kind = cur.kind;
+    const [from, to] = cur.glass ?? [1, kind === "safe" ? 1 : kind === "full" ? 0.02 : kind === "two" ? 0.5 : 0.72];
+    setLevel(from);
     const timers: number[] = [];
     if (sound) {
       if (kind === "safe") timers.push(window.setTimeout(() => sfx.safe(), 120));
       else {
         timers.push(window.setTimeout(() => sfx.stamp(0.7), 90));
         if (kind === "everyone") timers.push(window.setTimeout(() => sfx.clink(0.6), 560));
-        if (!custom) timers.push(window.setTimeout(() => sfx.pour(kind === "full" ? 1.2 : kind === "two" ? 0.8 : 0.55, 0.6), 760));
+        if (!custom && !scene) timers.push(window.setTimeout(() => sfx.pour(kind === "full" ? 1.2 : kind === "two" ? 0.8 : 0.55, 0.6), 760));
       }
     }
-    timers.push(window.setTimeout(() => setLevel(kind === "safe" ? 1 : kind === "full" ? 0.02 : kind === "two" ? 0.5 : 0.72), 700));
+    timers.push(window.setTimeout(() => setLevel(to), 700));
     const el = ref.current;
     const still = reduced();
     const tl = gsap.timeline();
@@ -125,14 +100,14 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   // done once, twice for two sips, or as many times as the game says (7-8-9's pot); a named forfeit once
   const n = timesOf(cur);
   const big = safe ? ui("safe") : custom || (lang === "zh" ? "喝" : "Drink");
-  const second = safe ? (lang === "zh" ? "Safe" : "免罪") : custom ? (n > 1 ? `×${n}` : "") : cur.kind === "full" ? ui("finish") : everyone ? ui("everyoneDrinks") : cur.kind === "two" ? ui("twoSips") : ui("sip");
+  const second = safe ? (lang === "zh" ? "Safe" : "免罪") : custom ? (n > 1 ? `×${n}` : "") : cur.much ? t(lang, cur.much) : cur.kind === "full" ? ui("finish") : everyone ? ui("everyoneDrinks") : cur.kind === "two" ? ui("twoSips") : ui("sip");
   const seats = cur.who.map((pid) => room.seats.find((s) => s.id === pid)).filter(Boolean) as SeatView[];
   const done = drank[cur.id] ?? [];
   const mark = custom ? ui("doneMark") : ui("drankMark");
-  // 流氓十三张 shows whoever it landed on, drinking, in place of the glass (as on the phones)
-  const colors = room.playing === "rogue" && !safe ? tableColors(playersOf(room.seats)) : null;
+  // 流氓十三张 and 真心话大冒险 show whoever it landed on, drinking, in place of the glass (as on the phones)
+  const colors = (room.playing === "rogue" || room.playing === "truth") && !safe ? tableColors(playersOf(room.seats)) : null;
   return (
-    <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom && !safe ? "is-custom" : ""}`} ref={ref} role="status">
+    <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom && !safe ? "is-custom" : ""} ${scene ? "is-scene" : ""}`} ref={ref} role="status">
       <i className="tv-stamp-flash" aria-hidden="true" />
       <div className="tv-stamp-names">
         {everyone ? (
@@ -157,7 +132,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
         </div>
         {colors ? (
           <div className="tv-stamp-glass">
-            <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : "drink"} />
+            <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : cur.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup" ? "cup" : "drink"} />
           </div>
         ) : (
           glass && (
@@ -251,17 +226,6 @@ export function useScreenFx(on: boolean) {
       case "grab":
         sfx.pluck(Math.min(10, Math.max(0, (e.data?.[0] ?? 2) - 2)), 0.9);
         return;
-      case "dice": {
-        sfx.dice(0.95, 0.9);
-        const [a, b] = e.data ?? [0, 0];
-        window.setTimeout(() => {
-          if (a === 1 && b === 1) sfx.gong("small");
-          else if (a + b === 7) sfx.pour(0.6);
-          else if (a + b === 8 || a + b === 9) sfx.drum();
-          else sfx.settle();
-        }, 980);
-        return;
-      }
       // 林波舞: everyone got under the bar
       case "level":
         sfx.lift();

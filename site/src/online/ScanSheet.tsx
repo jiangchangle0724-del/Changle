@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sfx";
 import { setJoinVia } from "../lib/track";
-import { navigate } from "../router";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
+import { goToTable, loadRoom } from "./door";
 import { readScan } from "./scan";
 import "./scan.css";
 
@@ -42,6 +42,7 @@ export function ScanSheet({ open, onClose, onTypeCode, lang }: { open: boolean; 
     let timer = 0;
     let calm = 0;
     const decoder = import("qr/decode.js");
+    loadRoom().catch(() => {});
     const stop = () => {
       stopped = true;
       window.clearTimeout(timer);
@@ -100,7 +101,7 @@ export function ScanSheet({ open, onClose, onTypeCode, lang }: { open: boolean; 
             if (what) {
               stop();
               haptic(20);
-              if (what.kind === "table") { setJoinVia("scan"); navigate(`/t/${what.code}`); }
+              if (what.kind === "table") { setJoinVia("scan"); void goToTable(what.code); }
               else window.location.assign(what.href);
               return;
             }

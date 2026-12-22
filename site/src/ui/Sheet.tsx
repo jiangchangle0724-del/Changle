@@ -7,6 +7,7 @@ import { labels } from "./labels";
 import { tokenMs } from "./tokenTime";
 import { useScreenAnchor } from "./screenAnchor";
 import { lockScroll } from "./scrollLock";
+import { useSheetDrag } from "./useSheetDrag";
 import type { CSSProperties } from "react";
 import type { SheetProps } from "./types";
 import "./Sheet.css";
@@ -20,12 +21,10 @@ export function Sheet(props: SheetProps) {
   shown.current = props.open;
   const onClose = useRef(props.onClose);
   onClose.current = props.onClose;
-  // a sheet on its way out (still fading) can't be closed a second time: a swipe on the handle is
-  // followed by a click on it, and Esc or the backdrop still work during the exit
+  // a sheet on its way out (still fading) can't be closed a second time: Esc and the backdrop still work during the exit
   const close = useRef(() => {
     if (shown.current) onClose.current();
   });
-  const start = useRef<{ x: number; y: number } | null>(null);
   const restore = useRef<(() => void) | null>(null);
   useEffect(() => {
     const node = dialog.current;
@@ -46,11 +45,24 @@ export function Sheet(props: SheetProps) {
         restore.current = null;
       };
     }
+    // (opened again while it was leaving: what a throw left on it comes off too, as when it closes)
+    if (node.classList.contains("ui-sheet-leaving")) node.dispatchEvent(new Event("close"));
     node.classList.remove("ui-sheet-leaving");
     if (!node.open) node.showModal();
   }, [props.open]);
   // on an iPhone, stood on the bottom of the screen by its own numbers (ui/screenAnchor)
   useScreenAnchor(dialog, props.open, true);
+  // it follows the finger: dragged down, thrown away, sprung back (ui/sheetdrag)
+  useSheetDrag(true, () => {
+    const node = dialog.current;
+    return node && {
+      sheet: node,
+      handle: ".ui-sheet-handle",
+      dim: { on: node, pseudo: "::backdrop", frames: [{ opacity: 1 }, { opacity: 0 }] },
+      live: () => node.open && !node.classList.contains("ui-sheet-leaving"),
+      close: () => close.current(),
+    };
+  });
   useEffect(() => {
     const node = dialog.current;
     return () => {
@@ -113,23 +125,6 @@ export function Sheet(props: SheetProps) {
         type="button"
         aria-label={labels.close[props.lang]}
         onClick={() => close.current()}
-        onPointerDown={(event) => {
-          start.current = { x: event.clientX, y: event.clientY };
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerUp={(event) => {
-          const p = start.current;
-          start.current = null;
-          if (
-            p &&
-            event.clientY - p.y > 44 &&
-            event.clientY - p.y > Math.abs(event.clientX - p.x)
-          )
-            close.current();
-        }}
-        onPointerCancel={() => {
-          start.current = null;
-        }}
       >
         <span />
       </button>

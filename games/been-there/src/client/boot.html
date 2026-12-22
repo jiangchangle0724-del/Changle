@@ -3,6 +3,9 @@
      name is drawn (from the game's own fonts), the picture has a tiny stand-in inside the page: neither
      waits for a file. Everything it needs is in here. -->
 <style>
+  /* (from the site's card to the table, and back, one page melts into the other, as in the site's other apps) */
+  @view-transition { navigation: auto; }
+  @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
   html { background: #100d26; }
   #boot { position: fixed; z-index: 90; inset: 0; overflow: hidden; background: #17132e url(data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAADwBQCdASoSABoAPu1qrlCppaQiqAqpMB2JaACdMoM8WQzbbYB4YOCSzaB58SvuGfLGMzrR1hYpMAD44VwJBhOdXUfbgZt+ldE3yg8eGwvp0IuXUX6tk16a7olWHVZE9seqqkVTajhRFZiLN0RAe+9OBOb9nAhzn/fzkY2SvIW86LAElH4QG24mqwx/qwBuPcuT5axQi82dbfWCAO+f5WZQwNXO2UPO+N20iJy8rdS91+ZVV4IDgo8qmLwiQlq+UliAhmX1mTsAAA==) 50% 0 / cover no-repeat; transition: opacity 0.4s ease-out; }
   #boot img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.09); }

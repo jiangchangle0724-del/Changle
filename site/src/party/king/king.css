@@ -302,6 +302,7 @@
   box-shadow: var(--shadow-flat);
 }
 .kg-heat button {
+  position: relative;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -319,26 +320,22 @@
   background: var(--dusk-3);
   color: var(--moon);
 }
-/* one, two or three little flames */
 .kg-chili {
-  --f: var(--gel-mint);
-  display: inline-block;
-  width: 7px;
-  height: 11px;
-  border-radius: 60% 40% 50% 50% / 72% 60% 44% 40%;
-  background: var(--f);
+  flex: none;
+  color: var(--gel-mint);
 }
 .kg-chili.is-2 {
-  --f: var(--gel-amber);
-  box-shadow: 9px 0 0 var(--f);
-  margin-right: 9px;
+  color: var(--gel-amber);
 }
 .kg-chili.is-3 {
-  --f: var(--stop);
-  box-shadow:
-    9px 0 0 var(--f),
-    18px 0 0 var(--f);
-  margin-right: 18px;
+  color: var(--stop);
+}
+.kg-stem {
+  stroke: var(--gel-mint);
+}
+/* (a green one's stem is a darker green) */
+.kg-chili.is-1 .kg-stem {
+  stroke: color-mix(in oklab, var(--gel-mint) 62%, var(--night));
 }
 .kg-offers {
   display: grid;
@@ -348,6 +345,7 @@
   list-style: none;
 }
 .kg-offer {
+  position: relative;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
@@ -444,7 +442,8 @@
   color: var(--kg-silk-1);
   font: 900 0.86em / 1 var(--font-display);
   font-variant-numeric: tabular-nums;
-  vertical-align: -0.28em;
+  /* (level with the characters beside it: their middle, not their baseline) */
+  vertical-align: 0.04em;
 }
 .kg-offer .kg-coin {
   background: color-mix(in oklab, var(--kg-gold) 20%, transparent);
@@ -475,6 +474,7 @@
   gap: var(--space-2);
 }
 .kg-coin.is-pick {
+  position: relative;
   width: 52px;
   height: 52px;
   margin: 0;
@@ -646,7 +646,8 @@
   background: var(--who);
   color: var(--night);
   line-height: 1.36;
-  vertical-align: baseline;
+  /* (the name on the line's own baseline: the coin in front of it has a higher one) */
+  vertical-align: 0.11em;
 }
 .kg-amen {
   justify-self: start;
@@ -662,6 +663,7 @@
   animation: kg-keepit var(--dur-enter) var(--ease-out) both;
 }
 .kg-keepit button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1153,8 +1155,9 @@
   .kg:is(.is-order, .is-judge) > .kg-window {
     flex-basis: 84px;
   }
+  /* (never smaller than what's said the rest of the time) */
   .kg-say.is-big {
-    font-size: clamp(1.375rem, 7vw, 1.875rem);
+    font-size: clamp(1.75rem, 8.6vw, 2.25rem);
   }
   .kg.is-order > .kg-says {
     min-height: 0;

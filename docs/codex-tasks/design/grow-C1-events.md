@@ -32,6 +32,10 @@ budget stays as it is). Paste the output into the PR.
 | `again` | someone taps 再来一局 / play again in a game's summary | the game id |
 | `join` | someone sits down at an online table | `scan` (from the scan sheet), `code` (typed), `link` (opened a /t/ link) |
 | `share` | a share button is used (`navigator.share`, a poster saved, an invite copied) | where: the game id, or `invite` |
+| `open` | (tools, 2026-12-22) a friend's phone has the shared link open for the first time | the tool's id: `when`, `eat`, `split`, `tuan` |
+| `fill` | (tools) that friend does their part for the first time: fills in, votes, orders. Counted as well as `join`, which doesn't say where | the tool's id |
+| `set` | (tools) it's decided: the time is set, the place chosen | the tool's id |
+| `step` | how far people get inside a tool on its own address. Only through the rooms server's door for tools (`site/worker/tool.ts`); a page that sends it is not counted | `<tool>-<step>`, which the tool's own server checks |
 | `pay` | back from Stripe's Checkout with a confirmed payment (the member page's `paid` state turns into "in") | the plan: `month`, `year`, `life` |
 
 Each event also carries `m` (mode: `one` one phone, `net` online table, `tv` big screen, `-` when it doesn't
@@ -81,6 +85,11 @@ tokens only:
   shares, payments.
 - Starts by game, top 10, last 7 days, with mode split (one phone, online, big screen).
 - Visits by source, last 7 days.
+- (2026-12-22) A tool that counts any of `open`, `fill` and `set`: its steps, last 7 days: made (`start` and
+  `again`), opened, filled in (and its share of opened), settled (and its share of made), passed on. 约时间
+  does; another tool only has to send them. A tool that isn't in `GAMES` gets its name in `tools`.
+- (2026-12-22) `step`: a table of its own, the last 7 days beside the whole count (kept for 400 days). It
+  isn't there until a tool has counted one.
 - A note in small type: counted without names or devices; our own test robots are left out.
 
 ## Where to call track()

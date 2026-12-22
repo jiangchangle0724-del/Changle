@@ -956,6 +956,10 @@ html.has-sheet body {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+.sheet-foot .share-dots {
+  margin-top: var(--space-2);
+  text-align: center;
+}
 .share-dots i {
   display: inline-grid;
   place-items: center;
@@ -1368,6 +1372,30 @@ html.has-sheet body {
   content: "";
   position: absolute;
   inset: -14px -16px -12px;
+}
+/* what a guest is told, and the button beside it: under it, all the way across, where the words are too big for both */
+.foot-wait .foot-in {
+  flex-wrap: wrap;
+  padding-left: 6px;
+}
+.foot-wait .foot-say {
+  flex: 999 1 7.5em;
+  padding-left: 18px;
+}
+.foot-wait .foot-in > .btn {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+@media (max-width: 359px) {
+  .foot-wait .foot-say {
+    flex-basis: 6.5em;
+  }
+  .foot-wait .foot-in > .btn {
+    padding: 0 var(--space-4);
+  }
+  .foot-wait .btn svg {
+    display: none;
+  }
 }
 .foot-plain .foot-in {
   padding: 0;

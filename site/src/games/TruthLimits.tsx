@@ -21,72 +21,54 @@ const WHAT: Record<Limit, { zh: string; en: string }> = {
   mild: { zh: "大家玩辣的，你也只抽温和的", en: "mild cards even at a spicy table" },
 };
 
-export const limitName = (l: Limit, lang: Lang) => NAMES[l][lang];
+/** What each limit skips, a line each. */
+export function LimitsWhat({ lang }: { lang: Lang }) {
+  return (
+    <ul className="limits-what">
+      {LIMITS.map((l) => (
+        <li key={l}>
+          <strong>{NAMES[l][lang]}</strong>
+          {lang === "zh" ? "：" : ": "}
+          {WHAT[l][lang]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One person's limits, on or off. */
+export function LimitPills({ lang, on, onChange }: { lang: Lang; on: Limit[]; onChange: (list: Limit[]) => void }) {
+  return (
+    <div className="limits-pills">
+      {LIMITS.map((l) => (
+        <Pill
+          key={l}
+          kind="toggle"
+          tone={l === "mild" || l === "hot" ? "accent" : "warning"}
+          selected={on.includes(l)}
+          onToggle={(sel) => onChange(sel ? [...on.filter((x) => x !== l), l] : on.filter((x) => x !== l))}
+        >
+          {NAMES[l][lang]}
+        </Pill>
+      ))}
+    </div>
+  );
+}
 
 /**
- * 每人底线: the cards a player would rather skip. On one phone the table sets them for each person
- * (and the phone keeps them for next time); online each phone sets its own, and nobody else sees.
+ * 我的底线 (online): the cards this phone's player would rather skip. Nobody else sees them, and the
+ * phone keeps them for next time. On one phone each person's are in 这桌的人 (TruthPeople.tsx).
  */
-export function TruthLimits({
-  open,
-  onClose,
-  lang,
-  people,
-  limits,
-  onChange,
-}: {
-  open: boolean;
-  onClose: () => void;
-  lang: Lang;
-  /** one phone: everyone at the table; online: just this phone's player (no name shown) */
-  people: { id: string; name?: string }[];
-  limits: Record<string, Limit[]>;
-  onChange: (id: string, list: Limit[]) => void;
-}) {
+export function TruthLimits({ open, onClose, lang, limits, onChange }: { open: boolean; onClose: () => void; lang: Lang; limits: Limit[]; onChange: (list: Limit[]) => void }) {
   const zh = lang === "zh";
-  const mine = people.length === 1 && !people[0].name;
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} title={mine ? (zh ? "我的底线" : "My limits") : zh ? "每人底线" : "Everyone's limits"}>
+    <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "我的底线" : "My limits"}>
       <div className="limits-form">
         <p className="own-lead">
-          {mine
-            ? zh
-              ? "只有你自己看得到。抽到你的时候，会跳过你关掉的题。"
-              : "Only you can see these. When it's your turn, the cards you switch off are skipped."
-            : zh
-              ? "谁有不想碰的题，在这里替 TA 选上。抽到 TA 的时候会跳过，下次打开还在。"
-              : "Pick what each person would rather skip. Their cards will steer clear, and the phone remembers next time."}
+          {zh ? "只有你自己看得到。抽到你的时候，会跳过你关掉的题。" : "Only you can see these. When it's your turn, the cards you switch off are skipped."}
         </p>
-        <ul className="limits-what">
-          {LIMITS.map((l) => (
-            <li key={l}>
-              <strong>{NAMES[l][lang]}</strong>
-              {zh ? "：" : ": "}
-              {WHAT[l][lang]}
-            </li>
-          ))}
-        </ul>
-        {people.map((p) => {
-          const on = limits[p.id] ?? [];
-          return (
-            <div key={p.id} className="limits-row" role="group" aria-label={p.name ?? (zh ? "我的底线" : "My limits")}>
-              {p.name && <span className="limits-name">{p.name}</span>}
-              <div className="limits-pills">
-                {LIMITS.map((l) => (
-                  <Pill
-                    key={l}
-                    kind="toggle"
-                    tone={l === "mild" || l === "hot" ? "accent" : "warning"}
-                    selected={on.includes(l)}
-                    onToggle={(sel) => onChange(p.id, sel ? [...on.filter((x) => x !== l), l] : on.filter((x) => x !== l))}
-                  >
-                    {NAMES[l][lang]}
-                  </Pill>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+        <LimitPills lang={lang} on={limits} onChange={onChange} />
+        <LimitsWhat lang={lang} />
       </div>
     </Sheet>
   );

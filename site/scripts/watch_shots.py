@@ -38,7 +38,7 @@ with sync_playwright() as p:
     for gid, steps in [
         ("dice", lambda: (host.get_by_role("button", name="掷骰子").click(), host.wait_for_timeout(1500))),
         ("wheel", lambda: (host.get_by_role("button", name="转一个").click(), host.wait_for_timeout(5500))),
-        ("truth", lambda: (host.get_by_role("button", name="转瓶子").click(), host.wait_for_timeout(5500))),
+        ("truth", lambda: (host.locator(".td-dock .ui-button").last.click(), host.wait_for_timeout(6500))),
     ]:
         T.start_game(host, everyone, gid)
         try:

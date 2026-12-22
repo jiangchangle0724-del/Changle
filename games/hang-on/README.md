@@ -37,7 +37,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `src/physics/scroll.test.ts` | 卷屏（11-26）：屏幕开局停着、按时挪、到头停（往右、往上）；落在后面被甩掉、复活在屏幕里最靠前的检查点、屏幕里没有就等；跑在前头没事 |
 | `src/items.ts`、`src/item-text.ts` | 道具（A9）有哪几样、小图标（物理和房间协议也用，什么都不 import）；名字和一句话说明（中英两套） |
 | `src/goals.ts`、`src/goal-text.ts`、`src/host/progress.ts` | 每关小目标和红包（A9b）：三颗星（准时、少摔、红包拿齐）怎么算、给人看的话、这台主机上记下的星和红包；`src/goals.test.ts` 测它们 |
-| `src/render/` | 画面（A3，Pixi 8；A8 加了 2.5D）：`stage.ts` 镜头（开局从终点扫回起点、过关推近）、图层、事件→动效、慢动作、落地影子；`backdrop.ts` 两个世界的视差背景（远景画虚化、灯的斜光）；`depth.ts` 台子的侧面，跟着镜头透视；`fore.ts` 近景虚化的光斑和热气；`terrain.ts` 平台按材质贴图、饼干、蜡烛、灯、旗；`dumpling.ts` 糯米团（明暗和高光、脸、帽子、眼镜、挤压拉伸、复活掉落）；`fx.ts` 粒子池（纸屑会翻面）；`framewatch.ts` 掉帧就少画（画多细三级：电脑全画，手机不画近景光斑和斜光，再掉帧台子不画侧面）；`art.ts` 色板和程序画的贴图 |
+| `src/render/` | 画面（A3，Pixi 8；A8 加了 2.5D）：`stage.ts` 镜头（开局从终点扫回起点、过关推近）、图层、事件→动效、慢动作、落地影子；`backdrop.ts` 两个世界的视差背景（远景画虚化、灯的斜光）；`depth.ts` 台子的侧面，跟着镜头透视；`fore.ts` 近景虚化的光斑和热气；`terrain.ts` 平台按材质贴图、饼干、蜡烛、灯、旗；`hazards.ts` 尖的和火锅、`boulder.ts` 大石头、`crafts.ts` 酱瓶和飞船、`chase.ts` 卷屏后面追过来的雪崩、黑影、蒸汽；`dark.ts` 黑屋子的光；`dumpling.ts` 糯米团（明暗和高光、脸、帽子、眼镜、挤压拉伸、复活掉落）；`fx.ts` 粒子池（纸屑会翻面）；`framewatch.ts` 掉帧就少画（画多细三级：电脑全画，手机不画近景光斑和斜光，再掉帧台子不画侧面）；`art.ts` 色板和贴图（`art/tex/` 里画好的图，用到哪种下哪种；没下来之前用程序画的顶着，地址在 `plates.ts`、`paints.ts`） |
 | `src/render/mood.ts`、`mood.test.ts` | 表情（A14）：物理给的五种之外，画面看处境加几种：被摆锤撞晕（转圈的眼睛、头上三颗星转）、底下的水离脚不到 230 像素吓（瞪眼、小圆嘴、冒汗）、手酸了累（耷拉眼皮、张嘴喘）、在刮着的风里眯眼（身子往风那边歪）、过检查点乐；谁先：晕 > 吓 > 累 > 风里 > 乐。镜头抖改成 trauma（出事往上加、每秒掉 1.5，幅度按平方，几个正弦叠起来，减弱动效时不抖） |
 | `src/audio/sfx.ts` | 音效（A3）：全部 WebAudio 现场合成，没有音频文件；每个人的尖叫音高不同 |
 | `src/audio/music.ts`、`themes.ts`、`composer.ts`、`tension.ts` | 背景音乐（11-13）：每个场景一首（难关是小调版），跟着局面紧张起来（有人快掉下去时更快、鼓更密）；全部现场合成。`music.test.ts` 测曲子、紧张和合成的音高 |
@@ -47,12 +47,12 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `src/levels.ts` | 关卡表：`levels/*.json`（C1 的 12 关，旧关 7 号起归中等，v2 关归困难）按 id 末尾的号排，最后是彩蛋关「桌上杂技」；`levelsFor(玩法)` 给每种玩法自己的一串（大团队是 `levels/team/`，坐不住是场地）；节日关 `levels/fest/` 节日那几天排在简单那一串最前面 |
 | `src/fest.ts`、`src/render/festive.ts` | 节日关（11-26）：哪天是哪个节日（春节、中秋、圣诞、万圣节，按本地日期；`?fest=xmas` 当成圣诞、`?fest=none` 不要节日），画面上挂的装饰（灯笼、彩灯、南瓜灯、月亮、烟花、孔明灯、蝙蝠）。`src/fest.test.ts` 测日历和节日关排在哪（CONTRACTS「节日关契约」） |
 | `src/server/` | 房间服务（A2）：`worker.ts` 是 Cloudflare Worker 和 Durable Object `HangOnRoom`，`room.ts` 是房间逻辑（纯，有测试）。Cloudflare 只做三件事：发房间码、交换 WebRTC 信令、直连失败时中转输入。联机桌（A15）：`GET /hang-on/api/rooms/CODE` 回这局在大厅、在玩还是结束了；主机连房间带钥匙，一局只有一个主机（另一台是 `hostTaken`）。闪退自动记录（11-25）：`reports.ts` 和 Durable Object `HangOnReports`（一个盒子），页面那头是 `src/report.ts`，见 CONTRACTS「闪退记录契约」。每日一关的排行榜（11-26）：`board.ts` 和 Durable Object `HangOnBoard`（一个盒子），`POST/GET /hang-on/api/daily`，见 CONTRACTS「每日一关契约」 |
-| `editor/index.html` + `src/editor/` | 关卡编辑器（11-26）：`/hang-on/editor/`，画关、试玩、分享（整关在链接里）；`model.ts` 是关和工具（`model.test.ts` 测它），`main.ts` 画和点、试玩、分享、草稿和「我的关」。见 CONTRACTS「关卡编辑器契约」 |
+| `editor/index.html` + `src/editor/` | 关卡编辑器（11-26，12-22 换成 3.0）：`/hang-on/editor/`，画关、试玩、分享（整关在链接里）；`model.ts` 是关和工具（`model.test.ts` 测它），`main.ts` 画和点，`still.ts` 给游戏的画面一个停着的局面，`play.ts` 试玩，`sheets.ts` 几张纸，`templates.ts` 搭好的样子，`words.ts` 和 `tool-art.ts` 是字和图。见 CONTRACTS「关卡编辑器契约」 |
 | `src/custom.ts` | 自制关（11-26）：码怎么压、怎么解，别人给的关怎么收拾（`cleanCustom`，只留编辑器放得出来的、数夹在范围里）；主机页 `?custom=码`、手机局的 `Cast.custom` 用。`src/custom.test.ts` 测它 |
 | `src/daily.ts` | 每日一关（11-26）：温哥华的日期、每天挑第几关、成绩怎么收拾和排（主机页和房间服务器共用）；挑哪关在 `src/levels.ts` 的 `dailyLevel`。`src/daily.test.ts`、`src/server/board.test.ts` 测它们 |
 | `src/net/` | 链路（A2）：`protocol.ts` 房间和链路的消息，`host-link.ts` 主机这头（发 offer、不可靠无序的数据通道、每 250 ms 量往返、3 秒没通就绕路），`pad-link.ts` 手柄这头（答 offer、每帧发输入、断了自己回来），`latency.ts` 往返统计，`snap.ts` 手机局的画面快照（主机压、手机拼成 `RemoteSim`） |
 | `index.html` + `src/host/` | 主机页：开房、跑物理、画画面、发菜单。在手机上打开就是手机局（房主也玩），电脑、电视上打开是大屏。大厅、结算、各张纸在 `src/ui/`；精彩回放在 `highlights.ts`，大厅里自己动的糯米团在 `idle.ts` |
-| `src/ui/` | 界面（3.0）：四种屏幕（房主手机、加入的手机、电视、电视局的手柄）共用的大厅 `home.ts`（`front.ts` 管它和它的几张纸）、选关地图 `map.ts`、邀请 `invite.ts`、换装和道具 `wardrobe.ts`、扭蛋机和成就和排行 `prizes.ts`、设置 `options.ts`、菜单 `pause.ts`、结算 `results.ts`、加入那页 `join.ts`、顶上那一条 `hud.ts`、摇杆和手套 `thumb.ts`、锁着竖屏也能玩 `rotate.ts`。见 CONTRACTS「界面契约」 |
+| `src/ui/` | 界面（3.0）：四种屏幕（房主手机、加入的手机、电视、电视局的手柄）共用的大厅 `home.ts`（`front.ts` 管它和它的几张纸）、选关地图 `map.ts`、邀请 `invite.ts`、换装和道具 `wardrobe.ts`、扭蛋机和成就和排行 `prizes.ts`、设置 `options.ts`、菜单 `pause.ts`、结算 `results.ts`、加入那页 `join.ts`、顶上那一条 `hud.ts`、摇杆和手套 `thumb.ts`、锁着竖屏也能玩 `rotate.ts`、第一次玩手把手教 `coach.ts`（走到哪一步看手上做到了没有：`coach-steps.ts`）、结算页「晒一下」出一张图 `share-card.ts`（到顶那一刻的画面是 `Stage.photo`）、代替 emoji 的小图和表情的脸 `pics.ts`。见 CONTRACTS「界面契约」 |
 | `watch/index.html` + `src/watch/` | 观众页（11-26）：不玩的人手机上押谁先掉、投票帮一把或捣个乱、起哄；只连房间不走直连，不画画面。账和单子在 `src/crowd.ts`，大屏和手机局共用的飘字、盖一层在 `src/crowd-ui.ts`（CONTRACTS「观众契约」） |
 | `pad/index.html` + `src/pad/` | 加入的手机。扫码进来只问名字（来过的直接进去）。手机局里 `view.ts`（带 Pixi，用到才下载）在后面画画面，电视局里就是手柄。左半边按住拖动是浮动摇杆，右半边两只手套按住就是抓，一个拇指能来回滚（`controls.ts`，手机局的房主也用）；手套上面是道具键（速冻、拉面、荷叶），队友摔死时亮救生圈（召唤）；右上角的笑脸是八句表情和放屁。大厅和结算跟主机一样：谁按开始、下一关、回大厅都行，电视那边不用碰。iPhone 不给网页全屏：设置里写了怎么「添加到主屏幕」（`public/pad.webmanifest`） |
 | `play.html` + `src/dev/` | 物理开发页：不联网，键盘 / 鼠标 / 触屏直接玩，画面和主机页同一套，能录回放。样板关 `?level=proto-10`（推大石头）、`proto-11`（卷屏）在 CONTRACTS「推大石头、卷屏」；`?fest=xmas`（cny、midautumn、halloween）挂节日的装饰 |
@@ -60,6 +60,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
 | `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面；锁着竖屏开局画面自己转过来、摇杆跟着转 |
 | `scripts/level-shots.mjs` | 给每一关拍小图（照录像跑到好看的地方拍一张，存 `art/shots/<关>.webp`）：新关、改了画法以后跑 `node scripts/level-shots.mjs [关的编号…]` |
+| `scripts/textures.py` | 台子的贴图：木板、青花瓷、钢板、茶布、冰、雪、青砖、舱壁、竹编，全是代码画的，存 `art/tex/`（要 cairocffi、numpy、opencv、pillow） |
 | `scripts/ui-font.py` | 界面字体：把代码里写到的中文字挑出来做成小文件。加了新的中文要重跑 |
 | `scripts/run-levels.mjs` | 关卡验收（`npm run levels`）：每关的格式、大小、检查点、机关、回放都得过；难关和按人数摆的关另有规则（`CONTRACTS.md`「关卡契约」） |
 | `scripts/probe.mjs` | 乱按探路（`npm run probe`）：每一段让 1 个人、2 个人乱按，看到不到得了下一个检查点；大关每关至少两段一两个人过不去（`CONTRACTS.md`「大关（C9）」） |
@@ -86,6 +87,7 @@ npm run play        # 只跑物理：http://localhost:5173/play.html（?level=ta
 npm run levels      # 关卡验收：每关的规则加回放（-- --screenshots 重拍 docs/levels/ 的截图）
 npm run envelopes   # 红包：从四人回放里给每关挑 3 个藏红包的地方（回放或关卡改了以后重跑）
 npm run probe       # 乱按探路：大关每关至少两段一两个人过不去（-- table-06 只报告一关，--quick 少按几次，--live 照正式玩的手感按）
+python3 scripts/textures.py # 台子的贴图：改了画法以后重画（写名字只画那几张：wood ceramic…）
 python3 scripts/ui-font.py  # 界面字体：加了新的中文字以后重新挑一遍（src/ui/fonts/，要 fonttools 和 brotli）
 npm run record      # 同上，一进来就录输入，停止时下载回放 JSON
 npm run ip-check    # 法律线，CI 里为零才合并
@@ -125,15 +127,16 @@ iPhone 的 Safari 横着只有 750 × 342 左右（上下的栏占掉一截）�
 
 ## 画面是怎么画的（A3）
 
-Pixi 8，WebGL（没有就退到 canvas）。除了远景画，全部程序画：
+Pixi 8，WebGL（没有就退到 canvas）。远景是画，台子的贴图是代码画好存成图的，别的都是现场画的：
 
 - 屏幕空间：天空渐变 → 三层视差剪影（年夜饭桌：灯笼、碗、茶壶、蒸笼；温哥华：雪山、吊桥、楼群的灯、海边的树；中餐馆后厨（A10）：白瓷砖墙、调料架、挂着的锅铲炒锅、一排灶眼的火；雪山（A10）：雪峰、松树和缆车塔架、亮灯的木屋；老宅（A10）：月亮、马头墙、老梅树、月亮门、窗棂、红漆柱子和灯笼；太空站（A10）：星云、带光环的大行星、空间站的桁架和太阳能板、舱段、钢梁）→ 蒸汽 / 雨 / 雪 / 萤火虫 / 流星 → 世界 → 黑屋子的光照图（老宅，有 `dark` 的关才有：乘在世界上，只有灯照到的地方看得见）→ 暗角。
-- 世界空间：深渊的汤 → 平台（茶布、木头、瓷、钢、冰五种贴图，细木条画成筷子）→ 物件 → 绳子（面条）→ 拖尾 → 糯米团 → 粒子 → 汤面（人掉进去就被盖住）。
+- 世界空间：深渊的汤 → 平台（九种贴图，从左上角铺起，越往下越暗；顶上一道亮边，一眼看出哪儿能站；细木条画成筷子）→ 物件 → 绳子（面条）→ 拖尾 → 糯米团 → 粒子 → 汤面（人掉进去就被盖住）。
 - 镜头跟着活着的人的中心走，人散开就缩到都能看见，关卡比画面窄就居中。
 - 动效读 `docs/hang-on.md` 的「动效清单」：抓上冒星闪手套、沿速度拉伸、落地压扁、眼睛跟摇杆、拖尾、摔死慢 0.3 秒加抖镜头加闪一下、复活从天上掉、过关纸屑加一起跳、「×× 松手了」横幅。`prefers-reduced-motion` 下不抖不闪不拉伸、粒子减半。
 - 换装：大厅里点自己，帽子、眼镜、眼睛、脸（胡子、雀斑、创可贴）、袖子颜色、嗓子（摔下去怎么叫）都是图，点哪个戴哪个，经房间发给主机。手套左蓝右橙不能换。
 - 中英：加入那页右上角、大厅的设置和玩的时候的菜单里各有语言键；默认跟主站的设置或手机语言。
 - 远景画：六个世界和圣诞各一张（`art/<世界>-far.webp`，来源记在 `art/README.md`），铺满、下半截压暗、跟镜头横着竖着挪一小段，剪影藏掉；删掉图就回到全程序画。
+- 打开得快（3.0）：Rapier 的 wasm 单独一个文件（`vite.config.ts` 的 `wasmFile`，字节和包里的一模一样），边下边编译，主机页一打开就先要它；以前是 base64 塞在 3.5 MB 的脚本里。
 - 界面（3.0）：`src/ui/`，普通 DOM，不用框架。颜色、键、纸在 `ui.css`；图标 `icons.ts`（Phosphor，MIT）、手套红包这些 `glyphs.ts` 自己画的；字体自己发（`fonts/`，Chiron GoRound 和 Baloo 2，都是 OFL）。大小用 cqw / cqh，不用 vw / vh。
 
 ## 链路是怎么走的

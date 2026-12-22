@@ -10,7 +10,7 @@
  * languages, with its lines (`lines`), what each role wears and the picture it borrows; for one actor
  * it is a monologue, with three secrets (the real one first).
  */
-import { KINDS, type DramaDiff, type DramaKind, type DramaLevel, type DramaRole, type DramaScene, type SceneLines } from "../data/drama";
+import { KINDS, type DramaDiff, type DramaKind, type DramaLevel, type DramaRole, type DramaScene, type SceneLines } from "../data/dramaKit";
 import { BORROWED_ART, isDress } from "../data/dramaSets";
 import type { T } from "../i18n";
 import { clean } from "./engine/api";
@@ -49,15 +49,16 @@ export type SceneDraft = {
 const CJK = /[㐀-鿿豈-﫿]/;
 const LATIN = /[A-Za-z]/;
 
-function both(x: unknown, max: number): T {
+/** One text in both languages, `max` long at most (English says the same in about twice the letters); given once, it's used for both. */
+export function both(x: unknown, max: number): T {
+  const cut = (y: unknown) => clean(y, typeof y === "string" && !CJK.test(y) ? max * 2 : max);
   if (x && typeof x === "object") {
     const o = x as { zh?: unknown; en?: unknown };
-    const zh = clean(o.zh, max);
-    // (written twice: English says the same in about twice the letters)
+    const zh = cut(o.zh);
     const en = clean(o.en, max * 2);
-    return { zh: zh || en.slice(0, max), en: en || zh };
+    return { zh: zh || en, en: en || zh };
   }
-  const s = clean(x, max);
+  const s = cut(x);
   return { zh: s, en: s };
 }
 
