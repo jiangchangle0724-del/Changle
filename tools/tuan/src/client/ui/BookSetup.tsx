@@ -12,10 +12,10 @@ import { vancouverDay } from "../../engine/time";
 import { ApiFail, getBookSetup, getShop, saveBookSetup } from "../api";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
-import { BRAND_TOKENS, IconBack, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
+import { BRAND_TOKENS, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
 import { cents, centsText } from "./Editor";
 import { tick as felt } from "./haptic";
-import { onReturn, TroublePanel, useMerchant } from "./My";
+import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { PosterView } from "./PosterView";
 
 const DAY = 24 * 60;
@@ -143,10 +143,7 @@ export function BookSetup({ slug }: { slug: string }) {
   return (
     <div class={plan ? "page page-grouped page-with-dock" : page && !page.plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
-        <a class="bar-back" href={page?.plan ? `${BASE}/my/s/${slug}/bookings` : `${BASE}/my`} data-back="">
-          <IconBack />
-          {t(page?.plan ? "bdTitle" : "myTitle")}
-        </a>
+        {page?.plan ? <BackLink key="board" or={`${BASE}/my/s/${slug}/bookings`} word="bdTitle" /> : <BackLink or={`${BASE}/my/shop`} />}
       </header>
       {trouble && !plan ? (
         <TroublePanel trouble={trouble} onRetry={load} />

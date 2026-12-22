@@ -2,6 +2,7 @@ import { aliasFinder, classify, type Rule } from "../core/classify";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, txns } from "./ledger";
 import type { Changed } from "./transactions";
+import { usualOf } from "./usual";
 
 export function rulesAndNames(store: Store) {
   const book = bookOf(store);
@@ -9,10 +10,12 @@ export function rulesAndNames(store: Store) {
   const nameFor = aliasFinder(book.aliases);
   const counts = new Map<string, number>();
   const count = (id: string) => counts.set(id, (counts.get(id) ?? 0) + 1);
+  const lines: Parameters<typeof usualOf>[0][number][] = [];
   for (const txn of txns(store)) {
     const account = held.get(txn.account);
     if (!account || account.closed) continue;
     const result = classify(txn, book);
+    lines.push({ txn, classified: result });
     if (result.source === "rule" && result.by) count(result.by);
     // Even a manually filed line can take its name from an alias.
     const alias = nameFor(txn);
@@ -20,6 +23,8 @@ export function rulesAndNames(store: Store) {
   }
   return {
     categories: book.categories,
+    /** The categories used most, as the transactions offer them. */
+    usual: usualOf(lines, book.categories),
     rules: book.rules.map(rule => ({ rule, account: held.get(rule.account ?? ""), lines: counts.get(rule.id) ?? 0 })),
     names: [...book.aliases].sort((a, b) => a.name.localeCompare(b.name))
       .map(alias => ({ alias, lines: counts.get(alias.id) ?? 0 })),

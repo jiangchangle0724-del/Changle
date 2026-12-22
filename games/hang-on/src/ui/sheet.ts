@@ -12,8 +12,10 @@ import { icon } from './icons';
 export interface SheetOptions {
   /** 标题（切语言时重画）。 */
   title: () => string;
+  /** 抬头里标题右边放的（切换键这种），跟着一起重画。 */
+  extra?: () => Node | null;
   /** 里面的东西，切语言时整个重画。 */
-  body: (close: () => void) => Node | Node[];
+  body: (close: () => void) => Node | (Node | null)[];
   /** 纸有多宽（CSS 长度）。 */
   width?: string;
   class?: string;
@@ -44,9 +46,10 @@ export function openSheet(o: SheetOptions): Sheet {
   const head = h('h2', { text: o.title() });
   head.tabIndex = -1;
   const body = h('div', { class: 'body' });
+  const extra = h('div', { class: 'extra', hidden: true });
   const x = h('button', { class: 'disc', label: tr('关上', 'Close'), click: () => sheet.close() }, icon('x'));
   if (o.dismiss === false) x.hidden = true;
-  const el = h('section', { class: `sheet ${o.class ?? ''}`, role: 'dialog', aria: { modal: 'true' }, ...(o.width ? { style: `--sheet-w:${o.width}` } : {}) }, h('header', {}, head, x), body);
+  const el = h('section', { class: `sheet ${o.class ?? ''}`, role: 'dialog', aria: { modal: 'true' }, ...(o.width ? { style: `--sheet-w:${o.width}` } : {}) }, h('header', {}, head, extra, x), body);
   const wrap = h('div', { class: 'sheet-wrap' }, el);
   let closed = false;
   const draw = (): void => {
@@ -55,8 +58,11 @@ export function openSheet(o: SheetOptions): Sheet {
     head.textContent = o.title();
     el.setAttribute('aria-label', o.title());
     x.setAttribute('aria-label', tr('关上', 'Close'));
+    const more = o.extra?.();
+    extra.hidden = !more;
+    extra.replaceChildren(...(more ? [more] : []));
     const inner = o.body(() => sheet.close());
-    body.replaceChildren(...(Array.isArray(inner) ? inner : [inner]));
+    body.replaceChildren(...(Array.isArray(inner) ? inner.filter((x): x is Node => !!x) : [inner]));
     body.scrollTop = y;
   };
   const sheet: Sheet = {

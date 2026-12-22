@@ -2,7 +2,7 @@
 // a tick once they're in (2026-12-21; it used to be the same page with its buttons turned off).
 import type { ComponentChildren } from "preact";
 import type { RoomView } from "../../room/protocol";
-import { Dish } from "../art/dishes";
+import { Dish } from "../art/dish";
 import { t } from "../i18n";
 import { send } from "../store";
 import { Btn, Dock, memberName } from "./common";

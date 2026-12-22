@@ -128,10 +128,13 @@ const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: 
 /** The kind of an account, in words. */
 export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 
+/** A date as this app writes it in Chinese, with a space on each side of its numbers ("2026 年 12 月 1 日"): the browser's own have none. */
+export const spaced = (date: string): string => date.replace(/\d(?=[年月日])|[年月日](?=\d)/g, "$& ");
+
 /** A moment, in the page's language and this device's own time: the day and the time, and the year when it is not this one. */
 export function dateText(at: number): string {
   const date = new Date(at);
-  return new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  return spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date));
 }
 
 /** The time of day alone, where the day is already said. */
