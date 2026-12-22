@@ -9,7 +9,7 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../first-words";
-import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang } from "./common";
+import { amountText, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang, WaysTo } from "./common";
 import { homeDay, homeHeading } from "./greeting";
 import { dayText } from "./meters";
 import { Nav, type Place } from "./Nav";
@@ -333,7 +333,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <SyncRecovery.Provider value={() => relay("privacy")}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place) => { if (place === "budgets") setBudgetPosition(undefined); lay(place); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" && over !== "coming" ? "devices" : view.at}>
@@ -378,7 +378,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
       <footer class="foot">
         <a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a>
       </footer>
-    </div></SyncRecovery.Provider>
+    </div></WaysTo.Provider></SyncRecovery.Provider>
   );
 }
 

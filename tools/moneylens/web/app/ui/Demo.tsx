@@ -3,7 +3,7 @@ import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
-import { Shell, Title, TopBar, todayHere, useLang } from "./common";
+import { Shell, Title, TopBar, todayHere, useLang, WaysTo } from "./common";
 import { homeDay, homeHeading } from "./greeting";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
@@ -89,7 +89,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   };
   const spent = (pick: LedgerPick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
-  return <div class="page page-nav" data-at={laid ?? "home"}>
+  return <WaysTo.Provider value={(place) => { if (place === "budgets") setBudgetPosition(undefined); lay(place); }}><div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
     <Nav at={laid === "worth" || laid === "coming" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
@@ -124,5 +124,5 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a></footer>
-  </div>;
+  </div></WaysTo.Provider>;
 }
