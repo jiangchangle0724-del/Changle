@@ -2,6 +2,7 @@ import { ChartLine, Coins, ReceiptText, RefreshCw, Send, WifiOff } from "lucide-
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { play } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
+import { Tick } from "../lib/tick";
 import { useStore } from "../store";
 import { Arrange } from "./Arrange";
 import { convert, CURRENCIES, CURRENCY_BY_CODE, DEFAULT_CODES, isCode, sizeClass, useRates, type Code } from "./fx";
@@ -213,6 +214,7 @@ export function Currency({ q = "" }: { q?: string }) {
               </span>
               {under(code) && <small className="tabular">{under(code)}</small>}
             </span>
+            <Tick />
           </button>
         ))}
       </div>

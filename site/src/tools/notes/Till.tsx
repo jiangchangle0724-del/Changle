@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Sheet } from "../../components/Sheet";
 import type { Lang } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { convert, type Code, type Rates } from "../money";
 import { Roll } from "../Roll";
 import { bill, TAXES, TIPS, type Extras } from "./extras";
@@ -57,6 +58,7 @@ export function TillSheet({ open, onClose, lang, price, extras, onChange, also, 
           {TAXES.map((t) => (
             <button key={t} type="button" className="day-chip" aria-pressed={extras.tax === t} onClick={() => set({ tax: t })}>
               {TAX_WORDS[t][lang]}
+              <Tick />
             </button>
           ))}
         </div>
@@ -64,6 +66,7 @@ export function TillSheet({ open, onClose, lang, price, extras, onChange, also, 
           {TIPS.map((t) => (
             <button key={t} type="button" className="day-chip" aria-pressed={extras.tip === t} onClick={() => set({ tip: t })}>
               {t ? `${zh ? "小费 " : "Tip "}${t}%` : zh ? "不给小费" : "No tip"}
+              <Tick />
             </button>
           ))}
         </div>

@@ -5,6 +5,7 @@ import { Sheet } from "../components/Sheet";
 import type { Lang } from "../i18n";
 import { EASE, play } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
+import { afterTap, Tick } from "../lib/tick";
 
 /** One row of a list someone keeps: a city, a currency. */
 export type Kept = { id: string; name: string; hint?: string; mark?: ReactNode };
@@ -217,15 +218,19 @@ export function Arrange({
               key={m.id}
               type="button"
               className="day-chip"
-              onClick={() => {
-                onAdd(m.id);
-                sfx.pop();
-                haptic(8);
-              }}
+              // (the button goes as its city is added, and an iPhone ticks only while it's there)
+              onClick={() =>
+                afterTap(() => {
+                  onAdd(m.id);
+                  sfx.pop();
+                  haptic(8);
+                })
+              }
             >
               <Plus size={16} aria-hidden="true" />
               {m.name}
               <small lang={zh ? "en" : "zh-CN"}>{m.other}</small>
+              <Tick />
             </button>
           ))}
           {!shown.length && <p className="arrange-none">{words.none}</p>}

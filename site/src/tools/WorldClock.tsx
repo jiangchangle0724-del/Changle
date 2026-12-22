@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Sheet } from "../components/Sheet";
 import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
+import { Tick } from "../lib/tick";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { Arrange } from "./Arrange";
@@ -285,6 +286,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
   const another = () => {
     if (!offer) return;
     sfx.pop();
+    haptic(8);
     if (offer.kind === "feast") return stopAt(offer.relay, (offer.i + 1) % offer.relay.stops.length);
     const i = (offer.i + 1) % offer.all.length;
     setOffer({ ...offer, i });
@@ -384,6 +386,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
           <button type="button" className="day-chip clock-feast" onClick={() => stopAt(next, 0)}>
             <PartyPopper size={18} aria-hidden="true" />
             {untilText(next, lang)}
+            <Tick />
           </button>
         ) : (
           <span className={`clock-hint ${hint ? "is-new" : ""}`}>
@@ -462,6 +465,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
             {words.more && (
               <button type="button" className="day-chip" onClick={another}>
                 {words.more}
+                <Tick />
               </button>
             )}
           </div>
@@ -471,6 +475,7 @@ export function WorldClock({ q = "" }: { q?: string }) {
           <button type="button" className="btn btn-primary day-main" onClick={words ? () => setSheet("share") : suggest}>
             {words ? <Send size={20} aria-hidden="true" /> : <Users size={20} aria-hidden="true" />}
             {words ? (offer?.kind === "feast" ? (zh ? "把这一刻发给他们" : "Send them this moment") : zh ? "把这个时间发给他们" : "Send them this time") : zh ? "找个都醒着的时间" : "When is everyone up?"}
+            <Tick />
           </button>
           <button type="button" className="day-tool" onClick={() => (sober(), setSheet("cities"))}>
             <ListTree size={22} aria-hidden="true" />
