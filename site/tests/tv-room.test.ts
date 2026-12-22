@@ -41,7 +41,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = join(root, "public/art/v1/tv");
 const asked = new Set<string>();
 for (const f of ["src/tv/room.css", "src/styles/tv-show.css"]) for (const m of readFileSync(join(root, f), "utf8").matchAll(/\/art\/v1\/tv\/([\w-]+)\.webp/g)) asked.add(m[1]);
-for (const m of readFileSync(join(root, "src/tv/Room.tsx"), "utf8").matchAll(/file\("([\w-]+)"\)/g)) asked.add(m[1]);
+for (const f of ["src/tv/Room.tsx", "scripts/openings.ts"]) for (const m of readFileSync(join(root, f), "utf8").matchAll(/roomArt\("([\w-]+)"\)/g)) asked.add(m[1]);
 ok(asked.size >= 10, `${asked.size} pictures asked for`);
 for (const name of asked) ok(existsSync(join(dir, `${name}.webp`)), `tv/${name}.webp is there`);
 const heavy = readdirSync(dir).reduce((n, f) => n + statSync(join(dir, f)).size, 0) / 1024;
