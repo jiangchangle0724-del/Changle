@@ -46,7 +46,7 @@ function useHere(name: string) {
 }
 
 const Layer = ({ name, className, later, onLoad }: { name: string; className?: string; later?: boolean; onLoad?: () => void }) => (
-  <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} fetchPriority={onLoad && !later ? "high" : undefined} draggable={false} onLoad={onLoad} onError={onLoad} data-main={onLoad && ""} />
+  <img className={className} src={art("guest", name)} alt="" width={360} height={360} decoding={later ? "async" : "sync"} loading={later ? "lazy" : undefined} fetchPriority={onLoad && !later ? "high" : undefined} draggable={false} onLoad={onLoad} data-main={onLoad && ""} />
 );
 
 /**
@@ -58,11 +58,12 @@ export const Guest = memo(function Guest({ c, hat, crown, mood = "idle", classNa
   const body = useHere(`body-${c}`);
   const face = useHere(`face-${FACE[mood]}`);
   // (body and face come up together: two eyes hanging in the air, with the rest on its way, are no friend of anyone's.
-  // Until then, on a slow line, somebody in their colour already sits there: guest.css)
+  // Until then, on a slow line, somebody in their colour already sits there: guest.css; one that didn't come is asked
+  // for again: lib/pictures.ts)
   const box = useRef<HTMLSpanElement>(null);
   const [whole, setWhole] = useState(false);
   const late = useRef(false);
-  const look = () => setWhole((was) => was || [...box.current!.querySelectorAll<HTMLImageElement>("[data-main]")].every((i) => i.complete));
+  const look = () => setWhole((was) => was || [...box.current!.querySelectorAll<HTMLImageElement>("[data-main]")].every((i) => i.complete && i.naturalWidth));
   useLayoutEffect(look, []);
   // (seen as a block of colour first, for a frame or more: then the picture wakes up in its place)
   useEffect(() => {

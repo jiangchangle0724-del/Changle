@@ -190,7 +190,9 @@ every round ends in a penalty moment, made with `api.penalty(...)`, which the pe
 in the host's chosen penalty (drinking unless changed in settings), and with a custom penalty no
 line or button says drink (on the phone `usePenaltyText().isCustom` or `.line(drink, custom)`, on
 the rooms server `byPenalty(api, drink, custom)`); reduced motion respected;
-playable without sound and without motion sensors; nothing needs a sign-in.
+playable without sound and without motion sensors; nothing needs a sign-in; a picture people take away goes
+out through `handOut()` (`site/src/lib/handOut.ts`), because in WeChat's own browser a download or a share
+sheet does nothing at all (`tests/handout.test.ts` keeps it so).
 
 ## A bigger game with its own Worker (the 到此一游 pattern)
 

@@ -14,6 +14,7 @@
 - 哪桌人适合玩什么：`site/src/games/menu.ts`（首页转桌的顺序和「下一道」都从这里来）；玩过的几个在 `games/played.ts`；「下一道」是 `games/NextUp.tsx`
 - 网址：`site/src/router.ts`；页面分发：`site/src/App.tsx`（外壳、首页、联机桌、大屏）和 `site/src/screens.tsx`（别的每一个画面，加游戏加页面都在这里；它自己也是按需下载的，首页不用背着 340 个文件的名单）
 - 网站更新和没信号：`site/scripts/keep.ts`（构建最后一步：把前几版的文件一起带上，清单在 changle.ca/kept.json）、`site/src/lib/freshness.ts`（缺了文件怎么办）、`site/src/components/ScreenGuard.tsx`（出问题时显示什么；弹层用里面的 `LateSheet`）
+- 图：给人带走的图都走 `site/src/lib/handOut.ts`（能分享的手机弹分享，电脑下载，微信和别的手机弹一张图出来长按，`components/PictureOut.tsx`）；页面自己的图没下载到就空着、过一会儿再要（`lib/pictures.ts`）
 - 共用文案：`site/src/i18n.ts`；标签页的标题：首页、游戏、桌子在 `router.ts`，别的页面在 `titles.ts`
 - 搜索和分享卡片：`site/scripts/postbuild.ts`
 - CI：`.github/workflows/`
@@ -28,7 +29,7 @@
 ## 测试
 
 - `site/tests/routes.test.ts`（每个页面的网址和旧链接）、`collections.test.ts`（场合页和「下一道」挑什么）、`store.test.ts`（惩罚）、`crowd.test.ts`（人数、名字、换座、颜色帽子、小圆桌的位置）
-- `site/tests/visual/phones.spec.ts`（首页在 6 种真手机的可视高度上不遮挡、每个地方记住位置、谁来了、弹层跟手）、`night.spec.ts`（一局接一局）、`signal.spec.ts`（网站刚更新、文件晚到、没信号）。CI 每次都跑；`keep.test.ts` 管带哪几版的文件
+- `site/tests/visual/phones.spec.ts`（首页在 6 种真手机的可视高度上不遮挡、每个地方记住位置、谁来了、弹层跟手）、`night.spec.ts`（一局接一局）、`signal.spec.ts`（网站刚更新、文件晚到、没信号）、`pictures.spec.ts`（微信里的图、没下载到的图）。CI 每次都跑；`keep.test.ts` 管带哪几版的文件
 - CI 的 `check`：慢的十个测试和 tsc 由 `scripts/together.mjs` 同时跑（2026-12-22，约快 1 分钟）。新加的测试超过 5 秒就放进那一步
 - 回归一套：`site/scripts/routes_check.py`、`local_check.py`、`net_test.py`、`party_test.py`、`tv_test.py`（要先在本地跑起房间服务器和网站，见 `HANDOFF.md`）
 
@@ -48,6 +49,7 @@
 - 今晚每个人有自己的颜色和帽子，存在名单里（`Person.c`、`Person.h`），换座位、有人先走了都不变；游戏问颜色用 `personColor(第几个)` 或直接看 `c`，问帽子看 `h`。名单的顺序就是大家坐的顺序，从面前那位起顺时针（2026-12-22）。
 - 合并进 `main` 就自动上线，每个 Cloudflare 构建会作为检查挂在合并提交上。
 - 网站更新不打断正在玩的人（2026-12-22）：每次构建都有近 400 个文件换名字，旧的一上线就没了，开着的页面点什么都要重新载入，一天更新 40 次等于人人每小时一次。现在新版带着前 12 版的旧文件（最多 3 天，Pages 上限 2 万个文件，全带上约 6500 个）；再旧的页面，或者新版还没传到附近的机房，就等文件到齐再自己打开；玩到一半，缺的只是海报、声音这类就不重新载入。
+- 微信自带的浏览器不能分享文件也不能下载，点「存图」什么都不会发生：8 个按钮（今晚战报、战绩图、跨年和春节海报、结案报告、尤克牌、木头人、流氓十三张的战报和照片、打碟海报）以前在微信里点了没反应。现在弹出图来长按，存不了就截屏（新的安卓微信只认 https 的图，长按也可能存不了）。规矩由 `tests/handout.test.ts` 守着（2026-12-22）。
 - 没信号：缺文件的地方睡着一个今晚的团子，写「没连上，有信号以后，这里会自己打开」，别的地方照常用。弹层缺文件就在弹层里说，不把整页换掉（2026-12-22）。
 - 第一次打开网站跟手机的第一语言走：第一语言是中文就开中文，否则开英文；之后记住读者自己选的（Steve 11-02 定的，`site/src/store.tsx`）。
 - 「即将上线」（`SOON`）2026-12-21 拿掉了，一直是空的。还没好的游戏在 `registry.ts` 里写 `hidden: true`。
