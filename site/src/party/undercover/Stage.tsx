@@ -168,6 +168,24 @@ export function Stage({
       ts.forEach((t) => window.clearTimeout(t));
     };
   }, [engine]);
+  // now and then one of them blinks: everybody about every five seconds. (Fifteen animations that never
+  // end, for a tenth of a second each time, kept a phone's processor busy all night.)
+  useEffect(() => {
+    if (reduced() || !n) return;
+    let t = 0;
+    const next = () => {
+      t = window.setTimeout(
+        () => {
+          const lids = root.current?.querySelectorAll(".uc-blink");
+          if (lids?.length && !document.hidden) lids[Math.floor(Math.random() * lids.length)].animate([{ transform: "scaleY(1)" }, { transform: "scaleY(0.08)" }, { transform: "scaleY(1)" }], { duration: 190, easing: "ease-in-out" });
+          next();
+        },
+        ((0.4 + 1.2 * Math.random()) * 5000) / n,
+      );
+    };
+    next();
+    return () => window.clearTimeout(t);
+  }, [n]);
   const dark = open === "wait" || open === "eyes";
   const caught = open === "caught" && shot.kind === "ring" && !shot.centre;
 

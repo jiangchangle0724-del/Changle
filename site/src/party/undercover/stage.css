@@ -409,20 +409,9 @@
 .uc-night {
   opacity: 0;
 }
+/* (one of them blinks now and then: Stage.tsx) */
 .uc-blink {
   transform-origin: 50px 60.3px;
-  animation: uc-blink 5.2s linear infinite;
-  animation-delay: calc(var(--i) * -1.37s);
-}
-@keyframes uc-blink {
-  0%,
-  95.5%,
-  100% {
-    transform: scaleY(1);
-  }
-  97.6% {
-    transform: scaleY(0.08);
-  }
 }
 .uc-mouth {
   transform-origin: 50px 66px;
@@ -672,7 +661,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .uc-stage :is(.uc-lamp, .uc-p-idle, .uc-blink, .uc-mouth, .uc-tears, .uc-put-on, .uc-cage, .uc-p-badge, .uc-siren i, .uc-yarn path, .uc-yarn-pin) {
+  .uc-stage :is(.uc-lamp, .uc-p-idle, .uc-mouth, .uc-tears, .uc-put-on, .uc-cage, .uc-p-badge, .uc-siren i, .uc-yarn path, .uc-yarn-pin) {
     animation: none;
   }
   .uc-stage[data-light="siren"] .uc-siren i {
