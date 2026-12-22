@@ -8,9 +8,7 @@
     <title>一起跳 · Dance Along</title>
     <link rel="icon" href="/favicon.svg" />
     <link rel="stylesheet" href="/party/solo.css?v=__SOLOCSS__" />
-    <!-- (what the scripts would ask for one after the other, asked for now: the phone's page first, then the stage) -->
-    <link rel="preload" href="/party/join.js?v=__JOIN__" as="script" />
-    <link rel="preload" href="/party/phone.css?v=__PHONECSS__" as="style" />
+    <!-- (the stage, which the script asks for once the songs are up, on its way behind them) -->
     <link rel="preload" href="/party/stage.js?v=__STAGE__" as="script" fetchpriority="low" />
     <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin fetchpriority="low" />
     <script>
@@ -34,6 +32,8 @@
       </svg>
     </div>
     <div id="app"></div>
+    <!-- everything there is to touch: the songs are up before this page's own script is even here (tv/solo.ts) -->
+    <iframe class="solo-phone" src="/party/join?solo" title="一起跳 · Dance Along" allow="camera; screen-wake-lock; web-share; clipboard-write"></iframe>
     <!-- the page as it's about to be, before any script: gone once the songs are drawn (tv/solo.ts) -->
     <div class="boot" aria-hidden="true">
       <p class="boot-brand"><span class="zh">一起跳</span><span class="en">Dance Along</span></p>
