@@ -38,7 +38,8 @@ export const SIMULATION_STEP_MS = 50;
  * ahead counts the same way (client predict.ts).
  */
 export const INPUT_STALE_MS = SIMULATION_STEP_MS * 5;
-export const CHARACTER_COLLISION_DIAMETER = 2.4;
+/** how close two bodies stand (their heads are the widest part of them: 2026-12-21, it was 2.4) */
+export const CHARACTER_COLLISION_DIAMETER = 3;
 export const PLAYER_ACCELERATION = 46;
 export const NPC_ACCELERATION = 32;
 export const PLAYER_BRAKING = 60;
@@ -803,8 +804,34 @@ function clampGoal(x: number, y: number): Vector {
   };
 }
 
-/** The next thing a passer-by does, rolled with its own dice. */
 type Neighbour = Pick<Character, "id" | "x" | "y" | "velocity" | "stunnedUntil" | "plan" | "gone">;
+
+/** the floor's two front corners, where a phone's thumbs are (this deep, and this far in from each side): nobody sets off for them */
+export const THUMBS = { deep: 20, wide: 26 } as const;
+const underThumbs = (x: number, y: number) => y > ARENA.height - THUMBS.deep && (x < THUMBS.wide || x > ARENA.width - THUMBS.wide);
+
+/**
+ * Somewhere to walk to: the whole floor, back row to front, a little way off, and not where three are
+ * standing already. (Until 2026-12-21 it was a step in any direction, stopped at the walls: three in four
+ * of the crowd ended up in the back third, and the front half, most of a big screen's picture, stood empty.)
+ */
+function somewhere(body: Pick<Character, "id" | "x" | "y">, others: readonly Neighbour[], random: () => number, near: number, far: number): Vector {
+  let best: Vector = clampGoal(body.x, body.y);
+  let least = Infinity;
+  for (let go = 0; go < 5; go++) {
+    const goal = clampGoal(random() * ARENA.width, random() ** 0.72 * ARENA.height);
+    const way = Math.hypot(goal.x - body.x, goal.y - body.y);
+    const company = others.filter((other) => other.id !== body.id && !other.gone && Math.hypot((other.plan?.x ?? other.x) - goal.x, (other.plan?.y ?? other.y) - goal.y) < 9).length;
+    const cost = Math.max(0, near - way) + Math.max(0, way - far) + Math.max(0, company - 1) * 12 + (underThumbs(goal.x, goal.y) ? 60 : 0);
+    if (cost < least) {
+      least = cost;
+      best = goal;
+    }
+  }
+  return best;
+}
+
+/** The next thing a passer-by does, rolled with its own dice. */
 
 export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "plan">, others: readonly Neighbour[], seed: number, now: number, arena: ArenaId = "plaza"): Plan {
   const previous = body.plan ?? restingPlan(body.x, body.y);
@@ -817,7 +844,8 @@ export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "
       if (Math.hypot(other.x - body.x, other.y - body.y) > radius) return false;
       return !moving || Math.hypot(other.velocity?.x ?? 0, other.velocity?.y ?? 0) > 1.5;
     });
-  if (previous.mode !== "wait" && roll < 0.48) {
+  // (from a spot it has looked over it mostly walks on, or the spots fill up)
+  if (previous.mode !== "wait" && roll < (previous.mode === "browse" ? 0.16 : 0.48)) {
     // stop: half the time to look at whoever is closest (a chat, or just a look), else to look around
     const close = near(7, false).sort((a, b) => Math.hypot(a.x - body.x, a.y - body.y) - Math.hypot(b.x - body.x, b.y - body.y));
     const other = random() < 0.5 ? close[0]?.id ?? null : null;
@@ -834,15 +862,15 @@ export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "
     }
   }
   const [low, high] = PACES[((body.npcStyle % 3) + 3) % 3];
-  if (previous.mode !== "browse" && roll < 0.66) {
+  if (previous.mode !== "browse" && roll < 0.7) {
     // up to one of the side quest's spots, to look it over (a stall, a view, a train door, a lantern;
-    // about a third of the crowd is at one, so a player there has company)
+    // about a third of the crowd is at one or on its way, so a player there has company)
     const middle = STALLS[Math.floor(random() * STALLS.length)];
     const x = middle + (random() * 2 - 1) * (STALL_REACH.halfWidth - 1);
     const y = ARENA.marginY + 1.5 + random() * (STALL_REACH.depth - 2.5);
     return { mode: "browse", x, y, pace: low + random() * (high - low), since: now, until: now + 14_000, other: null, count, dwell: 1_200 + random() * 2_600 };
   }
-  if (arena === "metro" && previous.mode !== "browse" && roll < 0.7) {
+  if (arena === "metro" && previous.mode !== "browse" && roll < 0.74) {
     // the transit hall: over to a route sign at the floor's side, to read it (so whoever stands by one
     // of its light switches has company)
     const sign = LIGHT_SWITCHES[Math.floor(random() * LIGHT_SWITCHES.length)];
@@ -851,9 +879,7 @@ export function nextPlan(body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "
     return { mode: "browse", x, y, pace: low + random() * (high - low), since: now, until: now + 14_000, other: null, count, dwell: 1_500 + random() * 3_000 };
   }
   const run = random() < 0.1;
-  const angle = random() * Math.PI * 2;
-  const distance = run ? 9 + random() * 10 : 10 + random() * 28;
-  const goal = clampGoal(body.x + Math.cos(angle) * distance, body.y + Math.sin(angle) * distance);
+  const goal = run ? somewhere(body, others, random, 9, 19) : somewhere(body, others, random, 10, 38);
   return { mode: "walk", x: goal.x, y: goal.y, pace: run ? RUN_PACE : low + random() * (high - low), since: now, until: now + 9_000, other: null, count };
 }
 

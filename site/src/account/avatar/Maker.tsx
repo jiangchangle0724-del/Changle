@@ -28,6 +28,7 @@ import {
 import { useStore } from "../../store";
 import { useAccount } from "../AccountContext";
 import { b64ToBlob, blobToB64, finishFigure, photoForDrawing } from "./pics";
+import "../../styles/avatar.css";
 
 /** The maker belongs to "me": the room's rose light. */
 const ROSE = "#ff9cc5";

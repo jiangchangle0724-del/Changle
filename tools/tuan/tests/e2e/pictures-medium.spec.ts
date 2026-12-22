@@ -68,15 +68,15 @@ test.describe("pictures: a medium copy for cards", () => {
     expect(asked.filter((one) => !one.includes("/"))).toEqual([]);
     // a card well below the screen has asked for nothing yet
     const far = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLImageElement>(".store-cover img, .deal-cover img")].filter((img) => img.getBoundingClientRect().top > innerHeight + 150).map((img) => img.getAttribute("src")),
+      [...document.querySelectorAll<HTMLImageElement>(".store-wide img, .deal-cover img")].filter((img) => img.getBoundingClientRect().top > innerHeight + 150).map((img) => img.getAttribute("src")),
     );
     expect(far.length).toBeGreaterThan(0);
     expect(far.filter(Boolean)).toEqual([]);
     // come near: its medium copy
     for (const { slug, cover } of shops) {
-      const card = page.locator(`a.store[href="/tuan/s/${slug}"]`).last();
+      const card = page.locator(".store-cell", { has: page.locator(`a.store[href="/tuan/s/${slug}"]`) }).last();
       await card.scrollIntoViewIfNeeded();
-      await expect(card.locator(".store-cover img")).toHaveAttribute("src", `/tuan/img/${cover}/m`);
+      await expect(card.locator(".store-wide img")).toHaveAttribute("src", `/tuan/img/${cover}/m`);
       await expect.poll(() => asked.includes(`${cover}/m`)).toBe(true);
       expect(asked).not.toContain(cover);
     }

@@ -35,37 +35,24 @@ test("original Blender arena models are valid, bounded GLB 2.0 files", () => {
   }
 });
 
-test("the people are slim, rigged GLB 2.0 files with nothing from outside", () => {
-  const read = (filename: string) => {
-    const data = readFileSync(dir + filename);
-    assert.equal(data.toString("ascii", 0, 4), "glTF", `${filename} magic`);
-    assert.equal(data.readUInt32LE(4), 2, `${filename} version`);
-    assert.equal(data.readUInt32LE(8), data.byteLength, `${filename} declared length`);
-    const jsonLength = data.readUInt32LE(12);
-    return JSON.parse(data.toString("utf8", 20, 20 + jsonLength)) as { skins?: unknown[]; animations?: { name: string }[]; materials?: unknown[]; images?: unknown[]; extensionsRequired?: string[] };
-  };
-  const man = read("crowd-people.glb");
-  const woman = read("crowd-people-f.glb");
-  for (const gltf of [man, woman]) {
-    assert.equal(gltf.skins?.length, 1, "one skeleton");
-    assert.equal(gltf.images, undefined, "no pictures: the game paints the clothes");
-    assert.equal(gltf.materials, undefined, "no materials: the game paints the clothes");
-    assert.ok(gltf.extensionsRequired?.includes("KHR_mesh_quantization"), "small numbers");
-  }
-  assert.equal(man.animations?.length, 11, "the man's file carries the clips");
-  assert.equal(woman.animations, undefined, "the woman moves with the man's clips");
-  // the extra moves: clips only, no body (tools/moves/build_crowd_moves.py)
-  const moves = read("crowd-moves.glb");
-  assert.deepEqual(moves.animations?.map((clip) => clip.name).sort(), ["eat", "lantern", "no", "nod", "rail"]);
-  assert.equal(moves.skins, undefined, "no body: the clips play on the people's");
-  assert.equal(moves.images, undefined);
+test("the people's file is one skinned wardrobe, packed, with nothing from outside", () => {
+  const data = readFileSync(dir + "crowd-toys.glb");
+  assert.equal(data.toString("ascii", 0, 4), "glTF", "magic");
+  assert.equal(data.readUInt32LE(4), 2, "version");
+  assert.equal(data.readUInt32LE(8), data.byteLength, "declared length");
+  const gltf = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12))) as { skins?: unknown[]; meshes?: unknown[]; animations?: unknown[]; materials?: unknown[]; images?: unknown[]; extensionsRequired?: string[] };
+  assert.equal(gltf.skins?.length, 1, "one skeleton");
+  assert.equal(gltf.meshes?.length, 1, "one wardrobe");
+  assert.equal(gltf.images, undefined, "no pictures: the game paints the clothes");
+  assert.equal(gltf.materials, undefined, "no materials: the game paints the clothes");
+  assert.equal(gltf.animations, undefined, "the clips are a file of their own");
+  assert.ok(gltf.extensionsRequired?.includes("EXT_meshopt_compression"), "packed small");
 });
 
 test("pictures are WebP and within their budgets", () => {
-  // (the man's file carries the eleven clips: the dance took it past 200 KB)
-  const budget = (name: string) => (name === "crowd-people.glb" ? 210_000 : name === "crowd-people-f.glb" ? 110_000 : name === "crowd-moves.glb" ? 80_000 : name.startsWith("thumb-") ? 24_000 : name.endsWith(".webp") ? 240_000 : 450_000);
+  const budget = (name: string) => (name === "crowd-toys.glb" ? 260_000 : name === "crowd-clips.bin" ? 90_000 : name.startsWith("crowd-") || name.startsWith("thumb-") ? 24_000 : name.endsWith(".webp") ? 240_000 : 450_000);
   for (const [name, size] of Object.entries(sizes)) {
-    assert.ok(/\.(webp|glb)$/.test(name), `${name}: art ships as WebP or GLB`);
+    assert.ok(/\.(webp|glb)$/.test(name) || name === "crowd-clips.bin", `${name}: art ships as WebP or GLB (and the clips packed)`);
     assert.ok(size <= budget(name), `${name} is ${size} bytes`);
     if (name.endsWith(".webp")) {
       const head = readFileSync(dir + name).subarray(0, 12);

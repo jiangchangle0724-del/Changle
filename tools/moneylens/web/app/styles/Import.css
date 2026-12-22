@@ -174,6 +174,15 @@ label.btn {
 .saved-part-amount { grid-area: amount; font-weight: 700; }
 .saved-part-amount.is-in { color: var(--success-ink); }
 
+/* each account's statements: its card's colour, its name, and when the next one is ready */
+.statement-list { display: grid; list-style: none; }
+.statement-list > li { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding-block: var(--space-2); }
+.statement-list > li + li { border-top: 1px solid var(--color-line-soft); }
+.statement-card { flex: none; width: calc(var(--space-8) + var(--space-1)); height: var(--space-6); border-radius: var(--r-tiny); background: linear-gradient(135deg, color-mix(in oklab, var(--card) 80%, var(--color-paper)) 0%, var(--card) 60%); view-transition-name: none; }
+.statement-words { display: grid; flex: 1; min-width: 0; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.statement-words .hint { font-weight: 400; }
+.statement-list .wallet-card-due { flex: none; font-size: var(--text-xs); }
+
 @media (prefers-reduced-motion: reduce) {
   .step.is-now::before { animation: none; }
   .drop, .drop-icon { transition: none; }

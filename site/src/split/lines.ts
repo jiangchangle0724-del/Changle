@@ -6,7 +6,7 @@
  */
 import type { Lang } from "../i18n";
 import type { Sent } from "./changes";
-import { balances, claimed, expensesOf, type Expense, type Ledger, type Settlement } from "./core";
+import { balances, claimed, expensesOf, type Expense, type Ledger, type Settlement, type Member } from "./core";
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
@@ -18,6 +18,7 @@ import { NAME_MAX, NOTE_MAX, tidy } from "./ops";
 import type { Held } from "./sync";
 import type { SyncState, Trouble } from "./syncer";
 import { say, type Word } from "./words";
+import type { World } from "./worlds";
 
 const nameOf = (l: Ledger, id: string) => l.members.find((m) => m.id === id)?.name ?? "";
 
@@ -27,8 +28,17 @@ const nameOf = (l: Ledger, id: string) => l.members.find((m) => m.id === id)?.na
  */
 export const mine = (l: Ledger, me: string | undefined) => (me && l.members.some((m) => m.id === me) ? me : undefined);
 
+/** The people in the order they sit in on every page that shows their faces: you first, then as they came in. */
+export function seated(l: Ledger, me: string | undefined): Member[] {
+  const you = mine(l, me);
+  return you ? [...l.members.filter((m) => m.id === you), ...l.members.filter((m) => m.id !== you)] : l.members;
+}
+
 /** Each kind of spending's name (categories.ts). */
 export const CATEGORY_WORD: Record<Category, Word> = { food: "catFood", groceries: "catGroceries", transport: "catTransport", lodging: "catLodging", fun: "catFun", shopping: "catShopping", other: "catOther" };
+
+/** What each little world is called (worlds.ts). */
+export const WORLD_WORD: Record<World, Word> = { table: "worldTable", dinner: "worldDinner", snow: "worldSnow", home: "worldHome", road: "worldRoad", sea: "worldSea", city: "worldCity", party: "worldParty", camp: "worldCamp", fly: "worldFly", newyear: "worldNewyear", games: "worldGames", shop: "worldShop", sport: "worldSport", music: "worldMusic" };
 
 /** A member's name as this phone's owner reads it: 你 for themselves. */
 export const nameFor = (l: Ledger, id: string, me: string | undefined, lang: Lang) => (id === me ? say(lang, "you") : nameOf(l, id));

@@ -73,19 +73,39 @@
   --stall-1: #2e8c86;
   --stall-2: #7a5cb0;
   --stall-3: #d99a2b;
-  /* the six looks in the crowd, for the flat arena (the same tops as the 3D people, src/client/people.ts) */
-  --look-0: #d9962a;
-  --look-1: #5cc79b;
-  --look-2: #3f8f94;
-  --look-3: #c8402f;
-  --look-4: #44599a;
-  --look-5: #f0c419;
-  --look-6: #2c4a7c;
-  --look-7: #e07a5f;
-  --look-8: #81b29a;
-  --look-9: #8c5cc7;
-  --look-10: #e2536a;
-  --look-11: #f4a261;
+  /* the looks in the crowd, for the flat arena (the same tops as the 3D people, src/client/people.ts) */
+  --look-0: #f0a22e;
+  --look-1: #5fcfa3;
+  --look-2: #2f9aa0;
+  --look-3: #d8402f;
+  --look-4: #3f62c9;
+  --look-5: #ffd034;
+  --look-6: #33508f;
+  --look-7: #ff8464;
+  --look-8: #7fbf9d;
+  --look-9: #9a63dc;
+  --look-10: #f0607a;
+  --look-11: #e2622f;
+  --look-12: #4b566e;
+  --look-13: #c39bd8;
+  --look-14: #3fae62;
+  --look-15: #5f86c9;
+  --look-16: #e4566a;
+  --look-17: #ffb347;
+  --look-18: #5d7a3f;
+  --look-19: #2f8f88;
+  --look-20: #d13c4b;
+  --look-21: #5bb7e8;
+  --look-22: #ff9cc5;
+  --look-23: #f6f1e7;
+  --look-24: #46a3b8;
+  --look-25: #33405f;
+  --look-26: #7d3b52;
+  --look-27: #caa06a;
+  --look-28: #7a3f63;
+  --look-29: #ffd76a;
+  --look-30: #5b4bc4;
+  --look-31: #9bd36a;
   --look-skin: #e8b48c;
   --look-ink: #1b1d2e;
   /* the penalty glass */
@@ -2778,39 +2798,6 @@ html.is-tv body::before {
   height: 34px;
   will-change: transform;
   --look: var(--look-0);
-}
-.flat-avatar.look-1 {
-  --look: var(--look-1);
-}
-.flat-avatar.look-2 {
-  --look: var(--look-2);
-}
-.flat-avatar.look-3 {
-  --look: var(--look-3);
-}
-.flat-avatar.look-4 {
-  --look: var(--look-4);
-}
-.flat-avatar.look-5 {
-  --look: var(--look-5);
-}
-.flat-avatar.look-6 {
-  --look: var(--look-6);
-}
-.flat-avatar.look-7 {
-  --look: var(--look-7);
-}
-.flat-avatar.look-8 {
-  --look: var(--look-8);
-}
-.flat-avatar.look-9 {
-  --look: var(--look-9);
-}
-.flat-avatar.look-10 {
-  --look: var(--look-10);
-}
-.flat-avatar.look-11 {
-  --look: var(--look-11);
 }
 .flat-avatar__shadow {
   position: absolute;

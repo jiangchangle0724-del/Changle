@@ -1,5 +1,4 @@
-import { Music2, Pause, SkipForward } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { DjView } from "../../shared/protocol";
 import type { LocalSong } from "./local/LocalDj";
 import type { Speaker } from "./speaker/speaker";
@@ -25,10 +24,10 @@ function told(x: { id: string; local?: string; from: number; length: number } | 
  * 去，不仅是host"): it plays whole in this page's own sound (the music's on already: no tap), from the
  * room's moment for it; the DJ gives way while it plays and comes back after. The next one from a
  * phone is decoded while the one before plays, so it starts on time; one decoded late starts where
- * the room is in it. 暂停 stops it where it is; 播放 carries it on from there. A corner card says
- * whose it is and what it's called.
+ * the room is in it. 暂停 stops it where it is; 播放 carries it on from there. The stage shows its record
+ * and its name, as any other song's (tv/Stage.tsx).
  */
-export function PhoneSong({ v, crate, speaker, now, zh, nameOf, done }: { v: DjView; crate: LocalSong[]; speaker: Speaker | null; now: () => number; zh: boolean; nameOf: (pid: string) => string; done: (id: string) => void }) {
+export function PhoneSong({ v, crate, speaker, now, done, len }: { v: DjView; crate: LocalSong[]; speaker: Speaker | null; now: () => number; done: (id: string) => void; len: (id: string, seconds: number) => void }) {
   const d = v.deck;
   const song = d.song?.local ? d.song : null;
   const file = song ? (crate.find((c) => c.id === song.local) ?? null) : null;
@@ -39,9 +38,8 @@ export function PhoneSong({ v, crate, speaker, now, zh, nameOf, done }: { v: DjV
   const decoded = useRef(new Map<string, Promise<AudioBuffer | null>>());
   const playing = useRef<Playing | null>(null);
   const away = useRef(false);
-  const latest = useRef({ done, now });
-  latest.current = { done, now };
-  const [missing, setMissing] = useState(false);
+  const latest = useRef({ done, now, len });
+  latest.current = { done, now, len };
 
   const decode = (s: LocalSong): Promise<AudioBuffer | null> => {
     let p = decoded.current.get(s.id);
@@ -83,7 +81,6 @@ export function PhoneSong({ v, crate, speaker, now, zh, nameOf, done }: { v: DjV
   // its moment: play from where the room is in it; skipped, over or paused: stop
   const key = song && file ? `${song.id}@${song.at}` : "";
   useEffect(() => {
-    setMissing(!!song && !file);
     if (song && !file) {
       // (this page doesn't have the file: opened again since it came. The next one comes on)
       latest.current.done(song.id);
@@ -107,6 +104,7 @@ export function PhoneSong({ v, crate, speaker, now, zh, nameOf, done }: { v: DjV
         latest.current.done(song.id);
         return;
       }
+      if (!song.len) latest.current.len(song.id, buf.duration);
       const from = Math.max(0, (latest.current.now() - song.at) / 1000);
       if (from >= buf.duration - 0.5) {
         latest.current.done(song.id);
@@ -148,39 +146,6 @@ export function PhoneSong({ v, crate, speaker, now, zh, nameOf, done }: { v: DjV
     [],
   );
 
-  if (!song || missing) return null;
-  const req = d.now?.id === song.id ? d.now : (d.heard.at(-1)?.id === song.id ? d.heard.at(-1) : null) ?? null;
-  // (the room's names for it: the worst words in a file's name starred)
-  const title = req?.text ?? file?.title ?? "";
-  const artist = req ? (req.artist ?? "") : (file?.artist ?? "");
-  const after = d.up && d.up.id !== song.id ? d.up : null;
-  return (
-    <section className="dj-file" aria-label={zh ? "整首歌" : "The whole song"}>
-      <span className="dj-file-head">
-        <Music2 size={20} aria-hidden="true" />
-        {zh ? `${nameOf(song.by)} 传的歌` : `${nameOf(song.by)}'s song, from their phone`}
-      </span>
-      <span className="dj-file-title">{title}</span>
-      {artist && <span className="dj-file-artist">{artist}</span>}
-      <span className="dj-file-note" role="status">
-        {held ? (
-          <>
-            <Pause size={18} aria-hidden="true" />
-            {zh ? "暂停了，手机上点「播放」接着放" : "Paused. Press Play on a phone to carry on"}
-          </>
-        ) : (
-          <>
-            <SkipForward size={16} aria-hidden="true" />
-            {after
-              ? zh
-                ? `放完马上接 ${nameOf(after.by)} 点的歌。手机上可以暂停、快进快退、切歌、上一曲`
-                : `${nameOf(after.by)}'s song comes right after. Pause, jump 30s, skip or go back from any phone`
-              : zh
-                ? "放完 DJ 接着放。手机上可以暂停、快进快退、切歌、上一曲"
-                : "The DJ comes back when it ends. Pause, jump 30s, skip or go back from any phone"}
-          </>
-        )}
-      </span>
-    </section>
-  );
+  // (nothing to see here: the stage shows its record and its name, tv/Stage.tsx)
+  return null;
 }

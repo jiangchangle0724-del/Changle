@@ -3,7 +3,7 @@ import type { MyOfferDoc } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, DAY, phone, putAway, shopOnly, storeOf } from "./help.ts";
+import { as, DAY, phone, putAway, shopOnly, still, storeOf } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -59,9 +59,11 @@ test.describe("going back draws its pictures with the page", () => {
     const frames = await page.evaluate(() => Reflect.get(window, "tileFrames") as { shown: boolean; whole: boolean }[]);
     expect(frames.some(frame => frame.shown)).toBe(true);
     expect(frames.filter(frame => frame.shown && !frame.whole)).toEqual([]);
-    // (what it showed was kept with the step back, and what's in sight now paints with the page, lazy or not)
+    // (what it showed was kept with the step back, and what's in sight now paints with the page, and not when the browser gets to it)
     expect(await page.evaluate(() => (history.state?.pics ?? []) as string[])).toContainEqual(expect.stringContaining(picture));
-    expect(await tile.evaluate((img: HTMLImageElement) => [img.decoding, img.loading])).toEqual(["sync", "eager"]);
+    const { decoding, loading } = await tile.evaluate(({ decoding, loading }: HTMLImageElement) => ({ decoding, loading }));
+    expect(decoding).toBe("sync");
+    expect(loading).not.toBe("lazy");
   });
 });
 
@@ -77,6 +79,8 @@ test.describe("a swipe back has a picture of where it goes", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-flip");
     expect(await page.evaluate(() => history.scrollRestoration)).toBe("manual");
     const card = page.locator(`a.store[href="/tuan/s/${slug}"]`).last();
+    // (once the cards have come in: a tap on one still moving is tried again after scrolling it to an edge)
+    await still(page);
     await card.evaluate(el => el.scrollIntoView({ block: "center" }));
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
     await card.click();

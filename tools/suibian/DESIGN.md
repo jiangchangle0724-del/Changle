@@ -7,6 +7,13 @@ deciding part fun.
 This document records the decisions made before any code (a 14-question grilling, October 2026).
 v1 is built (see [README.md](README.md)); v2 and v3 are not.
 
+**Redrawn 2026-12-21** after a scan of every screen (Steve: 「对这个程序进行迭代大升级…我希望这是你见过世面的最惊艳的产品」).
+What the scan found: a sign-in wall before anything could be tried, and a dead end inside WeChat; a home page of a page
+and a half of form; a diet form of a page and a half between 开一桌 and the QR code, and in front of every guest; on an
+iPhone with Safari's bars on, no restaurant at all on round 2's first screen. What it became: one picture from start to
+finish (a lazy Susan seen from above), one question a screen, one button to go on, everything else a capsule and a
+sheet. What was decided is unchanged: the rules, the ranking, the searches, what the table is told about whom.
+
 ## The problem, restated
 
 The pain is not finding a good restaurant; it is a group deciding. Nobody wants to be the one who
@@ -34,7 +41,7 @@ Two kinds of input, handled differently:
 | 8 | "Single-device" mode | **One person alone**: pick mood and place, get 3 suggestions or pull a slot machine. Groups always use one phone each; no pass-the-phone mode. *Changed 2026-11-11 (owner): picking alone went. A table now starts with "what's it for" (随便吃吃, friends, a date, colleagues, family, a birthday, business, just me, late night); "just me" is a table of one, and the occasion moves places a little (`occasion.ts`). Changed again 2026-11-12 (owner: a business dinner put a bagel shop first): the occasion and the meal weigh a lot, a place plainly not for them comes after the ones that are with a line saying why, each occasion has a search of its own, and the searches leave out kinds of place it rules out.* |
 | 9 | Will there be a wait? | Rule-based 🟢 none / 🟡 maybe 15–30 min / 🔴 likely queue, marked as an estimate, from: reservable, OpenTable availability, day and hour, popularity, and queue mentions in reviews. Calibrated by our own data: post-meal "how long did you wait", and anyone at a restaurant can report "20 min queue now" (shown to other rooms for 2 h). Every card has a 📞 call button. |
 | 10 | Picking the 6–8 candidates | Score = Google rating shrunk toward the area average by rating count + our own post-meal ratings (weighted higher) + cuisine 👍 count + travel fairness + (now) wait level and minutes before last order. Then: at most 2 per cuisine, 1 slot for "🆕 haven't been" and 1 for "⭐ our usual" when one exists. Weights start as defaults and are tuned against post-meal ratings. *2026-11-11: the score ranks the whole list; diet and round 1's 🚫 subtract (`DEMOTE` in `pick.ts`), at most 2 per cuisine applies to the top six, and only when round 1 liked nothing; what the meal is for adds a little, from what Google says about each place (good for groups, kids, wine, booked ahead, open late).* |
-| 11 | API cost and abuse | **Creating a room needs Google login** (joining doesn't); at most 10 rooms per account per day. Places requests use field masks; reviews, photos and Claude only for the final candidates; each place fetched once per room. Google Cloud budget alert and daily quota cap. |
+| 11 | API cost and abuse | **Creating a room needs Google login** (joining doesn't); at most 10 rooms per account per day. *Changed 2026-12-21 (the approved roadmap's 先用后登录): a few tables a day for the whole site need no sign-in, at most two a phone; three a day is about what Google gives free by itself. A changle.ca account works too, and Google stays for a while longer (docs/membership.md).* Places requests use field masks; reviews, photos and Claude only for the final candidates; each place fetched once per room. Google Cloud budget alert and daily quota cap. |
 | 12 | Post-meal feedback | The result card carries a "rate it after you eat ⭐" link (the card is already going to the group chat), and logged-in users get a prompt next time they open the site. Three taps, under 10 s: overall 👍/😐/👎, "did I get something I liked?", "how long did we wait?" (0/15/30/45+). Guests can rate anonymously. When everyone has rated, the table's score is revealed. |
 | 13 | What v1 is | See below. |
 | 14 | Name and place | **随便 · Whatever's Fine**, under `tools/suibian`, at `changle.ca/eat` (a card in the site's Tools tab). Chinese/English, following the phone's language. |

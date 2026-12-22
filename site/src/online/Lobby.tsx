@@ -197,7 +197,7 @@ function LobbyBoard() {
               <Tile
                 name={g.name}
                 lang={lang}
-                icon={g.icon}
+                art={g.id}
                 category={g.category}
                 players={{ min: ONLINE_MIN[ONLINE_GAMES[i]], max: g.maxPlayers }}
                 minutes={g.minutes}

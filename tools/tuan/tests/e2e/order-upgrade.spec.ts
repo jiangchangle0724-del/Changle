@@ -109,7 +109,9 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       const store = await storeOf(request, slug);
       await change(request, "shops/" + slug, { changed: ["invite"], invite: { off: 500, min: 3000, days: 14 } });
       await page.goto("/tuan/s/" + slug);
-      await expect(page.locator(".item-tag-stamp").first()).toContainText(zh ? "满 $30 可用" : "Use on $30+");
+      const perk = page.locator(".shop-head .perk-stamp");
+      await expect(perk).toContainText("$5");
+      await expect(perk).toContainText(zh ? "满 $30 可用" : "Use on $30+");
       await fitsExactly(page);
       for (const offer of [store, id]) {
         const { order: { code } } = await buy(request, offer);

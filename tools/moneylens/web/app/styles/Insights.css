@@ -1,0 +1,14 @@
+/* ---------- the findings' tick and their whole list (Insights.tsx); their rows are the home's (styles.css) ---------- */
+.insight-dismiss { flex: none; display: grid; place-items: center; width: var(--tap-crowded); height: var(--tap-crowded); margin-inline-end: calc(var(--space-2) * -1); border-radius: var(--r-pill); color: var(--color-text-2); }
+.insight-dismiss svg { width: var(--space-6); height: var(--space-6); padding: var(--space-1); border-radius: var(--r-pill); box-shadow: inset 0 0 0 2px var(--color-line); transition: color var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
+.insight-dismiss:active svg { background: var(--success-ink); color: var(--color-paper); }
+.insight-gone { min-height: var(--tap-crowded); padding-inline-start: calc(var(--space-8) + var(--space-4)); color: var(--color-text-2); font-size: var(--text-sm); }
+.insight-gone > span { flex: 1; min-width: 0; }
+.insight-back, .insight-mute { flex: none; min-height: var(--tap-crowded); padding-inline: var(--space-2); color: var(--cobalt); font-size: var(--text-sm); font-weight: 700; }
+.insight-muted { margin-top: var(--space-4); }
+.insight-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
+.insight-restore { min-height: var(--tap-crowded); color: var(--cobalt); font-size: var(--text-sm); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .insight-dismiss svg { transition: none; }
+}

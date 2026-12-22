@@ -106,10 +106,30 @@ export function SendSongs({ v, zh }: { v: DjView; zh: boolean }) {
   const more = Math.max(0, queue.length - 1);
 
   return (
-    <section className="djk-send" aria-label={zh ? "从手机传歌" : "Songs from this phone"}>
-      <button type="button" className="btn btn-ghost btn-block" disabled={!screen || ended || queue.length >= QUEUE_MAX} onClick={() => pick.current?.click()}>
-        <Upload size={18} aria-hidden="true" />
-        {zh ? "从手机传歌" : "Send a song from this phone"}
+    <section className="djr-send" aria-label={zh ? "手机里的歌" : "Songs on this phone"}>
+      <button type="button" className="djr-way" disabled={!screen || ended || queue.length >= QUEUE_MAX} onClick={() => pick.current?.click()}>
+        <Upload size={22} aria-hidden="true" />
+        <span>
+          {zh ? "传手机里的歌" : "Send a song file"}
+          <small>
+            {!screen
+              ? zh
+                ? "电视开着的时候才能传"
+                : "Once the TV is on"
+              : now
+                ? now.listening
+                  ? zh
+                    ? `电视正在听：${now.name}`
+                    : `The TV is listening: ${now.name}`
+                  : zh
+                    ? `正在传 ${pct}%：${now.name}`
+                    : `Sending ${pct}%: ${now.name}`
+                : zh
+                  ? "MP3、M4A 这些，只传到电视上，不存网上"
+                  : "MP3, M4A and the like. Only to the TV, never kept online"}
+            {now && more > 0 && (zh ? `，还有 ${more} 首` : `, ${more} more`)}
+          </small>
+        </span>
       </button>
       <input
         ref={pick}
@@ -123,26 +143,11 @@ export function SendSongs({ v, zh }: { v: DjView; zh: boolean }) {
           if (files.length) setQueue((q) => [...q, ...files].slice(0, QUEUE_MAX));
         }}
       />
-      <p className="djk-send-note">
-        {!screen
-          ? zh
-            ? "电视那台设备没开着，开了才能传"
-            : "The TV isn't on. Songs can go once it is"
-          : zh
-            ? "手机里的歌（MP3、M4A 这些）传到电视上，加进歌单，轮到就放整首。不存到网上，会员下载的加密歌放不了。"
-            : "A song on this phone (MP3, M4A and the like) goes to the TV and onto the playlist, played whole when its turn comes. Nothing is saved online; protected downloads from music apps can't be played."}
-      </p>
-      {now && (
-        <p className="djk-send-now" role="status">
-          {now.listening ? (zh ? `电视正在听：${now.name}` : `The TV is listening: ${now.name}`) : zh ? `正在传 ${pct}%：${now.name}` : `Sending ${pct}%: ${now.name}`}
-          {more > 0 && (zh ? `，还有 ${more} 首` : `, ${more} more`)}
-        </p>
-      )}
       {sent.length > 0 && (
-        <ul className="djk-send-done">
+        <ul className="djr-send-done" role="status">
           {sent.map((s) => (
             <li key={s.key} className={s.said === "added" || s.said === "there" ? "is-ok" : ""}>
-              <span className="djk-send-name">{s.name}</span>
+              <span>{s.name}</span>
               <span>{L(SAID[s.said])}</span>
             </li>
           ))}

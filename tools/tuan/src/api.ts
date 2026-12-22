@@ -109,6 +109,8 @@ export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
   invite?: InviteTerms | null;
   /** 店铺公告 (src/engine/announce.ts): the notice hanging at its top now, or none */
   notice?: Announcement | null;
+  /** 卫生许可 (src/engine/badges.ts): Van Finds checked its health permit as it stands; every page that shows its permits says so */
+  permitChecked?: true;
 }
 
 export interface PublicItem {
@@ -276,6 +278,8 @@ export interface ShopGood {
   meal?: MealLine[];
   /** the part of the list it's in ("" for none): a shop's page shows its goods by part */
   section: string;
+  /** on its shop's page, the start of its words: a row says what it is under its price */
+  detail?: string;
   /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */
   hot?: number;
   /** cents, per unit, now: on sale, its sale's price */

@@ -1,11 +1,14 @@
 import { looksPersonal } from "../../engine/personal";
 import { go, replaceAddress } from "../nav";
 import { track } from "../track";
-// Home: what's open now, to browse and search. The group buys open at the shops that are shown
-// here (a merchant can keep theirs off: ShopEdit.tsx), soonest to close first, as cards with their
-// first picture; the shops, each saying how its goods get to the buyer and kept on this phone with
-// its heart (收藏, as on a delivery app; the kept ones in a row near the top); this phone's own orders;
-// the way in for merchants and for anyone with an order code. A buyer mostly arrives by a merchant's link; this is where the site's Tools tab
+// Home: what's open now, to browse and search (T77, 2026-12-21: shorter, and each thing once). What
+// it is and the search; the kinds of shop, and the days something can be picked up, a tap each; the
+// group buys open at the shops that are shown here (a merchant can keep theirs off: ShopEdit.tsx),
+// soonest to close first, as tickets to swipe (their first picture, and on the stub when they close,
+// when they can be picked up and how many are in); what's on sale; then the shops, each a card in its
+// own color with a few of its goods, a tap from each of them, kept on this phone with its heart (收藏,
+// as on a delivery app; the kept ones in a row near the top); the group buys still to open, a line
+// each; this phone's own orders; the way in for merchants and for anyone with an order code. A buyer mostly arrives by a merchant's link; this is where the site's Tools tab
 // leads, and where someone looks for what else is on. What's typed in the search finds the group buys
 // and the shops here at once, and asks the server for goods (any good taking orders at a shop shown
 // here, picture or not, a group buy's too: GET /tuan/api/search); it stays in the address (?q=), so
@@ -13,14 +16,17 @@ import { track } from "../track";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
 import { BASE } from "../../base";
+import { areas } from "../../engine/areas";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
-import { SHOP_KINDS, type ShopKind } from "../../engine/types";
+import { plainDollars } from "../../engine/money";
+import { clockOf, pickupDays } from "../../engine/slots";
+import { vancouverDay } from "../../engine/time";
+import { priceUnit, SHOP_KINDS, weighed, type ShopKind } from "../../engine/types";
 import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
-import { leftText, t, whenText } from "../i18n";
-import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
-import { IconSeal, Medal } from "./Badges";
-import { spendText } from "./Deals";
-import { matchesFor, pickupHere, PickupLine, PickupSheet, pickupText, TimedGood, usePickup } from "./Ways";
+import { getLang, leftText, slotDayWords, t, whenText } from "../i18n";
+import { brandStyle, IconNext, IconSearch, Keep, KindIcon, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
+import { CountSeal, Medal } from "./Badges";
+import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 import { keptShopToo } from "./push";
@@ -141,6 +147,8 @@ export function Home({ search }: { search: URLSearchParams }) {
     void keptShopToo(shop.slug, on);
   };
   const hero = useRef<HTMLElement>(null);
+  // (a phone that has ordered or kept something here knows the place: the words step aside, what's on comes up)
+  const [known] = useState(() => myOrders().length + keptShops().length + keptGoods().length > 0);
   // (03, T61: something typed, the title and its words step aside for what's found; not while a Chinese word is still being put together)
   const [composing, setComposing] = useState(false);
   /** Searching from further down: back up to where what's found begins, under the search. */
@@ -211,7 +219,7 @@ export function Home({ search }: { search: URLSearchParams }) {
   const newShops = shops.filter(isNew);
   const olderShops = shops.filter((shop) => !shop.demo && !isNew(shop));
   const storeCard = (shop: HomeShop, at: number) => (
-    <Store key={shop.slug} shop={shop} at={at} isNew={isNew(shop)} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
+    <Store key={shop.slug} shop={shop} at={at} isNew={isNew(shop)} goods={shelf.get(shop.slug) ?? []} bare={!!q} places={placeOf(shop.slug)} now={page!.now} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
   );
   // Only preview the previous response while waiting. The server can find items beyond both limits.
   const searchResults = useMemo(() => {
@@ -256,15 +264,24 @@ export function Home({ search }: { search: URLSearchParams }) {
   }, [forYou, page, kind, sales, pickup.active]);
   const liked = tilesOf(picks, (good) => `${good.offerId}\n${good.name}`);
   const words = q.split(" ").filter(Boolean);
-  // (a good's options are one tile; not searching, the ones in 限时特价 and 为你推荐 are there only)
-  const onSale = new Set(q ? [] : [...inSales, ...picks.map((good) => `${good.offerId}:${good.id}`)]);
-  const finds = tilesOf(
-    goods.filter((good) => !onSale.has(`${good.offerId}:${good.id}`)),
-    (good) => `${good.offerId}\n${good.name}`,
-  );
+  // (a good's options are one tile; not searching, each shop's card has its own: none stands twice)
+  const finds = q ? tilesOf(goods, (good) => `${good.offerId}\n${good.name}`) : [];
+  // a few of each shop's goods, for its card
+  const shelf = useMemo(() => {
+    const byShop = new Map<string, NonNullable<HomePage["goods"]>>();
+    for (const good of page?.goods ?? []) byShop.set(good.shop.slug, [...(byShop.get(good.shop.slug) ?? []), good]);
+    return byShop;
+  }, [page]);
+  const free = useMemo(() => freeDays(raw?.windows), [raw]);
+  // where each shop's own goods are picked up, by area: its card says so beside the time
+  const placeOf = (slug: string) => {
+    const lang = getLang();
+    const ids = new Set(Object.values(raw?.windows ?? {}).filter((entry) => entry.shop === slug).flatMap((entry) => entry.areas));
+    return areas.filter((area) => ids.has(area.id) && area.id !== "other").map((area) => area[lang]);
+  };
   const matches = shops.length + offers.length + finds.length;
   // (T61: the first row of pictures home shows is asked for at once and first; the rest as the browser gets near them)
-  const lead = !q && deals.length ? "sales" : !q && liked.length ? "picks" : "goods";
+  const lead = q ? "goods" : offers.some((offer) => offer.opensAt === null && offer.photo) ? "tickets" : deals.length ? "sales" : "picks";
   const first = (row: typeof lead, at: number) => row === lead && at < 3;
   const extra = useMemo(() => {
     if (key || !also?.terms.length || found?.q !== q) return [];
@@ -292,16 +309,30 @@ export function Home({ search }: { search: URLSearchParams }) {
   // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
   const openNow = offers.filter((offer) => offer.opensAt === null);
   const comingUp = offers.filter((offer) => offer.opensAt !== null);
+  const tickets = (
+    <section class="home-block" aria-labelledby="home-open">
+      <h2 class="home-title" id="home-open">
+        {t("homeOpen")}
+        <span class="home-count">{openNow.length}</span>
+      </h2>
+      <ul class={openNow.length > 1 ? "deck deck-row" : "deck"} data-scroll-row="deck">
+        {openNow.map((offer, at) => (
+          <Deal key={offer.id} offer={offer} color={page?.shops.find((shop) => shop.slug === offer.shop.slug)?.color ?? "amber"} now={page?.now ?? 0} at={at} />
+        ))}
+      </ul>
+    </section>
+  );
   // (nothing open and no shop: nothing to search)
   const bare = !pickup.active && page !== null && !page.offers.length && !page.shops.length;
 
   return (
     // (a tap on what was found keeps the search on this phone)
-    <div class="page page-home page-tabs" onClick={(event) => q && event.target instanceof Element && event.target.closest(".goods a, .stores a, .deck a") && remember()}>
+    <div class="page page-home page-tabs" onClick={(event) => q && event.target instanceof Element && event.target.closest(".goods a, .stores a, .deck a, .soon a") && remember()}>
       <TopBar />
-      <section class={q && !composing ? "hero home-hero home-hero-away" : "hero home-hero"} ref={hero}>
-        <h1 class={q && !composing ? "hidden-words" : undefined}>{t("homeTitle")}</h1>
-        {!(q && !composing) && <p>{t("homeLine")}</p>}
+      <section class={known || (q && !composing) ? "hero home-hero home-hero-away" : "hero home-hero"} ref={hero}>
+        {!known && !(q && !composing) && <Sunrise />}
+        <h1 class={known || (q && !composing) ? "hidden-words" : undefined}>{t("homeTitle")}</h1>
+        {!known && !(q && !composing) && <p>{t("homeLine")}</p>}
       </section>
 
       {!bare && (
@@ -332,7 +363,6 @@ export function Home({ search }: { search: URLSearchParams }) {
               }}
             />
           </label>
-          <PickupLine {...pickup} change={changePickup} />
           {/* the box open and empty: this phone's last searches, to tap again */}
           {focused && !query && recent.length > 0 && (
             <div class="recent">
@@ -359,6 +389,10 @@ export function Home({ search }: { search: URLSearchParams }) {
               </div>
             </div>
           )}
+        </div>
+      )}
+      {!bare && (
+        <div class="home-pick">
           {kinds.length > 1 && (
             <div class="tabs home-kinds" role="group" aria-label={t("homeKinds")}>
               <button
@@ -395,6 +429,8 @@ export function Home({ search }: { search: URLSearchParams }) {
               ))}
             </div>
           )}
+          {/* the days to pick up (T77); while no shop here lets a time be booked, the day is a choice like the others */}
+          {free.size ? <DayStrip {...pickup} change={changePickup} free={free} /> : <PickupLine {...pickup} change={changePickup} />}
         </div>
       )}
 
@@ -408,7 +444,10 @@ export function Home({ search }: { search: URLSearchParams }) {
       <Mine />
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
-      {/* 限时特价 first: what's on sale now, a row that scrolls sideways, the next to end counting down */}
+      {/* the group buys open now, as tickets to swipe: they close, so they come first */}
+      {!q && openNow.length > 0 && page && tickets}
+
+      {/* 限时特价: what's on sale now, a row that scrolls sideways; in the last day of the next to end, the time left */}
       {!q && deals.length > 0 && (
         <section class="home-block" aria-labelledby="home-sales">
           <div class="home-head">
@@ -439,30 +478,28 @@ export function Home({ search }: { search: URLSearchParams }) {
         </section>
       )}
 
+      {/* searching: the goods found, as a grid to look through, each with its shop, a group buy's said so, and what was typed marked */}
+      {finds.length > 0 && (
+        <section class="home-block" aria-labelledby="home-goods">
+          <h2 class="home-title" id="home-goods">
+            {t("searchGoods")}
+            <span class="home-count">{finds.length}</span>
+          </h2>
+          <ul class="goods">
+            {finds.map(({ good, options }, at) => (
+              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} first={first("goods", at)} />
+            ))}
+          </ul>
+          {found?.q === q && found.key === key && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
+        </section>
+      )}
+
       {!q && newShops.length > 0 && olderShops.length >= 3 && (
         <section class="home-block" aria-labelledby="home-new">
           <h2 class="home-title" id="home-new">
             {t("homeNew")}
           </h2>
           <ul data-scroll-row="new" class="stores stores-row">{newShops.map(storeCard)}</ul>
-        </section>
-      )}
-
-      {/* goods, pictures: the shops' own, to order any day; more than a few, a row that scrolls
-          sideways, so the shops and the group buys stay near */}
-      {finds.length > 0 && (
-        <section class="home-block" aria-labelledby="home-goods">
-          <h2 class="home-title" id="home-goods">
-            {t(q ? "searchGoods" : "homeGoods")}
-            {q && <span class="home-count">{finds.length}</span>}
-          </h2>
-          {/* (searching: what's found, as a grid to look through, each with its shop, a group buy's said so, and what was typed marked) */}
-          <ul data-scroll-row="goods" class={!q && finds.length > 4 ? "goods goods-row" : "goods"}>
-            {finds.map(({ good, options }, at) => (
-              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} first={first("goods", at)} />
-            ))}
-          </ul>
-          {q && found?.q === q && found.key === key && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
         </section>
       )}
 
@@ -489,29 +526,17 @@ export function Home({ search }: { search: URLSearchParams }) {
         </section>
       )}
 
-      {openNow.length > 0 && page && (
-        <section class="home-block" aria-labelledby="home-open">
-          <h2 class="home-title" id="home-open">
-            {t("homeOpen")}
-            <span class="home-count">{openNow.length}</span>
-          </h2>
-          <ul class="deck">
-            {openNow.map((offer, at) => (
-              <Deal key={offer.id} offer={offer} now={page.now} at={at} />
-            ))}
-          </ul>
-        </section>
-      )}
-      {/* 定时开团: the ones put up ahead, the soonest to open first */}
+      {q && openNow.length > 0 && page && tickets}
+      {/* 定时开团: the ones put up ahead, the soonest to open first, a line each */}
       {comingUp.length > 0 && page && (
         <section class="home-block" aria-labelledby="home-soon">
           <h2 class="home-title" id="home-soon">
             {t("homeSoon")}
             <span class="home-count">{comingUp.length}</span>
           </h2>
-          <ul class="deck">
-            {comingUp.map((offer, at) => (
-              <Deal key={offer.id} offer={offer} now={page.now} at={at} />
+          <ul class="soon">
+            {comingUp.map((offer) => (
+              <Soon key={offer.id} offer={offer} />
             ))}
           </ul>
         </section>
@@ -561,128 +586,189 @@ export function Home({ search }: { search: URLSearchParams }) {
   );
 }
 
+/** The mark's sun over its water, large, behind home's words: it comes up as the page opens. */
+function Sunrise() {
+  return (
+    <svg class="home-sun" viewBox="0 0 208 150" aria-hidden="true" focusable="false">
+      <defs>
+        <clipPath id="sun-over-water">
+          <rect width="208" height="112" />
+        </clipPath>
+      </defs>
+      <g clip-path="url(#sun-over-water)">
+        <circle class="home-sun-disc" cx="132" cy="92" r="58" />
+      </g>
+      <path class="home-sun-sea" d="M66 118c11-6 22-6 33 0s22 6 33 0 22-6 33 0 22 6 33 0M88 134c10-5.500 20-5.500 30 0s20 5.500 30 0 20-5.500 30 0" />
+    </svg>
+  );
+}
+
 /** A card's picture (T61, 09): the medium copy, asked for once the card comes near the screen (its box keeps its size and
  * color meanwhile, so nothing moves) and faded in as it comes (main.tsx); one this page has shown already, at once. */
-function CardPicture({ id }: { id: string }) {
+function CardPicture({ id, first = false }: { id: string; /** among the first the page shows: asked for at once */ first?: boolean }) {
   const src = photoUrl(id, "m");
   const img = useRef<HTMLImageElement>(null);
-  const [come, setCome] = useState(() => seen(src));
+  const [come, setCome] = useState(() => first || seen(src));
   useEffect(() => {
     const el = img.current;
     if (come || !el) return;
     return whenNear(el, () => setCome(true));
   }, [come]);
-  return <img ref={img} src={come ? src : undefined} alt="" decoding="async" />;
+  return <img ref={img} src={come ? src : undefined} alt="" decoding="async" fetchpriority={first ? "high" : undefined} />;
 }
 
-/** A group buy open now (or put up ahead: when it opens instead): its first picture across the top, what it is, whose, when it closes, how it gets to you. `at`: its place in the list (the first few come up one after another). */
-function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number }) {
+/** A moment as short as it can be said: 今天 20:00, 周五 20:00 within the week; further on, its date. */
+function shortWhen(at: number, now: number): string {
+  const day = vancouverDay(at);
+  const { top, date } = slotDayWords(day, vancouverDay(now));
+  return at - now < 6.5 * DAY ? `${top} ${clockOf(at)}` : date;
+}
+
+/** One fact on a ticket's stub: a word over it. */
+const Fact = ({ name, children }: { name: string; children: string }) => (
+  <span class="stub-fact">
+    <span class="stub-name">{name}</span>
+    <strong>{children}</strong>
+  </span>
+);
+
+/**
+ * A group buy open now, as a ticket: its first picture with its title and its shop on it; along a
+ * torn line under it the stub, when it closes, when it can be picked up (or how many places there
+ * are) and how many are in. `at`: its place in the row (the first few come up one after another).
+ */
+function Deal({ offer, color, now, at }: { offer: HomeOffer; color: HomeShop["color"]; now: number; at: number }) {
   const left = offer.closesAt - now;
-  const goods = offer.goods.slice(0, 4).join(t("homeAnd"));
+  const slot = offer.pickup?.slot;
   return (
     <li style={{ "--at": Math.min(at, 6) }}>
-      <a class="deal-link" href={`${BASE}/t/${offer.id}`}>
+      <a class="deal-link" href={`${BASE}/t/${offer.id}`} style={brandStyle(color)}>
         <span class={offer.photo ? "deal-cover" : "deal-cover deal-cover-plain"}>
-          {offer.photo ? (
-            <CardPicture id={offer.photo} />
-          ) : (
-            <span class="deal-initial" aria-hidden="true">
-              {[...offer.shop.name.trim()][0] ?? ""}
-            </span>
-          )}
+          {offer.photo && <CardPicture id={offer.photo} first={at < 2} />}
           <span class="deal-badges">
-            {offer.opensAt !== null ? <span class="badge badge-soon">{t("opensSoon")}</span> : left < DAY && <span class="badge badge-soon">{t("closesIn", { left: leftText(left) })}</span>}
-            {offer.freeFrom !== null && <span class="badge">{t("homeFree", { amount: money(offer.freeFrom) })}</span>}
-            {offer.spend && <span class="badge">{spendText(offer.spend)}</span>}
+            {left < DAY && <span class="badge badge-soon">{t("closesIn", { left: leftText(left) })}</span>}
+            {offer.freeFrom !== null && <span class="badge">{t("homeFree", { amount: plainDollars(offer.freeFrom) })}</span>}
+            {offer.spend && <span class="badge">{t("dealSpend", { min: plainDollars(offer.spend.min), off: plainDollars(offer.spend.off) })}</span>}
+          </span>
+          <span class="deal-words">
+            <strong class="deal-title">{offer.title}</strong>
+            <span class="deal-shop">
+              {offer.shop.name}
+              {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            </span>
+            {/* (no picture to say what's in it: its first goods do) */}
+            {!offer.photo && offer.goods.length > 0 && <span class="deal-goods">{offer.goods.slice(0, 5).join(t("homeAnd"))}</span>}
           </span>
         </span>
-        <span class="deal-body">
-          <strong class="deal-title">{offer.title}</strong>
-          <span class="deal-shop">
-            {offer.shop.name}
-            {offer.demo && <span class="demo-chip">{t("demoChip")}</span>} · {kindWord(offer.shop.kind)}
-          </span>
-          <span class="deal-meta">
-            {offer.opensAt !== null ? t("opensAt", { when: whenText(offer.opensAt) }) : t("closesAt", { when: whenText(offer.closesAt) })}
-            {offer.orders !== null && offer.orders > 0 && ` · ${t("homeOrders", { n: offer.orders })}`}
-          </span>
-          {offer.pickup && <span class="hint">{pickupText(offer.pickup, false)}</span>}
-          {goods && <span class="deal-goods">{offer.items > 4 ? t("homeGoodsMore", { goods, n: offer.items }) : goods}</span>}
-          <span class="deal-tags">
-            {offer.pickups > 0 && <span class="item-tag">{t("homePickups", { n: offer.pickups })}</span>}
-            {offer.areas.length > 0 && <span class="item-tag">{t("homeDelivers", { areas: offer.areas.slice(0, 3).join(t("homeAnd")) + (offer.areas.length > 3 ? "…" : "") })}</span>}
-            {offer.weighed && <span class="item-tag">{t("homeWeighed")}</span>}
-          </span>
+        <span class="deal-stub">
+          <Fact name={t("stubCloses")}>{shortWhen(offer.closesAt, now)}</Fact>
+          {slot ? (
+            <Fact name={t("stubPickup")}>{shortWhen(slot.at, now)}</Fact>
+          ) : offer.pickups > 0 ? (
+            <Fact name={t("stubPickup")}>{t("stubPlaces", { n: offer.pickups })}</Fact>
+          ) : (
+            offer.areas.length > 0 && <Fact name={t("stubDelivery")}>{t("stubAreas", { n: offer.areas.length })}</Fact>
+          )}
+          {offer.orders ? <Fact name={t("stubJoined")}>{t("stubOrders", { n: offer.orders })}</Fact> : <Fact name={t("stubGoods")}>{t("stubKinds", { n: offer.items })}</Fact>}
         </span>
       </a>
     </li>
   );
 }
 
-/** How a shop's own goods get to the buyer, as tags: pickup points, the areas it delivers to, by post. */
-function Ways({ ways }: { ways: NonNullable<HomeShop["ways"]> }) {
-  if (!ways.pickups && !ways.areas.length && !ways.post) return null;
+/** A group buy still to open: its picture small, its title, when it opens and whose it is. */
+function Soon({ offer }: { offer: HomeOffer }) {
   return (
-    <span class="deal-tags">
-      {ways.pickups > 0 && <span class="item-tag">{t("homePickups", { n: ways.pickups })}</span>}
-      {ways.areas.length > 0 && <span class="item-tag">{t("homeDelivers", { areas: ways.areas.slice(0, 3).join(t("homeAnd")) + (ways.areas.length > 3 ? "…" : "") })}</span>}
-      {ways.post && <span class="item-tag">{t("postCount")}</span>}
-    </span>
+    <li>
+      <a class="soon-link" href={`${BASE}/t/${offer.id}`}>
+        <span class="soon-pic">{offer.photo ? <img src={photoUrl(offer.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="soon-initial">{[...offer.shop.name.trim()][0] ?? ""}</span>}</span>
+        <span class="soon-words">
+          <strong class="soon-title">{offer.title}</strong>
+          <span class="soon-when">{t("opensAt", { when: whenText(offer.opensAt!) })}</span>
+          <span class="hint">
+            {offer.shop.name}
+            {offer.demo && <span class="demo-chip">{t("demoChip")}</span>}
+          </span>
+        </span>
+        <IconNext size={16} />
+      </a>
+    </li>
   );
 }
 
-/** A shop as a large card dressed as its page is: its cover across the top (or its goods' pictures, or its color), its logo on the cover's edge, its name and line, its kind, how its goods get to the buyer; its heart on the cover's corner (beside the card's link, not in it). */
-function Store({ shop, at, isNew, kept, onKeep }: { shop: HomeShop; at: number; isNew: boolean; kept: boolean; onKeep: (keep: boolean) => void }) {
+/** A good's price as a small label has room for: "$22", "$4.99/lb", and "$14+" where its options cost from that. */
+function priceTag(options: HomePage["goods"]): string {
+  const lowest = options.reduce((a, b) => (b.price < a.price ? b : a));
+  return `${plainDollars(lowest.price)}${weighed(lowest.unit) ? `/${priceUnit(lowest.unit)}` : options.some((one) => one.price !== lowest.price) ? "+" : ""}`;
+}
+
+/**
+ * A shop, a card in its own color: its logo, its name, what buyers say, its kind and its permit, when
+ * and where its goods can be had; under them a few of its goods, each the way to it (T77: what a shop
+ * sells says more of it than its cover); its heart beside its name. The card is the way in: its link
+ * lies under the goods' and the heart, not around them.
+ */
+function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { shop: HomeShop; at: number; isNew: boolean; goods: HomePage["goods"]; /** searching: its words alone, the goods found are above */ bare: boolean; places: string[]; now: number; kept: boolean; onKeep: (keep: boolean) => void }) {
   const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
+  const slot = shop.pickup?.slot;
+  const tiles = bare ? [] : tilesOf(goods, (good) => good.name).slice(0, 3);
+  // when and where its own goods can be had, where it says a day or an area; else its line; else how many places it's picked up at
+  const { pickups = 0, areas = [], post = false } = shop.ways ?? {};
+  const day = [slot ? t("pickupAt", { when: shortWhen(slot.at, now) }) : "", places.slice(0, 2).join(t("homeAnd"))].filter(Boolean);
+  const said = day.length || line ? day : pickups ? [t("storePlaces", { n: pickups })] : [];
+  const when = said.length ? [...said, areas.length ? t("slipDoorToo") : post ? t("postCount") : ""].filter(Boolean).join(" · ") : line || (areas.length ? t("storeDoor") : "");
+  const wide = bare ? [] : shop.cover ? [shop.cover] : shop.shots;
   return (
-    <li class="store-cell" style={{ "--at": Math.min(at, 6) }}>
-      <a class="store" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
-        <span class="store-cover">
-          {isNew && <span class="store-new">{t("homeNewTag")}</span>}
-          {shop.cover ? (
-            <CardPicture id={shop.cover} />
-          ) : shop.shots.length ? (
-            // no cover of its own: its goods' pictures, as its page wears them
-            <span class={shop.shots.length === 3 ? "cover-shots cover-shots-3" : shop.shots.length === 2 ? "cover-shots cover-shots-2" : "cover-shots"}>
-              {shop.shots.map((photo) => (
-                <CardPicture key={photo} id={photo} />
-              ))}
-            </span>
-          ) : (
-            <span class="store-blank" />
-          )}
-        </span>
+    <li class="store-cell" style={{ "--at": Math.min(at, 6), ...brandStyle(shop.color) }}>
+      <a class="store" href={`${BASE}/s/${shop.slug}`}>
         <span class="store-logo" aria-hidden="true">
           {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>
         <span class="store-body">
           <strong class="store-name">
             {shop.name}
+            {isNew && <span class="store-new">{t("homeNewTag")}</span>}
             {shop.demo && <span class="demo-chip">{t("demoChip")}</span>}
+            {/* 勋章: how many it has earned, in a seal */}
+            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <CountSeal n={shop.badges ?? 0} />}
           </strong>
-          {line && <span class="store-line">{line}</span>}
           <span class="store-meta">
-            <Rating stars={shop.stars} count={shop.reviews} />
+            {shop.reviews > 0 && <Rating stars={shop.stars} count={shop.reviews} />}
+            <span class="store-kind">{kindWord(shop.kind)}</span>
             {shop.health && (
               <span class={shop.health === 2 ? "store-health store-health-on" : "store-health"}>
                 <Medal kind="shop" badge={{ id: "health", level: shop.health, top: 2 }} size="xs" />
                 {t(shop.health === 2 ? "healthShort2" : "healthShort1")}
               </span>
             )}
-            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && (
-              <span class="store-badges">
-                <IconSeal />
-                {t("homeBadges", { n: shop.badges ?? 0 })}
-              </span>
-            )}
-            <span class="store-kind">{kindWord(shop.kind)}</span>
-            {shop.open > 0 && <span class="store-open">{t("homeShopOpen", { n: shop.open })}</span>}
-            {shop.pickup && <span class="hint">{pickupText(shop.pickup)}</span>}
-            {shop.ways && <Ways ways={shop.ways} />}
           </span>
+          {when && <span class="store-when">{when}</span>}
         </span>
       </a>
-      <Keep name={shop.name} kept={kept} onKeep={onKeep} class="keep-cover" />
+      <Keep name={shop.name} kept={kept} onKeep={onKeep} class="keep-card" />
+      {tiles.length > 1 ? (
+        <ul class="store-goods">
+          {tiles.map(({ good, options }) => (
+            <li key={good.id} class="good-cell">
+              <a class="good store-good" href={`${BASE}/t/${good.offerId}/${good.id}`}>
+                <span class="good-pic">
+                  <img src={photoUrl(good.photo!, true)} alt="" loading={at < 1 ? undefined : "lazy"} decoding="async" />
+                  <span class="store-good-price">{priceTag(options ?? [good])}</span>
+                </span>
+                <span class="store-good-name">{good.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        wide.length > 0 && (
+          <span class="store-wide" aria-hidden="true">
+            {wide.map((photo) => (
+              <CardPicture key={photo} id={photo} />
+            ))}
+          </span>
+        )
+      )}
     </li>
   );
 }

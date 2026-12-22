@@ -507,7 +507,8 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   eq(removeMember(withNew, "c").members.length, 5, "someone no entry names can be taken off");
   eq(removeMember(withNew, "w") === withNew, true, "someone with entries can't");
   const two = startLedger("t", "t", "CAD", [{ id: "a", name: "A" }, { id: "b", name: "B" }]);
-  eq(removeMember(two, "b") === two, true, "and a ledger keeps at least two people");
+  const one = removeMember(two, "b");
+  eq([one.members.length, removeMember(one, "a") === one], [1, true], "and a ledger keeps at least one person");
   eq([renameLedger(l, "  新名字 ").name, renameLedger(l, "   ") === l], ["新名字", true], "a ledger renamed; not to nothing");
 }
 
@@ -840,7 +841,7 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
     const fonts = (rules.match(/font(-size)?\s*:[^;]+;/g) ?? []).filter((f) => !/var\(--text-/.test(f) && !/font\s*:\s*inherit/.test(f));
     ok(!fonts.length, `${p}: every font size is a step of the scale${fonts.length ? ` (found ${fonts.slice(0, 2).join(" ")})` : ""}`);
     // (or one the file sets itself, from tokens: split.css's --tone, each person's colour)
-    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:\\s*var\\(--`).test(rules));
+    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:[^;]*var\\(--`).test(rules));
     ok(!unknown.length, `${p}: every token it uses is one tokens.css defines${unknown.length ? ` (not ${unknown.join(", ")})` : ""}`);
     ok(/prefers-reduced-motion/.test(css), `${p}: says what happens with reduced motion`);
     const classes = [...new Set([...rules.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]))].filter((c) => !/^(split|is|ui)-|^(split|field|field-label)$/.test(c));

@@ -151,7 +151,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal, taxed FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -194,7 +194,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   if (!codes.length) return [];
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.pieces, o.created_at, o.slot_at, o.slot_end,
+      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.gst, o.pst, o.tip, o.pieces, o.created_at, o.slot_at, o.slot_end,
          f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, s.slug, s.name, s.status AS shop_status,
          COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars
        FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
@@ -218,7 +218,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
       status,
       picked,
       how: r.how === "delivery" && r.rule_kind === "post" ? "post" : (r.how as How),
-      due: Math.max(0, (numOrNull(r.final) ?? num(r.goods) + num(r.fee)) - num(r.off) - num(r.refunded)),
+      due: dueOf({ goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), refunded: num(r.refunded) }),
       pieces: num(r.pieces),
       createdAt: num(r.created_at),
       stars,
@@ -1356,10 +1356,11 @@ function matching(available?: Availability, column = "f.id", shops = false) {
 /**
  * The tool's home: the group buys open now at live shops that are shown there, soonest to close
  * first (40 at most), then the ones put up ahead, soonest to open first (12 at most), each with
- * what its card says; and those shops, newest first (60 at most). Only what the group buys' and
- * shops' own pages show already.
+ * what its card says; those shops, the most badges first, then the newest (60 at most); and the
+ * ones of them whose own goods take orders, in the same order (`stores`: their group buy's id).
+ * Only what the group buys' and shops' own pages show already.
  */
-export async function homeBook(db: D1Database, now: number, available?: Availability, weekly = false): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
+export async function homeBook(db: D1Database, now: number, available?: Availability, weekly = false): Promise<{ offers: HomeOffer[]; shops: HomeShop[]; stores: { id: string; slug: string; name: string }[] }> {
   const offersIn = matching(available);
   const shopsIn = matching(available, "id", true);
   const listed = `SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.demo, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ?1 AND s.status = 'live' AND s.listed = 1 ${weekly ? "AND s.demo = 0" : ""} ${offersIn.sql}`;
@@ -1434,7 +1435,8 @@ export async function homeBook(db: D1Database, now: number, available?: Availabi
       shop.ways = { pickups: num(storePoints.results.find((count) => count.offer_id === id)?.n ?? 0), areas: rules.filter((rule) => rule.kind !== "post").map((rule) => text(rule.label)), post: rules.some((rule) => rule.kind === "post") };
     }
   }
-  if (!rows.length) return { offers: [], shops };
+  const stores = shopRows.map((row) => ({ id: text(row.store_id), slug: text(row.slug), name: text(row.name) })).filter(({ id }) => id && (!available?.filtered || available.offers.has(id)));
+  if (!rows.length) return { offers: [], shops, stores };
 
   const ids = rows.map((row) => text(row.id));
   const marks = ids.map(() => "?").join(", ");
@@ -1471,7 +1473,7 @@ export async function homeBook(db: D1Database, now: number, available?: Availabi
       spend: spendSteps(dealsIn(row.deals, MONEY_MAX))[0] ?? null,
     };
   });
-  return { offers, shops };
+  return { offers, shops, stores };
 }
 
 /** A shop's group buys as anyone may see them (no drafts), the one that closes last first. */
@@ -1509,6 +1511,7 @@ function shopGoodOf(row: Row, now: number): ShopGood {
     ...pricedAt({ price: num(row.price), compareAt: numOrNull(row.compare_at), sale: saleOf(row), pack: text(row.pack) }, now),
     multi: multiFrom(row.multi_n, row.multi_pct),
     ...(row.meal ? { meal: mealOf(row.meal) } : {}),
+    ...(row.about ? { detail: text(row.about) } : {}),
     unit: row.unit as Unit,
     photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
     // (sold out: what's left is less than one may take)
@@ -1522,8 +1525,9 @@ function shopGoodOf(row: Row, now: number): ShopGood {
 /** The goods of these group buys (a shop's own: its page and home show them as a grid), each with its picture, price and unit, in their order. */
 export async function goodsOf(db: D1Database, offerIds: string[], limit: number, now: number, after = "", ids?: string[], inStock = false): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
+  // (its words: enough for the line under its price, in either language)
   const { results } = await db
-    .prepare(`SELECT offer_id, id, name, variant, pack, meal, section, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")})
+    .prepare(`SELECT offer_id, id, name, variant, pack, meal, section, substr(detail, 1, 160) AS about, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")})
       ${inStock ? "AND (stock IS NULL OR stock - sold >= least)" : ""}
       ${after ? "AND (pos, id) > (SELECT pos, id FROM items WHERE offer_id = ? AND id = ?)" : ""}
       ${ids ? "AND id IN (SELECT value FROM json_each(?))" : ""}
@@ -1536,8 +1540,9 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
 /**
  * Goods taking orders now at the shops shown on home, found by what's typed: each of its words
  * somewhere in the good's name, option, part of the list or words, or its shop's name. The best
- * first: its name starting with all that's typed, then holding it; what can be had before what
- * can't; then the most sold.
+ * first: its name starting with all that's typed, then holding it, then holding more of its words
+ * (typing 饺子 finds every dumpling before the pancakes of a shop called 阿梅家的饺子); what can be had
+ * before what can't; then the most sold.
  */
 export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true, available?: Availability): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } } & ShopGood)[]> {
   const allow = matching(available);
@@ -1545,8 +1550,8 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
   // both sides keeps it blind to case, as LIKE was, for the Latin letters)
   // (shopToo false, for 聪明搜索's words: only the good's own words, or a shop called 乐乐包子 brings all its goods)
   const where = `instr(lower(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '')${shopToo ? " || ' ' || s.name" : ""}), lower(?)) > 0`;
-  // Every full match also contains the stem. Filter once, then put full matches (including
-  // shop names) first before applying the limit. Leave suggested terms and mixed queries alone.
+  // Every full match also contains the stem. Filter once, then put full matches (elsewhere than in
+  // the name too) first before applying the limit. Leave suggested terms and mixed queries alone.
   const shorten = shopToo && /^\p{Script=Han}+[子儿]$/u.test(whole);
   const terms = shorten ? [whole.slice(0, -1)] : words;
   const { results } = await db
@@ -1555,10 +1560,10 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${terms.map(() => where).join(" AND ")}
          ${allow.sql} ${available?.filtered ? "AND (i.stock IS NULL OR i.stock - i.sold >= i.least)" : ""}
-       ORDER BY ${shorten ? `(${where}) DESC,` : ""} CASE instr(lower(i.name), lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
+       ORDER BY CASE instr(lower(i.name), lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, ${terms.map(() => "(instr(lower(i.name), lower(?)) > 0)").join(" + ")} DESC, ${shorten ? `(${where}) DESC,` : ""} (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
        LIMIT ?`,
     )
-    .bind(now, now, ...terms, ...allow.args, ...(shorten ? [whole] : []), whole, limit)
+    .bind(now, now, ...terms, ...allow.args, whole, ...terms, ...(shorten ? [whole] : []), limit)
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name), kind: row.kind as ShopKind }, ...shopGoodOf(row, now) }));
 }
@@ -1639,13 +1644,6 @@ export async function saleGoods(db: D1Database, now: number, limit: number, avai
     const sale = good.sale && !store ? { ...good.sale, until: Math.min(good.sale.until, num(row.closes_at)) } : good.sale;
     return { offerId: text(row.offer_id), store, shop: { slug: text(row.slug), name: text(row.shop_name) }, ...good, sale };
   });
-}
-
-/** The shops' own goods taking orders at the live shops shown on home: their ids, the newest shops first, and each shop's slug and name. */
-export async function homeStores(db: D1Database, limit: number, available?: Availability): Promise<{ id: string; slug: string; name: string }[]> {
-  const allow = matching(available);
-  const { results } = await db.prepare(`SELECT f.id, s.slug, s.name FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1 ${allow.sql} ORDER BY s.created_at DESC LIMIT ?`).bind(...allow.args, limit).all<Row>();
-  return results.map((row) => ({ id: text(row.id), slug: text(row.slug), name: text(row.name) }));
 }
 
 /** Each of these group buys' first picture and the names of its first goods (its card on the shop's page). */

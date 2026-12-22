@@ -9,6 +9,7 @@
 import { isPortion, ITEM_NAME_MAX, MAX_MEMBERS, nextRot, problem, soundTransfer, type Entry, type Expense, type Item, type Ledger, type Member, type Transfer } from "./core";
 import { isCategory } from "./categories";
 import { codeKind } from "./paycode";
+import type { World } from "./worlds";
 
 /** The longest a person's name, a ledger's name and a note can be. */
 export const NAME_MAX = 20;
@@ -309,9 +310,9 @@ export function inAnyEntry(l: Ledger, id: string): boolean {
   });
 }
 
-/** Someone taken off the roster: only someone no entry names, and never the last two. */
+/** Someone taken off the roster: only someone no entry names, and never the last one. */
 export function removeMember(l: Ledger, id: string): Ledger {
-  if (l.members.length <= 2 || inAnyEntry(l, id)) return l;
+  if (l.members.length <= 1 || inAnyEntry(l, id)) return l;
   // (the one everyone paid gone, it's the fewest transfers again)
   const { hub, ...rest } = l;
   return { ...(hub === id ? rest : l), members: l.members.filter((m) => m.id !== id) };
@@ -325,6 +326,16 @@ export function settleThroughMember(l: Ledger, id: string | null): Ledger {
     return rest;
   }
   return l.members.some((m) => m.id === id) && l.hub !== id ? { ...l, hub: id } : l;
+}
+
+/** 小世界: the ledger shows this world, or (null) the one its name asks for again. */
+export function setWorld(l: Ledger, world: World | null): Ledger {
+  if (world === null) {
+    if (l.world === undefined) return l;
+    const { world: _was, ...rest } = l;
+    return rest;
+  }
+  return l.world === world ? l : { ...l, world };
 }
 
 /** The ledger under a new name. An empty name changes nothing. */

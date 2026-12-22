@@ -11,10 +11,13 @@ import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { gsap, reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
-import type { DramaCard, DramaView } from "../../shared/protocol";
+import type { DramaCard, DramaView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Both, Leaderboard } from "../common";
 import { Pill } from "../../ui/Pill";
+import { ActorFigure } from "./Puppet";
+import { revealMoods } from "./moods";
+import type { Mood } from "./puppetArt";
 import { dramaSfx } from "./sound";
 import "../../styles/party.css";
 import "../../styles/drama.css";
@@ -89,9 +92,10 @@ export function Backdrop({ scene, kind, pk, classic, group, live, children, tall
 
 /**
  * Red velvet that sweeps open when the scene starts and closes when it ends. Open, it hangs at
- * the sides, tied back with gold rope (the picture), framing the set.
+ * the sides, tied back with gold rope (the picture), framing the set. `rise`: open it to the eye
+ * even though this stage has only just come up.
  */
-export function Curtain({ open, sound = true }: { open: boolean; sound?: boolean }) {
+export function Curtain({ open, sound = true, rise = false }: { open: boolean; sound?: boolean; rise?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const [img, setImg] = useState(true);
@@ -101,18 +105,25 @@ export function Curtain({ open, sound = true }: { open: boolean; sound?: boolean
     const l = el.querySelector(".dm-curtain-l");
     const r = el.querySelector(".dm-curtain-r");
     const drapes = Array.from(el.querySelectorAll(".dm-drape"));
-    const instant = first.current || reduced();
+    // (a stage that turns up open is just open, unless this is the moment it opens: `rise`)
+    const instant = (first.current && !rise) || reduced();
     first.current = false;
     gsap.killTweensOf([l, r, ...drapes]);
     if (open) {
       gsap.to(l, { xPercent: -100, scaleX: 0.5, duration: instant ? 0 : 1.25, ease: "power3.inOut" });
       gsap.to(r, { xPercent: 100, scaleX: 0.5, duration: instant ? 0 : 1.25, ease: "power3.inOut" });
-      if (drapes.length) gsap.fromTo(drapes, { opacity: 0, scaleX: 1.6 }, { opacity: 1, scaleX: 1, duration: instant ? 0 : 0.8, delay: instant ? 0 : 0.55, ease: "power2.out" });
+      if (drapes.length && instant) gsap.set(drapes, { opacity: 1, scaleX: 1 });
+      else if (drapes.length) {
+        gsap.set(drapes, { opacity: 0, scaleX: 1.6 });
+        gsap.to(drapes, { opacity: 1, scaleX: 1, duration: 0.8, delay: 0.55, ease: "power2.out" });
+      }
     } else {
       if (drapes.length) gsap.to(drapes, { opacity: 0, duration: instant ? 0 : 0.2 });
       gsap.to([l, r], { xPercent: 0, scaleX: 1, duration: instant ? 0 : 1.05, ease: "power2.inOut" });
     }
     if (!instant && sound) dramaSfx.curtain(open);
+    // (`rise` only says how the first one goes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, sound, img]);
   return (
     <div className="dm-curtain" ref={root} aria-hidden="true">
@@ -134,22 +145,66 @@ export function Curtain({ open, sound = true }: { open: boolean; sound?: boolean
 }
 
 /**
- * One actor on stage: standing (their drawn figure, or a face on a little body), with a brass
- * plaque for the role. `body` is the standing figure; `face` a round face at any size.
+ * One actor on stage: a paper puppet in the role's costume (their own drawn figure if they have
+ * one, Puppet.tsx), with a brass plaque for the role. `face` is their round face at any size.
  */
-export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; body: ReactNode };
-export function Cast({ actors, culprit, best, tags }: { actors: Actor[]; culprit?: string | null; best?: string[]; tags?: Record<string, ReactNode> }) {
+export type Actor = { pid: string; role: T; name: string; face: (size: number) => ReactNode; seat: SeatView };
+
+/** What a reader dresses as, for each way of reading (a reading has no role to go by). */
+const READ_DRESS: Record<ReadKind, T> = {
+  cry: { zh: "新娘", en: "Bride" },
+  deadpan: { zh: "老师", en: "Teacher" },
+  breakup: { zh: "前任", en: "Ex" },
+  court: { zh: "礼部侍郎", en: "Minister" },
+  anchor: { zh: "主持人", en: "Host" },
+  rant: { zh: "实习生", en: "Intern" },
+  melodrama: { zh: "霸总", en: "The CEO" },
+  sell: { zh: "带货主播", en: "Streamer" },
+  sorry: { zh: "明星", en: "Star" },
+  voice: { zh: "导演", en: "Director" },
+  deep: { zh: "新郎", en: "Groom" },
+};
+
+/** Who the puppets dress as, where the plaque isn't a role: a reading goes by its kind. */
+export function dressOf(v: Pick<DramaView, "mode" | "read">): T | undefined {
+  return v.mode === "read" && v.read ? READ_DRESS[v.read.kind] : undefined;
+}
+
+/** True for a moment after the twist lands: everyone on stage jumps. */
+export function useStartle(twist: T | null | undefined, ms = 2600): boolean {
+  const [on, setOn] = useState(false);
+  const last = useRef(twist?.zh);
+  useEffect(() => {
+    if (last.current === twist?.zh) return;
+    last.current = twist?.zh;
+    if (!twist) return;
+    setOn(true);
+    const id = window.setTimeout(() => setOn(false), ms);
+    return () => window.clearTimeout(id);
+  }, [twist?.zh]); // eslint-disable-line react-hooks/exhaustive-deps
+  return on;
+}
+
+/**
+ * The cast, along the front of the stage. `moods` puts a feeling on a face; `speaking` is whoever has
+ * the line now: they step forward into the light and talk (until `talking` says they've finished),
+ * and the rest of the stage goes dark.
+ * `onPick`: each can be tapped (someone watching throws at them); `aimed` has the ring at their feet.
+ */
+export function Cast({ actors, culprit, best, tags, moods, speaking, talking = true, dress, palace, startled, onPick, aimed }: { actors: Actor[]; culprit?: string | null; best?: string[]; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; talking?: boolean; dress?: T; palace?: boolean; startled?: boolean; onPick?: (pid: string) => void; aimed?: string | null }) {
   const { lang } = useStore();
   return (
-    <div className={`dm-cast n${actors.length}`}>
+    <div className={`dm-cast n${actors.length} ${speaking ? "has-speaker" : ""}`}>
       {actors.map((a, i) => {
         const isCulprit = culprit === a.pid;
         const isBest = best?.includes(a.pid);
+        const talks = speaking === a.pid;
+        const mood: Mood = startled ? "scared" : (moods?.[a.pid] ?? (isBest ? "proud" : "calm"));
         return (
-          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
+          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""} ${aimed === a.pid ? "is-aimed" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
-              {a.body}
+              <ActorFigure seat={a.seat} role={dress ?? a.role} palace={palace} mood={mood} talking={talks && talking} />
               {tags?.[a.pid] && (
                 <span className="dm-actor-tag" key={String(tags[a.pid])}>
                   {tags[a.pid]}
@@ -170,6 +225,7 @@ export function Cast({ actors, culprit, best, tags }: { actors: Actor[]; culprit
               <strong>{lang === "zh" ? a.role.zh : a.role.en}</strong>
               <small>{a.name}</small>
             </span>
+            {onPick && <button type="button" className="dm-actor-pick" onClick={() => onPick(a.pid)} aria-label={lang === "zh" ? `扔给 ${a.name}` : `Throw at ${a.name}`} />}
           </div>
         );
       })}
@@ -340,16 +396,13 @@ export function ReadHow({ r }: { r: NonNullable<DramaView["read"]> }) {
   );
 }
 
-/**
- * The words, one breath to a line. `big` for the phone being read from; smaller for the phones
- * following along.
- */
-export function ReadingText({ r, big }: { r: NonNullable<DramaView["read"]>; big?: boolean }) {
+/** The words, one breath to a line, to read over first (on stage: CueCard.tsx). */
+function ReadingText({ r }: { r: NonNullable<DramaView["read"]> }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   if (!r.lines.length) return null;
   return (
-    <div className={`dm-reading ${big ? "is-big" : ""}`} lang={zh ? "zh" : "en"}>
+    <div className="dm-reading" lang={zh ? "zh" : "en"}>
       {r.lines.map((l, i) => (
         <p key={i}>{zh ? l.zh : l.en}</p>
       ))}
@@ -378,27 +431,6 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
           </button>
         </DramaAction>
       )}
-    </div>
-  );
-}
-
-/** While it's read: the kind and the title, with the clock beside them, over the words. */
-export function ReadingHead({ r, clock }: { r: NonNullable<DramaView["read"]>; clock?: ReactNode }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  const kind = readKind(r.kind);
-  return (
-    <div className="dm-read-head">
-      <span className="dm-read-head-main">
-        {kind && (
-          <small>
-            <Mic size={14} strokeWidth={2.4} aria-hidden="true" />
-            {zh ? kind.name.zh : kind.name.en}
-          </small>
-        )}
-        <strong>{zh ? r.title.zh : r.title.en}</strong>
-      </span>
-      {clock}
     </div>
   );
 }
@@ -1070,7 +1102,7 @@ export function Reveal({ v, actors, me, face, nameOf }: { v: DramaView; actors: 
       <canvas className="dm-confetti" ref={canvas} aria-hidden="true" />
       <Backdrop {...stageOf(v)} live>
         <div className={`dm-spot-culprit ${step >= 1 && v.mode === "show" && !options ? "is-on" : ""}`} aria-hidden="true" />
-        <Cast actors={actors} culprit={step >= 1 && v.mode === "show" && !options ? r.culprit : null} best={step >= 3 ? r.best : []} />
+        <Cast actors={actors} culprit={step >= 1 && v.mode === "show" && !options ? r.culprit : null} best={step >= 3 ? r.best : []} moods={revealMoods(v, step)} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} />
       </Backdrop>
       <div className="dm-verdict" data-step={step}>
         {step === 0 && !(r.quiet && v.mode === "read") ? (

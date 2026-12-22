@@ -39,7 +39,10 @@ describe("已售 and 回头客", () => {
 
   it("says how many buyers came back only once a shop has enough of them", () => {
     expect(repeatShare(REPEAT_BUYERS - 1, 5)).toBeNull();
-    expect(repeatShare(REPEAT_BUYERS, 0)).toBe(0);
+    // (few enough came back that saying so would only hurt a new shop: not said)
+    expect(repeatShare(REPEAT_BUYERS, 0)).toBeNull();
+    expect(repeatShare(20, 1)).toBeNull();
+    expect(repeatShare(20, 2)).toBe(10);
     expect(repeatShare(12, 5)).toBe(42);
     expect(repeatShare(3, 1)).toBeNull();
   });

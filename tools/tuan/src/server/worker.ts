@@ -175,7 +175,6 @@ import {
   addHelper,
   changeHelper,
   goodsOf,
-  homeStores,
   saleGoods,
   insertStore,
   offerFaces,
@@ -275,13 +274,13 @@ const REVIEW_BODY_MAX = 4_000;
 const PUSH_BODY_MAX = 4_000;
 /** A shop's people whose phones hear of its new orders. */
 const MEMBERS_PUSHED = 5;
-/** A shop's own goods on its page, and on home: how many at most, of how many shops, a few a shop. */
+/** A shop's own goods on its page, how many at most; on home, of the first so many shops' cards, a few on each (T77). */
 const STORE_GOODS_MAX = 48;
-const HOME_STORES_MAX = 12;
-const HOME_GOODS_EACH = 4;
-const HOME_GOODS_MAX = 12;
-/** 限时特价 on home: the goods on sale looked at, and the most sent (a good's options are one tile there). */
+const HOME_STORES_MAX = 16;
+const HOME_GOODS_EACH = 3;
+/** 限时特价 on home: the goods on sale looked at, a few a group buy, and the most sent (a good's options are one tile there). */
 const HOME_SALES_LOOKED = 60;
+const HOME_SALES_EACH = 4;
 const HOME_SALES_MAX = 24;
 const OFFER_BODY_MAX = 200_000;
 /** What one network may do in a day: orders sent, wrong tries at orders, sessions that are nobody's. */
@@ -586,21 +585,20 @@ async function withSold<T extends { offerId: string; name: string }>(db: D1Datab
 /** Home: what's open now (also sent inside the page itself). */
 async function homeData(db: D1Database, now: number, filter?: PickupFilter, weekly = false): Promise<HomePage> {
   const available = await pickupAvailability(db, now, filter);
-  // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
-  const stores = await homeStores(db, HOME_STORES_MAX, available);
-  const shopOfStore = new Map(stores.map((store) => [store.id, { slug: store.slug, name: store.name }]));
+  const { stores, ...book } = await homeBook(db, now, available, weekly);
+  // (each shop's card shows a few of its own goods: the ones with a picture that can be had, for the first shops on the page)
+  const shown = stores.slice(0, HOME_STORES_MAX);
+  const shopOfStore = new Map(shown.map((store) => [store.id, { slug: store.slug, name: store.name }]));
   const goods = fewEach(
-    (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now)).filter((good) => good.photo && good.left),
+    (await goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now)).filter((good) => good.photo && good.left),
     HOME_GOODS_EACH,
-  )
-    .slice(0, HOME_GOODS_MAX)
-    .map((good) => ({ ...good, pickup: available.offers.get(good.offerId), shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
+  ).map(({ detail, ...good }) => ({ ...good, pickup: available.offers.get(good.offerId), shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
   // (限时特价: what's on sale now, a few a group buy, the soonest to end first)
-  const sales = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED, available), HOME_GOODS_EACH).slice(0, HOME_SALES_MAX)
+  const sales = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED, available), HOME_SALES_EACH).slice(0, HOME_SALES_MAX)
     .map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
-  // (已售: how many orders have had each, counted once for both rows)
+  // (已售: how many orders have had each, counted once for both)
   const [sold, onSale] = await Promise.all([withSold(db, goods), withSold(db, sales)]);
-  return { windows: available.windows, ...(await homeBook(db, now, available, weekly)), goods: sold, sales: onSale, now } satisfies HomePage;
+  return { windows: available.windows, ...book, goods: sold, sales: onSale, now } satisfies HomePage;
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */

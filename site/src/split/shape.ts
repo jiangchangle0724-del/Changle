@@ -10,6 +10,7 @@ import type { Entry, Ledger, Member, Split } from "./core";
 import { isCategory, type Category } from "./categories";
 import { DETAILS, isDay } from "./ops";
 import { codeKind } from "./paycode";
+import { isWorld } from "./worlds";
 import type { Logged } from "./history";
 import type { Held, Pushed, Snapshot } from "./sync";
 
@@ -90,6 +91,8 @@ export function asLedger(x: unknown): Ledger | null {
   if (isCount(x.locked)) ledger.locked = x.locked;
   // (都转给一个人: only someone on its roster)
   if (isText(x.hub) && members.some((m) => m.id === x.hub)) ledger.hub = x.hub;
+  // (小世界: only one this side has a picture of)
+  if (isWorld(x.world)) ledger.world = x.world;
   return ledger;
 }
 

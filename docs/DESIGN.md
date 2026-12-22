@@ -7,7 +7,7 @@
 - 这份文件：规则，和为什么。
 
 `site/DESIGN.md` 写的是现在线上的样子和创意方向：夜里的一个房间，每个游戏一盏色灯。这个方向不变。
-例外：跟一单（`tools/tuan`）的页面从 2026-11-26 起是亮色的（Steve 定的：像 Uber Eats 那样干净明亮），只在它自己的 `styles.css` 里把语义颜色换成白底黑字，tokens 还是这一份。心里有数（`tools/moneylens`）从 2026-11-29 起也是亮色（Steve 定的：简洁明亮），做法一样，在它的 `web/app/styles.css` 里换。随便（`tools/suibian`）从 2026-12-02 起也是亮色（Steve 定的：和跟一单、心里有数一样的白底），在它的 `src/client/styles.css` 里换；琥珀色当字和描边时调深（`--color-gel-ink`、`--color-gel-ring`），结果页的章是红色的印章。同一天晚上 Steve 又要苹果的设计风格：随便的字体换成手机自己的（iPhone 上是 SF 和苹方，数字用 SF 圆体），不再用 Figtree 和 Unbounded；分组白卡片、细分隔线、胶囊按钮、大标题、毛玻璃顶栏，换屏像 iPhone 一样推进来。
+例外：跟一单（`tools/tuan`）的页面从 2026-11-26 起是亮色的（Steve 定的：像 Uber Eats 那样干净明亮），只在它自己的 `styles.css` 里把语义颜色换成白底黑字，tokens 还是这一份。心里有数（`tools/moneylens`）从 2026-11-29 起也是亮色（Steve 定的：简洁明亮），做法一样，在它的 `web/app/styles.css` 里换。随便（`tools/suibian`）从 2026-12-02 起也是亮色（Steve 定的：白底、苹果的感觉），2026-12-21 整个重画成一张俯视的转盘桌子：白底加一点暖光（`--color-sun`），颜色留给菜，琥珀色只给往下走的那个主按钮，绿色是想吃和想去，红色是不要；菜是自己画的 SVG（`src/client/art/`），不用表情符号；骰子团子坐在桌头。语义颜色在它的 `src/client/styles.css` 里换，琥珀色当字和描边时调深（`--color-gel-ink`、`--color-gel-ring`）；字体用手机自己的（iPhone 上是 SF 和苹方，数字用 SF 圆体）。
 迁移做完之前，看现状读它，写新东西按这份。旧值怎么换成新 token，见 [ui-inventory.md](ui-inventory.md)。
 整体方案在 [ui-plan.md](ui-plan.md)。
 
@@ -169,8 +169,17 @@
 
 - 能按的东西最小 `--tap` 44×44；几个挨得很近的地方用 `--tap-crowded` 48。
 - 图标用 lucide 线稿，`--icon-sm` 24 和 `--icon-lg` 48 两档。不用 emoji 当图标。
-- 手机一栏，最宽 `--page-max` 560。720 以上两栏：左边今晚的人和联机，右边游戏 3 列；1200 以上 4 列（A4）。
-  断点没法写成 CSS 变量，统一用 `@media (min-width: 720px)` 和 `@media (min-width: 1200px)`。
+- 一个游戏、一个工具、一件喜事的样子是它自己的 3D 玩具图（[ART.md](ART.md)，`<Art name="king" />`），不是线稿图标；
+  线稿只给按钮上的动作。自己建模渲染的，不用网上的图。
+- 首页（2026-12-21）：一张从桌边看过去的圆桌（`home/Table.tsx`，手指拨得动，随时能接住），每个游戏是桌上一道菜，
+  转到面前的就是「要玩的」。下面一个大按钮「开局」，左边随便转，右边怎么玩；再下面这桌几个人；再往下全部游戏。
+  开局用不到的（设置、会员、打赏）都在「我的」里，不回首页。桌面的灯光跟着面前这个游戏的 gel 走，格子的底色才是类型色。
+- 四个地方（聚会、工具、心愿、我的）底下是同一条栏（`home/Dock.tsx`），中间「入座」：输桌号或扫码。
+  900 宽以上和横着拿的手机，这条栏在顶上。弹层里不出现这条栏。
+- 从一张图点进去，那张图飞到弹层边上站着（`lib/flight.ts`），返回时原路缩回。同一样东西在两处，就让它自己走过去，不要一处消失、一处冒出来。
+- 手机一栏，最宽 `--page-max` 560，游戏 3 列。720 以上（平板）4 列；900 以上两栏：左边转桌，右边游戏 4 列；1200 以上 5 列。
+  横着拿的手机（`orientation: landscape` 且高不过 520）：左边转桌，右边字和按钮，往下 6 列。
+  断点没法写成 CSS 变量，统一用 `@media (min-width: 720px)`、`900px`、`1200px`。
 - 游戏壳（`site/src/games/GameShell.tsx`，A5）：顶栏 `--bar-h` 56 加顶部安全区，底部动作区 `--dock-h` 72 加底部安全区。
   - 顶栏：返回、两种语言的游戏名、轮次或剩余秒数（用字写：第 3 轮、还剩 12 秒）、中 | EN、声音、玩法，最多再加一个游戏自己的按钮（图标加名字）。
     中 | EN（`LangSwitch`，正在用的那个亮着）一直在栏里，点一下换这台手机的语言，玩到一半也能换，不收进「⋯」。
@@ -191,13 +200,15 @@
 
 ## 组件
 
-13 个组件已实现，接口在 `site/src/ui/types.ts`，一个组件一个文件。`site/ui-preview.html` 展示全部组件，
+15 个组件已实现，接口在 `site/src/ui/types.ts`，一个组件一个文件。`site/ui-preview.html` 展示全部组件，
 每个组件的预览在 `site/src/ui/preview/<Name>.tsx`；迁移旧页面时逐步换用它们。
 
 | 组件 | 用途 | 现在对应的代码 |
 | --- | --- | --- |
 | Button | 所有「点了会发生事」的东西；一屏一个主按钮 | `site/src/ui/Button.tsx` |
-| Tile | 网格里的一个游戏或工具，或首页顶上的大卡 | `site/src/ui/Tile.tsx` |
+| Tile | 网格里的一个游戏（`grid`，图在上字在下），或列表里的一个工具（`wide`，字在左图在右） | `site/src/ui/Tile.tsx` |
+| Art | 一个游戏或工具的 3D 图（docs/ART.md） | `site/src/ui/Art.tsx` |
+| Switch | 开和关：声音、音乐、全家模式 | `site/src/ui/Switch.tsx` |
 | Sheet | 从底下升起的弹层：菜单、玩家、设置、玩法、游戏介绍 | `site/src/ui/Sheet.tsx` |
 | Tabs | 同一页里切换视图，或者胶囊形的单选 | `site/src/ui/Tabs.tsx` |
 | Pill | 小标签（新、2 到 8 人），或能开关的筛选芯片 | `site/src/ui/Pill.tsx` |
@@ -239,8 +250,9 @@
 
 ## 已经落地的规则
 
-- 首页游戏卡已按类型上色；共用 Tile 支持工具的 amber 类型色。游戏房间仍用自己的 gel。
+- 首页游戏卡的舞台光按类型上色；共用 Tile 支持工具的 amber 类型色。游戏房间、转桌面前那盘、游戏卡弹层用游戏自己的 gel。
 - 工具页每个工具一张 amber 的 Tile（Steve 2026-11-13：都像随便那样）。有自己 Worker 的（约时间、随便）点了去它的网址；汇率、世界时间、单价换算点了进站内自己的页 /tools/<id>，顶上是和游戏一样的 GameHeader（‹ 回工具页，中英文名），房间灯是工具的 amber（`site/src/tools/ToolPage.tsx`）。
+- 两清的账本各有一个小世界（2026-12-21）：转盘上的一个 3D 场景（15 个，Blender 做的，做法和源文件在 `tools/split/worlds/README.md`），看账本名挑，也能自己换。账本里的房间灯是它转盘那圈光的颜色（`site/src/split/split.css` 的 `.is-world-…`），按钮和选中的东西还是工具的 amber；账本列表和第一页还是 amber。
 - 中文正文行高 1.65、英文 1.5，正文跟着 `--leading`；页面允许双指缩放。只有大屏的画面不行（电视页 `.tv-fit`、只看的手机 `.watch`）：1600x900 的舞台缩小了放，iPhone 的 Safari 放大它时按原尺寸乘倍数去画，内存不够就崩（Steve 2026-11-21）。已经放大了的页面还能两指缩回来（`tv.css`、`Frame.tsx` 的 `useNoPinch`）。
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。
 - 站长账号（MASTER_EMAIL）可以长按网站上的任何字直接改，所有人一分钟内看到（Steve 2026-11-21，`src/shared/copy.ts`、`account/CopyEditor.tsx`，后台「改字」能逐条恢复）。按原文一模一样地替换，中英文页面都算；代码里的字是原文，线上可能不一样，所以别靠读页面上的字做判断。站长自己的说明和后台的改字列表不跟着换（`data-copy-off`）。
@@ -253,7 +265,7 @@
 - 间距换成 4 的倍数，6 和 10 不再用（现在 6px 用了 144 次）。
 - 字号从 49 种收成 7 档，加电视、海报两档。
 - 阴影收成 3 级加光晕；玻璃模糊同屏最多两处。
-- 动效以 CSS 为主；共用组件已用 CSS，首页、旧弹层和游戏中仍有 GSAP 等待迁移。
+- 动效以 CSS 为主；共用组件已用 CSS，GSAP 只在游戏里用。
 
 ## 维护
 
