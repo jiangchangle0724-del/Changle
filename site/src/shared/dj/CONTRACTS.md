@@ -694,7 +694,9 @@ soon as one is asked for.
   the video off the song and has the speaker find another by its name (Dec 22; `lost`, `find`), once a
   song. With a song on, that's between the two (one player, one video), the quiet switch on its way:
   the switch is called off, the DJ plays on, and it goes in as soon as the other video's found. None
-  found: it plays as the DJ's remix (`ytNo`). Till then four of the party songs weren't playable in
+  found: it plays as the DJ's remix (`ytNo`). Two found that YouTube refuses as well, and it isn't the
+  videos: no more are looked for on this screen till one plays (`lostN`; a search is the whole site's).
+  Till then four of the party songs weren't playable in
   Canada and came on as a remix, or not at all.
 
 When the drop into it lands, **真歌时间**: the room sets `song` (the video, whose it is, and `at`, the
